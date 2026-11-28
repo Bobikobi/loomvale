@@ -15,6 +15,7 @@
  * settle a field it stays unknown: the reasons are written in `.scratch` and in docs/art/DRAFTS_SUMMARY.md's leftovers, not guessed.
  */
 import type { Ctx, Evidence, Fixture, TagRule } from './tags.js';
+import { MANAGER_ROWS } from './tags-manager-rows.js';
 
 /** The rule ids of the manager's own rules start with this; the stamp on an amendment drops it. */
 export const MANAGER_PREFIX = 'mgr:';
@@ -45,6 +46,8 @@ export interface ManagerRow {
   label: string | RegExp;
   /** Narrow to one run folder (a source's `run`). */
   run?: RegExp;
+  /** Leave out these run folders. */
+  runNot?: RegExp;
   /** Narrow to names (the draft's own name or its file's stem). */
   name?: RegExp;
   subject?: string;
@@ -52,14 +55,16 @@ export interface ManagerRow {
   view?: string;
   /** What the lane's records say, and where (a sheet, a STATE line, a pull request). */
   doc: string;
-  mustTag: Fixture;
-  mustNot: Fixture;
+  /** A draft the row must tag (its source `label`, `run`, `file` and the draft's `name`); the fixture expects the row's fields. */
+  yes: { label: string; run?: string; name: string; file?: string };
+  /** A draft in the same label the row must leave alone (another run or name); when left out, the same draft under an unrelated label. */
+  no?: { label: string; run?: string; name: string; file?: string };
 }
 
 const stemOf = (f: string | null): string => (f ?? '').replace(/\.[a-z0-9]+$/i, '');
 
 export function rowMatches(row: ManagerRow, c: Ctx): boolean {
-  return c.d.sources.some((s) => (typeof row.label === 'string' ? s.label === row.label : row.label.test(s.label)) && (row.run === undefined || row.run.test(s.run ?? '')) && (row.name === undefined || row.name.test(c.d.name) || row.name.test(stemOf(s.file))));
+  return c.d.sources.some((s) => (typeof row.label === 'string' ? s.label === row.label : row.label.test(s.label)) && (row.run === undefined || row.run.test(s.run ?? '')) && (row.runNot === undefined || !row.runNot.test(s.run ?? '')) && (row.name === undefined || row.name.test(c.d.name) || row.name.test(stemOf(s.file))));
 }
 
 export function ruleOf(row: ManagerRow): TagRule {
@@ -75,12 +80,11 @@ export function ruleOf(row: ManagerRow): TagRule {
       for (const f of fields) ev[f] = row[f]!;
       return [ev];
     },
-    mustTag: row.mustTag,
-    mustNot: row.mustNot,
+    mustTag: { draft: { name: row.yes.name, label: row.yes.label, run: row.yes.run ?? 'out', file: row.yes.file ?? `${row.yes.name}.png` }, expect: Object.fromEntries(fields.map((f) => [f, row[f]!])) },
+    mustNot: { draft: row.no ?? { ...row.yes, label: 'some-unrelated-lane' }, expect: {} },
   };
 }
 
-/** One row per label (or run). Filled lane by lane; see docs/art/REUSE.md "Manager rules". */
-export const MANAGER_ROWS: readonly ManagerRow[] = [];
+export { MANAGER_ROWS };
 
 export const MANAGER_RULES: readonly TagRule[] = MANAGER_ROWS.map(ruleOf);

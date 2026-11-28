@@ -14,7 +14,7 @@ import { readKitFiles, resolveInGame, tagRecord } from '../src/art/tags-facts.js
 import { assignGroups, hamming } from '../src/art/tags-group.js';
 import { buildAnimIndex, renderAnimJson, renderAnimMd, renderSummary, takeOf } from '../src/art/tags-pages.js';
 import { planTags } from '../src/art/tags-plan.js';
-import { EMPTY_VOCAB, type Evidence, type Fixture, RULES, UNKNOWN, type Vocab, contextOf, statusOf, tagDraft, wordsOf } from '../src/art/tags.js';
+import { EMPTY_VOCAB, type Field, type Fixture, RULES, UNKNOWN, type Vocab, contextOf, statusOf, tagDraft, wordsOf } from '../src/art/tags.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'art-tags-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -53,7 +53,7 @@ describe('the rule table', () => {
       const yes = rule.mustTag;
       const evidences = rule.apply(contextOf(draft(yes.draft), fixtureVocab(yes)));
       expect(evidences.length, 'must-tag gives evidence').toBeGreaterThan(0);
-      for (const [field, value] of Object.entries(yes.expect) as [keyof Evidence, string][]) expect(evidences.map((e) => e[field]), `${rule.id} ${field}`).toContain(value);
+      for (const [field, value] of Object.entries(yes.expect) as [Field, string][]) expect(evidences.map((e) => e[field]), `${rule.id} ${field}`).toContain(value);
       const no = rule.mustNot;
       const none = rule.apply(contextOf(draft(no.draft), fixtureVocab(no)));
       expect(none, 'must-not gives no evidence').toEqual([]);
@@ -62,7 +62,7 @@ describe('the rule table', () => {
     test(`${rule.id}: alone, the table's decision for the must-tag fixture is the fixture's`, () => {
       const yes = rule.mustTag;
       const t = tagDraft(draft(yes.draft), fixtureVocab(yes), [rule]);
-      for (const [field, value] of Object.entries(yes.expect) as [keyof Evidence, string][]) expect(t[field]).toBe(value);
+      for (const [field, value] of Object.entries(yes.expect) as [Field, string][]) expect(t[field]).toBe(value);
     });
   }
 });
