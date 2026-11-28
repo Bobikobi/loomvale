@@ -39,6 +39,7 @@ import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
 import { strayArt, strayIssue } from './art/stray';
+import { tagIssues } from './art/tags-check';
 import { checkInk } from './ink-check';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
@@ -150,6 +151,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   issues.push(...strayIssue(strayArt(repo)));
+  issues.push(...tagIssues(repo));
   return { ...result, issues: dedupe(issues) };
 }
 
