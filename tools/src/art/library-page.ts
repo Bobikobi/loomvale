@@ -39,7 +39,7 @@ const RV=CFG.reviews,BUILT=CFG.builtAt,TL=CFG.tools,STATES=CFG.states;
 const BY=new Map(DATA.map(x=>[x.id,x]));
 const LABEL={keep:'שמור',['reuse-parts']:'חלקים',rework:'לתקן',archive:'ארכיון',unreviewed:'לא נבדק'};
 const STATE_NAME={keep:'נשמר',['reuse-parts']:'חלקים',rework:'לתקן',archive:'בארכיון',unreviewed:'לא נבדק'};
-let tool='all',rv='all',own=false,q='',from='',to='',nodate=false,shown={};const PAGE=120;
+let tool='all',rv='all',own=false,tg={sj:'',vb:'',vw:'',st:''},q='',from='',to='',nodate=false,shown={};const PAGE=120;
 let canSave=false,cur=null,lastSel=null,chain=Promise.resolve(),pending=0;
 const stay=new Set(),sel=new Set(),fails=new Map();
 const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -49,9 +49,12 @@ const months={};DATA.forEach(x=>{if(x.d){const k=x.d.slice(0,7);months[k]=(month
 const GROUP={};TL.forEach(t=>{GROUP[t.key]=[]});DATA.forEach(x=>{(GROUP[x.t]||(GROUP[x.t]=[])).push(x)});
 
 /* ---- filters. skip: 'r' leaves out the review filter, 'o' the "not sorted by hand" filter, 't' the tool ---- */
+/* the status word, as 'pnpm art:drafts find' says it: in the game, else the review state, else candidate (tagged) or untagged */
+const statusOf=x=>x.ig?'in-game':x.r!=='unreviewed'?x.r:(x.sj||x.vb||x.vw)?'candidate':'untagged';
+const inTags=x=>(!tg.sj||x.sj===tg.sj)&&(!tg.vb||x.vb===tg.vb)&&(!tg.vw||x.vw===tg.vw)&&(!tg.st||statusOf(x)===tg.st);
 const inDate=x=>nodate?!x.d:((!from&&!to)||(x.d&&(!from||x.d>=from)&&(!to||x.d<=to)));
 function f(x,skip){skip=skip||'';
- return (skip.includes('t')||tool==='all'||x.t===tool)&&(skip.includes('r')||rv==='all'||x.r===rv)&&(skip.includes('o')||!own||!x.o)&&(!q||(x.n+' '+x.g).toLowerCase().includes(q))&&inDate(x)}
+ return (skip.includes('t')||tool==='all'||x.t===tool)&&(skip.includes('r')||rv==='all'||x.r===rv)&&(skip.includes('o')||!own||!x.o)&&(!q||(x.n+' '+x.g).toLowerCase().includes(q))&&inTags(x)&&inDate(x)}
 /* a card the owner just sorted stays, dimmed, until the next filter change, so nothing jumps under the mouse */
 const show=x=>f(x)||(stay.has(x.id)&&f(x,'ro'));
 const dimmed=x=>stay.has(x.id)&&!f(x);
@@ -82,7 +85,7 @@ function chips(){const c={};DATA.forEach(x=>{if(f(x,'t'))c[x.t]=(c[x.t]||0)+1});
  const rc={};let all=0,unsorted=0;DATA.forEach(x=>{if(f(x,'r')){all++;rc[x.r]=(rc[x.r]||0)+1}if(f(x,'o')&&!x.o)unsorted++});
  $('#rv').innerHTML=RV.map(([k,l])=>'<button data-r="'+k+'" class="'+(rv===k?'on':'')+'">'+l+' ('+(k==='all'?all:(rc[k]||0))+')</button>').join(' ')
   +' <button data-own="1" class="'+(own?'on':'')+'">לא מוין ידנית ('+unsorted+')</button>';
- quick();
+ tagSelects();quick();
  const mine=DATA.filter(x=>x.o).length;
  $('#cnt').textContent='מיינת '+mine+' מתוך '+DATA.length;$('#bar').firstElementChild.style.width=(DATA.length?mine*100/DATA.length:0)+'%';
  $('#upd').textContent='עודכן ב'+new Date(BUILT).toLocaleString('he-IL')+' - '+DATA.length+' תמונות';
@@ -94,6 +97,14 @@ function chips(){const c={};DATA.forEach(x=>{if(f(x,'t'))c[x.t]=(c[x.t]||0)+1});
  const n=sel.size;$('#sel').className=n?'on':'';$('#selcount').textContent=n+' נבחרו';
  $('#selshown').textContent='בחר את כל המוצגים ('+seq().length+')';
 }
+
+/* the tag filters: each select lists the values the other three leave, with counts */
+const STATUS_WORDS=['in-game','keep','reuse-parts','rework','archive','candidate','untagged'];
+function tagSelects(){const one=(id,key,values)=>{const cc={};
+  DATA.forEach(x=>{if(!Object.keys(tg).every(k=>k===key||!tg[k]||(k==='st'?statusOf(x)===tg[k]:x[k]===tg[k])))return;const v=key==='st'?statusOf(x):x[key];if(v)cc[v]=(cc[v]||0)+1});
+  const vals=values||Object.keys(cc).sort();
+  $(id).innerHTML='<option value="">הכול</option>'+vals.map(v=>'<option value="'+esc(v)+'"'+(tg[key]===v?' selected':'')+'>'+esc(v)+' ('+(cc[v]||0)+')</option>').join('')};
+ one('#fsj','sj');one('#fvb','vb');one('#fvw','vw');one('#fst','st',STATUS_WORDS)}
 
 /* ---- the list, in the order the sections show it ---- */
 function seq(){const out=[];for(const t of TL){if(tool!=='all'&&tool!==t.key)continue;for(const x of GROUP[t.key])if(show(x))out.push(x)}return out}
@@ -185,6 +196,7 @@ document.addEventListener('click',e=>{
  else if(t.dataset.m){shown[t.dataset.m]=+t.dataset.n+PAGE*2;draw()}
  else if(t.dataset.q){const v=t.dataset.q;if(v==='none'){setRange('','');nodate=true}else if(v==='all'){setRange('','')}else{const [a,b]=v.split('|');setRange(a,b)}filterChanged()}
  else if(card&&card.dataset.i){openLb(card.dataset.i)}});
+for(const [id,key] of [['#fsj','sj'],['#fvb','vb'],['#fvw','vw'],['#fst','st']])$(id).addEventListener('change',e=>{tg[key]=e.target.value;filterChanged()});
 $('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();filterChanged()});
 $('#from').addEventListener('change',e=>{from=e.target.value;nodate=false;filterChanged()});$('#to').addEventListener('change',e=>{to=e.target.value;nodate=false;filterChanged()});
 document.addEventListener('keydown',e=>{
