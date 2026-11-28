@@ -8,7 +8,7 @@ import { startPerf } from './perf';
 import { applyDisplay } from './settings-apply';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
-import { paintedQuery } from './trial';
+import { paintedOff, paintedQuery } from './trial';
 import { UI } from './ui/ui';
 import './style.css';
 
@@ -36,6 +36,8 @@ const query = location.search;
  * fetched behind the title, and the mount comes before the engine starts (the scenes read `app.painted` and the bundle it adapts).
  */
 async function mountTrial(): Promise<void> {
+  // CI's browser tests only: built with the painted ground off (trial.ts `paintedOff`); a deploy never sets it
+  if (paintedOff()) return;
   // the private preview (`?preview`): the valley as it starts, a way out of its east lane, and the painted block beyond it; the light at the device's hour
   const preview = new URLSearchParams(query).has('preview');
   const { mountPainted, PREVIEW_QUERY } = await import('./painted');

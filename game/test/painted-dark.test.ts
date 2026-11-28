@@ -52,12 +52,14 @@ describe('the painted valley is the first place', () => {
     expect(paintedQuery('?debug&painted=other')).toBe('?debug&painted=other');
   });
 
-  test('app.painted is assigned in main.ts alone, with no question before the mount, from a dynamic import', () => {
+  test('app.painted is assigned in main.ts alone, with no question before the mount but CI\'s build flag, from a dynamic import', () => {
     const assigns = sourcesOf(SRC).filter((f) => /\bapp\.painted\s*=[^=]/.test(readFileSync(f, 'utf8')));
     expect(assigns.map((f) => f.slice(SRC.length + 1))).toEqual(['main.ts']);
     const main = readFileSync(join(SRC, 'main.ts'), 'utf8');
     const mount = main.slice(main.indexOf('async function mountTrial'), main.indexOf('app.painted = mount'));
-    expect(mount, 'nothing in mountTrial returns before the painted mount').not.toMatch(/\breturn\b/);
+    // the one return is CI's build flag (VITE_PAINTED_GROUND=off, game/test/painted-ground-off.test.ts); no query reaches it
+    expect(mount.match(/\breturn\b/g), 'nothing in mountTrial returns before the painted mount but the build flag').toHaveLength(1);
+    expect(mount).toMatch(/if \(paintedOff\(\)\) return;/);
     expect(mount).toMatch(/await import\('\.\/painted'\)/);
     // the painted module is imported dynamically in main.ts and nowhere else
     const dynamic = sourcesOf(SRC).filter((f) => /import\(\s*'(\.\.?\/)+painted'\s*\)/.test(readFileSync(f, 'utf8')));

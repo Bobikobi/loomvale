@@ -195,9 +195,12 @@ jobs:
           key: painted-${{ hashFiles('game/painted/*.json') }}
       # what the scripts serve: the bundle (with the painted pictures) and game/dist
       - name: Build the game
+        # the Play groups prove the gameplay on the pixel ground in software GL, where the painted page runs at about one frame a second;
+        # the painted page is played on a GPU (`pnpm e2e:local <pr> --post`, the status "e2e on a GPU"). Only this job sets it: a deploy never does
         env:
           PAINTED_STORE: ${{ vars.PAINTED_STORE }}
           PAINTED_REQUIRED: '1'
+          VITE_PAINTED_GROUND: 'off'
         run: |
           pnpm bundle
           pnpm --filter game build

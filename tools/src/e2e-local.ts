@@ -104,7 +104,9 @@ function main(): void {
     if (posting) post(target.sha, 'pending', 'playing on a GPU');
     must('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir, 'installing');
     must('pnpm', ['bundle'], dir, 'the bundle (and the pictures)');
-    must('pnpm', ['--filter', 'game', 'build'], dir, 'building the game');
+    // the painted ground on, whatever the shell holds: the GPU run is where the painted page is proved (CI builds it off, ci.yml)
+    const { VITE_PAINTED_GROUND: _off, ...painted } = process.env;
+    must('pnpm', ['--filter', 'game', 'build'], dir, 'building the game', painted);
     const groups = groupsOf(dir).filter((g) => !only || only.includes(g.group));
     if (groups.some((g) => g.build3d)) must('pnpm', ['exec', 'tsx', 'tools/src/site/build-3d.ts'], dir, 'building the 3D door');
     for (const g of groups) {
