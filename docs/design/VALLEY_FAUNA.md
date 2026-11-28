@@ -1,6 +1,6 @@
 # The valley's fauna: eight kinds to add (a proposal)
 
-Status: proposal, 28.11.2026, public #963 (part 2; part 1 is #964, the near-animals count and refill). It builds nothing. No kind below enters the content before its drawn art is in the kit (AGENTS.md, "The whole game is drawn rich"; DECISIONS 2026-10-23: `pnpm check` refuses a new 16 px sprite). The art list is section 5; **colours are OPEN**, judged by the art lane that draws each kind under [PLACE_LOOK.md](../art/PLACE_LOOK.md).
+Status: approved by the owner 28.11.2026 (section 6), public #963 (part 2; part 1 is #964, the near-animals count and refill). It builds nothing. No kind below enters the content before its drawn art is in the kit (AGENTS.md, "The whole game is drawn rich"; DECISIONS 2026-10-23: `pnpm check` refuses a new 16 px sprite). The art list is section 5; **colours are OPEN**, judged by the art lane that draws each kind under [PLACE_LOOK.md](../art/PLACE_LOOK.md).
 
 Where a kind already has a row in [BESTIARY.md](BESTIARY.md) section 1 and [BESTIARY_LANDS.md](BESTIARY_LANDS.md) section 2 (ground fowl, bone hound, great eagle), its numbers are used unchanged and this page only says where the kind stands in the valley. Five kinds are **new** to the design (marsh duck is only named in BESTIARY 4): red fox, marsh duck, dragonfly, hedgehog and the ruin bat. The two hostile kinds are monsters of the other worlds at the valley's rims, taken from the paper kinds of BESTIARY_LANDS 3.1 and 3.2 and CREATURES.md; their art is new invented creatures.
 
@@ -116,11 +116,20 @@ Eight stills and forty-nine clip sheets in all. Per kind, the pictures the game 
 
 The stills go first, in the order the owner picks (section 6, question d); each clip follows its still's route.
 
-## 6. Open for the owner
+## 6. The owner's answers (28.11.2026)
 
-**The hostile question, one line:** confirm the two rim monsters (the bone hound at the south rim, the great eagle at the north rim, and where the eagle may stand), or name others.
+The owner, in chat (translated): "The animals are approved, and on the monsters' story I go along" (with the manager's recommendation A).
 
-Smaller questions, each with the default this page was written on:
+- **The six animals** (ground fowl, marsh duck, red fox, dragonfly, hedgehog, ruin bat): approved as proposed. Each enters the content
+  only with its drawn art.
+- **The rim monsters, for now one:** the bone hound at the south rim (the Tangle, night only, 20:00 to 05:00), a hazard seen from afar
+  and avoided until the fight lands. **The north rim waits** for the painted valley's rims or the first region outside the valley; the
+  great eagle is not placed.
+- **Why it comes:** spoken in the world, never by the narrator (STORY S1): a townsperson's rumour with two readings (S4), along the lines
+  of "on some nights something comes up from the south into the Tangle". The story-keeper writes the line and its speaker; the line
+  waits for that review, and the page states no reason itself.
+
+Smaller questions, answered by the defaults this page was written on (the owner's approval covers them):
 
 - **(b) Do the hedgehog and the bat give the night life?** Default: yes, both harmless, night ambient only. A no drops them and the ambient count is four, still in range.
 - **(c) The fox at tier 2.** Default: yes, so the fox pays above the hare. A no puts it at tier 1 and its goods drop to the hare's.
