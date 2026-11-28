@@ -9,8 +9,10 @@ import { join } from 'node:path';
 
 import { PNG } from 'pngjs';
 
-/** Side of the small copy the leak is measured on: enough for the outline of a 64 px object and a 1024 px draw alike. */
+/** Side of the grid the leak is measured on: a 64 px cut is enlarged to it by nearest neighbour and a 1024 px draw is sampled down to it, so the two of a pair read alike (averaging would blend a dither into key colour). */
 export const MEASURE_SIDE = 256;
+/** A patch of key colour smaller than this many pixels of the grid is picture noise (jpeg), not a patch. */
+export const MIN_PATCH = 8;
 
 /** A pixel that reads as the magenta key colour (and its darker and lighter shades): red and blue both well above green, and near each other. */
 export function isKey(r: number, g: number, b: number): boolean {
@@ -20,6 +22,8 @@ export function isKey(r: number, g: number, b: number): boolean {
 export interface Leak {
   /** Key-coloured pixels that the background cannot reach from the picture's edge, as a share of the object (its pixels plus those). */
   share: number;
+  /** How many separate patches of key colour sit inside the object: bleed is many small ones, a legitimate hole (a key's ring, a rope's loop) is one or two. */
+  patches: number;
   /** The share of the whole picture that is the key colour, background included. */
   keyShare: number;
   /** The object's pixels: what is not background. */
@@ -58,7 +62,26 @@ export function measureLeak(png: PNG): Leak {
     if (y < h - 1) push(x, y + 1);
   }
   const object = w * h - bgCount;
-  return { share: object === 0 ? 0 : (keys - bgCount) / object, keyShare: keys / (w * h), object };
+  // count the enclosed patches (4-connected)
+  let patches = 0;
+  for (let i = 0; i < w * h; i += 1) {
+    if (key[i] !== 1 || bg[i] === 1) continue;
+    bg[i] = 1;
+    stack.push(i);
+    let area = 0;
+    while (stack.length > 0) {
+      const j = stack.pop()!;
+      area += 1;
+      const x = j % w;
+      const y = (j - x) / w;
+      if (x > 0) push(x - 1, y);
+      if (x < w - 1) push(x + 1, y);
+      if (y > 0) push(x, y - 1);
+      if (y < h - 1) push(x, y + 1);
+    }
+    if (area >= MIN_PATCH) patches += 1;
+  }
+  return { share: object === 0 ? 0 : (keys - bgCount) / object, patches, keyShare: keys / (w * h), object };
 }
 
 /** A picture file of any kind the store holds (png, jpg), cut down to a small png by ffmpeg, or null when it cannot be read. */
@@ -72,4 +95,12 @@ export function smallPng(file: string, side = MEASURE_SIDE): PNG | null {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/** A picture's own pixel size by ffprobe, or null when it cannot be read. */
+export function imageSize(file: string): [number, number] | null {
+  const run = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', file], { encoding: 'utf8' });
+  if (run.status !== 0) return null;
+  const m = /^(\d+)x(\d+)/.exec(run.stdout.trim());
+  return m === null ? null : [Number(m[1]), Number(m[2])];
 }
