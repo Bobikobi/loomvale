@@ -112,6 +112,23 @@ export interface Draft {
   review_by?: string;
   review_note?: string;
   looks_like?: string;
+  /**
+   * What the picture shows, by code (`pnpm art:drafts tag`, tags.ts): a body (`human`, `elf`, `skeleton`, a creature id, an NPC
+   * id), an object (a kit id or a pool entry), or `unknown`. Never a guess: `unknown` stays until a source says it.
+   */
+  subject?: string;
+  /** What it does: `walk`, `idle`, `hit`, ... or `still`; `unknown` when no source says it. */
+  verb?: string;
+  /** From where: `front`, `back`, `side`, `three-quarter`, `top`, `none`; `unknown` when no source says it. */
+  view?: string;
+  /** The kit file(s) this draft became, by the repo path of the sprite or sheet. */
+  in_game?: string[];
+  /** The near-duplicate group: the id of its first member (same subject, verb and view, a close perceptual hash). Similar takes stay as variants. */
+  group?: string;
+  /** The perceptual hash the group was made from (16 hex), kept so a second run needs no picture. */
+  phash?: string;
+  /** Who wrote the tags: `code` for the tagger. Separate from `review_by`, which belongs to the reviewer and is never touched. */
+  tag_by?: string;
   /** The prune rule's reason code when the files were removed from the store (`pnpm art:prune`); the index line stays. */
   removed?: string;
   /** When the removal was made, from the amendment's `at`. */
@@ -121,7 +138,7 @@ export interface Draft {
 }
 
 /** The fields a later line may set; the others are the draft as it arrived. */
-export const AMENDABLE = ['stored', 'review', 'review_by', 'review_note', 'looks_like', 'model', 'round', 'ramps', 'pool', 'seed', 'recipe', 'removed'] as const;
+export const AMENDABLE = ['stored', 'review', 'review_by', 'review_note', 'looks_like', 'model', 'round', 'ramps', 'pool', 'seed', 'recipe', 'removed', 'subject', 'verb', 'view', 'in_game', 'group', 'phash', 'tag_by'] as const;
 
 export interface Amendment extends Partial<Pick<Draft, (typeof AMENDABLE)[number]>> {
   id: string;
@@ -1079,16 +1096,23 @@ export function runCli(argv: readonly string[]): number {
       say(stats(index));
       return 0;
     default:
-      throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats> ...');
+      throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats|tag|find|pages> ...');
   }
 }
 
 const entry = process.argv[1];
 if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
-  try {
-    process.exitCode = runCli(process.argv.slice(2));
-  } catch (error) {
+  const fail = (error: unknown): void => {
     process.stderr.write(`${(error as Error).message}\n`);
     process.exitCode = 1;
+  };
+  // the order commands (tag, find, pages) live in tags-cli.ts, which reads this file: loaded after this module is whole, not awaited by it
+  if (['tag', 'find', 'pages'].includes(process.argv[2] ?? '')) import('./tags-cli.js').then((m) => { process.exitCode = m.runTagsCli(process.argv.slice(2)); }).catch(fail);
+  else {
+    try {
+      process.exitCode = runCli(process.argv.slice(2));
+    } catch (error) {
+      fail(error);
+    }
   }
 }
