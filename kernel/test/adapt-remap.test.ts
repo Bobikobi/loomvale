@@ -142,6 +142,7 @@ describe('a classic save on the painted valley', () => {
       p.own = { at: [at[0], at[1]], lit: 0, until: 1, log: 1 };
       p.carcasses = [{ id: 1, kind: 'core/roe', at: [at[0], at[1]], grade: 1, since: 0 }];
       p.ground = { [`${at[0]},${at[1]}`]: { 'core/berry': 2, 'core/stick': 1 } };
+      p.packs = [{ id: 1, at: [at[0], at[1]], items: { 'core/berry': 2 }, until: 9_999_999 }];
       p.stones = { taken: {}, placed: { [`${at[0]},${at[1]}`]: { 'core/stone': 3 } }, returns: [] };
       const a = adaptState(painted, saved)!.player;
       // the player stands on the nearest tile a foot reaches before the bridge is mended
@@ -151,6 +152,10 @@ describe('a classic save on the painted valley', () => {
       for (const [item, qty] of Object.entries(p.bag)) expect(a.bag[item]).toBe(qty);
       expect(a.own).not.toBeNull();
       expect(a.carcasses).toHaveLength(1);
+      // a pack a fall left lies on the same place of the redrawn valley, whole
+      expect(a.packs).toHaveLength(1);
+      expect(a.packs![0]).toMatchObject({ id: 1, items: { 'core/berry': 2 }, until: 9_999_999 });
+      expect(a.packs![0]!.at).toEqual(remapTile(painted, [at[0], at[1]]));
       expect(Object.values(a.ground ?? {})).toEqual([{ 'core/berry': 2, 'core/stick': 1 }]);
       expect(Object.values(a.stones!.placed)).toEqual([{ 'core/stone': 3 }]);
     }
@@ -175,6 +180,8 @@ describe('a classic save on the painted valley', () => {
     p.snares = [{ at: [bridge.x, bridge.y + 1], readyDay: 2 }];
     p.ground = { [`${bridge.x},${bridge.y}`]: { 'core/berry': 2 }, [`${bridge.x + 1},${bridge.y}`]: { 'core/berry': 3, 'core/stick': 1 } };
     p.preyReturns = { [`${spot.kind}@${spot.x},${spot.y}`]: 900 };
+    const kin = classic.map.creatures!.spots.filter((s) => s.kind === spot.kind);
+    p.preySeats = { [`${kin[0]!.kind}@${kin[0]!.x},${kin[0]!.y}`]: `${kin[1]!.kind}@${kin[1]!.x},${kin[1]!.y}` };
     p.stones = { taken: { '0': true }, placed: { [`${bridge.x},${bridge.y}`]: { 'core/stone': 2 } }, returns: [{ key: `${bridge.x + 1},${bridge.y}`, kind: 'core/stone', at: 5 }] };
     const a = adaptState(painted, saved)!.player;
     const now = painted.map.slots.find((s) => s.id === 'core/old-bridge')!;
@@ -200,6 +207,11 @@ describe('a classic save on the painted valley', () => {
     // a cooldown follows its spot only when the carried tile is a spot of the same kind on the painted map
     const spots = new Set(painted.map.creatures!.spots.map((s) => `${s.kind}@${s.x},${s.y}`));
     for (const key of Object.keys(a.preyReturns ?? {})) expect(spots.has(key)).toBe(true);
+    // a seat is kept only when both its spots are spots of one kind on the painted map, else the animal goes home
+    for (const [home, seat] of Object.entries(a.preySeats ?? {})) {
+      expect(spots.has(home) && spots.has(seat)).toBe(true);
+      expect(home.split('@')[0]).toBe(seat.split('@')[0]);
+    }
   });
 
   test('the carry is made once, and is pure', () => {
