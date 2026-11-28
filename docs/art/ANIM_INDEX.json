@@ -1,0 +1,4618 @@
+{
+ "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
+ "totals": {
+  "cells": 323,
+  "in game": 187,
+  "draft only": 67,
+  "missing": 69,
+  "asked": 254,
+  "askedMissing": 33
+ },
+ "tagged_drafts": 2394,
+ "bodies": [
+  {
+   "id": "human",
+   "kind": "race",
+   "cells": [
+    {
+     "body": "human",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 11,
+     "file": "content/kit/core/chars/human_down.png",
+     "takes": 2,
+     "groups": [
+      "04405f78a665cf12",
+      "093e68a0775aabb2",
+      "0d3aedc63cfc483f",
+      "0fea9ac9eee4b9f8",
+      "1232dfe0af8c8faf",
+      "347fc86e4417db88",
+      "3db69b2066fef6d5",
+      "4e7355171d3b184e",
+      "54d48691ac3efd23",
+      "57057b4fcbe06b6b",
+      "5b80a0d6f7b0d71b",
+      "70cff2e25d32f6f6",
+      "90792c8423b19284",
+      "9c2bd261527ff66a",
+      "bc784991036c7392",
+      "c7507a44a28eea80",
+      "eceb6d25bb38fbc9",
+      "fa85a481c0d9ad3e",
+      "fba936d9d3363de8",
+      "fc0d3a2c42c91c0b"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 11,
+     "file": "content/kit/core/chars/human_up.png",
+     "takes": 2,
+     "groups": [
+      "0c697ffed0f2cc1c",
+      "108f7ebb2b2e7248",
+      "756ab3bc3645500d",
+      "7c9bd64555bc1b61",
+      "b32e7c42c881ec7b",
+      "f2c7da1535e0deb9"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 11,
+     "file": "content/kit/core/chars/human_left.png",
+     "takes": 2,
+     "groups": [
+      "009822197fcbbe79",
+      "03825da05bd16d9e",
+      "0bc7d38dea61b667",
+      "0e10ccfb48094c9f",
+      "238451cf606baaa3",
+      "2614c79c5eba9d09",
+      "27b66345d73bba80",
+      "295fba5e47dae8c8",
+      "339e14fcaad9d0a7",
+      "36e690631a07f93e",
+      "3d3fa71aa62dc395",
+      "445b8d467221f640",
+      "5b8d835d5e3c35b9",
+      "732fd4dbed159e11",
+      "86a4f6274d2d8747",
+      "c0cca988f764701b",
+      "c4c549ddcee85762",
+      "efd4cf9b62f54683"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "strike",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_strike_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "strike",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_strike_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "strike",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_strike_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "guard",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_guard_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "guard",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_guard_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "guard",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 55,
+     "file": "content/kit/core/chars/human_guard_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "dodge",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_dodge_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "dodge",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_dodge_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "dodge",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_dodge_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "hit",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_hit_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "hit",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_hit_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "hit",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_hit_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "fell",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_fell_front.png",
+     "takes": 1,
+     "groups": [
+      "d2a2fa5aa6bcd571"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "fell",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_fell_back.png",
+     "takes": 1,
+     "groups": [
+      "1a5f2735a4f3ff6d"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "fell",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_fell_left.png",
+     "takes": 1,
+     "groups": [
+      "b0468c88ca632aac"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "quarry",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_quarry_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "quarry",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_quarry_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "quarry",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/human_quarry_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "fish",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_fish_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "fish",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "fish",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 16,
+     "file": "content/kit/core/chars/human_fish_left.png",
+     "takes": 1,
+     "groups": [
+      "672a855bf07a5fd2"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "pickup",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_pickup_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "pickup",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_pickup_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "pickup",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/human_pickup_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "dig",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 25,
+     "file": "content/kit/core/chars/human_dig_front.png",
+     "takes": 1,
+     "groups": [
+      "238e48ed72cea0a5"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "dig",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 25,
+     "file": "content/kit/core/chars/human_dig_back.png",
+     "takes": 1,
+     "groups": [
+      "173c3527d9faf6f6"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "dig",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 25,
+     "file": "content/kit/core/chars/human_dig_left.png",
+     "takes": 2,
+     "groups": [
+      "6ee1568593dfa8bc",
+      "d44350f4c7b5e04e"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "carry",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_carry_front.png",
+     "takes": 3,
+     "groups": [
+      "2b8dee5627e026f5",
+      "34d148f13d1d3eec",
+      "4e052d8c41b2c7c1",
+      "a2fa4597d6c79db5"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "carry",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_carry_back.png",
+     "takes": 3,
+     "groups": [
+      "0cc6f52c488e7b3c",
+      "108a5a3f2e6e368a",
+      "427b5a79f634a9ea",
+      "4b762799a51439f6",
+      "4dd13a6d880487c7",
+      "894d254f2ca44354"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "carry",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_carry_left.png",
+     "takes": 3,
+     "groups": [
+      "08565df72ab7086d",
+      "152ad272f71094dc",
+      "177a80b820b904be",
+      "457dd150eac03bd5",
+      "4e094cad6f78c58d",
+      "5926629533594f6c",
+      "88943a038c95ba52",
+      "d646b2aa3083ee99",
+      "f2c696a1bdfe5cba"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "throw",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_throw_front.png",
+     "takes": 1,
+     "groups": [
+      "234cd47bac0d6ad4",
+      "38c53f3929eea014",
+      "5b0dca273c753cc8",
+      "6671547c14f07638",
+      "fdd7a20e9a5887ed"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "throw",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_throw_back.png",
+     "takes": 1,
+     "groups": [
+      "11bb08e23e17d423",
+      "6115ef05c3153a4e",
+      "7be5d77f46903222",
+      "939d3cd2e294540f",
+      "c9db581a3d0fecd5",
+      "e943a9fc027e02b0"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "throw",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_throw_left.png",
+     "takes": 3,
+     "groups": [
+      "01104759526e99c8",
+      "12f6f031789da16e",
+      "1484b1b5a6da4891",
+      "20e0f57c196389cc",
+      "22a48ef41c344dca",
+      "278e408dbc41de31",
+      "31145a4b84317541",
+      "36222f00f2e96d8a",
+      "5f0eb5f2ca629765",
+      "66c6e55596467c61",
+      "7d5576638dc1da03",
+      "90731b1068517a88",
+      "953fe6462c9a9510",
+      "99ec2e2e9013bcae",
+      "a1ba090889270098",
+      "cbfe2d8da59089b8",
+      "d318455c81db3189",
+      "dcf0fecb7dd73a05",
+      "e44e0134e889743a"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "push",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_push_front.png",
+     "takes": 1,
+     "groups": [
+      "1cf8d68ea9de02e0",
+      "71e8b44bd212a66f",
+      "c8cdc63212d3770f",
+      "d79ef323b7079ed5"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "push",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_push_back.png",
+     "takes": 2,
+     "groups": [
+      "01a12b6ea89298ea",
+      "032dc2ac65f850a1",
+      "0b2336285c0b9ca7",
+      "14390f0c4ccd3fb2",
+      "17e2467c98477066",
+      "65430398a1238cfc"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "push",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_push_left.png",
+     "takes": 2,
+     "groups": [
+      "033eecd5ee64cc52",
+      "32a6ab886e5e5e1a",
+      "333b1e8e089ffca2",
+      "487cf67bbb61d1e1",
+      "5c7c46ea47afdf46",
+      "db5abf243a8d4fac"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "lift",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_lift_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "lift",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_lift_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "lift",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/human_lift_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "jump",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 13,
+     "file": "content/kit/core/chars/human_jump_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "jump",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 13,
+     "file": "content/kit/core/chars/human_jump_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "jump",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/human_jump_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "land",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 10,
+     "file": "content/kit/core/chars/human_land_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "land",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 10,
+     "file": "content/kit/core/chars/human_land_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "land",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 10,
+     "file": "content/kit/core/chars/human_land_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "land_hard",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 14,
+     "file": "content/kit/core/chars/human_land_hard_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "land_hard",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_land_hard_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "land_hard",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 14,
+     "file": "content/kit/core/chars/human_land_hard_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "die",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 19,
+     "file": "content/kit/core/chars/human_die_front.png",
+     "takes": 2,
+     "groups": [
+      "0708a4f488e5572d",
+      "32b592c52679ad71"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "die",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 15,
+     "file": "content/kit/core/chars/human_die_back.png",
+     "takes": 2,
+     "groups": [
+      "03938e70658734cf",
+      "bab7caf1816c22cf"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "die",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 15,
+     "file": "content/kit/core/chars/human_die_left.png",
+     "takes": 2,
+     "groups": [
+      "2b2de0d74541d726",
+      "3d2d650912e0caef"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "run",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/chars/human_run_front.png",
+     "takes": 2,
+     "groups": [
+      "1085aafc42fa07fc",
+      "fd85e1fc1a810342"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "run",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/chars/human_run_back.png",
+     "takes": 2,
+     "groups": [
+      "5526168a52958233",
+      "f76036def8b8b521"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "run",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/chars/human_run_left.png",
+     "takes": 2,
+     "groups": [
+      "31f474b8ec9ffba8",
+      "e8c24d649fe6bbd3"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "sneak",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/human_sneak_front.png",
+     "takes": 2,
+     "groups": [
+      "dab155f70f5032d2",
+      "fec8be5e0d17e6d9"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "sneak",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 6,
+     "file": "content/kit/core/chars/human_sneak_back.png",
+     "takes": 2,
+     "groups": [
+      "0c8ebb20a0931a4c",
+      "984b5ece736a620b"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "sneak",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 6,
+     "file": "content/kit/core/chars/human_sneak_left.png",
+     "takes": 2,
+     "groups": [
+      "85880db9d63c1462",
+      "a594c4a46fe7d38e"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_idle_front.png",
+     "takes": 3,
+     "groups": [
+      "1b84ca0645c12ea8",
+      "2d002bc8835d9186",
+      "7343ce7956ce140b",
+      "914fad5b4cd31ea1",
+      "9c2182d84f29c7f6",
+      "d051a2d952ee0bdd"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_idle_back.png",
+     "takes": 4,
+     "groups": [
+      "001b3687ffca2da6",
+      "0345af3416a07c38",
+      "041d50733939e287",
+      "0dc0f921df15e5e2",
+      "0ed65ea3b55854ab",
+      "2b2fdd8ce593d437",
+      "39a90afcaafea290",
+      "58d07b6b5886a302",
+      "5fe94673914abd30",
+      "659761625b8f54e8",
+      "773809f5a3c6f167",
+      "b744b9bf55ab35ce",
+      "ba5aad08a3b47142",
+      "c1ad83ef0e6bbd08",
+      "f6bc69d44c3713e7"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_idle_left.png",
+     "takes": 4,
+     "groups": [
+      "0581f62fd9b2e2b4",
+      "0c61cd8bdb6ed0cb",
+      "1d193497fd785971",
+      "229b5163e3fb8c83",
+      "257e61d8663cc6f6",
+      "37a9becf5d5b2eab",
+      "3de8e07953c1995f",
+      "62a798fa105bac92",
+      "7eff0c647a66d461",
+      "9017121320cfc4bf",
+      "91d531c95d6e914d",
+      "92f770b5646d4171",
+      "ac801a00663658b7",
+      "ada9d835e8c3903a",
+      "e0af3b9b757d6935",
+      "f535b6ea5cb1e4e3"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "hit_heavy",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_hit_heavy_front.png",
+     "takes": 1,
+     "groups": [
+      "67b8bfc1e36ea546"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "hit_heavy",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_hit_heavy_back.png",
+     "takes": 1,
+     "groups": [
+      "0bcc4efad319805c"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "hit_heavy",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 17,
+     "file": "content/kit/core/chars/human_hit_heavy_left.png",
+     "takes": 1,
+     "groups": [
+      "0eeba5c5ed0c7127"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "hit_behind",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/human_hit_behind_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "hit_behind",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/human_hit_behind_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "hit_behind",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/human_hit_behind_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "down",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 23,
+     "file": "content/kit/core/chars/human_down_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "down",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 25,
+     "file": "content/kit/core/chars/human_down_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "down",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 25,
+     "file": "content/kit/core/chars/human_down_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "bow",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "bow",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "bow",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "7d1956c3f2a62f30"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "chop",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "3087d542d05fa0d8"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "chop",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "chop",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "ee56cdc7dcdfdabd"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "forage",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "a088c311a7ac0cbb"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "forage",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "forage",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "punch",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "punch",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "punch",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "063e898bea370140"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "slash",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "bda6ed7689aefa58"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "slash",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "fc0e30b3a346ab30"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "slash",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "7f4597ecfb868140"
+     ]
+    },
+    {
+     "body": "human",
+     "verb": "thrust",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "thrust",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "thrust",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "3ee8178a9af369ec"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "elf",
+   "kind": "race",
+   "cells": [
+    {
+     "body": "elf",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 16,
+     "file": "content/kit/core/chars/elf_down.png",
+     "takes": 1,
+     "groups": [
+      "1aa51a7f426672cf",
+      "3fc3721f5d7ee922",
+      "6a1146b7b5840a56",
+      "d7f5f8c54a6d89f4"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 16,
+     "file": "content/kit/core/chars/elf_up.png",
+     "takes": 1,
+     "groups": [
+      "0b48143f9ac13426",
+      "129aace8376e9972",
+      "262c3e826e6b97b2",
+      "3b3b1443d91af6a7"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 16,
+     "file": "content/kit/core/chars/elf_left.png",
+     "takes": 1,
+     "groups": [
+      "0366f7b803fb069b",
+      "1d0a8ebdb96087f3",
+      "32dfdd74a64fa40a",
+      "3f8acf8567b93998",
+      "a81e3542553c4bb2",
+      "ace07b3e95abbd9b",
+      "bf034b17e4238338",
+      "fc39a0ed3a669a65"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "strike",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_strike_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "strike",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_strike_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "strike",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_strike_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "guard",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_guard_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "guard",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_guard_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "guard",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_guard_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "dodge",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_dodge_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "dodge",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_dodge_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "dodge",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_dodge_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_hit_front.png",
+     "takes": 1,
+     "groups": [
+      "1b3ece60134bcda0"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "hit",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_hit_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_hit_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "fell",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_fell_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "fell",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_fell_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "fell",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_fell_left.png",
+     "takes": 1,
+     "groups": [
+      "08cf47cd1311b421"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "quarry",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_quarry_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "quarry",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_quarry_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "quarry",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 12,
+     "file": "content/kit/core/chars/elf_quarry_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "fish",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_fish_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "fish",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_fish_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "fish",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 16,
+     "file": "content/kit/core/chars/elf_fish_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "pickup",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_pickup_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "pickup",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/elf_pickup_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "pickup",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_pickup_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "dig",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "52d0fb9a96d6e35d"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "dig",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "dig",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "d4bdabc91e5302ef"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "carry",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_carry_front.png",
+     "takes": 3,
+     "groups": [
+      "00f88400e1832495",
+      "0371e161237bef92",
+      "0d0d4e222e514e70",
+      "183382d724f0d925",
+      "381d55bd470802ce",
+      "382845d2f13c8c46",
+      "641b7d56020c2ab5",
+      "ac9ab094cc676f8e",
+      "b1c315f972d6c3fd",
+      "b9d449475faae2bf",
+      "c30f8167477e4311",
+      "e0ed2a70000d65cd",
+      "e7975864ccc00512"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "carry",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_carry_back.png",
+     "takes": 3,
+     "groups": [
+      "0cf90bec0d4fd248",
+      "15c3ca1d1d90ef39",
+      "19963ca8b267072d",
+      "34c71792340820d5",
+      "b0a89d4557de4782",
+      "dda5dc48f3b28b6c"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "carry",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_carry_left.png",
+     "takes": 3,
+     "groups": [
+      "0ac99bcf1b537988",
+      "0edb3f24e0af6b57",
+      "2e472fd65b93aa6a",
+      "48a29c0a0b5665b6",
+      "6697e7f31477efde",
+      "7ddfe350d92fbc75",
+      "a713ecfbe94996b9",
+      "ab38d68480db6cb2",
+      "afda9f3d6f01f5be",
+      "ccbce8735e87d52a",
+      "ee83ae2c670632e5"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "throw",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_throw_front.png",
+     "takes": 1,
+     "groups": [
+      "03b3a82d06dd10d8",
+      "118759da214879b6",
+      "6bd10d00e9eb5128",
+      "7d7a3a6de770bc11",
+      "7f3f24d1897bff74"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "throw",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_throw_back.png",
+     "takes": 1,
+     "groups": [
+      "0432c94a2b17be7d",
+      "3abd310e20f8d34f",
+      "55b537aee89cf484",
+      "bba072ade2f296a1"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "throw",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_throw_left.png",
+     "takes": 1,
+     "groups": [
+      "1846070785c1ce1d",
+      "543a000396b24578",
+      "6e7b23c4fb83f1ef",
+      "c063393670903e7e"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "push",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_push_front.png",
+     "takes": 2,
+     "groups": [
+      "0c35c943514b4414",
+      "7359d402efc7e744"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "push",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_push_back.png",
+     "takes": 2,
+     "groups": [
+      "0755f0ff87cec894",
+      "13e8d29cd2057b21",
+      "4a512cdb0d9dca53",
+      "52214c8ac560e674",
+      "93cb2695ff7c27bc"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "push",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_push_left.png",
+     "takes": 2,
+     "groups": [
+      "0cb192e29bebd8b6",
+      "1b1bf35a4d30a388",
+      "38bb025e8f93fee3",
+      "7ac8dd183bd09024",
+      "891ef83dd21c3bc1",
+      "9a3f4aa9a5b4f7a8",
+      "9d99a1e42797ef39",
+      "a38f2d04df1b63b8",
+      "a962cabcaf2e8a63",
+      "c84ad381d4009a06",
+      "dbf702ebe689f7cb"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "lift",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_lift_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "lift",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_lift_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "lift",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/elf_lift_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "jump",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "4d821e38c18516ee"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "jump",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "146a1f5a69e8ca80",
+      "8bf4003f3ba2ae6e"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "jump",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "209bab3563d60418",
+      "b7a5e243fcdc3531"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "land",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "09450dd6ac9636f8"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "land",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "e3ce7dee0dba3ecd"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "land",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "5d745cde58059d57"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "land_hard",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "d081afb844002867"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "land_hard",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "706e76dcab507349"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "land_hard",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "ee1a0e4ea98e12b7"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "die",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "2e15db33959527e8"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "die",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "cca78808f3342444"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "die",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "541ec375799e8c84",
+      "5548eb65bc931715"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "run",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "22825fdf6a8d7e1d",
+      "e56a62f95af3accb"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "run",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "63b86a5b3c25d1c6",
+      "bba5b3a271170c8b"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "run",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "56ad5743d6c37dde",
+      "b34a1f29ceaa0123"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "sneak",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "f99f6685faa43333"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "sneak",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "597df44e85e21a78",
+      "ae00c08ddf32472f"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "sneak",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "573f8a2f38ebaaab"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "idle",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "24f57e9f4a30da21",
+      "920b0b726ec1e8f3"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "idle",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "7de2b519af3e6f84"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "idle",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "3d16195493e43975",
+      "6a396914fba82a9e",
+      "6e2cbcfbc704a95b",
+      "96a837b05392144e"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "hit_heavy",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit_heavy",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit_heavy",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit_behind",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit_behind",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "hit_behind",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "down",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "down",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "down",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "bow",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "bow",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "bow",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "b0a833fe4661e75e"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "chop",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "chop",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "chop",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "043b266aef0fc361"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "punch",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "punch",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "punch",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "8dd0ba666b6199e7"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "slash",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "slash",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "f9f1eae332730520"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "slash",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "9633307b1d78f035"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "talk",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "c39a9840fb02629c"
+     ]
+    },
+    {
+     "body": "elf",
+     "verb": "talk",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "talk",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "thrust",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "thrust",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elf",
+     "verb": "thrust",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "0466a72a383b65a9"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "skeleton",
+   "kind": "race",
+   "cells": [
+    {
+     "body": "skeleton",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 13,
+     "file": "content/kit/core/chars/skeleton_down.png",
+     "takes": 1,
+     "groups": [
+      "00068d89cca21ade",
+      "0110418fe57452eb",
+      "01a4cb9f5e0ca2e7",
+      "05d227fa74b82e04",
+      "1543042b992e7926",
+      "22c99e1275f1171b",
+      "3239f69448a32845",
+      "38fc92a7bcfa7704",
+      "3f8e79b090092be8",
+      "47dd31b06adc019a",
+      "5ad36f94c74df39f",
+      "6e9a81371b308b44",
+      "867f6a47a0604308",
+      "bea4885a8d3dbd9f",
+      "d47ca10fae14d22c",
+      "d62137cedc8de1b0",
+      "e4c32c66d4276df5"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 13,
+     "file": "content/kit/core/chars/skeleton_up.png",
+     "takes": 1,
+     "groups": [
+      "0009323beda68d5b",
+      "0290549ca6058506",
+      "033c8702fec2472b",
+      "04b0b3bd36e4d9c2",
+      "06c489a1b2375434",
+      "0debc50722039164",
+      "14731b77d1042952",
+      "1d31ff535aaf3a68",
+      "3168ef3ce964f5a8",
+      "361a4bc96a8a9c85",
+      "38e246a410c06d00",
+      "41b76a5d72e4f414",
+      "4eec7ca6c178b940",
+      "61bd8e44a49dcee2",
+      "7a0e57a2e30a29f8",
+      "86dba6252b06f42e",
+      "8ec9d027dbdb6ced",
+      "9abce96be7d8818c",
+      "9cf588c6b092bd60",
+      "aac6060578a584eb",
+      "bbb2656e5d40c5b2",
+      "c9d810444675659d",
+      "d0dc2ac50b9ffc3d",
+      "d2165fec4292c459",
+      "e03f8a16e2f5e0b3"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 13,
+     "file": "content/kit/core/chars/skeleton_left.png",
+     "takes": 1,
+     "groups": [
+      "59b010bc506d8f13",
+      "733275c8ed4dfa3d",
+      "e08ac76023655e0c",
+      "fed043b274e86dca"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "strike",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_strike_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "strike",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_strike_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "strike",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 44,
+     "file": "content/kit/core/chars/skeleton_strike_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "guard",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_guard_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "guard",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_guard_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "guard",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 55,
+     "file": "content/kit/core/chars/skeleton_guard_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "dodge",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_dodge_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "dodge",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_dodge_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "dodge",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_dodge_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_hit_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_hit_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_hit_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "fell",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_fell_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "fell",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_fell_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "fell",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_fell_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "quarry",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_quarry_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "quarry",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_quarry_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "quarry",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_quarry_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "fish",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_fish_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "fish",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_fish_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "fish",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_fish_left.png",
+     "takes": 2,
+     "groups": [
+      "0480720b7f0b785b",
+      "7a8744d000bfa534"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "pickup",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_pickup_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "pickup",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 45,
+     "file": "content/kit/core/chars/skeleton_pickup_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "pickup",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 44,
+     "file": "content/kit/core/chars/skeleton_pickup_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "dig",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 3,
+     "groups": [
+      "0bc3b668a121a18e",
+      "4281b26d2786a63c",
+      "4d3a24b8c1c43d4f",
+      "a70cf27de673942f"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "dig",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "dig",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "15b7e8f09faec820",
+      "ac64e97e4bf55d0a"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "carry",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_carry_front.png",
+     "takes": 3,
+     "groups": [
+      "06dc7d9c6085ba04",
+      "3f2b11a3279e7c20",
+      "71a135439a7d4b32"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "carry",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_carry_back.png",
+     "takes": 3,
+     "groups": [
+      "05fd862191ebc27f",
+      "161abd0183c55edb",
+      "19df474b894967a7",
+      "2fb223f0c427e4d8",
+      "47d333e388ad45f1",
+      "4e77caaf8a04c116",
+      "6af4447b73e5bf8d",
+      "e70ddad7adcd9deb"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "carry",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_carry_left.png",
+     "takes": 3,
+     "groups": [
+      "0e012de1b2109f86",
+      "2833aaba9c303b1f",
+      "2b3ff1c225d721a9",
+      "39db1462f19da033",
+      "67a1c342b7531976",
+      "a4c78cd30cae7f58",
+      "f0ddbe51aa5c1bc8"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "throw",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_throw_front.png",
+     "takes": 2,
+     "groups": [
+      "1018623cc72f69f4",
+      "187f971b47581ba1",
+      "20718c888334b4c4",
+      "2dcddcf65fbb1030",
+      "3fa81c174d131b97",
+      "450c2b99a292e9c9",
+      "58eb7f38a7629c9e",
+      "60fdf96d74d039ac",
+      "a2f207fe2d0ecc6a",
+      "c0cd926fbbaf8f69"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "throw",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_throw_back.png",
+     "takes": 1,
+     "groups": [
+      "422529e76f217daf",
+      "51582fcf49160733",
+      "74fd4c710c08b1db",
+      "7b90b383c7764509",
+      "9c839e5119f07b95"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "throw",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_throw_left.png",
+     "takes": 1,
+     "groups": [
+      "0cf30e670f8b8edf",
+      "60e2100fd217ce3f",
+      "78c34b4481a7d4ba",
+      "a4f4d770b507b888",
+      "c7e9902d19522092"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "push",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_push_front.png",
+     "takes": 1,
+     "groups": [
+      "0757ab366dfa1b4a",
+      "0e3af640be958587",
+      "10c9b8cb1fd026d3",
+      "7cf9867e5124bf9a",
+      "ba4494cad7abb06c",
+      "d56da97705271f70",
+      "d8baa546fae140c1"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "push",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_push_back.png",
+     "takes": 2,
+     "groups": [
+      "1222d6a423412105",
+      "3988b98775535f35",
+      "4fbbfc76af89be9a",
+      "6f61afcbb9ddb4de",
+      "79d4ef986fd333fe",
+      "a4330a6b07c1729b"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "push",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_push_left.png",
+     "takes": 2,
+     "groups": [
+      "014b9c403d7773ab",
+      "0ecd8fe4384b71b5",
+      "12faebe832f1f519",
+      "4a741562c22c714d",
+      "567db18cf69b63a3",
+      "9eabc0dcd583e752",
+      "f6f71a92785f92e2"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "lift",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_lift_front.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "lift",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_lift_back.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "lift",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 9,
+     "file": "content/kit/core/chars/skeleton_lift_left.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "jump",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "544ddcd5ec9039c8",
+      "96546e15b42e8779",
+      "a7678060eb5eba28",
+      "c2d8ad988c82fb51"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "jump",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "1206985853e50d27",
+      "d2cc66060ed83ff6"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "jump",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "04fb54aab4c613c9",
+      "d3ff19213b02cd88"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "land",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "land",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "land",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "land_hard",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "land_hard",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "land_hard",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "die",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "die",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "die",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "run",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "590ac93fa19c77f6"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "sneak",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "54d9b0a4978384d8"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "sneak",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "sneak",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "d04c8c10375c3436"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "idle",
+     "view": "front",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "2761381a6742b022",
+      "9dad458ec2dea937",
+      "bfc107d719d8dd9a"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "idle",
+     "view": "back",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "29a4f31853d47f6b",
+      "432f553bf8b19dd3",
+      "903594838b2beabd"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "idle",
+     "view": "side",
+     "state": "draft only",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "1fdb94f689af9d9b",
+      "46c753866f817dda"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit_heavy",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit_heavy",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit_heavy",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit_behind",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit_behind",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "hit_behind",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "down",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "down",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "down",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "chop",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "d6d2006d0606b23c"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "chop",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "chop",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 3,
+     "groups": [
+      "272ef15ddb6336cf",
+      "476d5f242a2d0661",
+      "720e19d47810b8b4",
+      "dc9c0aae9fb5a926"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "forage",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": [
+      "4271bdbf29d59138",
+      "5dee54f8b2da2b2e"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "forage",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "forage",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "slash",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "slash",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "48eb5ac713ec8646"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "slash",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "1b36f381ad9fcebe"
+     ]
+    },
+    {
+     "body": "skeleton",
+     "verb": "thrust",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "thrust",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "skeleton",
+     "verb": "thrust",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "72d1509a88cbbdf8"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crow",
+   "kind": "creature",
+   "cells": [
+    {
+     "body": "crow",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_walk_front.png",
+     "takes": 2,
+     "groups": [
+      "05712bf80c4648ba",
+      "923175a18057aec3"
+     ]
+    },
+    {
+     "body": "crow",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_walk_back.png",
+     "takes": 2,
+     "groups": [
+      "0103c979eb6fb688",
+      "17e5b1eae801b3cb",
+      "18dde617e9bfca5e",
+      "964e947e57b4fb43"
+     ]
+    },
+    {
+     "body": "crow",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_walk_left.png",
+     "takes": 2,
+     "groups": [
+      "0085c71779605973",
+      "0306329ccaea074b",
+      "10c5f8b1669e81bf"
+     ]
+    },
+    {
+     "body": "crow",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_idle_front.png",
+     "takes": 2,
+     "groups": [
+      "09a2ceefc70e8414",
+      "488e9841fb51b45d"
+     ]
+    },
+    {
+     "body": "crow",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_idle_back.png",
+     "takes": 2,
+     "groups": [
+      "0472bc066cde3b53",
+      "0e017d95442b39da"
+     ]
+    },
+    {
+     "body": "crow",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_idle_left.png",
+     "takes": 2,
+     "groups": [
+      "02b406c909f973b8",
+      "0acbe762058e84d2",
+      "186ef0c7dd390fef"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hare",
+   "kind": "creature",
+   "cells": [
+    {
+     "body": "hare",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_walk_front.png",
+     "takes": 2,
+     "groups": [
+      "1343a81f6f6daa98",
+      "228c602f787ffb30",
+      "265c96f56ff84211",
+      "3e4892545250395a"
+     ]
+    },
+    {
+     "body": "hare",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_walk_back.png",
+     "takes": 2,
+     "groups": [
+      "03ca07df3489a97a",
+      "0ad5b4555fa061f3",
+      "0b0a82d3cb8f2835",
+      "27cf76708600320a",
+      "29c106351f799576",
+      "39bb571f0f5e19cd",
+      "480b08a2ee725043"
+     ]
+    },
+    {
+     "body": "hare",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_walk_left.png",
+     "takes": 2,
+     "groups": [
+      "0a510c2e4629df77",
+      "1dca179b58f09d35",
+      "1f2adf59f290fe56",
+      "3318e8ab07d89390",
+      "899ce7c6cc9086a6",
+      "a38b785a53e0ffa4",
+      "f7b6494934c3af43"
+     ]
+    },
+    {
+     "body": "hare",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_idle_front.png",
+     "takes": 2,
+     "groups": [
+      "0ccc6ad9b43da1f9",
+      "3defff0e423e70de"
+     ]
+    },
+    {
+     "body": "hare",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_idle_back.png",
+     "takes": 2,
+     "groups": [
+      "059f4990ddc02764",
+      "0ea1fe5dc0a5895a"
+     ]
+    },
+    {
+     "body": "hare",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_idle_left.png",
+     "takes": 2,
+     "groups": [
+      "0c983d3b5439ef64",
+      "177cb322038bc5b7"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "roe",
+   "kind": "creature",
+   "cells": [
+    {
+     "body": "roe",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_walk_front.png",
+     "takes": 4,
+     "groups": [
+      "00e8405bdf02aa19",
+      "0534ebb1cfadf7ce"
+     ]
+    },
+    {
+     "body": "roe",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_walk_back.png",
+     "takes": 4,
+     "groups": [
+      "0052a63fc2d2384d",
+      "057cf87b1ea669fc",
+      "0ee5a3f6ba71e6c5",
+      "70c1323268b949ce",
+      "ba4d9c70c580c12d"
+     ]
+    },
+    {
+     "body": "roe",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_walk_left.png",
+     "takes": 3,
+     "groups": [
+      "03ab95e5d7d0e393",
+      "05799bf576600c18",
+      "34218bf74f7a5822",
+      "50386f6617ce4c5e",
+      "89d52ed58edbff6b",
+      "9a8ed33b3b25ffbd"
+     ]
+    },
+    {
+     "body": "roe",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_idle_front.png",
+     "takes": 4,
+     "groups": [
+      "041c9c9dd10e9cf6",
+      "16e740d5b268aa55"
+     ]
+    },
+    {
+     "body": "roe",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_idle_back.png",
+     "takes": 4,
+     "groups": [
+      "0341cc1ba0c559ac",
+      "08883682b7b84c9b"
+     ]
+    },
+    {
+     "body": "roe",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_idle_left.png",
+     "takes": 2,
+     "groups": [
+      "03e8a3624eece5f6"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sparrow",
+   "kind": "creature",
+   "cells": [
+    {
+     "body": "sparrow",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_walk_front.png",
+     "takes": 2,
+     "groups": [
+      "01b4981878c70bfc",
+      "1b3a3d8fb5b213fe",
+      "1fde269b639f3258",
+      "4d256ee2a570e5ea",
+      "aef9a88d61f7a713"
+     ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_walk_back.png",
+     "takes": 2,
+     "groups": [
+      "0b5dc72c8022d75b",
+      "0b7fedf89432f7c0",
+      "28437a59f84631b1",
+      "5f8772477f32818d",
+      "9846aa7416db58df"
+     ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_walk_left.png",
+     "takes": 2,
+     "groups": [
+      "01eb4d88fe52ea9f",
+      "08862638e40f17f8",
+      "2837d5dca2d39beb",
+      "39033ad2af094058",
+      "6eba93ffd459d2cd",
+      "c1a52e40696bde1f",
+      "c72cc42ada690f30"
+     ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_idle_front.png",
+     "takes": 2,
+     "groups": [
+      "078dd100f0b2c299",
+      "2571a1bc3011bea5",
+      "44a969c67a41a6e7",
+      "8d2d7788e010c74c",
+      "ebd5d86a3ea2ee13"
+     ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_idle_back.png",
+     "takes": 2,
+     "groups": [
+      "0499707e93439c3a",
+      "057f787ab089ae31",
+      "22d8ea19631c1e31",
+      "55cae5e3564fd853",
+      "e51c3966a1d99211",
+      "e950fad48123b45f",
+      "eaf0a1b5e8eb160c",
+      "f827c09fff896f2f"
+     ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_idle_left.png",
+     "takes": 2,
+     "groups": [
+      "07f30593b19a1a6b",
+      "150d5e04e5e0eb22",
+      "7e2321fa830ecf72",
+      "b37b706b5a33232f"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trout",
+   "kind": "creature",
+   "cells": [
+    {
+     "body": "trout",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/trout_walk_front.png",
+     "takes": 4,
+     "groups": [
+      "009f4bbea62b7420",
+      "00bd02db35100c05",
+      "0e010723b84c2922",
+      "11ae1404c0b65a80",
+      "2c48438d157cff7c",
+      "2cf64d42ffc7f676",
+      "2d6fc2f1394281a8",
+      "3109e712ea062bc9",
+      "503130b3d4bad97e",
+      "58479075641115e7",
+      "629a47f743f392ec",
+      "660dbc5f3ea464d2",
+      "68228bb1a33d8086",
+      "6b3a8747e8af7517",
+      "6c13b6519b840735",
+      "6d22c7733b6c786b",
+      "6d89efc4086db88f",
+      "7733628f02bf1ab4",
+      "7e1aebd4f980d2b8",
+      "7ebd635db3bfb07d",
+      "84e0d392ec1f0ac0",
+      "87d84b2566c60b6b",
+      "8d3cc3a1a7040853",
+      "96de5fe081cfb253",
+      "9b4c8cede30d2f5e",
+      "a5759d12c67943e5",
+      "a72c41f4d2523003",
+      "a8802c89b1304fe0",
+      "ad4a30aee31f5bba",
+      "ae1e642aa6e6a500",
+      "ae5c3b7c1826f99c",
+      "b0ca61b8e087bb1e",
+      "b2f5882f2ac2007a",
+      "b37060ba7678920e",
+      "c224460eb2ae7e7f",
+      "c3f046f3da89b13f",
+      "c52a74da5b201b41",
+      "c5c5d360de10cf11",
+      "c9675a9921d4bfc2",
+      "cdac0e1846b51cee",
+      "d5c344350b4d6f33",
+      "e5f1b631ea87ab16",
+      "e7573d212d2af0ba",
+      "e8a3b87f6d40403e",
+      "ed5cbc5bc9683e25",
+      "fea9da299c01cdbd"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/trout_walk_back.png",
+     "takes": 4,
+     "groups": [
+      "05f622e2265cc1ec",
+      "09c9210cc0c50f86",
+      "0d6f1e5f775d7bf8",
+      "1267b57c73a12f28",
+      "20906d03b78be8b0",
+      "263e4ad220fc753b",
+      "29a60f4323e2435c",
+      "374dc02271ef3eb0",
+      "3b71ac842232fff3",
+      "3c8ac18bb8c69b4b",
+      "3d558419a3d3e6a4",
+      "3f5eac7fe0dae841",
+      "5d3f713d6cf3e7e5",
+      "68db35f911b75f3e",
+      "69bb6e35530fa8c5",
+      "6d137f2f34241e88",
+      "71961b91eee9ce59",
+      "74f5ce87afb5a3c8",
+      "7720485b12b388f6",
+      "7fd0d3473e56f068",
+      "94d0fdb2958370c0",
+      "965de1299ac96b0d",
+      "9ff7ff1a03522c4e",
+      "aa8e84867a7c90b3",
+      "aadd44317e197b33",
+      "ab2a349bc68039cb",
+      "c6273948677d10c8",
+      "d07e5d7102af3892",
+      "ee919e7aa3ab6bfd"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/trout_walk_left.png",
+     "takes": 2,
+     "groups": [
+      "103775b57b3d8d06",
+      "202831650a1961d8",
+      "454d808373e72d11",
+      "76ce1d5c2e643a9b",
+      "858073827a21d6e8",
+      "b1a32cc6b0b887b8",
+      "d6bdedacaf3881e6"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/trout_idle_front.png",
+     "takes": 4,
+     "groups": [
+      "03350416b7e88d4f",
+      "0554a9b9b390af8b",
+      "07ac9fc3a6167574",
+      "0ee3e0f3a759d85e",
+      "15cf40cec3293aa4",
+      "22e497761c1be021",
+      "2dff600778ad6fed",
+      "3b400f66c6524ccf",
+      "41ee0478f03f7feb",
+      "460656f598c4498a",
+      "47ef18f593153f2a",
+      "4ca62c8a16f06c78",
+      "51606bb3dcb8eb05",
+      "52d7500e41c23628",
+      "69d03743f673e3f5",
+      "6defdd7a8957b463",
+      "7b3f825558350c05",
+      "803e5d73a848e6fb",
+      "80e81b0618779b4e",
+      "81d4606726821b9b",
+      "831651e668a7cde3",
+      "834af1fa5fd21641",
+      "834f2326d147e2a0",
+      "869eb3240e128410",
+      "879c7ca1dc16bca3",
+      "8b995d7a7e06d8af",
+      "9711884c629941d0",
+      "9aa37307a4072b7b",
+      "9ef6a399e8906245",
+      "a034697bb282c7c5",
+      "a2b443f93aac95d8",
+      "a656dc98669ae81d",
+      "ad424543362c25ad",
+      "b09a9613a2ea617e",
+      "b75fcafc78b499d6",
+      "b8192a4d19217117",
+      "bda39bceb8ace3f2",
+      "c525b03990734d44",
+      "c85a859b3fbee7ef",
+      "d63de3da03c5e3f5",
+      "e26492fcde838bc3",
+      "e6628c663643501b",
+      "ea6c149466d62d86",
+      "eab58c3c9028ceb9",
+      "f3d74110cb950b63",
+      "f48cc63b4438c064"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/trout_idle_back.png",
+     "takes": 4,
+     "groups": [
+      "01866b6047eaa82e",
+      "0379eb7c150e9d70",
+      "0534fca08acbeca1",
+      "09d737e90e7c7318",
+      "114228b10e5187e7",
+      "1e29f0623ac155af",
+      "2d49dd5b945cef4c",
+      "387bfc9d4c63547f",
+      "45be6abd51158fbc",
+      "4a7394429bae59f4",
+      "4f2c0235392446a7",
+      "511d9b046b8b836d",
+      "5725418c101be5f8",
+      "5956b04b96948a1f",
+      "71bd4b85c7d720f5",
+      "72f351f1cb230c6d",
+      "7e8bd4b6d4f4409a",
+      "80a2c4c8eb7c8460",
+      "8182c564bbb4acc1",
+      "8df42ec2abd5a501",
+      "99ab0411f228f785",
+      "a1043c7029c10bcd",
+      "c444c5f495af0f51",
+      "e08be688aa7e17ad",
+      "e0db710d0c711949",
+      "e9cca2336590f0ae",
+      "ecdf4084c38c9218",
+      "f104961cef863c11",
+      "f593c4386227586e",
+      "f9271b4bd6ac6c95"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/trout_idle_left.png",
+     "takes": 2,
+     "groups": [
+      "1f9d770d9ba59127",
+      "718a27eb2272834b",
+      "8d31f78393aed1b4",
+      "b80bddf74e4d759f",
+      "d5df535f59a8104f",
+      "e0f7f14de94b1b9c",
+      "f8b4829a82cbe167"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "still",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "still",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "59b1e425d9a162cd"
+     ]
+    },
+    {
+     "body": "trout",
+     "verb": "still",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    }
+   ]
+  },
+  {
+   "id": "wolf",
+   "kind": "creature",
+   "cells": [
+    {
+     "body": "wolf",
+     "verb": "walk",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/wolf_walk_front.png",
+     "takes": 2,
+     "groups": [
+      "0ca2d64b08bed91f",
+      "2307abdd0aa83e31",
+      "3ffe29a86ac80ca8",
+      "439b33ba9f7ff2bc",
+      "55ab8f09863fa2eb"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "walk",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/wolf_walk_back.png",
+     "takes": 3,
+     "groups": [
+      "0bd13df86e6e5590",
+      "11d6992784989883",
+      "355fdf53a7e856e2",
+      "7384df5d8fb1d543"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "walk",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/wolf_walk_left.png",
+     "takes": 2,
+     "groups": [
+      "0160003ed6d4435e",
+      "07b9bc67d6405c8c",
+      "081ce003a5284074",
+      "09ce21ab19d04d63",
+      "0cbe819d0ce942da",
+      "1e231aa4bd761740",
+      "302cff3860f2a81e",
+      "3033a5433274070f",
+      "3ccfda5ea578cd94",
+      "5a8bc8258f41878d",
+      "7d44348ab97be5a1",
+      "ccab2c676fbe1182"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "walk",
+     "view": "three-quarter",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "067ef43c9f733532",
+      "06ea291d17e6346c",
+      "1025df60bcd1fd9a",
+      "27bebd596218521b",
+      "2c0a4f6ce7c7ba6a",
+      "2c506b9d65910e11",
+      "335c2d6cf707fb63",
+      "4023a9682230fcc4",
+      "6b346397d23ceb3f",
+      "b9f648e896f6943d"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "push",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "push",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "89a84bfba58a9713"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "push",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "push",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "idle",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/wolf_idle_front.png",
+     "takes": 2,
+     "groups": [
+      "112f4517a607ab1b",
+      "1aa7cdef6fa40d8b",
+      "1bc314ad502f07e1",
+      "1f766e54b93b5068",
+      "31d0cd52837e8785",
+      "c42afa7d5e873575"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "idle",
+     "view": "back",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/wolf_idle_back.png",
+     "takes": 3,
+     "groups": [
+      "0a7f873d040d6b76",
+      "665aa676e072a946",
+      "a00bb44bbd084f64"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "idle",
+     "view": "side",
+     "state": "in game",
+     "asked": true,
+     "frames": 8,
+     "file": "content/kit/core/creatures/wolf_idle_left.png",
+     "takes": 2,
+     "groups": [
+      "320a06a526f5723f",
+      "489f8e0be2175371",
+      "9cbb9ff74a068041",
+      "c919ef31f22b0b1c",
+      "e08a3c240285b993"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "idle",
+     "view": "three-quarter",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "060b765ac70a0687",
+      "0e07d353a0d19c6d",
+      "9fc2b97eeba2aa9c",
+      "ad52d3c76028b146",
+      "c0a0b8f6463d7cca",
+      "c6c46c7c4c9e2e69",
+      "de7a2ad423668414"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "bite",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "0080e7ab935985ba",
+      "19803e9acd124c7c"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "bite",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "04ab105a40ac3fc6",
+      "1da0bc4158d880c3",
+      "209d63af99baec48",
+      "f419f013ea27d47c"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "bite",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "01a95e97b87d6f8a",
+      "034599697b91b52f",
+      "178a73a34677f666",
+      "18734220b30be3db",
+      "1a92cb1a32f7f450",
+      "230f3158618d6e81",
+      "24202de766c8bf30",
+      "27f37b2448daf658",
+      "2faa589a2cdda1f9",
+      "380081af8d836527",
+      "382a4b3313299830",
+      "4193bdbdbcbcb61f",
+      "4381cac88682f209",
+      "54f8f297feb5a2d5",
+      "553bbb69683a2ab2",
+      "56efdf8704c31fb4",
+      "98393c8a6c842658",
+      "a1bca3bb910589a9",
+      "a5113810d3b41b26",
+      "bf8faa2e02058016",
+      "e43001f22e416d23",
+      "fc68a27d95e5e138",
+      "fde73bb252562d67"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "bite",
+     "view": "three-quarter",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "0c79b04313fd3b0e",
+      "0e4274727cfa9bc5",
+      "0f8efe5691ae8b2a",
+      "10a6c3c8e8f191db",
+      "15be7180c2d2b6b4",
+      "1af1b872cc2b6cd2",
+      "253a0924aacabd9c",
+      "2a47c56cf473ec65",
+      "2b031c51a81853c1",
+      "3091602356444ee5",
+      "34de7e1db40d2b50",
+      "370172bb96135b4c",
+      "4811a50e9f660977",
+      "4a029c5c88ec95ed",
+      "5eec04cc74eba2ce",
+      "5fdc7541616f5bce",
+      "6ad6b4bf45bca17e",
+      "7a62726e4a52987f",
+      "83d642a6ec3dddab",
+      "84d98f3733be75df",
+      "8509013de841aa24",
+      "86e9b89b20e51769",
+      "87c738cec5402673",
+      "90eda3d19838f1aa",
+      "93697ec7fb4b7a78",
+      "b4599844f9674b8e",
+      "b699317b58f37a58",
+      "c9cf366aab99c6a3",
+      "ce1f39b77d1ae91e",
+      "defb3023df3834bf",
+      "f2b87fd1d13d9b18",
+      "f5e85fa67b868b35",
+      "f887745da65140ac"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "still",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "7837bdb37703f168"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "still",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "82a437caf6ad36f6"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "still",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": [
+      "9b66a4df9dc66ee3"
+     ]
+    },
+    {
+     "body": "wolf",
+     "verb": "still",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    }
+   ]
+  },
+  {
+   "id": "elder",
+   "kind": "npc",
+   "cells": [
+    {
+     "body": "elder",
+     "verb": "blink",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 2,
+     "file": "content/kit/core/chars/elder_blink.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elder",
+     "verb": "blink",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "elder",
+     "verb": "blink",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    }
+   ]
+  },
+  {
+   "id": "trader",
+   "kind": "npc",
+   "cells": [
+    {
+     "body": "trader",
+     "verb": "blink",
+     "view": "front",
+     "state": "in game",
+     "asked": true,
+     "frames": 2,
+     "file": "content/kit/core/chars/trader_blink.png",
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trader",
+     "verb": "blink",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trader",
+     "verb": "blink",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    }
+   ]
+  }
+ ]
+}
