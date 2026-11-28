@@ -1,0 +1,613 @@
+{
+"rule": "elf-slim-folders",
+"labels": [
+"chatgpt-2026-11-02",
+"chatgpt-2026-11-02-b",
+"chatgpt-2026-11-02-c",
+"chatgpt-2026-11-02-d",
+"wt-art-elf-slim-gemini",
+"wt-art-elf-slim-pixellab",
+"wt-art-elf-slim-set"
+],
+"note": "The elf-slim lane folders (art-elf-slim/.scratch/set/<race>/<verb>-<view>, pixellab/elf-slim-N/<verb>, gpt-chats/...): race, verb and view only where a folder word says it. A folder with no such word leaves the field unknown.",
+"tags": {
+"elf|chop|front": [
+"0aace2f2fbe36242",
+"36095cefa340653f",
+"9b2bacd6cfbe083c",
+"c5d299d503850879"
+],
+"elf|chop|side": [
+"1b718f3641d7cf03",
+"79cb9825909e8ed2",
+"8901d578e2d6ea30"
+],
+"elf|crouch|front": [
+"87c220094480d41f",
+"a0e3c7d4b6906384",
+"c4b3247b445063eb",
+"d4c57613acef720b"
+],
+"elf|die|side": [
+"167fa12d43d12c0f",
+"5dbbce7a79d5d390",
+"840df5eb78c22df4",
+"85a518070a4b4a1e"
+],
+"elf|guard|front": [
+"02c764ec55164c6a",
+"450c60851bf7a09e",
+"b9d82b0e7d574048",
+"dfa4a03797ddb1be"
+],
+"elf|hit|front": [
+"0b608916a2c2345a",
+"6d964b2600f46784",
+"700941ea228bb3d6",
+"7895250e7a480aec"
+],
+"elf|idle|": [
+"0582a2d049e4916e",
+"0d5e5a23d8728dc7",
+"29fc00e520d25588",
+"348319aa3a1d3e41",
+"43626678b34e7c34",
+"4dc1235f4f1a80af",
+"58afc43e9307009f",
+"5a950fe984cd047b",
+"680f1d136b219b5e",
+"736161905ac7f050",
+"7a3c93db8febd24c",
+"7f2ac86b8d7d682a",
+"8171e2e0f396df9a",
+"8a26510aced693df",
+"9196a96545acb015",
+"9a2dd0c1e5d4f635",
+"b25a8523e72a3dc4",
+"b536299c666b033f",
+"c4a4a2fe9310026d",
+"e4b930c959ff806c",
+"f67bcdc3cc5ee9f0",
+"fa441de0efd2ad1a",
+"fb12fab89e2e7433",
+"fd89521d02c20fcc"
+],
+"elf|idle|back": [
+"206c8dc6d6abbe88",
+"812bf1ec13bac0ba",
+"ff00faacc6635e1b"
+],
+"elf|idle|front": [
+"1b74562984b30126",
+"237d8170de9f55b3",
+"e3cdce6e2893d6d0"
+],
+"elf|idle|side": [
+"0bc08ea9101f89d5",
+"1ab32cb32104dd69",
+"de8a2dfd60e172e6"
+],
+"elf|jump|": [
+"0863746ac72c581b",
+"27abe799fd501956",
+"5d1281bdd0b1f97c",
+"74b0ec4187a3ff42",
+"b5a9ddb020f270d0",
+"c4edb0623419e538"
+],
+"elf|jump|back": [
+"64dd89d31b082019",
+"75cc7ff8a755d5eb",
+"c05c6b2487249ccf",
+"f84c4a8aacc84d34"
+],
+"elf|jump|side": [
+"0d5ed47177073fac",
+"1ce8847bc14343c0",
+"2304c35d5e9c4455",
+"23adca65e0530fb2",
+"250f37e12af7827d",
+"30cb73d7c5f2e4b3",
+"54aabcefa0765569",
+"5a170cd1351d0bf3",
+"6114976e5a3e0fd3",
+"67ee02215c5dc56c",
+"70778b3f6486b7aa",
+"831cdafaaab026c6",
+"8cc4a792089db2a4",
+"aebdef21a597fcfa",
+"b93eaac4380af64c",
+"c5fbf3ee39866409",
+"c7bb5ad6c7ddcff9",
+"c7bbf1cbfda71cfa",
+"d2d2916b44949c4f",
+"d71224ef0e2b3ab4",
+"ecbad291ea93a3a8"
+],
+"elf|kick|side": [
+"1c6ae54a763943c3",
+"259fbe6482b79372",
+"490011c4128becfc",
+"914d19a04c727d4d"
+],
+"elf|punch|side": [
+"100b7f5e5522aa5a",
+"a315789278b4f7d3",
+"b0264ffe4c0805a2",
+"d7b48cd829902661"
+],
+"elf|run|back": [
+"165789b3cc6bd090",
+"2ed55b527521a2cf",
+"7182a76518d0c804",
+"94ab8280af4592d3"
+],
+"elf|run|front": [
+"10edc799ab73d18c",
+"344ebc2ef32f03a7",
+"aa30fee264d6a829",
+"ea41c2b7b6564f04"
+],
+"elf|run|side": [
+"0fa78676457b838f",
+"3d76c9202943e011",
+"632a5747ba12ecd8",
+"7d5f129e149e4f60"
+],
+"elf|talk|front": [
+"34d8b3afdd19b3a4",
+"5817638406e54581",
+"99c70a8381fd1d8d",
+"d68bdfeaaf8969da"
+],
+"elf|walk|": [
+"0400fddcfea44f18",
+"3532f801dbb38593",
+"4918b2a0f9dea074",
+"4de8b3985ceed59d",
+"57fc2d328b3580b5",
+"5975921133553315",
+"5db9e5a4866d411d",
+"5fef1ff9a190b533",
+"625b3de6076bb69c",
+"6e367a9f9fa9d5e0",
+"7441d8197322c366",
+"8201cd09c0f7c71e",
+"82e767b810ae87c7",
+"87ebd717353f6d64",
+"907b89662c3ebd89",
+"9ae96a6adbe7245f",
+"a1d7b6a609d3ebc5",
+"b739b0b5bc2062a7",
+"bd18cf76a88e7b09",
+"ca318a073da6e99c",
+"d3f4cdb3c1c1c20e",
+"dfb4de679c2504a4",
+"e01aaf5b0bc9ac36",
+"ea3054f5d9e6e6ff"
+],
+"elf|walk|back": [
+"12f5e17f24b456e4",
+"20b1afae5b466135",
+"31683c6b51e6fece",
+"3cae9dc58610df78",
+"575f57a9239e358a",
+"9d57015b61382642",
+"d7b801046499661e",
+"f826d6f74a7cd9ae"
+],
+"elf|walk|front": [
+"6192cd264d9a0b9b",
+"665d09e96cc4495b",
+"b703c692043a68f2",
+"bc1ea546c1b08a01"
+],
+"elf|walk|side": [
+"178bbca10aceb387",
+"25083cf6b1db4f1c",
+"5530f779856a356d",
+"60bf78bb8b81aab5",
+"76605d37e8dc3be7",
+"88d6dc81fd61ba05",
+"91c413a1e21e289d",
+"a14f1896786e8e6f",
+"cd657e7117544d96",
+"d1a833f1dc8e7ee5",
+"f85473f2ddad29cd",
+"ff72d7093cba9685"
+],
+"elf||": [
+"0297cf03ac53b314",
+"075feb1a11088c75",
+"09c27137339ab73f",
+"15057df73e49f581",
+"172252af97b5dde6",
+"1ae310cfc4fffbb3",
+"311d2b2c1706291f",
+"31e04a8dddb1b440",
+"3310478d21d9e8fc",
+"353c892e37617da2",
+"35c79039b6696d5f",
+"412317e2b37edbae",
+"4ec8e8e38ec6ea5f",
+"57ad52b51daabc95",
+"602487a5b8f5065a",
+"603b1f3331a83bd2",
+"6cf60f36f71a09a6",
+"6d5e7ce4f61c7d23",
+"7d5f6f0110c7346c",
+"7f0056f57151f58b",
+"814a7597bffa3c48",
+"84651b05f39d647c",
+"8928b8d3d1ca8407",
+"9148921c32124e3a",
+"930c8c91141f9e28",
+"a4b88ff11d5691f3",
+"a52d84886cfa86d7",
+"b178267f211f2388",
+"b538482a6c4473fd",
+"b606fc17ed07a15b",
+"b86ad00c8c222b38",
+"c1a6743d0991db85",
+"c7f60fc06570b0ee",
+"cbf29549ac1bc281",
+"d121ed844b11fc5f",
+"df18e79b04f16cbf",
+"e38d8382d6a925db",
+"e7c4dd098fed4d1d",
+"efbba8189cd62315",
+"f095991dd115ba05",
+"f2179939a887ae5b",
+"f39033ff9abbf5e8",
+"f8f313c8680b205a",
+"f8fead2f635627f0",
+"ff2b817b0e1bfca4"
+],
+"elf||side": [
+"32c53974122c1a89",
+"4ac68af642b701ec",
+"a4473479895349e0"
+],
+"human|chop|front": [
+"200c0681d309baf1",
+"8da6dd9a1d3a3348",
+"8fab4e6b4313cbe8",
+"c9a1088bbc3a53a4"
+],
+"human|chop|side": [
+"65977d691b678c22",
+"7ae669fc46ed26b9"
+],
+"human|crouch|front": [
+"36927e729b3161c0",
+"8fd6a56e5683c92e",
+"d23b2ff87fdcb770",
+"ea3adcd768f34a07"
+],
+"human|die|side": [
+"4f7e0818820c8642",
+"527234ac73f3b738",
+"55f8186c7d940fb2",
+"7066d9400214ddd8"
+],
+"human|hit|front": [
+"99f353d64aa1fb70",
+"a3a25ee0bb076e23",
+"b66aaed22fca3f5e",
+"df176406614db3b6"
+],
+"human|idle|front": [
+"bf3d01163d419025",
+"c00ed665bfc8da46",
+"e57e05704af5b194"
+],
+"human|idle|side": [
+"31905ac8fbe38b6e",
+"31ff8c7dc37e9708",
+"9cd1fb4edc379634",
+"ddda3719ea65a3c9"
+],
+"human|jump|side": [
+"1a4ec822eb265229",
+"2519479e805fb82c",
+"49d6e0fd6535f20c",
+"6f559cdf83367496",
+"8e264188975a22dc",
+"970e9ad9bac92ac3",
+"ba400a67bafcec9b",
+"e96aa079c2515672"
+],
+"human|kick|side": [
+"0648e835c5e184da",
+"4192668b3a844ec1",
+"5d658d26e733eba5",
+"ecbe385b6533687f"
+],
+"human|punch|side": [
+"0b576e4a2e9f47c4",
+"3af455b4df494404",
+"beab0f5c12b98d12",
+"cbec1334ff9190e6"
+],
+"human|run|back": [
+"23e6e9d492fcddef",
+"b0e7d6be51c48fa2",
+"cea410a5f7003748",
+"ed9a539265386d80"
+],
+"human|run|front": [
+"1277e80979a7bdec",
+"8237f3ec2874fb85",
+"9e86a5a8b8721ee3",
+"cc85eb2ef81a8c55",
+"d04a1914ccde4b10",
+"e1adb4b49c8a6843",
+"e5e6a6865908a48e",
+"ff11f5a8c69060fa"
+],
+"human|run|side": [
+"07cbebdd5c5a1e45",
+"4f9de1f2742e7df4",
+"564294c9c7aae9c3",
+"90f49267e61fa03a"
+],
+"human|talk|front": [
+"2ae521e55643946c",
+"5a4b5b50240d07ca",
+"b512da1662f662e3",
+"fa358f895a35107a"
+],
+"human|walk|back": [
+"3b8807015398880b",
+"62e6d1534a231fc6"
+],
+"human|walk|side": [
+"00b9de463da7ef5a",
+"2185dbd05e4a8f85",
+"2a5232c49b3600a4",
+"840fdbbf1455fb0e"
+],
+"human||": [
+"1fe564da59899969",
+"2089a21f9d0b0ae0",
+"26fa753b3e749426",
+"2c2b3929bb62629f",
+"49f7c1ae0dc70447",
+"4d8d3ca7e79e6c0a",
+"540aa71aa4cd8327",
+"5816bdb43a483fa9",
+"907896ec5e6b94e8",
+"90a8cfbc01f5f36f",
+"95d3900ab625e3f4",
+"95efb88394ae18cb",
+"9bfbd4e74a547205",
+"a61f8c1f54894b4e",
+"b8964c5453e9db9c",
+"bb0f25e737e42335",
+"bdaacf1428385ca4",
+"d09b6e8ded586531",
+"d0fdb5c292cbdc03",
+"eb8e259a84924ca0"
+],
+"human||front": [
+"034e0af8e36dde6b",
+"47019298eb52eca6",
+"5e7e967729a503c7",
+"b59bab141be88425"
+],
+"human||side": [
+"55090ac83e66bab7",
+"ea61f35d02d5664a"
+],
+"skeleton|chop|side": [
+"1dd0009813529151",
+"688ce5f080ab3fe6"
+],
+"skeleton|claw|front": [
+"587a417728f2b1fe",
+"59936832041f9379",
+"9f6cc289d24cdb01",
+"c960a05bc333a5a9"
+],
+"skeleton|claw|side": [
+"0a4d4d811d43ec47",
+"23686b0fb5c4b126",
+"6584ea8eef166e41",
+"f8f168035f80cc42"
+],
+"skeleton|idle|back": [
+"72dc01a96ac50c75",
+"7ef8f5a84b98ce1e",
+"cf916ec92f5948ff"
+],
+"skeleton|idle|front": [
+"7bfe2a8d402d3d88",
+"c0106937117dbadc",
+"d3ba965ca7c85981"
+],
+"skeleton|idle|side": [
+"214f9545b42c02cf",
+"57b86715c12ed348",
+"d4c9c713e554cef8"
+],
+"skeleton|jump|back": [
+"1d6bf8f57d2179aa",
+"2d92957a6959d7ea",
+"3a2c9c5fd4fd9e1e",
+"481912f2934ca5ee",
+"7cd17db01094cacd",
+"9f9e6361791ae781",
+"d78e5a1b747a298e",
+"e45c63ea5d05aed0"
+],
+"skeleton|jump|front": [
+"0d96a3cde0f101c1",
+"1aaa33de3108123d",
+"1be1071d1a23f726",
+"4c43d8cf6ab24baf",
+"63bce46ebf4f3aa5",
+"6a9005818aadb816",
+"71a098849d970fe3",
+"763ed636f1568e43",
+"8c68d633931a0a40",
+"8eb7469f0ced22f3",
+"a710da939bb75573",
+"b2aae5c83882887a",
+"c7ea27ef00dfd05e",
+"ce1ccb1da2dce99b",
+"d66b7b05215ac68c"
+],
+"skeleton|jump|side": [
+"2399a85a2fac39cb",
+"30cd0529ead1ffcc",
+"431c0edab7891e7a",
+"8d55d832ad65f76f",
+"a4181274bb40adfd",
+"b2c568861b212b6e",
+"e17ff4d429048194"
+],
+"skeleton|run|back": [
+"1b68bc51d5a4832f",
+"37f6517b4e89daeb",
+"8f6efcea1ee03d64",
+"c49966000987081f"
+],
+"skeleton|run|front": [
+"0baf39a390c0c57a",
+"2b76863328cafe7e",
+"31236f74f6bce9b4",
+"5316846c8b60de50",
+"6892deaa8d52d2a9",
+"c3cf64a0a6e5da8f",
+"e2efff4d2ae34236",
+"fda5493dfaac473e"
+],
+"skeleton|run|side": [
+"0313366481d05325",
+"515508ce347a8ab3",
+"92e660e82a0e2f8c",
+"d9e644c54178c7b8"
+],
+"skeleton|slash|": [
+"48eb5ac713ec8646"
+],
+"skeleton|slash|side": [
+"1b36f381ad9fcebe"
+],
+"skeleton|walk|back": [
+"0bc66f314ffd43c6",
+"1eca68b145a36221",
+"25312b97c10bc695",
+"29fcb652e22618c2",
+"2c9f180f9ff0d5d9",
+"377fe20361d1b4cf",
+"3a7f47e3e6aa808f",
+"423f46b17e357a78",
+"44722b4be80f19be",
+"4dd2d13916e77719",
+"69b141d2a34dfdac",
+"aad77fb5936b3d12",
+"ca197005b4d6fd76",
+"de2bf770b4941018",
+"ee85a9fd2e7985c6",
+"f91f13ee063ea4ab"
+],
+"skeleton|walk|front": [
+"06eeed8c078f254d",
+"0eec621b4924565b",
+"10306a7059de1ef2",
+"2823cd22acce750a",
+"2d03b1adc703f9c1",
+"35b3a413602edbac",
+"48ddeff6bf4444e0",
+"50d9b2da13aed6eb",
+"5ef03bccf1e4ca07",
+"6573eef3ed563bf9",
+"6f363e12177a53b6",
+"719f127e958d19b1",
+"744c1bd7b44b5f37",
+"78d97797065c8d7b",
+"7ec7f3756f3baa60",
+"86fe4891ef6366b4",
+"8c8ba62602099386",
+"9041cbbbcbc04e2a",
+"9f9bc344a4dc4ba7",
+"a630177553e405d4",
+"a83712eb0faef0c9",
+"afdf37cbf14b15e7",
+"b542bbf10d57a3ba",
+"ce956c45e35acf45",
+"d26895c527c4ec8c",
+"d9af1fe57ab6713f",
+"e2ca4820f3cb8d12",
+"f09de9c324491fdc",
+"f1f6658027561b7a",
+"fd4d77a8da099c05"
+],
+"skeleton|walk|side": [
+"1f94e6989816c786",
+"2b71e5b06d2292a6",
+"31527d6dd880a0ce",
+"3aba755b1e12950c",
+"57afe6aba9d19577",
+"61748eb8a67de723",
+"6de24542e5f12311",
+"873a61412412fab4",
+"ccb96dac9bdcdac6",
+"daea078ea06645dd",
+"df32d54e62d8d891",
+"e28f8c93196e72a1"
+],
+"skeleton||": [
+"016e22476cce1069",
+"0547fb2d66914cf0",
+"11064fe14641811d",
+"1fbd4389ac3e208d",
+"219d3df3ff29173f",
+"234c1fca2b008d42",
+"256c78bf6c14bc48",
+"294c807effa01006",
+"33b996d27b79a0a2",
+"3d92b17ff9cfaf1a",
+"426952758a7f2315",
+"5b07e919cc4d096e",
+"60a7bcbf870f3ca7",
+"60e89a1d9475c125",
+"638bba135a11238d",
+"66f84c4c8ce43135",
+"68a17115345d6ea2",
+"6dba336a0a1a2b6a",
+"8727aabe953cbce0",
+"887024816c2c848d",
+"8916c8db2b308e09",
+"8af87fd2017ed889",
+"8c4e28c252b8a380",
+"9382ebcf12f97212",
+"a9ce138c95590cbc",
+"aa07da02a4fff32e",
+"ab0f16be338c02eb",
+"ac88d0315ee0cd63",
+"ad418bf60b8f3ab5",
+"b972cfa1f0c4e041",
+"bc426b28be7b33cf",
+"bd3fe0a29f47c559",
+"e2bcf4224cf91184",
+"e566de5d95ac426c",
+"eaec83c791798902",
+"f2536d4802a1922f",
+"f260487bcee572b0"
+],
+"skeleton||front": [
+"6e8b88ed0fbd27ca",
+"aab132e08e3a3c9e",
+"b583a3f8a8e70448",
+"f069fd73fb07eea5"
+],
+"skeleton||side": [
+"0ef4bf7ec1529e9b",
+"5cd835222ef82dad",
+"f3ae0bfdca42139a",
+"fede165dea3a65e2"
+]
+}
+}

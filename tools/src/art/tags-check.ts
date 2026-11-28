@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { type Draft, DraftIndex, INDEX_PATH } from './drafts.js';
 import { ROOT } from './queue.js';
-import { ANIM_JSON, ANIM_MD, INVENTORY_JSON, type InventoryRow, SUMMARY_MD, buildAnimIndex, renderAnimJson, renderAnimMd, renderSummary } from './tags-pages.js';
+import { ANIM_JSON, ANIM_MD, GAPS_MD, INVENTORY_JSON, type InventoryRow, SUMMARY_MD, buildAnimIndex, renderAnimJson, renderAnimMd, renderSummary } from './tags-pages.js';
 import { UNKNOWN } from './tags.js';
 
 export const CUTOVER_FILE = 'tools/art/tags-cutover.json';
@@ -26,9 +26,14 @@ export function readInventoryRows(root = ROOT): InventoryRow[] {
   return (JSON.parse(readFileSync(file, 'utf8')) as { rows: InventoryRow[] }).rows;
 }
 
+export function readGaps(root = ROOT): string {
+  const file = join(root, GAPS_MD);
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
 /** The pages as text, from the folded live drafts and the inventory's rows. */
 export function renderPages(drafts: readonly Draft[], root = ROOT): Record<string, string> {
-  const anim = buildAnimIndex(drafts, readInventoryRows(root));
+  const anim = buildAnimIndex(drafts, readInventoryRows(root), readGaps(root));
   return { [ANIM_MD]: renderAnimMd(anim), [ANIM_JSON]: renderAnimJson(anim), [SUMMARY_MD]: renderSummary(drafts) };
 }
 

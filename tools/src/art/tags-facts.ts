@@ -13,7 +13,8 @@ import { join } from 'node:path';
 
 import type { Draft } from './drafts.js';
 import { ROOT } from './queue.js';
-import { RULES, UNKNOWN, VIEWS, type Vocab, tagDraft } from './tags.js';
+import { MANAGER_PREFIX } from './tags-manager.js';
+import { RULES, UNKNOWN, VIEWS, type MapTag, type Vocab, isManagerRule, tagDraft } from './tags.js';
 
 interface KitSprite {
   file?: string;
@@ -147,11 +148,28 @@ export function resolveInGame(drafts: readonly Draft[], root = ROOT, packClips: 
   return { byDraft: new Map([...byDraft].map(([id, set]) => [id, [...set].sort()])), unresolved, evidence };
 }
 
+/** The lane id maps under tools/art/tags-maps: `{rule, tags: {"subject|verb|view": [draft ids]}}`, an empty part of the key meaning the field is not known. */
+export function readMaps(root = ROOT): Map<string, MapTag> {
+  const out = new Map<string, MapTag>();
+  const dir = join(root, 'tools/art/tags-maps');
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    const doc = readJson<{ rule?: string; tags?: Record<string, string[]> }>(join(dir, f));
+    const rule = doc?.rule ?? f.replace(/\.json$/, '');
+    for (const [key, ids] of Object.entries(doc?.tags ?? {})) {
+      const [subject = '', verb = '', view = ''] = key.split('|');
+      const tag: MapTag = { rule, ...(subject === '' ? {} : { subject }), ...(verb === '' ? {} : { verb }), ...(view === '' ? {} : { view }) };
+      for (const id of ids) out.set(id, tag);
+    }
+  }
+  return out;
+}
+
 /** The whole vocabulary, with the repo's objects and the in-game map folded in. */
 export function readFacts(drafts: readonly Draft[], root = ROOT): { vocab: Vocab; inGame: InGame } {
   const base = readVocab(root);
   const inGame = resolveInGame(drafts, root, base.packClips);
-  return { vocab: { creatures: base.creatures, npcs: base.npcs, objects: readObjectIds(root), packs: base.packs, inGame: inGame.byDraft }, inGame };
+  return { vocab: { creatures: base.creatures, npcs: base.npcs, objects: readObjectIds(root), packs: base.packs, inGame: inGame.byDraft, maps: readMaps(root) }, inGame };
 }
 
 /* ---- a new draft enters tagged ---- */
@@ -164,7 +182,7 @@ export function vocabFor(root = ROOT): Vocab {
   const hit = cache.get(root);
   if (hit !== undefined) return hit;
   const base = readVocab(root);
-  const vocab: Vocab = { creatures: base.creatures, npcs: base.npcs, objects: readObjectIds(root), packs: base.packs, inGame: new Map() };
+  const vocab: Vocab = { creatures: base.creatures, npcs: base.npcs, objects: readObjectIds(root), packs: base.packs, inGame: new Map(), maps: readMaps(root) };
   cache.set(root, vocab);
   return vocab;
 }
@@ -187,9 +205,18 @@ export function tagRecord(record: Draft, explicit: Explicit = {}, root = ROOT): 
   }
   const read = tagDraft(record, vocabFor(root), RULES);
   let filled = false;
+  const managers = new Set<string>();
   for (const k of ['subject', 'verb', 'view'] as const) {
-    if (record[k] === undefined && read[k] !== UNKNOWN) { record[k] = read[k]; filled = true; }
+    if (record[k] === undefined && read[k] !== UNKNOWN) {
+      record[k] = read[k];
+      filled = true;
+      const by = read.by[k];
+      if (isManagerRule(by)) managers.add(by!.slice(MANAGER_PREFIX.length));
+    }
   }
   if (given) record.tag_by = 'push';
-  else if (filled && record.tag_by === undefined) record.tag_by = 'code';
+  else if (filled && record.tag_by === undefined) {
+    record.tag_by = managers.size > 0 ? 'manager-rule' : 'code';
+    if (managers.size > 0) record.tag_rule = [...managers].sort().join(',');
+  }
 }
