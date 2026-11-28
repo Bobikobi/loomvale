@@ -380,6 +380,7 @@ describe('the entry check of pnpm check', () => {
   function repo(first: Draft[], later: Draft[], cutover: number): { root: string; path: string } {
     const root = mkdtempSync(join(scratch, 'entry-'));
     mkdirSync(join(root, 'tools/kit-gen'), { recursive: true });
+    mkdirSync(join(root, 'tools/art'), { recursive: true });
     mkdirSync(join(root, 'docs/art'), { recursive: true });
     const path = join(root, 'tools/kit-gen/drafts.jsonl');
     writeFileSync(path, [...first, ...later].map((d) => JSON.stringify(d)).join('\n') + '\n');
