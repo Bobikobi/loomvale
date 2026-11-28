@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import { type Draft, DraftIndex, type DraftLine, foldIndex, parseIndex, sha256Hex } from '../src/art/drafts.js';
 import { collectLine } from '../src/art/drafts.js';
-import { stalePagesOf, tagIssues, untaggedNewDrafts } from '../src/art/tags-check.js';
+import { readCutover, stalePagesOf, tagIssues, untaggedNewDrafts } from '../src/art/tags-check.js';
 import { findCommand, findDrafts } from '../src/art/tags-cli.js';
 import { readKitFiles, resolveInGame, tagRecord } from '../src/art/tags-facts.js';
 import { assignGroups, hamming } from '../src/art/tags-group.js';
@@ -415,6 +415,10 @@ describe('the entry check of pnpm check', () => {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 describe('the real repo', () => {
+  test('the cutover marker is committed and readable, so the entry check is live', () => {
+    expect(readCutover(root)).not.toBeNull();
+  });
+
   test('its committed pages are fresh against its index', () => {
     if (!existsSync(join(root, 'docs/art/ANIM_INDEX.md'))) return; // before the first generation
     const live = DraftIndex.open().live();
