@@ -3,7 +3,7 @@
  *
  * `map.creatures.spots` is where each animal lives. The hand-placed spots stay as they are; this adds more of each kind
  * (`PLAN`) at the tiles that give a walker along the map's paths and rounds the most animals inside the phone screen and its
- * near ring, ambient and huntable each up to `WANT` (the study's 3 to 4 of each, `.scratch/fauna-study`), one spot at a time, a kind in turn.
+ * near ring, ambient and huntable each up to `WANT` (the study's 3 to 4 of each), one spot at a time, a kind in turn.
  * Every rule a spot must meet is the check's own (`tools/src/wild.ts`): habitat tile, 12 tiles from a town square for a
  * kind that avoids the town, not on safe ground, a drinker within its roam of water, a burrower with a bolt hole, no node
  * on the tile, one anchor of a kind a tile. A hunted kind never has more spots than its cap, `cap_per_1000` of its habitat.

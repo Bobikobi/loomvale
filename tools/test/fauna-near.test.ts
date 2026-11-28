@@ -1,6 +1,6 @@
 /**
  * Animals near the player (public #963, HUNTING 8): the count a walk of the valley sees, and the spots laid as data.
- * The numbers are the study's targets (`.scratch/fauna-study`, section 4): 8 to 12 creatures near the player by day,
+ * The numbers are the study's targets (the fauna study of 28.11.2026, section 4): 8 to 12 creatures near the player by day,
  * 3 to 4 or more ambient and huntable each, and the cap on stepped animals leaving none out of what is on the screen.
  */
 import { readFileSync } from 'node:fs';

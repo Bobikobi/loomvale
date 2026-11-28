@@ -62,6 +62,8 @@ Seed 1, from the morning after the opening (`clothing-route-cli.ts --seeds 1,2,3
 
 *Checked again 23.11 (#769), after early hunting landed (#827, 520e3444).* Nothing moved: the first piece 4.4, the kit 8.7 (7.4 active) and the known set 24.2 to 24.4 on seeds 1 to 5 (24.3 on seed 1), seed 16 found 39.8, and the dug-up median 64.2 (28.9 to 208.6) on seeds 1 to 20, all as before. The reason is that the route still takes an animal the way the hunt fields state it, standing at its spot for its `take_s`; it does not throw the stone or set the snare. A route that throws at the hare (40 s at its spot today) may well be shorter, so the figures stand as the route of the hunt fields, not yet of the thrown stone; the roe (a medium animal, 90 s) is not taken by the stone.
 
+*Checked again 28.11 (public #963), after taken animals return in minutes of play (HUNTING 8).* The known set moves from 24.3 to 24.2 passed minutes (13.1 to 13.0 active) on seed 1; the first piece (4.4) and the kit (8.7) are as before. The route takes the hare once and the faster return only shortens a wait for the next one.
+
 *Re-measured 26.11 (#871), when the dig rule landed (DECISIONS 2026-10-10: a dig draws only among recipes neither known nor carried).* A scrap of a recipe already known is now skipped and its chance goes to the other rows, so the dug-up set comes sooner: seed 16 found 28.5 (was 39.8), and the dug-up median 42.3 (28.5 to 129.2) on seeds 1 to 20 (was 64.2, 28.9 to 208.6).
 
 | Milestone | Minutes passed (active) | Where the time went |
