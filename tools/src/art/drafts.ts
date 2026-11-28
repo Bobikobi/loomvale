@@ -136,6 +136,8 @@ export interface Draft {
   phash?: string;
   /** Who wrote the tags: `code` for the tagger. Separate from `review_by`, which belongs to the reviewer and is never touched. */
   tag_by?: string;
+  /** With `tag_by: "manager-rule"`: the id(s) of the manager rule(s) that decided a field (tags-manager.ts), comma separated. */
+  tag_rule?: string;
   /** The prune rule's reason code when the files were removed from the store (`pnpm art:prune`); the index line stays. */
   removed?: string;
   /** When the removal was made, from the amendment's `at`. */
@@ -145,7 +147,7 @@ export interface Draft {
 }
 
 /** The fields a later line may set; the others are the draft as it arrived. */
-export const AMENDABLE = ['stored', 'review', 'review_by', 'review_note', 'looks_like', 'model', 'round', 'ramps', 'pool', 'seed', 'recipe', 'removed', 'subject', 'verb', 'view', 'in_game', 'group', 'phash', 'tag_by'] as const;
+export const AMENDABLE = ['stored', 'review', 'review_by', 'review_note', 'looks_like', 'model', 'round', 'ramps', 'pool', 'seed', 'recipe', 'removed', 'subject', 'verb', 'view', 'in_game', 'group', 'phash', 'tag_by', 'tag_rule'] as const;
 
 export interface Amendment extends Partial<Pick<Draft, (typeof AMENDABLE)[number]>> {
   id: string;
