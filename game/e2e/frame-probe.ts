@@ -40,8 +40,8 @@ export function serve(dist: string): Promise<{ server: Server; url: string }> {
 }
 
 /** From the title to a woken character in a pocket (the seed draws it), the name cut, every box tapped away. */
-export async function wake(page: Page, url: string, pocket: WakePocket = 'core/west-bank'): Promise<void> {
-  await page.goto(`${url}?debug${seedQuery(pocket)}`);
+export async function wake(page: Page, url: string, pocket: WakePocket = 'core/west-bank', extraQuery = ''): Promise<void> {
+  await page.goto(`${url}?debug${seedQuery(pocket)}${extraQuery}`);
   await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   const choice = await page.waitFor<string>(

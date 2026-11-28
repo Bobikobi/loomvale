@@ -3,8 +3,13 @@
  * viewport and a desktop one, against a local build or a deployed page, best of N. It MEASURES; it is not a gate (it is slow, and a
  * headless browser on software GL inflates ordinary frames, so only the freezes compare between builds). Not part of CI's e2e.
  *
- *   pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
- *                    [--dist game/dist] [--out dir] [--label name]
+ *   [E2E_GPU=1] pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
+ *                    [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--dist game/dist] [--out dir] [--label name]
+ *
+ * --preset writes the player's quality setting before the page loads (a headless browser is never "mid" for Auto, so Auto is high there; `medium` is what
+ * Auto gives the named phone). --sky holds the day's weather (?sky=, the debug door). --reduced sets the player's own reduced-motion setting.
+ * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; without it the run is SwiftShader and says so.
+ * Every run also samples the particles alive every 250 ms (charter B15): all the world's emitters, and those whose particle lies in the camera's view.
  *
  * One cold browser per run (a fresh profile: nothing cached). The save is fixed: the west-bank wake (seed 6), the name cut, the bridge mended
  * by hand off the clock (the keystone put in the bag, the walk to the bridge, the act the Mend button makes), and the feet back on the wake
@@ -39,6 +44,9 @@ interface Options {
   dist: string;
   out: string;
   label: string;
+  preset: string;
+  sky: string;
+  reduced: boolean;
 }
 
 function parseArgs(argv: readonly string[]): Options {
@@ -57,9 +65,12 @@ function parseArgs(argv: readonly string[]): Options {
     dist: resolve(get('dist') ?? join(GAME_DIR, 'dist')),
     out: resolve(get('out') ?? join(GAME_DIR, '..', '.scratch', 'valley-walk')),
     label: get('label') ?? (url ? new URL(url).hostname.split('.')[0]! : 'local'),
+    preset: get('preset') ?? 'auto',
+    sky: get('sky') ?? '',
+    reduced: argv.includes('--reduced'),
   };
-  if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v])) {
-    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--dist DIR] [--out DIR] [--label NAME]');
+  if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !['auto', 'low', 'medium', 'high'].includes(o.preset) || !['', 'clear', 'rain', 'fog'].includes(o.sky)) {
+    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--dist DIR] [--out DIR] [--label NAME]');
   }
   return o;
 }
@@ -86,6 +97,48 @@ const BOOT_MARKS = `(() => {
   new MutationObserver(() => { look(); }).observe(document, { childList: true, subtree: true });
   const id = setInterval(() => { if (look()) clearInterval(id); }, 5);
 })()`;
+
+/** In the page: this browser's WebGL renderer, as the game's own canvas would name it. */
+const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
+
+/**
+ * In the page: every 250 ms, the particles alive in the world scene's emitters (charter B15) and, of those, the ones inside the camera's view.
+ * Read through `emitter.alive`, so it counts what the game keeps, not what a frame draws. Stop with `window.__particlesStop = 1`.
+ */
+const PARTICLES = `(() => {
+  const P = window.__particles = { total: [], view: [], emitters: 0 };
+  const id = setInterval(() => {
+    if (window.__particlesStop) { clearInterval(id); return; }
+    const w = window.__game.world, v = w.cameras.main.worldView;
+    let total = 0, view = 0, n = 0;
+    for (const o of w.children.list) {
+      if (!o || !Array.isArray(o.alive)) continue;
+      n += 1;
+      total += o.alive.length;
+      for (const q of o.alive) if (q.x >= v.x && q.x <= v.right && q.y >= v.y && q.y <= v.bottom) view += 1;
+    }
+    P.total.push(total); P.view.push(view); P.emitters = n;
+  }, 250);
+  return 1;
+})()`;
+
+/** The ground pages of 16 x 16 tiles (groundchunks.ts CHUNK) a walk's feet crossed between, and how many distinct pages and tiles it stood on: the walk must cross a page border (charter B4). */
+function bordersOf(tiles: readonly [number, number][]): { page_borders_crossed: number; pages: number } {
+  // the log holds the feet's tile (START: the body's units are 64 to a tile); a page is 16 tiles
+  const page = (t: readonly [number, number]) => `${Math.floor(t[0] / 16)},${Math.floor(t[1] / 16)}`;
+  let crossed = 0;
+  for (let i = 1; i < tiles.length; i++) if (page(tiles[i]!) !== page(tiles[i - 1]!)) crossed += 1;
+  return { page_borders_crossed: crossed, pages: new Set(tiles.map(page)).size };
+}
+
+interface Particles {
+  total: number[];
+  view: number[];
+  emitters: number;
+}
+
+/** The mean and the most of a series, 1 place. */
+const meanMax = (a: readonly number[]): { mean: number; max: number } => ({ mean: Number((a.reduce((x, y) => x + y, 0) / Math.max(a.length, 1)).toFixed(1)), max: Math.max(0, ...a) });
 
 interface Marks {
   [k: string]: { ms: number; entries: [number, number][] } | undefined;
@@ -181,10 +234,20 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   page.on('Network.dataReceived', (p) => void (net.decoded += Number(p.dataLength ?? 0)));
   await page.send('Performance.enable');
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: BOOT_MARKS });
+  // the player's settings, written before the game reads them: a preset by name, and the reduced-motion choice
+  if (o.preset !== 'auto' || o.reduced) {
+    const settings = { quality: o.preset, frameCap: 'auto', reducedMotion: o.reduced, textSize: 16, stickSide: 'left', buttonSize: 'medium' };
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('openfold.settings.1', ${JSON.stringify(JSON.stringify(settings))}); } catch (e) {}` });
+  }
   const load1 = loadavg()[0]!;
   const started = new Date().toISOString();
 
-  await wake(page, url);
+  await wake(page, url, 'core/west-bank', o.sky ? `&sky=${o.sky}` : '');
+  const renderer = await page.eval<string>(RENDERER);
+  const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
+  if (process.env.E2E_GPU === '1' && software) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
+  // the groups this page really draws (RICH, exposed by the debug door): the run says which, so a preset that did not take shows in its own json
+  const rich = await page.eval<{ detail: boolean; motion: boolean; light: boolean; motionLite?: boolean }>('({ ...window.__game.rich })');
   const marks = await page.eval<Marks>('window.__boot');
   const atPlay = { ...net };
   const bootHeap = await heap(page);
@@ -210,6 +273,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   const start = await heap(page);
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: o.cpu });
   await page.eval(START);
+  await page.eval(PARTICLES);
   const t0 = Date.now();
   const deadline = t0 + o.secs * 1000;
   const legs: Leg[] = [];
@@ -234,6 +298,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     }
   }
   await walk.release();
+  const particles = await page.eval<Particles>(`(() => { window.__particlesStop = 1; return window.__particles; })()`);
   const raw = await page.eval<FrameLog & { bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, game: S.game, long: S.long, bake: S.bake }; })()`);
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const end = await heap(page);
@@ -253,7 +318,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     run: n,
     started,
     machine: { cpu: cpus()[0]?.model ?? '', load1_at_start: Number(load1.toFixed(2)), load1_at_end: Number(loadavg()[0]!.toFixed(2)) },
-    probe: { cpu_throttle: o.cpu, window_secs_asked: o.secs, wake: 'core/west-bank (seed 6)', input: viewport.mobile ? 'touch stick' : 'keyboard', gl: 'swiftshader (software)', start_tile: wakeTile },
+    probe: { cpu_throttle: o.cpu, window_secs_asked: o.secs, wake: 'core/west-bank (seed 6)', input: viewport.mobile ? 'touch stick' : 'keyboard', gl: software ? 'swiftshader (software)' : `gpu: ${renderer}`, preset: o.preset, rich, sky: o.sky || 'the day\'s own', reduced_motion: o.reduced, start_tile: wakeTile },
     boot: {
       title_ms: boot('title')?.ms ?? null,
       built_ms: boot('built')?.ms ?? null,
@@ -266,6 +331,8 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     },
     memory: { boot_js_heap_mb: bootHeap.retained_mb, start_js_heap_mb: start.retained_mb, end_js_heap_mb: end.retained_mb, start_used_mb: start.used_mb, end_used_mb: end.used_mb, dom_nodes_end: end.nodes },
     frames: summary,
+    particles: { emitters: particles.emitters, samples: particles.total.length, alive: meanMax(particles.total), in_view: meanMax(particles.view) },
+    route_borders: bordersOf(raw.tile),
     route: { legs, tiles_visited: visited },
     strips: { n: strips.length, sum_ms: Math.round(strips.reduce((a, b) => a + b, 0)), over20: strips.filter((v) => v > 20).length, max: Math.max(0, ...strips) },
     uploads: { n: uploads.length, sum_ms: Math.round(uploads.reduce((a, b) => a + b, 0)), over20: uploads.filter((v) => v > 20).length, max: Math.max(0, ...uploads) },
@@ -296,7 +363,7 @@ async function main(): Promise<void> {
           runs.push(r);
           writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.json`), JSON.stringify({ ...r.json, build: sha || undefined }));
           const f = r.summary;
-          console.log(`[${o.label} ${name} #${n}] n=${f.n} mean=${f.mean} p95=${f.p95} over20=${f.over20} over50=${f.over50} max=${f.max} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'}`);
+          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p95=${f.p95} over20=${f.over20} over50=${f.over50} max=${f.max} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed}`);
         } catch (e) {
           console.error(`[${o.label} ${name} #${n}] FAILED: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
