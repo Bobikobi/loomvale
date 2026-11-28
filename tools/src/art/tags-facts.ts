@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import type { Draft } from './drafts.js';
 import { ROOT } from './queue.js';
-import type { Vocab } from './tags.js';
+import { RULES, UNKNOWN, VIEWS, type Vocab, tagDraft } from './tags.js';
 
 interface KitSprite {
   file?: string;
@@ -71,6 +71,8 @@ export function readVocab(root = ROOT): Pick<Vocab, 'creatures' | 'npcs' | 'pack
 }
 
 const KIT_OBJECT_DIRS = ['props', 'items', 'tiles'];
+/** Pools whose entries are people in a pose (`player_work_up`), not objects: their pictures are not tagged as objects. */
+const BODY_POOLS = ['cast'];
 
 /** An object's name to the id it is tagged with: the kit sprite (`props/tree_oak`) when there is one, else the pool entry (`pool:props/tree_oak`). */
 export function readObjectIds(root = ROOT): Map<string, string> {
@@ -81,7 +83,7 @@ export function readObjectIds(root = ROOT): Map<string, string> {
   }
   const pools = join(root, 'tools/kit-gen/pools');
   if (existsSync(pools)) {
-    for (const f of readdirSync(pools).filter((n) => n.endsWith('.json')).sort()) {
+    for (const f of readdirSync(pools).filter((n) => n.endsWith('.json') && !BODY_POOLS.includes(n.replace(/\.json$/, ''))).sort()) {
       const parsed = readJson<{ entries?: Record<string, unknown>[] }>(join(pools, f));
       for (const e of parsed?.entries ?? []) if (typeof e['name'] === 'string' && !out.has(e['name'])) out.set(e['name'], `pool:${f.replace(/\.json$/, '')}/${e['name']}`);
     }
@@ -150,4 +152,44 @@ export function readFacts(drafts: readonly Draft[], root = ROOT): { vocab: Vocab
   const base = readVocab(root);
   const inGame = resolveInGame(drafts, root, base.packClips);
   return { vocab: { creatures: base.creatures, npcs: base.npcs, objects: readObjectIds(root), packs: base.packs, inGame: inGame.byDraft }, inGame };
+}
+
+/* ---- a new draft enters tagged ---- */
+
+export interface Explicit { subject?: string; verb?: string; view?: string }
+
+/** The vocabulary without the in-game map: what a new draft is read against. Read once per process and root. */
+const cache = new Map<string, Vocab>();
+export function vocabFor(root = ROOT): Vocab {
+  const hit = cache.get(root);
+  if (hit !== undefined) return hit;
+  const base = readVocab(root);
+  const vocab: Vocab = { creatures: base.creatures, npcs: base.npcs, objects: readObjectIds(root), packs: base.packs, inGame: new Map() };
+  cache.set(root, vocab);
+  return vocab;
+}
+
+/** An explicit tag must be a word, and a view must be one the index knows. */
+export function checkExplicit(e: Explicit): void {
+  for (const k of ['subject', 'verb', 'view'] as const) if (e[k] !== undefined && (e[k] === '' || e[k] === UNKNOWN)) throw new Error(`--${k} must be a word (or left out), not "${e[k]}"`);
+  if (e.view !== undefined && !(VIEWS as readonly string[]).includes(e.view)) throw new Error(`--view must be one of ${VIEWS.join(', ')}`);
+}
+
+/**
+ * Tag a draft record that is about to enter the index: the tags given on the command line or in the spec entry first
+ * (`tag_by: "push"`), then what the rules read from the name for the fields still empty (`tag_by: "code"`). Unknown stays absent.
+ */
+export function tagRecord(record: Draft, explicit: Explicit = {}, root = ROOT): void {
+  checkExplicit(explicit);
+  let given = false;
+  for (const k of ['subject', 'verb', 'view'] as const) {
+    if (explicit[k] !== undefined) { record[k] = explicit[k]; given = true; }
+  }
+  const read = tagDraft(record, vocabFor(root), RULES);
+  let filled = false;
+  for (const k of ['subject', 'verb', 'view'] as const) {
+    if (record[k] === undefined && read[k] !== UNKNOWN) { record[k] = read[k]; filled = true; }
+  }
+  if (given) record.tag_by = 'push';
+  else if (filled && record.tag_by === undefined) record.tag_by = 'code';
 }

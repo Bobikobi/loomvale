@@ -13,8 +13,8 @@ import { join } from 'node:path';
 
 import { ROOT } from './queue.js';
 
-/** A group takes a draft when its first member's hash is at most this many bits away (of 64). Chosen by eye on contact sheets, see DECISIONS. */
-export const GROUP_BITS = 6;
+/** A group takes a draft when its first member's hash is at most this many bits away (of 64). Chosen by eye on contact sheets of pairs (28.11): 0-2 bits are the same picture (a redraw, a re-save), 3-5 are neighbouring frames of one clip with a different pose, 6-8 are different looks (another outfit, another plant). See DECISIONS. */
+export const GROUP_BITS = 2;
 
 export function hamming(a: string, b: string): number {
   let diff = BigInt(`0x${a}`) ^ BigInt(`0x${b}`);

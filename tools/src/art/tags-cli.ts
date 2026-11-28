@@ -1,7 +1,7 @@
 /**
  * The drafts store's order, by code (public #968).
  *
- *   pnpm art:drafts tag [--dry] [--thumbs DIR] [--leftovers DIR] [--no-group]
+ *   pnpm art:drafts tag [--dry] [--thumbs DIR] [--leftovers DIR] [--no-group] [--set-cutover]
  *       Tags every live draft by the rules of tags.ts (subject, verb, view, in_game, near-duplicate group) and appends one
  *       amendment line per draft that changes. `--dry` writes nothing and prints what it would. A second run adds nothing.
  *       `--leftovers DIR` writes the leftover list and one contact sheet per big group into DIR (a local folder, never committed).
@@ -10,7 +10,7 @@
  *   pnpm art:drafts pages [--check]
  *       Writes docs/art/ANIM_INDEX.md/.json and docs/art/DRAFTS_SUMMARY.md; with --check writes nothing and exits 1 when stale.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -19,7 +19,8 @@ import { makeSheet } from './prune-cli.js';
 import { ROOT } from './queue.js';
 import { readFacts } from './tags-facts.js';
 import { phashesOf } from './tags-group.js';
-import { ANIM_JSON, ANIM_MD, INVENTORY_JSON, SUMMARY_MD, type InventoryRow, buildAnimIndex, leftoverGroups, renderAnimJson, renderAnimMd, renderSummary } from './tags-pages.js';
+import { CUTOVER_FILE, renderPages, stalePages } from './tags-check.js';
+import { leftoverGroups } from './tags-pages.js';
 import { keyOf, planTags } from './tags-plan.js';
 import { UNKNOWN, statusOf } from './tags.js';
 
@@ -44,27 +45,6 @@ function flagsOf(args: readonly string[]): { flags: Map<string, string | true>; 
 }
 
 const str = (flags: Map<string, string | true>, k: string): string | undefined => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : undefined);
-
-/* ---- the pages ---- */
-
-export function readInventoryRows(root = ROOT): InventoryRow[] {
-  const file = join(root, INVENTORY_JSON);
-  if (!existsSync(file)) return [];
-  return (JSON.parse(readFileSync(file, 'utf8')) as { rows: InventoryRow[] }).rows;
-}
-
-/** The three pages as text, from the repo's index and inventory. */
-export function renderPages(drafts: readonly Draft[], root = ROOT): Record<string, string> {
-  const anim = buildAnimIndex(drafts, readInventoryRows(root));
-  return { [ANIM_MD]: renderAnimMd(anim), [ANIM_JSON]: renderAnimJson(anim), [SUMMARY_MD]: renderSummary(drafts) };
-}
-
-/** The pages that are not what the repo makes now (a missing file counts). */
-export function stalePages(indexPath = INDEX_PATH, root = ROOT): string[] {
-  const live = DraftIndex.open(indexPath).live();
-  const pages = renderPages(live, root);
-  return Object.entries(pages).filter(([file, text]) => !existsSync(join(root, file)) || readFileSync(join(root, file), 'utf8') !== text).map(([file]) => file);
-}
 
 /* ---- tag ---- */
 
@@ -117,6 +97,11 @@ export function tagCommand(args: readonly string[], say: (t: string) => void): n
     leftoverFiles(after, leftDir, thumbs, say);
   }
   if (flags.has('dry')) return 0;
+  if (flags.has('set-cutover')) {
+    // drafts after this many first lines are "new" to the entry check of `pnpm check` (tags-check.ts)
+    writeFileSync(join(ROOT, CUTOVER_FILE), `${JSON.stringify({ note: 'The number of drafts the index held when the tags landed (public #968). Drafts after that many are new: pnpm check warns for one with no subject, verb or view.', drafts: index.drafts.size }, null, 1)}\n`);
+    say(`cutover: ${index.drafts.size} drafts, written to ${CUTOVER_FILE}`);
+  }
   let written = 0;
   for (const patch of plan.amendments) if (index.amend(patch)) written += 1;
   say(`appended ${written} amendment lines to ${index.path}`);
@@ -165,7 +150,7 @@ export function findCommand(args: readonly string[], say: (t: string) => void): 
 export function pagesCommand(args: readonly string[], say: (t: string) => void): number {
   const { flags } = flagsOf(args);
   if (flags.has('check')) {
-    const stale = stalePages();
+    const stale = stalePages(process.env['ART_DRAFTS_INDEX'] ?? INDEX_PATH);
     say(stale.length === 0 ? 'drafts pages: fresh' : `drafts pages: stale: ${stale.join(', ')} (run pnpm art:drafts pages)`);
     return stale.length === 0 ? 0 : 1;
   }

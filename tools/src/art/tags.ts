@@ -68,7 +68,7 @@ export function wordsOf(...strings: readonly (string | null | undefined)[]): str
     const text = raw.toLowerCase().replace(/\.(png|jpg|jpeg|webp|glb)$/, '').replace(/hit[-_ ]?heavy/g, 'hitheavy').replace(/hit[-_ ]?behind/g, 'hitbehind').replace(/land[-_ ]?hard/g, 'landhard');
     for (const part of text.split(/[^a-z0-9]+/)) {
       const word = part.replace(/\d+$/, '');
-      if (word !== '') out.push(word);
+      if (word !== '' && !out.includes(word)) out.push(word);
     }
   }
   return out;
@@ -79,6 +79,23 @@ const stem = (file: string | null): string | null => (file === null ? null : fil
 /** The strings of one source a rule may read: its run folder, its file and, for the first source, the draft's own name. */
 export function sourceStrings(d: Draft, source: DraftSource, first: boolean): string[] {
   return [source.run, stem(source.file), first ? d.name : null].filter((s): s is string => s !== null && s !== '');
+}
+
+/** The views a lane's own vocabulary gives (compass words in the wolf spritecast trial, up/down in the codex rich-opening walks), or null when the lane has none. */
+export function labelView(label: string, words: readonly string[]): View | null {
+  if (/spritecast/i.test(label)) {
+    const marks = words.filter((w) => w in COMPASS);
+    if (marks.length === 0) return null;
+    return marks.length === 1 ? COMPASS[marks[0]!]! : 'three-quarter';
+  }
+  if (/codex-rich-opening/i.test(label)) {
+    const vertical = words.filter((w) => w === 'up' || w === 'down');
+    const sideways = words.filter((w) => w === 'left' || w === 'right');
+    if (vertical.length + sideways.length === 0) return null;
+    if (vertical.length > 0 && sideways.length > 0) return 'three-quarter';
+    return vertical.length > 0 ? (vertical[0] === 'down' ? 'front' : 'back') : 'side';
+  }
+  return null;
 }
 
 export interface Reading {
@@ -176,10 +193,8 @@ const compassViews: TagRule = {
   fields: ['view'],
   doc: 'compass words (north is away from the camera) in the wolf spritecast trial: one word is back, front or side, two words are three-quarter',
   apply: (c) => c.sources.flatMap((s) => {
-    if (!/spritecast/i.test(s.label)) return [];
-    const marks = s.words.filter((w) => w in COMPASS);
-    if (marks.length === 0) return [];
-    return [{ view: marks.length === 1 ? COMPASS[marks[0]!]! : 'three-quarter' }];
+    const v = /spritecast/i.test(s.label) ? labelView(s.label, s.words) : null;
+    return v === null ? [] : [{ view: v }];
   }),
   mustTag: { draft: { name: 'bite-north-west-6', label: 'wolf-spritecast-trial-2311' }, expect: { view: 'three-quarter' } },
   mustNot: { draft: { name: 'bite-north-west-6', label: 'some-other-lane' }, expect: {} },
@@ -192,12 +207,8 @@ const codexDirs: TagRule = {
   fields: ['view'],
   doc: 'up, down, left, right in the codex rich-opening walk names: down is front, up is back, left and right are side, a diagonal is three-quarter',
   apply: (c) => c.sources.flatMap((s) => {
-    if (!/codex-rich-opening/i.test(s.label)) return [];
-    const vertical = s.words.filter((w) => w === 'up' || w === 'down');
-    const sideways = s.words.filter((w) => w === 'left' || w === 'right');
-    if (vertical.length + sideways.length === 0) return [];
-    if (vertical.length > 0 && sideways.length > 0) return [{ view: 'three-quarter' }];
-    return [{ view: vertical.length > 0 ? (vertical[0] === 'down' ? 'front' : 'back') : 'side' }];
+    const v = /codex-rich-opening/i.test(s.label) ? labelView(s.label, s.words) : null;
+    return v === null ? [] : [{ view: v }];
   }),
   mustTag: { draft: { name: 'walk_down-left_16_id', label: 'codex-rich-opening' }, expect: { view: 'three-quarter' } },
   mustNot: { draft: { name: 'walk_down-left_16_id', label: 'elsewhere' }, expect: {} },
@@ -239,7 +250,7 @@ const stillByLabel: TagRule = {
   doc: 'a lane labelled `...stills` holds standing pictures: a body word and a view and no verb in the name is a still',
   apply: (c) => c.sources.flatMap((s) => (/stills/i.test(s.label) && s.reading.bodies.size > 0 && s.reading.views.size > 0 && s.reading.verbs.size === 0 ? [{ verb: 'still' }] : [])),
   mustTag: { draft: { name: 'crow_back', label: 'valley-animals-1127-stills' }, vocab: { creatures: new Set(['crow']) }, expect: { verb: 'still' } },
-  mustNot: { draft: { name: 'crow_back_walk', label: 'valley-animals-1127-stills' }, vocab: { creatures: new Set(['crow']) }, expect: { verb: 'walk' } },
+  mustNot: { draft: { name: 'crow_back_walk', label: 'valley-animals-1127-stills' }, vocab: { creatures: new Set(['crow']) }, expect: {} },
 };
 
 /** A lane whose whole label names one creature (the wolf trials): the subject of its posed pictures. */
@@ -276,7 +287,10 @@ export interface Tags {
 export function contextOf(d: Draft, vocab: Vocab): Ctx {
   const sources = d.sources.map((s, i) => {
     const words = wordsOf(...sourceStrings(d, s, i === 0));
-    return { label: s.label, reading: readWords(words, vocab), words };
+    const reading = readWords(words, vocab);
+    const lv = labelView(s.label, words);
+    if (lv !== null) reading.views.add(lv);
+    return { label: s.label, reading, words };
   });
   return { d, vocab, sources: sources.length > 0 ? sources : [{ label: '', reading: readWords(wordsOf(d.name), vocab), words: wordsOf(d.name) }] };
 }

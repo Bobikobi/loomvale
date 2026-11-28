@@ -15,12 +15,17 @@
  * - `.scratch/art-drafts/` is the local cache. `pnpm art:drafts fetch` fills it, `verify` re-hashes it against the index.
  *
  *   pnpm art:drafts push <run folder | picture folder> --label <source> [--provenance <text>] [--backfill] [--tag <tag>]
- *                       [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--recursive] [--no-upload] [--dry]
+ *                       [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--subject <s>] [--verb <v>] [--view <w>]
+ *                       [--recursive] [--no-upload] [--dry]
  *   pnpm art:drafts fetch [<id> ...] [--all]
  *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict]
  *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
  *   pnpm art:drafts view wrong-draws [--write]
  *   pnpm art:drafts stats
+ *   pnpm art:drafts tag [--dry] | find [--subject S --verb V --view W --status T] | pages [--check]   (tags-cli.ts, public #968)
+ *
+ * Tags (`subject`, `verb`, `view`, `in_game`, `group`, `phash`, `tag_by`): what a draft shows, filled by code (`tag`) or given at the
+ * push. A new draft enters tagged where the rules can read it; `pnpm check` warns for one added after the cutover that no tag covers.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -30,6 +35,8 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { type Explicit, tagRecord } from './tags-facts.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -338,6 +345,10 @@ export interface RunLine {
   error?: string | null;
   at?: string;
   ramps?: string[];
+  /** The spec entry's own tags (kit:gen): what the picture shows. */
+  subject?: string;
+  verb?: string;
+  view?: string;
 }
 
 /** What a picks manifest says about a draw, joined to a run line by name and time. */
@@ -524,6 +535,8 @@ export function collectLine(folder: string, line: RunLine, opts: CollectOptions)
       label: opts.label, spec, run: basename(folder), file: basename(rawFile), at: line.at ?? null,
       provenance: notes.length === 0 ? null : notes.join('; '),
     }],
+    ...(line.subject === undefined ? {} : { subject: line.subject }), ...(line.verb === undefined ? {} : { verb: line.verb }), ...(line.view === undefined ? {} : { view: line.view }),
+    ...(line.subject === undefined && line.verb === undefined && line.view === undefined ? {} : { tag_by: 'push' }),
   };
   return {
     record,
@@ -587,7 +600,9 @@ export function noteDraft(folder: string, line: RunLine, index: string = INDEX_P
   try {
     const skipped: { name: string; why: string }[] = [];
     const collected = collectLine(folder, line, { label: specLabel(line.spec) ?? basename(folder), skipped });
-    return collected === null ? null : DraftIndex.open(index).add(collected.record);
+    if (collected === null) return null;
+    tagRecord(collected.record);
+    return DraftIndex.open(index).add(collected.record);
   } catch (error) {
     process.stderr.write(`drafts index: ${line.name} not recorded: ${(error as Error).message}\n`);
     return null;
@@ -967,7 +982,7 @@ function parseFlags(args: readonly string[]): Args {
       continue;
     }
     const next = args[i + 1];
-    if (['--label', '--provenance', '--tag', '--picks', '--pool', '--route', '--base'].includes(a) && next !== undefined && !next.startsWith('--')) {
+    if (['--label', '--provenance', '--tag', '--picks', '--pool', '--route', '--base', '--subject', '--verb', '--view'].includes(a) && next !== undefined && !next.startsWith('--')) {
       out.flags.set(a.slice(2), next);
       i += 1;
     } else out.flags.set(a.slice(2), true);
@@ -1006,7 +1021,7 @@ export function runCli(argv: readonly string[]): number {
   switch (command) {
     case 'push': {
       const label = flags.get('label');
-      if (positional.length === 0 || typeof label !== 'string') throw new Error('Usage: art:drafts push <run folder | picture folder | picture> ... --label <source> [--provenance <text>] [--backfill] [--tag <tag>] [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--recursive] [--no-upload] [--dry]');
+      if (positional.length === 0 || typeof label !== 'string') throw new Error('Usage: art:drafts push <run folder | picture folder | picture> ... --label <source> [--provenance <text>] [--backfill] [--tag <tag>] [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--subject <body|object>] [--verb <verb>] [--view <view>] [--recursive] [--no-upload] [--dry]');
       const skipped: { name: string; why: string }[] = [];
       const text = (name: string): string | undefined => (typeof flags.get(name) === 'string' ? (flags.get(name) as string) : undefined);
       const provenance = text('provenance');
@@ -1026,6 +1041,8 @@ export function runCli(argv: readonly string[]): number {
           items.push(...collectPictures(files, pictureOpts));
         }
       }
+      const given: Explicit = { ...(text('subject') === undefined ? {} : { subject: text('subject')! }), ...(text('verb') === undefined ? {} : { verb: text('verb')! }), ...(text('view') === undefined ? {} : { view: text('view')! }) };
+      for (const item of items) tagRecord(item.record, given);
       const tag = text('tag') ?? (flags.has('backfill') ? `run-backfill-${label}` : undefined);
       const seen = new Set(index.drafts.keys());
       let added = 0;
