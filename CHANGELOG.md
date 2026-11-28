@@ -10,6 +10,7 @@ What players notice
 - A thrown stone can take small game by where it comes down, and a charged throw is the opening's one moment of hand skill. A taken animal shows on its tile as a carcass that shrinks as it is dressed or spoils, and the animal returns at another spot of its kind, not the one it was taken from. A cornered animal's flight now ends: it bolts past you or calms down instead of running without end.
 - The figure has new moves, drawn dressed from its own body: jump, landing, hard landing, die, run and a heavy hit, each seen from the side, front and back. Where a clip is missing the old motion plays.
 - Walking is kinder in a grove: a body walking straight into a trunk slides round it, by the other side when the first is blocked, and no longer stops dead. On a phone the walk follows where the thumb pushes, not a timer.
+- A fall no longer loses what the outing gathered: it lies as a pack (drawn as a basket) where the body fell, for one game day. The fall's box says "You died.", "You wake in the <town>." and "Your pack lies where you died."; walk back and press A ("Take your pack") to take it whole. The 3D door offers the same prompt but does not draw the basket yet.
 - Every action and encounter in the valley now has its effect (56 of the 57 moments in the effects table).
 - A mid phone does not show all of this yet: the motion group is switched off on the medium graphics preset, so on such a phone the animals and effects wait for #971.
 
@@ -20,7 +21,7 @@ What creators notice
 - Decisions and design pages recorded: the valley charter and budget, the valley gaps, the plan review against other games and the owner's rulings, the wolf, SpriteCast, one base body per race, the clothing trials (four families measured; none reaches the line yet), and `/code-review` naming the pull request.
 
 What changed underneath
-- kernel 0.43.0 (from 0.37.0): the valley's animals stepped by a pure step (0.38.0), the thrown stone taking small game (0.39.0), `map.remap` (0.40.0), `shut_until` (0.41.0), `player.preySeats` (0.42.0) and the fall's pack in the kernel (0.43.0; its card words and drawing are not in this release).
+- kernel 0.43.0 (from 0.37.0): the valley's animals stepped by a pure step (0.38.0), the thrown stone taking small game (0.39.0), `map.remap` (0.40.0), `shut_until` (0.41.0), `player.preySeats` (0.42.0) and the fall's pack (0.43.0).
 - The save format is unchanged: the new player fields (`preySeats`, `packs`, hunt batches) are optional and an old state reads them as absent, and a v0.1.14 save is carried onto the painted map by `remap`.
 - Client: the animals are stepped and drawn from the kernel's wild world (at most 24 awake); the boot's sprites are packed in three atlas sheets and cut back into their own textures; the walker slides round trunk discs.
 
