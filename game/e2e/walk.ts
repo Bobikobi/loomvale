@@ -30,6 +30,8 @@ const STICK_OUT = 32;
 const POLL = 25;
 /** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
 const STUCK_MS = 200;
+/** How far (art px) off the tile's middle the feet may stand across a push into a closed tile, so the push only turns (a quarter tile). */
+const CENTRED = 16;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
 
@@ -176,6 +178,19 @@ export class FreeWalk {
     return closed;
   }
 
+  /**
+   * The walk's finger off the glass before a press. Between walks it stays down where the last push left it, and a press is a new
+   * touch: the page reads every finger again, the held one included, and the body took one more step the last way before the press
+   * landed (CI, the painted ground off: a sign read instead of the herb, a dig and a ruin pressed from the tile past them). The next
+   * walk lands the finger again.
+   */
+  async lift(): Promise<void> {
+    if (!this.touch || !this.fingerDown) return;
+    this.fingerDown = false;
+    this.pushed = null;
+    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+
   /** Let go of everything: no key down, no finger on the pad. */
   async release(): Promise<void> {
     for (const dir of [...this.held]) await this.page.key(ARROW[dir], 'keyUp');
@@ -259,8 +274,18 @@ export class FreeWalk {
     const [dx, dy] = VEC[dir];
     const ahead = [tile[0]! + dx, tile[1]! + dy];
     const behind = [tile[0]! - dx, tile[1]! - dy];
+    const seen: string[] = [];
     if (!(await this.open(ahead))) {
+      await this.centreAcross(dir, tile);
       await this.holdTurn(dir, what);
+      seen.push(`pushed into ${ahead.join(',')}: feet ${(await this.feet()).map((v) => v.toFixed(0)).join(',')} facing ${await this.facing()}, behind ${behind.join(',')} ${(await this.open(behind)) ? 'open' : 'closed'}`);
+      // on the pixel ground (CI) the corner assist can slide a body pushed into a closed tile round it (22,3 to 21,3 at the town
+      // lantern, 20,3 to 19,3 at a shop's door): back onto the tile, then a step back and onto it again faces the way it came
+      if (!onTile(await this.feet(), tile) && (await this.open(behind))) {
+        await this.holdTo(tile, `the tile facing ${what}, again`);
+        await this.holdTo(behind, `the tile behind for ${what}`);
+        await this.holdTo(tile, `the tile facing ${what}`);
+      }
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
       await this.holdTo(tile, `the tile facing ${what}`);
@@ -268,7 +293,7 @@ export class FreeWalk {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
     }
     if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}`);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}${seen.length ? ` (${seen.join('; ')})` : ''}`);
     }
   }
 
@@ -282,6 +307,29 @@ export class FreeWalk {
     await this.steer(x, y);
     try {
       await this.page.waitFor(until, what, timeoutMs, false);
+    } finally {
+      await this.release();
+    }
+  }
+
+  /**
+   * The feet to the middle of the tile across `dir` before a push into a closed tile. A walk lets go as the feet's centre enters a
+   * tile, by its edge; pushed from there into a closed tile, the pixel ground's corner assist slides the body round the corner
+   * instead of turning it (CI: 20,3 to 19,3 at a shop's door, the feet 13 px inside the tile). Within a quarter tile of the middle
+   * the push only turns. It gives up after 3 s and the turn is tried as it stands.
+   */
+  private async centreAcross(dir: Dir, tile: readonly number[]): Promise<void> {
+    const [tx, ty] = middleOf(tile);
+    const sideways = VEC[dir][1] !== 0;
+    const deadline = Date.now() + 3000;
+    try {
+      for (;;) {
+        const [fx, fy] = await this.feet();
+        const off = sideways ? tx - fx : ty - fy;
+        if (Math.abs(off) <= CENTRED || Date.now() > deadline) return;
+        await this.steer(sideways ? Math.sign(off) : 0, sideways ? 0 : Math.sign(off));
+        await sleep(POLL);
+      }
     } finally {
       await this.release();
     }
@@ -333,9 +381,10 @@ export class FreeWalk {
     if (ax === 0 && ay === 0) {
       if (!this.pushed) return;
       this.pushed = null;
-      // the page let go on the tile; where the walk ended any other way (a box, a timeout) the finger goes back to the middle
-      const still = await this.page.eval<boolean>(`(() => { const v = __game.controls.vector(); return v[0] !== 0 || v[1] !== 0; })()`);
-      if (still && this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+      // the finger goes back to the middle, also where the page let go on the tile: a finger left out where the push was is read
+      // again by the next touch (a press, a tap) and walks the body on the last way (CI on the pixel ground: one step past a herb,
+      // a dig and a ruin, and a push up into a shop's door from the step under it)
+      if (this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
       return;
     }
     const length = Math.hypot(ax, ay);

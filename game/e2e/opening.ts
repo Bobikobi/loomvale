@@ -375,6 +375,8 @@ class Player {
   /** The A button: Enter on a keyboard, the round A on a phone. */
   async a(): Promise<void> {
     await this.settle();
+    // the walk's finger comes off first, so the press acts on the tile the walk stopped at and faces (walk.ts `lift`)
+    await this.walk.lift();
     if (this.touch) await this.page.tap('.tbtn.a');
     else await this.page.press('Enter');
   }
