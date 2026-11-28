@@ -165,7 +165,7 @@ export function renderAnimMd(index: AnimIndex): string {
     '',
     `Cells: ${t.cells}; in game ${t['in game']}, draft only ${t['draft only']}, missing ${t.missing}. Cells the game asks for: ${t.asked}, of which missing ${t.askedMissing}. Tagged drafts counted: ${index.drafts}.`,
     '',
-    `TODO: the verbs docs/design/VALLEY_GAPS.md requires (public #967, in review) are not read yet because the file is not on develop; when it lands, add its required verbs as rows here (\`${GAPS_MD}\`).`,
+    `TODO: \`${GAPS_MD}\` (public #967, #969) names the animations the valley still needs; they are not read from it yet. Until they are, "asked" means a row of the valley inventory. When that page is machine-readable, add its required verbs as rows here.`,
     '',
   ];
   for (const b of index.bodies) {
