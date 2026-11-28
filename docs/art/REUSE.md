@@ -221,6 +221,10 @@ must-remove and a must-keep fixture for each.
 | R4 `retired-subject` | a draft of a pool entry marked `retired` that no file of `content/` or `docs/design/` still names (a word-bounded grep) | any hit, however old |
 | R5 `duplicate` | a draft whose every file lives on in another draft that is not removed | the other draft is itself removed |
 | R6 `broken` | errors set, an empty file, or a file missing from the store | a reviewed or young draft |
+| R7 `not-art` | a screenshot of the game or of a review page: no route, prompt, model or seed, in one of six labels (`grass-tufts`, `wt-feat-grass-tufts-tufts`, `rich-opening-review`, `light-bench`, `iso`, `iso-before`), and either a phone-upright shape (0.44 to 0.48 wide over high, at least 390 wide) or a capture run folder (`*-review-*`, `frames`) at least 390 wide | a drawn picture, a crop, close-up, tile or wide strip (they fit neither signal), a size that is not known |
+| R8 `failed-eval` | a draw of a training-eval run (a source run `eval`) with the key colour bled into the object: at least 15% of the object's pixels are key colour the background cannot reach, in at least 20 separate patches (`prune-pixels.ts`) | a clean eval draw, one whose only enclosed key colour is a ring or a hollow mouth (few big patches), one not measured |
+
+R7 and R8 look at the picture, so they read measured facts (`pixelFacts` in `prune-cli.ts`): the size of a picture the index has no canvas for, and the key colour leak of an eval draw. They are measured from the store's own file (checked by sha256), cached by sha256 in `.scratch/prune/facts.json`, so an `--apply` reads the numbers the dry run showed; no fact, no removal. A draft with no date of its own is dated by its upload to the store for these two rules.
 
 Never removed by any rule: reviewed keep, rework or reuse-parts; a draft a file of the repo uses (by id, by file hash, or by identical bytes); a wrong
 draw kept for another role (`looks_like`); the 3D door's drafts; a draft under 7 days old that no closed pick names. When unsure, keep.
