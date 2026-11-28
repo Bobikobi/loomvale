@@ -1,5 +1,7 @@
 # The valley's fauna: eight kinds to add (a proposal)
 
+> Owner 29.11: the small new kinds are not built now; section 2.3's monsters lead, at low priority (#981).
+
 Status: approved by the owner 28.11.2026 (section 6), public #963 (part 2; part 1 is #964, the near-animals count and refill). It builds nothing. No kind below enters the content before its drawn art is in the kit (AGENTS.md, "The whole game is drawn rich"; DECISIONS 2026-10-23: `pnpm check` refuses a new 16 px sprite). The art list is section 5; **colours are OPEN**, judged by the art lane that draws each kind under [PLACE_LOOK.md](../art/PLACE_LOOK.md).
 
 Where a kind already has a row in [BESTIARY.md](BESTIARY.md) section 1 and [BESTIARY_LANDS.md](BESTIARY_LANDS.md) section 2 (ground fowl, bone hound, great eagle), its numbers are used unchanged and this page only says where the kind stands in the valley. Five kinds are **new** to the design (marsh duck is only named in BESTIARY 4): red fox, marsh duck, dragonfly, hedgehog and the ruin bat. The two hostile kinds are monsters of the other worlds at the valley's rims, taken from the paper kinds of BESTIARY_LANDS 3.1 and 3.2 and CREATURES.md; their art is new invented creatures.
@@ -16,7 +18,7 @@ Kinds in the valley's content on develop (`content/core/map.json`, `map.creature
 
 The owner's word of 28.11 turned the hostile group into monsters of the worlds, in the area near each world: one at the north rim toward the elf wood, one at the south rim toward the undead south. Section 2.3 is that.
 
-How many animals stand near the player is a measured number, `pnpm fauna:count` (#964), not a design number. #964 (open, not yet on develop) measured the full frame by day at 9.1 animals before and 11.1 after raising the huntable kinds to their cap (`cap_per_1000` of the habitat: 11 spots of each), and ambient was already above the 3 to 4 asked. What the cap does not allow needs more kinds, which is this page.
+How many animals stand near the player is a measured number, `pnpm fauna:count` (#964), not a design number. #964 (open, not yet on develop) measured it again on the painted valley (#955): develop alone holds 18.7 on a full frame by day (ambient 13.0, huntable 5.7), and #964's two laid roe spots and its `awake_max` 44 bring it to 19.4 (the study's 8 to 12 was below the content already there, so the test ceiling is today's: 20). Ambient was already above the 3 to 4 asked. What the cap does not allow needs more kinds, which is this page.
 
 ## 2. The kinds
 
@@ -84,8 +86,8 @@ Caps are 8 per 1000 of habitat (HUNTING 8, danger 1); hours and numbers are the 
 Not measured, because nothing here exists yet. By the yield #964 measured (about 0.2 to 0.3 of a huntable animal in the phone screen's ring for each spot laid), the 16 new huntable spots add about 3 to the ring and the 3 hound spots (the eagle has none yet) under 1 (they sit in the far Tangle, so less in the near ring). The 9 ambient spots are taken from the 26 the valley holds now, so ambient does not rise by day; the hedgehog and the bat add the first count at night. This is a forecast, and the first pull request that adds a kind puts it in the generator's plan (`tools/src/fauna-spots.ts`) and measures it with `pnpm fauna:count`, in three numbers:
 
 - the full frame and the phone screen with its ring, by day and at night, against the numbers in #964;
-- whether `wild.awake_max` binds: it is 24 on develop and 32 in #964, which measured 44 animals in the wake range on the paths; the 19 new huntable and hostile spots raise that, and the cap then cuts animals in frame;
-- the step's cost (`--time`: median 0.098 ms, worst 2.5 ms at 32 in #964, on the laptop) against the charter's 50 ms ceiling (VALLEY_CHARTER B3).
+- whether `wild.awake_max` binds: it is 24 on develop and 44 in #964, which measured 43 animals in the wake range on the paths and cuts none; the 19 new huntable and hostile spots raise that, and the cap then cuts animals in frame;
+- the step's cost (`--time`: median 0.24 ms, worst 3.9 ms at 44 in #964, on the laptop) against the charter's 50 ms ceiling (VALLEY_CHARTER B3).
 
 If the frame or the step goes past what #964 shows, the generator lays fewer spots of the kinds that raise it; the number of kinds does not change.
 
