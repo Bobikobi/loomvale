@@ -232,7 +232,7 @@ describe('the manager rules', () => {
   test('readMaps reads each file and treats an empty part of the key as unknown', () => {
     const root = join(scratch, `root-${(n += 1)}`);
     mkdirSync(join(root, 'tools/art/tags-maps'), { recursive: true });
-    writeFileSync(join(root, 'tools/art/tags-maps/m.json'), JSON.stringify({ rule: 'm', tags: { 'human|fell|side': ['a1'], '|still|': ['b2'] } }));
+    writeFileSync(join(root, 'tools', 'art', 'tags-maps', 'm.json'), JSON.stringify({ rule: 'm', tags: { 'human|fell|side': ['a1'], '|still|': ['b2'] } }));
     const maps = readMaps(root);
     expect(maps.get('a1')).toEqual({ rule: 'm', subject: 'human', verb: 'fell', view: 'side' });
     expect(maps.get('b2')).toEqual({ rule: 'm', verb: 'still' });

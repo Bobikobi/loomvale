@@ -14,7 +14,7 @@
  * below the name words (tier 1) except the id maps, which read a record and not a name (tier 0). Where a sheet or a record cannot
  * settle a field it stays unknown: the reasons are written in `.scratch` and in docs/art/DRAFTS_SUMMARY.md's leftovers, not guessed.
  */
-import type { Ctx, Evidence, Fixture, TagRule } from './tags.js';
+import type { Ctx, Evidence, TagRule } from './tags.js';
 import { MANAGER_ROWS } from './tags-manager-rows.js';
 
 /** The rule ids of the manager's own rules start with this; the stamp on an amendment drops it. */

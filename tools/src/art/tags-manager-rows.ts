@@ -142,8 +142,8 @@ export const MANAGER_ROWS: readonly ManagerRow[] = [
   },
   // ---- the rich opening's Codex frames ----
   {
-    id: 'codex-rich-opening-forager', label: 'codex-rich-opening', run: /^raw$/, name: /^(?!.*meadow)/, subject: 'human',
-    doc: 'codex-rich-opening raw frames: 48 of 48 sampled on the label\'s sheet are the one top-down man in the tan coat and red scarf (the meadow ground tiles are named meadow and left out); the angle changes frame to frame, so the view and verb stay unknown',
+    id: 'codex-rich-opening-human', label: 'codex-rich-opening', run: /^raw$/, name: /^(?!.*meadow)/, subject: 'human',
+    doc: 'codex-rich-opening raw frames: 48 of 48 sampled on the label\'s sheet are the one top-down human figure in a tan coat and red scarf (the meadow ground tiles are named meadow and left out); the angle changes frame to frame, so the view and verb stay unknown',
     yes: { label: 'codex-rich-opening', run: 'raw', name: 'f01' }, no: { label: 'codex-rich-opening', run: 'raw', name: 'meadow-a' },
   },
 ];
