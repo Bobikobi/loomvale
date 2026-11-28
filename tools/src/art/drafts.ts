@@ -30,7 +30,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
+  appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -250,6 +250,21 @@ export function indexGrewOnly(previous: string, next: string): boolean {
 export type AddResult = 'added' | 'merged' | 'same';
 
 /** The index file as it is on disk, with the folded view; every write goes to the end of the file. */
+/** True when the file has bytes and the last is not a newline: reads one byte, not the file (an append is called thousands of times by `tag`). */
+function endsWithoutNewline(path: string): boolean {
+  if (!existsSync(path)) return false;
+  const size = statSync(path).size;
+  if (size === 0) return false;
+  const fd = openSync(path, 'r');
+  try {
+    const last = Buffer.alloc(1);
+    readSync(fd, last, 0, 1, size - 1);
+    return last[0] !== 0x0a;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export class DraftIndex {
   readonly drafts: Map<string, Draft>;
 
@@ -263,7 +278,7 @@ export class DraftIndex {
 
   private write(line: DraftLine): void {
     mkdirSync(dirname(this.path), { recursive: true });
-    const lead = existsSync(this.path) && statSync(this.path).size > 0 && !readFileSync(this.path, 'utf8').endsWith('\n') ? '\n' : '';
+    const lead = endsWithoutNewline(this.path) ? '\n' : '';
     appendFileSync(this.path, `${lead}${JSON.stringify(line)}\n`);
     foldLine(this.drafts, line);
   }
