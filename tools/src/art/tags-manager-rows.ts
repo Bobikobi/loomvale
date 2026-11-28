@@ -66,4 +66,78 @@ export const MANAGER_ROWS: readonly ManagerRow[] = [
     doc: 'trial 793, route 3: wolf-kp-a/b/c are the Codex key poses of the wolf and their PixelLab fills, left-facing on every sampled frame',
     yes: { label: `${T793}: R3 Codex poses, fill jobs, streak cuts`, run: 'wolf-kp-b16', name: 'p05' }, no: { label: `${T793}: R3 Codex poses, fill jobs, streak cuts`, run: 'human-kp-a', name: 'p05' },
   },
+
+  // ---- valley animals, first candidates (DECISIONS 2026-11-27 "The valley's five small animals") ----
+  {
+    id: 'valley-sparrow-stills', label: 'valley-animals-1127-stills', name: /^sp-[abd]-p\d+$/, subject: 'sparrow', verb: 'still',
+    doc: 'DECISIONS 2026-11-27: the sparrow came from generate-image-v2, 64 candidates at 32 px; takes sp-a, sp-b and sp-d are whole sparrows on a sheet by eye (sp-e is cut into fragments and stays unknown); the view varies by candidate',
+    yes: { label: 'valley-animals-1127-stills', run: 'takes', name: 'sp-a-p03' }, no: { label: 'valley-animals-1127-stills', run: 'takes', name: 'sp-e-p03' },
+  },
+  {
+    id: 'valley-trout-stills', label: 'valley-animals-1127-stills', name: /^tr-[ab]-p\d+$/, subject: 'trout', verb: 'still',
+    doc: 'DECISIONS 2026-11-27: the trout came from generate-image-v2 like the sparrow; takes tr-a and tr-b are whole trout by eye (tr-c is cut into fragments and stays unknown); the view varies by candidate',
+    yes: { label: 'valley-animals-1127-stills', run: 'takes', name: 'tr-b-p03' }, no: { label: 'valley-animals-1127-stills', run: 'takes', name: 'tr-c-p03' },
+  },
+  // ---- the wolf's back view (#834, DECISIONS 2026-11-23) ----
+  {
+    id: 'wolf-back-view-2', label: 'wolf-back-view-2-2211', subject: 'wolf', view: 'back',
+    doc: 'the label is the second wolf back-view try of 22.11 (DECISIONS 2026-11-23 "The wolf\'s front and back views"); every sampled frame is the wolf seen from behind',
+    yes: { label: 'wolf-back-view-2-2211', run: 'back2-push', name: 'f01' },
+  },
+  // ---- PixelLab waves 1 and 2 (Gemini-planned 16-picture themes, one prop or plant per picture) ----
+  {
+    id: 'pixellab-wave-objects', label: /^pixellab-wave-[12]$/, run: /^(elf-plants|elf-things|dead-plants|dead-things|forage|bushes|market|crafts|street|indoors|water-edge|bay|cave|mountain|ruins-2|farm-things|trees-young|trees-fruit|trees-elf|trees-dead|plants-meadow|stones|props-town|shore|ruins|trees-summer)$/, verb: 'still', view: 'none',
+    doc: 'PixelLab wave 1 and 2: each theme run holds 16 (trees 4) single props, plants or stones, one object a picture, checked on a sheet of four per theme; the object differs by picture so the subject stays unknown. The creature themes, the pose themes and the fx runs are left out',
+    yes: { label: 'pixellab-wave-2', run: 'market', name: 'market-03' }, no: { label: 'pixellab-wave-2', run: 'big-beasts', name: 'big-beasts-03' },
+  },
+  { id: 'pixellab-wave-cat-poses', label: 'pixellab-wave-2', run: /^cat-poses$/, subject: 'cat', doc: 'PixelLab wave 2: the cat-poses theme is 16 grey tabby cats in different poses (sheet by eye); verb and view differ by picture', yes: { label: 'pixellab-wave-2', run: 'cat-poses', name: 'cat-poses-03' }, no: { label: 'pixellab-wave-2', run: 'dog-poses', name: 'dog-poses-03' } },
+  { id: 'pixellab-wave-dog-poses', label: 'pixellab-wave-2', run: /^dog-poses$/, subject: 'dog', doc: 'PixelLab wave 2: the dog-poses theme is 16 brown dogs in different poses (sheet by eye)', yes: { label: 'pixellab-wave-2', run: 'dog-poses', name: 'dog-poses-03' }, no: { label: 'pixellab-wave-2', run: 'cat-poses', name: 'cat-poses-03' } },
+  { id: 'pixellab-wave-fox-poses', label: 'pixellab-wave-2', run: /^two-tailed-fox-poses$/, subject: 'two-tailed-fox', doc: 'PixelLab wave 2: two-tailed-fox-poses is 16 two-tailed foxes in different poses (sheet by eye)', yes: { label: 'pixellab-wave-2', run: 'two-tailed-fox-poses', name: 'two-tailed-fox-poses-03' }, no: { label: 'pixellab-wave-2', run: 'cat-poses', name: 'cat-poses-03' } },
+  { id: 'pixellab-wave-odd-cat-poses', label: 'pixellab-wave-2', run: /^odd-cat-poses$/, subject: 'odd-cat', doc: 'PixelLab wave 2: odd-cat-poses is 16 skull-headed cats in different poses (sheet by eye)', yes: { label: 'pixellab-wave-2', run: 'odd-cat-poses', name: 'odd-cat-poses-03' }, no: { label: 'pixellab-wave-2', run: 'cat-poses', name: 'cat-poses-03' } },
+  // ---- PixelLab trials 1 to 4 (files named by what they draw; PixelLab's compass names the direction) ----
+  {
+    id: 'pixellab-trial-objects', label: /^pixellab-trial(-[234])?$/, name: /^(pro-(stalks|patch|ruin|grass|oak|bush)|tile|bush|oak|initB-oak)(-[a-z]+)?-?\d*$/, verb: 'still', view: 'none',
+    doc: 'PixelLab trials 1 to 4: the pro-stalks, pro-patch, pro-ruin, pro-grass, pro-oak and pro-bush takes, the tile, bush and oak takes are one object a picture (sheet of four per name, by eye); the pro- prompt draws the object alone',
+    yes: { label: 'pixellab-trial-3', run: 'r1', name: 'pro-stalks-03', file: 'pro-stalks-03.png' }, no: { label: 'pixellab-trial-3', run: 'r1', name: 'anim-chop-03', file: 'anim-chop-03.png' },
+  },
+  {
+    id: 'pixellab-trial-human-moves', label: /^pixellab-trial(-[234])?$/, name: /^(anim-chop|sneak-v|anim-sneak|human-group)/, subject: 'human',
+    doc: 'PixelLab trials 1 to 4: anim-chop, sneak-vN, anim-sneak and human-groupN are takes of the one man (chopping, creeping, a short group of moves), by sheet',
+    yes: { label: 'pixellab-trial-2', run: 'r1', name: 'sneak-v1-03' }, no: { label: 'pixellab-trial-4', run: 'r1', name: 'cat-walk-v1-east-03' },
+  },
+  {
+    id: 'pixellab-trial-chop', label: /^pixellab-trial-[34]$/, name: /^anim-chop/, verb: 'chop',
+    doc: 'PixelLab trial 3: anim-chop-N is the man chopping (sheet of four, by eye)',
+    yes: { label: 'pixellab-trial-3', run: 'r1', name: 'anim-chop-03' }, no: { label: 'pixellab-trial-3', run: 'r1', name: 'anim-oak-wind-03' },
+  },
+  {
+    id: 'pixellab-trial-cat', label: 'pixellab-trial-4', name: /^(pro-cat|cat|kf-(sit|stand)|sheet-cat)/, subject: 'cat',
+    doc: 'PixelLab trial 4: pro-cat-poses, cat-walk, cat-curl, cat-sit, cat-stretch, cat-rot and the kf-sit/kf-stand key-frame jobs are the one grey tabby cat (sheet by eye)',
+    yes: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-curl-v1-south-east-03' }, no: { label: 'pixellab-trial-4', run: 'r12', name: 'fox-walk-v1-east-03' },
+  },
+  {
+    id: 'pixellab-trial-fox', label: 'pixellab-trial-4', name: /^(fox)/, subject: 'fox',
+    doc: 'PixelLab trial 4: fox-walk and fox-rot are the one red fox (sheet by eye)',
+    yes: { label: 'pixellab-trial-4', run: 'r12', name: 'fox-walk-v1-east-03' }, no: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-walk-v1-east-03' },
+  },
+  {
+    id: 'pixellab-trial-4-side', label: 'pixellab-trial-4', name: /(?<!south|north)-(east|west)(-\d+)?$/, view: 'side',
+    doc: 'PixelLab\'s own compass: east and west are the creature seen from its side (the same reading as the wolf spritecast rule, tags.ts); trial 4 names every direction take that way',
+    yes: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-walk-v1-east-03' }, no: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-walk-v1-south-east-03' },
+  },
+  {
+    id: 'pixellab-trial-4-three-quarter', label: 'pixellab-trial-4', name: /-(south|north)-(east|west)(-\d+)?$/, view: 'three-quarter',
+    doc: 'PixelLab\'s own compass: a diagonal (south-east, north-west, ...) is the creature seen three-quarter, as in the wolf spritecast rule (tags.ts)',
+    yes: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-curl-v1-south-east-03' }, no: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-walk-v1-east-03' },
+  },
+  {
+    id: 'pixellab-trial-4-front', label: 'pixellab-trial-4', name: /-south(-\d+)?$/, view: 'front',
+    doc: 'PixelLab\'s own compass: south is facing the camera (front), as in the wolf spritecast rule (tags.ts)',
+    yes: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-rot-south' }, no: { label: 'pixellab-trial-4', run: 'r12', name: 'cat-rot-south-east' },
+  },
+  {
+    id: 'pixellab-trial-4-back', label: 'pixellab-trial-4', name: /-north(-\d+)?$/, view: 'back',
+    doc: 'PixelLab\'s own compass: north is facing away from the camera (back), as in the wolf spritecast rule (tags.ts)',
+    yes: { label: 'pixellab-trial-4', run: 'r12', name: 'fox-rot-north' }, no: { label: 'pixellab-trial-4', run: 'r12', name: 'fox-rot-north-east' },
+  },
 ];
