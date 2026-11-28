@@ -24,7 +24,6 @@ export const GAPS_MD = 'docs/design/VALLEY_GAPS.md';
 
 export interface InventoryRow { id: string; kind: string; state: string; frames: number | null; sheet: string | null }
 
-const VIEW_COLUMNS = ['front', 'back', 'side', 'three-quarter', 'top'] as const;
 const BASE_VIEWS = ['front', 'back', 'side'] as const;
 const KIT_VIEW: Record<string, string> = { left: 'side', right: 'side', front: 'front', back: 'back' };
 
