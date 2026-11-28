@@ -30,8 +30,6 @@ const STICK_OUT = 32;
 const POLL = 25;
 /** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
 const STUCK_MS = 200;
-/** How far (art px) off the tile's middle the feet may stand across a push into a closed tile, so the push only turns (a quarter tile). */
-const CENTRED = 16;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
 
@@ -136,6 +134,8 @@ export class FreeWalk {
   private installed = false;
   /** whether the finger that holds the floating stick is down (it stays down between walks) */
   private fingerDown = false;
+  /** whether the page plays the pixel ground (`pixelGround`), read once */
+  private pixel: boolean | undefined;
   private flip = 0;
 
   constructor(
@@ -274,18 +274,9 @@ export class FreeWalk {
     const [dx, dy] = VEC[dir];
     const ahead = [tile[0]! + dx, tile[1]! + dy];
     const behind = [tile[0]! - dx, tile[1]! - dy];
-    const seen: string[] = [];
     if (!(await this.open(ahead))) {
-      await this.centreAcross(dir, tile);
-      await this.holdTurn(dir, what);
-      seen.push(`pushed into ${ahead.join(',')}: feet ${(await this.feet()).map((v) => v.toFixed(0)).join(',')} facing ${await this.facing()}, behind ${behind.join(',')} ${(await this.open(behind)) ? 'open' : 'closed'}`);
-      // on the pixel ground (CI) the corner assist can slide a body pushed into a closed tile round it (22,3 to 21,3 at the town
-      // lantern, 20,3 to 19,3 at a shop's door): back onto the tile, then a step back and onto it again faces the way it came
-      if (!onTile(await this.feet(), tile) && (await this.open(behind))) {
-        await this.holdTo(tile, `the tile facing ${what}, again`);
-        await this.holdTo(behind, `the tile behind for ${what}`);
-        await this.holdTo(tile, `the tile facing ${what}`);
-      }
+      if (await this.pixelGround()) await this.faceByPage(dir);
+      else await this.holdTurn(dir, what);
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
       await this.holdTo(tile, `the tile facing ${what}`);
@@ -293,7 +284,7 @@ export class FreeWalk {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
     }
     if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}${seen.length ? ` (${seen.join('; ')})` : ''}`);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}`);
     }
   }
 
@@ -313,26 +304,22 @@ export class FreeWalk {
   }
 
   /**
-   * The feet to the middle of the tile across `dir` before a push into a closed tile. A walk lets go as the feet's centre enters a
-   * tile, by its edge; pushed from there into a closed tile, the pixel ground's corner assist slides the body round the corner
-   * instead of turning it (CI: 20,3 to 19,3 at a shop's door, the feet 13 px inside the tile). Within a quarter tile of the middle
-   * the push only turns. It gives up after 3 s and the turn is tried as it stands.
+   * Whether the page plays the pixel ground: CI's browser tests build with the painted ground off (`VITE_PAINTED_GROUND=off`, ci.yml),
+   * and the page then mounts no painted ground. Read once, from the page.
    */
-  private async centreAcross(dir: Dir, tile: readonly number[]): Promise<void> {
-    const [tx, ty] = middleOf(tile);
-    const sideways = VEC[dir][1] !== 0;
-    const deadline = Date.now() + 3000;
-    try {
-      for (;;) {
-        const [fx, fy] = await this.feet();
-        const off = sideways ? tx - fx : ty - fy;
-        if (Math.abs(off) <= CENTRED || Date.now() > deadline) return;
-        await this.steer(sideways ? Math.sign(off) : 0, sideways ? 0 : Math.sign(off));
-        await sleep(POLL);
-      }
-    } finally {
-      await this.release();
-    }
+  private async pixelGround(): Promise<boolean> {
+    this.pixel ??= await this.page.eval<boolean>('!window.__game.painted');
+    return this.pixel;
+  }
+
+  /**
+   * The pixel ground's turn toward a closed tile: the facing is set through the page, not by a push. Pushed into a closed tile there,
+   * the body slides a whole tile round it instead of turning, even from the tile's middle (CI on #955: the town lantern 22,3 to 23,3,
+   * an oak 18,13 to 18,14), and no player plays that ground. The turn by a push is proved on the painted ground, by the status
+   * "e2e on a GPU" (DECISIONS 2026-11-28). Only this turn goes through the page; walking and pressing are the same on both grounds.
+   */
+  private async faceByPage(dir: Dir): Promise<void> {
+    await this.page.eval(`(() => { const r = window.__game.world.room; const o = r && r.ready && !r.leaving ? r : window.__game.session; o.facing = ${JSON.stringify(dir)}; })()`);
   }
 
   /** Hold a direction until the player faces it, the page letting go on that frame; a wall stops the body there. */
