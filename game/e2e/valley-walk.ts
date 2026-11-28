@@ -4,7 +4,7 @@
  * headless browser on software GL inflates ordinary frames, so only the freezes compare between builds). Not part of CI's e2e.
  *
  *   [E2E_GPU=1] pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
- *                    [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--dist game/dist] [--out dir] [--label name]
+ *                    [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--query '&k=v'] [--dist game/dist] [--out dir] [--label name]
  *
  * --preset writes the player's quality setting before the page loads (a headless browser is never "mid" for Auto, so Auto is high there; `medium` is what
  * Auto gives the named phone). --sky holds the day's weather (?sky=, the debug door). --reduced sets the player's own reduced-motion setting.
@@ -46,6 +46,10 @@ interface Options {
   label: string;
   preset: string;
   sky: string;
+  /** extra query for the page, e.g. `&sway=off` or `&rich=detail,light,motion` (the page's own ?rich= then wins over the preset): ablation runs */
+  query: string;
+  /** write the walk window's CPU profile and print its top self-time functions */
+  profile: boolean;
   reduced: boolean;
 }
 
@@ -67,12 +71,32 @@ function parseArgs(argv: readonly string[]): Options {
     label: get('label') ?? (url ? new URL(url).hostname.split('.')[0]! : 'local'),
     preset: get('preset') ?? 'auto',
     sky: get('sky') ?? '',
+    query: get('query') ?? '',
+    profile: argv.includes('--profile'),
     reduced: argv.includes('--reduced'),
   };
   if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !['auto', 'low', 'medium', 'high'].includes(o.preset) || !['', 'clear', 'rain', 'fog'].includes(o.sky)) {
-    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--dist DIR] [--out DIR] [--label NAME]');
+    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--query &k=v] [--profile] [--dist DIR] [--out DIR] [--label NAME]');
   }
   return o;
+}
+
+interface CpuProfile {
+  nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; children?: number[] }[];
+  samples: number[];
+  timeDeltas: number[];
+}
+
+/** The profile's functions by self time (ms), the top rows as text. */
+function topSelf(p: CpuProfile): string {
+  const byId = new Map(p.nodes.map((nd) => [nd.id, nd]));
+  const self = new Map<string, number>();
+  p.samples.forEach((id, i) => {
+    const f = byId.get(id)!.callFrame;
+    const key = `${f.functionName || '(anon)'} ${f.url.split('/').pop() ?? ''}:${f.lineNumber}`;
+    self.set(key, (self.get(key) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000);
+  });
+  return [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, ms]) => `  ${Math.round(ms).toString().padStart(6)} ms  ${k}`).join('\n');
 }
 
 /** In the page, before it loads: when the title, the built valley and the woken character first show, with the bytes fetched by then. */
@@ -242,7 +266,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   const load1 = loadavg()[0]!;
   const started = new Date().toISOString();
 
-  await wake(page, url, 'core/west-bank', o.sky ? `&sky=${o.sky}` : '');
+  await wake(page, url, 'core/west-bank', (o.sky ? `&sky=${o.sky}` : '') + o.query);
   const renderer = await page.eval<string>(RENDERER);
   const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
   if (process.env.E2E_GPU === '1' && software) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
@@ -274,6 +298,11 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: o.cpu });
   await page.eval(START);
   await page.eval(PARTICLES);
+  if (o.profile) {
+    await page.send('Profiler.enable');
+    await page.send('Profiler.setSamplingInterval', { interval: 500 });
+    await page.send('Profiler.start');
+  }
   const t0 = Date.now();
   const deadline = t0 + o.secs * 1000;
   const legs: Leg[] = [];
@@ -298,6 +327,11 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     }
   }
   await walk.release();
+  if (o.profile) {
+    const { profile } = await page.send<{ profile: CpuProfile }>('Profiler.stop');
+    writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.cpuprofile`), JSON.stringify(profile));
+    console.log(`[${name} #${n}] profile top self time:\n${topSelf(profile)}`);
+  }
   const particles = await page.eval<Particles>(`(() => { window.__particlesStop = 1; return window.__particles; })()`);
   const raw = await page.eval<FrameLog & { bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, game: S.game, long: S.long, bake: S.bake }; })()`);
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -318,7 +352,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     run: n,
     started,
     machine: { cpu: cpus()[0]?.model ?? '', load1_at_start: Number(load1.toFixed(2)), load1_at_end: Number(loadavg()[0]!.toFixed(2)) },
-    probe: { cpu_throttle: o.cpu, window_secs_asked: o.secs, wake: 'core/west-bank (seed 6)', input: viewport.mobile ? 'touch stick' : 'keyboard', gl: software ? 'swiftshader (software)' : `gpu: ${renderer}`, preset: o.preset, rich, sky: o.sky || 'the day\'s own', reduced_motion: o.reduced, start_tile: wakeTile },
+    probe: { cpu_throttle: o.cpu, window_secs_asked: o.secs, wake: 'core/west-bank (seed 6)', input: viewport.mobile ? 'touch stick' : 'keyboard', gl: software ? 'swiftshader (software)' : `gpu: ${renderer}`, preset: o.preset, rich, sky: o.sky || 'the day\'s own', query: o.query, reduced_motion: o.reduced, start_tile: wakeTile },
     boot: {
       title_ms: boot('title')?.ms ?? null,
       built_ms: boot('built')?.ms ?? null,
