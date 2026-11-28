@@ -383,7 +383,7 @@ describe('the entry check of pnpm check', () => {
     mkdirSync(join(root, 'docs/art'), { recursive: true });
     const path = join(root, 'tools/kit-gen/drafts.jsonl');
     writeFileSync(path, [...first, ...later].map((d) => JSON.stringify(d)).join('\n') + '\n');
-    writeFileSync(join(root, 'tools/kit-gen/tags-cutover.json'), JSON.stringify({ drafts: cutover }));
+    writeFileSync(join(root, 'tools/art/tags-cutover.json'), JSON.stringify({ drafts: cutover }));
     const live = DraftIndex.open(path).live();
     const idx = buildAnimIndex(live, []);
     writeFileSync(join(root, 'docs/art/ANIM_INDEX.md'), renderAnimMd(idx));

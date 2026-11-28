@@ -150,7 +150,7 @@ unknown. A word counts as a pose only when two of body, verb and view meet in on
   status, group, store asset and kit file; it reads the index alone and answers in about a second.
 - `pnpm art:drafts tag --dry` shows what the tagger would write (share each rule filled, groups, leftovers); without `--dry` it
   appends amendment lines, once; a second run adds nothing. `--leftovers DIR` writes one contact sheet per source label and run
-  for the drafts code cannot tag, to be sorted by eye. `--set-cutover` records the index size in `tools/kit-gen/tags-cutover.json`.
+  for the drafts code cannot tag, to be sorted by eye. `--set-cutover` records the index size in `tools/art/tags-cutover.json`.
 - `pnpm art:drafts pages` regenerates [ANIM_INDEX.md](ANIM_INDEX.md) (+ `.json`: bodies by verb and view, each cell `in game`,
   `draft only` or `missing`) and [DRAFTS_SUMMARY.md](DRAFTS_SUMMARY.md) (counts by subject, status, pool, route and the leftovers).
   `pnpm check` prints a `!` when either page is not what the index makes now. Both are generated: never edit them by hand.

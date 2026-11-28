@@ -2,7 +2,7 @@
  * What `pnpm check` says about the drafts store's order, as `!` lines (warnings, never errors):
  *
  * - the generated pages (`docs/art/ANIM_INDEX.md`/`.json`, `DRAFTS_SUMMARY.md`) are what the repo makes now, else "stale";
- * - a draft added to the index after the cutover (`tools/kit-gen/tags-cutover.json`) has its subject, verb and view known, else it
+ * - a draft added to the index after the cutover (`tools/art/tags-cutover.json`) has its subject, verb and view known, else it
  *   is named: `art:drafts push` takes `--subject`, `--verb` and `--view`, and a spec entry of `kit:gen` carries the same three keys.
  *
  * Both are warnings first, so a lane that pushes drafts is told and never blocked; once the tagger runs inside `art:drafts push`
@@ -16,7 +16,7 @@ import { ROOT } from './queue.js';
 import { ANIM_JSON, ANIM_MD, INVENTORY_JSON, type InventoryRow, SUMMARY_MD, buildAnimIndex, renderAnimJson, renderAnimMd, renderSummary } from './tags-pages.js';
 import { UNKNOWN } from './tags.js';
 
-export const CUTOVER_FILE = 'tools/kit-gen/tags-cutover.json';
+export const CUTOVER_FILE = 'tools/art/tags-cutover.json';
 
 export interface CheckIssue { file: string; where: string; message: string; level: 'warning' }
 
