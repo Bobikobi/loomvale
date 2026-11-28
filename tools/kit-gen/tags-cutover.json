@@ -1,0 +1,4 @@
+{
+ "note": "The number of drafts the index held when the tags landed (public #968). Drafts after that many are new: pnpm check warns for one with no subject, verb or view.",
+ "drafts": 18804
+}
