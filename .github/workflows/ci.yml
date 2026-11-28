@@ -186,11 +186,20 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # what the scripts serve: the bundle and game/dist
+      # the painted valley's pictures (game/painted/*.json, tools/src/painted-store.ts): each by its checksum from this cache,
+      # else from the store the repo variable PAINTED_STORE names; the bundle verifies every byte and fails without them
+      - name: Cache the painted pictures
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/.cache/painted
+          key: painted-${{ hashFiles('game/painted/*.json') }}
+      # what the scripts serve: the bundle (with the painted pictures) and game/dist
       - name: Build the game
         # the Play groups prove the gameplay on the pixel ground in software GL, where the painted page runs at about one frame a second;
         # the painted page is played on a GPU (`pnpm e2e:local <pr> --post`, the status "e2e on a GPU"). Only this job sets it: a deploy never does
         env:
+          PAINTED_STORE: ${{ vars.PAINTED_STORE }}
+          PAINTED_REQUIRED: '1'
           VITE_PAINTED_GROUND: 'off'
         run: |
           pnpm bundle

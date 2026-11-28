@@ -271,7 +271,8 @@ describe('the line home (HUNT_FAMILIES 3.1 and 8)', () => {
 
 describe('the spots (HUNTING 8, CREATURE_BEHAVIOUR 4)', () => {
   /** Where a spot pushed onto the core's list lands. */
-  const PUSHED = `map.creatures.spots.${(JSON.parse(readFileSync(join(CONTENT_DIR, 'core', 'map.json'), 'utf8')) as MapFile).map.creatures!.spots.length}`;
+  // the world of these tests is the frozen pixel valley (`pinPixelValley`), not the live map the spot generator adds to
+  const PUSHED = `map.creatures.spots.${(JSON.parse(readFileSync(new URL('./fixtures/pixel-valley/map.json', import.meta.url), 'utf8')) as MapFile).map.creatures!.spots.length}`;
 
   it('refuses a spot for a kind at danger 2 until the fight', () => {
     expect(has(world([spots((s) => s.push({ kind: WOLF, x: 44, y: 16 }))]), PUSHED, 'hunts the player (danger 2)')).toBe(true);

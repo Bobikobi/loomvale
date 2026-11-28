@@ -26760,7 +26760,13 @@
                                 "refill_d": {
                                   "minimum": 1,
                                   "maximum": 30,
-                                  "description": "Game days before a taken animal is replaced at its spot: the respawn the value table counts.",
+                                  "description": "Game days before a taken animal is replaced at its spot: the respawn the value table counts. The slow clock and the ceiling of `refill_min`.",
+                                  "type": "integer"
+                                },
+                                "refill_min": {
+                                  "minimum": 1,
+                                  "maximum": 600,
+                                  "description": "Minutes of play before a taken animal is replaced at its spot (HUNTING section 8): small game 3 to 5, medium game 6 to 8, a predator 10 to 12. Absent: `refill_d` game days. The kernel reads whole minutes, so no fraction of a day enters.",
                                   "type": "integer"
                                 }
                               }
