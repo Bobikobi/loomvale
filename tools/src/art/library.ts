@@ -8,6 +8,7 @@
 import { type Draft, REVIEW_STATES } from './drafts.js';
 import { CSS, SCRIPT } from './library-page.js';
 import { isMine } from './library-reviews.js';
+import { UNKNOWN } from './tags.js';
 
 /** Where a row's date came from, best first. */
 export const DATE_SOURCES = ['at', 'source-at', 'source-file', 'tag'] as const;
@@ -121,7 +122,15 @@ export interface Row {
   x: string;
   /** True when a thumbnail file is on the page. */
   th: boolean;
+  /** Tags (`art:drafts tag`): subject, verb, view; '' when unknown. */
+  sj: string;
+  vb: string;
+  vw: string;
+  /** True when a kit file is this draft (`in_game`). The page derives the status word from this, the review state and the tags. */
+  ig: boolean;
 }
+
+const known = (v: string | undefined): string => (v === undefined || v === UNKNOWN ? '' : v);
 
 export function rowOf(draft: Draft, hasThumb: (id: string) => boolean): Row {
   const dated = dateOf(draft);
@@ -144,6 +153,8 @@ export function rowOf(draft: Draft, hasThumb: (id: string) => boolean): Row {
     tag: draft.stored?.tag ?? '',
     x: draft.files.raw.ext ?? '.png',
     th: hasThumb(draft.id),
+    sj: known(draft.subject), vb: known(draft.verb), vw: known(draft.view),
+    ig: (draft.in_game?.length ?? 0) > 0,
   };
 }
 
@@ -203,6 +214,7 @@ ${REVIEW_STATES.map((st) => `<button data-bs="${st}" class="b-${st}">${st === 'u
 <div class="d" id="upd" data-total="${sorted.length}" data-built="${opts.builtAt}"></div>
 <div class="row" id="tools"></div>
 <div class="row"><input id="q" placeholder="חיפוש לפי שם, למשל tree"><span id="rv"></span></div>
+<div class="row" id="tg"><label>נושא <select id="fsj"></select></label><label>פעולה <select id="fvb"></select></label><label>מבט <select id="fvw"></select></label><label>מצב <select id="fst"></select></label></div>
 <div class="row" id="dates"><label>מתאריך <input type="date" id="from"></label><label>עד תאריך <input type="date" id="to"></label><span id="quick"></span></div></header><main id="m"></main><div id="lb"></div>
 <script type="application/json" id="data">${inlineJson(sorted)}</script>
 <script type="application/json" id="cfg">${inlineJson({ tools: TOOLS, reviews: REVIEWS, states: REVIEW_STATES, builtAt: opts.builtAt })}</script>
