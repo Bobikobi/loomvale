@@ -32,6 +32,7 @@ import {
   huntGoods, huntGoodsExpiry, huntOf, placeCarcass, preyKey, recordHuntBatches, snareAt, snareGround, snareKind, snarePrey,
   flightHits, stonePrey, takeHuntBatches,
 } from './hunt';
+import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
 import { breathLeft, fallHarm, jumpRule } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
@@ -2377,10 +2378,9 @@ function throwLoose(ctx: Ctx, aim: Tile, requested?: string, power: number = FUL
   const seat = game && prey !== undefined ? seatOf(b, s, prey) ?? game : undefined;
   if (game && seat && flightHits(b, flight, stands ?? [seat.x, seat.y])) {
     removeItem(ctx, kind, 1, true);
-    const refill = huntOf(b, game.kind)?.spawn?.refill_d ?? 1;
-    (p.preyReturns ??= {})[preyKey(game)] = tick + refill * b.params.day_length_ms;
+    (p.preyReturns ??= {})[preyKey(game)] = tick + refillMs(b.params, huntOf(b, game.kind)?.spawn);
     const carcass = placeCarcass(b, s, game.kind, stands ? [stands[0], stands[1]] : [seat.x, seat.y], 1, tick);
-    // it comes back at another spot of its kind, drawn now from the world's key (public #930); the time is `refill_d`, unchanged
+    // it comes back at another spot of its kind, drawn now from the world's key (public #930); the time is `refill_min` minutes, else `refill_d` days (`refillMs`)
     drawSeat(b, s, s.seed, prey!, carcass.id);
     ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: null, ms: b.params.stones.throw_ms });
     ctx.events.push({ e: 'take_prey' });

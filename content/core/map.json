@@ -1628,7 +1628,8 @@
             ],
             "spawn": {
               "cap_per_1000": 12,
-              "refill_d": 1
+              "refill_d": 1,
+              "refill_min": 4
             }
           }
         },
@@ -1716,7 +1717,8 @@
             ],
             "spawn": {
               "cap_per_1000": 12,
-              "refill_d": 1
+              "refill_d": 1,
+              "refill_min": 7
             }
           }
         },
@@ -1800,7 +1802,8 @@
             ],
             "spawn": {
               "cap_per_1000": 5,
-              "refill_d": 3
+              "refill_d": 3,
+              "refill_min": 11
             }
           },
           "fight": {
@@ -2049,6 +2052,16 @@
           "kind": "core/crow",
           "x": 30,
           "y": 18
+        },
+        {
+          "kind": "core/roe",
+          "x": 1,
+          "y": 24
+        },
+        {
+          "kind": "core/roe",
+          "x": 21,
+          "y": 21
         }
       ]
     },
