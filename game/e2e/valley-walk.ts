@@ -247,7 +247,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
   if (process.env.E2E_GPU === '1' && software) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
   // the groups this page really draws (RICH, exposed by the debug door): the run says which, so a preset that did not take shows in its own json
-  const rich = await page.eval<{ detail: boolean; motion: boolean; light: boolean; motionLite?: boolean }>('({ ...window.__game.rich })');
+  const rich = await page.eval<{ detail: boolean; motion: boolean; light: boolean; motionFull?: boolean }>('({ ...window.__game.rich })');
   const marks = await page.eval<Marks>('window.__boot');
   const atPlay = { ...net };
   const bootHeap = await heap(page);
