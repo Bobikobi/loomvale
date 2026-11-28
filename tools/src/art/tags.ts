@@ -14,6 +14,7 @@
 import { CLIP_VERBS, CREATURE_CLIP_VERBS } from '@game/schema';
 
 import type { Draft, DraftSource, ReviewState } from './drafts.js';
+import { MANAGER_PREFIX, MANAGER_RULES, mapFrame } from './tags-manager.js';
 
 export const UNKNOWN = 'unknown';
 export const VIEWS = ['front', 'back', 'side', 'three-quarter', 'top', 'none'] as const;
@@ -37,9 +38,14 @@ export interface Vocab {
   packs: ReadonlyMap<string, { creature: string; verb: string; view: string }>;
   /** A draft id to the kit files its bytes or its manifest line became. */
   inGame: ReadonlyMap<string, readonly string[]>;
+  /** A draft id to what a lane's own record says it shows (tools/art/tags-maps/*.json), with the map's rule name. */
+  maps: ReadonlyMap<string, MapTag>;
 }
 
-export const EMPTY_VOCAB: Vocab = { creatures: new Set(), npcs: new Set(), objects: new Map(), packs: new Map(), inGame: new Map() };
+/** One line of a lane's id map: the rule that names the map and the fields it knows. */
+export interface MapTag { rule: string; subject?: string; verb?: string; view?: string }
+
+export const EMPTY_VOCAB: Vocab = { creatures: new Set(), npcs: new Set(), objects: new Map(), packs: new Map(), inGame: new Map(), maps: new Map() };
 
 /* ---- the words ---- */
 
@@ -125,7 +131,8 @@ const posed = (r: Reading): boolean => [r.bodies.size > 0, r.verbs.size > 0, r.v
 /* ---- evidence and the rules ---- */
 
 export type Field = 'subject' | 'verb' | 'view';
-export type Evidence = Partial<Record<Field, string>>;
+/** The tags a rule gives; `rule` names the manager rule behind them when one rule file holds several (the id maps). */
+export type Evidence = Partial<Record<Field, string>> & { rule?: string };
 
 export interface Ctx {
   d: Draft;
@@ -267,7 +274,7 @@ const labelCreature: TagRule = {
   mustNot: { draft: { name: 'walk-east-6', label: 'ground-64' }, vocab: { creatures: new Set(['wolf']) }, expect: {} },
 };
 
-export const RULES: readonly TagRule[] = [packFrame, compassViews, codexDirs, bodyTokens, verbWords, viewWords, stillByLabel, objectExact, labelCreature];
+export const RULES: readonly TagRule[] = [packFrame, mapFrame, compassViews, codexDirs, bodyTokens, verbWords, viewWords, stillByLabel, objectExact, labelCreature, ...MANAGER_RULES];
 
 /** An object's name as the pools and the kit write it: the draft's own name without the time stamp or round tail (prune's `objectName`). */
 export function objectNameOf(name: string): string {
@@ -283,6 +290,8 @@ export interface Tags {
   /** Which rule decided each known field (for the report). */
   by: Partial<Record<Field, string>>;
 }
+
+export const isManagerRule = (id: string | undefined): boolean => id?.startsWith(MANAGER_PREFIX) === true;
 
 export function contextOf(d: Draft, vocab: Vocab): Ctx {
   const sources = d.sources.map((s, i) => {
@@ -300,7 +309,7 @@ export function tagDraft(d: Draft, vocab: Vocab, rules: readonly TagRule[] = RUL
   const out: Tags = { subject: UNKNOWN, verb: UNKNOWN, view: UNKNOWN, by: {} };
   const found: Record<Field, { tier: number; rule: string; value: string }[]> = { subject: [], verb: [], view: [] };
   for (const rule of rules) {
-    for (const ev of rule.apply(ctx)) for (const f of rule.fields) if (ev[f] !== undefined) found[f].push({ tier: rule.tier, rule: rule.id, value: ev[f]! });
+    for (const ev of rule.apply(ctx)) for (const f of rule.fields) if (ev[f] !== undefined) found[f].push({ tier: rule.tier, rule: ev.rule ?? rule.id, value: ev[f]! });
   }
   for (const f of ['subject', 'verb', 'view'] as const) {
     const list = found[f];

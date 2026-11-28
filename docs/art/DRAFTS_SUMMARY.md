@@ -8,18 +8,18 @@
 
 | field | drafts | share |
 | --- | --- | --- |
-| subject | 4130 | 22.4% |
-| verb | 8063 | 43.8% |
-| view | 7705 | 41.8% |
+| subject | 14272 | 77.5% |
+| verb | 14078 | 76.4% |
+| view | 14269 | 77.5% |
 | in game | 372 | 2% |
-| near-duplicate group | 3358 | 18.2% |
+| near-duplicate group | 13093 | 71.1% |
 
 ## By status
 
 | status | drafts |
 | --- | --- |
-| `untagged` | 9881 |
-| `candidate` | 7367 |
+| `candidate` | 13942 |
+| `untagged` | 3306 |
 | `keep` | 593 |
 | `in-game` | 372 |
 | `rework` | 93 |
@@ -30,17 +30,19 @@
 
 | subject | drafts |
 | --- | --- |
-| `unknown` | 14292 |
-| `wolf` | 942 |
-| `human` | 527 |
+| `human` | 5430 |
+| `unknown` | 4150 |
+| `elf` | 2705 |
+| `skeleton` | 2527 |
+| `wolf` | 1151 |
+| `trout` | 404 |
 | `roe` | 351 |
-| `skeleton` | 339 |
-| `trout` | 278 |
-| `elf` | 254 |
+| `sparrow` | 192 |
 | `crow` | 178 |
 | `hare` | 169 |
-| `sparrow` | 123 |
+| `cat` | 123 |
 | `core/tiles/grass` | 26 |
+| `fox` | 25 |
 | `core/props/bush_empty` | 22 |
 | `core/props/flowers` | 21 |
 | `core/props/sapling` | 21 |
@@ -57,6 +59,9 @@
 | `core/props/young_tree` | 16 |
 | `core/tiles/grass_2` | 16 |
 | `core/tiles/grass_flowers` | 16 |
+| `dog` | 16 |
+| `odd-cat` | 16 |
+| `two-tailed-fox` | 16 |
 | `core/props/totem` | 15 |
 | `core/tiles/path` | 15 |
 | `core/items/bandage` | 14 |
@@ -65,47 +70,46 @@
 | `core/props/tree_oak` | 14 |
 | `core/props/chest` | 13 |
 | `core/props/dead_tree` | 12 |
-| `core/props/mushrooms_small` | 12 |
-| `core/props/rubble` | 12 |
-| `core/props/lantern_post` | 11 |
-| `core/props/shelf` | 11 |
-| `core/tiles/cobble` | 11 |
 
-127 more not shown (482 drafts).
+132 more not shown (539 drafts).
 
 ## By verb
 
 | verb | drafts |
 | --- | --- |
-| `unknown` | 10359 |
-| `walk` | 1832 |
-| `still` | 973 |
-| `idle` | 774 |
-| `fell` | 588 |
+| `unknown` | 4344 |
+| `walk` | 1930 |
+| `still` | 1684 |
+| `fell` | 1566 |
+| `idle` | 1037 |
+| `hit` | 894 |
+| `pickup` | 745 |
+| `quarry` | 664 |
+| `fish` | 631 |
+| `dodge` | 613 |
+| `guard` | 581 |
+| `strike` | 571 |
 | `bite` | 444 |
-| `hit` | 436 |
-| `dodge` | 433 |
-| `strike` | 406 |
-| `quarry` | 346 |
-| `guard` | 326 |
-| `fish` | 317 |
-| `pickup` | 271 |
+| `run` | 413 |
+| `die` | 352 |
+| `hit_heavy` | 256 |
+| `sneak` | 250 |
+| `jump` | 193 |
+| `land_hard` | 180 |
 | `carry` | 162 |
+| `dig` | 157 |
 | `push` | 146 |
-| `run` | 103 |
+| `down` | 143 |
+| `land` | 114 |
+| `hit_behind` | 96 |
 | `throw` | 96 |
-| `jump` | 85 |
-| `die` | 74 |
-| `hit_heavy` | 73 |
-| `punch` | 36 |
-| `chop` | 26 |
-| `sneak` | 23 |
-| `land_hard` | 20 |
+| `punch` | 62 |
+| `chop` | 33 |
 | `threat` | 17 |
-| `dig` | 13 |
-| `land` | 11 |
 | `talk` | 9 |
 | `claw` | 8 |
+| `crouch` | 8 |
+| `kick` | 8 |
 | `slash` | 7 |
 | `forage` | 3 |
 | `thrust` | 3 |
@@ -115,12 +119,12 @@
 
 | view | drafts |
 | --- | --- |
-| `unknown` | 10717 |
-| `back` | 2226 |
-| `side` | 2164 |
-| `front` | 2062 |
-| `none` | 969 |
-| `three-quarter` | 284 |
+| `side` | 4915 |
+| `unknown` | 4153 |
+| `front` | 3979 |
+| `back` | 3573 |
+| `none` | 1485 |
+| `three-quarter` | 317 |
 
 ## By pool
 
@@ -164,63 +168,58 @@
 
 ## Leftovers
 
-15059 live drafts (81.7%) have at least one of subject, verb, view unknown; 10116 have none of the three. They are listed by source label (the first source of the draft), the biggest first, with the commonest run folders (digits shown as N).
+5323 live drafts (28.9%) have at least one of subject, verb, view unknown; 3518 have none of the three. They are listed by source label (the first source of the draft), the biggest first, with the commonest run folders (digits shown as N).
 
 | source label | leftover drafts | of them nothing known | commonest run folders |
 | --- | --- | --- | --- |
-| `anim-routes work clips 771` | 5394 | 2530 | frames 4787, take 559, sheets 20 |
-| `figure-moves-pixminimax` | 2156 | 2127 | out 2080, didle-back-N 2, didle-front-N 2 |
-| `anim-routes routes trial 762` | 712 | 614 | out_N 180, RN 57, RNgN 48 |
-| `pixellab-wave-2` | 460 | 460 | bay 16, big-beasts 16, bushes 16 |
-| `clothing-sets-772 pixen edits` | 354 | 6 | pilot-fell-left-a 63, walk-back 58, walk-front 50 |
-| `wt-art-elf-slim-set` | 347 | 24 | walk-back 24, walk-front 24, walk-frontN 20 |
-| `valley-animals-1127-stills` | 338 | 324 | takes 324, picks 14 |
-| `anim-routes creature clip trial 793` | 335 | 60 | biteN 67, human-pmm-punchN 25, wolf-pmm-walkN 24 |
-| `codex-rich-opening` | 316 | 6 | raw 310, imported 6 |
+| `pixellab-wave-2` | 460 | 124 | bay 16, big-beasts 16, bushes 16 |
+| `valley-animals-1127-stills` | 338 | 129 | takes 324, picks 14 |
 | `grass-tufts` | 252 | 252 | w 90, v 80, tufts 29 |
-| `anim-routes creature clips trial 793` | 215 | 90 | RN-wolf-biteN 40, wolf-kp-bN 32, RNc-wolf-biteN-pin 25 |
 | `wt-feat-grass-tufts-tufts` | 204 | 204 | cN 134, vN 60, rf 5 |
 | `art-rich-wave-3` | 193 | 193 | .scratch 94, out 52, ground-N 47 |
-| `pixellab-wave-1` | 176 | 176 | animals-town 16, animals-wild 16, creatures-dead 16 |
-| `pixellab-trial-4` | 163 | 163 | rN 163 |
-| `figure-moves-kept` | 156 | 1 | hit_heavy-back 28, hit_heavy-front 28, die-back 16 |
+| `pixellab-wave-1` | 176 | 92 | animals-town 16, animals-wild 16, creatures-dead 16 |
+| `pixellab-trial-4` | 163 | 10 | rN 163 |
 | `wt-feat-art-promote-2-pltips` | 152 | 152 | free 88, contact 22, paid 18 |
-| `wt-art-elf-slim-pixellab` | 144 | 144 | walk 48, idle 45, elf-slim-N 9 |
+| `wt-art-elf-slim-pixellab` | 144 | 70 | walk 48, idle 45, elf-slim-N 9 |
 | `3d-trial` | 143 | 143 | cap 40, .scratch 17, textures 16 |
-| `wt-art-elf-slim-gemini` | 128 | 105 | gemini 67, actN 21, skel-rowN 16 |
-| `pixellab-trial-3` | 116 | 116 | rN 116 |
+| `wt-art-elf-slim-gemini` | 128 | 89 | gemini 67, actN 21, skel-rowN 16 |
+| `pixellab-trial-3` | 116 | 12 | rN 116 |
 | `wt-feat-art-promote-2-aigen` | 115 | 115 | proc 72, N 18, inputs 16 |
 | `wt-feat-art-promote-2-recipe-t7-pl13` | 108 | 108 | compose 43, gen_l 21, picks 21 |
-| `anim-routes creature clips trial 793: bridge mend and wolf eye (22.11)` | 98 | 38 | eye 54, pixellab 37, inputs 3 |
 | `codex-reduced-2211` | 93 | 65 | push 93 |
+| `figure-moves-pixminimax` | 88 | 50 | out 12, didle-back-N 2, didle-front-N 2 |
+| `anim-routes creature clip trial 793` | 87 | 21 | human-pmm-punchN 25, human-pmm-punchN-lfN 16, RNb 12 |
 | `branch-art-rich-opening-ground` | 87 | 83 | rich-river-kit-N-N-N 23, rich-world-ground-N-N-N 14, rich-world-N-N-N 12 |
+| `anim-routes creature clips trial 793` | 83 | 0 | wolf-kp-bN 32, wolf-kp-b 9, wolf-kp-c 9 |
 | `ground-64-runs` | 79 | 79 | landmarks-woodland-N 24, refinement 21, refinement-vN 14 |
-| `pixellab-trial` | 78 | 69 | rN 78 |
-| `anim-routes creature clips trial 793: R4 bite chains, segments, specs,` | 76 | 76 | chainN 12, chainN-flash 11, chainAB 10 |
+| `anim-routes creature clips trial 793: R4 bite chains, segments, specs,` | 76 | 0 | chainN 12, chainN-flash 11, chainAB 10 |
 | `branch-trial-3d` | 72 | 72 | models 53, img 18, Textures 1 |
 | `work-art-wave-run-lora` | 72 | 72 | eval 72 |
+| `pixellab-trial` | 69 | 18 | rN 69 |
 | `props-wave-1-runs` | 69 | 58 | chars-N 40, new-content-art 18, direction-N 5 |
 | `rich-opening-review` | 68 | 68 | water-review-N-N-N 32, world-review-N-N-N 14, frames 12 |
 | `wt-codex-rich-opening-world-motion-2026-10-29` | 63 | 63 | recording 63 |
 | `trees-trial` | 54 | 54 | b 46, a 8 |
 | `wt-feat-art-promote-2-recipe-t7-gptchar` | 52 | 35 | frames 33, strips 9, sheets 6 |
+| `anim-routes creature clips trial 793: bridge mend and wolf eye (22.11)` | 50 | 36 | pixellab 37, eye 6, inputs 3 |
+| `anim-routes work clips 771` | 50 | 25 | sheets 20, hit-left 8, strike-left 8 |
 | `wolf-back-view-2-2211` | 50 | 0 | backN-push 50 |
 | `art-ground-64` | 49 | 49 | ref 29, .scratch 16, out 3 |
 | `light-bench` | 49 | 47 | N 35, campN 12, light-bench 2 |
 | `creatures-roe` | 47 | 44 | rN 29, roe 15, out 3 |
 | `work-char-r3` | 45 | 45 | out 17, propsN 12, sA 3 |
-| `anim-routes creature clips trial 793: wolf threat and bite (22.11)` | 43 | 0 | bite-raw 13, bite-fix 12, threat-raw 9 |
 | `iso` | 43 | 43 | iso 43 |
-| `pixellab-trial-2` | 43 | 43 | rN 43 |
-| `anim-routes creature clips trial 793: R2b Blender picture and recolour` | 34 | 34 | bone 8, ember 8, sick 8 |
-| `anim-routes creature clips trial 793: wolf bite leap (22.11)` | 32 | 27 | raw 13, fin 11, land 5 |
-| `chatgpt-2026-11-02` | 31 | 25 | elf-attempts-a 5, elf-gif-jump 5, human 5 |
+| `pixellab-trial-2` | 43 | 12 | rN 43 |
+| `anim-routes creature clips trial 793: R2b Blender picture and recolour` | 34 | 0 | bone 8, ember 8, sick 8 |
+| `chatgpt-2026-11-02` | 31 | 0 | elf-attempts-a 5, elf-gif-jump 5, human 5 |
 | `work-keyart-video` | 31 | 31 | keyart-video 31 |
 | `anim-routes creature clips trial 793: Gemini wolf cut frames (magenta ` | 29 | 5 | frames 29 |
 | `art-tall-props-2c` | 29 | 29 | out 12, refs 11, ref 6 |
+| `wt-art-elf-slim-set` | 28 | 0 | fish-cast-left 8, block-front 4, crumble-front 4 |
+| `anim-routes creature clips trial 793: wolf bite leap (22.11)` | 27 | 0 | raw 13, fin 11, inputs 3 |
 | `work-char-board` | 27 | 27 | board 27 |
 | `blender-motion-trial` | 26 | 19 | fight 19, cat 7 |
-| `rich-opening-study` | 26 | 26 | rich-river-kit-N-N-N 7, rich-world-N-N-N 6, rich-world-expansion-N-N-N 6 |
+| `rich-opening-study` | 26 | 20 | rich-river-kit-N-N-N 7, rich-world-N-N-N 6, rich-world-expansion-N-N-N 6 |
 | `branch-feat-art-rich-wave-3b-rounds` | 25 | 25 | branch-feat-art-rich-wave-Nb-rounds 25 |
 | `world-wave-2b` | 25 | 25 | after 10, Nb 8, before 7 |
 | `anim-routes creature clips trial 793: wolf angle from Codex and PixelL` | 23 | 5 | frames 18, raw 3, inputs 1 |
@@ -228,5 +227,10 @@
 | `rich-wave-3d` | 20 | 20 | wNd 19, noon-after 1 |
 | `art-rich-wave-2` | 19 | 19 | out 10, .scratch 9 |
 | `creatures-react` | 19 | 19 | creatures 19 |
+| `night-light` | 19 | 19 | night-light 19 |
+| `art-ladder-stills` | 18 | 18 | stones 18 |
+| `grass-541-code-rounds` | 18 | 18 | code-rounds 18 |
+| `rich-style-experiment` | 18 | 18 | rich-cN 13, runN 4, run 1 |
+| `wt-trial-trees-route-c-c` | 18 | 18 | c 18 |
 
-89 more labels not shown (633 drafts).
+88 more labels not shown (560 drafts).

@@ -9,9 +9,13 @@
  */
 import type { Amendment, Draft } from './drafts.js';
 import { type Candidate, assignGroups } from './tags-group.js';
-import { type Field, type Tags, UNKNOWN, type Vocab, tagDraft } from './tags.js';
+import { MANAGER_PREFIX } from './tags-manager.js';
+import { type Field, type Tags, UNKNOWN, type Vocab, isManagerRule, tagDraft } from './tags.js';
 
 export const TAG_BY = 'code';
+export const MANAGER_BY = 'manager-rule';
+/** Tags the tools own and may rewrite; any other `tag_by` (a push, a person) stands. */
+const toolOwned = (by: string | undefined): boolean => by === undefined || by === TAG_BY || by === MANAGER_BY;
 const FIELDS: readonly Field[] = ['subject', 'verb', 'view'];
 
 export const keyOf = (t: { subject?: string; verb?: string; view?: string }): string | null =>
@@ -39,7 +43,7 @@ export interface PlanInput {
 /** The tags a draft will hold once the plan is written: the rules' value, else what it already has. A person's tags stand. */
 export function tagsAfter(d: Draft, vocab: Vocab): Tags {
   const fresh = tagDraft(d, vocab);
-  if (d.tag_by !== undefined && d.tag_by !== TAG_BY) return { subject: d.subject ?? UNKNOWN, verb: d.verb ?? UNKNOWN, view: d.view ?? UNKNOWN, by: {} };
+  if (!toolOwned(d.tag_by)) return { subject: d.subject ?? UNKNOWN, verb: d.verb ?? UNKNOWN, view: d.view ?? UNKNOWN, by: {} };
   return {
     subject: fresh.subject !== UNKNOWN ? fresh.subject : d.subject ?? UNKNOWN,
     verb: fresh.verb !== UNKNOWN ? fresh.verb : d.verb ?? UNKNOWN,
@@ -64,13 +68,21 @@ export function planTags(input: PlanInput): Plan {
   for (const d of live) {
     const t = tagsAfter(d, vocab);
     tags.set(d.id, t);
-    const mine = d.tag_by === undefined || d.tag_by === TAG_BY;
+    const mine = toolOwned(d.tag_by);
+    const managers = new Set<string>();
+    let changed = false;
     for (const f of FIELDS) {
       if (t[f] === UNKNOWN) continue;
       filled[f] += 1;
       const rule = t.by[f];
       if (rule !== undefined) byRule.set(`${f}:${rule}`, (byRule.get(`${f}:${rule}`) ?? 0) + 1);
-      if (mine && d[f] !== t[f]) { patchOf(d.id)[f] = t[f]; patchOf(d.id).tag_by = TAG_BY; }
+      if (isManagerRule(rule)) managers.add(rule!.slice(MANAGER_PREFIX.length));
+      if (mine && d[f] !== t[f]) { patchOf(d.id)[f] = t[f]; changed = true; }
+    }
+    // a draft any of whose fields a manager rule decides is stamped with that rule; the rest of the plan keeps `code`
+    if (changed && mine) {
+      const p = patchOf(d.id);
+      if (managers.size > 0) { p.tag_by = MANAGER_BY; p.tag_rule = [...managers].sort().join(','); } else p.tag_by = d.tag_by === MANAGER_BY ? MANAGER_BY : TAG_BY;
     }
     const games = vocab.inGame.get(d.id);
     if (games !== undefined && games.length > 0) {
@@ -93,10 +105,12 @@ export function planTags(input: PlanInput): Plan {
     } else fresh.push({ id: d.id, key, hash });
   }
   const assigned = assignGroups(fresh, seeds);
+  const byId0 = new Map(live.map((d) => [d.id, d]));
+  const d0 = (id: string): Draft | undefined => byId0.get(id);
   for (const [id, group] of assigned) {
     const p = patchOf(id);
     p.group = group;
-    p.tag_by = TAG_BY;
+    if (p.tag_by === undefined && (d0(id)?.tag_by === undefined)) p.tag_by = TAG_BY;
   }
   const sizes = new Map<string, number>();
   for (const d of live) {
@@ -107,7 +121,7 @@ export function planTags(input: PlanInput): Plan {
   const byId = new Map(live.map((d) => [d.id, d]));
   for (const [id, p] of patches) {
     const d = byId.get(id);
-    if (d?.tag_by !== undefined && d.tag_by !== TAG_BY) delete p.tag_by;
+    if (!toolOwned(d?.tag_by)) { delete p.tag_by; delete p.tag_rule; }
   }
   const amendments = [...patches.values()].filter((p) => Object.keys(p).length > 2).sort((a, b) => (a.id < b.id ? -1 : 1));
   return {

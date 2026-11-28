@@ -184,6 +184,29 @@ catalogue.
   carries them into this index as amendment lines on a fresh branch and pull request (`--apply`, `--pr`); the manager lands it.
   Archive only sets a state. Files leave the store only through `pnpm art:prune` (see "Pruning the drafts store"); the page skips a removed draft.
 
+### Manager rules: tags the name rules could not read (public #968 part 2)
+
+A draft whose name says nothing can still be tagged from what its lane recorded. Two kinds of rule, both written by the tool as amendment lines stamped
+`tag_by: "manager-rule"` with `tag_rule` (the rule ids, comma-separated), never touching `review` or `review_by`; a tag a person gave (`push`) is never overwritten.
+
+- **An id map** (`tools/art/tags-maps/*.json`): `{rule, note, tags: {"subject|verb|view": [draft ids]}}`, an empty part of the key meaning that field stays unknown.
+  Made by hashing a lane's local pictures and reading the folder name the lane gave them (`tools/art/tags-maps/generators/README.md`). Tier 0, so it wins over the
+  name rules; it must agree with them where both speak (2,836 of 2,837 existing work-clip verbs agree; the one that did not is `chop` against `fell`).
+- **A label row** (`tools/src/art/tags-manager-rows.ts`): "all of source label L (optionally run R, names N) = subject S, verb V, view W", with the evidence in `doc`
+  and a `yes` and a `no` fixture that `pnpm test` runs. Tier 2: the name rules win where they speak.
+
+Adding one: look at a contact sheet of the label (`pnpm art:drafts tag --dry --leftovers DIR` writes one per big label) and at the lane's own records (run folders, its STATE,
+the DECISIONS entry); write only what a sheet or a record settles. A field the evidence does not settle stays unknown; a mixed label stays unknown.
+
+What stays unknown, and why (read off the sheets, 28.11):
+- whole-game phone screenshots (`grass-tufts`, `wt-feat-grass-tufts-tufts`, `iso`, `light-bench`, the review frames): no one subject;
+- mixed contact sheets and sheets of unrelated objects (`art-rich-wave-3`, `3d-trial`, `branch-trial-3d`, the `promote-2-*` labels, `work-art-wave-run-lora`);
+- cut fragments and failed draws (`valley-animals` sp-e and tr-c; hare-a came out as a deer);
+- `contact.png` sheets of the figure-move jobs, left out of the map on purpose;
+- frames shared by two clips (10 work-clip and 12 figure-move drafts sit in folders of different verbs, so the verb is unknown);
+- the elf-slim lanes' pictures where no folder word names a race, and every `effect`, `buildings` and `city` picture there;
+- frame numbers with no record of their pose (most of `figure-moves-pixminimax` outside the job folders).
+
 ## Pruning the drafts store
 
 The drafts store (`Bobikobi/GAME-art-drafts`) holds only material that is decided and usable (the owner, 22.11). Only `pnpm art:prune` removes

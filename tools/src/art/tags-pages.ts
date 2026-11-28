@@ -64,7 +64,20 @@ export interface Cell {
   groups: string[];
 }
 
+/** One verb the valley still needs for one body, read from a gap row of `docs/design/VALLEY_GAPS.md`. */
+export interface Required {
+  gap: string;
+  body: string;
+  verb: string;
+  /** How many views the gap row asks for (3, or 1 for sleep and drink). */
+  views: number;
+  /** Views of the body's cells for this verb: in the game, held as drafts only. */
+  inGame: number;
+  draftOnly: number;
+}
+
 export interface AnimIndex {
+  required: Required[];
   bodies: { id: string; kind: 'race' | 'creature' | 'npc'; cells: Cell[] }[];
   totals: { cells: number; 'in game': number; 'draft only': number; missing: number; asked: number; askedMissing: number };
   /** Live drafts the index counts in a cell (subject, verb and view all known and the subject is a body). */
@@ -78,7 +91,36 @@ function verbOrder(verbs: Iterable<string>): string[] {
   return [...new Set(verbs)].sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999) || (a < b ? -1 : 1));
 }
 
-export function buildAnimIndex(drafts: readonly Draft[], rows: readonly InventoryRow[]): AnimIndex {
+/**
+ * The verbs the valley's gap list names, read from the page (section 2.3):
+ * - B4, "Figure verbs the route needs and no clip exists for: kindle (and feed), craft, ..." (a parenthesis is a note, not a verb: the page counts 6 verbs) gives the figure verbs, three views each;
+ * - B7, "An animal that grazes ...: Alert 6 kinds x 3 views = 18; flee (...) 5 kinds x 3 = 15; sleep 3 kinds (wolf, hare, roe) x 1 view ..."
+ *   gives creature verbs with the kinds a parenthesis names (all creatures when it names none) and the number of views.
+ * A row the page no longer words this way gives nothing, and the index says so (`required` empty).
+ */
+export function readRequired(gapsMd: string, races: readonly string[], creatures: readonly string[]): { gap: string; body: string; verb: string; views: number }[] {
+  const out: { gap: string; body: string; verb: string; views: number }[] = [];
+  const row = (id: string): string | undefined => gapsMd.split('\n').find((l) => l.startsWith(`| ${id} |`));
+  const b4 = row('B4');
+  const m4 = b4 === undefined ? null : /no clip exists for: ([^|]+?)\s*\|/.exec(b4);
+  if (m4 !== null) {
+    const verbs = [...m4[1]!.replace(/\([^)]*\)/g, '').split(',').map((v) => v.trim()).filter((v) => /^[a-z_]+$/.test(v))];
+    for (const verb of verbs) for (const body of races) out.push({ gap: 'B4', body, verb, views: 3 });
+  }
+  const b7 = row('B7');
+  const cols = b7 === undefined ? undefined : b7.split('|')[3];
+  if (cols !== undefined) {
+    for (const seg of cols.split(/;(?![^()]*\))/)) {
+      const m = /^\s*(alert|flee|graze|sleep|drink)\b(.*?)(\d+)(?: kinds?)?(?: \(([^)]*)\))?\s*x\s*(\d+)/i.exec(seg);
+      if (m === null) continue;
+      const named = creatures.filter((c) => new RegExp(`\\b${c}\\b`).test(`${m[2]!} ${m[4] ?? ''}`));
+      for (const body of named.length > 0 ? named : creatures) out.push({ gap: 'B7', body, verb: m[1]!.toLowerCase(), views: Number(m[5]) });
+    }
+  }
+  return out;
+}
+
+export function buildAnimIndex(drafts: readonly Draft[], rows: readonly InventoryRow[], gapsMd = ''): AnimIndex {
   const kindOf = new Map<string, 'race' | 'creature' | 'npc'>();
   const asked = new Map<string, InventoryRow>();
   for (const r of rows) {
@@ -138,7 +180,13 @@ export function buildAnimIndex(drafts: readonly Draft[], rows: readonly Inventor
     }
     bodies.push({ id: body, kind: kindOf.get(body)!, cells });
   }
-  return { bodies, totals, drafts: counted };
+  const races = order.filter((b) => kindOf.get(b) === 'race');
+  const creatures = order.filter((b) => kindOf.get(b) === 'creature');
+  const required: Required[] = readRequired(gapsMd, races, creatures).map((r) => {
+    const cs = bodies.find((b) => b.id === r.body)?.cells.filter((c) => c.verb === r.verb) ?? [];
+    return { ...r, inGame: cs.filter((c) => c.state === 'in game').length, draftOnly: cs.filter((c) => c.state === 'draft only').length };
+  });
+  return { bodies, totals, drafts: counted, required };
 }
 
 const cellText = (c: Cell): string => {
@@ -147,6 +195,26 @@ const cellText = (c: Cell): string => {
   if (c.state === 'draft only') return `draft only (${c.takes} take${c.takes === 1 ? '' : 's'}${groups})`;
   return c.asked ? '**missing**' : 'missing';
 };
+
+function requiredLines(index: AnimIndex): string[] {
+  if (index.required.length === 0) return [`\`${GAPS_MD}\` names no required verbs in the shape this page reads (rows B4 and B7 of its section 2.3), so none are listed.`];
+  const by = new Map<string, Required[]>();
+  for (const r of index.required) by.set(`${r.gap}|${r.verb}`, [...(by.get(`${r.gap}|${r.verb}`) ?? []), r]);
+  const rows = [...by].map(([, rs]) => {
+    const r0 = rs[0]!;
+    const want = rs.reduce((n, r) => n + r.views, 0);
+    const game = rs.reduce((n, r) => n + Math.min(r.inGame, r.views), 0);
+    const draft = rs.reduce((n, r) => n + Math.min(r.draftOnly, r.views), 0);
+    return [r0.gap, `\`${r0.verb}\``, rs.map((r) => r.body).join(', '), want, game, draft, Math.max(0, want - game - draft)];
+  });
+  const sum = (i: number): number => rows.reduce((n, r) => n + (r[i] as number), 0);
+  return [
+    `Required verbs, read from \`${GAPS_MD}\` (section 2.3, rows B4 and B7): ${rows.length} verbs, ${sum(3)} body-views asked for; ${sum(4)} in game, ${sum(5)} draft only, ${sum(6)} with neither. A view counts once; the three-quarter and top views are not counted toward these.`,
+    '',
+    ...table(['gap', 'verb', 'bodies', 'views asked', 'in game', 'draft only', 'neither'], rows),
+    '',
+  ];
+}
 
 export function renderAnimMd(index: AnimIndex): string {
   const t = index.totals;
@@ -164,7 +232,7 @@ export function renderAnimMd(index: AnimIndex): string {
     '',
     `Cells: ${t.cells}; in game ${t['in game']}, draft only ${t['draft only']}, missing ${t.missing}. Cells the game asks for: ${t.asked}, of which missing ${t.askedMissing}. Tagged drafts counted: ${index.drafts}.`,
     '',
-    `TODO: \`${GAPS_MD}\` (public #967, #969) names the animations the valley still needs; they are not read from it yet. Until they are, "asked" means a row of the valley inventory. When that page is machine-readable, add its required verbs as rows here.`,
+    ...requiredLines(index),
     '',
   ];
   for (const b of index.bodies) {
@@ -177,7 +245,7 @@ export function renderAnimMd(index: AnimIndex): string {
 }
 
 export function renderAnimJson(index: AnimIndex): string {
-  return `${JSON.stringify({ generated_by: 'pnpm art:drafts pages (tools/src/art/tags-pages.ts)', totals: index.totals, tagged_drafts: index.drafts, bodies: index.bodies }, null, 1)}\n`;
+  return `${JSON.stringify({ generated_by: 'pnpm art:drafts pages (tools/src/art/tags-pages.ts)', totals: index.totals, tagged_drafts: index.drafts, required: index.required, bodies: index.bodies }, null, 1)}\n`;
 }
 
 /* ---- the summary ---- */
