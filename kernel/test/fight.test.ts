@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Action, type Bundle, type FightInput, type FightWorld, type State, adaptState, fightCreature,
-  fightPlayer, fightTick, hashOf, hpCap, lastBellAt, makeWalkable, migrateState, newState, pulseDurations, step, visitNight,
+  fightPlayer, fightTick, hashOf, hpCap, lastBellAt, makeWalkable, migrateState, newState, pulseDurations, refillMs, step, visitNight,
 } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -269,7 +269,7 @@ describe('fight tick', () => {
     const ended = fightTick(b, w, [], 1);
     expect(ended.events).toContainEqual({ e: 'disengage', player: PLAYER });
     const foe = ended.world.creatures[FOE]!;
-    expect(foe.readyAt).toBe(b.params.wild.tick_ms + (kind.hunt?.spawn.refill_d ?? 1) * b.params.day_length_ms);
+    expect(foe.readyAt).toBe(b.params.wild.tick_ms + refillMs(b.params, kind.hunt?.spawn));
     expect(ended.world.players[PLAYER]!.state.nodes[FOE]!.readyAt).toBe(foe.readyAt);
     const refill = Math.ceil(foe.readyAt / b.params.wild.tick_ms);
     const resting = fightTick(b, ended.world, [], refill - 1);

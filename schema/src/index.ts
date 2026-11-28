@@ -2297,7 +2297,10 @@ const Hunt = Type.Object(
     spawn: Type.Object(
       {
         cap_per_1000: Int(1, 20, 'The most of this kind alive per 1000 tiles of its habitat (HUNTING section 8: at most 12 at danger 0, 8 at 1, 5 at 2). The kind\'s danger stands for its region\'s band until a spot carries a region.'),
-        refill_d: Int(1, 30, 'Game days before a taken animal is replaced at its spot: the respawn the value table counts.'),
+        refill_d: Int(1, 30, 'Game days before a taken animal is replaced at its spot: the respawn the value table counts. The slow clock and the ceiling of `refill_min`.'),
+        refill_min: Type.Optional(
+          Int(1, 600, 'Minutes of play before a taken animal is replaced at its spot (HUNTING section 8): small game 3 to 5, medium game 6 to 8, a predator 10 to 12. Absent: `refill_d` game days. The kernel reads whole minutes, so no fraction of a day enters.'),
+        ),
       },
       { additionalProperties: false },
     ),

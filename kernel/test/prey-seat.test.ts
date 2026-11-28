@@ -13,6 +13,7 @@ import {
   adaptState,
   newState,
   preyKey,
+  refillMs,
   seatOf,
   step,
   stonePrey,
@@ -76,8 +77,8 @@ describe('an animal taken at one spot returns at another of its kind', () => {
     expect(seat).not.toBe(preyKey(sp));
     const b = bundle.map.creatures!.spots.find((x) => preyKey(x) === seat)!;
     expect(b.kind).toBe(sp.kind);
-    // the return time is today's refill, untouched
-    expect(s.player.preyReturns![preyKey(sp)]).toBe(bundle.params.hunt ? (bundle.map.creatures!.kinds[sp.kind]!.hunt!.spawn!.refill_d * bundle.params.day_length_ms) : 0);
+    // the return time is the kind's own (`refillMs`)
+    expect(s.player.preyReturns![preyKey(sp)]).toBe(refillMs(bundle.params, bundle.map.creatures!.kinds[sp.kind]!.hunt!.spawn));
   });
 
   test('the world puts the animal at B when it is back, and nothing stands at A on its account', () => {
@@ -85,7 +86,7 @@ describe('an animal taken at one spot returns at another of its kind', () => {
     const s = take(bundle, started(), i, 0);
     const to = seatOfSpot(bundle, s, i);
     expect(preyKey(to)).not.toBe(preyKey(sp));
-    const back = bundle.map.creatures!.kinds[sp.kind]!.hunt!.spawn!.refill_d * bundle.params.day_length_ms;
+    const back = refillMs(bundle.params, bundle.map.creatures!.kinds[sp.kind]!.hunt!.spawn);
     const w = wildWorld(bundle);
     // the figure stands by B so that animal is stepped; a day of hours is chosen where hares are awake
     s.player.at = beside(bundle, s, [to.x, to.y]);
@@ -104,7 +105,7 @@ describe('an animal taken at one spot returns at another of its kind', () => {
     const { i, sp } = { i: hares()[0]!.i, sp: hares()[0]!.sp };
     const s = take(bundle, started(), i, 0);
     const to = seatOfSpot(bundle, s, i);
-    const back = bundle.map.creatures!.kinds[sp.kind]!.hunt!.spawn!.refill_d * bundle.params.day_length_ms;
+    const back = refillMs(bundle.params, bundle.map.creatures!.kinds[sp.kind]!.hunt!.spawn);
     s.player.at = beside(bundle, s, [to.x, to.y]);
     s.player.bag[bundle.params.hunt.throw_item] = 1;
     // B, not A, is where it can be taken now; at A there is nothing of it
@@ -144,7 +145,7 @@ describe('an animal taken at one spot returns at another of its kind', () => {
     const s = take(b, started(b), i, 0);
     expect((s.player as { preySeats?: Record<string, string> }).preySeats ?? {}).toEqual({});
     expect(preyKey(seatOfSpot(b, s, i))).toBe(preyKey(keep.sp));
-    const back = b.map.creatures!.kinds['core/hare']!.hunt!.spawn!.refill_d * b.params.day_length_ms;
+    const back = refillMs(b.params, b.map.creatures!.kinds['core/hare']!.hunt!.spawn);
     s.player.bag[b.params.hunt.throw_item] = 1;
     s.player.at = beside(b, s, [keep.sp.x, keep.sp.y]);
     expect(stonePrey(b, s, back, i, s.player.at)).toBeDefined();
