@@ -20,7 +20,11 @@ import { app } from '../app';
 import type { GameSession } from '../session-surface';
 import { ATTRIBUTE_MAX } from '../text';
 import { TREE_GAP, TRUNK_RADIUS, layoutTree, type Box, type PlacedNode, type TreeLayout } from '../treelayout';
+import { COMBAT_SPOKES } from '../treeplanned';
+import { HUB_AT, HUB_RADIUS, SPOKE_LENGTH, TRUNK_FADE, lookOf, nodeState, sceneFor, schoolArc, spokeAngles, type NodeState } from '../treelook';
 import { button, h, sprite } from './dom';
+import { paintCentre, paintGhost, paintHub, paintLine, paintLock, paintMedallion, readColours } from './tree-paint';
+import { loadScene, runScene, type SceneRun } from './tree-scene';
 import type { UI } from './ui';
 
 /** Pixels in one step of the layout at zoom 1. */
@@ -67,8 +71,6 @@ export function nodeNumber(effect: string, value: number): string {
 
 const costWords = (n: number) => (n === 1 ? '1 point' : `${n} points`);
 
-type NodeState = 'learned' | 'open' | 'locked';
-
 /** The layout of this player's tree, made again only when the schools or the race change; a new tree drops the old camera. */
 function layoutFor(memo: TreeMemo, b: Bundle, race: string): TreeLayout {
   if (memo.cache?.schools !== b.schools || memo.cache.race !== race) {
@@ -92,7 +94,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const wide = window.matchMedia('(min-width: 900px)').matches;
   // a phone: a finger on a narrow screen; the computer's wide window is the layout the tree is made for
   const coarse = window.matchMedia('(pointer: coarse)').matches || !wide;
-  const stateOf = (p: PlacedNode): NodeState => (learned.has(p.key) ? 'learned' : p.needs.every((k) => learned.has(k)) ? 'open' : 'locked');
+  const stateOf = (p: PlacedNode): NodeState => nodeState(p.key, p.needs, learned);
   const tintOf = (school: string) => tree.schools.find((sc) => sc.id === school)?.tint ?? 'wood';
   const firstRoot = tree.nodes.find((p) => p.key === tree.schools[0]?.roots[0]);
   const why = (p: PlacedNode): string | undefined => s.check({ t: 'learn_node', node: p.key, at: s.pos });
@@ -120,12 +122,21 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
 
   // ------------------------------------------------------------ the map's parts
   const canvas = h('canvas', { class: 'tree-lines', 'aria-hidden': 'true' });
+  // the race's own scene behind the map (a sibling of the view, so the lines canvas stays the first canvas in the view) and the spark's canvas above it
+  const sceneKey = sceneFor(race);
+  const plateCanvas = h('canvas');
+  const effectsCanvas = h('canvas');
+  const sceneHost = sceneKey ? h('div', { class: 'tree-scene', 'aria-hidden': 'true', 'data-scene': sceneKey }, plateCanvas, effectsCanvas) : null;
+  const sparkCanvas = h('canvas', { class: 'tree-spark', 'aria-hidden': 'true' });
+  let run: SceneRun | undefined;
   const layer = h('div', { class: 'tree-layer' });
   const hover = h('div', { class: 'tree-hover kit-paper', hidden: true, role: 'tooltip' });
   const raceName = b.races[race]?.name ?? 'You';
-  const trunk = h('div', { class: 'tree-trunk', 'aria-hidden': 'true' }, h('span', null, raceName));
+  const trunk = h('div', { class: 'tree-trunk', 'aria-hidden': 'true' }, h('b', { class: 'tree-level' }, String(characterLevel(b, st))), h('span', { class: 'tree-race' }, raceName));
   const labels = tree.schools.map((sc) => h('div', { class: `tree-label kit-plate tint-${sc.tint}`, 'aria-hidden': 'true' }, sc.name));
-  layer.append(trunk, ...labels);
+  // the combat spokes, closed: a name and a lock, nothing to learn yet (treeplanned.ts)
+  const spokeLabels = COMBAT_SPOKES.map((sp) => h('div', { class: 'tree-label tree-spoke kit-plate tint-grey', 'aria-hidden': 'true' }, sp.name));
+  layer.append(trunk, ...labels, ...spokeLabels);
   const view = h(
     'div',
     {
@@ -136,6 +147,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     },
     canvas,
     layer,
+    sparkCanvas,
     hover,
   );
 
@@ -175,47 +187,80 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     const tl = toWorld(0, 0);
     const br = toWorld(vw, vh);
     const boxIn = (x0: number, y0: number, x1: number, y1: number) => x1 >= tl.x - margin && x0 <= br.x + margin && y1 >= tl.y - margin && y0 <= br.y + margin;
-    // the lines, in the theme's colours: learned paths in ink, the rest quiet, a need across wings dashed in brass
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const css = getComputedStyle(view);
-      const ink = css.getPropertyValue('--kit-ink').trim();
-      const quiet = css.getPropertyValue('--kit-canvas-line').trim();
-      const across = css.getPropertyValue('--kit-brass-dark').trim();
+    const col = ctx ? readColours(view) : undefined;
+    const pxr = px();
+    const edges = Math.max(1, Math.min(1.6, 0.9 + cam.zoom * 0.5));
+    if (ctx && col) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, vw, vh);
-      const width = Math.max(2, Math.round(4 * Math.min(1, cam.zoom)));
-      const line = (ax: number, ay: number, bx: number, by: number, colour: string, dashed: boolean) => {
+      const there = toScreen(0, 0);
+      const wingDirs = tree.schools.map((sc) => ({ sc, dx: Math.cos((sc.angle * Math.PI) / 180), dy: Math.sin((sc.angle * Math.PI) / 180) }));
+      // past each wing's tip its trunk goes on and fades into the scene, with the first places it has not been built to yet
+      for (const { sc, dx, dy } of wingDirs) {
+        const reach = Math.hypot(sc.label.x, sc.label.y);
+        const near = toScreen(dx * (reach - 0.3), dy * (reach - 0.3));
+        const far = toScreen(dx * (reach + TRUNK_FADE), dy * (reach + TRUNK_FADE));
+        if (!boxIn(Math.min(dx * (reach - 0.3), dx * (reach + TRUNK_FADE)), Math.min(dy * (reach - 0.3), dy * (reach + TRUNK_FADE)), Math.max(dx * (reach - 0.3), dx * (reach + TRUNK_FADE)), Math.max(dy * (reach - 0.3), dy * (reach + TRUNK_FADE)))) continue;
+        paintLine(ctx, near.x, near.y, far.x, far.y, col.tintInk(sc.tint), { alpha: 0.55, glow: 4, width: edges, fadeTo: 0 });
+        [1.1, 2.1].forEach((d, i) => {
+          const g = toScreen(dx * (reach + d), dy * (reach + d));
+          paintGhost(ctx, col, g.x, g.y, 0.26 * pxr, sc.tint, 0.4 - i * 0.2);
+        });
+      }
+      // the combat spokes, closed: a dashed line to a lock; they join the tree when combat opens
+      const spokes = spokeAngles(tree.schools.map((sc) => sc.angle));
+      spokes.forEach((angle, i) => {
+        const dx = Math.cos((angle * Math.PI) / 180);
+        const dy = Math.sin((angle * Math.PI) / 180);
+        const from = toScreen(dx * TRUNK_RADIUS, dy * TRUNK_RADIUS);
+        const to = toScreen(dx * SPOKE_LENGTH, dy * SPOKE_LENGTH);
+        paintLine(ctx, from.x, from.y, to.x, to.y, col.brass, { alpha: 0.5, glow: 3, width: edges, dashed: true });
+        paintLock(ctx, col, to.x, to.y, Math.max(4, 0.15 * pxr));
+        const label = spokeLabels[i]!;
+        const at = toScreen(dx * (SPOKE_LENGTH + 0.55), dy * (SPOKE_LENGTH + 0.55));
+        const ax = Math.round(-50 + 50 * dx);
+        const ay = Math.round(-50 + 50 * dy);
+        label.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(${ax}%, ${ay}%)`;
+      });
+      // the lines: a learned path in its school's colour with a soft light, a way that can be taken next dimmer, the rest quiet; a need across wings dashed in brass
+      const lineOf = (ax: number, ay: number, bx: number, by: number, from: PlacedNode | undefined, to: PlacedNode | undefined, tint: string, crossing: boolean) => {
         if (!boxIn(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by))) return;
         const a = toScreen(ax, ay);
         const c = toScreen(bx, by);
-        ctx.strokeStyle = colour;
-        ctx.lineWidth = width;
-        ctx.setLineDash(dashed ? [width * 2, width * 2] : []);
-        ctx.beginPath();
-        ctx.moveTo(Math.round(a.x), Math.round(a.y));
-        ctx.lineTo(Math.round(c.x), Math.round(c.y));
-        ctx.stroke();
+        const fromLearned = from ? learned.has(from.key) : true;
+        const toLearned = to ? learned.has(to.key) : false;
+        if (crossing) paintLine(ctx, a.x, a.y, c.x, c.y, col.brass, { alpha: 0.6, width: edges, dashed: true });
+        else if (fromLearned && toLearned) paintLine(ctx, a.x, a.y, c.x, c.y, col.tintInk(tint), { alpha: 0.95, glow: 5, width: edges });
+        else if (fromLearned && to && stateOf(to) === 'open') paintLine(ctx, a.x, a.y, c.x, c.y, col.tint(tint), { alpha: 0.8, glow: 3, width: edges });
+        else paintLine(ctx, a.x, a.y, c.x, c.y, col.ink, { alpha: 0.2, width: edges });
       };
-      for (const sc of tree.schools) {
+      for (const { sc, dx, dy } of wingDirs) {
+        const arc = schoolArc(b, sc.id, learned);
+        const hub = { x: dx * HUB_AT, y: dy * HUB_AT };
+        lineOf(dx * TRUNK_RADIUS, dy * TRUNK_RADIUS, dx * (HUB_AT - HUB_RADIUS * 1.5), dy * (HUB_AT - HUB_RADIUS * 1.5), undefined, undefined, sc.tint, false);
         for (const k of sc.roots) {
           const p = tree.byKey.get(k);
-          if (p) line(0, 0, p.x, p.y, learned.has(k) ? ink : quiet, false);
+          if (p) lineOf(hub.x + dx * HUB_RADIUS * 1.5, hub.y + dy * HUB_RADIUS * 1.5, p.x, p.y, undefined, p, sc.tint, false);
+        }
+        if (boxIn(hub.x - 0.5, hub.y - 0.5, hub.x + 0.5, hub.y + 0.5) && HUB_RADIUS * pxr >= 3) {
+          const at = toScreen(hub.x, hub.y);
+          paintHub(ctx, col, at.x, at.y, HUB_RADIUS * pxr, sc.tint, arc.share, arc.learned > 0);
         }
       }
       for (const p of tree.nodes) {
         for (const k of p.needs) {
           const q = tree.byKey.get(k);
-          if (!q) continue;
-          const crossing = q.school !== p.school;
-          line(q.x, q.y, p.x, p.y, learned.has(k) && learned.has(p.key) ? ink : crossing ? across : quiet, crossing);
+          if (q) lineOf(q.x, q.y, p.x, p.y, q, p, tintOf(p.school), q.school !== p.school);
         }
       }
+      paintCentre(ctx, col, there.x, there.y, Math.max(16, TRUNK_RADIUS * pxr));
     }
     // the trunk and the schools' names
     const t = toScreen(0, 0);
     const tr = Math.max(16, TRUNK_RADIUS * px());
     trunk.style.width = trunk.style.height = `${Math.round(tr * 2)}px`;
+    trunk.classList.toggle('compact', tr < 44);
     trunk.style.transform = `translate(${Math.round(t.x - tr)}px, ${Math.round(t.y - tr)}px)`;
     tree.schools.forEach((sc, i) => {
       const at = toScreen(sc.label.x, sc.label.y);
@@ -250,6 +295,9 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       el.classList.toggle('touched', memo.touched === p.key);
       el.classList.toggle('in-build', build.includes(p.key));
       el.setAttribute('aria-label', label(p, state));
+      if (ctx && col) {
+        paintMedallion(ctx, col, at.x, at.y, Math.max(4, size / 2), { size: p.node.size, look: lookOf(state), tint: tintOf(p.school), touched: memo.touched === p.key, inBuild: build.includes(p.key) });
+      }
       // the item's picture inside, at the largest whole scale that fits
       const scale = size >= 40 ? 2 : size >= 22 ? 1 : 0;
       if (entry.icon !== scale) {
@@ -263,6 +311,12 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       entry.el.remove();
       pool.delete(key);
     }
+    if (run && col) {
+      if (sparkCanvas.width !== canvas.width) sparkCanvas.width = canvas.width;
+      if (sparkCanvas.height !== canvas.height) sparkCanvas.height = canvas.height;
+      const path = sparkPath();
+      run.setPath(path?.points.map(([x, y]) => [x * dpr, y * dpr] as [number, number]), path ? col.tintInk(path.tint) : col.ink);
+    }
     view.dataset.drawn = String(pool.size);
     view.dataset.zoom = cam.zoom.toFixed(3);
     view.dataset.cam = `${cam.x.toFixed(3)},${cam.y.toFixed(3)}`;
@@ -273,6 +327,27 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   };
   const redraw = () => {
     if (!queued) queued = requestAnimationFrame(draw);
+  };
+
+  /**
+   * The line a spark runs along every few seconds: from the centre through the school's medallion and down its path to the node the player
+   * can learn next (else the newest one learned), in screen pixels.
+   */
+  const sparkPath = (): { points: [number, number][]; tint: string } | undefined => {
+    const open = tree.nodes.filter((p) => stateOf(p) === 'open').sort((x, y) => x.depth - y.depth || x.key.localeCompare(y.key));
+    const known = tree.nodes.filter((p) => stateOf(p) === 'learned').sort((x, y) => y.depth - x.depth || y.key.localeCompare(x.key));
+    const target = open[0] ?? known[0] ?? firstRoot;
+    const sc = target && tree.schools.find((c) => c.id === target.school);
+    if (!target || !sc) return undefined;
+    const chain = [target];
+    for (let i = 0; i < 40; i++) {
+      const before = chain[0]!.needs.map((k) => tree.byKey.get(k)).find((q) => q && q.school === target.school);
+      if (!before || chain.includes(before)) break;
+      chain.unshift(before);
+    }
+    const rad = (sc.angle * Math.PI) / 180;
+    const world: [number, number][] = [[0, 0], [Math.cos(rad) * HUB_AT, Math.sin(rad) * HUB_AT], ...chain.map((p): [number, number] => [p.x, p.y])];
+    return { points: world.map(([x, y]) => { const at = toScreen(x, y); return [at.x, at.y] as [number, number]; }), tint: sc.tint };
   };
 
   const zoomAt = (factor: number, sx = vw / 2, sy = vh / 2) => {
@@ -593,7 +668,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const page = h(
     'div',
     { class: 'tree-page' },
-    h('div', { class: 'tree-main' }, head, schoolsRow, h('div', { class: 'tree-frame' }, view, h('div', { class: 'tree-tools' }, zoomOut, zoomIn)), buildStrip()),
+    h('div', { class: 'tree-main' }, head, schoolsRow, h('div', { class: 'tree-frame' }, sceneHost, view, h('div', { class: 'tree-tools' }, zoomOut, zoomIn)), buildStrip()),
     h('div', { class: 'tree-phone-side' }, phoneHead, buildStrip(), side),
   );
 
@@ -613,9 +688,30 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
         cam.y = 0;
       } else fit(tree.bounds);
     }
+    run?.resize();
     draw();
     if (first && memo.keys && memo.touched) pool.get(memo.touched)?.el.focus({ preventScroll: true });
   });
   ro.observe(view);
+
+  // the scene: the race's own, its pictures read from the store when the tree opens; with none the tree is drawn as it always was
+  if (sceneKey && sceneHost) {
+    view.dataset.scene = sceneKey;
+    void loadScene(sceneKey)
+      .then((scene) => {
+        const go = (tries: number) => {
+          if (!view.isConnected) {
+            if (tries < 30) requestAnimationFrame(() => go(tries + 1));
+            return;
+          }
+          run = runScene(sceneHost, plateCanvas, effectsCanvas, sparkCanvas, scene, readColours(view).paper);
+          view.classList.add('has-scene');
+          view.dataset.sceneReady = sceneKey;
+          draw();
+        };
+        go(0);
+      })
+      .catch(() => undefined);
+  }
   return page;
 }

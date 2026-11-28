@@ -155,16 +155,58 @@
   top: 0;
 }
 
-/* the trunk: the race, in plum with a gold ring; the window's paper on plum reads at 8.8:1 */
+/* the centre: its medallion (a double ring and a halo) is painted on the canvas, tree-paint.ts; this holds the level and the race over it */
 .tree-trunk {
   display: grid;
   place-items: center;
-  background: var(--kit-tree-trunk);
+  align-content: center;
+  gap: 2px;
   color: var(--kit-ink);
-  border: 2px solid var(--kit-brass);
-  box-shadow: 0 0 0 2px var(--kit-edge);
   text-align: center;
   overflow: hidden;
+}
+
+.tree-level {
+  font-size: var(--kit-text-l);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.tree-race {
+  color: var(--kit-plate-ink);
+  font-size: var(--kit-text-s);
+  line-height: 1;
+}
+
+.tree-trunk.compact .tree-race {
+  display: none;
+}
+
+/* the race's own scene behind the map (tree-scene.ts); the map's paper shows through once it has loaded, and the lines, medallions and names sit over it */
+.tree-scene {
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tree-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tree-view.has-scene {
+  background: transparent;
+}
+
+.tree-spark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* a school's name past the tip of its wing, on a dark plate in its own colour */
@@ -173,7 +215,18 @@
   white-space: nowrap;
 }
 
-/* a node: a square socket on the canvas; learned, it fills with its school's colour */
+/* a node: a button over the medallion the canvas paints (tree-paint.ts); the button is the tap target, the item's picture and the focus ring */
+.tree-view .tree-node.kit-node,
+.tree-view .tree-node.kit-node.learned,
+.tree-view .tree-node.kit-node.open,
+.tree-view .tree-node.kit-node.size-major,
+.tree-view .tree-node.kit-node.size-corner,
+.tree-view .tree-node.kit-node.size-keystone {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
 .tree-node {
   display: grid;
   place-items: center;
@@ -189,41 +242,7 @@
   inset: calc(-2px - var(--tap, 0px));
 }
 
-.tree-node.learned {
-  background: var(--tint);
-}
-
-.tree-node.size-major {
-  border-width: 3px;
-}
-
-.tree-node.size-keystone {
-  border-width: 4px;
-  box-shadow:
-    inset 0 0 0 2px var(--kit-ink),
-    inset 0 0 0 4px var(--kit-edge);
-}
-
-.tree-node.size-corner {
-  border-width: 3px;
-  border-style: double;
-  border-color: var(--kit-tree-trunk);
-}
-
-.tree-node.size-corner.open {
-  border-color: var(--kit-brass);
-}
-
-.tree-node.in-build {
-  outline: 3px solid var(--kit-ink);
-  outline-offset: 2px;
-}
-
-.tree-node.touched {
-  outline: 3px solid var(--kit-brass);
-  outline-offset: 3px;
-}
-
+/* the chosen node's ring and the build's dashed ring are painted on the canvas with the medallion; the keyboard's focus ring stays a CSS outline */
 .tree-node:focus-visible {
   outline: 3px solid var(--kit-ink);
   outline-offset: 3px;
