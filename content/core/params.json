@@ -589,9 +589,9 @@
         "step": 5
       },
       "awake_max": {
-        "value": 32,
+        "value": 44,
         "min": 8,
-        "max": 40,
+        "max": 48,
         "step": 4
       },
       "catchup_max_steps": {

@@ -20,15 +20,15 @@ describe('a walk of the valley by day', () => {
     const c = countFauna(bundle, 10);
     const full = c.windows.full;
     expect(full.all.mean).toBeGreaterThanOrEqual(8);
-    // no ceiling: the painted valley (#955) is denser by hand than the study's 8 to 12 (18.7 on a full frame without a single laid spot, 19.1 with them)
+    // the study's 8 to 12 was below the content already on develop (the painted valley, #955: 18.7 on a full frame with no laid spot, 19.4 with them), so the ceiling is today's: 20
+    expect(full.all.mean).toBeLessThanOrEqual(20);
     expect(full.ambient.mean).toBeGreaterThanOrEqual(3);
     expect(full.huntable.mean).toBeGreaterThanOrEqual(3);
     expect(c.windows['phone+ring'].all.mean).toBeGreaterThanOrEqual(8);
-    // on the painted valley the wake range holds 43 animals against awake_max 32: the cut is 1.36 on a full frame, 1.21 on the phone and its ring
-    // (develop's own density; a raise of awake_max is the manager's call, asked 28.11). The phone's own screen is never cut.
-    expect(c.cut.phone).toBe(0);
-    expect(c.cut.full).toBeLessThan(2);
-    expect(c.cut['phone+ring']).toBeLessThan(2);
+    expect(c.windows['phone+ring'].all.mean).toBeLessThanOrEqual(23);
+    // awake_max 44 holds every animal of the wake range (43 on the painted valley): nothing in the window is left out
+    expect(c.cut.full).toBe(0);
+    expect(c.cut['phone+ring']).toBe(0);
   });
 
   test('the night empties the valley of its day animals, and there is no monster in it', () => {

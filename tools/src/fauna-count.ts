@@ -253,10 +253,10 @@ function main(): void {
   const bundle = runCheck().assembled.bundle;
   if (!bundle) throw new Error('Content did not assemble into a bundle.');
   if (args.includes('--time')) {
-    // the wild step's cost at each awake_max, JIT warmed by a first pass: 24, 32, 24, 32 and the last pair is the answer
+    // the wild step's cost at each awake_max, JIT warmed by a first pass: 24, 32, 44 twice, and the second round is the answer
     const w = bundle.params.wild;
     const was = w.awake_max;
-    for (const n of [24, 32, 24, 32]) {
+    for (const n of [24, 32, 44, 24, 32, 44]) {
       w.awake_max = n;
       console.log(formatCount(countFauna(bundle, hours[0]!, seed)).split('\n').filter((l) => l.startsWith('wild step') || l.startsWith('cut')).join('\n'));
     }
