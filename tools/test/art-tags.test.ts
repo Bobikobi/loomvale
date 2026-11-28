@@ -10,9 +10,9 @@ import { type Draft, DraftIndex, type DraftLine, foldIndex, parseIndex, sha256He
 import { collectLine } from '../src/art/drafts.js';
 import { readCutover, stalePagesOf, tagIssues, untaggedNewDrafts } from '../src/art/tags-check.js';
 import { findCommand, findDrafts } from '../src/art/tags-cli.js';
-import { readKitFiles, resolveInGame, tagRecord } from '../src/art/tags-facts.js';
+import { readKitFiles, readMaps, resolveInGame, tagRecord } from '../src/art/tags-facts.js';
 import { assignGroups, hamming } from '../src/art/tags-group.js';
-import { buildAnimIndex, renderAnimJson, renderAnimMd, renderSummary, takeOf } from '../src/art/tags-pages.js';
+import { buildAnimIndex, readRequired, renderAnimJson, renderAnimMd, renderSummary, takeOf } from '../src/art/tags-pages.js';
 import { planTags } from '../src/art/tags-plan.js';
 import { EMPTY_VOCAB, type Field, type Fixture, RULES, UNKNOWN, type Vocab, contextOf, statusOf, tagDraft, wordsOf } from '../src/art/tags.js';
 
@@ -199,6 +199,68 @@ describe('the plan and the index', () => {
   });
 });
 
+describe('the manager rules', () => {
+  const T793 = 'anim-routes creature clips trial 793';
+  const vocabWith = (maps: [string, { rule: string; subject?: string; verb?: string; view?: string }][]): Vocab => ({ ...VOCAB, maps: new Map(maps) });
+
+  test('a label row stamps manager-rule and the rule id, and never touches a review', () => {
+    const d = draft({ name: 'f01', label: T793, run: 'R2-wolf-bite15' }, { review: 'keep', review_by: 'owner', review_note: 'the good one' });
+    const [a] = planTags({ drafts: [d], vocab: VOCAB, hashes: new Map() }).amendments;
+    expect(a).toMatchObject({ id: d.id, tag_by: 'manager-rule', subject: 'wolf', view: 'side' });
+    expect(String(a!.tag_rule).split(',')).toContain('793-wolf-run');
+    expect(Object.keys(a!).filter((k) => k.startsWith('review'))).toEqual([]);
+  });
+
+  test('an id map fills the fields it names and leaves the others unknown', () => {
+    const d = draft({ name: 'zz', label: 'some-lane', run: 'r' });
+    const vocab = vocabWith([[d.id, { rule: 'lane-map', subject: 'human', verb: 'fell' }]]);
+    const [a] = planTags({ drafts: [d], vocab, hashes: new Map() }).amendments;
+    expect(a).toMatchObject({ subject: 'human', verb: 'fell', tag_by: 'manager-rule', tag_rule: 'lane-map' });
+    expect(a).not.toHaveProperty('view');
+  });
+
+  test('a second run adds nothing and a person\'s tag (push) is left alone', () => {
+    const d = draft({ name: 'zz', label: 'some-lane', run: 'r' });
+    const vocab = vocabWith([[d.id, { rule: 'lane-map', subject: 'human', verb: 'fell', view: 'side' }]]);
+    const first = planTags({ drafts: [d], vocab, hashes: new Map() }).amendments;
+    const { id: _id, amend: _amend, ...fields } = first[0]!;
+    expect(planTags({ drafts: [{ ...d, ...fields } as Draft], vocab, hashes: new Map() }).amendments).toEqual([]);
+    const pushed = { ...d, subject: 'elf', verb: 'fell', view: 'side', tag_by: 'push' as const };
+    expect(planTags({ drafts: [pushed], vocab, hashes: new Map() }).amendments).toEqual([]);
+  });
+
+  test('readMaps reads each file and treats an empty part of the key as unknown', () => {
+    const root = join(scratch, `root-${(n += 1)}`);
+    mkdirSync(join(root, 'tools/art/tags-maps'), { recursive: true });
+    writeFileSync(join(root, 'tools/art/tags-maps/m.json'), JSON.stringify({ rule: 'm', tags: { 'human|fell|side': ['a1'], '|still|': ['b2'] } }));
+    const maps = readMaps(root);
+    expect(maps.get('a1')).toEqual({ rule: 'm', subject: 'human', verb: 'fell', view: 'side' });
+    expect(maps.get('b2')).toEqual({ rule: 'm', verb: 'still' });
+  });
+});
+
+describe('the valley verbs read from VALLEY_GAPS.md', () => {
+  const md = [
+    '| B4 | Figure verbs the route needs and no clip exists for: kindle (and feed), craft, talk | 3 verbs x 3 views |',
+    '| B7 | An animal that grazes: | Alert 2 kinds x 3 views = 6; flee (run for hare; fly for crow) 2 kinds x 3 = 6; sleep 1 kind (wolf) x 1 view = 1. 13 sheets |',
+  ].join('\n');
+  const rows = readRequired(md, ['human', 'elf'], ['wolf', 'hare', 'crow']);
+
+  test('B4 gives its verbs once each for every race, a parenthesis being a note', () => {
+    expect(rows.filter((r) => r.gap === 'B4').map((r) => `${r.body}:${r.verb}`)).toEqual(['human:kindle', 'elf:kindle', 'human:craft', 'elf:craft', 'human:talk', 'elf:talk']);
+  });
+
+  test('B7 gives the kinds a parenthesis names, else every creature, with the views asked', () => {
+    expect(rows.filter((r) => r.verb === 'flee').map((r) => r.body)).toEqual(['wolf', 'hare', 'crow'].filter((c) => c === 'hare' || c === 'crow'));
+    expect(rows.filter((r) => r.verb === 'alert').length).toBe(3);
+    expect(rows.find((r) => r.verb === 'sleep')).toMatchObject({ body: 'wolf', views: 1 });
+  });
+
+  test('a page without the rows gives nothing', () => {
+    expect(readRequired('# nothing here', ['human'], ['wolf'])).toEqual([]);
+  });
+});
+
 describe('groups', () => {
   test('hamming counts differing bits', () => {
     expect(hamming('0000000000000000', 'ffffffffffffffff')).toBe(64);
@@ -351,7 +413,8 @@ describe('the pages', () => {
     const md = renderAnimMd(buildAnimIndex(drafts, rows));
     expect(md).toContain('## elf (race)');
     expect(md).toContain('**missing**');
-    expect(md).toMatch(/TODO: .*VALLEY_GAPS\.md/);
+    expect(md).toMatch(/names no required verbs .*VALLEY_GAPS|VALLEY_GAPS\.md.* names no required verbs/);
+    expect(renderAnimMd(buildAnimIndex(drafts, rows, "| B4 | x | no clip exists for: kindle, craft | 2 verbs |"))).toContain("Required verbs, read from");
     expect(JSON.parse(renderAnimJson(buildAnimIndex(drafts, rows))).totals.cells).toBeGreaterThan(0);
     expect(renderSummary(drafts)).toContain('Leftovers');
   });
