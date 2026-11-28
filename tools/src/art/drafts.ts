@@ -15,21 +15,28 @@
  * - `.scratch/art-drafts/` is the local cache. `pnpm art:drafts fetch` fills it, `verify` re-hashes it against the index.
  *
  *   pnpm art:drafts push <run folder | picture folder> --label <source> [--provenance <text>] [--backfill] [--tag <tag>]
- *                       [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--recursive] [--no-upload] [--dry]
+ *                       [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--subject <s>] [--verb <v>] [--view <w>]
+ *                       [--recursive] [--no-upload] [--dry]
  *   pnpm art:drafts fetch [<id> ...] [--all]
  *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict]
  *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
  *   pnpm art:drafts view wrong-draws [--write]
  *   pnpm art:drafts stats
+ *   pnpm art:drafts tag [--dry] | find [--subject S --verb V --view W --status T] | pages [--check]   (tags-cli.ts, public #968)
+ *
+ * Tags (`subject`, `verb`, `view`, `in_game`, `group`, `phash`, `tag_by`): what a draft shows, filled by code (`tag`) or given at the
+ * push. A new draft enters tagged where the rules can read it; `pnpm check` warns for one added after the cutover that no tag covers.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
+  appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { type Explicit, tagRecord } from './tags-facts.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -112,6 +119,23 @@ export interface Draft {
   review_by?: string;
   review_note?: string;
   looks_like?: string;
+  /**
+   * What the picture shows, by code (`pnpm art:drafts tag`, tags.ts): a body (`human`, `elf`, `skeleton`, a creature id, an NPC
+   * id), an object (a kit id or a pool entry), or `unknown`. Never a guess: `unknown` stays until a source says it.
+   */
+  subject?: string;
+  /** What it does: `walk`, `idle`, `hit`, ... or `still`; `unknown` when no source says it. */
+  verb?: string;
+  /** From where: `front`, `back`, `side`, `three-quarter`, `top`, `none`; `unknown` when no source says it. */
+  view?: string;
+  /** The kit file(s) this draft became, by the repo path of the sprite or sheet. */
+  in_game?: string[];
+  /** The near-duplicate group: the id of its first member (same subject, verb and view, a close perceptual hash). Similar takes stay as variants. */
+  group?: string;
+  /** The perceptual hash the group was made from (16 hex), kept so a second run needs no picture. */
+  phash?: string;
+  /** Who wrote the tags: `code` for the tagger. Separate from `review_by`, which belongs to the reviewer and is never touched. */
+  tag_by?: string;
   /** The prune rule's reason code when the files were removed from the store (`pnpm art:prune`); the index line stays. */
   removed?: string;
   /** When the removal was made, from the amendment's `at`. */
@@ -121,7 +145,7 @@ export interface Draft {
 }
 
 /** The fields a later line may set; the others are the draft as it arrived. */
-export const AMENDABLE = ['stored', 'review', 'review_by', 'review_note', 'looks_like', 'model', 'round', 'ramps', 'pool', 'seed', 'recipe', 'removed'] as const;
+export const AMENDABLE = ['stored', 'review', 'review_by', 'review_note', 'looks_like', 'model', 'round', 'ramps', 'pool', 'seed', 'recipe', 'removed', 'subject', 'verb', 'view', 'in_game', 'group', 'phash', 'tag_by'] as const;
 
 export interface Amendment extends Partial<Pick<Draft, (typeof AMENDABLE)[number]>> {
   id: string;
@@ -226,6 +250,21 @@ export function indexGrewOnly(previous: string, next: string): boolean {
 export type AddResult = 'added' | 'merged' | 'same';
 
 /** The index file as it is on disk, with the folded view; every write goes to the end of the file. */
+/** True when the file has bytes and the last is not a newline: reads one byte, not the file (an append is called thousands of times by `tag`). */
+function endsWithoutNewline(path: string): boolean {
+  if (!existsSync(path)) return false;
+  const size = statSync(path).size;
+  if (size === 0) return false;
+  const fd = openSync(path, 'r');
+  try {
+    const last = Buffer.alloc(1);
+    readSync(fd, last, 0, 1, size - 1);
+    return last[0] !== 0x0a;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export class DraftIndex {
   readonly drafts: Map<string, Draft>;
 
@@ -239,7 +278,7 @@ export class DraftIndex {
 
   private write(line: DraftLine): void {
     mkdirSync(dirname(this.path), { recursive: true });
-    const lead = existsSync(this.path) && statSync(this.path).size > 0 && !readFileSync(this.path, 'utf8').endsWith('\n') ? '\n' : '';
+    const lead = endsWithoutNewline(this.path) ? '\n' : '';
     appendFileSync(this.path, `${lead}${JSON.stringify(line)}\n`);
     foldLine(this.drafts, line);
   }
@@ -321,6 +360,10 @@ export interface RunLine {
   error?: string | null;
   at?: string;
   ramps?: string[];
+  /** The spec entry's own tags (kit:gen): what the picture shows. */
+  subject?: string;
+  verb?: string;
+  view?: string;
 }
 
 /** What a picks manifest says about a draw, joined to a run line by name and time. */
@@ -507,6 +550,8 @@ export function collectLine(folder: string, line: RunLine, opts: CollectOptions)
       label: opts.label, spec, run: basename(folder), file: basename(rawFile), at: line.at ?? null,
       provenance: notes.length === 0 ? null : notes.join('; '),
     }],
+    ...(line.subject === undefined ? {} : { subject: line.subject }), ...(line.verb === undefined ? {} : { verb: line.verb }), ...(line.view === undefined ? {} : { view: line.view }),
+    ...(line.subject === undefined && line.verb === undefined && line.view === undefined ? {} : { tag_by: 'push' }),
   };
   return {
     record,
@@ -570,7 +615,9 @@ export function noteDraft(folder: string, line: RunLine, index: string = INDEX_P
   try {
     const skipped: { name: string; why: string }[] = [];
     const collected = collectLine(folder, line, { label: specLabel(line.spec) ?? basename(folder), skipped });
-    return collected === null ? null : DraftIndex.open(index).add(collected.record);
+    if (collected === null) return null;
+    tagRecord(collected.record);
+    return DraftIndex.open(index).add(collected.record);
   } catch (error) {
     process.stderr.write(`drafts index: ${line.name} not recorded: ${(error as Error).message}\n`);
     return null;
@@ -950,7 +997,7 @@ function parseFlags(args: readonly string[]): Args {
       continue;
     }
     const next = args[i + 1];
-    if (['--label', '--provenance', '--tag', '--picks', '--pool', '--route', '--base'].includes(a) && next !== undefined && !next.startsWith('--')) {
+    if (['--label', '--provenance', '--tag', '--picks', '--pool', '--route', '--base', '--subject', '--verb', '--view'].includes(a) && next !== undefined && !next.startsWith('--')) {
       out.flags.set(a.slice(2), next);
       i += 1;
     } else out.flags.set(a.slice(2), true);
@@ -989,7 +1036,7 @@ export function runCli(argv: readonly string[]): number {
   switch (command) {
     case 'push': {
       const label = flags.get('label');
-      if (positional.length === 0 || typeof label !== 'string') throw new Error('Usage: art:drafts push <run folder | picture folder | picture> ... --label <source> [--provenance <text>] [--backfill] [--tag <tag>] [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--recursive] [--no-upload] [--dry]');
+      if (positional.length === 0 || typeof label !== 'string') throw new Error('Usage: art:drafts push <run folder | picture folder | picture> ... --label <source> [--provenance <text>] [--backfill] [--tag <tag>] [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--subject <body|object>] [--verb <verb>] [--view <view>] [--recursive] [--no-upload] [--dry]');
       const skipped: { name: string; why: string }[] = [];
       const text = (name: string): string | undefined => (typeof flags.get(name) === 'string' ? (flags.get(name) as string) : undefined);
       const provenance = text('provenance');
@@ -1009,6 +1056,8 @@ export function runCli(argv: readonly string[]): number {
           items.push(...collectPictures(files, pictureOpts));
         }
       }
+      const given: Explicit = { ...(text('subject') === undefined ? {} : { subject: text('subject')! }), ...(text('verb') === undefined ? {} : { verb: text('verb')! }), ...(text('view') === undefined ? {} : { view: text('view')! }) };
+      for (const item of items) tagRecord(item.record, given);
       const tag = text('tag') ?? (flags.has('backfill') ? `run-backfill-${label}` : undefined);
       const seen = new Set(index.drafts.keys());
       let added = 0;
@@ -1079,16 +1128,23 @@ export function runCli(argv: readonly string[]): number {
       say(stats(index));
       return 0;
     default:
-      throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats> ...');
+      throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats|tag|find|pages> ...');
   }
 }
 
 const entry = process.argv[1];
 if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
-  try {
-    process.exitCode = runCli(process.argv.slice(2));
-  } catch (error) {
+  const fail = (error: unknown): void => {
     process.stderr.write(`${(error as Error).message}\n`);
     process.exitCode = 1;
+  };
+  // the order commands (tag, find, pages) live in tags-cli.ts, which reads this file: loaded after this module is whole, not awaited by it
+  if (['tag', 'find', 'pages'].includes(process.argv[2] ?? '')) import('./tags-cli.js').then((m) => { process.exitCode = m.runTagsCli(process.argv.slice(2)); }).catch(fail);
+  else {
+    try {
+      process.exitCode = runCli(process.argv.slice(2));
+    } catch (error) {
+      fail(error);
+    }
   }
 }
