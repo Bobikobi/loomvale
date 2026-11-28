@@ -3,8 +3,8 @@
  * animal moves away when the figure walks at it. On a phone on its side, 844 by 390 CSS px:
  *
  * - after the wake, the animals near the player are stepped and shown, at most the kernel's `wild.awake_max`;
- * - the figure waits 13 tiles south of the roe by the river (spot 15, 10,11), then is set down 5 tiles west of it on the bank and
- *   walks east at it with the arrow key: the roe takes flight (its state FLEE in the kernel's world), and once it has run it stands
+ * - the figure waits 8.5 tiles north-east of the roe on the sun bank (spot 16, 2,9), then is set down 5 tiles east of it on the bank and
+ *   walks west at it with the arrow key: the roe takes flight (its state FLEE in the kernel's world), and once it has run it stands
  *   farther from the figure than when it took flight;
  * - when the roe's sheets are in the kit (the drawn animals, #914) its image is shown and moves with it; with none, nothing is drawn
  *   and that bar says so (a kind with no sheet draws nothing).
@@ -31,11 +31,19 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** The roe by the river (map spot 15, at 10,11); the figure waits 13 tiles south, out of its sight (8), then is set down 5 tiles
- * west on the bank, where nothing stands between them (the herbs at 10,20 and the river stones at 10,16 block the column south). */
-const ROE_SPOT = 15;
-const FROM: [number, number] = [10, 24];
-const WEST: [number, number] = [5, 11];
+/**
+ * The roe in the west bank's south strip (map spot 23, at 4,16 on the painted valley). The figure wakes in the north meadow, is set down
+ * 8.1 tiles off (FROM, east of the strip's wall), out of the roe's sight (8) and alert range (5) but near enough that it is among the
+ * `wild.awake_max` nearest animals (11th from there), then is set down south of it in the strip (APPROACH) and walks up at it: the roe's
+ * way away from the figure is north, into the open sun bank, ten tiles of run.
+ * The west bank is one pocket until the bridge is mended: the sun bank's roe (2,9) was cornered by every approach the bank allows (from
+ * the east or the north-east it ran into the bank's north-west nook, a low point of the kernel's flee map, and stayed in flight while
+ * the figure stood near: GPU runs of 28.11). The kernel now ends a cornered flight (#946, landed in #947), so the sun bank's roe
+ * could serve again; the south strip's roe stays, green on the GPU.
+ */
+const ROE_SPOT = 23;
+const FROM: [number, number] = [12, 17];
+const APPROACH: [number, number] = [2, 20];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -107,7 +115,7 @@ async function main(): Promise<void> {
   const browser = await Browser.launch();
   const page = await browser.newPage(PHONE);
   try {
-    await page.goto(`${remote ?? local?.url ?? ''}?debug&rich=none${seedQuery('core/west-bank')}`);
+    await page.goto(`${remote ?? local?.url ?? ''}?debug&rich=none${seedQuery('core/north-meadow')}`);
     await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
     await start(page);
 
@@ -121,19 +129,21 @@ async function main(): Promise<void> {
     console.log(`wildlife: ${counts.stepped} animals stepped (cap ${counts.cap}), ${counts.shown} shown; the roe ${calm.state} at ${calm.at.join(',')}, the figure at ${calm.player.join(',')}`);
     await page.screenshot(join(OUT, 'wildlife-calm.png'));
 
-    // set down west of it and walked east at it until the roe takes flight or the figure stands three tiles from it
-    await page.eval(place(WEST, 'right'));
-    await page.key('ArrowRight', 'keyDown');
+    // set down south of it and walked up at it until the roe takes flight or the figure stands three tiles from it
+    await page.eval(place(APPROACH, 'up'));
+    await page.key('ArrowUp', 'keyDown');
     await page
       .waitFor(`(() => { const r = ${READ}; return r.state === 'FLEE' || Math.hypot(r.at[0] - r.player[0], r.at[1] - r.player[1]) <= 3; })()`, 'the figure to come up to the roe', 15_000)
       .catch(async (err: unknown) => {
         throw new Error(`${err instanceof Error ? err.message : String(err)}: ${JSON.stringify(await page.eval<Read>(READ))}`);
       });
-    await page.key('ArrowRight', 'keyUp');
+    await page.key('ArrowUp', 'keyUp');
     await page.waitFor(`${roe}.c.state === 'FLEE'`, 'the roe to take flight', 15_000);
     const fled = await page.eval<Read>(READ);
     await page.screenshot(join(OUT, 'wildlife-flight.png'));
-    await page.waitFor(`${roe}.c.state !== 'FLEE'`, 'the flight to end', 20_000);
+    await page.waitFor(`${roe}.c.state !== 'FLEE'`, 'the flight to end', 20_000).catch(async (err: unknown) => {
+      throw new Error(`${err instanceof Error ? err.message : String(err)}: it fled at ${JSON.stringify(fled)}, now ${JSON.stringify(await page.eval<Read>(READ))}, left ${await page.eval<number>(`${roe}.c.left`)}`);
+    });
     const after = await page.eval<Read>(READ);
     const near = d(fled.at, fled.player);
     const far = d(after.at, after.player);

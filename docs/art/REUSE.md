@@ -125,6 +125,40 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   existing import pipeline, visual review and applicable checks for integration.
   Preserve source attribution and comply with the asset's licence.
 
+## Finding a draft: tags, status and the anim index
+
+Before drawing a pose, ask the store. Every draft can carry flat fields beside its row, written by code from what the row already
+holds, never from the prompt's prose and never guessed:
+
+| Field | Values |
+|---|---|
+| `subject` | a body (`human`, `elf`, `skeleton`, a valley creature, an NPC) or an object id (`core/props/tree_oak`) |
+| `verb` | `idle`, `walk`, `run`, `jump`, `hit`, `die`... or `still` for a picture of an object |
+| `view` | `front`, `back`, `side`, `three-quarter`, `top`, `none` |
+| `in_game` | the kit files that are this draft: same bytes, a manifest line naming it, or a creature pack's frame |
+| `group` | the id of its near-duplicate group; similar takes are kept as variants, never merged |
+| `tag_by` | `code` (the tagger), `push` (given at the push). A review (`review`, `review_by`) is never touched by tagging |
+
+Unknown stays unknown: a field no rule can read is left out, so it never reads as a wrong answer. The rules are one table in
+`tools/src/art/tags.ts`; each carries a fixture that must tag and one that must not, and two sources that disagree leave the field
+unknown. A word counts as a pose only when two of body, verb and view meet in one source (so a fish or a door is not a verb or a view).
+
+**Status, one word:** `in-game` (a kit file is this draft) > its review state (`keep`, `reuse-parts`, `rework`, `archive`) >
+`candidate` (not reviewed, but tagged) > `untagged`.
+
+- `pnpm art:drafts find --subject elf --verb idle --view front --status keep [--group G] [--json] [--sheet out.png]` prints id,
+  status, group, store asset and kit file; it reads the index alone and answers in about a second.
+- `pnpm art:drafts tag --dry` shows what the tagger would write (share each rule filled, groups, leftovers); without `--dry` it
+  appends amendment lines, once; a second run adds nothing. `--leftovers DIR` writes one contact sheet per source label and run
+  for the drafts code cannot tag, to be sorted by eye. `--set-cutover` records the index size in `tools/art/tags-cutover.json`.
+- `pnpm art:drafts pages` regenerates [ANIM_INDEX.md](ANIM_INDEX.md) (+ `.json`: bodies by verb and view, each cell `in game`,
+  `draft only` or `missing`) and [DRAFTS_SUMMARY.md](DRAFTS_SUMMARY.md) (counts by subject, status, pool, route and the leftovers).
+  `pnpm check` prints a `!` when either page is not what the index makes now. Both are generated: never edit them by hand.
+- **A new draft enters tagged.** `pnpm art:drafts push ... --subject elf --verb idle --view front` (for every picture of the push)
+  and the same three keys on a `kit:gen` spec entry record the tags (`tag_by: push`); what they leave out the rules fill. `pnpm
+  check` prints a `!` for a draft added after the cutover with no subject, verb or view. It is a warning for now; it can become
+  an error once the tagger runs inside every route's push.
+
 ## The image library
 
 A view of the index for the owner: one page of every draft in `tools/kit-gen/drafts.jsonl`, with amendments folded in, in
@@ -140,6 +174,8 @@ catalogue.
 - `tools/art-library/` holds the `systemd --user` units that keep the page current: a 10 minute timer that rebuilds only when
   `origin/develop`'s index (or the owner's `reviews.jsonl`) changed, from a clean checkout of its own, and `serve.py`, a server on
   `127.0.0.1:8741` that also saves the owner's choices. Its README says how they are installed.
+- **Filters from the tags.** Four selects (subject, verb, view, status) read the same fields as `art:drafts find`, each listing
+  the values the others leave, with counts.
 - **Sorting by hand.** Each card and the lightbox carry buttons for the five review states and a note; keys 1-4 in the lightbox
   save and move on; many cards can be ticked (shift-click a range, select all that the filters show) and given one state in one
   request. A state is the owner's own when it came from a click on the page or from an amendment stamped `owner` or `elad`; the
@@ -147,6 +183,29 @@ catalogue.
   Choices are appended to `reviews.jsonl` in the page's folder and win over any agent's state on a rebuild. `pnpm art:library:land`
   carries them into this index as amendment lines on a fresh branch and pull request (`--apply`, `--pr`); the manager lands it.
   Archive only sets a state. Files leave the store only through `pnpm art:prune` (see "Pruning the drafts store"); the page skips a removed draft.
+
+### Manager rules: tags the name rules could not read (public #968 part 2)
+
+A draft whose name says nothing can still be tagged from what its lane recorded. Two kinds of rule, both written by the tool as amendment lines stamped
+`tag_by: "manager-rule"` with `tag_rule` (the rule ids, comma-separated), never touching `review` or `review_by`; a tag a person gave (`push`) is never overwritten.
+
+- **An id map** (`tools/art/tags-maps/*.json`): `{rule, note, tags: {"subject|verb|view": [draft ids]}}`, an empty part of the key meaning that field stays unknown.
+  Made by hashing a lane's local pictures and reading the folder name the lane gave them (`tools/art/tags-maps/generators/README.md`). Tier 0, so it wins over the
+  name rules; it must agree with them where both speak (2,836 of 2,837 existing work-clip verbs agree; the one that did not is `chop` against `fell`).
+- **A label row** (`tools/src/art/tags-manager-rows.ts`): "all of source label L (optionally run R, names N) = subject S, verb V, view W", with the evidence in `doc`
+  and a `yes` and a `no` fixture that `pnpm test` runs. Tier 2: the name rules win where they speak.
+
+Adding one: look at a contact sheet of the label (`pnpm art:drafts tag --dry --leftovers DIR` writes one per big label) and at the lane's own records (run folders, its STATE,
+the DECISIONS entry); write only what a sheet or a record settles. A field the evidence does not settle stays unknown; a mixed label stays unknown.
+
+What stays unknown, and why (read off the sheets, 28.11):
+- whole-game phone screenshots (`grass-tufts`, `wt-feat-grass-tufts-tufts`, `iso`, `light-bench`, the review frames): no one subject;
+- mixed contact sheets and sheets of unrelated objects (`art-rich-wave-3`, `3d-trial`, `branch-trial-3d`, the `promote-2-*` labels, `work-art-wave-run-lora`);
+- cut fragments and failed draws (`valley-animals` sp-e and tr-c; hare-a came out as a deer);
+- `contact.png` sheets of the figure-move jobs, left out of the map on purpose;
+- frames shared by two clips (10 work-clip and 12 figure-move drafts sit in folders of different verbs, so the verb is unknown);
+- the elf-slim lanes' pictures where no folder word names a race, and every `effect`, `buildings` and `city` picture there;
+- frame numbers with no record of their pose (most of `figure-moves-pixminimax` outside the job folders).
 
 ## Pruning the drafts store
 
