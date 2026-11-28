@@ -14,6 +14,7 @@ import { dangerAt, isSafe } from './danger';
 import { type FightDef, type MoveDef, handStrikeHarm, moveHarm, movePulseDurations, movePulseTimeline, patternMoves, pulseDurations } from './fightmath';
 import { breathRefillPermille, walkStepMs } from './load';
 import { assertInt, idiv, mulDiv, MILLI, PERCENT } from './num';
+import { refillMs } from './refill';
 import { attrAt, hpCap, type State } from './state';
 import { fightBell, fightHurt, type GameEvent } from './step';
 import { makeStepRule, makeWalkable } from './world';
@@ -312,8 +313,8 @@ export function fightTick(bundle: Bundle, world: FightWorld, inputs: readonly Fi
           // kiting gains nothing. It stays where it stands; outside a fight its tile is the wild's.
           f.health = kind.fight!.hp; f.breath = kind.fight!.breath; f.cursor = 0; f.credit = 0; f.hit = []; f.away = {};
         } else {
-          // Only a fallen foe rests. The kind's refill clock is in game days; there is no separate foe content type.
-          f.readyAt = ms + (kind.hunt?.spawn.refill_d ?? 1) * bundle.params.day_length_ms;
+          // Only a fallen foe rests. The kind's refill clock is `refill_min` minutes, else `refill_d` game days; there is no separate foe content type.
+          f.readyAt = ms + refillMs(bundle.params, kind.hunt?.spawn);
           // Resting-node writes change neither positions nor focus, so this order
           // is shared by all fallen foes in this finish pass.
           restingPlayers ??= players(playerIds).map(([id]) => id);

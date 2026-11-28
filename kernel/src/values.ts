@@ -13,6 +13,7 @@
 import type { Bundle, Params } from './bundle';
 import { dressMs } from './hunt';
 import { idiv, mulDiv, mulDivUp } from './num';
+import { refillMs } from './refill';
 
 /** The effort tiers in order, lightest first; their weights live in the params file. */
 export const EFFORT_TIERS = ['easy', 'medium', 'craft', 'hard'] as const;
@@ -168,7 +169,7 @@ export function activitiesOf(content: ContentForValues): Activity[] {
     const w = params.effort_permille[effort];
     const t = h.take_s * 1000 + dressMs(params, h.size);
     const count = spots.filter((s) => s.kind === id).length;
-    const capacity = count > 0 ? { count, respawn_ms: h.spawn.refill_d * params.day_length_ms } : undefined;
+    const capacity = count > 0 ? { count, respawn_ms: refillMs(params, h.spawn) } : undefined;
     const rarest = h.drops
       .map((d) => rarityOf(d.item))
       .sort((a, b) => rarityRank(b) - rarityRank(a))[0] ?? 'common';

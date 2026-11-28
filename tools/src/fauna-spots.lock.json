@@ -1,0 +1,34 @@
+{
+  "spots": [
+    {
+      "kind": "core/hare",
+      "x": 46,
+      "y": 22
+    },
+    {
+      "kind": "core/roe",
+      "x": 26,
+      "y": 23
+    },
+    {
+      "kind": "core/roe",
+      "x": 11,
+      "y": 4
+    },
+    {
+      "kind": "core/roe",
+      "x": 11,
+      "y": 22
+    },
+    {
+      "kind": "core/roe",
+      "x": 2,
+      "y": 18
+    },
+    {
+      "kind": "core/roe",
+      "x": 4,
+      "y": 11
+    }
+  ]
+}
