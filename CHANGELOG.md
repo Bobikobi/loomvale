@@ -2,6 +2,28 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
+## v0.1.15 - 2026-11-28
+
+What players notice
+- The painted valley is now the game's first place. Every page opens it, and the map is the painted one (41 x 30 tiles, the same 71 places by name). A save made in the old pixel valley wakes in the same place on the new map: each tile is carried place by place. The tangle is shut on the painted map until a painted tangle is drawn; a save that already took its quest keeps it.
+- The valley's small animals live on it: sparrow, crow, hare, trout and roe wander at their hours, notice the figure and run, then come back. The drawn wolf (side, front and back, walking and standing) stands in the valley in place of the old small one.
+- A thrown stone can take small game by where it comes down, and a charged throw is the opening's one moment of hand skill. A taken animal shows on its tile as a carcass that shrinks as it is dressed or spoils, and the animal returns at another spot of its kind, not the one it was taken from. A cornered animal's flight now ends: it bolts past you or calms down instead of running without end.
+- The figure has new moves, drawn dressed from its own body: jump, landing, hard landing, die, run and a heavy hit, each seen from the side, front and back. Where a clip is missing the old motion plays.
+- Walking is kinder in a grove: a body walking straight into a trunk slides round it, by the other side when the first is blocked, and no longer stops dead. On a phone the walk follows where the thumb pushes, not a timer.
+- Every action and encounter in the valley now has its effect (56 of the 57 moments in the effects table).
+- A mid phone does not show all of this yet: the motion group is switched off on the medium graphics preset, so on such a phone the animals and effects wait for #971.
+
+What creators notice
+- The valley's map is plain content from now on, edited like any creator map. A map that is redrawn lists its old slots in `map.remap`, and a save is carried slot by slot onto it. A quest may carry `shut_until`, a line saying what it waits for; while it is set nobody offers the quest.
+- Art and tools: a kit may declare up to 24 ramps; a creature's drawn clips have their own shape (`creature_clip`, `still_of`); the painted pictures come through a store of checksummed files (named in a manifest, served from release assets of this repo); `pnpm valley:inventory` lists one row per thing a player meets in the valley; `pnpm perf:valley` reads frame times on a walk; the drafts store is in order (tags filled by code, status, find, ANIM_INDEX and DRAFTS_SUMMARY); 66 retired starter character sheets and the valley's last 16 px rows (96 to 14) are gone from the kit.
+- CI plays the gameplay on the pixel ground (a build flag turns the painted ground off in that job alone) and counts scripts that pass only on a retry; the painted page is played on a GPU machine and posts a status.
+- Decisions and design pages recorded: the valley charter and budget, the valley gaps, the plan review against other games and the owner's rulings, the wolf, SpriteCast, one base body per race, the clothing trials (four families measured; none reaches the line yet), and `/code-review` naming the pull request.
+
+What changed underneath
+- kernel 0.43.0 (from 0.37.0): the valley's animals stepped by a pure step (0.38.0), the thrown stone taking small game (0.39.0), `map.remap` (0.40.0), `shut_until` (0.41.0), `player.preySeats` (0.42.0) and the fall's pack in the kernel (0.43.0; its card words and drawing are not in this release).
+- The save format is unchanged: the new player fields (`preySeats`, `packs`, hunt batches) are optional and an old state reads them as absent, and a v0.1.14 save is carried onto the painted map by `remap`.
+- Client: the animals are stepped and drawn from the kernel's wild world (at most 24 awake); the boot's sprites are packed in three atlas sheets and cut back into their own textures; the walker slides round trunk discs.
+
 ## v0.1.14 - 2026-11-27
 
 What players notice
