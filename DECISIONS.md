@@ -5229,5 +5229,5 @@ Spend: 12 PixelLab generations (one Pro grid and two fills) on the head, all sub
 
 ## 2026-11-29 ⏸ The valley's six small new kinds wait; monsters at the rims take their place, not urgent (the owner, #981)
 **What:** `docs/design/VALLEY_FAUNA.md` (public #966) proposed eight kinds; six are small animals: ground fowl, marsh duck, red fox (huntable), dragonfly, hedgehog, ruin bat (ambient). The other two are the rim monsters of section 2.3 (bone hound, great eagle).
-**Owner, 29.11 (translated):** the six small new kinds are "too small and not relevant now"; monsters at the rims take their place, and it is not urgent (public #981, priority 3). Nothing of the six is built or drawn; the page stays as the record.
+**Owner, 29.11 (translated):** the six small new kinds are "too small and not relevant now"; monsters at the rims take their place, and they come after the valley stage (the owner, 29.11: "זה אחרי העמק"), priority 3 (public #981). Nothing of the six is built or drawn; the page stays as the record.
 **Retry when:** the owner asks for more small game or night life, or the monsters have landed and the valley still reads thin. **Model:** Claude Sonnet 5.5. **Link:** public #966, #981.

@@ -1,6 +1,6 @@
 # The valley's fauna: eight kinds to add (a proposal)
 
-> Owner 29.11: the small new kinds are not built now; section 2.3's monsters lead, at low priority (#981).
+> Owner 29.11: the small new kinds are not built now; section 2.3's monsters lead, after the valley stage (the owner, 29.11), priority 3 (#981).
 
 Status: approved by the owner 28.11.2026 (section 6), public #963 (part 2; part 1 is #964, the near-animals count and refill). It builds nothing. No kind below enters the content before its drawn art is in the kit (AGENTS.md, "The whole game is drawn rich"; DECISIONS 2026-10-23: `pnpm check` refuses a new 16 px sprite). The art list is section 5; **colours are OPEN**, judged by the art lane that draws each kind under [PLACE_LOOK.md](../art/PLACE_LOOK.md).
 
