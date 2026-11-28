@@ -319,7 +319,10 @@ export class FreeWalk {
    * "e2e on a GPU" (DECISIONS 2026-11-28). Only this turn goes through the page; walking and pressing are the same on both grounds.
    */
   private async faceByPage(dir: Dir): Promise<void> {
-    await this.page.eval(`(() => { const r = window.__game.world.room; const o = r && r.ready && !r.leaving ? r : window.__game.session; o.facing = ${JSON.stringify(dir)}; })()`);
+    // the prompt and the marker follow the facing on the scene's next update: two frames before the caller reads them
+    await this.page.eval(
+      `(() => { const r = window.__game.world.room; const o = r && r.ready && !r.leaving ? r : window.__game.session; o.facing = ${JSON.stringify(dir)}; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))); })()`,
+    );
   }
 
   /** Hold a direction until the player faces it, the page letting go on that frame; a wall stops the body there. */
