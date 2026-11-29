@@ -3,6 +3,7 @@
 // shows what GitHub and the content files say and nothing else. Every number comes from the hub-data document.
 import Dev from '../../layouts/Dev.astro';
 import { dateTime, hub } from '../../data/site';
+import Controls from '../../components/DevControls.astro';
 import { feedView, meterView } from '../../data/dev';
 
 const { world, feed, gaps, github } = { world: hub.world ?? null, feed: hub.feed ?? [], gaps: hub.gaps ?? [], github: hub.sources.github };
@@ -12,7 +13,7 @@ const items = feed.map(feedView);
 const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
 ---
 
-<Dev title="Developers - Loomvale" description="What people and the development team are making for Loomvale right now, what the game still lacks, and the wide world's progress.">
+<Dev current="feed" title="Developers - Loomvale" description="What people and the development team are making for Loomvale right now, what the game still lacks, and the wide world's progress.">
   <Fragment slot="head"><style is:inline set:html={fill} /></Fragment>
   {
     meter && world && (
@@ -47,6 +48,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
               {i.missing.map((m) => (
                 <p class="miss"><b>Still missing:</b> <code>{m.id}</code> {m.line}</p>
               ))}
+              <Controls what={`pull request ${i.number}`} />
             </li>
           ))}
         </ul>
@@ -65,6 +67,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
             <li class="item gap">
               <p><code>{g.id}</code> {g.line}</p>
               <p><a href={g.url}>{g.file}</a></p>
+              <Controls what={`${g.id} in ${g.file}`} />
             </li>
           ))}
         </ul>

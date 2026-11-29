@@ -1,0 +1,72 @@
+---
+// The developers' landing (issue 727, stage 2; DECISIONS.md 2026-11-22, the owner's picks): look B, the front door. It invites
+// to see the work and take a task, with the Google and GitHub buttons, and does not lead with Claude. Sign-in is not built in
+// this step, so the buttons say so in plain words and do nothing (no fake sign-in). What it shows of the work is read from the
+// hub-data document, like the feed.
+import Dev from '../../../layouts/Dev.astro';
+import { feedView, meterView } from '../../../data/dev';
+import { hub } from '../../../data/site';
+
+const feed = (hub.feed ?? []).slice(0, 2).map(feedView);
+const gap = (hub.gaps ?? [])[0];
+const meter = hub.world ? meterView(hub.world) : null;
+const steps = [
+  { n: 1, title: 'See it live', text: 'A feed of the pull requests being made and what the game still lacks. Like what you want to see more of, and comment on it.' },
+  { n: 2, title: 'Take a task', text: 'Press "Join the work" on an item, read the task, confirm. It is yours until it is merged or you give it back.' },
+  { n: 3, title: 'Follow it through', text: 'Your own area shows the task from taken to merged. The progress is read from GitHub, so there is nothing to type.' },
+];
+---
+
+<Dev current="join" frame="landing" title="Join the work - Loomvale developers" description="Loomvale is a game made in the open. See what is being made today, take a task that fits you and follow it to the merge.">
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="txt">
+      <h1 id="hero-h">Help build a world.</h1>
+      <p class="lead">Loomvale is a game made by people, in the open. See what is being made today and take a task that fits you.</p>
+      <div class="signin">
+        <button class="btn sign" type="button" aria-disabled="true" aria-describedby="soon">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21.35 11.1H12v2.9h5.35c-.5 2.4-2.5 3.6-5.35 3.6a5.6 5.6 0 1 1 3.6-9.9l2.1-2.1A8.6 8.6 0 1 0 12 20.6c4.9 0 8.6-3.4 8.6-8.4 0-.4 0-.8-.1-1.1Z" /></svg>
+          <span>Continue with Google<small>Opens soon</small></span>
+        </button>
+        <button class="btn sign gh" type="button" aria-disabled="true" aria-describedby="soon">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.24 3.34.95.1-.74.4-1.24.72-1.53-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" /></svg>
+          <span>Continue with GitHub<small>Opens soon</small></span>
+        </button>
+      </div>
+      <p class="soon" id="soon"><b>Sign-in opens soon.</b> These buttons do nothing yet; the feed is open to read.</p>
+      <p class="fine">Signing in will make a developer account. You will be told before anything of yours becomes public.</p>
+      <p><a class="btn feedlink" href="/developers/">See the feed</a></p>
+    </div>
+    <aside class="peek" aria-labelledby="peek-h">
+      <h2 id="peek-h">Being made right now</h2>
+      <ul>
+        {
+          feed.map((i) => (
+            <li>
+              <span class={`chip ${i.chip}`}>{i.stateLabel}</span> <b>#{i.number}</b> {i.title}
+            </li>
+          ))
+        }
+        {
+          gap && (
+            <li>
+              <span class="chip need">Needs a maker</span> {gap.line}
+            </li>
+          )
+        }
+        {feed.length === 0 && !gap && <li>Nothing is open this minute. The feed lists what comes next.</li>}
+      </ul>
+      {meter && <p class="fine">{meter.drawn} of {meter.whole} world squares drawn.</p>}
+    </aside>
+  </section>
+  <ol class="steps" aria-label="How it works">
+    {
+      steps.map((s) => (
+        <li>
+          <span class="n">{s.n}</span>
+          <h2>{s.title}</h2>
+          <p>{s.text}</p>
+        </li>
+      ))
+    }
+  </ol>
+</Dev>
