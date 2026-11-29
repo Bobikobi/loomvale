@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes } from '../src/painted-gate.js';
-import { blockLapVars, dilate, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type Rgba } from '../src/painted-golden.js';
+import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes } from '../src/painted-match.js';
+import { blockCount, blockLapVars, dilate, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type Rgba } from '../src/painted-golden.js';
 
 /** a w x h picture whose pixel (x, y) is the grey `f(x, y)` */
 function grey(w: number, h: number, f: (x: number, y: number) => number): Rgba {
@@ -76,6 +76,7 @@ describe('the golden screens: the three numbers', () => {
     holed[5 * n + 5] = NaN;
     expect(blockLapVars(holed, n, n)).toHaveLength(3);
     expect(lapvarRatio(paint, holed, n, n)).toBe(1);
+    expect(blockCount(holed, n, n)).toEqual({ kept: 3, total: 4 });
   });
 
   test('dilate grows a mark by a square window', () => {

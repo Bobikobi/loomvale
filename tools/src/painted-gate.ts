@@ -15,22 +15,20 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { serve, wake } from '../../game/e2e/frame-probe';
-import { figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type FigureGap, type Percentiles, type Rgba } from './painted-golden';
+import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes, type Luma } from './painted-match';
+import { blockCount, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type FigureGap, type Percentiles, type Rgba } from './painted-golden';
 
-/** a still's match to the ground as painted, at least (a right frame measured 0.41 to 0.64 on 29.11, a turned-over one 0.18) */
-export const MIN_MATCH = 0.3;
-/** and its lead over the ground turned over, at least (right: 0.27 to 0.78; turned over: -0.48) */
-export const MIN_LEAD = 0.15;
 /** the comparison's grid: one cell is K x K painting pixels */
 const K = 4;
 
-type Luma = { w: number; h: number; data: Float32Array };
 type Unit = { ux: number; uy: number; x: number; y: number; w: number; h: number };
 type Land = { w: number; h: number; units: Unit[]; plain: string; turned: string };
 type View = { box: [number, number, number, number] };
+export { MIN_LEAD, MIN_MATCH };
 export type GateRow = { still: string; units: string[]; painted: number; turned: number; pass: boolean };
 
 /** In the page: the land's ground composed from the deployment's own files, as painted and with each unit turned over, as luma at 1/K. */
@@ -65,57 +63,22 @@ const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.str
 
 const fromBase64 = (s: string, w: number, h: number): Luma => ({ w, h, data: Float32Array.from(Buffer.from(s, 'base64')) });
 
-/** A still's luma, box-averaged onto a grid of cols x rows. */
-export function lumaGrid(png: { width: number; height: number; data: Uint8Array }, cols: number, rows: number): Luma {
-  const out = new Float32Array(cols * rows);
-  const n = new Uint32Array(cols * rows);
-  for (let y = 0; y < png.height; y++) {
-    const r = Math.min(rows - 1, Math.floor((y * rows) / png.height));
-    for (let x = 0; x < png.width; x++) {
-      const c = Math.min(cols - 1, Math.floor((x * cols) / png.width));
-      const i = (y * png.width + x) * 4;
-      out[r * cols + c]! += 0.299 * png.data[i]! + 0.587 * png.data[i + 1]! + 0.114 * png.data[i + 2]!;
-      n[r * cols + c]!++;
-    }
-  }
-  for (let i = 0; i < out.length; i++) out[i]! /= Math.max(1, n[i]!);
-  return { w: cols, h: rows, data: out };
-}
-
-/** The correlation of a still's grid with the land's, over the part of the still's box that lies on the land (-1 to 1). */
-export function match(still: Luma, land: Luma, x0: number, y0: number): number {
-  const a: number[] = [];
-  const b: number[] = [];
-  for (let y = 0; y < still.h; y++) {
-    const ly = y0 + y;
-    if (ly < 0 || ly >= land.h) continue;
-    for (let x = 0; x < still.w; x++) {
-      const lx = x0 + x;
-      if (lx < 0 || lx >= land.w) continue;
-      a.push(still.data[y * still.w + x]!);
-      b.push(land.data[ly * land.w + lx]!);
-    }
-  }
-  if (a.length < 16) return 0;
-  const mean = (v: number[]): number => v.reduce((s, q) => s + q, 0) / v.length;
-  const ma = mean(a), mb = mean(b);
-  let sab = 0, saa = 0, sbb = 0;
-  for (let i = 0; i < a.length; i++) {
-    sab += (a[i]! - ma) * (b[i]! - mb);
-    saa += (a[i]! - ma) ** 2;
-    sbb += (b[i]! - mb) ** 2;
-  }
-  return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;
-}
-
-export const passes = (painted: number, turned: number): boolean => painted >= MIN_MATCH && painted - turned >= MIN_LEAD;
+const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1; })()`;
+const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
 
 async function still(page: Page, out: string, name: string, land: Land, plain: Luma, turned: Luma): Promise<GateRow> {
   await page.waitFor(SETTLED, `the land's work at ${name}`, 180_000, false);
   await sleep(1500);
+  // the loop is stopped for the capture, so the camera cannot move between the picture and the box it is compared with
   const file = join(out, `${name}.png`);
-  await page.screenshot(file);
-  const { box } = await page.eval<View>(VIEW);
+  await page.eval(STOP);
+  let box: View['box'];
+  try {
+    ({ box } = await page.eval<View>(VIEW));
+    await page.screenshot(file);
+  } finally {
+    await page.eval(GO);
+  }
   const [x0, y0, x1, y1] = box.map((v) => Math.round(v / K)) as [number, number, number, number];
   const grid = lumaGrid(PNG.sync.read(readFileSync(file)), x1 - x0, y1 - y0);
   const painted = match(grid, plain, x0, y0);
@@ -135,7 +98,7 @@ const DOOR: [number, number] = [1562, 166];
 /** the golden hour: 13:24 on a clear day, the clock and the motion held, so two runs of one build give one set of numbers */
 const GOLDEN_MINUTE = 13 * 60 + 24;
 
-export type GoldenRow = { screen: string; luma: Percentiles; detail: number | null; figure: FigureGap | null };
+export type GoldenRow = { screen: string; luma: Percentiles; detail: number | null; blocks: { kept: number; total: number }; figure: FigureGap | null };
 
 /** In the page: the shipped ground and walls of the units, composed at one pixel per painting pixel over a box, as a PNG (transparent where no unit lies). */
 const paintingOf = (box: [number, number, number, number]): string => `(async () => {
@@ -158,12 +121,14 @@ const placeFigure = (cx: number, cy: number): string => `(() => {
   const nx = ox + ${cx} / art, ny = oy + ${cy} / art; const dx = nx - p.x, dy = ny - p.y;
   const same = w.children.list.filter((o) => o !== p && o.texture && o.texture.key === p.texture.key && Math.abs(o.x - p.x) < 2 && Math.abs(o.y - p.y) < 2);
   const patch = w.children.list.filter((o) => o.texture && /^painted:contact/.test(o.texture.key));
+  const orig = [p, ...same, ...patch].map((o) => [o, o.x, o.y, o.depth]);
   for (const o of [...same, ...patch]) { o.x += dx; o.y += dy; o.setDepth(o.depth + dy); }
-  p.x = nx; p.y = ny; p.setDepth(p.depth + dy); window.__fig = { p, same, patch }; return same.length;
+  p.x = nx; p.y = ny; p.setDepth(p.depth + dy); window.__fig = { p, same, patch, orig }; return same.length;
 })()`;
 
+/** her and her rim copies on or off; her contact patch stays, so the two stills differ by her body alone and the ground ring includes her own shadow */
 const showFigure = (on: boolean): string => `(() => {
-  const { p, same, patch } = window.__fig; for (const o of [p, ...same, ...patch]) o.setVisible(${on});
+  const { p, same } = window.__fig; for (const o of [p, ...same]) o.setVisible(${on});
   const w = window.__game.world; const r = w.game.renderer; r.preRender(); w.game.scene.render(r); r.postRender(); return 1;
 })()`;
 
@@ -217,7 +182,9 @@ async function golden(target: string, out: string): Promise<number> {
         await sleep(300);
         const bare = join(out, `${sz.name}-${sc.name}-nofig.png`);
         await page.screenshot(bare);
-        await page.eval(`(() => { const { p, same, patch } = window.__fig; for (const o of [p, ...same, ...patch]) o.setVisible(true); const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`);
+        // put her, her rim copies and her patch back where they were, then let the loop run again
+        await page.eval(`(() => { const { p, same, orig } = window.__fig; for (const o of [p, ...same]) o.setVisible(true); for (const [o, x, y, d] of orig) { o.x = x; o.y = y; o.setDepth(d); } return 1; })()`);
+        await page.eval(GO);
         const still = PNG.sync.read(readFileSync(base));
         const withFig: Rgba = { width: still.width, height: still.height, data: still.data };
         const bareImg = PNG.sync.read(readFileSync(bare));
@@ -231,16 +198,16 @@ async function golden(target: string, out: string): Promise<number> {
         const paintArt = lumaAtArt(painting, cols, rowsN);
         const ratio = lapvarRatio(stillArt, paintArt, cols, rowsN);
         const gap = figureGap(withFig, { width: bareImg.width, height: bareImg.height, data: bareImg.data }, scale);
-        rows.push({ screen: sc.name, luma: lumaPercentiles(withFig), detail: Number.isNaN(ratio) ? null : ratio, figure: gap ?? null });
+        rows.push({ screen: sc.name, luma: lumaPercentiles(withFig), detail: Number.isNaN(ratio) ? null : ratio, blocks: blockCount(paintArt, cols, rowsN), figure: gap ?? null });
       }
       report[sz.name] = { size: [sz.w, sz.h], scale: Math.round(scale * 100) / 100, rows };
-      await page.close?.();
+      page.close();
     }
     writeFileSync(join(out, 'golden.json'), JSON.stringify({ target, renderer, hour: '13:24 clear, clock and motion held', note: 'luma BT.601 p5/p50/p95; detail = median 32x32 Laplacian variance, still over shipped ground+walls; figure.gap = ground ring luma minus her luma', report }, null, 1));
     console.log(`painted golden screens: ${target}, ${renderer}`);
     for (const [name, r] of Object.entries(report)) {
       console.log(`  ${name} ${r.size.join('x')} (${r.scale} device px per painting px)`);
-      for (const row of r.rows) console.log(`    ${row.screen.padEnd(9)} luma ${row.luma.p5}/${row.luma.p50}/${row.luma.p95}  detail ${row.detail ?? 'n/a'}  figure ${row.figure ? `${row.figure.figure} on ground ${row.figure.ground} (gap ${row.figure.gap})` : 'n/a'}`);
+      for (const row of r.rows) console.log(`    ${row.screen.padEnd(9)} luma ${row.luma.p5}/${row.luma.p50}/${row.luma.p95}  detail ${row.detail ?? 'n/a'} (${row.blocks.kept}/${row.blocks.total} blocks)  figure ${row.figure ? `${row.figure.figure} on ground ${row.figure.ground} (gap ${row.figure.gap})` : 'n/a'}`);
     }
     return 0;
   } finally {
@@ -250,17 +217,24 @@ async function golden(target: string, out: string): Promise<number> {
 }
 
 async function main(): Promise<number> {
-  const args = process.argv.slice(2);
-  const target = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--out' && args[args.indexOf(a) - 1] !== '--size');
-  if (!target) {
-    console.error('usage: pnpm painted:gate <https://.../play/ | dist:/abs/path/to/game/dist> [--out DIR] [--size 1920x1200] [--mobile]');
+  const usage = 'usage: pnpm painted:gate <https://.../play/ | dist:/abs/path/to/game/dist> [--out DIR] [--size 1920x1200] [--mobile] [--golden]  (--golden takes its own two sizes and ignores --size and --mobile)';
+  let parsed;
+  try {
+    parsed = parseArgs({ args: process.argv.slice(2), allowPositionals: true, options: { out: { type: 'string' }, size: { type: 'string' }, mobile: { type: 'boolean' }, golden: { type: 'boolean' } } });
+  } catch (e) {
+    console.error(`${(e as Error).message}\n${usage}`);
     return 2;
   }
-  const opt = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const out = opt('--out') ?? join('.scratch', 'painted-gate');
-  const [w, h] = (opt('--size') ?? '1920x1200').split('x').map(Number) as [number, number];
+  const target = parsed.positionals[0];
+  const size = /^(\d+)x(\d+)$/.exec(parsed.values.size ?? '1920x1200');
+  if (!target || parsed.positionals.length > 1 || !size || +size[1]! < 1 || +size[2]! < 1) {
+    console.error(usage);
+    return 2;
+  }
+  const out = parsed.values.out ?? join('.scratch', 'painted-gate');
+  const [w, h] = [+size[1]!, +size[2]!];
   mkdirSync(out, { recursive: true });
-  if (args.includes('--golden')) return golden(target, out);
+  if (parsed.values.golden) return golden(target, out);
   let server: { close(): void } | undefined;
   let url = target;
   if (target.startsWith('dist:')) {
@@ -271,7 +245,7 @@ async function main(): Promise<number> {
   const browser = await Browser.launch();
   const rows: GateRow[] = [];
   try {
-    const page = await browser.newPage({ width: w, height: h, mobile: args.includes('--mobile') });
+    const page = await browser.newPage({ width: w, height: h, mobile: !!parsed.values.mobile });
     page.errors.length = 0;
     await wake(page, url, 'core/slid-bank');
     const renderer = await page.eval<string>(`(() => { const c = document.createElement('canvas').getContext('webgl'); const e = c && c.getExtension('WEBGL_debug_renderer_info'); return e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; })()`);
@@ -285,7 +259,7 @@ async function main(): Promise<number> {
     rows.push(await still(page, out, 'wake', land, plain, turned));
     for (const u of land.units) {
       await page.eval(`(window.__game.painted.lookAt(${u.x + u.w / 2}, ${u.y + u.h / 2}), 1)`);
-      await sleep(500);
+      await sleep(1500);
       rows.push(await still(page, out, `unit-${u.ux}-${u.uy}`, land, plain, turned));
     }
     const ok = rows.every((r) => r.pass);

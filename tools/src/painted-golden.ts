@@ -67,6 +67,11 @@ export function blockLapVars(g: Float32Array, cols: number, rows: number, block 
   return out;
 }
 
+/** How many whole blocks a luma grid holds, and how many of them are kept (no NaN): what the detail ratio's median is taken over. */
+export function blockCount(g: Float32Array, cols: number, rows: number, block = 32): { kept: number; total: number } {
+  return { kept: blockLapVars(g, cols, rows, block).length, total: Math.floor(rows / block) * Math.floor(cols / block) };
+}
+
 const median = (v: number[]): number => {
   if (!v.length) return NaN;
   const s = [...v].sort((a, b) => a - b);
