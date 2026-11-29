@@ -1,8 +1,8 @@
 /**
  * The overworld: the map, everything standing on it, and the player walking
  * tile by tile. Walking uses the kernel's own walkable() so the client never
- * lets a player stand where the kernel would refuse an action; on top of it,
- * a plant or stone that is ready blocks the way until it is gathered.
+ * lets a player stand where the kernel would refuse a step. The painted
+ * walker resolves kit objects at their feet. The pixel walker uses tiles.
  *
  * Everything cosmetic on top of the plain valley sits behind RICH (config.ts):
  * detail (tile variants, tone patches, canopies, edge strips, shadows), motion
@@ -125,6 +125,7 @@ import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees,
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
+import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { ROOM, doorsOf, type RoomScene } from './room';
 
@@ -381,6 +382,8 @@ const BUILD_STEPS = 18;
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
+  private walkGround!: ReturnType<typeof makeWalkable>;
+  private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   private session: GameSession | undefined;
   private unbind: (() => void)[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
@@ -674,6 +677,7 @@ export class WorldScene extends Phaser.Scene {
     this.b = app.bundle;
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
+    this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -693,6 +697,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildProps();
     yield;
     this.buildNodes();
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref) => this.readKitFoot(ref)) : undefined;
     yield;
     this.buildNpcs();
     yield;
@@ -1242,6 +1247,22 @@ export class WorldScene extends Phaser.Scene {
     }
     this.pixelCache.set(cacheKey, out);
     return out;
+  }
+
+  /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
+  private readKitFoot(ref: string): Foot | undefined {
+    const info = this.b.sprites[ref];
+    if (!info || !this.textures.exists(ref)) return undefined;
+    const frame = this.textures.getFrame(ref, info.frames > 1 ? 0 : undefined);
+    if (!frame) return undefined;
+    const { cutWidth: w, cutHeight: h, cutX, cutY } = frame;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
+    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref));
   }
 
   /**
@@ -3303,7 +3324,9 @@ export class WorldScene extends Phaser.Scene {
     const turned = facing !== s.facing || look !== this.look;
     s.facing = facing;
     this.look = agrees(look, facing) ? look : facing;
-    for (const tile of this.body.frame(drive ?? input, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), app.painted?.trunkDiscs)) {
+    const direction = drive ?? input;
+    const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
+    for (const tile of this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs)) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
@@ -3409,9 +3432,9 @@ export class WorldScene extends Phaser.Scene {
     this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff);
   }
 
-  /** The kernel's rule, a rock face's, and a plant or stone that is ready stands in the way (walking.ts); `from` is the tile left, the player's own when none is given. */
+  /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
   canWalk(s: GameSession, x: number, y: number, from?: readonly [number, number]): boolean {
-    return canEnter(this.b, this.walkable, this.nodeAt, s, x, y, from);
+    return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
   }
 
   private arrive(s: GameSession): void {
