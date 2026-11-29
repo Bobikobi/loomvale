@@ -23,6 +23,7 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour,
 import { GrassPass, installGrass } from './painted-grass';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
+import { edgeTintsFromHour } from './painted-sun-edge';
 import haloData from './painted-halo.json';
 import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
@@ -219,8 +220,6 @@ const FIGURE = { walk: 'painted:figure', idle: 'painted:figure_idle' } as const;
 const FIGURE_ANCHOR: [number, number] = [64, 90];
 /** art px walked per pose, measured on the sheets by the animation lane (slim_jog/measures.json `travelPerPose`) */
 const TRAVEL = { down: 13.561, left: 23.666, up: 13.586 } as const;
-/** the ground's lightness (0-1) under the feet below which the figure's edge is a lifted rim and above which it is a dark line */
-const EDGE_SPLIT = 0.3;
 /** the drawn sole of the figure's frame, in frame pixels from its top (the sheets' feet sit 4.7 px under the anchor) */
 const FIGURE_SOLE = 94.7;
 /**
@@ -3557,19 +3556,14 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    const [r, g, b] = this.edgeRgb;
-    const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    // a dark ground gets a lifted rim (half the way to white), a light one a dark line (a quarter of its own colour)
-    const lift = (c: number): number => c + (255 - c) * 0.55;
-    const rgb = luma < EDGE_SPLIT ? [lift(r), lift(g), lift(b)] : [r * 0.25, g * 0.25, b * 0.25];
-    const tint = (Math.round(rgb[0]!) << 16) | (Math.round(rgb[1]!) << 8) | Math.round(rgb[2]!);
+    const tints = edgeTintsFromHour(this.lit, this.edgeRgb, null);
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     this.edge.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
     });
   }
 
