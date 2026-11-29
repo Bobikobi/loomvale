@@ -17,6 +17,7 @@ import {
   cleanComment,
   COMMENT_ID,
   getComment,
+  handleReports,
   hideAllOf,
   keys,
   LIMITS,
@@ -39,9 +40,9 @@ export interface SocialDeps extends Deps {
 }
 
 const MAX_BODY = 4000;
-const tooMany = (limit: Limit): Response => json(429, { error: 'rate' }, { 'Retry-After': String(limit.windowS) });
+export const tooMany = (limit: Limit): Response => json(429, { error: 'rate' }, { 'Retry-After': String(limit.windowS) });
 const closed = (): Response => json(503, { error: 'closed' });
-const validItem = (raw: unknown, deps: SocialDeps): raw is string => typeof raw === 'string' && ITEM_PATTERN.test(raw) && deps.items.has(raw);
+export const validItem = (raw: unknown, deps: SocialDeps): raw is string => typeof raw === 'string' && ITEM_PATTERN.test(raw) && deps.items.has(raw);
 
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return null;
@@ -61,7 +62,7 @@ function view(r: CommentRecord, viewer: string | null, team: boolean): Record<st
 }
 
 /** Run a write for a signed-in, not blocked account, from this site, with a JSON body; any store failure is a 503. */
-async function write(request: Request, deps: SocialDeps, run: (user: UserRecord, body: Record<string, unknown>, store: DevStore) => Promise<Response>): Promise<Response> {
+export async function write(request: Request, deps: SocialDeps, run: (user: UserRecord, body: Record<string, unknown>, store: DevStore) => Promise<Response>): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { Allow: 'POST' });
   if (!fromThisSite(request)) return json(403, { error: 'origin' });
   if (!deps.store) return closed();
@@ -185,7 +186,7 @@ export const report = (request: Request, deps: SocialDeps): Promise<Response> =>
   });
 
 /**
- * POST /api/dev/mod `{action, item, id}` for the team: `hide`, `unhide` (also clears the reports, or the next one hides it at once),
+ * POST /api/dev/mod `{action, item, id}` for the team: `hide`, `unhide` (also empties the open reports, or the next one hides it at once; handled reports live 90 days, see `handleReports`),
  * `block` (the writer of that comment cannot like, comment or report; their comments are hidden; the block outlives an account
  * deletion) and `unblock`. The team names a comment, never an account id: no id of a developer reaches a page.
  */
@@ -196,10 +197,12 @@ export const mod = (request: Request, deps: SocialDeps): Promise<Response> =>
     if (!validItem(item, deps) || typeof id !== 'string' || !COMMENT_ID.test(id)) return json(400, { error: 'item' });
     const record = await getComment(store, item, id);
     if (!record) return json(404, { error: 'gone' });
-    if (action === 'hide') await setHidden(store, item, record, 'team');
-    else if (action === 'unhide') {
+    if (action === 'hide') {
+      await setHidden(store, item, record, 'team');
+      await handleReports(store, id, 'approved');
+    } else if (action === 'unhide') {
       await setHidden(store, item, record, null);
-      await store.del(keys.reports(id));
+      await handleReports(store, id, 'dismissed');
     } else if (action === 'block' || action === 'unblock') {
       const text = await store.get(userKey(record.uid));
       const target = text ? (JSON.parse(text) as UserRecord) : null;
@@ -209,6 +212,7 @@ export const mod = (request: Request, deps: SocialDeps): Promise<Response> =>
         await store.set(userKey(target.id), JSON.stringify({ ...target, blocked: true }));
         await store.set(keys.blockedIdent(target.provider, target.subject), '1');
         await hideAllOf(store, target.id);
+        await handleReports(store, id, 'approved');
       } else {
         const { blocked: _blocked, ...rest } = target;
         await store.set(userKey(target.id), JSON.stringify(rest));
