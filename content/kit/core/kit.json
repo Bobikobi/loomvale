@@ -1000,7 +1000,7 @@
           "bark",
           "skin"
         ],
-        "scale": 1.46
+        "scale": 1.09
       },
       "props/sign_hanging_r": {
         "file": "props/sign_hanging_r.png",
@@ -1011,7 +1011,7 @@
           "bark",
           "skin"
         ],
-        "scale": 1.46
+        "scale": 1.09
       },
       "props/standing_stone": {
         "file": "props/standing_stone.png",
