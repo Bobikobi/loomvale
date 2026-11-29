@@ -154,6 +154,15 @@ export function coverMasks(cover: Uint8Array, W: number, H: number, cfg: CoverCf
   return { w, h, cfg, wood, ray };
 }
 
+/**
+ * What a sun changes in the cover's bake: `coverBake` reads the sun only through the rounded ray offsets, so two suns with the same key bake the same shade, byte for byte. The bake is a
+ * whole picture of cells (1242 x 896 on the valley), so a caller that bakes again only when this key changes bakes about 3.5 times less often than one that keys on the sun's slope to three
+ * decimals (17 crown heights, each offset rounding at its own place), with the same pixels (public #976: the sun moved that finely about once a second, and a new bake began each time).
+ */
+export function coverKey(cfg: CoverCfg, sx: number, sy: number): string {
+  return offsets(cfg, sx, sy).map(([x, y]) => `${x},${y}`).join(';');
+}
+
 /** The sample offsets (cells) of the rays at a sun: the cell at p - z * (sx, 1 + sy) for each crown height z, in cells. */
 function offsets(cfg: CoverCfg, sx: number, sy: number): [number, number][] {
   const out: [number, number][] = [];

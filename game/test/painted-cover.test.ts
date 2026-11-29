@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { CANOPY, COVER, coverAt, coverBake, warpOf, WARP_REACH, RUN_MAX, coverDeep, coverMasks, isMass, isMassPiece, type CoverCfg } from '../src/painted-cover.js';
+import { CANOPY, COVER, coverAt, coverBake, coverKey, warpOf, WARP_REACH, RUN_MAX, coverDeep, coverMasks, isMass, isMassPiece, type CoverCfg } from '../src/painted-cover.js';
 
 /** a W x H picture with solid boxes [x0, y0, x1, y1] (inclusive) as cover */
 function picture(W: number, H: number, boxes: number[][]): Uint8Array {
@@ -222,5 +222,52 @@ describe('the kinds whose crown is a canopy (L8, the dappled wood shadow of the 
   test('the painted land\'s firs and trees and the split valley\'s oaks and pines are canopy; rocks, snags, bushes and buildings are not', () => {
     for (const k of ['fir', 'tree', 'oak', 'pine']) expect(CANOPY.has(k), k).toBe(true);
     for (const k of ['rock', 'snag', 'bush', 'house', 'ruin', 'wall', 'cliff']) expect(CANOPY.has(k), k).toBe(false);
+  });
+});
+
+describe('the key the cover is baked again on (public #976)', () => {
+  const W = 200;
+  const H = 200;
+  const m = coverMasks(picture(W, H, [[41, 130, 99, 140], [132, 130, 159, 140], [60, 60, 90, 70]]), W, H, { ...COVER, sides: 0 });
+  const bake = (sx: number, sy: number): Uint8ClampedArray => {
+    const out = new Uint8ClampedArray(m.w * m.h * 4);
+    coverBake(m, sx, sy, out);
+    return out;
+  };
+
+  test('two suns with one key bake the same shade, byte for byte', () => {
+    let pairs = 0;
+    for (let sx = -0.6; sx < 0.6; sx += 0.0137) {
+      for (const sy of [-0.5, -0.31]) {
+        const a = sx;
+        const b = sx + 0.0011;
+        if (coverKey(m.cfg, a, sy) !== coverKey(m.cfg, b, sy)) continue;
+        pairs++;
+        expect(Buffer.from(bake(a, sy)).equals(Buffer.from(bake(b, sy)))).toBe(true);
+      }
+    }
+    expect(pairs).toBeGreaterThan(10);
+  });
+
+  test('it changes several times less often than the sun does at a thousandth of its slope', () => {
+    let fine = 0;
+    let keyed = 0;
+    let last = '';
+    let lastFine = '';
+    for (let sx = -0.6; sx < 0.6; sx += 0.0005) {
+      const f = `${sx.toFixed(3)}`;
+      if (f !== lastFine) fine++;
+      lastFine = f;
+      const k = coverKey(m.cfg, sx, -0.5);
+      if (k !== last) keyed++;
+      last = k;
+    }
+    // 17 crown heights each round at their own place: about 3.5 times fewer changes than a thousandth of the slope
+    expect(keyed * 3).toBeLessThan(fine);
+  });
+
+  test('a sun whose rays land on other cells has another key (and another shade)', () => {
+    expect(coverKey(m.cfg, 0, -0.5)).not.toBe(coverKey(m.cfg, 0.5, -0.5));
+    expect(Buffer.from(bake(0, -0.5)).equals(Buffer.from(bake(0.5, -0.5)))).toBe(false);
   });
 });
