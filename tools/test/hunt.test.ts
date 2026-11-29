@@ -175,15 +175,28 @@ describe('a hunted kind', () => {
     );
   });
 
-  it('is back inside the minutes of its class: small game 3 to 5, medium 6 to 8, a predator 10 to 12', () => {
+  // one world is a full content check (about 4.5 s), so the six worlds of this rule are six tests: together in one test they took 27 s of its 30 s
+  describe('is back inside the minutes of its class: small game 3 to 5, medium 6 to 8, a predator 10 to 12', () => {
     const at = (hunt: object) => ours(world(GOODS, [hare(hunt)]));
     const key = 'map.creatures.kinds.core/hare.hunt.spawn.refill_min';
-    expect(at({ ...HUNT, spawn: { ...HUNT.spawn, refill_min: 4 } })).toEqual([]);
-    expect(at({ ...HUNT, spawn: { ...HUNT.spawn, refill_min: 2 } })).toContain(`${key}: a taken small animal is back in 3 to 5 minutes of play (HUNTING 8), not 2`);
-    expect(at({ ...HUNT, spawn: { ...HUNT.spawn, refill_min: 6 } })).toContain(`${key}: a taken small animal is back in 3 to 5 minutes of play (HUNTING 8), not 6`);
-    expect(at({ ...HUNT, size: 'medium', spawn: { ...HUNT.spawn, refill_min: 7 } }).filter((m) => m.includes('refill_min'))).toEqual([]);
-    expect(at({ ...HUNT, size: 'medium', spawn: { ...HUNT.spawn, refill_min: 12 } })).toContain(`${key}: a taken medium animal is back in 6 to 8 minutes of play (HUNTING 8), not 12`);
-    expect(at({ ...HUNT, size: 'medium', danger: 2, spawn: { cap_per_1000: 5, refill_d: 3, refill_min: 8 } })).toContain(`${key}: a taken predator is back in 10 to 12 minutes of play (HUNTING 8), not 8`);
+    it('small game: 4 is inside', () => {
+      expect(at({ ...HUNT, spawn: { ...HUNT.spawn, refill_min: 4 } })).toEqual([]);
+    });
+    it('small game: 2 is too soon', () => {
+      expect(at({ ...HUNT, spawn: { ...HUNT.spawn, refill_min: 2 } })).toContain(`${key}: a taken small animal is back in 3 to 5 minutes of play (HUNTING 8), not 2`);
+    });
+    it('small game: 6 is too late', () => {
+      expect(at({ ...HUNT, spawn: { ...HUNT.spawn, refill_min: 6 } })).toContain(`${key}: a taken small animal is back in 3 to 5 minutes of play (HUNTING 8), not 6`);
+    });
+    it('medium: 7 is inside', () => {
+      expect(at({ ...HUNT, size: 'medium', spawn: { ...HUNT.spawn, refill_min: 7 } }).filter((m) => m.includes('refill_min'))).toEqual([]);
+    });
+    it('medium: 12 is too late', () => {
+      expect(at({ ...HUNT, size: 'medium', spawn: { ...HUNT.spawn, refill_min: 12 } })).toContain(`${key}: a taken medium animal is back in 6 to 8 minutes of play (HUNTING 8), not 12`);
+    });
+    it('a predator: 8 is too soon', () => {
+      expect(at({ ...HUNT, size: 'medium', danger: 2, spawn: { cap_per_1000: 5, refill_d: 3, refill_min: 8 } })).toContain(`${key}: a taken predator is back in 10 to 12 minutes of play (HUNTING 8), not 8`);
+    });
   });
 
   it('leaves a protected ambient kind alone', () => {
