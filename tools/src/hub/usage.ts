@@ -4,7 +4,7 @@
  * is missing is never guessed. The keys are the ones the endpoints write (schema/src/s1.ts).
  */
 import { Redis } from '@upstash/redis';
-import { s1Keys, s1Window } from '@game/schema/s1';
+import { S1_REPORTS_KEPT, s1Keys, s1Window } from '@game/schema/s1';
 import type { HubUsage } from '@game/schema/hub';
 
 /** Four weekly windows are summed, newest first. */
@@ -16,7 +16,7 @@ export interface UsageReader {
   /** the values of the keys, null where a key is missing */
   counts(keys: string[]): Promise<(number | null)[]>;
   members(key: string): Promise<string[]>;
-  lengths(keys: string[]): Promise<number[]>;
+  reportCounts(ids: readonly string[], now: Date): Promise<number[]>;
 }
 
 export function upstashReader(env: NodeJS.ProcessEnv = process.env): UsageReader | null {
@@ -33,11 +33,14 @@ export function upstashReader(env: NodeJS.ProcessEnv = process.env): UsageReader
       return (await redis.mget<(number | string | null)[]>(...keys)).map((v) => (v === null ? null : Number(v)));
     },
     members: (key) => redis.smembers(key),
-    async lengths(keys) {
-      if (keys.length === 0) return [];
+    async reportCounts(ids, now) {
+      if (ids.length === 0) return [];
       const pipe = redis.pipeline();
-      for (const key of keys) pipe.llen(key);
-      return (await pipe.exec<number[]>()).map(Number);
+      const afterNow = `(${now.getTime()}` as const;
+      for (const id of ids) pipe.llen(s1Keys.reports(id)).zcount(s1Keys.reportExpiries(id), afterNow, '+inf');
+      const results = await pipe.exec<number[]>();
+      // Legacy lists retain their own deadline and share the cap while they coexist with sorted sets.
+      return ids.map((_, i) => Math.min(results[2 * i]! + results[2 * i + 1]!, S1_REPORTS_KEPT));
     },
   };
 }
@@ -54,7 +57,7 @@ export async function readUsage(reader: UsageReader, ids: readonly string[], now
   const windows = usageWindows(now);
   const visits = await Promise.all(windows.map((w) => reader.counts(ids.map((id) => s1Keys.visits(w, id)))));
   const pickups = await Promise.all(windows.map((w) => reader.counts(ids.map((id) => s1Keys.pickups(w, id)))));
-  const reports = await reader.lengths(ids.map((id) => s1Keys.reports(id)));
+  const reports = await reader.reportCounts(ids, now);
 
   const stepSets = await Promise.all(windows.map((w) => reader.members(s1Keys.steps(w))));
   const steps = [...new Set(stepSets.flat())].filter((s) => /^[a-z0-9_./:-]{1,80}$/.test(s)).sort().slice(0, MAX_STEPS);
