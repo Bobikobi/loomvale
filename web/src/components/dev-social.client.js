@@ -162,7 +162,8 @@
     a.textContent = st === 'mine' ? 'Yours' : st === 'taken' ? 'Taken' : 'Join the work';
     a.classList.toggle('on', st === 'mine');
     a.setAttribute('aria-disabled', String(st === 'taken'));
-    a.setAttribute('role', 'button');
+    // a link to the sign-in until someone is signed in: only then is it a button
+    if (me) a.setAttribute('role', 'button');
   };
   var readClaims = function () {
     return Promise.all([
