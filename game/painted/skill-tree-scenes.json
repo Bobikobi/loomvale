@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "scene": "skill-tree-scenes",
+  "store": "https://github.com/Bobikobi/loomvale/releases/download/painted-store-1",
+  "files": [
+    {
+      "path": "A/A-far-mist.png",
+      "bytes": 85181,
+      "sha256": "15f0a4fbdb9b41e3609c178f4ac44e690173f67274405391f8e7321066253f18"
+    },
+    {
+      "path": "A/A-firefly-1.base.png",
+      "bytes": 2269,
+      "sha256": "242307abd4ae567c32a1fd981c4e7098be887dd944d91a691861ebc7f44d0e31"
+    },
+    {
+      "path": "A/A-firefly-1.png",
+      "bytes": 530,
+      "sha256": "f6e020200ab6ccec3baef0a043be24fc1a454923185580a4651687c40a46457f"
+    },
+    {
+      "path": "A/A-firefly-2.base.png",
+      "bytes": 2387,
+      "sha256": "56fa1ea5c529e209b416283277b7dcf5dd183164dc9d1d22f5b79c4664087d19"
+    },
+    {
+      "path": "A/A-firefly-2.png",
+      "bytes": 573,
+      "sha256": "1de7004527d0b7accb23b1bf66e4305397c5ea38376349afdfb90deab0f2573d"
+    },
+    {
+      "path": "A/A-firefly-3.base.png",
+      "bytes": 2326,
+      "sha256": "863eb22621b796c6ce8fdc52514084ed46b2b3be0b338022ef6994f327b80923"
+    },
+    {
+      "path": "A/A-firefly-3.png",
+      "bytes": 567,
+      "sha256": "4738a6cf3b74629a3f020252a50c371f95bfc62df1a796259ac59def8a08717b"
+    },
+    {
+      "path": "A/A-grass.png",
+      "bytes": 126460,
+      "sha256": "33e44f946a63cb94ef5df21da083c28839314cc23bb9d6b4881627502e8beb49"
+    },
+    {
+      "path": "A/A-river-mist.png",
+      "bytes": 185344,
+      "sha256": "2c7a4d6cf719b70f201b7cc71d566ccffcb5fb4608c03fb16ffb9570e3ea0ebf"
+    },
+    {
+      "path": "A/A-town-lights.png",
+      "bytes": 21876,
+      "sha256": "26afa70408a72f9cbe4d8ea70d7644766175a224002fd036825845e444eb4f67"
+    },
+    {
+      "path": "A/plate.png",
+      "bytes": 2105194,
+      "sha256": "4910fd1ad606f823da1a3b9832c29990bb43b4fa9754e706bd30e7813324feb3"
+    },
+    {
+      "path": "B/B-cloth.png",
+      "bytes": 154825,
+      "sha256": "95d099513b8bfcf591a94513ee6067b4e1780f6f7b786f83b9d6ff7998f9ef5b"
+    },
+    {
+      "path": "B/B-dust-1.base.png",
+      "bytes": 967,
+      "sha256": "07df63739e40856682f368db0345a279d09f8a68a59ed6b0d658e1c34ce15946"
+    },
+    {
+      "path": "B/B-dust-1.png",
+      "bytes": 176,
+      "sha256": "4b948fef603a8cd57bd8aa1a03b991e669a6175806c8dd8232c6daf95484afef"
+    },
+    {
+      "path": "B/B-dust-2.base.png",
+      "bytes": 934,
+      "sha256": "6bdb83253bb7a86902d53eda806d397de5a2f76e254bc225c795c2ffa7765cf7"
+    },
+    {
+      "path": "B/B-dust-2.png",
+      "bytes": 177,
+      "sha256": "22bb37be8adb141c66e9ff00ecdd1e482c2c7e1a3988b709e2868d2956cdc392"
+    },
+    {
+      "path": "B/B-dust-3.base.png",
+      "bytes": 945,
+      "sha256": "428cb58b526f35555de804349bfd31181dc8746e3f835fa01bad064e530b261e"
+    },
+    {
+      "path": "B/B-dust-3.png",
+      "bytes": 185,
+      "sha256": "d8c72088ddbb1362310ebb2958ba28e3c4453c54e58b994d5fc41537e79afe77"
+    },
+    {
+      "path": "B/B-dust-4.base.png",
+      "bytes": 895,
+      "sha256": "b5e18221aafc806e0e785f5eb8fa945cd176632e860c79f7269433a75140c081"
+    },
+    {
+      "path": "B/B-dust-4.png",
+      "bytes": 179,
+      "sha256": "9c3d0c75c43ff7fe250d7a63efc5de7c863f9d58ea2f14ee2fdbcbd407c7bf7e"
+    },
+    {
+      "path": "B/B-dust-5.base.png",
+      "bytes": 907,
+      "sha256": "cf79178d3f3303cf0ec5775036a08f0a7dd0e4ec2cd1a3a6fe5a682e1a110ae4"
+    },
+    {
+      "path": "B/B-dust-5.png",
+      "bytes": 162,
+      "sha256": "4d52328f0b483256f5b6c0d66064895a55364384c3c79d645b54a3888b4587b0"
+    },
+    {
+      "path": "B/B-dust-6.base.png",
+      "bytes": 947,
+      "sha256": "e91e8f7f28de74ef1f5c3530959feeaa31706793930dfeaf988a63169127ef04"
+    },
+    {
+      "path": "B/B-dust-6.png",
+      "bytes": 184,
+      "sha256": "66b11e1787028ad6b04df4a5d2c3a045fa6c20651261f871c556d7d93b580856"
+    },
+    {
+      "path": "B/B-dust-7.base.png",
+      "bytes": 917,
+      "sha256": "07ed2e9f622f06bb04f63c63872130fed35d9eaf9a176cdedfb2fdcc805bf294"
+    },
+    {
+      "path": "B/B-dust-7.png",
+      "bytes": 160,
+      "sha256": "dc0906b43081aa4fcd449f6d07ca1986462cf8a93de062afb71a3a78820e3961"
+    },
+    {
+      "path": "B/B-dust-8.base.png",
+      "bytes": 802,
+      "sha256": "0127af4bd76220059a118ab965ff48f8a416de7720946df9902ccd03817f4da3"
+    },
+    {
+      "path": "B/B-dust-8.png",
+      "bytes": 141,
+      "sha256": "e1c9c1c59df80d8c58feed2a3fd164cd507d37bbd58d6ceed0dd5386cd7c5d32"
+    },
+    {
+      "path": "B/B-flame-1.png",
+      "bytes": 4839,
+      "sha256": "154f28911118078b995e3efcf7e03be5164d4dfd230393a265c61c257fbe626c"
+    },
+    {
+      "path": "B/B-flame-2.png",
+      "bytes": 4739,
+      "sha256": "0871db723835d32968b07695e244c6dbe7cd9921f50c0de421c9f7d3af3072be"
+    },
+    {
+      "path": "B/B-flame-3.png",
+      "bytes": 5331,
+      "sha256": "4d92554a5ba675fadb07f7afa57dab979213b2ae33710d88f1151a9bd4eabd8e"
+    },
+    {
+      "path": "B/B-hall-light.png",
+      "bytes": 92641,
+      "sha256": "a9855f211f46c03e0146892fa222a6ffee0df6b7bdfd87b4e2aa751ed648b5cb"
+    },
+    {
+      "path": "B/B-warp-threads.png",
+      "bytes": 71540,
+      "sha256": "3467487071c859bb797a4e156fbc4b39c6c97b9c10063467558b4c51c32b21e0"
+    },
+    {
+      "path": "B/plate.png",
+      "bytes": 2062429,
+      "sha256": "f676011b270334089213cc9432abb4b7b6e428130ccff37fe27fd81dc22694d0"
+    },
+    {
+      "path": "D/D-ground-mist-left.png",
+      "bytes": 174387,
+      "sha256": "e7626f7662b878093e637ec899aa61cecc9d8fabb582c532786e3c86ed5b7ed5"
+    },
+    {
+      "path": "D/D-ground-mist-right.png",
+      "bytes": 154170,
+      "sha256": "f971ae2d51bf8e307bdb2535d6c981d4476bb99f22ea98394496a692c8f5dc59"
+    },
+    {
+      "path": "D/D-lantern.png",
+      "bytes": 7631,
+      "sha256": "61fc8374ff37223ee1ae06b17eb85d6a492d36943f7cc1a27f1d1f4886fa5791"
+    },
+    {
+      "path": "D/D-shroud.png",
+      "bytes": 58704,
+      "sha256": "b9753ad89e7bc56c3b8ed9c639af7ea273e88519aa472fe7f26866a87389ca64"
+    },
+    {
+      "path": "D/plate.png",
+      "bytes": 1869372,
+      "sha256": "a8bcd031db4dc10744ed1508b0eceaea92caf07420f8df934c442aff40b52815"
+    },
+    {
+      "path": "scene.json",
+      "bytes": 4474,
+      "sha256": "e7b627f86637f63016b6e31f7a43cc62c61a8087468eac06730844fbc499078d"
+    }
+  ]
+}
