@@ -62,7 +62,7 @@ describe('the privacy page', () => {
     expect(text).toContain(`up to ${S1_REPORT_MAX} characters`);
     const counted = S1_REPORT_TTL_S / 86400;
     expect(text).toContain(`Each report stops being counted after ${counted} days and is deleted from our store at the latest ${counted} days after that (the ${S1_REPORTS_KEPT} newest per record are kept).`);
-    expect(text).toContain('Reports sent before 30 November 2026 have no end date yet.');
+    expect(text).toContain('Reports sent before this change went live have no end date yet.');
     const feedback = read('web/src/feedback/handler.ts');
     expect(text).toContain(`up to ${Number(/const TEXT_MAX = ([\d_]+)/.exec(feedback)![1]!.replace(/_/g, '')).toLocaleString('en-US')} characters`);
     expect(text).toContain(`more than ${['zero', 'one', 'two', 'three', 'four', 'five'][Number(/const RATE_LIMIT = (\d+)/.exec(feedback)![1])]} messages a minute`);
