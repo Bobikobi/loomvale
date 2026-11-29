@@ -154,9 +154,9 @@ async function main(): Promise<void> {
     // two tiles short of the ledge, then walked to it with the arrow key: the walk's own report of the position is what the jump leaves from
     await page.eval(place([LOW[0] - 2, LOW[1]], 'down'));
     await page.key('ArrowRight', 'keyDown');
-    await page.waitFor(`${where}[0] === ${LOW[0]}`, 'the walk to the foot of the ledge', 10_000);
+    await page.waitFor(`${where}[0] === ${LOW[0]}`, 'the walk to the foot of the ledge', 10_000, false);
     await page.key('ArrowRight', 'keyUp');
-    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000);
+    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000, false);
     await page.waitFor(`window.__game.session.state.player.at[0] === ${LOW[0]} && window.__game.session.state.player.at[1] === ${LOW[1]}`, 'the kernel to hold the walked-to tile', 10_000);
     await page.eval(`(() => {
       window.__lifts = [];

@@ -149,11 +149,14 @@ async function main(): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
     await page.screenshot(join(OUT, 'pack-lying.png'));
     await page.eval(`window.__game.world.veil.setVisible(true), 0`);
+    // the waits that hold the walk run at the real pace (cdp.ts waitFor, `warp: false`): under E2E_WARP the body crosses tiles
+    // k times faster while the key is down, and a slow frame carried it past the pack to the standing stone beyond (develop red
+    // 28.11, run 46197245327: "Look at the standing stone" where "Take your pack" was expected, after #964's more animals)
     await page.key('ArrowRight', 'keyDown');
-    await page.waitFor(`(document.querySelector('.prompt')?.textContent ?? '').includes('Take your pack')`, 'A to offer the pack', 10_000);
+    await page.waitFor(`(document.querySelector('.prompt')?.textContent ?? '').includes('Take your pack')`, 'A to offer the pack', 10_000, false);
     await page.key('ArrowRight', 'keyUp');
-    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000);
-    await page.waitFor(`(document.querySelector('.prompt')?.textContent ?? '').includes('Take your pack')`, 'A to still offer the pack where the figure stopped', 5000);
+    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000, false);
+    await page.waitFor(`(document.querySelector('.prompt')?.textContent ?? '').includes('Take your pack')`, 'A to still offer the pack where the figure stopped', 5000, false);
     console.log(`pack: the pack is drawn on its tile and A reads "Take your pack"`);
 
     // A takes it whole
