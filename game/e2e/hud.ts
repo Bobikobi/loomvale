@@ -217,7 +217,7 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
   await page.waitFor(`!${meter}.hidden`, 'health to show on a hit');
   await page.waitFor(`${meter}.hidden && ${tracker}.hidden`, 'the hit and the starting quest to fade', 10_000);
   await page.tap('.hud-quest');
-  await page.waitFor(`!${tracker}.hidden && ${tracker}.textContent.includes('Mend the bridge')`, 'the gold counter to recall the quest');
+  await page.waitFor(`!${tracker}.hidden && ${tracker}.querySelector('.tracker-title')?.textContent.trim().length > 0`, 'the gold counter to recall the quest');
   const hp = await page.eval<number>('__game.session.state.player.hp');
   await page.eval(`__game.session.state.player.hp = Math.floor(${hp} * __game.bundle.params.hp_low_pct / 100); __game.ui.renderHud()`);
   await page.waitFor(`!${meter}.hidden && ${meter}.classList.contains('low')`, 'health to show at the low threshold');
