@@ -104,6 +104,9 @@ export class UI {
   private hud: HTMLElement;
   private tracker: HTMLElement;
   private toasts: HTMLElement;
+  private levelUpNotice: HTMLButtonElement;
+  private levelUpText: Text;
+  private levelUpProfession: string | undefined;
   /** the toasts up and in line (two at most up); its one timer brings it to its next change */
   private band = new ToastBand<HTMLElement>();
   private bandTimer = 0;
@@ -130,7 +133,6 @@ export class UI {
   private hudMapKey = '';
   private trackerKey = '';
   private talkCount = new Map<string, number>();
-  private levelUpOpen = false;
   /** the morning a dawn brought, waiting to be told: the day that ended and the dawn event, kept until the player stands in a safe place (G16) */
   private morning: { day: DayLog & { n: number }; dawn: GameEvent } | undefined;
   private morningOpen = false;
@@ -147,6 +149,13 @@ export class UI {
     this.hud = h('div', { class: 'hud', hidden: true });
     this.tracker = h('div', { class: 'tracker', hidden: true });
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
+    this.levelUpText = document.createTextNode('');
+    this.levelUpNotice = h(
+      'button',
+      { class: 'chip levelup-notice', type: 'button', hidden: true, 'aria-keyshortcuts': 'P', 'aria-haspopup': 'dialog', onclick: () => this.openLevelUpNotice() },
+      this.levelUpText,
+      h('span', { class: 'levelup-key', 'aria-hidden': 'true' }, 'P'),
+    );
     this.promptEl = h('div', { class: 'prompt', hidden: true });
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
@@ -159,9 +168,15 @@ export class UI {
       this.hudMapNote,
     );
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
-    root.append(h('div', { class: 'top' }, this.hud, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl, this.hudMap);
+    root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl, this.hudMap);
     mountTouch(root);
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+      if (this.openLevelUpNotice()) e.preventDefault();
+    });
   }
 
   /** A layer is open, or the player is aboard: the boat is the world then, and the walk waits for the landing. */
@@ -278,6 +293,7 @@ export class UI {
       return;
     }
     app.session = session;
+    this.levelUpProfession = undefined;
     app.world?.bind(session);
     this.xpSeen = { ...session.state.player.xp };
     session.on('events', (events) => {
@@ -325,6 +341,7 @@ export class UI {
     const sat = st.player.hp;
     const pct = Math.round((sat / cap) * 100);
     const points = skillPoints(b, st);
+    const level = characterLevel(b, st);
     const night = isNight(b, s.tick);
     const unlocked = hudUnlocks(st, points);
     setClass(p.meter, sat === 0 ? 'meter empty' : pct < 25 ? 'meter low' : 'meter');
@@ -348,7 +365,8 @@ export class UI {
     this.renderSea(s);
     setClass(p.level, points > 0 ? 'chip glow' : 'chip');
     setTitle(p.level, points > 0 ? 'A skill point to spend: open the journal' : 'Character level');
-    setText(p.level, `Lv ${characterLevel(b, st)}${points > 0 ? ' +' : ''}`);
+    setText(p.level, `Lv ${level}${points > 0 ? ' +' : ''}`);
+    this.renderLevelUpNotice(level, points);
     p.bag.hidden = !unlocked.bag;
     const load = loadView(b, st);
     paintLoad(p.load, load);
@@ -596,18 +614,33 @@ export class UI {
 
   // ------------------------------------------------------------ the story
 
-  /** The story beats of a batch first, then the level-up choice if a level brought a point. */
-  private async afterEvents(events: readonly GameEvent[]): Promise<void> {
-    await this.storyBeats(events);
-    const level = events.find((e) => e.e === 'level');
+  /** Show the latest level in the HUD while the world and any story beats carry on. */
+  private afterEvents(events: readonly GameEvent[]): Promise<void> {
+    const level = events.findLast((e) => e.e === 'level');
     const s = app.session;
-    if (level && level.e === 'level' && s && skillPoints(app.bundle, s.state) > 0 && !this.levelUpOpen) {
-      this.levelUpOpen = true;
-      // let the jingle ring for a moment before the window opens
-      await new Promise((r) => window.setTimeout(r, 700));
-      await openLevelUp(this, level.profession);
-      this.levelUpOpen = false;
+    if (level && s) {
+      const b = app.bundle;
+      this.levelUpProfession = level.profession;
+      this.renderLevelUpNotice(characterLevel(b, s.state), skillPoints(b, s.state));
     }
+    return this.storyBeats(events);
+  }
+
+  private renderLevelUpNotice(level: number, points: number): void {
+    if (points <= 0) this.levelUpProfession = undefined;
+    this.levelUpNotice.hidden = this.levelUpProfession === undefined;
+    if (this.levelUpNotice.hidden) return;
+    setText(this.levelUpText, points === 1 ? `Level ${level}. 1 skill point available.` : `Level ${level}. ${points} skill points available.`);
+  }
+
+  private openLevelUpNotice(): boolean {
+    const s = app.session;
+    const profession = this.levelUpProfession;
+    if (profession === undefined || !s?.started || s.paused || this.blocking || this.root.querySelector('.orientation-card-layer')) return false;
+    this.levelUpProfession = undefined;
+    this.levelUpNotice.hidden = true;
+    this.panel(() => void openLevelUp(this, profession));
+    return true;
   }
 
   /** The content's words when a place is mended or a quest handed in (GRUNT S-2): the narrator, then the giver. */

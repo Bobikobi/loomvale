@@ -98,6 +98,7 @@ body {
 
 #ui > *,
 #ui > .top > .hud,
+#ui > .top > .levelup-notice,
 #ui > .top > .tracker {
   pointer-events: auto;
 }
@@ -417,7 +418,7 @@ textarea {
 
 /* ------------------------------------------------------------ HUD */
 
-/* HUD, quest tracker and toasts stack in one column, so they never overlap (a phone puts the toasts low: see its rules at the end) */
+/* HUD, notices, quest tracker and toasts stack in one column (a phone puts the toasts low: see its rules at the end) */
 .top {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
@@ -693,10 +694,31 @@ textarea {
   color: var(--ui-gold-6);
 }
 
+.chip.levelup-notice {
+  min-height: 44px;
+  max-width: 100%;
+  gap: 8px;
+  font-size: var(--ui-text);
+  text-align: left;
+  color: var(--ui-gold-6);
+  cursor: pointer;
+}
+
+.levelup-key {
+  padding-inline: 4px;
+  border: 1px solid currentColor;
+}
+
+.touch-on .levelup-key {
+  display: none;
+}
+
 /* picked or pointed at, a HUD button (and the Demo chip, a button too) fills with gold and its word turns black,
    as a window's does */
 .hud .btn:hover:not(:disabled),
 .hud .btn:focus-visible,
+.chip.levelup-notice:hover,
+.chip.levelup-notice:focus-visible,
 .chip.demo:focus-visible {
   --hud-ground: var(--ui-gold-5);
   --hud-grain: none;

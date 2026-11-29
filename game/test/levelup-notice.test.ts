@@ -1,0 +1,155 @@
+import { type Bundle } from '@game/kernel';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { loadBundle } from '../../tools/test/helpers/world';
+import { app } from '../src/app';
+import { Controls } from '../src/input';
+import { Session } from '../src/session';
+import { UI } from '../src/ui/ui';
+
+vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
+vi.mock('../src/ui/touch', () => ({ mountTouch: () => {} }));
+
+// A small DOM like the settings window tests use, with the element tree and event handlers kept intact.
+class MiniNode extends EventTarget {
+  children: MiniNode[] = [];
+  parent?: MiniNode;
+  constructor(private ownText = '') { super(); }
+  get textContent(): string { return this.ownText + this.children.map((node) => node.textContent).join(''); }
+  set textContent(text: string) { this.ownText = text; this.replaceChildren(); }
+  append(...nodes: (MiniNode | string)[]): void {
+    for (const child of nodes) {
+      const node = typeof child === 'string' ? new MiniNode(child) : child;
+      node.remove();
+      node.parent = this;
+      this.children.push(node);
+    }
+  }
+  replaceChildren(...nodes: (MiniNode | string)[]): void {
+    for (const node of [...this.children]) node.remove();
+    this.append(...nodes);
+  }
+  remove(): void {
+    const parent = this.parent;
+    if (!parent) return;
+    parent.children.splice(parent.children.indexOf(this), 1);
+    this.parent = undefined;
+  }
+  elements(): MiniElement[] {
+    return this.children.flatMap((node) => node instanceof MiniElement ? [node, ...node.elements()] : node.elements());
+  }
+}
+
+class MiniElement extends MiniNode {
+  className = '';
+  style = {};
+  dataset = {};
+  attributes: Record<string, string> = {};
+  get hidden(): boolean { return 'hidden' in this.attributes; }
+  set hidden(value: boolean) { if (value) this.setAttribute('hidden', ''); else delete this.attributes.hidden; }
+  classList = {
+    contains: (name: string) => this.className.split(' ').includes(name),
+    add: (name: string) => { if (!this.classList.contains(name)) this.className = `${this.className} ${name}`.trim(); },
+    remove: (name: string) => { this.className = this.className.split(' ').filter((part) => part !== name).join(' '); },
+    toggle: (name: string, on: boolean) => { if (on) this.classList.add(name); else this.classList.remove(name); },
+  };
+  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+  querySelector(selector: string): MiniElement | undefined {
+    const classes = selector.match(/\.[\w-]+/g) ?? [];
+    return this.elements().find((el) => classes.every((name) => el.classList.contains(name.slice(1))));
+  }
+  focus(): void {}
+  click(): void { this.dispatchEvent(new Event('click')); }
+}
+
+let bundle: Bundle;
+beforeAll(() => { bundle = loadBundle(); });
+
+afterEach(() => {
+  delete app.session;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function setup() {
+  vi.useFakeTimers();
+  const root = new MiniElement();
+  const body = new MiniElement();
+  const win = Object.assign(new EventTarget(), { innerHeight: 900, setTimeout, clearTimeout, setInterval, clearInterval });
+  vi.stubGlobal('Node', MiniNode);
+  vi.stubGlobal('HTMLElement', MiniElement);
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', {
+    body,
+    createElement: () => new MiniElement(),
+    createTextNode: (text: string) => new MiniNode(text),
+  });
+  app.bundle = bundle;
+  app.controls = new Controls('standard');
+  const ui = new UI(root as unknown as HTMLElement);
+  ui.worldReady();
+  await Promise.resolve();
+  const session = Session.fresh(bundle, 0);
+  const start = session.act({ t: 'start', race: 'core/elf' });
+  if (!start.ok) throw new Error(start.error);
+  ui.begin(session);
+
+  const levelUp = (level: number) => {
+    const profession = 'core/foraging';
+    session.state.player.xp[profession] = bundle.professions[profession]!.xp_levels[level - 2]! * 1000;
+    session['emit']('events', [{ e: 'level', profession, level }]);
+  };
+  const notices = () => root.elements().filter((el) => el.classList.contains('levelup-notice') && !el.hidden);
+  const dialogs = () => root.elements().filter((el) => el.attributes.role === 'dialog');
+  const key = (code: string) => win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code }));
+  return { root, ui, session, levelUp, notices, dialogs, key };
+}
+
+it('B1 shows a level and one point without pushing a dialog or holding the world', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(game.dialogs()).toHaveLength(0);
+  expect(game.root.querySelector('.panel-layer')).toBeUndefined();
+  expect(game.ui.blocking).toBe(false);
+  expect(game.session.paused).toBe(false);
+  expect(game.notices()).toHaveLength(1);
+  expect(game.notices()[0]?.textContent).toContain('Level 2. 1 skill point available.');
+
+  const tick = game.session.tick;
+  game.session.advance(16);
+  expect(game.session.tick).toBeGreaterThan(tick);
+  game.key('ArrowRight');
+  expect(app.controls.vector()).toEqual([1, 0]);
+});
+
+it.each(['click', 'P'])('B2 opens the existing window on %s', async (input) => {
+  const game = await setup();
+  game.levelUp(2);
+  if (input === 'click') game.notices()[0]!.click();
+  else game.key('KeyP');
+
+  expect(game.notices()).toHaveLength(0);
+  expect(game.dialogs()).toHaveLength(1);
+  expect(game.dialogs()[0]?.attributes['aria-label']).toBe('Level up');
+  expect(game.dialogs()[0]?.textContent).toContain('Decide later');
+  expect(game.root.querySelector('.panel-layer')).toBeDefined();
+  expect(game.ui.blocking).toBe(true);
+});
+
+it('B3 updates the same notice when another level arrives and when a point is spent', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  const first = game.notices()[0];
+  game.levelUp(3);
+
+  expect(first).toBeDefined();
+  expect(game.notices()).toHaveLength(1);
+  expect(game.notices()[0]).toBe(first);
+  expect(first?.textContent).toContain('Level 3. 2 skill points available.');
+
+  expect(game.session.act({ t: 'spend', attr: 'might' }).ok).toBe(true);
+  expect(first?.textContent).toContain('Level 3. 1 skill point available.');
+  expect(game.session.act({ t: 'spend', attr: 'senses' }).ok).toBe(true);
+  expect(game.notices()).toHaveLength(0);
+});
