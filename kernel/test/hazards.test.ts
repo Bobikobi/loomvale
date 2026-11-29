@@ -30,6 +30,7 @@ import {
 } from '@game/kernel';
 
 import { loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world.js';
+import { pinOldPace } from '../../tools/test/helpers/old-pace.js';
 
 type Tile = [number, number];
 type Prop = Bundle['map']['props'][number];
@@ -43,7 +44,7 @@ const DUSK = 400_000;
 let base: Bundle;
 
 beforeAll(() => {
-  base = loadPixelBundle();
+  base = pinOldPace(loadPixelBundle());
 });
 
 function prop(id: string, x: number, y: number, hazard: Prop['hazard'], solid = false): Prop {

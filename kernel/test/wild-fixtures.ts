@@ -69,7 +69,7 @@ export const WOLF: WildKind = {
   small: false,
 };
 
-/** The core gait: walk_step_ms 190, run_div 2, sneak_mul 2. */
+/** A fixed gait for the brain tests (walk_step_ms 190, run_div 2, sneak_mul 2): the numbers the animals were measured at, kept apart from the core params, which moved to 406 on 2026-11-29 (the owner's pace c). */
 export const PACE = { walk: 190, run: 95, sneak: 380 };
 export const NOISE = { still: 2, sneak: 3, walk: 5, run: 8 };
 export const NOON = 12;
