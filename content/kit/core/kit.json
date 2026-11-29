@@ -6383,7 +6383,8 @@
             103
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_die_front": {
         "file": "chars/elf_die_front.png",
@@ -6406,7 +6407,8 @@
             91
           ],
           "fit_permille": 790
-        }
+        },
+        "scale": 1.18
       },
       "chars/elf_die_back": {
         "file": "chars/elf_die_back.png",
@@ -6429,7 +6431,8 @@
             100
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_jump_left": {
         "file": "chars/elf_jump_left.png",
@@ -6452,7 +6455,8 @@
             103
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_jump_front": {
         "file": "chars/elf_jump_front.png",
@@ -6475,7 +6479,8 @@
             91
           ],
           "fit_permille": 790
-        }
+        },
+        "scale": 1.18
       },
       "chars/elf_jump_back": {
         "file": "chars/elf_jump_back.png",
@@ -6498,7 +6503,8 @@
             100
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_land_left": {
         "file": "chars/elf_land_left.png",
@@ -6521,7 +6527,8 @@
             103
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.27
       },
       "chars/elf_land_front": {
         "file": "chars/elf_land_front.png",
@@ -6544,7 +6551,8 @@
             91
           ],
           "fit_permille": 790
-        }
+        },
+        "scale": 1.18
       },
       "chars/elf_land_back": {
         "file": "chars/elf_land_back.png",
@@ -6567,7 +6575,8 @@
             100
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_land_hard_left": {
         "file": "chars/elf_land_hard_left.png",
@@ -6590,7 +6599,8 @@
             103
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_land_hard_front": {
         "file": "chars/elf_land_hard_front.png",
@@ -6613,7 +6623,8 @@
             91
           ],
           "fit_permille": 790
-        }
+        },
+        "scale": 1.18
       },
       "chars/elf_land_hard_back": {
         "file": "chars/elf_land_hard_back.png",
@@ -6636,7 +6647,8 @@
             100
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.25
       },
       "chars/elf_idle_front": {
         "file": "chars/elf_idle_front.png",
@@ -6659,7 +6671,8 @@
             91
           ],
           "fit_permille": 790
-        }
+        },
+        "scale": 1.13
       },
       "chars/elf_idle_back": {
         "file": "chars/elf_idle_back.png",
@@ -6682,7 +6695,8 @@
             100
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.2
       },
       "chars/elf_dig_left": {
         "file": "chars/elf_dig_left.png",
@@ -6705,7 +6719,8 @@
             103
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.24
       },
       "chars/elf_dig_front": {
         "file": "chars/elf_dig_front.png",
@@ -6728,7 +6743,8 @@
             91
           ],
           "fit_permille": 790
-        }
+        },
+        "scale": 1.14
       },
       "chars/elf_dig_back": {
         "file": "chars/elf_dig_back.png",
@@ -6751,7 +6767,8 @@
             100
           ],
           "fit_permille": 840
-        }
+        },
+        "scale": 1.27
       },
       "tiles/planks": {
         "file": "tiles/planks.png",
