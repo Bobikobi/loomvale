@@ -341,6 +341,7 @@ a {
 .sec {
   margin-top: var(--s-8);
 }
+.sec > h1,
 .sec > h2 {
   font: var(--w-display2) 20px / 24px var(--font-display);
   padding-bottom: var(--s-2);
@@ -522,6 +523,22 @@ a {
   gap: var(--s-3);
   padding: var(--s-3) var(--s-4);
   border: var(--px) solid var(--line);
+}
+.tbox .actions,
+.work .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.act.join[aria-disabled='true'] {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--fg2);
+}
+.act.join.on {
+  background: var(--bg);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .comments {
   display: grid;
@@ -864,4 +881,28 @@ a {
   .steps li {
     padding: var(--s-2) var(--s-3);
   }
+}
+
+/* My work: the account's taken tasks, each with where it stands and how long it runs */
+.work {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 40em;
+}
+.work li {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--line);
+}
+.work li.warn {
+  border-color: var(--alert);
+}
+.work .clock {
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
+.work li.warn .clock {
+  color: var(--alert);
+  font-weight: 700;
 }

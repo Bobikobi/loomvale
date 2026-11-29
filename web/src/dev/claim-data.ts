@@ -91,17 +91,28 @@ export async function takeTask(store: DevStore, user: UserRecord, item: string, 
   }
   await store.sadd(claimKeys.all, item);
   await store.sadd(claimKeys.mine(user.id), item);
+  // two takes at once can both pass the count above: count again now that this one is written, and undo it if the account is over
+  if ((await heldBy(store, user.id, hub, nowMs)).length > MAX_OPEN_CLAIMS) {
+    await giveBack(store, user, item);
+    return { ok: false, why: 'limit' };
+  }
   return { ok: true, claim, renewedOwn: false };
 }
 
 /** Give a task back. Only the taker can; giving back what is not one's own is refused, giving back twice is harmless. */
-export async function giveBack(store: DevStore, user: Pick<UserRecord, 'id'>, item: string): Promise<'ok' | 'not_yours'> {
-  const c = await getClaim(store, item);
-  if (c && c.uid !== user.id) return 'not_yours';
-  if (c) await store.del(claimKeys.claim(item));
-  await store.srem(claimKeys.all, item);
-  await store.srem(claimKeys.mine(user.id), item);
-  return 'ok';
+export async function giveBack(store: DevStore, user: Pick<UserRecord, 'id'>, item: string): Promise<'ok' | 'not_yours' | 'busy'> {
+  // the lock the replacing of a claim that ran out holds: between the read and the delete the claim must not change hands
+  if (!(await store.setnx(claimKeys.lock(item), '1', 10))) return 'busy';
+  try {
+    const c = await getClaim(store, item);
+    if (c && c.uid !== user.id) return 'not_yours';
+    if (c) await store.del(claimKeys.claim(item));
+    await store.srem(claimKeys.all, item);
+    await store.srem(claimKeys.mine(user.id), item);
+    return 'ok';
+  } finally {
+    await store.del(claimKeys.lock(item));
+  }
 }
 
 export interface MyClaim {

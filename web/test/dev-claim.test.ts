@@ -81,6 +81,28 @@ describe('taking a task', () => {
     expect((await claim(give(ada.cookie, gapItem(GAPS[0]!)), d)).status).toBe(200);
     expect((await claim(take(ada.cookie, gapItem(GAPS[3]!)), d)).status).toBe(200);
   });
+  it('two takes at once past the limit never leave the account with more than three', async () => {
+    const store = new FakeStore();
+    const ada = await person(store, 'ada');
+    const d = deps(store);
+    for (const g of GAPS.slice(0, 2)) await claim(take(ada.cookie, gapItem(g)), d);
+    const extra = ['e', 'f', 'g'].map(gap);
+    const wide = deps(store, { hub: hubOf(FEED, [...GAPS, ...extra]) });
+    await Promise.all(extra.map((g) => claim(take(ada.cookie, gapItem(g)), wide)));
+    const held = await myWork(store, ada.user.id, hubOf(FEED, [...GAPS, ...extra]), NOW);
+    expect(held.length).toBeLessThanOrEqual(MAX_OPEN_CLAIMS);
+  });
+  it('giving back waits out the moment a claim changes hands: busy, nothing deleted', async () => {
+    const store = new FakeStore();
+    const ada = await person(store, 'ada');
+    const d = deps(store);
+    await claim(take(ada.cookie, A), d);
+    await store.set(claimKeys.lock(A), '1', 10);
+    const r = await claim(give(ada.cookie, A), d);
+    expect(r.status).toBe(409);
+    expect((await body(r)).error).toBe('busy');
+    expect(await getClaim(store, A)).not.toBeNull();
+  });
   it('only the taker gives a task back, and giving back twice is harmless', async () => {
     const store = new FakeStore();
     const ada = await person(store, 'ada');
