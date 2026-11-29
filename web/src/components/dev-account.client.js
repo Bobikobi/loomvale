@@ -74,7 +74,12 @@
         say('provider', me.provider === 'google' ? 'Google' : 'GitHub');
         say('who-text', String(me.name));
         say('who-link', 'Account');
+        // signed in, the place that was the sign-in is the personal area: the account and the tasks taken
+        all('who-link').forEach(function (a) {
+          a.setAttribute('href', '/developers/me/');
+        });
         all('join-tab').forEach(function (a) {
+          a.setAttribute('href', '/developers/me/');
           if (a.lastElementChild) a.lastElementChild.textContent = 'Account';
         });
         show('signin', false);

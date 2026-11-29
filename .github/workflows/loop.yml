@@ -63,6 +63,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
           COMMAND: ${{ inputs.command }}
+          # the developers' area's taken tasks (tools/src/loop/claims.ts): read with the READ-ONLY token, never a token that writes
+          KV_REST_API_URL: ${{ secrets.KV_REST_API_URL }}
+          KV_REST_API_READ_ONLY_TOKEN: ${{ secrets.KV_REST_API_READ_ONLY_TOKEN }}
         run: |
           if [ "$EVENT" = "schedule" ] && [ "$SCHEDULE" = "23 * * * *" ]; then
             pnpm loop all

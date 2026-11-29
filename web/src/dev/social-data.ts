@@ -36,6 +36,7 @@ export const LIMITS = {
   commentAddress: { limit: 20, windowS: 600 },
   report: { limit: 10, windowS: 3600 },
   remove: { limit: 30, windowS: 3600 },
+  claim: { limit: 30, windowS: 3600 },
   readAddress: { limit: 120, windowS: 600 },
 } as const;
 export type Limit = (typeof LIMITS)[keyof typeof LIMITS];

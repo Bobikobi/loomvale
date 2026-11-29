@@ -76,12 +76,21 @@ function walk(path: string, out: string[] = []): string[] {
 
 const CODE = /\.(?:ts|tsx|js|mjs|astro|html|sh|yml|yaml|sql)$/;
 
+/**
+ * The text a sweep reads. The two legal pages describe storage in words (the privacy page says "localStorage" to a visitor), so
+ * their `<article>` prose is left out; their script, frontmatter and every other part of the file still count.
+ */
+function code(file: string): string {
+  const text = readFileSync(join(ROOT, file), 'utf8');
+  return /^web\/src\/pages\/(?:privacy|terms)\/index\.astro$/.test(file) ? text.replace(/<article\b[\s\S]*?<\/article>/g, '') : text;
+}
+
 function sweep(roots: string[], pattern: RegExp): string[] {
   const hits: string[] = [];
   for (const root of roots) {
     for (const file of walk(root)) {
       if (!CODE.test(file) || /\.test\./.test(file)) continue;
-      if (pattern.test(readFileSync(join(ROOT, file), 'utf8'))) hits.push(file);
+      if (pattern.test(code(file))) hits.push(file);
     }
   }
   return hits.sort();

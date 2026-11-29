@@ -19,6 +19,34 @@ function at(over: Partial<WildView> = {}): WildView {
   return view(OPEN, { anchorAt: HOME, ...over });
 }
 
+describe('wander routes', () => {
+  const oneTile = { walk: THINK_MS, run: 95, sneak: 380 };
+
+  test('a roe takes the more direct of equal-length steps in every quadrant', () => {
+    const cases: [Tile, Tile][] = [
+      [[26, 18], [21, 20]], [[26, 22], [21, 20]],
+      [[14, 18], [19, 20]], [[14, 22], [19, 20]],
+      [[22, 14], [20, 19]], [[18, 14], [20, 19]],
+      [[22, 26], [20, 21]], [[18, 26], [20, 21]],
+    ];
+    const firstSteps = cases.map(([target]) => {
+      const c = hare({ state: 'WANDER', target: [...target] });
+      think(ROE, c, at({ pace: oneTile }));
+      return c.trail?.[0];
+    });
+    expect(firstSteps).toEqual(cases.map(([, expected]) => expected));
+  });
+
+  test('equal-length steps equally close to the target can take either axis', () => {
+    const firstSteps = [0, 1].map((draw) => {
+      const c = hare({ state: 'WANDER', target: [24, 16] });
+      think(ROE, c, at({ pace: oneTile, rand: () => draw }));
+      return c.trail?.[0];
+    });
+    expect(firstSteps).toEqual(expect.arrayContaining([[20, 19], [21, 20]]));
+  });
+});
+
 describe('the noticing count', () => {
   test('threshold by distance', () => {
     expect(threshold(36, 6)).toBe(3);
