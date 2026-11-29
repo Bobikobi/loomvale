@@ -1,7 +1,7 @@
 /**
- * Sign-in for the developers' area (public #727, stage 2; the plan accepted 29.11): Google and GitHub by the OAuth 2
- * authorization-code flow, a session by a random token in a cookie. Everything here is a function over a store and a
- * fetch, so the tests run on fakes; the route files only pass the request in.
+ * Sign-in for the developers' area (public issue 727, stage 2; the plan accepted 29.11): Google and GitHub by the OAuth 2
+ * authorization-code flow (oauth4webapi, pinned, checks the provider's answers), a session by a random token in a cookie.
+ * Everything here is a function over a store and a fetch, so the tests run on fakes; the route files only pass the request in.
  *
  * What is kept: a provider, the provider's subject, a display name and an avatar address. No email: GitHub's address is
  * an unsigned answer and joining accounts by it is how accounts get taken over. One identity is one account.
@@ -11,6 +11,7 @@
  * PKCE verifier that never leaves the server. A provider without both of its variables answers "opens soon".
  */
 import { createHash, randomBytes } from 'node:crypto';
+import * as oauth from 'oauth4webapi';
 import type { DevStore } from './store';
 
 export type Provider = 'google' | 'github';
@@ -136,14 +137,36 @@ export function providerConfig(provider: Provider, env: Record<string, string | 
   return { id, secret, redirect: `${origin}/api/dev/auth/${provider}/callback/` };
 }
 
-const form = (data: Record<string, string>): string => new URLSearchParams(data).toString();
+/** What each provider calls itself and where its two doors are. Google speaks OpenID Connect, GitHub plain OAuth 2. */
+const SERVERS: Record<Provider, oauth.AuthorizationServer> = {
+  google: { issuer: 'https://accounts.google.com', authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth', token_endpoint: 'https://oauth2.googleapis.com/token' },
+  github: { issuer: 'https://github.com', authorization_endpoint: 'https://github.com/login/oauth/authorize', token_endpoint: 'https://github.com/login/oauth/access_token' },
+};
 
-function authorizeUrl(provider: Provider, c: ProviderConfig, state: string, challenge: string): string {
+/** What a sign-in remembers between the start and the callback, under the state's hash. */
+interface Pending {
+  provider: Provider;
+  verifier: string;
+  nonce: string;
+  next: string;
+}
+
+async function authorizeUrl(provider: Provider, c: ProviderConfig, pending: Pending, state: string): Promise<string> {
+  const url = new URL(SERVERS[provider].authorization_endpoint!);
+  const q = url.searchParams;
+  q.set('client_id', c.id);
+  q.set('redirect_uri', c.redirect);
+  q.set('state', state);
   if (provider === 'google') {
-    const q = form({ client_id: c.id, redirect_uri: c.redirect, response_type: 'code', scope: 'openid profile', state, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' });
-    return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+    q.set('response_type', 'code');
+    q.set('scope', 'openid profile');
+    q.set('nonce', pending.nonce);
+    q.set('code_challenge', await oauth.calculatePKCECodeChallenge(pending.verifier));
+    q.set('code_challenge_method', 'S256');
+    q.set('prompt', 'select_account');
   }
-  return `https://github.com/login/oauth/authorize?${form({ client_id: c.id, redirect_uri: c.redirect, state, allow_signup: 'true' })}`;
+  // GitHub: no scope, so it gives the public profile only
+  return url.toString();
 }
 
 interface Profile {
@@ -152,35 +175,34 @@ interface Profile {
   avatar: string | null;
 }
 
-async function readJson(res: Response): Promise<Record<string, unknown> | null> {
-  if (!res.ok) return null;
-  try {
-    const v: unknown = await res.json();
-    return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The code for the provider's profile: the token call, then one read of who the token belongs to. Null on any failure. */
-async function exchange(provider: Provider, c: ProviderConfig, code: string, verifier: string, doFetch: typeof fetch): Promise<Profile | null> {
-  const timeout = { signal: AbortSignal.timeout(8000) };
-  const tokenUrl = provider === 'google' ? 'https://oauth2.googleapis.com/token' : 'https://github.com/login/oauth/access_token';
-  const body = form({ client_id: c.id, client_secret: c.secret, code, redirect_uri: c.redirect, ...(provider === 'google' ? { grant_type: 'authorization_code', code_verifier: verifier } : {}) });
-  const token = await readJson(await doFetch(tokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body, ...timeout }));
-  const access = token?.['access_token'];
-  if (typeof access !== 'string' || !access) return null;
-  const headers = { Authorization: `Bearer ${access}`, Accept: 'application/json', 'User-Agent': 'loomvale-developers' };
+/**
+ * The callback for the provider's profile. oauth4webapi (panva's, the library under openid-client) checks the answer: the
+ * state in the address, the token response's shape, and for Google the ID token's issuer, audience, expiry and nonce, which
+ * came straight from its token endpoint over TLS (OpenID Connect lets that be trusted without a signature). GitHub's profile
+ * is one read of the public user with the new token. Throws or returns null on any failure.
+ */
+async function exchange(provider: Provider, c: ProviderConfig, callbackUrl: URL, pending: Pending, state: string, doFetch: typeof fetch): Promise<Profile | null> {
+  const as = SERVERS[provider];
+  const client: oauth.Client = { client_id: c.id };
+  const params = oauth.validateAuthResponse(as, client, callbackUrl, state);
+  const options = { [oauth.customFetch]: doFetch, signal: AbortSignal.timeout(8000) };
+  const res = await oauth.authorizationCodeGrantRequest(as, client, oauth.ClientSecretPost(c.secret), params, c.redirect, provider === 'google' ? pending.verifier : oauth.nopkce, options);
   if (provider === 'google') {
-    const me = await readJson(await doFetch('https://openidconnect.googleapis.com/v1/userinfo', { headers, ...timeout }));
-    const sub = me?.['sub'];
-    if (typeof sub !== 'string' || !sub) return null;
-    return { subject: sub, name: cleanName(me?.['name']), avatar: cleanAvatar(me?.['picture']) };
+    const result = await oauth.processAuthorizationCodeResponse(as, client, res, { expectedNonce: pending.nonce, requireIdToken: true });
+    const claims = oauth.getValidatedIdTokenClaims(result);
+    if (!claims || typeof claims.sub !== 'string' || !claims.sub) return null;
+    return { subject: claims.sub, name: cleanName(claims['name']), avatar: cleanAvatar(claims['picture']) };
   }
-  const me = await readJson(await doFetch('https://api.github.com/user', { headers, ...timeout }));
-  const idNum = me?.['id'];
+  const result = await oauth.processAuthorizationCodeResponse(as, client, res, { expectedNonce: oauth.expectNoNonce });
+  const me = await doFetch('https://api.github.com/user', {
+    headers: { Authorization: `Bearer ${result.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'loomvale-developers' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!me.ok) return null;
+  const body = (await me.json()) as Record<string, unknown> | null;
+  const idNum = body?.['id'];
   if (typeof idNum !== 'number' || !Number.isSafeInteger(idNum)) return null;
-  return { subject: String(idNum), name: cleanName(me?.['name'] || me?.['login']), avatar: cleanAvatar(me?.['avatar_url']) };
+  return { subject: String(idNum), name: cleanName(body?.['name'] || body?.['login']), avatar: cleanAvatar(body?.['avatar_url']) };
 }
 
 // ---------------------------------------------------------------- the store's keys
@@ -230,11 +252,10 @@ export async function start(request: Request, provider: Provider, deps: Deps): P
   // closed: no keys, no store, or an address the provider does not know; the landing says sign-in opens soon
   if (!config || !deps.store) return redirect(`${landing}?signin=soon`);
   if (await limited(deps.store, clientIp(request), deps.now)) return json(429, { error: 'rate' }, { 'Retry-After': String(AUTH_RATE.windowS) });
-  const state = newToken();
-  const verifier = newToken();
-  const challenge = createHash('sha256').update(verifier).digest('base64url');
-  await deps.store.set(k.oauth(state), JSON.stringify({ provider, verifier, next: safeNext(url.searchParams.get('next')) }), STATE_TTL_S);
-  return redirect(authorizeUrl(provider, config, state, challenge), [['Set-Cookie', cookie(STATE_COOKIE, state, STATE_TTL_S)]]);
+  const state = oauth.generateRandomState();
+  const pending: Pending = { provider, verifier: oauth.generateRandomCodeVerifier(), nonce: oauth.generateRandomNonce(), next: safeNext(url.searchParams.get('next')) };
+  await deps.store.set(k.oauth(state), JSON.stringify(pending), STATE_TTL_S);
+  return redirect(await authorizeUrl(provider, config, pending, state), [['Set-Cookie', cookie(STATE_COOKIE, state, STATE_TTL_S)]]);
 }
 
 /** GET /api/dev/auth/<provider>/callback: check the state twice, exchange the code, make or find the account, open a session. */
@@ -250,9 +271,9 @@ export async function callback(request: Request, provider: Provider, deps: Deps)
   if (!state || !code || state.length > 200 || code.length > 2000) return failed('failed');
   // the state in the address must be the one this browser was given, and it can be taken once
   if (readCookie(request, STATE_COOKIE) !== state) return failed('failed');
-  const saved = parse<{ provider: Provider; verifier: string; next: string }>(await deps.store.take(k.oauth(state)));
+  const saved = parse<Pending>(await deps.store.take(k.oauth(state)));
   if (!saved || saved.provider !== provider) return failed('failed');
-  const profile = await exchange(provider, config, code, saved.verifier, deps.fetch).catch(() => null);
+  const profile = await exchange(provider, config, url, saved, state, deps.fetch).catch(() => null);
   if (!profile) return failed('failed');
   const user = await upsertUser(deps.store, provider, profile, deps.now);
   const token = newToken();

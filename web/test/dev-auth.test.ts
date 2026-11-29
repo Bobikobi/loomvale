@@ -60,21 +60,28 @@ interface Seen {
   body: string;
   headers: Record<string, string>;
 }
-/** A provider that answers what the real two do for a good code, and records what it was asked. */
-function fakeProvider(profile: { google?: object; github?: object } = {}): { fetch: typeof fetch; seen: Seen[] } {
+const jwt = (claims: object): string => ['{"alg":"RS256"}', JSON.stringify(claims), 'sig'].map((p) => Buffer.from(p).toString('base64url')).join('.');
+const inAnHour = (): number => Math.floor(Date.now() / 1000) + 3600;
+
+/** A provider that answers what the real two do for a good code, and records what it was asked. Its ID token echoes the nonce the sign-in sent. */
+function fakeProvider(profile: { google?: object; github?: object } = {}): { fetch: typeof fetch; seen: Seen[]; nonce: string | null } {
   const seen: Seen[] = [];
-  const f = (async (input: string | URL | Request, init?: RequestInit) => {
+  const out = { fetch: null as unknown as typeof fetch, seen, nonce: null as string | null };
+  out.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    seen.push({ url, body: String(init?.body ?? ''), headers: (init?.headers ?? {}) as Record<string, string> });
-    const ok = (b: object) => new Response(JSON.stringify(b), { status: 200 });
-    if (url === 'https://oauth2.googleapis.com/token' || url === 'https://github.com/login/oauth/access_token') {
-      return String(init?.body).includes('code=good') ? ok({ access_token: 'tok-' + (url.includes('github') ? 'gh' : 'g') }) : ok({ error: 'bad_verification_code' });
+    const body = String(init?.body ?? '');
+    seen.push({ url, body, headers: (init?.headers ?? {}) as Record<string, string> });
+    const ok = (b: object) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const good = body.includes('code=good');
+    if (url === 'https://oauth2.googleapis.com/token') {
+      const claims = { iss: 'https://accounts.google.com', aud: 'gid', sub: 'g-1', name: 'Gina Google', picture: 'https://lh3.googleusercontent.com/a/x', iat: inAnHour() - 3600, exp: inAnHour(), nonce: out.nonce, ...profile.google };
+      return good ? ok({ access_token: 'tok-g', token_type: 'Bearer', id_token: jwt(claims) }) : new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
     }
-    if (url === 'https://openidconnect.googleapis.com/v1/userinfo') return ok(profile.google ?? { sub: 'g-1', name: 'Gina Google', picture: 'https://lh3.googleusercontent.com/a/x' });
+    if (url === 'https://github.com/login/oauth/access_token') return good ? ok({ access_token: 'tok-gh', token_type: 'bearer' }) : ok({ error: 'bad_verification_code' });
     if (url === 'https://api.github.com/user') return ok(profile.github ?? { id: 4242, login: 'octo', name: null, avatar_url: 'https://avatars.githubusercontent.com/u/4242' });
     return new Response('no', { status: 404 });
   }) as typeof fetch;
-  return { fetch: f, seen };
+  return out;
 }
 
 const deps = (over: Partial<Deps> = {}, store: DevStore | null = new FakeStore()): Deps => ({ store, env: ENV, fetch: fakeProvider().fetch, now: NOW, ...over });
@@ -98,6 +105,7 @@ async function signIn(provider: 'google' | 'github', over: { code?: string; next
   const began = await start(req(`/api/dev/auth/${provider}/start${over.next ? `?next=${encodeURIComponent(over.next)}` : ''}`), provider, d);
   const to = new URL(began.headers.get('location')!);
   const state = to.searchParams.get('state')!;
+  prov.nonce = to.searchParams.get('nonce');
   const back = await callback(req(`/api/dev/auth/${provider}/callback?code=${over.code ?? 'good'}&state=${state}`, { cookie: `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}` }), provider, d);
   return { began, to, state, back, store, d, prov };
 }
@@ -287,6 +295,25 @@ describe('what a provider hands us is cleaned', () => {
     const r = req('/x', { cookie: 'a=1; __Host-dev_session=abc; b=2' });
     expect(readCookie(r, SESSION_COOKIE)).toBe('abc');
     expect(readCookie(r, 'dev_session')).toBeNull();
+  });
+  it('refuses a Google ID token made for another client, by another issuer, expired, without a subject, or answering another sign-in', async () => {
+    const bad: object[] = [{ aud: 'someone-else' }, { iss: 'https://evil.example' }, { sub: '' }, { exp: Math.floor(Date.now() / 1000) - 600, iat: Math.floor(Date.now() / 1000) - 4200 }, { nonce: 'not-the-one-we-sent' }];
+    for (const override of bad) {
+      const prov = fakeProvider({ google: override });
+      const d = deps({ fetch: prov.fetch });
+      const began = await start(req('/api/dev/auth/google/start'), 'google', d);
+      const to = new URL(began.headers.get('location')!);
+      const state = to.searchParams.get('state')!;
+      prov.nonce = to.searchParams.get('nonce');
+      const back = await callback(req(`/api/dev/auth/google/callback?code=good&state=${state}`, { cookie: `${STATE_COOKIE}=${state}` }), 'google', d);
+      expect(back.headers.get('location'), JSON.stringify(override)).toBe('/developers/join/?signin=failed');
+      expect(cookieValue(back, SESSION_COOKIE)).toBeNull();
+    }
+  });
+  it('sends a nonce to Google and none to GitHub', async () => {
+    const g = await signIn('google');
+    expect(g.to.searchParams.get('nonce')!.length).toBeGreaterThanOrEqual(20);
+    expect((await signIn('github')).to.searchParams.get('nonce')).toBeNull();
   });
   it('treats a provider that answers with an error or no subject as a failed sign-in', async () => {
     const store = new FakeStore();

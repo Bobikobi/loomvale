@@ -1,4 +1,4 @@
-// The developers' area store (public #727, stage 2). One small interface over a key-value store, so the accounts can move to
+// The developers' area store (public issue 727, stage 2). One small interface over a key-value store, so the accounts can move to
 // the game's own database later by writing one adapter (DECISIONS.md, 2026-11-29). The adapter here is the Upstash Redis the
 // site already links for the stage-1 counters. Without its two environment names there is no store: sign-in is closed.
 import { Redis } from '@upstash/redis';
