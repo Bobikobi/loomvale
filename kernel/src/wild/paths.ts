@@ -1,7 +1,7 @@
 /**
  * Paths for the wild (HUNTING 2, FLEE and WANDER): bounded breadth-first maps over a box round the
  * animal, the flee map that keeps out of dead ends, the home map a burrower runs, and ring tiles.
- * Integer only, every loop bounded by the box, neighbours always in the order N E S W.
+ * Integer only, every loop bounded by the box, neighbours visited in the order N E S W.
  */
 import { idiv } from '../num';
 import { d2 } from './senses';
@@ -23,8 +23,9 @@ export interface Field {
 }
 
 export type Open = (x: number, y: number) => boolean;
+export type PreferStep = (candidate: Tile, best: Tile) => boolean;
 
-/** N E S W, the one order every choice breaks ties by. */
+/** N E S W, the default order for ties. */
 export const NEIGHBOURS: readonly Tile[] = [
   [0, -1],
   [1, 0],
@@ -131,8 +132,8 @@ export function valueAt(field: Field, x: number, y: number): number {
   return inBox(field.box, x, y) ? field.v[cell(field.box, x, y)]! : field.none;
 }
 
-/** The open neighbour with the lowest value below the tile's own, ties by N E S W; none at a low point. */
-export function nextTile(field: Field, at: Tile, open: Open): Tile | undefined {
+/** The open neighbour with the lowest value below the tile's own, ties by N E S W unless the caller prefers another step. */
+export function nextTile(field: Field, at: Tile, open: Open, prefer?: PreferStep): Tile | undefined {
   let best: Tile | undefined;
   let bestV = valueAt(field, at[0], at[1]);
   for (const [dx, dy] of NEIGHBOURS) {
@@ -141,7 +142,7 @@ export function nextTile(field: Field, at: Tile, open: Open): Tile | undefined {
     if (!open(x, y)) continue;
     const u = valueAt(field, x, y);
     if (u === field.none) continue;
-    if (bestV === field.none || u < bestV) {
+    if (bestV === field.none || u < bestV || (best && u === bestV && prefer?.([x, y], best))) {
       best = [x, y];
       bestV = u;
     }
@@ -213,10 +214,10 @@ export function ringTiles(center: Tile, rMin: number, rMax: number): Tile[] {
 }
 
 /** One step toward a target: down its breadth-first map when it is reachable inside the box, else undefined. */
-export function stepToward(open: Open, at: Tile, target: Tile): Tile | undefined {
+export function stepToward(open: Open, at: Tile, target: Tile, prefer?: PreferStep): Tile | undefined {
   if (at[0] === target[0] && at[1] === target[1]) return undefined;
   const reach = Math.max(Math.abs(target[0] - at[0]), Math.abs(target[1] - at[1])) + 2;
   const box = boxAround(at, reach);
   const field: Field = { box, v: bfs(open, [target], box, box.w * box.h), none: -1 };
-  return nextTile(field, at, open);
+  return nextTile(field, at, open, prefer);
 }
