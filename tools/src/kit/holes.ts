@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../load';
+import { derivedOf } from '../pngcache';
 
 /** The largest enclosed see-through region the check calls a speck; one pixel more is an opening. */
 export const SPECK_MAX = 24;
@@ -33,6 +34,11 @@ export type Pocket = { frame: number; size: number; x: number; y: number };
  * largest first within a frame. A pixel is see-through below alpha 128, as the importer reads it.
  */
 export function enclosedPockets(picture: Picture, frameWidth: number, frames: number, frameHeight: number = picture.height, cols: number = frames): Pocket[] {
+  // the flood fill is the slowest step of `pnpm check` and a pure function of the picture and the strip's shape: once per picture
+  return derivedOf(picture, `pockets:${frameWidth},${frames},${frameHeight},${cols}`, () => pocketsOf(picture, frameWidth, frames, frameHeight, cols)).slice();
+}
+
+function pocketsOf(picture: Picture, frameWidth: number, frames: number, frameHeight: number, cols: number): Pocket[] {
   const { width, data } = picture;
   const height = frameHeight;
   const count = frameWidth * height;

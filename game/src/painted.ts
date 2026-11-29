@@ -948,7 +948,7 @@ export class PaintedMount {
   /** the land's units, when it streams (scene.json's `tiles`); undefined for a land laid whole */
   readonly tiles?: PaintedTiles;
   /** the stream of units (painted-stream.ts), made at build when the land streams */
-  stream?: PaintedStream<Blob | HTMLImageElement, ImageBitmap>;
+  stream?: PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>;
   /** a streamed land's pieces' alpha by piece index (readUnitAlpha), and the units whose sheet waits to be read */
   private pieceAlpha = new Map<number, Uint8Array>();
   private alphaQueue: StreamUnitMeta[] = [];
@@ -983,7 +983,7 @@ export class PaintedMount {
   /** the wall shade's offset (scene px) and tint at the hour laid last (applyLight) */
   private shadeLook?: { dx: number; dy: number; tint: number };
   /** per streamed layer key whose texture is being laid by bands: the bitmap, its texture's storage, the bands' rows and their cut bitmaps once made, and the next band */
-  private bandJobs = new Map<string, { gen: Generator<void, boolean, void>; layer: StreamLayerMeta; unit: StreamUnitMeta }>();
+  private bandJobs = new Map<string, { gen: Generator<void, boolean, void>; layer: StreamLayerMeta; unit: StreamUnitMeta; flipped: ImageBitmap }>();
   /** per unit key, the ground and walls images laid for it */
   private unitImgs = new Map<string, Phaser.GameObjects.Image>();
   /** per unit (`ux,uy`), a CPU copy of its ground for the figure's edge and contact, made when first read */
@@ -1296,7 +1296,7 @@ export class PaintedMount {
       this.spriteObj.push(o);
     }
     const early = this.early;
-    this.stream = new PaintedStream<Blob | HTMLImageElement, ImageBitmap>(
+    this.stream = new PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>(
       tiles.units,
       this.base,
       {
@@ -1305,8 +1305,9 @@ export class PaintedMount {
           return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(url);
         },
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
-        // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44)
-        decode: (b) => createImageBitmap(b),
+        // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeBoth): the flipped one is what the texture is uploaded from, the
+        // plain one is its image (public #1013: uploaded from the plain bitmap, every unit showed turned over in place)
+        decode: (b) => this.decodeBoth(b),
         upload: (key, img, layer, unit) => this.uploadUnit(key, img, layer, unit),
         band: (key) => this.bandUnit(key),
         drop: (key, layer, unit, was) => this.dropUnit(key, layer, unit, was),
@@ -1333,20 +1334,24 @@ export class PaintedMount {
    * A layer's texture: before the land is first lit, made whole in this frame (first light waits for nothing); after, made empty and laid by bands of BAND_ROWS, one band a
    * frame (bandUnit), and the scene builds on it once the last is in.
    */
-  private uploadUnit(key: string, img: ImageBitmap, layer: StreamLayerMeta, unit: StreamUnitMeta): void | 'bands' {
+  private uploadUnit(key: string, pair: [ImageBitmap, ImageBitmap], layer: StreamLayerMeta, unit: StreamUnitMeta): void | 'bands' {
     return timed(`up.${layer.name}`, () => {
-      if (this.litSince !== undefined && !this.hold.has('nobands') && this.startBands(key, img, layer, unit)) return 'bands';
-      if (!this.world.textures.exists(key)) this.world.textures.addImage(key, img as unknown as HTMLImageElement);
+      if (this.litSince !== undefined && !this.hold.has('nobands') && this.startBands(key, pair, layer, unit)) return 'bands';
+      // the upload is of the flipped bitmap (decodeBoth); the plain one stays as the image the CPU readers draw from
+      const t = this.world.textures.exists(key) ? null : this.world.textures.addImage(key, pair[0] as unknown as HTMLImageElement);
+      if (t) t.source[0]!.image = pair[1] as unknown as HTMLImageElement;
+      if (!this.keepsFlipped()) pair[0].close();
       this.layUnit(key, layer, unit);
       return undefined;
     });
   }
 
   /**
-   * The texture of `key` made empty (bandStorage) under the bitmap as its image, which is what the CPU readers draw from, and its bands to lay, one a frame (bandUnit). False
-   * when the renderer offers no way or the layer is one band (the whole upload then).
+   * The texture of `key` made empty (bandStorage) under the plain bitmap as its image, which is what the CPU readers draw from, and its bands to lay, one a frame (bandUnit),
+   * cut from the flipped bitmap: its rows from the top are the picture's from the bottom, which is how the storage holds them. False when the renderer offers no way or the
+   * layer is one band (the whole upload then).
    */
-  private startBands(key: string, img: ImageBitmap, layer: StreamLayerMeta, unit: StreamUnitMeta): boolean {
+  private startBands(key: string, [flipped, img]: [ImageBitmap, ImageBitmap], layer: StreamLayerMeta, unit: StreamUnitMeta): boolean {
     const textures = this.world.textures;
     if (textures.exists(key) || img.height <= BAND_ROWS) return false;
     const tex = this.bandStorage(img.width, img.height);
@@ -1357,9 +1362,9 @@ export class PaintedMount {
       return false;
     }
     t.source[0]!.image = img as unknown as HTMLImageElement;
-    const gen = this.laidByBands(tex, img, `band.${layer.name}`);
+    const gen = this.laidByBands(tex, flipped, `band.${layer.name}`);
     gen.next(); // the cuts start now, off the main thread
-    this.bandJobs.set(key, { gen, layer, unit });
+    this.bandJobs.set(key, { gen, layer, unit, flipped });
     return true;
   }
 
@@ -1369,6 +1374,7 @@ export class PaintedMount {
     if (!job) return true;
     if (!job.gen.next().done) return false;
     this.bandJobs.delete(key);
+    if (!this.keepsFlipped()) job.flipped.close();
     timed(`up.${job.layer.name}`, () => this.layUnit(key, job.layer, job.unit));
     return true;
   }
@@ -1491,7 +1497,7 @@ export class PaintedMount {
     // the relief joins its colour whichever is whole first; the colour's normal map is the relief's own texture, not a second copy of it (that copy was half a relief's upload)
     if (textures.exists(colourKey) && textures.exists(normalKey) && !this.bandJobs.has(colourKey) && !this.bandJobs.has(normalKey)) {
       const relief = textures.get(normalKey).source[0]!;
-      if (this.hold.has('nobands') || this.hold.has('copyrelief')) textures.get(colourKey).setDataSource(relief.image as HTMLImageElement);
+      if (this.keepsFlipped()) textures.get(colourKey).setDataSource((relief.glTexture as unknown as BandTex).pixels as HTMLImageElement);
       else this.shareStorage(textures.get(colourKey), relief.glTexture as unknown as BandTex);
     }
     if (relief) return;
@@ -1576,7 +1582,9 @@ export class PaintedMount {
   private dropUnit(key: string, layer: StreamLayerMeta, unit: StreamUnitMeta, was: boolean): void {
     if (!was) return;
     const textures = this.world.textures;
-    this.bandJobs.get(key)?.gen.return(false);
+    const job = this.bandJobs.get(key);
+    job?.gen.return(false);
+    job?.flipped.close();
     this.bandJobs.delete(key);
     this.unitImgs.get(key)?.destroy();
     this.unitImgs.delete(key);
@@ -2690,8 +2698,13 @@ export class PaintedMount {
    * A picture decoded twice, off the main thread: flipped and plain. A bitmap's upload ignores the flip an image or a canvas gets (the frames' rows are counted by it), so the texture is
    * uploaded from the flipped one and keeps the plain one as its image, which is what the CPU reads (bitmapTex).
    */
-  private decodeBoth(b: Blob): Promise<[ImageBitmap, ImageBitmap]> {
+  private decodeBoth(b: Blob | HTMLImageElement): Promise<[ImageBitmap, ImageBitmap]> {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
+  }
+
+  /** Whether a unit layer's flipped bitmap outlives its upload: only where the relief is uploaded a second time as its colour's own copy (`hold=nobands`, `hold=copyrelief`). */
+  private keepsFlipped(): boolean {
+    return this.hold.has('nobands') || this.hold.has('copyrelief');
   }
 
   /** A decoded picture as an image texture under `key` (made once): 2 to 3 ms to upload, where a canvas drawn from an <img> was 12 to 20 (the stutter bars of the preview, private #44). */
