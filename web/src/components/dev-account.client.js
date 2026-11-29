@@ -1,3 +1,4 @@
+/* global document, fetch, URLSearchParams, location */
 // The developers' area's one account script (public issue 727, stage 2). It is pasted into every page of the area as text (see
 // Dev.astro), so it is plain browser JavaScript with no imports. It asks /api/dev/me/ who is signed in and changes the words
 // the page already holds: nothing is built from the answer but text (textContent), never markup, and nothing is fetched from
