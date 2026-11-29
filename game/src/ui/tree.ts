@@ -673,12 +673,15 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   );
 
   // the first look: the whole tree on a computer; on a phone the trunk and the first nodes, at a size a finger can take
+  // (its own flag, not vw === 0: a draw the scene asks for may have measured the view before the observer's first call)
+  let observed = false;
   const ro = new ResizeObserver(() => {
     if (!view.isConnected) {
       ro.disconnect();
       return;
     }
-    const first = vw === 0;
+    const first = !observed;
+    observed = true;
     vw = view.clientWidth;
     vh = view.clientHeight;
     if (first && fresh) {
@@ -707,7 +710,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
           run = runScene(sceneHost, plateCanvas, effectsCanvas, sparkCanvas, scene, readColours(view).paper);
           view.classList.add('has-scene');
           view.dataset.sceneReady = sceneKey;
-          draw();
+          redraw();
         };
         go(0);
       })
