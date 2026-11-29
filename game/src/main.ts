@@ -52,7 +52,7 @@ applyDisplay(document.documentElement, perf.settings);
 // behind it (game.ts), and a start pressed before the world is ready waits on a "preparing the valley" bar (ui.ts `begin`)
 app.ui.openTitle(!paintedOff());
 // the kit's atlas sheets start behind the title, beside the engine's download (kit-atlas.ts); the boot cuts them into the sprites' own textures
-const atlas = kitAtlasOf(query);
+const atlas = kitAtlasOf(query, paintedOff() ? 'atlas' : 'atlas-cast');
 requestAnimationFrame(() =>
   requestAnimationFrame(() =>
     setTimeout(
