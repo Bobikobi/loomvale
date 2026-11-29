@@ -28,6 +28,13 @@ export class FakeStore implements DevStore {
     if (ttl) this.ttl.set(key, ttl);
     else this.ttl.delete(key);
   }
+  async setnx(key: string, value: string, ttl?: number) {
+    this.commands++;
+    if (this.data.has(key)) return false;
+    this.data.set(key, value);
+    if (ttl) this.ttl.set(key, ttl);
+    return true;
+  }
   async del(...keys: string[]) {
     this.commands++;
     for (const key of keys) {

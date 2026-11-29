@@ -12,6 +12,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import * as oauth from 'oauth4webapi';
+import { purgeClaims } from './claim-data';
 import { keys as socialKeys, purgeSocial } from './social-data';
 import type { DevStore } from './store';
 
@@ -360,6 +361,7 @@ export async function deleteAccount(request: Request, deps: Deps): Promise<Respo
   const token = readCookie(request, SESSION_COOKIE)!;
   const { user } = found;
   await purgeSocial(deps.store, user.id);
+  await purgeClaims(deps.store, user.id);
   await deps.store.del(k.sess(token), k.ident(user.provider, user.subject), k.user(user.id));
   return new Response(null, { status: 204, headers: { 'Set-Cookie': cleared(SESSION_COOKIE), ...noStore } });
 }
