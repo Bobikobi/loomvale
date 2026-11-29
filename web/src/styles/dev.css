@@ -398,17 +398,17 @@ a {
 
 /* the foot: where to go next, and what this was built from */
 .foot {
-  width: 100%;
-  max-width: calc(880px + 2 * var(--gutter));
+  width: calc(100% - 2 * var(--gutter));
+  max-width: 880px;
   margin: var(--s-12) auto 0;
-  padding: var(--s-4) var(--gutter) var(--s-8);
+  padding: var(--s-4) 0 var(--s-8);
   border-top: var(--px) solid var(--line);
   font-size: var(--t-s);
   line-height: 24px;
   color: var(--fg2);
 }
 .frame-landing .foot {
-  max-width: calc(1180px + 2 * var(--gutter));
+  max-width: 1180px;
 }
 .foot nav {
   display: flex;
