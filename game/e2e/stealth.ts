@@ -91,18 +91,6 @@ window.__stealth = (() => {
       const cap = (params.hp_cap + params.per_point.stamina * s.state.player.attrs.stamina) * 1000;
       s.state.player.hp = 10 * cap;
       s.met.add('core/trader');
-      // Foraging 2 reached and its point placed, so the moonreed's 2.5 s of gathering brings no level-up window: the window holds the
-      // player on the open tile while the wolf's round runs on, and on the painted bank the round leaves no time for it (GPU run of
-      // 28.11). Until #945: the window becomes a notice that takes no input, and this setup goes
-      const p = s.state.player;
-      p.xp['core/foraging'] = Math.max(p.xp['core/foraging'] ?? 0, g().bundle.professions['core/foraging'].xp_levels[0] * 1000);
-      let level = 1;
-      for (const [id, prof] of Object.entries(g().bundle.professions)) {
-        let l = 1;
-        for (const sec of prof.xp_levels) if ((p.xp[id] ?? 0) >= sec * 1000) l++;
-        level += l - 1;
-      }
-      p.spent = level - 1;
       // beside Pell's stall, read from the map's slot: a task is taken from its giver's side (the kernel's accept)
       const stall = g().bundle.map.slots.find((sl) => sl.id === 'core/trader-stall');
       const ways = [[0, 1, 'up'], [-1, 0, 'right'], [1, 0, 'left'], [0, -1, 'down']];
@@ -322,7 +310,7 @@ async function run(page: Page, url: string): Promise<void> {
   // the shot is taken once the gather has begun, so it costs the crossing none of its margin
   await me.snap('eyes-away');
   await me.watchWork();
-  // back into the reeds the moment the gather ends: the window closes about 400 ms later
+  // Back into the reeds the moment the gather ends, with the notice still up.
   await me.step('down');
   ticks.back = await page.eval<number>('__game.session.tick');
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) {
@@ -331,6 +319,7 @@ async function run(page: Page, url: string): Promise<void> {
     throw new Error(`the moonreed crossing started a chase: ${JSON.stringify({ ...ticks, chase, wolfThen: wolf, now: await page.eval<number>('__game.session.tick') })}`);
   }
   if ((await page.eval<number>(`__game.session.state.player.bag['core/moonreed'] ?? 0`)) < 1) throw new Error('the moonreed is not in the bag');
+  await page.waitFor('!!document.querySelector(".levelup-notice:not([hidden])") && !__stealth.state().blocking', 'the level-up notice back in cover', 3000);
   await me.snap('moonreed');
 
   // From cover, as soon as the same open tile enters the real sight
