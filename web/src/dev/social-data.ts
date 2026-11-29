@@ -1,5 +1,5 @@
 /**
- * What the developers' area keeps of likes and comments (public #727, stage 2, PR3), as functions over the `DevStore`: no HTTP
+ * What the developers' area keeps of likes and comments (public issue 727, stage 2, PR3), as functions over the `DevStore`: no HTTP
  * here, so the handlers, the account deletion and the tests all use the same rules.
  *
  * Keys (all under `dev:`):

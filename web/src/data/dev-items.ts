@@ -1,5 +1,5 @@
 /**
- * What a like or a comment of the developers' area is about (public #727, stage 2, PR3): one id for each thing the feed lists,
+ * What a like or a comment of the developers' area is about (public issue 727, stage 2, PR3): one id for each thing the feed lists,
  * made the same way by the page (to label the controls) and by the server (to refuse an id the feed never listed, so no one
  * can fill the store with made-up keys). A pull request is `pr:<number>`. A gap is `gap:<rule>:<record id>:<8 hex of its line>`:
  * the line is in the id because one record can lack two things, and each is its own row with its own heart.

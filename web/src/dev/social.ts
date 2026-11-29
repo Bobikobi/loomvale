@@ -1,5 +1,5 @@
 /**
- * Likes, comments and their moderation for the developers' area (public #727, stage 2, PR3): the handlers behind
+ * Likes, comments and their moderation for the developers' area (public issue 727, stage 2, PR3): the handlers behind
  * /api/dev/{social,likes,like,comments,comment-delete,report,mod}. Each is a function over a request and the `SocialDeps`, so the tests
  * run on a fake store. The rules the plan set from day one:
  *  - only a signed-in account writes; every POST comes from this site (Origin) and from a session cookie that is SameSite=Lax;
