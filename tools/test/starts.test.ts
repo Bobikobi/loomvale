@@ -31,9 +31,7 @@ describe('the core content', () => {
 
   it('leaves every wake tile outside every slot but a named area (a fig bush stood on the slid bank wake)', () => {
     const b = runCheck().assembled.bundle!;
-    const covering = (bundle: typeof b) =>
-      Object.values(bundle.pockets).flatMap((p) => bundle.map.slots.filter((sl) => sl.kind !== 'area' && p.wake.x >= sl.x && p.wake.x < sl.x + sl.w && p.wake.y >= sl.y && p.wake.y < sl.y + sl.h).map((sl) => `${sl.id} over ${p.id}`));
-    expect(covering(b)).toEqual([]);
+    expect(checkStarts(b, {}).filter((i) => i.where === 'slot.area')).toEqual([]);
     // the check names a slot that is moved back over a wake tile
     const wake = b.pockets['core/slid-bank']!.wake;
     const slots = b.map.slots.map((sl) => (sl.id === 'core/west-glade' ? { ...sl, x: wake.x - 1, y: wake.y - 1, w: 3, h: 3 } : sl));

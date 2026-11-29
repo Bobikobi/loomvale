@@ -226,7 +226,7 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
     // nothing is placed on the tile a character wakes on: a node, a spot or a camp laid over it would stand on the figure
     for (const slot of b.map.slots) {
       if (slot.kind !== 'area' && inRect(x, y, slot)) {
-        err(origin[slot.id] ?? 'content/core/map.json', 'slot.area', `the slot ${slot.id} (${slot.x}, ${slot.y}, ${slot.w} x ${slot.h}) covers [${x}, ${y}], the tile ${p.id} wakes on: move or shrink the slot so its area leaves the wake tile free`);
+        err(at(slot.id), 'slot.area', `the slot ${slot.id} (${slot.x}, ${slot.y}, ${slot.w} x ${slot.h}) covers [${x}, ${y}], the tile ${p.id} wakes on: move or shrink the slot so its area leaves the wake tile free`);
       }
     }
     if ((p.pocket_grown ?? 7) < (p.pocket ?? 5)) err(at(p.id), 'pocket.pocket_grown', `the pocket grown (${p.pocket_grown ?? 7} tiles) is smaller than the pocket (${p.pocket ?? 5}): the first task pushes the mist back, never in`);
