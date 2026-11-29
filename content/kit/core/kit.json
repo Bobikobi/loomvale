@@ -991,6 +991,28 @@
         },
         "scale": 0.72
       },
+      "props/sign_hanging": {
+        "file": "props/sign_hanging.png",
+        "w": 64,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "skin"
+        ],
+        "scale": 1.46
+      },
+      "props/sign_hanging_r": {
+        "file": "props/sign_hanging_r.png",
+        "w": 64,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "skin"
+        ],
+        "scale": 1.46
+      },
       "props/standing_stone": {
         "file": "props/standing_stone.png",
         "w": 64,
