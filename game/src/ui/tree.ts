@@ -172,6 +172,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     `${p.node.name}, ${(SIZE_WORDS[p.node.size] ?? p.node.size).toLowerCase()}, ${state === 'learned' ? 'learned' : state === 'open' ? 'can be learned' : 'locked'}`;
 
   /** Draws what is on screen: the lines on the canvas, a button for each node in view and no other, the trunk, the names. */
+  let tokens: ReturnType<typeof readColours> | undefined;
   const draw = () => {
     queued = 0;
     if (!view.isConnected) return;
@@ -188,7 +189,9 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     const br = toWorld(vw, vh);
     const boxIn = (x0: number, y0: number, x1: number, y1: number) => x1 >= tl.x - margin && x0 <= br.x + margin && y1 >= tl.y - margin && y0 <= br.y + margin;
     const ctx = canvas.getContext('2d');
-    const col = ctx ? readColours(view) : undefined;
+    // the theme's tokens, read once a page (a draw runs on every pan frame)
+    if (ctx && !tokens) tokens = readColours(view);
+    const col = ctx ? tokens : undefined;
     const pxr = px();
     const edges = Math.max(1, Math.min(1.6, 0.9 + cam.zoom * 0.5));
     if (ctx && col) {

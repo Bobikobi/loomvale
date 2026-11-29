@@ -298,16 +298,23 @@ export function runScene(host: HTMLElement, plateCanvas: HTMLCanvasElement, effe
     if (!host.isConnected) return;
     const t = (now - T0) / 1000;
     const pulse = (t + 5) % SPARK_PERIOD;
-    // the screen's own rate: a slow wind and a candle read the same at 30 a second, and a device that cannot keep its frames short paints the scene
-    // less often still, so the scene never takes the frames the rest of the game needs (the motion keeps its time, only its steps get fewer)
-    if (last > 0) slow = slow * 0.9 + Math.min(now - last, 200) * 0.1;
+    // the screen's own rate: a slow wind and a candle read the same at 30 a second; a device whose frames run long paints the scene less often,
+    // and one that crawls (software drawing, a very weak phone) lets it rest between long gaps, so the scene never takes the frames the rest of
+    // the game needs (the motion keeps its time, only its steps get fewer)
+    if (last > 0) slow = slow * 0.9 + Math.min(now - last, 2000) * 0.1;
     last = now;
-    const gap = slow > 40 ? 100 : slow > 24 ? 66 : 30;
+    const crawling = slow > 120;
+    const gap = crawling ? slow * 8 : slow > 40 ? 100 : slow > 24 ? 66 : 30;
     if (!calm && now - painted >= gap) {
       painted = now;
       paint(t, pulse);
     }
-    paintSpark(pulse);
+    if (!crawling) paintSpark(pulse);
+    else if (sparkDirty) {
+      sp.setTransform(1, 0, 0, 1, 0, 0);
+      sp.clearRect(0, 0, sparkCanvas.width, sparkCanvas.height);
+      sparkDirty = false;
+    }
     requestAnimationFrame(tick);
   };
   // a page that asks for calm keeps the plate and no motion

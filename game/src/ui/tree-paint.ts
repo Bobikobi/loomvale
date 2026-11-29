@@ -23,8 +23,20 @@ export interface Colours {
   tintInk: (name: string) => string;
 }
 
+const memo = (m: Map<string, string>, key: string, make: () => string): string => {
+  let v = m.get(key);
+  if (v === undefined) {
+    v = make();
+    m.set(key, v);
+  }
+  return v;
+};
+
 export function readColours(el: Element): Colours {
   const css = getComputedStyle(el);
+  // a school's colour is looked up once a read, not once a node: a big tree paints a thousand of them in a draw
+  const tints = new Map<string, string>();
+  const inks = new Map<string, string>();
   const get = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   return {
     ink: get('--kit-ink', '#f5f4ef'),
@@ -32,26 +44,36 @@ export function readColours(el: Element): Colours {
     quiet: get('--kit-canvas-line', '#4d3c22'),
     brass: get('--kit-brass', '#c9a96a'),
     brassDark: get('--kit-brass-dark', '#7c6335'),
-    tint: (n) => get(`--kit-tree-${n}`, '#9e6b3c'),
-    tintInk: (n) => get(`--kit-tree-${n}-ink`, '#c99a5e'),
+    tint: (n) => memo(tints, n, () => get(`--kit-tree-${n}`, '#9e6b3c')),
+    tintInk: (n) => memo(inks, n, () => get(`--kit-tree-${n}-ink`, '#c99a5e')),
   };
 }
 
 /** A colour at an alpha, from a `#rrggbb` token. */
+const alphas = new Map<string, string>();
 export function withAlpha(hex: string, a: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return hex;
-  const n = parseInt(m[1]!, 16);
-  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  const key = `${hex}|${a}`;
+  let v = alphas.get(key);
+  if (v === undefined) {
+    const m = /^#([0-9a-f]{6})$/i.exec(hex);
+    if (m) {
+      const n = parseInt(m[1]!, 16);
+      v = `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+    } else v = hex;
+    // the few tokens and alphas the painters use; a theme change adds a few more
+    if (alphas.size > 4000) alphas.clear();
+    alphas.set(key, v);
+  }
+  return v;
 }
 
 /** A line with a soft outer light: a wide faint stroke under a crisp one. `fadeTo` makes it fade out along its length. */
 export function paintLine(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, colour: string, opts: { glow?: number; width?: number; dashed?: boolean; alpha?: number; fadeTo?: number } = {}): void {
   const width = opts.width ?? 1;
   const alpha = opts.alpha ?? 1;
-  ctx.save();
+  // no save and restore (a big tree paints a thousand lines a draw): what is set here is put back below
   ctx.lineCap = 'round';
-  ctx.setLineDash(opts.dashed ? [width * 4, width * 4] : []);
+  if (opts.dashed) ctx.setLineDash([width * 4, width * 4]);
   const stroke = (w: number, a: number) => {
     if (opts.fadeTo !== undefined) {
       const g = ctx.createLinearGradient(ax, ay, bx, by);
@@ -69,7 +91,7 @@ export function paintLine(ctx: CanvasRenderingContext2D, ax: number, ay: number,
   };
   if ((opts.glow ?? 0) > 0) stroke(width + opts.glow!, 0.14 * alpha);
   stroke(width, alpha);
-  ctx.restore();
+  if (opts.dashed) ctx.setLineDash([]);
 }
 
 const ring = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string, width: number) => {
@@ -92,7 +114,6 @@ export interface MedallionOpts {
 export function paintMedallion(ctx: CanvasRenderingContext2D, c: Colours, x: number, y: number, r: number, o: MedallionOpts): void {
   const tint = c.tint(o.tint);
   const tintInk = c.tintInk(o.tint);
-  ctx.save();
   if (o.look === 'lit') {
     ctx.shadowColor = tint;
     ctx.shadowBlur = Math.max(6, r * 0.9);
@@ -117,8 +138,8 @@ export function paintMedallion(ctx: CanvasRenderingContext2D, c: Colours, x: num
   if (o.inBuild) {
     ctx.setLineDash([3, 3]);
     ring(ctx, x, y, r + (o.size === 'corner' || o.size === 'keystone' ? 11 : 9), c.ink, 1.5);
+    ctx.setLineDash([]);
   }
-  ctx.restore();
 }
 
 /**
