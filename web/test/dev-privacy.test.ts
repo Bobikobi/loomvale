@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { S1_COUNTER_TTL_S, S1_RATE_TTL_S, S1_REPORT_MAX, S1_REPORTS_KEPT } from '../../schema/src/s1';
+import { S1_COUNTER_TTL_S, S1_RATE_TTL_S, S1_REPORT_MAX, S1_REPORT_TTL_S, S1_REPORTS_KEPT } from '../../schema/src/s1';
 import { AUTH_RATE, SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -60,7 +60,9 @@ describe('the privacy page', () => {
     expect(text).toContain(`The counts are kept for ${S1_COUNTER_TTL_S / 86400} days`);
     expect(text).toContain(`together with the minute, for ${S1_RATE_TTL_S} seconds`);
     expect(text).toContain(`up to ${S1_REPORT_MAX} characters`);
-    expect(text).toContain(`newest ${S1_REPORTS_KEPT} reports`);
+    const counted = S1_REPORT_TTL_S / 86400;
+    expect(text).toContain(`Each report stops being counted after ${counted} days and is deleted from our store at the latest ${counted} days after that (the ${S1_REPORTS_KEPT} newest per record are kept).`);
+    expect(text).toContain('Reports sent before this change went live have no end date yet.');
     const feedback = read('web/src/feedback/handler.ts');
     expect(text).toContain(`up to ${Number(/const TEXT_MAX = ([\d_]+)/.exec(feedback)![1]!.replace(/_/g, '')).toLocaleString('en-US')} characters`);
     expect(text).toContain(`more than ${['zero', 'one', 'two', 'three', 'four', 'five'][Number(/const RATE_LIMIT = (\d+)/.exec(feedback)![1])]} messages a minute`);

@@ -339,11 +339,13 @@ function refuse(message: string): never {
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
-export function walkableFor(bundle: Bundle) {
-  let fn = walkableCache.get(bundle);
+const footTileCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
+export function walkableFor(bundle: Bundle, kitFeet = false) {
+  const cache = kitFeet ? footTileCache : walkableCache;
+  let fn = cache.get(bundle);
   if (!fn) {
-    fn = makeWalkable(bundle);
-    walkableCache.set(bundle, fn);
+    fn = makeWalkable(bundle, kitFeet);
+    cache.set(bundle, fn);
   }
   return fn;
 }
@@ -359,12 +361,12 @@ export function stepRuleFor(bundle: Bundle) {
   return fn;
 }
 
-/** The shortest four-way path to a tile, limited to a square and a maximum number of steps. */
+/** The shortest four-way path for a walk report. A report names tiles and may pass beside a kit foot inside a tile. */
 export function walkDistance(bundle: Bundle, state: State, from: Tile, target: Tile, maxSteps: number): number | undefined {
   const validTile = (tile: Tile): boolean =>
     Array.isArray(tile) && tile.length === 2 && tile.every(Number.isSafeInteger);
   if (!validTile(from) || !validTile(target) || !Number.isSafeInteger(maxSteps) || maxSteps < 0) return undefined;
-  const walkable = walkableFor(bundle);
+  const walkable = walkableFor(bundle, true);
   const stepOpen = stepRuleFor(bundle);
   if (!walkable(target[0], target[1], state.player)) return undefined;
   if (from[0] === target[0] && from[1] === target[1]) return 0;
@@ -1744,7 +1746,7 @@ function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'
   }
   const { b, s } = ctx;
   if (!Array.isArray(at) || at.length !== 2 || !Number.isSafeInteger(at[0]) || !Number.isSafeInteger(at[1])) refuse('Where are you?');
-  if (!walkableFor(b)(at[0], at[1], s.player)) refuse('You cannot stand there.');
+  if (!walkableFor(b, true)(at[0], at[1], s.player)) refuse('You cannot stand there.');
   const reach = 2 + idiv(ctx.tick - s.player.movedAt, gaitStepMs(b, s, gait));
   if (Math.max(Math.abs(at[0] - s.player.at[0]), Math.abs(at[1] - s.player.at[1])) > reach) refuse('That is further than a walk goes in that time.');
   arrive(ctx, at, gait);
@@ -1808,7 +1810,7 @@ function checkTravel(ctx: Ctx, target: Tile, gait: Gait = 'walk'): void {
   const dy = target[1] - from[1];
   if (Math.abs(dx) > reach || Math.abs(dy) > reach) refuse('That is further than a walk goes in that time.');
   if (walkDistance(b, s, from, target, reach) === undefined) {
-    if (!walkableFor(b)(target[0], target[1], s.player)) refuse('You cannot stand there.');
+    if (!walkableFor(b, true)(target[0], target[1], s.player)) refuse('You cannot stand there.');
     refuse('That is further than a walk goes in that time.');
   }
 }

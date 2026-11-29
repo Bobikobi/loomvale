@@ -206,7 +206,7 @@ describe('the moment can happen from every wake pocket', () => {
     for (; ms < 400; ms += 100) wildStep(b, w, s, STILL(), ms);
     if (from!.at[0] !== wake[0] || from!.at[1] !== wake[1]) {
       s.player.at = [from!.at[0], from!.at[1]];
-      ms += b.params.walk_step_ms;
+      ms += b.params.load.light_step_ms;
     }
     const readyAt = ms + charge;
     for (; ms <= readyAt; ms += 100) wildStep(b, w, s, STILL(), ms);

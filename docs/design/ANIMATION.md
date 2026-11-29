@@ -84,7 +84,7 @@ Rotation of a drawn part breaks the pixel grid, so a code part moves by translat
 
 ### 5.1 Pace: how many poses a second a body needs
 
-A distance-locked clip shows the pose that matches the distance walked, so the feet do not slide. At 190 ms a tile the body moves 337 art px a second, and a clip needs `speed / travel_per_pose` poses a second, which must stay at or under 30 (each pose stays two 60 Hz frames; `poses_per_s_max` in [anim.json](../../tools/anim/anim.json)).
+A distance-locked clip shows the pose that matches the distance walked, so the feet do not slide. (The pace moved on 2026-11-29, the owner's pick: an empty-handed body walks at `load.light_step_ms` 364 ms a tile, 176 art px a second, 4.0 body heights a second at the 50 px figure; the table below was measured at the old 190 ms and its numbers are kept as the record, DECISIONS 2026-11-29.) At 190 ms a tile the body moves 337 art px a second, and a clip needs `speed / travel_per_pose` poses a second, which must stay at or under 30 (each pose stays two 60 Hz frames; `poses_per_s_max` in [anim.json](../../tools/anim/anim.json)).
 
 | Clip (8 poses, forager) | travel per pose, down / left | poses a second at 337 px/s | at 674 px/s (a run at half the step) |
 |---|---|---|---|

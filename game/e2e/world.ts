@@ -111,7 +111,7 @@ function openRoute(cells: string[], from: [number, number], to: [number, number]
 }
 
 async function toTheWorld(page: Page, url: string, id: string): Promise<void> {
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}&hold=clock`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=${id}&hold=clock,grade`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
