@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "635 rows (576 with art, 59 n/a): 5 16px, 274 rich, 230 drawn clip, 67 code-drawn, 0 missing",
+  "summary": "637 rows (578 with art, 59 n/a): 5 16px, 276 rich, 230 drawn clip, 67 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
-    "rich": 274,
+    "rich": 276,
     "drawn clip": 230,
     "code-drawn": 67,
     "missing": 0,
@@ -28,7 +28,7 @@
     },
     "creature": {
       "16px": 0,
-      "rich": 5,
+      "rich": 7,
       "drawn clip": 36,
       "code-drawn": 0,
       "missing": 0,
@@ -950,12 +950,32 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
+      "id": "core/roe@1,24",
+      "kind": "creature",
+      "where": "1,24",
+      "state": "rich",
+      "frames": 4,
+      "note": "spot 41, deer; core/base-kit:creatures/roe",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe.png"
+    },
+    {
       "id": "core/roe@2,9",
       "kind": "creature",
       "where": "2,9",
       "state": "rich",
       "frames": 4,
       "note": "spot 16, deer; core/base-kit:creatures/roe",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe.png"
+    },
+    {
+      "id": "core/roe@21,21",
+      "kind": "creature",
+      "where": "21,21",
+      "state": "rich",
+      "frames": 4,
+      "note": "spot 42, deer; core/base-kit:creatures/roe",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/roe.png"
     },
@@ -4682,7 +4702,7 @@
     {
       "id": "ceosisrael/glade-figs#1",
       "kind": "node",
-      "where": "5,13",
+      "where": "3,15",
       "state": "rich",
       "frames": null,
       "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
@@ -5562,7 +5582,7 @@
     {
       "id": "core/town-lantern",
       "kind": "prop",
-      "where": "22,4",
+      "where": "24,4",
       "state": "rich",
       "frames": null,
       "note": "note; core/base-kit:props/lantern_post",
