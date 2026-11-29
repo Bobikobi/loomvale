@@ -24,7 +24,7 @@ Cleared and not rows: the maintainers' `tools/` (art, kit, anim, painted-store) 
 
 | Id | Status | What | Why | Where | How long | Who sees it | Files |
 |---|---|---|---|---|---|---|---|
-| HS-1 | LIVE | The request itself: address, time, the page asked for, browser string, referrer, as any web host sees it. For the API routes also the function's own log lines. | To serve the page and keep it running. | Vercel (the site's host). | The host's own: runtime logs 1 hour on the Hobby plan, 1 day on Pro (Vercel docs, read 2026-11-29). Which plan the site runs on: `OPEN, the manager supplies`. | Vercel; the owner. | `vercel.json`, `.github/workflows/deploy.yml` |
+| HS-1 | LIVE | The request itself: address, time, the page asked for, browser string, referrer, as any web host sees it. For the API routes also the function's own log lines. | To serve the page and keep it running. | Vercel (the site's host). | The host's own: runtime logs 1 hour on the Hobby plan, 1 day on Pro (Vercel docs, read 2026-11-29). The site runs on the **Hobby** plan (on record 31.10; the owner confirms). | Vercel; the owner. | `vercel.json`, `.github/workflows/deploy.yml` |
 | HS-2 | LIVE | Vercel Web Analytics: page address, referrer, browser, system, device type, country and city, time. A visitor is told apart for one day by a hash of the request. Per Vercel it sets no cookie and keeps no visitor across days or sites. Vercel's pages do not say what the hash is made of or whether the address is kept (checked 2026-11-29); the site treats the address as handled. | To count visits and see which pages work. | The script `/_vercel/insights/script.js` on every page of the site and of the demo; data goes to Vercel. | Reporting window 1 month (Hobby), 12 months (Pro); Vercel may keep longer (Vercel docs, read 2026-11-29). | Vercel; the owner. | `web/src/layouts/Site.astro`, `web/src/layouts/Dev.astro`, `game/index.html` |
 | HS-3 | LIVE | Nothing is set in the visitor's cookie jar by the site or the demo. The only cookies in the code are the developer sign-in's (DV-3, DV-4) and the staging server's (SV-8). | n/a | n/a | n/a | n/a | `web/src/dev/auth.ts`, `server/src/auth/cookies.ts` |
 
@@ -117,7 +117,7 @@ Not reachable by players. The deploy notes say "the name is not given to players
 
 ## I. Processors and platforms named above
 
-Vercel (host and analytics, HS-1, HS-2), Upstash (Redis: CT, DV rows; region chosen by the owner, `OPEN, the manager supplies`), GitHub (repository, issues, gist, sign-in, CLA, hub reads), Google and Discord (sign-in providers), Resend (email, staging only for now), DB-IP (a data file, no personal data leaves). Each one's own terms apply to what it holds. The processor agreements the owner has signed or accepted are `OPEN, the manager supplies` (Vercel's DPA covers Enterprise and Pro customers, per its page read 2026-11-29).
+Vercel (host and analytics, HS-1, HS-2), Upstash (Redis: CT, DV rows; region chosen by the owner, `OPEN, the manager supplies`), GitHub (repository, issues, gist, sign-in, CLA, hub reads), Google and Discord (sign-in providers), Resend (email, staging only for now), DB-IP (a data file, no personal data leaves). Each one's own terms apply to what it holds. The processor agreements the owner has signed or accepted are `OPEN, the manager supplies` (Vercel's DPA covers Enterprise and Pro customers and does not name Hobby, per its page read 2026-11-29; the site is on Hobby, on record 31.10, the owner confirms).
 
 ## J. Not found (so the page may say so)
 
