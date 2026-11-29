@@ -263,7 +263,7 @@ export class Session implements GameSession {
     }
   }
 
-  static restore(bundle: Bundle): Session | undefined {
+  static restore(bundle: Bundle, kitFeet = false): Session | undefined {
     const file = readSave();
     if (!file) return undefined;
     let state: State;
@@ -334,7 +334,7 @@ export class Session implements GameSession {
     if (kept && isSeed(kept.seed) && Array.isArray(kept.log) && state.content === file.content) {
       session.opening = { seed: kept.seed, log: kept.log, full: kept.full === true };
     }
-    const walkable = makeWalkable(bundle);
+    const walkable = makeWalkable(bundle, kitFeet);
     const [x, y] = file.pos;
     session.pos = walkable(x, y, state.player) && state.player.at.join() === stoodAt ? [x, y] : [state.player.at[0], state.player.at[1]];
     if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = [bundle.map.spawn.x, bundle.map.spawn.y];
