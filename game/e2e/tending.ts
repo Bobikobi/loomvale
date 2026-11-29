@@ -430,13 +430,6 @@ class Tender {
     await this.page.waitFor(`__tend.tracker().includes('it has the wood: wait for dawn')`, 'the journal to wait for dawn', 5000);
     return fed;
   }
-
-  async handleLevelUp(): Promise<void> {
-    for (let i = 0; i < 12 && (await this.page.eval<boolean>('!!document.querySelector(".levelup-layer")')); i++) {
-      await this.page.press('Enter');
-      await sleep(150);
-    }
-  }
 }
 
 async function start(page: Page, name: string): Promise<void> {
@@ -590,8 +583,6 @@ async function run(page: Page, url: string): Promise<void> {
   await me.choose('The long night');
   await page.waitFor(`__game.session.state.player.quests[${JSON.stringify(QUEST)}] === 'done'`, 'Maru to take the long night');
   await page.waitFor(`__game.session.state.player.recipes.includes('core/bandage')`, 'the bandage recipe');
-  await me.clearPlainDialog();
-  await me.handleLevelUp();
   await me.clearPlainDialog();
   if ((await me.warnings()) !== 1) throw new Error('the warning count changed after the vigil');
   await me.snap('handed-in');
