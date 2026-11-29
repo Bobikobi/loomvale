@@ -160,12 +160,12 @@ async function start(page: Page): Promise<void> {
   await page.eval(TAKE_GROUND);
 }
 
-/** Reads every box on screen to its end, a line at a time once it is typed, and any level-up after them. */
+/** Reads every story box on screen to its end, a line at a time once it is typed. */
 async function readThrough(page: Page, what: string): Promise<void> {
   const now = `(() => {
     const d = __hud.dialog();
     if (d) return d.options.length > 0 ? 'options' : d.typed ? 'typed' : '';
-    return document.querySelector('.levelup-layer') ? 'level' : 'none';
+    return 'none';
   })()`;
   for (let presses = 0; presses < 40; presses++) {
     let open = await page.waitFor<string>(now, `${what}: a line to be typed`, 10_000);

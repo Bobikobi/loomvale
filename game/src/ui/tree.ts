@@ -654,7 +654,24 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     el.title = `Show ${sc.name} (${i + 1})`;
     return el;
   });
-  const schoolsRow = h('nav', { class: 'tree-schools', 'aria-label': 'Show one school' }, schoolButtons, button('Whole tree', () => fit(tree.bounds), 'kit-btn tree-fit'));
+  // the school row: the schools scroll sideways in their own lane and "Whole tree" stays at the end, so no tab sits under another control. When the
+  // schools do not all fit, a "more" button shows (and a brass edge on the left once the lane has moved): the row says it goes on.
+  const schoolLane = h('div', { class: 'tree-school-lane' }, schoolButtons);
+  const moreSchools = button('\u203a', () => schoolLane.scrollBy({ left: Math.max(120, schoolLane.clientWidth * 0.8), behavior: 'smooth' }), 'kit-btn tree-more');
+  moreSchools.setAttribute('aria-label', 'More schools');
+  const wholeTree = button('Whole tree', () => fit(tree.bounds), 'kit-btn tree-fit');
+  const schoolsRow = h('nav', { class: 'tree-schools', 'aria-label': 'Show one school' }, schoolLane, moreSchools, wholeTree);
+  /** Which cues the row shows: the lane's content against the room it has without the "more" button, so showing it never flips the answer. */
+  const cueSchools = () => {
+    const last = schoolButtons[schoolButtons.length - 1];
+    const need = last ? last.offsetLeft + last.offsetWidth : 0;
+    const room = schoolsRow.clientWidth - wholeTree.offsetWidth - 6;
+    if (room > 0) schoolsRow.classList.toggle('goes-on', need > room);
+    schoolLane.classList.toggle('moved', schoolLane.scrollLeft > 1);
+    moreSchools.disabled = schoolLane.scrollLeft + schoolLane.clientWidth >= schoolLane.scrollWidth - 1;
+  };
+  schoolLane.addEventListener('scroll', cueSchools, { passive: true });
+  new ResizeObserver(cueSchools).observe(schoolsRow);
   const zoomOut = button('-', () => zoomAt(0.8), 'kit-btn tree-zoom-out');
   const zoomIn = button('+', () => zoomAt(1.25), 'kit-btn tree-zoom-in');
   zoomOut.setAttribute('aria-label', 'Zoom out');

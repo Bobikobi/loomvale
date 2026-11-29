@@ -16,7 +16,8 @@ const hub = (existsSync(builtData) ? JSON.parse(readFileSync(builtData, 'utf8'))
 
 // ---------------------------------------------------------------- contrast
 
-const hex = Object.fromEntries([...tokens.matchAll(/--([a-z0-9]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
+// the palette, and the developers' night set beside it (its names carry a dash, --dn-bg)
+const hex = Object.fromEntries([...(tokens + read('design/dev-night.css')).matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
 const channel = (v: number): number => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 const luminance = (c: string): number => 0.2126 * channel(parseInt(c.slice(1, 3), 16)) + 0.7152 * channel(parseInt(c.slice(3, 5), 16)) + 0.0722 * channel(parseInt(c.slice(5, 7), 16));
 export const ratio = (a: string, b: string): number => {
@@ -27,7 +28,7 @@ export const ratio = (a: string, b: string): number => {
 /** The roles a theme block sets, resolved to palette hex: `--bg: var(--paper)` becomes the paper's hex. */
 function roles(marker: string): Record<string, string> {
   const block = css.slice(css.indexOf(`/* THEME:${marker}`)).match(/\{([^}]*)\}/)![1]!;
-  return Object.fromEntries([...block.matchAll(/--([a-z0-9]+):\s*var\(--([a-z0-9]+)\)/g)].map((m) => [m[1]!, hex[m[2]!]!]));
+  return Object.fromEntries([...block.matchAll(/--([a-z0-9-]+):\s*var\(--([a-z0-9-]+)\)/g)].map((m) => [m[1]!, hex[m[2]!]!]).filter(([, v]) => v !== undefined));
 }
 const THEMES = { day: roles('day'), night: roles('night') };
 /** Text roles read on the ground; the chips and the label read ink on their own pale fill in both versions. */
@@ -51,8 +52,18 @@ describe('contrast, day and night (F4)', () => {
   });
   it('is the same night in the block a browser asking for dark gets without the script', () => {
     const asked = css.slice(css.indexOf('@media (prefers-color-scheme: dark)')).match(/:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/)![1]!;
-    const resolved = Object.fromEntries([...asked.matchAll(/--([a-z0-9]+):\s*var\(--([a-z0-9]+)\)/g)].map((m) => [m[1]!, hex[m[2]!]!]));
+    const resolved = Object.fromEntries([...asked.matchAll(/--([a-z0-9-]+):\s*var\(--([a-z0-9-]+)\)/g)].map((m) => [m[1]!, hex[m[2]!]!]).filter(([, v]) => v !== undefined));
     expect(resolved).toEqual(THEMES.night);
+  });
+  it('gives the night\'s shape, not only its colours, the same in both blocks, and the day none', () => {
+    const body = (from: RegExp): string => css.match(from)![1]!.replace(/\s+/g, ' ').trim();
+    const chosen = body(/:root\[data-theme='night'\]\s*\{([^}]*)\}/);
+    const asked = body(/:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/);
+    expect(asked).toBe(chosen);
+    expect(chosen).toContain('--r: var(--dn-radius)');
+    expect(chosen).toContain('--shadow: var(--dn-shadow)');
+    const day = body(/:root,\s*:root\[data-theme='day'\]\s*\{([^}]*)\}/);
+    for (const flat of ['--r: 0', '--rs: 0', '--rp: 0', '--shadow: none', '--card-bw: 0']) expect(day).toContain(flat);
   });
   it('reports the lowest ratios', () => {
     for (const theme of ['day', 'night']) {
@@ -81,9 +92,9 @@ describe('the choice of version', () => {
 // ---------------------------------------------------------------- F3: what loads
 
 describe('what the page loads (F3)', () => {
-  it('has the Web Analytics pair and one small script, nothing else', () => {
+  it('has the Web Analytics pair, the theme script and the account script, nothing else', () => {
     const scripts = html.match(/<script\b[^>]*>/g) ?? [];
-    expect(scripts).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>']);
+    expect(scripts).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>', '<script>']);
   });
   it('fetches nothing from another origin: no external script, style, font, image or import', () => {
     // the canonical link names this page, it loads nothing

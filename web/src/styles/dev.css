@@ -1,4 +1,6 @@
 @import '../../../design/tokens.css';
+/* the night version's own set (look A of the owner's pick); the game never imports it (web/test/dev-night.test.ts) */
+@import '../../../design/dev-night.css';
 
 /*
  * The developers' area (issue 727; DECISIONS.md, 2026-11-15 and 2026-11-22): the frame (a side menu on a wide screen, a bar of
@@ -30,29 +32,61 @@
   --line: var(--paper2);
   --accent: var(--green);
   --alert: var(--red);
+  /* what a version gives the shape: by day all of it is nothing (square, flat, a list ruled by its lines), so the day is as it was */
+  --surface: var(--paper);
+  --accent-ink: var(--paper);
+  --r: 0;
+  --rs: 0;
+  --rp: 0;
+  --shadow: none;
+  --card-bw: 0;
+  --card-pad: 0;
+  --card-gap: 0;
   color-scheme: light;
 }
 /* THEME:night */
 :root[data-theme='night'] {
-  --bg: var(--ink);
-  --fg: var(--paper);
-  --fg2: var(--paper2);
-  --muted: var(--grey2);
-  --line: var(--ink2);
-  --accent: var(--green3);
-  --alert: var(--gold);
+  --bg: var(--dn-bg);
+  --fg: var(--dn-ink);
+  --fg2: var(--dn-ink2);
+  --muted: var(--dn-muted);
+  --line: var(--dn-line);
+  --accent: var(--dn-accent);
+  --alert: var(--dn-gap);
+  --surface: var(--dn-surface);
+  --accent-ink: var(--dn-accent-ink);
+  /* the pick's hairline, two radii and the card's shadow: look A */
+  --px: var(--dn-bw);
+  --r: var(--dn-radius);
+  --rs: var(--dn-radius-s);
+  --rp: var(--dn-radius-pill);
+  --shadow: var(--dn-shadow);
+  --card-bw: var(--dn-bw);
+  --card-pad: var(--s-4);
+  --card-gap: var(--s-3);
   color-scheme: dark;
 }
 /* THEME:night-without-script: a reader whose browser asks for dark and who has not chosen */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --bg: var(--ink);
-    --fg: var(--paper);
-    --fg2: var(--paper2);
-    --muted: var(--grey2);
-    --line: var(--ink2);
-    --accent: var(--green3);
-    --alert: var(--gold);
+    --bg: var(--dn-bg);
+    --fg: var(--dn-ink);
+    --fg2: var(--dn-ink2);
+    --muted: var(--dn-muted);
+    --line: var(--dn-line);
+    --accent: var(--dn-accent);
+    --alert: var(--dn-gap);
+    --surface: var(--dn-surface);
+    --accent-ink: var(--dn-accent-ink);
+    /* the pick's hairline, two radii and the card's shadow: look A */
+    --px: var(--dn-bw);
+    --r: var(--dn-radius);
+    --rs: var(--dn-radius-s);
+    --rp: var(--dn-radius-pill);
+    --shadow: var(--dn-shadow);
+    --card-bw: var(--dn-bw);
+    --card-pad: var(--s-4);
+    --card-gap: var(--s-3);
     color-scheme: dark;
   }
 }
@@ -156,7 +190,7 @@ a {
   display: flex;
   flex-direction: column;
   padding: var(--s-4) var(--s-3);
-  background: var(--bg);
+  background: var(--surface);
   border-right: var(--px) solid var(--fg);
 }
 .menu .brand {
@@ -190,7 +224,7 @@ a {
 }
 .menu a[aria-current='page'] {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
 }
 .menu .who {
   margin-top: auto;
@@ -251,8 +285,8 @@ a {
   cursor: pointer;
   white-space: nowrap;
 }
-.btn[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
 }
 .bar #theme {
   margin-left: auto;
@@ -320,8 +354,13 @@ a {
   margin-left: var(--s-2);
 }
 .item {
-  padding: var(--s-4) 0;
+  padding: var(--s-4) var(--card-pad);
+  margin-bottom: var(--card-gap);
+  border: var(--card-bw) solid var(--line);
   border-bottom: var(--px) solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   display: grid;
   gap: var(--s-2);
 }
@@ -460,7 +499,7 @@ a {
   padding: 0 var(--s-4);
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
 }
 .act.join:hover {
   border-color: var(--fg);
@@ -470,6 +509,26 @@ a {
   background: var(--bg);
   outline: var(--px) solid var(--alert);
   outline-offset: calc(-1 * var(--px));
+}
+
+/* the shape a version gives (look A by night; by day each value is 0 or none and nothing here shows) */
+.btn,
+.act {
+  border-radius: var(--r);
+}
+.menu a:not(.brand) {
+  border-radius: var(--rs);
+}
+.chip,
+.meter,
+.meter i {
+  border-radius: var(--rp);
+}
+.peek,
+.steps li {
+  background: var(--surface);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
 }
 
 /* the landing (look B): a hero, the work as it is right now, three steps */
@@ -502,7 +561,7 @@ a {
   min-height: 52px;
   padding: 0 var(--s-6);
   font-size: 18px;
-  cursor: not-allowed;
+  text-decoration: none;
   border-color: var(--fg);
 }
 .btn.sign span {
@@ -535,6 +594,27 @@ a {
 .feedlink {
   margin-top: var(--s-4);
   text-decoration: none;
+}
+/* signed in: the account panel stands where the buttons were */
+.account {
+  margin-top: var(--s-6);
+  max-width: 34em;
+}
+.account .actions,
+.account .confirm .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.account .actions .btn {
+  margin-top: 0;
+  text-decoration: none;
+}
+.account .confirm {
+  margin-top: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--alert);
 }
 .peek {
   padding: var(--s-4) var(--s-6) var(--s-4);
@@ -627,7 +707,7 @@ a {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--s-1);
     padding: 0 var(--s-1) env(safe-area-inset-bottom, 0px);
-    background: var(--bg);
+    background: var(--surface);
     border-top: var(--px) solid var(--fg);
   }
   .tabs a {

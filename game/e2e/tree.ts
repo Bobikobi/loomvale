@@ -129,7 +129,7 @@ async function tapNode(page: Page, k: string): Promise<void> {
     const count = await page.eval<number>(`document.querySelectorAll('.tree-schools .tree-school').length`);
     for (let i = 1; i <= count && !box; i++) {
       // Page.tap scrolls the button into the school row before measuring its centre.
-      await page.tap(`.tree-schools > .tree-school:nth-child(${i})`);
+      await page.tap(`.tree-schools .tree-school:nth-child(${i})`);
       // The school fit queues a draw on the next frame, which can mount the node.
       await page.eval(`new Promise((resolve) => requestAnimationFrame(() => resolve()))`);
       box = await page.eval<Pick<Box, 'x' | 'y'> | null>(find);
@@ -187,6 +187,7 @@ async function newGame(page: Page, url: string, viewport: Viewport, race: string
     s.save();
   })()`);
   await continueGame(page, url);
+  if (await page.eval<boolean>('!!document.querySelector(".levelup-notice:not([hidden])")')) throw new Error('saved skill points showed a new level-up notice');
 }
 
 /** Moves the player to the town square, where a node can be learned, and saves. */
@@ -453,6 +454,26 @@ async function phone(page: Page, url: string): Promise<void> {
   })()`);
   if (stack) throw new Error(stack);
   log('two columns: schools over the map, the build then the card beside it');
+
+  // the school row on a phone: every tab is whole inside its lane, or the lane scrolls and says so with the "more" button; none sits under the
+  // right-hand pane, and "Whole tree" is always whole (the first phone still of the tree cut it off, 29.11)
+  const tabsFault = await page.eval<string>(`(() => {
+    const r = (el) => el.getBoundingClientRect();
+    const row = document.querySelector('.tree-schools'), lane = document.querySelector('.tree-school-lane'), more = document.querySelector('.tree-more');
+    const whole = r(document.querySelector('.tree-fit')), side = r(document.querySelector('.tree-phone-side')), lr = r(lane), rr = r(row);
+    if (rr.right > side.left + 1 || lr.right > side.left + 1) return 'the school row reaches under the right pane (' + Math.round(rr.right) + ' against ' + Math.round(side.left) + ')';
+    if (whole.left < rr.left - 1 || whole.right > rr.right + 1 || whole.width < 44) return 'Whole tree is cut off: ' + Math.round(whole.left) + ' to ' + Math.round(whole.right) + ' in a row of ' + Math.round(rr.left) + ' to ' + Math.round(rr.right);
+    const tabs = [...document.querySelectorAll('.tree-schools .tree-school')].map(r);
+    if (tabs.some((t) => t.left < lr.left - 1 || t.right > lr.right + 1)) {
+      if (lane.scrollWidth <= lane.clientWidth) return 'a school tab is cut off and the lane does not scroll';
+      if (!row.classList.contains('goes-on') || getComputedStyle(more).display === 'none') return 'the schools go on past the lane and the row shows no cue';
+      const m = r(more);
+      if (m.width < 44 || m.height < 44 || m.left < lr.right - 1 || m.right > whole.left + 1) return 'the more button is not a whole 44 px target beside the lane';
+    }
+    return '';
+  })()`);
+  if (tabsFault) throw new Error(tabsFault);
+  log('school row: every tab whole or the row scrolls with a visible cue, Whole tree whole, nothing under the right pane');
 
   // Sample nodes clear of the edges and other controls at four points 21 px from their centres.
   const misses = await page.eval<string[]>(`(() => {

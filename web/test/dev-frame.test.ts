@@ -14,7 +14,7 @@ const css = read('web/src/styles/dev.css');
 const tokens = read('design/tokens.css');
 const textOf = (html: string): string => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '');
 
-const hex = Object.fromEntries([...tokens.matchAll(/--([a-z0-9]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
+const hex = Object.fromEntries([...(tokens + read('design/dev-night.css')).matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
 const channel = (v: number): number => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 const lum = (c: string): number => 0.2126 * channel(parseInt(c.slice(1, 3), 16)) + 0.7152 * channel(parseInt(c.slice(3, 5), 16)) + 0.0722 * channel(parseInt(c.slice(5, 7), 16));
 const ratio = (a: string, b: string): number => {
@@ -23,7 +23,7 @@ const ratio = (a: string, b: string): number => {
 };
 const block = (marker: string): Record<string, string> => {
   const body = css.slice(css.indexOf(`/* THEME:${marker}`)).match(/\{([^}]*)\}/)![1]!;
-  return Object.fromEntries([...body.matchAll(/--([a-z0-9]+):\s*var\(--([a-z0-9]+)\)/g)].map((m) => [m[1]!, hex[m[2]!]!]));
+  return Object.fromEntries([...body.matchAll(/--([a-z0-9-]+):\s*var\(--([a-z0-9-]+)\)/g)].map((m) => [m[1]!, hex[m[2]!]!]).filter(([, v]) => v !== undefined));
 };
 
 describe('the area\'s places', () => {
@@ -68,7 +68,7 @@ describe('the frame, on both pages', () => {
     for (const html of [feed, landing]) {
       expect(html).not.toMatch(/\sstyle="/);
       expect(html).not.toMatch(/<(?:img|iframe|video|audio|source)\b/);
-      expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>']);
+      expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>', '<script>']);
     }
   });
   it('has one h1 on the landing', () => {
@@ -84,6 +84,11 @@ describe('the fills the frame adds pass contrast, day and night', () => {
     it(`${theme}: the muted words on the menu's ground`, () => {
       expect(ratio(r['fg2']!, r['line']!)).toBeGreaterThanOrEqual(4.5);
       expect(ratio(r['fg']!, r['line']!)).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`${theme}: the words on the card's surface (a feed item, the menu, the bottom bar) and the ink on the accent`, () => {
+      for (const role of ['fg', 'fg2', 'muted', 'alert']) expect(ratio(r[role]!, r['surface']!), `${role} on surface`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(r['accent-ink']!, r['accent']!)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(r['fg']!, r['line']!), 'fg on the hover and current fill').toBeGreaterThanOrEqual(4.5);
     });
     it(`${theme}: the alert on the ground (the Needs a maker chip)`, () => {
       expect(ratio(r['alert']!, r['bg']!)).toBeGreaterThanOrEqual(4.5);
@@ -116,14 +121,22 @@ describe('the landing', () => {
     expect(text).toContain('Take a task');
     expect(text.toLowerCase()).not.toMatch(/claude|\bagent\b|mcp/);
   });
-  it('has the Google and GitHub buttons, and says plainly that sign-in opens soon: no fake sign-in', () => {
+  it('has the Google and GitHub buttons as links to the sign-in routes, and says plainly when sign-in is not open', () => {
     expect(text).toContain('Continue with Google');
     expect(text).toContain('Continue with GitHub');
-    expect(text).toContain('Sign-in opens soon.');
-    const buttons = landing.match(/<button[^>]*>/g)!.filter((b) => !b.includes('id="theme"'));
-    expect(buttons).toHaveLength(2);
-    for (const b of buttons) expect(b).toMatch(/aria-disabled="true"/);
-    expect(landing).not.toMatch(/\/api\/|oauth|accounts\.google|github\.com\/login/i);
+    for (const p of ['google', 'github']) expect(landing).toContain(`href="/api/dev/auth/${p}/start/?next=/developers/"`);
+    // the notes are in the page and hidden until the account script shows the one that applies
+    expect(landing).toMatch(/<p class="soon"[^>]*data-dev="note-soon" hidden><b>Sign-in opens soon\.<\/b>/);
+    expect(landing).toMatch(/data-dev="note-declined" hidden/);
+    expect(landing).toMatch(/data-dev="note-failed" hidden/);
+    // no button pretends to sign in, and nothing names a provider's own address
+    expect(landing.match(/<button[^>]*>/g)!.filter((b) => !b.includes('id="theme"') && !/data-dev="(signout|delete|delete-yes|delete-no)"/.test(b))).toEqual([]);
+    expect(landing).not.toMatch(/oauth|accounts\.google|github\.com\/login/i);
+  });
+  it('holds the account panel hidden, with sign out and a two-step delete', () => {
+    expect(landing).toMatch(/<div class="account" data-dev="account" hidden>/);
+    for (const n of ['signout', 'delete', 'delete-yes', 'delete-no', 'confirm', 'delete-error']) expect(landing).toContain(`data-dev="${n}"`);
+    expect(landing).toMatch(/data-dev="confirm" hidden/);
   });
   it('shows the work as the hub data has it, not as a number of its own', () => {
     expect(text).toMatch(/world squares drawn|Being made right now/);
