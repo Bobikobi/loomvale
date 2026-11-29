@@ -152,11 +152,13 @@ const POST_UPDATE = 'postupdate';
 const SHUTDOWN = 'shutdown';
 const ADDED_TO_SCENE = 'addedtoscene';
 
-let current: FrameCounters | undefined;
+/** the running counters' detail reader (an arrow over the instance), and the instance's own tag, so `stop` clears only its own */
+let currentDetail: (() => ReturnType<FrameCounters['detail']>) | undefined;
+let currentTag: object | undefined;
 
 /** The running counters' last frame by source and layer (`window.__game.countsDetail()`); undefined when the page runs none. */
 export function countsDetail(): ReturnType<FrameCounters['detail']> | undefined {
-  return current?.detail();
+  return currentDetail?.();
 }
 
 export class FrameCounters {
@@ -174,6 +176,7 @@ export class FrameCounters {
   private readonly visit = (o: LayerLike): void => {
     this.area += coverOf(o, this.view);
   };
+  private readonly tag = {};
   private readonly onAdded = (o: unknown): void => this.track(o);
   private readonly onPost = (): void => this.frame();
 
@@ -181,7 +184,8 @@ export class FrameCounters {
     this.scene = scene;
     this.counts = counts;
     counts.on = true;
-    current = this;
+    currentDetail = () => this.detail();
+    currentTag = this.tag;
     resetCounts(counts);
     for (const o of scene.children.list) this.track(o);
     scene.events.on(ADDED_TO_SCENE, this.onAdded as never);
@@ -290,7 +294,10 @@ export class FrameCounters {
     this.scene.events.off(ADDED_TO_SCENE, this.onAdded as never);
     this.scene.events.off(POST_UPDATE, this.onPost as never);
     this.counts.on = false;
-    if (current === this) current = undefined;
+    if (currentTag === this.tag) {
+      currentDetail = undefined;
+      currentTag = undefined;
+    }
   }
 }
 
