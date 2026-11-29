@@ -6,7 +6,7 @@ import { handleS1, type S1Call, type S1Store } from '../src/s1/handler';
 class FakeStore implements S1Store {
   counts = new Map<string, number>();
   sets = new Map<string, Set<string>>();
-  lists = new Map<string, string[]>();
+  reports = new Map<string, { text: string; expiresAt: number }[]>();
   ttls = new Map<string, number>();
   async incr(key: string, ttl: number) {
     const n = (this.counts.get(key) ?? 0) + 1;
@@ -18,8 +18,8 @@ class FakeStore implements S1Store {
     this.sets.set(key, (this.sets.get(key) ?? new Set()).add(member));
     this.ttls.set(key, ttl);
   }
-  async push(key: string, value: string, keep: number) {
-    this.lists.set(key, [value, ...(this.lists.get(key) ?? [])].slice(0, keep));
+  async pushReport(id: string, text: string, expiresAt: number) {
+    this.reports.set(id, [...(this.reports.get(id) ?? []), { text, expiresAt }]);
   }
 }
 
@@ -52,22 +52,14 @@ describe('the stage-1 endpoints', () => {
     expect(store.counts.get(s1Keys.pickups('2026-W41', 'core/berry'))).toBe(1);
     expect(store.counts.get(s1Keys.stops('2026-W41', 'core/fix-the-bridge'))).toBe(1);
     expect([...(store.sets.get(s1Keys.steps('2026-W41')) ?? [])]).toEqual(['core/fix-the-bridge']);
-    expect(store.lists.get(s1Keys.reports('core/berry'))).toEqual(['looks wrong']);
-  });
-
-  it('keeps only the newest 50 reports', async () => {
-    const store = new FakeStore();
-    for (let i = 0; i < 60; i++) await handleS1(store, call('report', { id: 'core/berry', text: `n${i}` }, { ip: `10.0.0.${i}` }));
-    const list = store.lists.get(s1Keys.reports('core/berry'))!;
-    expect(list).toHaveLength(50);
-    expect(list[0]).toBe('n59');
+    expect(store.reports.get('core/berry')?.map(({ text }) => text)).toEqual(['looks wrong']);
   });
 
   it('refuses a report over 240 characters and writes nothing', async () => {
     const store = new FakeStore();
     const res = await handleS1(store, call('report', { id: 'core/berry', text: 'x'.repeat(241) }));
     expect(res.status).toBe(400);
-    expect(store.lists.size).toBe(0);
+    expect(store.reports.size).toBe(0);
     expect(store.counts.size).toBe(0);
     expect((await handleS1(store, call('report', { id: 'core/berry', text: 'x'.repeat(240) }))).status).toBe(204);
   });
