@@ -15,8 +15,8 @@ const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-29T10:00:00Z');
 const gap = (id: string): HubGap => ({ rule: 'no_picture', id, file: `content/core/npcs/${id}.json`, url: 'https://github.com/Bobikobi/GAME/blob/develop/x.json', line: `no picture yet: ${id}` });
 const GAPS = ['a', 'b', 'c', 'd'].map(gap);
-const pull = (number: number, updated_at: string, missing: HubGap[] = []): HubFeedItem => ({
-  number, title: `Pull ${number}`, url: `https://github.com/Bobikobi/GAME/pull/${number}`, author: 'someone', maker: 'person', state: 'review', created_at: '2026-11-20T00:00:00Z', updated_at, missing,
+const pull = (number: number, pushed_at: string, missing: HubGap[] = []): HubFeedItem => ({
+  number, title: `Pull ${number}`, url: `https://github.com/Bobikobi/GAME/pull/${number}`, author: 'someone', maker: 'person', state: 'review', created_at: '2026-11-20T00:00:00Z', updated_at: pushed_at, pushed_at, missing,
 });
 const FEED = [pull(12, '2026-11-28T00:00:00Z')];
 const hubOf = (feed: HubFeedItem[] = FEED, gaps: HubGap[] = GAPS) => ({ feed, gaps });

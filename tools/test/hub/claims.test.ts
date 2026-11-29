@@ -8,7 +8,7 @@ import { CLAIM_DAYS, clockOf, holds, linkOf, progressOf, type Claim } from '../.
 import { gapItem, prItem } from '../../src/hub/items';
 
 const GAP: HubGap = { rule: 'no_picture', id: 'core/elder', file: 'content/core/npcs/elder.json', url: 'https://github.com/Bobikobi/GAME/blob/develop/content/core/npcs/elder.json', line: 'only the old 16 px picture' };
-const pull = (number: number, updated_at: string, missing: HubGap[] = []): HubFeedItem => ({
+const pull = (number: number, pushed_at: string, missing: HubGap[] = [], updated_at: string = pushed_at): HubFeedItem => ({
   number,
   title: `PR ${number}`,
   url: `https://github.com/Bobikobi/GAME/pull/${number}`,
@@ -17,6 +17,7 @@ const pull = (number: number, updated_at: string, missing: HubGap[] = []): HubFe
   state: 'review',
   created_at: '2026-11-01T00:00:00Z',
   updated_at,
+  pushed_at,
   missing,
 });
 const T0 = Date.parse('2026-11-10T12:00:00Z');
@@ -34,6 +35,18 @@ describe('what the hub data says of a task', () => {
     const hub = { gaps: [], feed: [pull(9, '2026-11-12T00:00:00Z')] };
     expect(linkOf(prItem(9), hub)).toEqual({ present: true, pr: 9, activity: '2026-11-12T00:00:00Z' });
     expect(linkOf(prItem(10), hub).present).toBe(false);
+  });
+});
+
+describe('a comment is not work', () => {
+  it('a pull request touched by a comment after its last commit does not renew the claim: the commit time counts', () => {
+    const hub = { gaps: [GAP], feed: [pull(6, '2026-11-11T00:00:00Z', [GAP], '2026-11-29T00:00:00Z')] };
+    expect(linkOf(gapItem(GAP), hub).activity).toBe('2026-11-11T00:00:00Z');
+    expect(linkOf(prItem(6), hub).activity).toBe('2026-11-11T00:00:00Z');
+  });
+  it('a pull request with no commit time (GitHub could not say) has no activity at all', () => {
+    const { pushed_at: _gone, ...bare } = pull(6, '2026-11-11T00:00:00Z', [GAP], '2026-11-29T00:00:00Z');
+    expect(linkOf(prItem(6), { gaps: [GAP], feed: [bare] }).activity).toBeNull();
   });
 });
 

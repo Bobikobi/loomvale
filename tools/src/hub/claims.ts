@@ -3,7 +3,7 @@
  * so the site (which shows the countdown and frees the task) and the community loop (which comments on the issue) read the same
  * answer from the same two inputs, and neither has to write anything for a claim to run out.
  *
- *   expires = max(the time it was taken, the last update of the pull request that answers the task) + 7 days
+ *   expires = max(the time it was taken, the newest commit of the pull request that answers the task) + 7 days
  *
  * A claim is `active`, `warning` in its last 24 hours, or `expired`; an expired claim is as good as free: the next person to take
  * the task replaces it. Progress is read, never typed: taken, a pull request is open for it, or done (the gap is closed in the
@@ -37,7 +37,7 @@ export interface Link {
   present: boolean;
   /** the open pull request that answers it: the item itself, or the one whose changed files carry the gap */
   pr: number | null;
-  /** ISO time of that pull request's last change on GitHub */
+  /** ISO time of that pull request's newest commit (`pushed_at`), or null when the feed has none: a comment or a label is not work */
   activity: string | null;
 }
 
@@ -45,11 +45,13 @@ export function linkOf(item: string, hub: Pick<HubData, 'feed' | 'gaps'>): Link 
   const feed = hub.feed ?? [];
   if (item.startsWith('pr:')) {
     const own = feed.find((i) => prItem(i.number) === item);
-    return { present: Boolean(own), pr: own ? own.number : null, activity: own ? own.updated_at : null };
+    return { present: Boolean(own), pr: own ? own.number : null, activity: own?.pushed_at ?? null };
   }
   const present = (hub.gaps ?? []).some((g) => gapItem(g) === item);
-  const answering = feed.filter((i) => i.missing.some((g) => gapItem(g) === item)).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-  return { present, pr: answering ? answering.number : null, activity: answering ? answering.updated_at : null };
+  const answering = feed
+    .filter((i) => i.missing.some((g) => gapItem(g) === item))
+    .sort((a, b) => Date.parse(b.pushed_at ?? b.updated_at) - Date.parse(a.pushed_at ?? a.updated_at))[0];
+  return { present, pr: answering ? answering.number : null, activity: answering?.pushed_at ?? null };
 }
 
 export type Progress = 'taken' | 'pr' | 'done';
