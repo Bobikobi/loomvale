@@ -4,10 +4,12 @@
  * headless browser on software GL inflates ordinary frames, so only the freezes compare between builds). Not part of CI's e2e.
  *
  *   [E2E_GPU=1] pnpm perf:valley [--runs 2] [--url https://loomvale.vercel.app/play/] [--viewport phone|desktop|all] [--secs 40] [--cpu 4]
- *                    [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--query '&k=v'] [--dist game/dist] [--out dir] [--label name]
+ *                    [--preset auto|low|medium|high[,..]] [--counters on|off] [--sky clear|rain|fog] [--reduced] [--query '&k=v'] [--dist game/dist] [--out dir] [--label name]
  *
  * --preset writes the player's quality setting before the page loads (a headless browser is never "mid" for Auto, so Auto is high there; `medium` is what
- * Auto gives the named phone). --sky holds the day's weather (?sky=, the debug door). --reduced sets the player's own reduced-motion setting.
+ * Auto gives the named phone); a comma list (`--preset low,medium,high`) walks each preset in turn and ends with one table of them (p50, p95 and max of the frame,
+ * and the page's counters of the same run: lights, particles in view and full-screen layers, charter B14 to B16). --counters off leaves the counters out of the page
+ * (the pair of a run for their own cost; they are on by default here). --sky holds the day's weather (?sky=, the debug door). --reduced sets the player's own reduced-motion setting.
  * E2E_GPU=1 draws on this machine's real GPU (cdp.ts) and the run refuses a software renderer; without it the run is SwiftShader and says so.
  * Every run also samples the particles alive every 250 ms (charter B15): all the world's emitters, and those whose particle lies in the camera's view.
  *
@@ -27,7 +29,7 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { bestOf, bootBytes, stopsOf, summarize, type FrameLog, type FrameSummary } from './frame-stats';
+import { bestOf, bootBytes, countersText, presetTable, stopsOf, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
 import { START, closeBoxes, serve, wake } from './frame-probe';
 import { SYSTEMS, systemRows, systemTable } from './frame-systems';
 import { DESKTOP, PHONE } from './viewports';
@@ -46,6 +48,10 @@ interface Options {
   out: string;
   label: string;
   preset: string;
+  /** the presets to walk, in order: `--preset low,medium,high` walks each in its own runs and the run ends with the table of them */
+  presets: string[];
+  /** the page's frame counters (B14 to B16) on, the default; `--counters off` is the pair of a run for the counters' own cost */
+  counters: boolean;
   sky: string;
   /** extra query for the page, e.g. `&sway=off` or `&rich=detail,light,motion` (the page's own ?rich= then wins over the preset): ablation runs */
   query: string;
@@ -75,6 +81,8 @@ function parseArgs(argv: readonly string[]): Options {
     out: resolve(get('out') ?? join(GAME_DIR, '..', '.scratch', 'valley-walk')),
     label: get('label') ?? (url ? new URL(url).hostname.split('.')[0]! : 'local'),
     preset: get('preset') ?? 'auto',
+    presets: (get('preset') ?? 'auto').split(','),
+    counters: get('counters') !== 'off',
     sky: get('sky') ?? '',
     query: get('query') ?? '',
     profile: argv.includes('--profile'),
@@ -82,8 +90,8 @@ function parseArgs(argv: readonly string[]): Options {
     inject: get('inject') ?? '',
     systems: argv.includes('--systems') ? (argv[argv.indexOf('--systems') + 1] === 'types' ? 'types' : 'systems') : '',
   };
-  if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !['auto', 'low', 'medium', 'high'].includes(o.preset) || !['', 'clear', 'rain', 'fog'].includes(o.sky)) {
-    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--query &k=v] [--profile] [--systems [types]] [--inject file.js] [--dist DIR] [--out DIR] [--label NAME]');
+  if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !o.presets.every((p) => ['auto', 'low', 'medium', 'high'].includes(p)) || !['', 'clear', 'rain', 'fog'].includes(o.sky)) {
+    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high[,..]] [--counters on|off] [--sky clear|rain|fog] [--reduced] [--query &k=v] [--profile] [--systems [types]] [--inject file.js] [--dist DIR] [--out DIR] [--label NAME]');
   }
   return o;
 }
@@ -137,7 +145,7 @@ const RENDERER = `(() => { const g = document.createElement('canvas').getContext
  * Read through `emitter.alive`, so it counts what the game keeps, not what a frame draws. Stop with `window.__particlesStop = 1`.
  */
 const PARTICLES = `(() => {
-  const P = window.__particles = { total: [], view: [], emitters: 0 };
+  const P = window.__particles = { total: [], view: [], emitters: 0, by: {} };
   const id = setInterval(() => {
     if (window.__particlesStop) { clearInterval(id); return; }
     const w = window.__game.world, v = w.cameras.main.worldView;
@@ -146,7 +154,9 @@ const PARTICLES = `(() => {
       if (!o || !Array.isArray(o.alive)) continue;
       n += 1;
       total += o.alive.length;
-      for (const q of o.alive) if (q.x >= v.x && q.x <= v.right && q.y >= v.y && q.y <= v.bottom) view += 1;
+      const row = P.by[(o.texture && o.texture.key) || '?'] ??= [0, 0];
+      row[0] += o.alive.length;
+      for (const q of o.alive) if (q.x >= v.x && q.x <= v.right && q.y >= v.y && q.y <= v.bottom) { view += 1; row[1] += 1; }
     }
     P.total.push(total); P.view.push(view); P.emitters = n;
   }, 250);
@@ -166,6 +176,8 @@ interface Particles {
   total: number[];
   view: number[];
   emitters: number;
+  /** by the emitter's texture: the alive and the in-view particles summed over the samples */
+  by: Record<string, [number, number]>;
 }
 
 /** The mean and the most of a series, 1 place. */
@@ -253,6 +265,10 @@ async function mendBridge(page: Page, walk: FreeWalk, wakeTile: [number, number]
 
 interface RunResult {
   summary: FrameSummary;
+  /** the page's counters over the window (null with `--counters off`) */
+  counters: CountersRead | null;
+  /** the machine's 1-minute load average at the start and at the end of the run */
+  load: [number, number];
   json: Record<string, unknown>;
 }
 
@@ -273,7 +289,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   const load1 = loadavg()[0]!;
   const started = new Date().toISOString();
 
-  await wake(page, url, 'core/west-bank', (o.sky ? `&sky=${o.sky}` : '') + o.query);
+  await wake(page, url, 'core/west-bank', (o.sky ? `&sky=${o.sky}` : '') + (o.counters ? '&counters=1' : '') + o.query);
   const renderer = await page.eval<string>(RENDERER);
   const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
   if (process.env.E2E_GPU === '1' && software) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
@@ -306,6 +322,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: o.cpu });
   await page.eval(START);
   await page.eval(PARTICLES);
+  if (o.counters) await page.eval(`window.__game.countsReset()`);
   if (o.systems) console.log(`[${name} #${n}] systems: ${await page.eval<string>(SYSTEMS(o.systems === 'types'))}`);
   if (o.profile) {
     await page.send('Profiler.enable');
@@ -346,6 +363,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.frames.json`), JSON.stringify(sys.frames));
   if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.cost.json`), JSON.stringify(await page.eval('window.__cost')));
   if (sysRows) console.log(`[${name} #${n}] ms per frame by system (${sys!.frames.length} frames; # rows are calls per frame):\n${systemTable(sysRows)}`);
+  const counters = o.counters ? await page.eval<{ summary: CountersRead; detail: unknown; frames: number }>(`({ summary: window.__game.countsSummary(), detail: window.__game.countsDetail(), frames: window.__game.counts.frames })`) : null;
   const particles = await page.eval<Particles>(`(() => { window.__particlesStop = 1; return window.__particles; })()`);
   const raw = await page.eval<FrameLog & { bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, game: S.game, long: S.long, bake: S.bake }; })()`);
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -380,6 +398,8 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     memory: { boot_js_heap_mb: bootHeap.retained_mb, start_js_heap_mb: start.retained_mb, end_js_heap_mb: end.retained_mb, start_used_mb: start.used_mb, end_used_mb: end.used_mb, dom_nodes_end: end.nodes },
     frames: summary,
     systems: sysRows ? { rows: sysRows, inventory: sys!.inventory } : undefined,
+    counters: counters ? { ...counters.summary, frames: counters.frames, last_frame: counters.detail } : null,
+    particles_by_texture: Object.fromEntries(Object.entries(particles.by).map(([k, [alive, view]]) => [k, { alive_mean: Number((alive / Math.max(particles.total.length, 1)).toFixed(2)), in_view_mean: Number((view / Math.max(particles.total.length, 1)).toFixed(2)) }])),
     particles: { emitters: particles.emitters, samples: particles.total.length, alive: meanMax(particles.total), in_view: meanMax(particles.view) },
     route_borders: bordersOf(raw.tile),
     route: { legs, tiles_visited: visited },
@@ -387,22 +407,25 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     uploads: { n: uploads.length, sum_ms: Math.round(uploads.reduce((a, b) => a + b, 0)), over20: uploads.filter((v) => v > 20).length, max: Math.max(0, ...uploads) },
     errors: page.errors.filter((e) => !/favicon/.test(e)).slice(0, 3),
   };
-  return { summary, json: { ...json, raw: { t: raw.t.map((v) => Number(v.toFixed(1))), at: raw.at.map(Math.round), tile: raw.tile, game: raw.game, long: raw.long, bake: raw.bake } } };
+  return { summary, counters: counters?.summary ?? null, load: [Number(load1.toFixed(2)), Number(loadavg()[0]!.toFixed(2))], json: { ...json, raw: { t: raw.t.map((v) => Number(v.toFixed(1))), at: raw.at.map(Math.round), tile: raw.tile, game: raw.game, long: raw.long, bake: raw.bake } } };
 }
 
 async function main(): Promise<void> {
-  const o = parseArgs(process.argv.slice(2));
-  if (!o.url && !existsSync(join(o.dist, 'index.html'))) throw new Error(`no ${o.dist}/index.html: run "pnpm bundle && pnpm --filter game build" first, or pass --url`);
-  mkdirSync(o.out, { recursive: true });
+  const opts = parseArgs(process.argv.slice(2));
+  if (!opts.url && !existsSync(join(opts.dist, 'index.html'))) throw new Error(`no ${opts.dist}/index.html: run "pnpm bundle && pnpm --filter game build" first, or pass --url`);
+  mkdirSync(opts.out, { recursive: true });
   // the opening e2e's page-side planner (its IN_PAGE): imported, not copied, with its own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('./opening')).IN_PAGE;
-  const local = o.url ? null : await serve(o.dist);
-  const url = o.url ?? local?.url ?? '';
-  const sha = o.url ? '' : (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: GAME_DIR }).toString().trim(); } catch { return ''; } })();
+  const local = opts.url ? null : await serve(opts.dist);
+  const url = opts.url ?? local?.url ?? '';
+  const sha = opts.url ? '' : (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: GAME_DIR }).toString().trim(); } catch { return ''; } })();
   const table: Record<string, unknown>[] = [];
+  const rows: PresetRow[] = [];
   try {
-    for (const name of o.viewports) {
+    for (const preset of opts.presets) for (const name of opts.viewports) {
+      // one preset at a time, each with its own label when several are walked (the files and the lines then name the preset)
+      const o: Options = { ...opts, preset, label: opts.presets.length > 1 ? `${opts.label}-${preset}` : opts.label };
       const runs: RunResult[] = [];
       for (let n = 1; n <= o.runs; n++) {
         // a cold browser every run, closed before the next starts
@@ -412,7 +435,7 @@ async function main(): Promise<void> {
           runs.push(r);
           writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.json`), JSON.stringify({ ...r.json, build: sha || undefined }));
           const f = r.summary;
-          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p95=${f.p95} over20=${f.over20} over50=${f.over50} max=${f.max} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed}`);
+          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p50=${f.p50} p95=${f.p95} over20=${f.over20} over50=${f.over50} max=${f.max} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed} load1=${r.load[0]}->${r.load[1]}${r.counters ? `\n  counters: ${countersText(r.counters)}` : ''}\n  by texture (mean alive, in view): ${Object.entries(r.json.particles_by_texture as Record<string, { alive_mean: number; in_view_mean: number }>).map(([k, v]) => `${k} ${v.alive_mean} (${v.in_view_mean})`).join(', ')}`);
         } catch (e) {
           console.error(`[${o.label} ${name} #${n}] FAILED: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -423,15 +446,17 @@ async function main(): Promise<void> {
       if (best >= 0) {
         const r = runs[best]!;
         const j = r.json as { boot: { title_ms: number; play_ms: number; at_play: { transfer: number } | null; wire_at_play: { transfer_bytes: number } }; memory: { start_js_heap_mb: number; end_js_heap_mb: number } };
-        table.push({ label: o.label, viewport: name, best_of: runs.length, ...r.summary, title_ms: j.boot.title_ms, play_ms: j.boot.play_ms, boot_transfer_bytes: j.boot.wire_at_play.transfer_bytes, heap_start_mb: j.memory.start_js_heap_mb, heap_end_mb: j.memory.end_js_heap_mb });
+        rows.push({ preset: o.preset, viewport: name, frames: r.summary, counters: r.counters, load: r.load[0] });
+        table.push({ label: o.label, preset: o.preset, viewport: name, best_of: runs.length, ...r.summary, title_ms: j.boot.title_ms, play_ms: j.boot.play_ms, boot_transfer_bytes: j.boot.wire_at_play.transfer_bytes, heap_start_mb: j.memory.start_js_heap_mb, heap_end_mb: j.memory.end_js_heap_mb });
       }
     }
   } finally {
     local?.server.close();
   }
-  writeFileSync(join(o.out, `valley-walk-${o.label}-best.json`), JSON.stringify({ url, build: sha || undefined, options: o, best: table }, null, 1));
+  writeFileSync(join(opts.out, `valley-walk-${opts.label}-best.json`), JSON.stringify({ url, build: sha || undefined, options: opts, best: table }, null, 1));
   console.log(`BEST ${JSON.stringify(table.map((t) => ({ ...t, worst: undefined })))}`);
-  if (table.length < o.viewports.length) process.exitCode = 1;
+  if (rows.length > 0) console.log(`PER PRESET (best run of each, ${opts.cpu > 1 ? `CPU x${opts.cpu}` : 'no throttle'}, ${opts.secs} s window)\n${presetTable(rows)}`);
+  if (table.length < opts.viewports.length * opts.presets.length) process.exitCode = 1;
 }
 
 main().then(

@@ -5,13 +5,19 @@
  *
  *   pnpm --filter game build && [WALK_SECS=60] [WALK_CPU=4] [WALK_PROFILE=1] [WALK_DIST=path] tsx game/e2e/west-stutter.ts [out-dir]
  *
- * Prints one JSON line: {cpu, secs, n, mean, p95, over50, over20, max, longtasks, worst:[{ms, at_s, tile}]}. WALK_PROFILE=1 writes a
+ * WALK_PRESET=low|medium|high|auto writes the player's quality setting before the page loads (a headless browser is never "mid" for Auto, so Auto is high there;
+ * a comma list walks each preset in turn, one cold browser each, and ends with a table). WALK_COUNTERS=off leaves the page's frame counters out (they are on here:
+ * lights, particles in view and full-screen layers, charter B14 to B16, read over the walk's window).
+ *
+ * Prints one JSON line: {cpu, preset, secs, n, mean, p50, p95, over50, over20, max, longtasks, counters, worst:[{ms, at_s, tile}]}. WALK_PROFILE=1 writes a
  * CPU profile of the window beside it (west-stutter-cpuN.cpuprofile), WALK_FIRST="x,y" walks to that tile first.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page } from './cdp';
+import { presetTable, type CountersRead, type PresetRow } from './frame-stats';
 import { serve, START, wake } from './frame-probe';
 import { PHONE } from './viewports';
 import { FreeWalk } from './walk';
@@ -68,17 +74,25 @@ async function go(page: Page, walk: FreeWalk, tile: [number, number]): Promise<b
   return true;
 }
 
-async function main(): Promise<void> {
-  if (!existsSync(join(DIST, 'index.html'))) throw new Error(`no ${DIST}/index.html: run "pnpm --filter game build" first`);
-  mkdirSync(OUT, { recursive: true });
-  const secs = Number(process.env.WALK_SECS ?? 60);
-  const cpu = Number(process.env.WALK_CPU ?? 4);
-  const profile = process.env.WALK_PROFILE === '1';
-  const local = await serve(DIST);
+interface Walked {
+  preset: string;
+  out: Record<string, unknown> & { n: number; p50: number; p95: number; max: number; over20: number; over50: number };
+  counters: CountersRead | null;
+  load: number;
+}
+
+/** One cold browser walks the lap on one preset (the player's own setting, written before the page loads) and returns the numbers the summary line holds. */
+async function walkOne(local: { url: string }, preset: string, cpu: number, secs: number, profile: boolean): Promise<Walked> {
+  const counting = process.env.WALK_COUNTERS !== 'off';
   const browser = await Browser.launch();
+  const load = loadavg()[0]!;
   try {
     const page = await browser.newPage(PHONE);
-    await wake(page, local.url);
+    if (preset !== 'auto') {
+      const settings = { quality: preset, frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' };
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('openfold.settings.1', ${JSON.stringify(JSON.stringify(settings))}); } catch (e) {}` });
+    }
+    await wake(page, local.url, 'core/west-bank', counting ? '&counters=1' : '');
     await sleep(1500);
     const walk = new FreeWalk(page, false);
     await (walk as unknown as { install(): Promise<void> }).install();
@@ -97,6 +111,7 @@ async function main(): Promise<void> {
       await page.send('Profiler.start');
     }
     await page.eval(START);
+    if (counting) await page.eval(`window.__game.countsReset()`);
     const t0 = Date.now();
     let k = 1;
     let stuck = 0;
@@ -107,10 +122,11 @@ async function main(): Promise<void> {
       }
       k += 1;
     }
+    const counters = counting ? await page.eval<CountersRead>(`window.__game.countsSummary()`) : null;
     const r = await page.eval<{ t: number[]; at: number[]; tile: [number, number][]; long: [number, number][]; bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, long: S.long, bake: S.bake }; })()`);
     if (profile) {
       const pr = (await page.send('Profiler.stop')) as { profile: unknown };
-      writeFileSync(join(OUT, `west-stutter-cpu${cpu}.cpuprofile`), JSON.stringify(pr.profile));
+      writeFileSync(join(OUT, `west-stutter-cpu${cpu}-${preset}.cpuprofile`), JSON.stringify(pr.profile));
     }
     if (cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const t = r.t.slice(1);
@@ -125,9 +141,11 @@ async function main(): Promise<void> {
     const sum = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0));
     const out = {
       cpu,
+      preset,
       secs: +((r.at[r.at.length - 1] ?? 0) / 1000).toFixed(1),
       n: t.length,
       mean: +(t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1)).toFixed(2),
+      p50: +(sorted[Math.floor(sorted.length * 0.5)] ?? 0).toFixed(1),
       p95: +(sorted[Math.floor(sorted.length * 0.95)] ?? 0).toFixed(1),
       over50: t.filter((v) => v > 50).length,
       over20: t.filter((v) => v > 20).length,
@@ -135,15 +153,38 @@ async function main(): Promise<void> {
       longtasks: r.long.length,
       strips: { n: strips.length, sum_ms: sum(strips), over20: strips.filter((v) => v > 20).length, over50: strips.filter((v) => v > 50).length, max: Math.max(0, ...strips) },
       uploads: { n: uploads.length, sum_ms: sum(uploads), over20: uploads.filter((v) => v > 20).length, max: Math.max(0, ...uploads) },
+      counters,
+      load1: [+load.toFixed(2), +loadavg()[0]!.toFixed(2)],
       stuck,
       worst,
       errors: page.errors.filter((e) => !/favicon/.test(e)).slice(0, 3),
     };
-    const name = process.env.WALK_NAME ?? `cpu${cpu}`;
+    const name = process.env.WALK_NAME ?? `cpu${cpu}-${preset}`;
     writeFileSync(join(OUT, `west-stutter-${name}.json`), JSON.stringify({ ...out, frames: r.t.map((v) => +v.toFixed(1)), at: r.at.map((v) => Math.round(v)), tile: r.tile, long: r.long, bake: r.bake }));
-    console.log(JSON.stringify(out));
+    return { preset, out, counters, load };
   } finally {
     await browser.close();
+  }
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(join(DIST, 'index.html'))) throw new Error(`no ${DIST}/index.html: run "pnpm --filter game build" first`);
+  mkdirSync(OUT, { recursive: true });
+  const secs = Number(process.env.WALK_SECS ?? 60);
+  const cpu = Number(process.env.WALK_CPU ?? 4);
+  const profile = process.env.WALK_PROFILE === '1';
+  const presets = (process.env.WALK_PRESET ?? 'auto').split(',');
+  if (!presets.every((p) => ['auto', 'low', 'medium', 'high'].includes(p))) throw new Error('WALK_PRESET is auto, low, medium or high (a comma list walks each)');
+  const local = await serve(DIST);
+  const rows: PresetRow[] = [];
+  try {
+    for (const preset of presets) {
+      const w = await walkOne(local, preset, cpu, secs, profile);
+      console.log(JSON.stringify(w.out));
+      rows.push({ preset, viewport: 'phone', frames: w.out as unknown as PresetRow['frames'], counters: w.counters, load: w.load });
+    }
+    if (rows.length > 1) console.log(`PER PRESET (west lap, CPU x${cpu}, ${secs} s window)\n${presetTable(rows)}`);
+  } finally {
     local.server.close();
   }
 }

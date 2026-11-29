@@ -1,6 +1,6 @@
 /** The arithmetic of the frame-time walks (game/e2e/frame-stats.ts): a measuring tool is only as good as its sums. */
 import { describe, expect, it } from 'vitest';
-import { bestOf, bootBytes, gameClock, stopsOf, summarize, type FrameLog } from '../e2e/frame-stats';
+import { bestOf, bootBytes, countersText, gameClock, presetTable, stopsOf, summarize, type CountersRead, type FrameLog } from '../e2e/frame-stats';
 
 const DAY = 1_200_000;
 
@@ -107,5 +107,38 @@ describe('bestOf', () => {
   it('takes the first on a tie and answers -1 for no runs', () => {
     expect(bestOf([r(1, 1, 1), r(1, 1, 1)])).toBe(0);
     expect(bestOf([])).toBe(-1);
+  });
+});
+
+describe('p50', () => {
+  it('is the median interval of the window, the first interval dropped', () => {
+    expect(summarize(logOf([900, 10, 12, 14, 16, 100]), DAY).p50).toBe(14);
+    expect(summarize({ t: [], at: [], tile: [], game: [], long: [] }, DAY).p50).toBe(0);
+  });
+});
+
+describe('the counters line and the per-preset table', () => {
+  const read: CountersRead = {
+    lights: { mean: 1.5, max: 3 },
+    particles: { mean: 20, max: 31 },
+    particlesInView: { mean: 12.25, max: 18 },
+    layers: { mean: 3, max: 4 },
+    cover: { mean: 2.345, max: 3.1 },
+    self: { mean: 0.0123, max: 0.4 },
+  };
+
+  it('prints the mean and the most of each counter and the counters\' own cost', () => {
+    expect(countersText(read)).toBe('lights 1.5/3 particles-in-view 12.3/18 (alive 20.0/31) layers 3.0/4 cover 2.35/3.10 screens self 0.012ms');
+  });
+
+  it('puts one row a preset, and n/a where the counters were off', () => {
+    const frames = { n: 900, p50: 33.4, p95: 50.1, max: 120.5, over20: 800, over50: 40 };
+    const t = presetTable([
+      { preset: 'medium', viewport: 'phone', frames, counters: read, load: 5.8 },
+      { preset: 'high', viewport: 'phone', frames, counters: null },
+    ]).split('\n');
+    expect(t).toHaveLength(4);
+    expect(t[2]).toContain('| medium | phone | 900 | 33.4 | 50.1 | 120.5 | 40 | 1.5 / 3.0 | 12.3 / 18.0 | 3.0 / 4.0 | 2.35 / 3.10 | 5.80 |');
+    expect(t[3]).toContain('n/a');
   });
 });

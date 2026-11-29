@@ -4,7 +4,7 @@ import { app } from './app';
 import raw from './generated/bundle.json';
 import { sound } from './audio';
 import { RICH } from './config';
-import { startPerf } from './perf';
+import { COUNTS_DOOR, startPerf } from './perf';
 import { applyDisplay } from './settings-apply';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
@@ -75,5 +75,5 @@ window.addEventListener('pagehide', () => app.session?.save());
 
 // test and support hook: ?debug exposes the running game to the console, with the ?rich= groups it drew
 if (new URLSearchParams(location.search).has('debug')) {
-  (window as unknown as { __game: typeof app }).__game = Object.assign(app, { rich: RICH });
+  (window as unknown as { __game: typeof app }).__game = Object.assign(app, { rich: RICH, ...COUNTS_DOOR });
 }

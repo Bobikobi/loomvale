@@ -29,6 +29,7 @@ export interface FrameSummary {
   secs: number;
   n: number;
   mean: number;
+  p50: number;
   p95: number;
   over20: number;
   over50: number;
@@ -64,6 +65,7 @@ export function summarize(log: FrameLog, dayMs: number, worstCount = 5): FrameSu
     secs: round((log.at[log.at.length - 1] ?? 0) / 1000, 1),
     n: t.length,
     mean: round(t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1), 2),
+    p50: round(sorted[Math.floor(sorted.length * 0.5)] ?? 0, 1),
     p95: round(sorted[Math.floor(sorted.length * 0.95)] ?? 0, 1),
     over20: t.filter((v) => v > 20).length,
     over50: t.filter((v) => v > 50).length,
@@ -119,4 +121,43 @@ export function bestOf(runs: readonly Pick<FrameSummary, 'over50' | 'max' | 'ove
     if (better) best = i;
   });
   return best;
+}
+
+/** What the page's counters read over a walk's window (counters.ts `summaryOf`): the mean and the most of each, `self` the ms the counters' own frame took. */
+export interface CountersRead {
+  lights: { mean: number; max: number };
+  particles: { mean: number; max: number };
+  particlesInView: { mean: number; max: number };
+  layers: { mean: number; max: number };
+  cover: { mean: number; max: number };
+  self: { mean: number; max: number };
+}
+
+/** The counters on one line, for a run's summary. */
+export function countersText(c: CountersRead): string {
+  const m = (s: { mean: number; max: number }, d = 1) => `${s.mean.toFixed(d)}/${s.max.toFixed(d === 1 ? 0 : d)}`;
+  return `lights ${m(c.lights)} particles-in-view ${m(c.particlesInView)} (alive ${m(c.particles)}) layers ${m(c.layers)} cover ${m(c.cover, 2)} screens self ${c.self.mean.toFixed(3)}ms`;
+}
+
+/** One row of the per-preset table: a preset's best run (frame times) with the counters of that same run. */
+export interface PresetRow {
+  preset: string;
+  viewport: string;
+  frames: Pick<FrameSummary, 'n' | 'p50' | 'p95' | 'max' | 'over20' | 'over50'>;
+  counters: CountersRead | null;
+  /** the machine's 1-minute load average at the start of the run */
+  load?: number;
+}
+
+/** The per-preset table of the walks as markdown (charter B14 to B16 beside the frame times): mean/max for the counters, ms for the frames. */
+export function presetTable(rows: readonly PresetRow[]): string {
+  const head = '| preset | viewport | frames | p50 ms | p95 ms | max ms | over 50 ms | lights mean/max | particles in view mean/max | layers mean/max | cover mean/max (screens) | load |';
+  const rule = '|---|---|---:|---:|---:|---:|---:|---|---|---|---|---:|';
+  const two = (s: { mean: number; max: number } | undefined, d = 1) => (s ? `${s.mean.toFixed(d)} / ${s.max.toFixed(d)}` : 'n/a');
+  const body = rows.map((r) => {
+    const c = r.counters;
+    const f = r.frames;
+    return `| ${r.preset} | ${r.viewport} | ${f.n} | ${f.p50} | ${f.p95} | ${f.max} | ${f.over50} | ${two(c?.lights)} | ${two(c?.particlesInView)} | ${two(c?.layers)} | ${two(c?.cover, 2)} | ${r.load?.toFixed(2) ?? ''} |`;
+  });
+  return [head, rule, ...body].join('\n');
 }
