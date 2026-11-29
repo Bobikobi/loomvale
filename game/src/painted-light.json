@@ -685,8 +685,8 @@
      "fill": 0.0,
      "shift": 0.0,
      "fog": {
-      "bottom": 0.016,
-      "top": 0.038
+      "bottom": 0,
+      "top": 0
      },
      "wind": {
       "none": [
@@ -725,8 +725,8 @@
      "fill": 0.0,
      "shift": 0.0,
      "fog": {
-      "bottom": 0.016,
-      "top": 0.038
+      "bottom": 0,
+      "top": 0
      },
      "wind": {
       "none": [
@@ -765,8 +765,8 @@
      "fill": 0.0,
      "shift": 0.0,
      "fog": {
-      "bottom": 0.018,
-      "top": 0.05
+      "bottom": 0,
+      "top": 0
      },
      "wind": {
       "none": [
@@ -1504,8 +1504,8 @@
      "fill": 0.0,
      "shift": 0.0,
      "fog": {
-      "bottom": 0.03,
-      "top": 0.07
+      "bottom": 0,
+      "top": 0
      },
      "wind": {
       "none": [
@@ -1572,8 +1572,8 @@
      "fill": 0.0,
      "shift": 0.0,
      "fog": {
-      "bottom": 0.022,
-      "top": 0.054
+      "bottom": 0,
+      "top": 0
      },
      "wind": {
       "none": [
@@ -1640,8 +1640,8 @@
      "fill": 0.0,
      "shift": 0.0,
      "fog": {
-      "bottom": 0.016,
-      "top": 0.038
+      "bottom": 0,
+      "top": 0
      },
      "wind": {
       "none": [

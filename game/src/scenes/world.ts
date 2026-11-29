@@ -116,6 +116,8 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
+import townLight from '../painted-town-light.json';
+import { townFrame, type TownLightData } from '../town-light';
 import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
@@ -1394,8 +1396,16 @@ export class WorldScene extends Phaser.Scene {
         if (look) img.setFlipX(look.flip).setAngle(look.angle);
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         img.setDepth(p.solid ? bottom : DEPTH.flat);
-        // the lamp's pool lies at its foot; its head glows in the top 8 px of the post
-        if (name === 'lantern_post') this.light?.add({ kind: 'lamp', x: cx, y: bottom, head: { x: cx, y: bottom - unit.h + 4 } });
+        // a prop the painting already draws (painted-town-light.json `drawnIn`: the town's lantern, the quest's second lantern, stands on the painted street lamp at its tile): it keeps its tile, its note
+        // and its quest, and draws nothing of its own, so no third lamp stands by the steps
+        const drawnIn = !!app.painted && p.id !== undefined && (townLight as unknown as TownLightData).scenes[app.painted.scene.id]?.drawnIn?.includes(p.id);
+        if (drawnIn) {
+          img.setVisible(false);
+          this.noCast.add(img);
+        } else if (name === 'lantern_post') {
+          // the lamp's pool lies at its foot; its head glows in the top 8 px of the post
+          this.light?.add({ kind: 'lamp', x: cx, y: bottom, head: { x: cx, y: bottom - unit.h + 4 } });
+        }
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -2423,10 +2433,27 @@ export class WorldScene extends Phaser.Scene {
     if (!g || !m) return;
     const cam = this.cameras.main;
     const rows = (this.gradeRows ??= lightRowsOf(m.scene));
-    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
-    if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const minute = Math.floor(m.minuteNow());
+    const row = m.hold.has('grade') ? undefined : gradeAt(rows, minute);
     const v = cam.worldView;
-    g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
+    const aspect = cam.width / cam.height;
+    // the town's lamps, windows and the evening's mist (town-light.ts): by the hour and the camera; `hold=nolights` and `hold=nomist` take them off for a still of the grade alone
+    const base = m.groundLight();
+    const frame = townFrame(
+      ((window as unknown as { __townLight?: TownLightData }).__townLight ?? townLight) as unknown as TownLightData,
+      m.scene.id,
+      minute,
+      base,
+      (x, y) => [(m.x0 * T + x / 4 - v.x) / v.width, 1 - (m.y0 * T + y / 4 - v.y) / v.height],
+      v.height * 4,
+      aspect,
+    );
+    if (m.hold.has('nolights')) frame.lampLevel = frame.windowLevel = 0;
+    if (m.hold.has('nomist')) frame.mist = 0;
+    const clock = m.hold.has('fog') || m.hold.has('clock') ? 0 : this.time.now / 1000;
+    const fig = [(this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height] as const;
+    if (!row) return g.set({ ...g.grade, k: 0 }, fig[0], fig[1], aspect, frame, clock);
+    g.set(row, fig[0], fig[1], aspect, frame, clock);
   }
 
   /** The stencil's copy of the player takes the player's frame, place, flip and crop, every frame. */

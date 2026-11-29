@@ -1,3 +1,5 @@
+import { MAX_LAMPS, MAX_WINDOWS } from './town-light';
+
 /**
  * The grade's numbers, its pure maths and its shader text (valley step F3, public #1030), kept apart from painted-grade.ts so that code that needs no renderer (the unit tests, the fit tool)
  * can read them without loading Phaser. The same shape as grass-shader.ts.
@@ -100,6 +102,13 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   return [mix(c[0], v[0]!, g.k), mix(c[1], v[1]!, g.k), mix(c[2], v[2]!, g.k)];
 }
 
+const unrolled = (n: number, body: (i: number) => string): string => Array.from({ length: n }, (_, i) => body(i)).join('\n');
+
+/**
+ * The shader. In this order: the town's lamp pools and window halos multiply the engine's colour (the lamp's own light added to the ground's, town-light.ts), then the grade (when `k` is above 0),
+ * then the lit glass of the lamps and the windows (emissive: it keeps its own colour, the grade does not move it), then the evening's mist round the figure. Each part is skipped when its level is 0, so
+ * a frame with none of them (a day with the grade off) is the source as it was.
+ */
 export const GRADE_FS = `
 #pragma phaserTemplate(shaderName)
 precision highp float;
@@ -109,22 +118,68 @@ uniform vec4 uCurve;
 uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform vec4 uFig;
+uniform vec4 uTown;
+uniform vec3 uLampGain;
+uniform vec3 uHaloGain;
+uniform vec4 uGlass;
+uniform vec4 uWinCol;
+uniform vec4 uMist;
+uniform vec4 uMistCol;
+${unrolled(MAX_LAMPS, (i) => `uniform vec4 uLamp${i};`)}
+${unrolled(MAX_WINDOWS, (i) => `uniform vec4 uWin${i};`)}
 varying vec2 outTexCoord;
 const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
 void main () {
   vec4 src = texture2D(uMainSampler, outTexCoord);
-  if (uCurve.w <= 0.0) { gl_FragColor = src; return; }
+  if (uCurve.w <= 0.0 && uTown.x <= 0.0 && uTown.y <= 0.0 && uMist.x <= 0.0) { gl_FragColor = src; return; }
   vec3 c = src.a > 0.0 ? src.rgb / src.a : src.rgb;
-  vec3 v = clamp(uMat * c, 0.0, 1.0);
-  v = pow(v, vec3(1.0 / uCurve.x));
-  v = mix(v, v * v * (3.0 - 2.0 * v), uCurve.y);
-  float l0 = dot(v, LUMA);
-  v = mix(vec3(l0), v, uCurve.z);
-  float l = clamp(dot(v, LUMA), 0.0, 1.0);
-  v = clamp(v + uShadow * (1.0 - l) * (1.0 - l) + uLight * l * l, 0.0, 1.0);
-  vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
-  float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
-  v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
-  gl_FragColor = vec4(mix(c, v, uCurve.w) * src.a, src.a);
+  vec2 p = vec2(outTexCoord.x * uFig.w, outTexCoord.y);
+  float glass = 0.0;
+  float winA = 0.0;
+  vec3 winC = vec3(0.0);
+  if (uTown.x > 0.0) {
+    float pool = 0.0;
+${unrolled(MAX_LAMPS, (i) => `    { vec4 L = uLamp${i}; if (L.w > 0.0) { vec2 dd = (p - (L.xy - vec2(0.0, L.z))) / L.w; float r2 = dot(dd, dd); if (r2 < 1.0) { float b = 1.0 - r2; pool = max(pool, b * b * b); } glass = max(glass, 1.0 - smoothstep(0.5, 1.0, length(p - L.xy) / uGlass.w)); } }`)}
+    c = c * (1.0 + uLampGain * pool);
+  }
+  if (uTown.y > 0.0) {
+    float halo = 0.0;
+${unrolled(MAX_WINDOWS, (i) => `    { vec4 W = uWin${i}; if (W.w > 0.0) {
+      vec2 dw = p - W.xy;
+      vec2 hd = dw / (uTown.w * uTown.z);
+      float hr2 = dot(hd, hd);
+      if (hr2 < 1.0) { float b = 1.0 - hr2; halo = max(halo, b * b * b); }
+      vec2 qa = abs(dw) / uTown.z;
+      float inside = (1.0 - smoothstep(W.z - 0.7, W.z, qa.x)) * (1.0 - smoothstep(W.w - 0.7, W.w, qa.y));
+      float bar = max(1.0 - smoothstep(0.4, 1.0, qa.x), 1.0 - smoothstep(0.4, 1.0, qa.y));
+      if (inside > winA) { winA = inside; winC = uWinCol.rgb * (1.0 - uWinCol.w * bar); }
+    } }`)}
+    c = c * (1.0 + uHaloGain * halo);
+  }
+  if (uCurve.w > 0.0) {
+    vec3 v = clamp(uMat * c, 0.0, 1.0);
+    v = pow(v, vec3(1.0 / uCurve.x));
+    v = mix(v, v * v * (3.0 - 2.0 * v), uCurve.y);
+    float l0 = dot(v, LUMA);
+    v = mix(vec3(l0), v, uCurve.z);
+    float l = clamp(dot(v, LUMA), 0.0, 1.0);
+    v = clamp(v + uShadow * (1.0 - l) * (1.0 - l) + uLight * l * l, 0.0, 1.0);
+    vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
+    float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
+    v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
+    c = mix(clamp(c, 0.0, 1.0), v, uCurve.w);
+  } else {
+    c = clamp(c, 0.0, 1.0);
+  }
+  c = mix(c, uGlass.rgb, glass * uTown.x);
+  c = mix(c, winC, winA * uTown.y);
+  if (uMist.x > 0.0) {
+    float md = length(p - vec2(uFig.x * uFig.w, uFig.y));
+    float t = clamp((md - uMist.y) / (uMist.z - uMist.y), 0.0, 1.0);
+    t = t * t * (3.0 - 2.0 * t);
+    float n = 0.5 * (sin(p.x * 6.0 + uMistCol.w * 0.08 + 1.7 * sin(p.y * 4.0 - uMistCol.w * 0.05)) + sin(p.y * 9.0 + p.x * 3.0 - uMistCol.w * 0.06));
+    c = mix(c, uMistCol.rgb, clamp(uMist.x * t * (1.0 + uMist.w * n), 0.0, 1.0));
+  }
+  gl_FragColor = vec4(c * src.a, src.a);
 }
 `;

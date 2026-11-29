@@ -1,0 +1,26 @@
+{
+  "note": "The painted valley's town lights (town-light.ts has the rules). Positions are art pixels of the land's picture, authored from the ground picture: a lamp is the centre of its lantern glass, a window is the pane's inside (x, y, w, h). Lamps and windows are lit by the hour ring `on` (the owner's of 30.10: half at 17:00, full by 19:00, none by day, mirrored in the morning). Every lamp reads the one `lamp` row of light.ts PAINTED_LIGHTS. The mist is the evening's: clear round the figure, thicker toward the screen's edges (the owner, 29.11).",
+  "scenes": {
+    "valley-blk2x3": {
+      "lamps": [[779, 135, 170], [1099, 27, 70], [1010, 232, 269], [1102, 232, 269], [1320, 20, 62], [1502, 100, 140], [1340, 184, 250], [1533, 185, 250]],
+      "drawnIn": ["core/town-lantern"],
+      "windows": [[806, 30, 12, 11], [940, 3, 13, 11], [828, 197, 14, 11], [856, 198, 13, 10], [1151, 24, 13, 11], [1170, 56, 13, 12], [1447, 25, 17, 11], [1570, 74, 10, 11], [1590, 114, 13, 14]]
+    }
+  },
+  "on": [[300, 1], [360, 0.5], [420, 0], [960, 0], [1020, 0.5], [1140, 1]],
+  "lamp": { "radius": 84, "scale": [[300, 1], [360, 0.4], [420, 0.3], [1020, 0.25], [1110, 0.35], [1170, 0.55], [1230, 1]], "floor": 0.02 },
+  "glass": { "radius": 3.5, "colour": [1.0, 0.86, 0.55] },
+  "window": {
+    "colour": [0.93, 0.7, 0.26],
+    "bars": 0.55,
+    "halo": { "radius": 20, "lamp": [0.9, 0.62, 0.24], "strength": 0.45 }
+  },
+  "mist": {
+    "on": [[300, 1], [360, 0], [1170, 0], [1230, 1]],
+    "clear": 0.26,
+    "full": 0.9,
+    "max": 0.5,
+    "colour": [0.36, 0.4, 0.5],
+    "drift": 0.15
+  }
+}
