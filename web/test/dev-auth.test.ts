@@ -8,6 +8,7 @@ import {
   cleanName,
   currentUser,
   deleteAccount,
+  isTeam,
   me,
   providerConfig,
   readCookie,
@@ -18,38 +19,10 @@ import {
   start,
   STATE_COOKIE,
   type Deps,
+  type UserRecord,
 } from '../src/dev/auth';
 import type { DevStore } from '../src/dev/store';
-
-class FakeStore implements DevStore {
-  data = new Map<string, string>();
-  ttl = new Map<string, number>();
-  async get(key: string) {
-    return this.data.get(key) ?? null;
-  }
-  async set(key: string, value: string, ttl?: number) {
-    this.data.set(key, value);
-    if (ttl) this.ttl.set(key, ttl);
-    else this.ttl.delete(key);
-  }
-  async del(...keys: string[]) {
-    for (const key of keys) {
-      this.data.delete(key);
-      this.ttl.delete(key);
-    }
-  }
-  async incr(key: string, ttl: number) {
-    const n = Number(this.data.get(key) ?? 0) + 1;
-    this.data.set(key, String(n));
-    this.ttl.set(key, ttl);
-    return n;
-  }
-  async take(key: string) {
-    const v = this.data.get(key) ?? null;
-    this.data.delete(key);
-    return v;
-  }
-}
+import { FakeStore } from './dev-fake-store';
 
 const ORIGIN = 'https://loomvale.vercel.app';
 const ENV = { DEV_GOOGLE_CLIENT_ID: 'gid', DEV_GOOGLE_CLIENT_SECRET: 'gsecret', DEV_GITHUB_CLIENT_ID: 'hid', DEV_GITHUB_CLIENT_SECRET: 'hsecret' };
@@ -279,6 +252,41 @@ describe('the session', () => {
   });
 });
 
+describe('deleting the account takes every sign-in of it, not only this browser\'s (privacy finding F4)', () => {
+  const sessionKeys = (store: FakeStore) => [...store.data.keys()].filter((k) => k.startsWith('dev:sess:'));
+  it('two browsers signed in to one account: deleting from one leaves no session record of the other', async () => {
+    const first = await signIn('github');
+    const second = await signIn('github', { store: first.store });
+    const a = cookieValue(first.back, SESSION_COOKIE)!;
+    const b = cookieValue(second.back, SESSION_COOKIE)!;
+    expect(a).not.toBe(b);
+    expect(sessionKeys(first.store)).toHaveLength(2);
+    const d = deps({}, first.store);
+    const res = await deleteAccount(req('/api/dev/account', { method: 'POST', body: '{"delete":true}', cookie: `${SESSION_COOKIE}=${a}`, origin: ORIGIN }), d);
+    expect(res.status).toBe(204);
+    expect(sessionKeys(first.store)).toEqual([]);
+    expect([...first.store.data.keys()].filter((k) => /^dev:(user|ident|sess|usess):/.test(k))).toEqual([]);
+    expect(await currentUser(req('/x', { cookie: `${SESSION_COOKIE}=${b}` }), d)).toBeNull();
+  });
+  it('signing out takes only that session off the account\'s list; the other browser stays signed in', async () => {
+    const first = await signIn('github');
+    const second = await signIn('github', { store: first.store });
+    const d = deps({}, first.store);
+    await signout(req('/api/dev/signout', { method: 'POST', cookie: `${SESSION_COOKIE}=${cookieValue(first.back, SESSION_COOKIE)!}`, origin: ORIGIN }), d);
+    expect(sessionKeys(first.store)).toHaveLength(1);
+    expect(await currentUser(req('/x', { cookie: `${SESSION_COOKIE}=${cookieValue(second.back, SESSION_COOKIE)!}` }), d)).not.toBeNull();
+    const list = JSON.parse(first.store.data.get([...first.store.data.keys()].find((k) => k.startsWith('dev:usess:'))!)!) as string[];
+    expect(list).toHaveLength(1);
+  });
+  it('an account that signs in on many browsers keeps at most ten sessions: the oldest one is ended, never left without an index', async () => {
+    const first = await signIn('github');
+    for (let i = 0; i < 11; i++) await signIn('github', { store: first.store });
+    const list = JSON.parse(first.store.data.get([...first.store.data.keys()].find((k) => k.startsWith('dev:usess:'))!)!) as string[];
+    expect(list).toHaveLength(10);
+    expect(sessionKeys(first.store)).toHaveLength(10);
+  });
+});
+
 describe('what a provider hands us is cleaned', () => {
   it('keeps a name as plain text of at most 60 characters, never empty', () => {
     expect(cleanName('  Ada\u0000 \n Lovelace‮ ')).toBe('Ada Lovelace');
@@ -324,5 +332,44 @@ describe('what a provider hands us is cleaned', () => {
     const back = await callback(req(`/api/dev/auth/github/callback?code=good&state=${state}`, { cookie: `${STATE_COOKIE}=${state}` }), 'github', d);
     expect(back.headers.get('location')).toBe('/developers/join/?signin=failed');
     expect([...store.data.keys()].filter((k) => k.startsWith('dev:user:'))).toEqual([]);
+  });
+});
+
+describe('what the team and the blocks rely on (PR3)', () => {
+  async function signInAs(provider: 'google' | 'github', profile: { google?: object; github?: object }, store: FakeStore) {
+    const prov = fakeProvider(profile);
+    const d = deps({ fetch: prov.fetch }, store);
+    const began = await start(req(`/api/dev/auth/${provider}/start`), provider, d);
+    const to = new URL(began.headers.get('location')!);
+    const state = to.searchParams.get('state')!;
+    prov.nonce = to.searchParams.get('nonce');
+    const back = await callback(req(`/api/dev/auth/${provider}/callback?code=good&state=${state}`, { cookie: `${STATE_COOKIE}=${state}` }), provider, d);
+    const users = [...store.data.entries()].filter(([k]) => k.startsWith('dev:user:')).map(([, v]) => JSON.parse(v) as UserRecord);
+    return { back, users };
+  }
+  it('keeps the login GitHub returned, not the display name a person typed, and only for GitHub', async () => {
+    const store = new FakeStore();
+    const { users } = await signInAs('github', { github: { id: 7, login: 'octo', name: 'bobikobi', avatar_url: null } }, store);
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ name: 'bobikobi', login: 'octo', provider: 'github' });
+    expect(isTeam(users[0]!, ['bobikobi'])).toBe(false);
+    const google = await signInAs('google', { google: { name: 'bobikobi' } }, new FakeStore());
+    expect(google.users[0]!.login).toBeUndefined();
+    expect(isTeam(google.users[0]!, ['bobikobi'])).toBe(false);
+  });
+  it('makes a GitHub account of a listed login a moderator, in any case of letters, and a login that is not a login is dropped', async () => {
+    const { users } = await signInAs('github', { github: { id: 8, login: 'BobiKobi', name: null } }, new FakeStore());
+    expect(users[0]!.login).toBe('BobiKobi');
+    expect(isTeam(users[0]!, ['bobikobi'])).toBe(true);
+    const odd = await signInAs('github', { github: { id: 9, login: 'not a login!!', name: 'x' } }, new FakeStore());
+    expect(odd.users[0]!.login).toBeUndefined();
+  });
+  it('gives a blocked identity a blocked account again, after the account was deleted', async () => {
+    const store = new FakeStore();
+    await store.set('dev:blockedident:github:7', '1');
+    const { users } = await signInAs('github', { github: { id: 7, login: 'octo', name: 'octo' } }, store);
+    expect(users[0]!.blocked).toBe(true);
+    const other = await signInAs('github', { github: { id: 8, login: 'oct2', name: 'oct2' } }, store);
+    expect(other.users.find((u) => u.subject === '8')!.blocked).toBeUndefined();
   });
 });

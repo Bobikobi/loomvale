@@ -12,6 +12,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import * as oauth from 'oauth4webapi';
+import { keys as socialKeys, purgeSocial } from './social-data';
 import type { DevStore } from './store';
 
 export type Provider = 'google' | 'github';
@@ -37,6 +38,10 @@ export interface UserRecord {
   name: string;
   avatar: string | null;
   created: string;
+  /** GitHub accounts only: the login GitHub itself returned at the last sign-in (never the display name, which a person types) */
+  login?: string;
+  /** set by the team (PR3): the account cannot like, comment or report */
+  blocked?: boolean;
 }
 
 interface SessionRecord {
@@ -51,7 +56,18 @@ export interface Deps {
   fetch: typeof fetch;
   /** milliseconds since the epoch */
   now: number;
+  /** the GitHub logins of the team (`.github/dev-area.json` team_handles), lower case; the moderators. Empty when not given. */
+  team?: readonly string[];
 }
+
+/**
+ * Whether an account is a moderator: a GitHub sign-in whose login, as GitHub returned it at sign-in, is on the team's list. A
+ * Google account never is, and neither is a GitHub account whose display name merely reads like a handle.
+ * Residual risk: a login the team gives up can be taken by someone else, who would then sign in as it; the list is short and read
+ * from the repository, so a handle that changes hands is removed there.
+ */
+export const isTeam = (user: UserRecord, team: readonly string[] | undefined): boolean =>
+  user.provider === 'github' && typeof user.login === 'string' && !user.blocked && (team ?? []).includes(user.login.toLowerCase());
 
 // ---------------------------------------------------------------- small helpers
 
@@ -60,7 +76,7 @@ const b64url = (b: Buffer): string => b.toString('base64url');
 export const newToken = (): string => b64url(randomBytes(32));
 
 const noStore = { 'Cache-Control': 'private, no-store' };
-const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
+export const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore, ...headers } });
 const redirect = (to: string, headers: [string, string][] = []): Response => {
   const h = new Headers({ Location: to, ...noStore });
@@ -173,6 +189,7 @@ interface Profile {
   subject: string;
   name: string;
   avatar: string | null;
+  login?: string;
 }
 
 /**
@@ -202,7 +219,8 @@ async function exchange(provider: Provider, c: ProviderConfig, callbackUrl: URL,
   const body = (await me.json()) as Record<string, unknown> | null;
   const idNum = body?.['id'];
   if (typeof idNum !== 'number' || !Number.isSafeInteger(idNum)) return null;
-  return { subject: String(idNum), name: cleanName(body?.['name'] || body?.['login']), avatar: cleanAvatar(body?.['avatar_url']) };
+  const login = typeof body?.['login'] === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(body['login']) ? body['login'] : undefined;
+  return { subject: String(idNum), name: cleanName(body?.['name'] || body?.['login']), avatar: cleanAvatar(body?.['avatar_url']), ...(login ? { login } : {}) };
 }
 
 // ---------------------------------------------------------------- the store's keys
@@ -210,10 +228,29 @@ async function exchange(provider: Provider, c: ProviderConfig, callbackUrl: URL,
 const k = {
   oauth: (state: string) => `dev:oauth:${sha256(state)}`,
   sess: (token: string) => `dev:sess:${sha256(token)}`,
+  /** the session names (hashes of the tokens) of an account, a JSON list, so deleting the account can take every one */
+  usess: (uid: string) => `dev:usess:${uid}`,
+  sessByHash: (hash: string) => `dev:sess:${hash}`,
   user: (id: string) => `dev:user:${id}`,
   ident: (provider: Provider, subject: string) => `dev:ident:${provider}:${subject}`,
   rate: (ip: string, minute: number) => `dev:rate:auth:${sha256(ip).slice(0, 24)}:${minute}`,
 };
+
+/** Most sign-ins an account keeps at once; a new one past it ends the oldest. */
+export const MAX_SESSIONS = 10;
+
+async function sessionList(store: DevStore, uid: string): Promise<string[]> {
+  const list = parse<unknown>(await store.get(k.usess(uid)));
+  return Array.isArray(list) ? list.filter((h): h is string => typeof h === 'string') : [];
+}
+
+async function saveSessionList(store: DevStore, uid: string, list: string[]): Promise<void> {
+  if (list.length) await store.set(k.usess(uid), JSON.stringify(list), SESSION_TTL_S);
+  else await store.del(k.usess(uid));
+}
+
+/** The store key of an account's record (the team's block and the account deletion reach it). */
+export const userKey = (id: string): string => k.user(id);
 
 async function limited(store: DevStore, ip: string, now: number): Promise<boolean> {
   const n = await store.incr(k.rate(ip, Math.floor(now / 1000 / AUTH_RATE.windowS)), AUTH_RATE.windowS);
@@ -236,6 +273,9 @@ async function upsertUser(store: DevStore, provider: Provider, p: Profile, now: 
   const user: UserRecord = prior
     ? { ...prior, name: p.name, avatar: p.avatar }
     : { id: b64url(randomBytes(16)), provider, subject: p.subject, name: p.name, avatar: p.avatar, created: new Date(now).toISOString() };
+  if (p.login) user.login = p.login;
+  // a block outlives the account: deleting it and signing in again does not lift it
+  if (await store.get(socialKeys.blockedIdent(provider, p.subject))) user.blocked = true;
   await store.set(k.user(user.id), JSON.stringify(user));
   if (!prior) await store.set(ident, user.id);
   return user;
@@ -243,7 +283,7 @@ async function upsertUser(store: DevStore, provider: Provider, p: Profile, now: 
 
 // ---------------------------------------------------------------- the handlers
 
-const clientIp = (request: Request): string => (request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0]!.trim();
+export const clientIp = (request: Request): string => (request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0]!.trim();
 
 /** GET /api/dev/auth/<provider>/start: set the state, send the browser to the provider. */
 export async function start(request: Request, provider: Provider, deps: Deps): Promise<Response> {
@@ -279,6 +319,10 @@ export async function callback(request: Request, provider: Provider, deps: Deps)
   const token = newToken();
   const exp = Math.floor(deps.now / 1000) + SESSION_TTL_S;
   await deps.store.set(k.sess(token), JSON.stringify({ uid: user.id, exp } satisfies SessionRecord), SESSION_TTL_S);
+  const list = [...(await sessionList(deps.store, user.id)), sha256(token)];
+  const ended = list.splice(0, Math.max(0, list.length - MAX_SESSIONS));
+  if (ended.length) await deps.store.del(...ended.map(k.sessByHash));
+  await saveSessionList(deps.store, user.id, list);
   return redirect(safeNext(saved.next), [
     ['Set-Cookie', cookie(SESSION_COOKIE, token, SESSION_TTL_S)],
     ['Set-Cookie', cleared(STATE_COOKIE)],
@@ -318,13 +362,17 @@ export async function signout(request: Request, deps: Deps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { Allow: 'POST' });
   if (!fromThisSite(request)) return json(403, { error: 'origin' });
   const token = readCookie(request, SESSION_COOKIE);
-  if (token && deps.store) await deps.store.del(k.sess(token));
+  if (token && deps.store) {
+    const sess = parse<SessionRecord>(await deps.store.get(k.sess(token)));
+    await deps.store.del(k.sess(token));
+    if (sess?.uid) await saveSessionList(deps.store, sess.uid, (await sessionList(deps.store, sess.uid)).filter((h) => h !== sha256(token)));
+  }
   return new Response(null, { status: 204, headers: { 'Set-Cookie': cleared(SESSION_COOKIE), ...noStore } });
 }
 
 /**
- * POST /api/dev/account with `{"delete":true}`: remove the account, its identity record and this session. What a developer
- * made with it (likes, comments, claims) is deleted by the stages that make them, which hook in here.
+ * POST /api/dev/account with `{"delete":true}`: remove the account, its identity record and every session of it, and what the account
+ * made: its likes come off the counts and its comments are deleted (PR3). The claims of a later stage hook in here too.
  */
 export async function deleteAccount(request: Request, deps: Deps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { Allow: 'POST' });
@@ -335,6 +383,9 @@ export async function deleteAccount(request: Request, deps: Deps): Promise<Respo
   if (!body || typeof body !== 'object' || (body as Record<string, unknown>)['delete'] !== true) return json(400, { error: 'confirm' });
   const token = readCookie(request, SESSION_COOKIE)!;
   const { user } = found;
-  await deps.store.del(k.sess(token), k.ident(user.provider, user.subject), k.user(user.id));
+  await purgeSocial(deps.store, user.id);
+  // every sign-in of the account, in every browser, not only the one that pressed the button
+  const others = await sessionList(deps.store, user.id);
+  await deps.store.del(k.sess(token), ...others.map(k.sessByHash), k.usess(user.id), k.ident(user.provider, user.subject), k.user(user.id));
   return new Response(null, { status: 204, headers: { 'Set-Cookie': cleared(SESSION_COOKIE), ...noStore } });
 }
