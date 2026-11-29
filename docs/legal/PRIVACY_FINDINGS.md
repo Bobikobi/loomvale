@@ -14,6 +14,7 @@ Rows are in [DATA_INVENTORY.md](DATA_INVENTORY.md); law lines in [LAW_MAP.md](LA
 | F6 | The team's block in #997 "outlives the account". What exactly it stores (the account id, the display name?) is read when #997 lands. | DV-8 | IL-5 | to be read | the builder of #997 and the manager | waits on #997 |
 | F7 | There is no written security procedure, database definition document or incident log. The Data Security Regulations ask for them of every database that is not "managed by an individual" (basic level), and COPPA (2025 amendment, compliance 22 Apr 2026) asks for a written security programme. | all DV, CT-3, SV rows | IL-6, US-1 | medium (documents, not code) | the owner, with a lawyer (lawyer list 1) | open |
 | F8 | `/privacy/` and `/terms/` are not live, and Google keeps the sign-in's consent screen in Testing until the site links a privacy policy. No live flow today carries the notice the Israeli law (s.11) asks for. | all LIVE rows | IL-3, PL-1 | small (the page exists on dev-social's branch) | dev-social's PR (`feat/dev-privacy`); the keeper extends it after it lands | waits on that PR |
+| F9 | Later: the contact for privacy requests is a public GitHub issue (template `privacy.yml`), so a person must be on GitHub and cannot ask in private. A dedicated private contact address (or the planned contact form, #996) is wanted before the developers' area opens beyond the team. Decided by the manager 29.11 10:40; not raised to the owner now. | DV-1 to DV-9, IN-1 | IL-3, IL-5 | small | the manager, later | noted |
 
 ## What is not a finding
 
