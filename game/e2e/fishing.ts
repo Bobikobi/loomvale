@@ -103,7 +103,7 @@ async function start(page: Page): Promise<void> {
 
 /** Reads every box of the opening to its end. */
 async function readThrough(page: Page): Promise<void> {
-  const open = `document.querySelector('.dialog') ? 'box' : document.querySelector('.levelup-layer') ? 'level' : 'none'`;
+  const open = `document.querySelector('.dialog') ? 'box' : 'none'`;
   for (let presses = 0; presses < 40; presses++) {
     let now = await page.waitFor<string>(open, 'the opening', 10_000);
     if (now === 'none') {
