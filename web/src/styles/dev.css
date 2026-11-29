@@ -285,8 +285,8 @@ a {
   cursor: pointer;
   white-space: nowrap;
 }
-.btn[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
 }
 .bar #theme {
   margin-left: auto;
@@ -561,7 +561,7 @@ a {
   min-height: 52px;
   padding: 0 var(--s-6);
   font-size: 18px;
-  cursor: not-allowed;
+  text-decoration: none;
   border-color: var(--fg);
 }
 .btn.sign span {
@@ -594,6 +594,27 @@ a {
 .feedlink {
   margin-top: var(--s-4);
   text-decoration: none;
+}
+/* signed in: the account panel stands where the buttons were */
+.account {
+  margin-top: var(--s-6);
+  max-width: 34em;
+}
+.account .actions,
+.account .confirm .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.account .actions .btn {
+  margin-top: 0;
+  text-decoration: none;
+}
+.account .confirm {
+  margin-top: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--alert);
 }
 .peek {
   padding: var(--s-4) var(--s-6) var(--s-4);
