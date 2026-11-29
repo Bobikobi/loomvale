@@ -15,7 +15,7 @@ export const SEEN_CONTENT_KEY = 'openfold.server-content.1';
 export const LEGACY_SAVE_KEY = 'mistvale.save.1';
 /** Tile size in pixels. Every tile is 16x16 and every character frame 16x24. */
 export const T = 16;
-/** Time to walk one tile. */
+/** Time to walk one tile at the steady load (`walk_step_ms`); the empty-handed walk is the light step, 364 ms since the pace pick of 2026-11-29. */
 export const STEP_MS = 406;
 /** Art that the kernel does not name but the client draws. */
 export const DIG_SPOT_SPRITE = 'core/base-kit:props/dig_spot';

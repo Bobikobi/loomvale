@@ -244,7 +244,7 @@ describe('the old walk (?walk=old)', () => {
     at(RUN_HOLD_MS - 1);
     expect(c.gait(1000 + RUN_HOLD_MS - 1)).toBe('walk');
     expect(c.gait(1000 + RUN_HOLD_MS)).toBe('run');
-    // the measured speeds of the build before: 0.3 of the pace, then the same share of the run's, twice the speed
+    // the speeds at the core's light step (364 ms; the build before measured 1.76 and 3.53 at 170): 0.3 of the pace, then the same share of the run's, twice the speed
     const walk = 0.3 * tilesPerS(WALK_MS);
     const run = 0.3 * tilesPerS(RUN_MS);
     expect(walk).toBeCloseTo(0.82, 2);
