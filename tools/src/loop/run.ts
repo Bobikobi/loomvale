@@ -2,6 +2,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isReleasePullRequest } from '../release-pr';
+import { runClaims, type ClaimReader } from './claims';
 import type { LoopConfig } from './config';
 import type { LoopClient } from './github';
 import { evaluateMerge, quotaAllowed, quotaOverflow, type MergeEvaluation, type RuleResult } from './merge';
@@ -44,6 +45,8 @@ export interface RunOptions {
   log?: (line: string) => void;
   discoveryDir?: string;
   stepSummary?: string;
+  /** the developers' area's claims, read-only (tools/src/loop/claims.ts); null or absent: the claims are not read */
+  claims?: ClaimReader | null;
 }
 
 export interface ProposalState extends ProposalIdentity {
@@ -222,6 +225,12 @@ export async function runAll(options: RunOptions): Promise<void> {
   await runRequests(options);
   await runProposals(options);
   await runVotes(options);
+  try {
+    await runClaims({ client: options.client, repository: options.repository, reader: options.claims ?? null, now: options.now, log: options.log });
+  } catch (error) {
+    // the developers' notes are a courtesy: a store that cannot be read must not stop the requests, the proposals or the votes
+    (options.log ?? console.log)(`note: task claims not handled: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 export async function collectProposals(options: RunOptions, addProposalLabels = true): Promise<ProposalState[]> {

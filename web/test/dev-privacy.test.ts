@@ -1,9 +1,10 @@
-// The developers' area's privacy page (#727, stage 2). Run after the site build, which writes web/dist.
+// The site's privacy page and terms (public #995; the developers' part is #727, stage 2). Run after the site build, which writes web/dist.
 // The page states numbers and names the code decides; here they are read from the code, so a change there fails this test
 // until the page says the new thing.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { S1_COUNTER_TTL_S, S1_RATE_TTL_S, S1_REPORT_MAX, S1_REPORTS_KEPT } from '../../schema/src/s1';
 import { AUTH_RATE, SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -19,7 +20,7 @@ const text = page
 
 describe('the privacy page', () => {
   it('is a page of the area with its own title, one h1, and the day/night frame', () => {
-    expect(page).toContain('<title>Privacy - Loomvale developers</title>');
+    expect(page).toContain('<title>Privacy - Loomvale</title>');
     expect(page.match(/<h1\b/g)).toHaveLength(1);
     expect(page).toContain('id="theme"');
   });
@@ -54,6 +55,41 @@ describe('the privacy page', () => {
     expect(text).toContain('Upstash');
     expect(text).toContain('Vercel');
     expect(text).toContain('"a developer"');
+  });
+  it('states the numbers of the live flows the code decides (counts, rate key, reports, feedback), and that the feedback is public', () => {
+    expect(text).toContain(`The counts are kept for ${S1_COUNTER_TTL_S / 86400} days`);
+    expect(text).toContain(`together with the minute, for ${S1_RATE_TTL_S} seconds`);
+    expect(text).toContain(`up to ${S1_REPORT_MAX} characters`);
+    expect(text).toContain(`newest ${S1_REPORTS_KEPT} reports`);
+    const feedback = read('web/src/feedback/handler.ts');
+    expect(text).toContain(`up to ${Number(/const TEXT_MAX = ([\d_]+)/.exec(feedback)![1]!.replace(/_/g, '')).toLocaleString('en-US')} characters`);
+    expect(text).toContain(`more than ${['zero', 'one', 'two', 'three', 'four', 'five'][Number(/const RATE_LIMIT = (\d+)/.exec(feedback)![1])]} messages a minute`);
+    expect(text).toContain('becomes a public issue');
+    expect(text).toContain('The site and the demo set no cookie');
+  });
+  it('says what the demo keeps in the browser, and keeps no promise the code does not make', () => {
+    expect(text).toContain('browser\'s own storage');
+    expect(text).toContain('None of it is sent to us or to anyone');
+    expect(text).not.toMatch(/we (never|do not) (sell|share) /i);
+  });
+  it('has terms of use, linked from the foot of the area and of the site, and from the privacy page', () => {
+    const terms = read('web/dist/terms/index.html');
+    expect(terms).toContain('<title>Terms of use - Loomvale</title>');
+    expect(terms.match(/<h1\b/g)).toHaveLength(1);
+    expect(read('web/dist/developers/index.html')).toContain('href="/terms/"');
+    expect(read('web/dist/index.html')).toContain('href="/privacy/"');
+    expect(read('web/dist/index.html')).toContain('href="/terms/"');
+    expect(page).toContain('href="/terms/"');
+    expect(read('web/dist/sitemap.xml')).toContain('/terms/</loc>');
+    expect(terms).toContain('GNU AGPL 3.0');
+    expect(terms).toContain('CC BY-SA 4.0');
+  });
+  it('has the privacy request form the page links to, with the warning that issues are public', () => {
+    const form = read('.github/ISSUE_TEMPLATE/privacy.yml');
+    expect(form).toContain('name: Privacy request');
+    expect(form).toContain('labels: ["privacy"]');
+    expect(form).toContain('Please put no personal details here');
+    expect(form).toContain('https://loomvale.vercel.app/privacy/');
   });
   it('names a delete control that exists on the Account page', () => {
     expect(text).toContain('"Delete my account"');

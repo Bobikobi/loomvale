@@ -110,3 +110,49 @@ describe('holes in the kit', () => {
     expect(holes[0]?.message).toContain('raw/axe-2026-10-23T08-05-27-471Z.png');
   });
 });
+
+describe('the pockets are worked out once per picture', () => {
+  /** The picture with its pixel reads counted: `data` is read once each time the flood fill starts. */
+  function counted(width: number, height: number, solid: readonly Rect[], clear: readonly Rect[] = []): { picture: Picture; reads: () => number } {
+    const base = picture(width, height, solid, clear);
+    let reads = 0;
+    return { picture: { width, height, get data() { reads += 1; return base.data; } }, reads: () => reads };
+  }
+  const FILE = 'content/kit/core/items/axe.png';
+
+  it('gives the same answer twice and floods once', () => {
+    const { picture: p, reads } = counted(64, 64, [BODY], [[20, 30, 3, 3]]);
+    const first = holeProblems(AXE, p, FILE);
+    const worked = reads();
+    expect(worked).toBe(1);
+    expect(holeProblems(AXE, p, FILE)).toEqual(first);
+    expect(enclosedPockets(p, 64, 1)).toEqual([{ frame: 0, size: 9, x: 20, y: 30 }]);
+    expect(reads()).toBe(worked);
+  });
+
+  it('asks again for another strip shape of the same picture', () => {
+    const { picture: p, reads } = counted(32, 16, [[0, 0, 32, 16]], [[15, 4, 1, 8], [24, 8, 1, 1]]);
+    expect(enclosedPockets(p, 16, 2)).toEqual([{ frame: 1, size: 1, x: 8, y: 8 }]);
+    expect(enclosedPockets(p, 32, 1)).not.toEqual(enclosedPockets(p, 16, 2));
+    expect(reads()).toBe(2);
+  });
+
+  it('gives a picture changed by one pixel its own answer: the fault it makes, and the clean one it loses', () => {
+    const sound = picture(64, 64, [BODY], [[20, 30, 5, 5]]); // an opening of 25 px: passes
+    const speck = picture(64, 64, [BODY], [[20, 30, 5, 5]]);
+    speck.data.set([90, 60, 40, 255], (30 * 64 + 20) * 4); // one pixel of it painted back and the opening is 24 px: a speck
+    expect(holeProblems(AXE, sound, FILE)).toEqual([]);
+    expect(holeProblems(AXE, speck, FILE)).toHaveLength(1);
+    // and the other way round, both asked before and after each other
+    expect(holeProblems(AXE, sound, FILE)).toEqual([]);
+    const fixed = picture(64, 64, [BODY], [[20, 30, 5, 5]]);
+    expect(holeProblems(AXE, fixed, FILE)).toEqual([]);
+    expect(holeProblems(AXE, speck, FILE)).toHaveLength(1);
+  });
+
+  it('hands out a copy: a caller that edits the list does not change the next answer', () => {
+    const p = picture(64, 64, [BODY], [[20, 30, 3, 3]]);
+    enclosedPockets(p, 64, 1).length = 0;
+    expect(enclosedPockets(p, 64, 1)).toHaveLength(1);
+  });
+});
