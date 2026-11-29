@@ -8,7 +8,7 @@
 import { mulDiv } from '../num';
 import { type Seed, draw } from '../rng';
 
-export type WildState = 'SLEEP' | 'IDLE' | 'GRAZE' | 'WANDER' | 'ALERT' | 'FLEE' | 'DEFEND' | 'STALK' | 'CHASE' | 'RETURN';
+export type WildState = 'SLEEP' | 'IDLE' | 'GRAZE' | 'WANDER' | 'DRINK' | 'ALERT' | 'FLEE' | 'DEFEND' | 'STALK' | 'CHASE' | 'RETURN';
 /** How FLEE runs and ends (BEHAVIOUR 1: G F S C B). Swim and climb run as ground until a kind needs them. */
 export type Flight = 'ground' | 'fly' | 'swim' | 'climb' | 'burrow';
 /** How a group moves and flees (BEHAVIOUR 5.1.1). */
@@ -38,6 +38,8 @@ export interface WildKind {
   looksBack: boolean;
   /** awake from the first hour up to the second; a window that wraps midnight has from > to */
   hours?: readonly [number, number];
+  /** Up to two visits per day, in hour windows; steps are spent standing at the edge. */
+  drink?: { hours: readonly Tile[]; steps: number };
   /** a small kind, for the tools that fit it */
   small: boolean;
 }
@@ -56,8 +58,12 @@ export interface Creature {
   since: number;
   /** the noticing count: think steps in a row it sensed something (HUNTING 3) */
   count: number;
-  /** think steps left in the current beat: IDLE, GRAZE head-down, ALERT quiet, FLEE out of sight, the den stay */
+  /** think steps left in the current beat: IDLE, GRAZE head-down, DRINK at the edge, ALERT quiet, FLEE out of sight, the den stay */
   left: number;
+  /** The most recent drink window attempted, keyed by the day and its starting hour. */
+  drankAt?: number;
+  /** DRINK: remaining route in reverse order, and the water tile while going to or drinking at the edge. */
+  drink?: { path: Tile[]; water?: Tile };
   /** FLEE: steps left since entry, independent of sightings */
   runLeft?: number;
   /** A capped flight's one route past the threat, in reverse order for stepping */
@@ -110,6 +116,8 @@ export interface WildView {
   blocks(x: number, y: number): boolean;
   /** tall grass or a bush */
   cover(x: number, y: number): boolean;
+  /** Water tiles and the game day counted from midnight, for a scheduled drink. */
+  water?: { day: number; at(x: number, y: number): boolean };
   /** the player; `noise` is the radius of its gait (HUNTING 4) */
   player?: { at: Tile; face: Tile; noise: number; asleep: boolean };
   /** hunters this animal can see, read as threats like a player (BEHAVIOUR 2, question 1 default A) */
@@ -215,6 +223,14 @@ export function roll(c: Creature, view: Pick<WildView, 'rand'>, n: number): numb
 /** Whether a kind is awake at an hour; a window with from > to wraps midnight (the wolf's 20 to 05). */
 export function awake(kind: WildKind, hour: number): boolean {
   if (!kind.hours) return true;
-  const [from, to] = kind.hours;
+  return inHours(kind.hours, hour);
+}
+
+export function inHours([from, to]: Tile, hour: number): boolean {
   return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
+}
+
+/** The quiet poses that lower the animal's head. */
+export function wildHeadDown(c: Creature): boolean {
+  return (c.state === 'GRAZE' && !c.up) || (c.state === 'DRINK' && c.drink?.water !== undefined && !c.drink.path.length);
 }

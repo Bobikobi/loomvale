@@ -4,7 +4,7 @@
  */
 import { idivUp } from '../num';
 import type { Creature, Tile, WildKind, WildView } from './types';
-import { WILD } from './types';
+import { WILD, wildHeadDown } from './types';
 
 /** The squared distance between two tiles. */
 export function d2(a: Tile, b: Tile): number {
@@ -56,7 +56,7 @@ export function inFront(c: Creature, to: Tile): boolean {
 export function sightRadius(kind: WildKind, c: Creature, view: Pick<WildView, 'cover'>, to: Tile): number {
   if (c.state === 'SLEEP') return idivUp(kind.sight, 3);
   let s = kind.sight;
-  if (c.state === 'GRAZE' && !c.up) s -= 2;
+  if (wildHeadDown(c)) s -= 2;
   if (c.state === 'ALERT' && c.back) s += WILD.backSight;
   if (view.cover(to[0], to[1])) s -= 2;
   return Math.max(1, s);

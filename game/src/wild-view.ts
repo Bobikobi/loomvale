@@ -3,7 +3,7 @@
  * `THINK_MS`, and the view walks it along the tiles it entered in that think (`WildAnimal.path`), so it never cuts across
  * water or a wall. The drawing runs one think behind the kernel, the usual interpolation delay. Display only, pure.
  */
-import { THINK_MS, type WildAnimal } from '@game/kernel';
+import { THINK_MS, type Creature, type WildAnimal, wildHeadDown } from '@game/kernel';
 
 export interface WildDrawn {
   /** tiles, fractional while it walks */
@@ -24,4 +24,49 @@ export function wildDrawnAt(a: Pick<WildAnimal, 'from' | 'path' | 'last' | 'c'>,
   const q = a.path[i]!;
   const k = t - i;
   return { at: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], heading: [Math.sign(q[0] - p[0]), Math.sign(q[1] - p[1])], tiles: n };
+}
+
+/** A deterministic display draw in [0, 1), independent of the animal's behaviour draws. */
+function visualDraw(id: number, salt: number): number {
+  let bits = id ^ salt;
+  bits = Math.imul(bits ^ (bits >>> 16), 0x7feb352d);
+  bits = Math.imul(bits ^ (bits >>> 15), 0x846ca68b);
+  return ((bits ^ (bits >>> 16)) >>> 0) / 0x1_0000_0000;
+}
+
+/** The position in an idle loop, in milliseconds, with each animal's own phase and pace. */
+export function wildIdleTime(id: number, now: number, loopMs: number): number {
+  const phase = visualDraw(id, 0x13ceda1e);
+  const pace = 0.85 + 0.3 * visualDraw(id, 0x27647f55);
+  return (phase * loopMs + now * pace) % loopMs;
+}
+
+/** A turn during an idle beat, with a small shuffle of the feet in tile units. */
+function wildIdleBeat(c: Pick<Creature, 'state' | 'id' | 'since' | 'face'>, tick: number): { heading: [number, number]; shuffle: number } | undefined {
+  if (c.state !== 'IDLE') return;
+  const start = 450 + 1700 * visualDraw(c.id, c.since ^ 0x45acfe02);
+  const elapsed = tick - c.since - start;
+  if (elapsed < 0) return;
+  const turn = visualDraw(c.id, c.since ^ 0x57ac532b) < 0.5 ? 1 : -1;
+  const step = (elapsed - 340) / 280;
+  const shuffle = step > 0 && step < 1 ? Math.sin(Math.PI * step) * (3 / 64) : 0;
+  return { heading: [c.face[1] * turn, -c.face[0] * turn], shuffle };
+}
+
+/** The sprite pose, including cosmetic movement. Hit targeting still uses `wildDrawnAt` and the kernel tile. */
+export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, tick: number): WildDrawn & { pose: 'walk' | 'idle' | 'alert' | 'lowered' } {
+  if (drawn.tiles > 0 && tick < a.last + THINK_MS) return { ...drawn, pose: 'walk' };
+  const c = a.c;
+  const standing = { at: drawn.at, heading: c.face, tiles: 0 };
+  if (c.state === 'ALERT') return { ...standing, pose: 'alert' };
+  if (wildHeadDown(c)) return { ...standing, pose: 'lowered' };
+  const beat = wildIdleBeat(c, tick);
+  if (!beat) return { ...standing, pose: 'idle' };
+  const { heading, shuffle } = beat;
+  return {
+    at: [drawn.at[0] + heading[0] * shuffle, drawn.at[1] + heading[1] * shuffle],
+    heading,
+    tiles: 0,
+    pose: shuffle > 0 ? 'walk' : 'idle',
+  };
 }
