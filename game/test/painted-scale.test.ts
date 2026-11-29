@@ -13,12 +13,12 @@ describe('the painted lands lay the reduced cast over the bundle', () => {
       expect(refs.some((r) => r.endsWith(must.split(':')[1]!)), must).toBe(true);
     }
   });
-  test('a clip is shown one sheet pixel to one art pixel afterwards, on a reduced sheet under kit/p59', () => {
+  test('a clip is shown one sheet pixel to one art pixel afterwards, on a reduced sheet under kit/cast', () => {
     const ref = refs.find((r) => r.endsWith('chars/human_idle_front'))!;
     const was = { url: 'kit/x/idle.png', w: 128, h: 128, frames: 17, density: 4, clip: { anchor: [64, 99], fit_permille: 698 } } as unknown as SpriteInfo;
     const out = castScaled({ [ref]: was, 'core/base-kit:tiles/grass': { url: 'kit/g.png', w: 64, h: 64, frames: 1, density: 4 } as SpriteInfo });
     const now = out[ref] as unknown as { url: string; clip: { fit_permille: number; anchor: number[] } };
-    expect(now.url.startsWith('kit/p59/')).toBe(true);
+    expect(now.url.startsWith('kit/cast/')).toBe(true);
     expect(now.clip.fit_permille).toBe(1000);
     expect(now.clip.anchor).toEqual([64, 99]);
     expect(out['core/base-kit:tiles/grass']!.url).toBe('kit/g.png');

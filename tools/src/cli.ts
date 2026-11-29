@@ -104,7 +104,7 @@ switch (command) {
     const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir);
     writeFileSync(join(generated, 'cast-scale.json'), JSON.stringify(cast.overlay));
     const paintedSprites = Object.fromEntries(Object.entries(b.sprites).map(([ref, s]) => [ref, cast.overlay[ref] ? { ...s, ...cast.overlay[ref] } : s]));
-    const castAtlas = writeAtlas(paintedSprites as Record<string, { url: string; clip?: unknown }>, publicDir, 'atlas-p59');
+    const castAtlas = writeAtlas(paintedSprites as Record<string, { url: string; clip?: unknown }>, publicDir, 'atlas-cast');
     console.log(`bundle ${b.tag}: ${Object.keys(b.items).length} items, ${Object.keys(b.instances).length} placed nodes, ${Object.keys(b.sprites).length} sprites`);
     console.log(`kit atlas: ${atlas.files} files in ${atlas.sheets} sheets${atlas.left ? `, ${atlas.left} too big for a sheet (loaded loose)` : ''}`);
     console.log(`cast scale: ${cast.report.sprites} sprites reduced in ${cast.report.files} sheets; painted atlas: ${castAtlas.files} files in ${castAtlas.sheets} sheets`);

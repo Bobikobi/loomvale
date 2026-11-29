@@ -68,7 +68,7 @@ export function packShelves(sizes: readonly { id: string; w: number; h: number }
 
 /**
  * Packs every sprite file the boot loads (urls relative to `publicDir`; a clip's sheet is left out) and writes the sheets and `<name>.json` into `publicDir/kit`.
- * `name` is `atlas` for the pixel game and `atlas-p59` for the painted lands' table (the cast reduced, tools/src/kit/cast-scale.ts), which holds every other sprite as it is.
+ * `name` is `atlas` for the pixel game and `atlas-cast` for the painted lands' table (the cast reduced, tools/src/kit/cast-scale.ts), which holds every other sprite as it is.
  */
 export function writeAtlas(sprites: Record<string, { url: string; clip?: unknown }>, publicDir: string, name = 'atlas'): { sheets: number; files: number; left: number } {
   const urls = [...new Set(Object.values(sprites).filter((s) => s.clip === undefined).map((s) => s.url))].sort();

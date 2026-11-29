@@ -1,7 +1,10 @@
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, test } from 'vitest';
 
 import { FIGURE_ART_H, FIGURE_DRAWN_ART_H } from '../../game/src/contact.js';
-import { CAST_SCALE, carryPoint, castUrl, inCast, originOf, overlayOf, paletteOf, ratioOf, reduceCell, reduceSheet, type CastSprite, type Rgba } from '../src/kit/cast-scale.js';
+import { readPng } from '../src/pngcache.js';
+import { CAST_SCALE, carryPoint, castUrl, cutHeightOf, inCast, opaqueHeight, originOf, overlayOf, paletteOf, ratioOf, reduceCell, reduceSheet, shrinks, shrinkSheet, shrunkSize, type CastSprite, type Rgba } from '../src/kit/cast-scale.js';
 
 const INK = [20, 20, 30] as const;
 const SKIN = [200, 150, 120] as const;
@@ -31,16 +34,45 @@ const heightOf = (img: Rgba): number => {
 describe('the cast factor', () => {
   test('is the figure height over the drawn adult, both from contact.ts', () => {
     expect(CAST_SCALE).toBe(FIGURE_ART_H / FIGURE_DRAWN_ART_H);
-    expect(FIGURE_ART_H).toBe(59);
+    expect(FIGURE_ART_H).toBe(50);
   });
   test('a clip shown at 0.698 is reduced by 0.698 x the factor, a sheet shown at 1:1 by the factor', () => {
     const base = { url: 'kit/x/a.png', w: 128, h: 128, frames: 1, density: 4 };
     expect(ratioOf({ ...base, clip: { anchor: [64, 99], fit_permille: 698 } })).toBeCloseTo(0.698 * CAST_SCALE, 9);
     expect(ratioOf(base)).toBeCloseTo(CAST_SCALE, 9);
-    expect(96 * ratioOf({ ...base, clip: { anchor: [64, 99], fit_permille: 698 } })).toBeCloseTo(59, 0);
+    expect(96 * ratioOf({ ...base, clip: { anchor: [64, 99], fit_permille: 698 } })).toBeCloseTo(50, 0);
   });
 });
 
+describe('a prop shrinks with its frame; a hand-cut object goes to its height', () => {
+  test('only a placed prop shrinks its frame, never a figure, an animal or an item', () => {
+    const base = { url: '', w: 64, h: 64, frames: 1, density: 4 };
+    expect(shrinks('core/base-kit:props/tree_oak', base)).toBe(true);
+    expect(shrinks('core/base-kit:props/x', { ...base, stride: { travel_mpx: 1, anchor: [32, 60] } })).toBe(false);
+    expect(shrinks('core/base-kit:items/trowel', base)).toBe(false);
+    expect(shrinks('core/base-kit:chars/human_down', base)).toBe(false);
+  });
+  test('the shrunk frame is an even width and a whole height, and the sheet is cut by it', () => {
+    expect(shrunkSize(36, 192, 0.40625)).toEqual({ w: 16, h: 78 });
+    const src: Rgba = { width: 64, height: 32, data: new Uint8Array(64 * 32 * 4) };
+    for (let f = 0; f < 2; f++) for (let y = 8; y < 32; y++) for (let x = 12; x < 20; x++) src.data.set([200, 150, 120, 255], (y * 64 + f * 32 + x) * 4);
+    const r = shrinkSheet(src, 32, 32, 2, 2, 0.5);
+    expect([r.w, r.h, r.img.width, r.img.height]).toEqual([16, 16, 32, 16]);
+    expect(opaqueHeight(r.img, 16, 16, 2, 2)).toBe(12);
+    // the foot row of the source is the foot row of the new frame, in both cells
+    for (const f of [0, 1]) expect(r.img.data[(15 * 32 + f * 16 + 8) * 4 + 3]).toBe(255);
+  });
+  test('the tallest drawing of a sheet is its opaque height, and the two cut objects are named by path', () => {
+    const src: Rgba = { width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) };
+    for (let y = 10; y < 30; y++) src.data.set([1, 2, 3, 255], (y * 32 + 5) * 4);
+    expect(opaqueHeight(src, 32, 32, 1, 1)).toBe(20);
+    expect(cutHeightOf('core/base-kit:props/lantern_post')).toBe(78);
+    expect(cutHeightOf('core/base-kit:props/sign')).toBe(32);
+    expect(cutHeightOf('core/base-kit:props/tree_oak')).toBeUndefined();
+    const o = overlayOf({ url: '', w: 36, h: 192, frames: 1, density: 4 }, 'x', 0.40625, { w: 16, h: 78 });
+    expect([o.w, o.h]).toEqual([16, 78]);
+  });
+});
 describe('reducing a frame', () => {
   test('the height follows the ratio and the feet stay on the ground row', () => {
     const src = body(12, 30);
@@ -92,7 +124,7 @@ describe('what a reduced sprite carries', () => {
   });
   test('a clip takes its fit into the picture and its hand points follow the reduction about the anchor', () => {
     const o = overlayOf(clip, castUrl(clip.url));
-    expect(o.url).toBe('kit/p59/core/chars/human_lift_front.png');
+    expect(o.url).toBe('kit/cast/core/chars/human_lift_front.png');
     expect(o.clip?.fit_permille).toBe(1000);
     expect(o.clip?.anchor).toEqual([96, 167]);
     expect(o.clip?.hand?.[1]).toEqual([96, 167]);
@@ -108,5 +140,23 @@ describe('what a reduced sprite carries', () => {
     expect(originOf(walk)).toEqual([64, 90]);
     expect(originOf({ url: '', w: 64, h: 160, frames: 1, density: 4 })).toEqual([32, 160]);
     expect(carryPoint([10, 20], [10, 20], 0.5)).toEqual([10, 20]);
+  });
+  test('an anchor off the frame middle is the origin in both coordinates, so the feet column stays where the overlay keeps its anchor', () => {
+    const roe: CastSprite = { url: '', w: 128, h: 128, frames: 1, density: 4, creature_clip: { anchor: [74, 122], fit_permille: 700, head: [80, 60] } };
+    expect(originOf(roe)).toEqual([74, 122]);
+    const src: Rgba = { width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) };
+    for (let y = 8; y < 32; y++) for (let x = 22; x < 26; x++) src.data.set([200, 150, 120, 255], (y * 32 + x) * 4);
+    const dst: Rgba = { width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) };
+    reduceCell(src, dst, 0, 0, 32, 32, 24, 32, 0.5, paletteOf(src));
+    const cols: number[] = [];
+    for (let x = 0; x < 32; x++) if (dst.data[(31 * 32 + x) * 4 + 3]! > 0) cols.push(x);
+    expect(cols).toEqual([23, 24]);
+  });
+  test('the adult the kit draws is the 67 FIGURE_DRAWN_ART_H says: the human idle front clip, 96 rows at fit 0.698', () => {
+    const png = readPng(fileURLToPath(new URL('../../content/kit/core/chars/human_idle_front.png', import.meta.url)));
+    let lo = 128;
+    let hi = -1;
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (png.data[(y * png.width + x) * 4 + 3]! > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    expect(Math.round((hi - lo + 1) * 0.698)).toBe(FIGURE_DRAWN_ART_H);
   });
 });

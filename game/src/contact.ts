@@ -32,13 +32,20 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
 
 /**
  * The figure's height in art pixels on a painted land: the one number the cast is reduced to (tools/src/kit/cast-scale.ts) and the yardstick the lantern's pool and the
- * contact patch's ring are sized in. 59 is the owner's pick of 29.11 (between the 67 the kit drew and the 51 of DECISIONS 2026-11-11); he corrects it at the end, so it is
- * the only place it is written.
+ * contact patch's ring are sized in. 50 is the owner's pick of 29.11 19:55 ("Smaller: Gemini's 50"; he first saw 59 as the manager's reading of "between 67 and 51"); he
+ * corrects it at the end, so it is the only place it is written.
  */
-export const FIGURE_ART_H = 59;
+export const FIGURE_ART_H = 50;
 
 /** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); the cast is reduced by `FIGURE_ART_H` over this. */
 export const FIGURE_DRAWN_ART_H = 67;
+
+/**
+ * Placed kit objects the owner had cut to a size by hand (29.11 19:55, "cut them"), as the height in art pixels of the opaque drawing, by path in the kit: the lantern post to
+ * the height of the small painted lamp posts beside it (about 78) and the sign to the width of the painted hanging board (about 34). Every other object follows the figure's
+ * factor. Read by the cast reduction (tools/src/kit/cast-scale.ts).
+ */
+export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = { 'props/lantern_post': 78, 'props/sign': 32 };
 
 /** The camera zoom of a painted land: `figzoom` (a whole number of screen px per art px, for tests) when asked, else the default above. */
 export function paintedCameraZoom(artPxWorld: number, figZoom = 0): number {
