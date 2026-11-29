@@ -1,11 +1,13 @@
 ---
 // The frame of the developers' area (issue 727): its own page, not the site's frame. A side menu on a wide screen, a bar of five
 // places at the bottom of a phone, a top bar with the one day/night button, the page, a foot.
-// The scripts: Vercel Web Analytics (the pair every page carries) and one small script that sets the day or night version
-// before the page paints and remembers the reader's choice on the reader's device. Nothing is fetched from any other origin.
+// The scripts: Vercel Web Analytics (the pair every page carries), one small script that sets the day or night version before the
+// page paints and remembers the reader's choice on the reader's device, and the account script at the foot of the page (who is
+// signed in, sign out, delete the account). Nothing is fetched from any other origin.
 import '../styles/dev.css';
 import { dateTime, fromFixture, hub, PLAY } from '../data/site';
 import { ICONS, LANDING, AREA_NAV, MENU_GROUPS, TAB_KEYS, type NavKey } from '../data/dev';
+import accountScript from '../components/dev-account.client.js?raw';
 
 interface Props {
   title: string;
@@ -93,8 +95,8 @@ const { source, built_at } = hub;
               </div>
             ))}
             <p class="who">
-              Not signed in
-              <a href={LANDING} aria-current={current === 'join' ? 'page' : undefined}>Sign in</a>
+              <span data-dev="who-text">Not signed in</span>
+              <a data-dev="who-link" href={LANDING} aria-current={current === 'join' ? 'page' : undefined}>Sign in</a>
             </p>
           </nav>
         )
@@ -122,7 +124,7 @@ const { source, built_at } = hub;
     <nav class="tabs" aria-label="Developers, main places">
       {
         TAB_KEYS.map((k) => (
-          <a href={places[k]!.href} aria-current={k === current ? 'page' : undefined}>
+          <a href={places[k]!.href} aria-current={k === current ? 'page' : undefined} data-dev={k === 'join' ? 'join-tab' : undefined}>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
               <path d={ICONS[k]} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -131,5 +133,6 @@ const { source, built_at } = hub;
         ))
       }
     </nav>
+    <script is:inline set:html={accountScript} />
   </body>
 </html>

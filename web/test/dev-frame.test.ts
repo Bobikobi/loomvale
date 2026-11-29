@@ -68,7 +68,7 @@ describe('the frame, on both pages', () => {
     for (const html of [feed, landing]) {
       expect(html).not.toMatch(/\sstyle="/);
       expect(html).not.toMatch(/<(?:img|iframe|video|audio|source)\b/);
-      expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>']);
+      expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>', '<script>']);
     }
   });
   it('has one h1 on the landing', () => {
@@ -116,14 +116,22 @@ describe('the landing', () => {
     expect(text).toContain('Take a task');
     expect(text.toLowerCase()).not.toMatch(/claude|\bagent\b|mcp/);
   });
-  it('has the Google and GitHub buttons, and says plainly that sign-in opens soon: no fake sign-in', () => {
+  it('has the Google and GitHub buttons as links to the sign-in routes, and says plainly when sign-in is not open', () => {
     expect(text).toContain('Continue with Google');
     expect(text).toContain('Continue with GitHub');
-    expect(text).toContain('Sign-in opens soon.');
-    const buttons = landing.match(/<button[^>]*>/g)!.filter((b) => !b.includes('id="theme"'));
-    expect(buttons).toHaveLength(2);
-    for (const b of buttons) expect(b).toMatch(/aria-disabled="true"/);
-    expect(landing).not.toMatch(/\/api\/|oauth|accounts\.google|github\.com\/login/i);
+    for (const p of ['google', 'github']) expect(landing).toContain(`href="/api/dev/auth/${p}/start/?next=/developers/"`);
+    // the notes are in the page and hidden until the account script shows the one that applies
+    expect(landing).toMatch(/<p class="soon"[^>]*data-dev="note-soon" hidden><b>Sign-in opens soon\.<\/b>/);
+    expect(landing).toMatch(/data-dev="note-declined" hidden/);
+    expect(landing).toMatch(/data-dev="note-failed" hidden/);
+    // no button pretends to sign in, and nothing names a provider's own address
+    expect(landing.match(/<button[^>]*>/g)!.filter((b) => !b.includes('id="theme"') && !/data-dev="(signout|delete|delete-yes|delete-no)"/.test(b))).toEqual([]);
+    expect(landing).not.toMatch(/oauth|accounts\.google|github\.com\/login/i);
+  });
+  it('holds the account panel hidden, with sign out and a two-step delete', () => {
+    expect(landing).toMatch(/<div class="account" data-dev="account" hidden>/);
+    for (const n of ['signout', 'delete', 'delete-yes', 'delete-no', 'confirm', 'delete-error']) expect(landing).toContain(`data-dev="${n}"`);
+    expect(landing).toMatch(/data-dev="confirm" hidden/);
   });
   it('shows the work as the hub data has it, not as a number of its own', () => {
     expect(text).toMatch(/world squares drawn|Being made right now/);
