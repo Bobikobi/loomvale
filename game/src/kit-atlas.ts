@@ -68,11 +68,11 @@ export class KitAtlas {
   }
 }
 
-/** Reads `kit/atlas.json` and starts its sheets, or undefined when the build has none. */
-export async function kitAtlasOf(search: string): Promise<KitAtlas | undefined> {
+/** Reads `kit/<name>.json` and starts its sheets, or undefined when the build has none. `atlas-p59` is the painted lands' (the cast reduced, painted-scale.ts), `atlas` the pixel ground's. */
+export async function kitAtlasOf(search: string, name: 'atlas' | 'atlas-p59' = 'atlas'): Promise<KitAtlas | undefined> {
   if (new URLSearchParams(search).has('loose')) return undefined;
   try {
-    const res = await fetch('kit/atlas.json');
+    const res = await fetch(`kit/${name}.json`);
     if (!res.ok) return undefined;
     const file = (await res.json()) as AtlasFile;
     return file.format === 1 ? new KitAtlas(file) : undefined;
