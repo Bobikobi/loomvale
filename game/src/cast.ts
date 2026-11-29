@@ -252,6 +252,20 @@ export function sunKey(sun: Sun, precision = 64): string {
   return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}`;
 }
 
+/** One bit per pixel from RGBA bytes: 1 where the alpha is 128 or more (solid), as a shadow's mask reads it. */
+export function solidOfRgba(data: ArrayLike<number>, pixels: number): Uint8Array {
+  const out = new Uint8Array(pixels);
+  for (let i = 0; i < pixels; i++) out[i] = (data[i * 4 + 3] ?? 0) >= 128 ? 1 : 0;
+  return out;
+}
+
+/** The part of a sheet's bits that one frame cuts: `w` x `h` pixels from (`x`, `y`) of a sheet `sheetW` wide. */
+export function cutOfSolid(sheet: Uint8Array, sheetW: number, x: number, y: number, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let row = 0; row < h; row++) out.set(sheet.subarray((y + row) * sheetW + x, (y + row) * sheetW + x + w), row * w);
+  return out;
+}
+
 /**
  * A sprite's alpha brought onto a coarser grid, one cell per `f` x `f` block of art pixels, solid when at
  * least a quarter of the block is. A density-4 sprite (64 art px a tile) casts on the shadow layer's grid this
