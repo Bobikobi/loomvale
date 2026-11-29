@@ -41,8 +41,13 @@ export function centerOf(r: Rect): [number, number] {
   return [r.x + idiv(r.w, 2), r.y + idiv(r.h, 2)];
 }
 
+/** A fixed solid prop has a foot on painted ground. Hazard tiles keep their gameplay boundary. */
+export function isKitFootProp(prop: MapDef['props'][number]): boolean {
+  return prop.solid && !prop.hazard;
+}
+
 /** Ground and props only: what never changes during play. */
-export function staticSolid(map: MapDef): Uint8Array {
+export function staticSolid(map: MapDef, kitFeet = false): Uint8Array {
   const solid = new Uint8Array(map.width * map.height);
   for (let y = 0; y < map.height; y++) {
     const row = map.ground[y] ?? '';
@@ -52,7 +57,7 @@ export function staticSolid(map: MapDef): Uint8Array {
     }
   }
   for (const prop of map.props) {
-    if (!prop.solid) continue;
+    if (!prop.solid || (kitFeet && isKitFootProp(prop))) continue;
     for (let y = prop.y; y < prop.y + prop.h; y++) {
       for (let x = prop.x; x < prop.x + prop.w; x++) {
         if (x < map.width && y < map.height) solid[y * map.width + x] = 1;
@@ -204,20 +209,23 @@ export interface WorldView {
  * block; a restored passable thing (a bridge) opens its tiles. Resource nodes
  * do not: a gathered rock opens the way, and one that grows back under the
  * player must never trap them. The game blocks a node only while it shows.
- * The exception is a solid node, a tree: it blocks grown or felled, so nobody
- * ever stands where it grows back.
+ * Solid nodes (trees) normally block grown or felled. With kitFeet, the tiles
+ * of fixed props and trees are open at this resolution. The painted walker
+ * resolves their contact inside the tile. Landing, throws and the pixel
+ * walker still use the default whole-tile rules.
  */
-export function makeWalkable(bundle: Bundle): (x: number, y: number, view: WorldView) => boolean {
+export function makeWalkable(bundle: Bundle, kitFeet = false): (x: number, y: number, view: WorldView) => boolean {
   const map = bundle.map;
-  const solid = staticSolid(map);
+  const solid = staticSolid(map, kitFeet);
   const blockers = new Set<number>();
   for (const id of Object.keys(bundle.npcs)) {
     const t = npcTile(bundle, id);
     if (t) blockers.add(t[1] * map.width + t[0]);
   }
-  // a solid node (a tree) stays in the way, grown or a stump: the player never stands on its tile
-  for (const inst of Object.values(bundle.instances)) {
-    if (inst.kind === 'resource' && bundle.resources[inst.source]?.solid === true) blockers.add(inst.y * map.width + inst.x);
+  if (!kitFeet) {
+    for (const inst of Object.values(bundle.instances)) {
+      if (inst.kind === 'resource' && bundle.resources[inst.source]?.solid === true) blockers.add(inst.y * map.width + inst.x);
+    }
   }
   const passable = Object.values(bundle.restores)
     .filter((r) => r.passable)

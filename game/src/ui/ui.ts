@@ -261,13 +261,13 @@ export class UI {
    * The title goes up. The pixel door opens it at once, before the engine is even fetched (main.ts), since it draws from the
    * bundle alone; the 3D door opens it when its world is ready (`worldReady`). The loading bar waits behind it as a strip.
    */
-  openTitle(): void {
+  openTitle(kitFeet = false): void {
     if (this.titleShown) return;
     this.titleShown = true;
     this.titleOpen = true;
     document.body.classList.add('at-title');
     this.loadingEl?.classList.add('behind');
-    void showTitle(this).then(() => {
+    void showTitle(this, kitFeet).then(() => {
       this.titleOpen = false;
       document.body.classList.remove('at-title');
     });

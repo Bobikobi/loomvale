@@ -590,7 +590,7 @@ Files:
   (max 240) }` for report); `405` otherwise. Store: `@upstash/redis` with
   `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`; keys
   `s1:<window>:visits:<id>`, `...:pickups:<id>`, `...:stops:<step>` (INCR),
-  `s1:reports:<id>` (LPUSH + LTRIM 50). Rate limit: `INCR` on
+  `s1:report-expiries:<id>` (a sorted set scored by each report's end time, 90 days after it was written: ZADD, ZREMRANGEBYSCORE, ZREMRANGEBYRANK to the 50 newest, PEXPIREAT; the older list `s1:reports:<id>` stays until the cutover gives it an end). Rate limit: `INCR` on
   `s1:rl:<sha256 of ip>:<minute>` with `EXPIRE 60`, refuse over 30 with `429`;
   the hash is never stored beyond the minute. `204` on success. CORS: same
   origin only.
