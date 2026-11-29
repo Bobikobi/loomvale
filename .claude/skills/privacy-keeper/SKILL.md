@@ -51,6 +51,8 @@ there. In short: (1) stores on the device, (2) anything sent out or kept on a se
 in shipped files, (4) public data about people the repository holds. For a built site also run
 `grep -c "<script" web/dist/**/*.html` and confirm that no tag, font or tracker has been added.
 
+`tools/test/privacy-inventory.test.ts` runs sweeps 1 and 2 on every `pnpm verify` and fails when a file that stores or sends is named nowhere in the inventory, when a file a row names does not exist, or when the CI path list does not watch a named file and the test's own list gives no reason. A red run is a finding, not a test to loosen.
+
 A changed file that matches a sweep and is in no inventory row **is a finding**, whether or not
 it is "personal" in the author's view: an address in a rate-limit key, a free-text box and a
 `localStorage` flag all count.
