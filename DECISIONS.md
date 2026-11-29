@@ -5261,6 +5261,14 @@ Spend: 12 PixelLab generations (one Pro grid and two fills) on the head, all sub
 **Why:** proven for the mechanism (screenshot, forced overshoot); the share of CI runs it caused is a hypothesis. **Retry when:** another e2e holds a key or the stick inside a default `waitFor` (grep `key(.*keyDown` beside `waitFor` without `false`). **Model:** Claude Sonnet 5.5. **Link:** public #964, #962.
 
 
+## 2026-11-29 ✅ The developers' night is look A in its own sheet: `design/dev-night.css`, the `--dn-` set, kept out of the game's 32 colours (public #727, the manager's ruling)
+
+**What:** the owner picked night = look A (2026-11-22), the management site's dark frame as the still drew it: slate ground, rounded cards, a card shadow, a mint accent. Stage 2's first pull request (#986) could only show the game's dark tokens, because `design/tokens.css` allows the 32 palette colours, no radius and no shadow. The fix is a named set apart from it: `design/dev-night.css`, every value taken from the picked still's own sheet (`feat-dev-area-feed/.scratch/stills-1122/src/gen.py`, THEME_A, with `shots/feed-A-1920x1080.png` beside it), none chosen by the builder.
+- **Scope:** only the night version of the pages under `/developers/` (`:root[data-theme='night']` in `web/src/styles/dev.css`, wired in the next pull request). The game, the kit and `design/tokens.css` are untouched; `web/test/dev-night.test.ts` fails if the game or the tokens sheet touches the set.
+- **Checked:** every text pair of the set passes 4.5 and the accent line 3 (the same test).
+- **Day stays the game's look** (B, the paper and ink tokens).
+
+**Retry when:** the owner moves the area's night to the game's tokens, or the management site's own sheet is shown to differ from the still (then the still's value is kept, the sheet is the new reference). **Model:** Claude Sonnet 5.5. **Link:** #727, #986.
 ## 2026-11-29 ✅ Developer accounts live on the site's own Redis behind a `DevStore` interface, not on the game's box (public #727, stage 2; the manager's ruling)
 
 **What:** the developers' area signs people in with Google and GitHub and keeps their likes, comments and claims. DECISIONS 2026-10-18 ("Accounts and a server") put accounts and the database on the box from day one, and that was written for player accounts. Developer accounts are a feature of the site, on the site's own origin: sign-in is a set of Astro server routes (`/api/dev/*`), the session a first-party cookie, the store the Upstash Redis the site already links for the stage-1 counters (`web/src/dev/store.ts`, the `DevStore` interface). The game's box is another origin (a cross-site cookie Safari drops) and each change to it is a production gate.
