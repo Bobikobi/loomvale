@@ -1,6 +1,6 @@
 # The strip rule: player text in the developers' feed
 
-For `DV-10` in [DATA_INVENTORY.md](DATA_INVENTORY.md) (owner, 29.11, #727): player reports are shown in the developers' feed, **text only, personal data stripped, never the reporter**. This is the rule the feed code has to follow before it is built. The keeper's skill checks a pull request that touches the feed against it ([skill](../../.claude/skills/privacy-keeper/SKILL.md)). Public tracker: #995. Written 2026-11-29. The skill and `LAW_MAP.md` named here land in the next privacy pull request; until then those links are dead.
+For `DV-10` in [DATA_INVENTORY.md](DATA_INVENTORY.md) (owner, 29.11, #727): player reports are shown in the developers' feed, **text only, personal data stripped, never the reporter**. This is the rule the feed code has to follow before it is built. The keeper's skill checks a pull request that touches the feed against it ([skill](../../.claude/skills/privacy-keeper/SKILL.md)). Public tracker: #995. Written 2026-11-29.
 
 ## Why a rule is needed
 
