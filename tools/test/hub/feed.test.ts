@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { HubGap } from '@game/schema/hub';
-import { buildFeed, gapsOf, readFeed } from '../../src/hub/feed';
+import { buildFeed, gapsOf, headCommitDate, readFeed } from '../../src/hub/feed';
 import type { LoopClient } from '../../src/loop/github';
 import type { PullRequest } from '../../src/loop/types';
 
@@ -90,5 +90,42 @@ describe('the gaps a pull request touches', () => {
     const feed = buildFeed(recorded.open, new Map([[first!.number, ['content/a/one.json']]]), gaps, TEAM);
     expect(feed.find((i) => i.number === first!.number)!.missing.map((g) => g.id)).toEqual(['a/one']);
     expect(feed.filter((i) => i.number !== first!.number).every((i) => i.missing.length === 0)).toBe(true);
+  });
+});
+
+describe('when the work last moved (#727, PR4)', () => {
+  /** The recording, plus the head commit of each pull request: the committer date is a day before the pull request's last change. */
+  class WithCommits extends Recorded {
+    readonly gets: string[] = [];
+    override async get<T>(path: string): Promise<T> {
+      this.gets.push(path);
+      const sha = path.split('/').pop()!;
+      if (sha === recorded.open[0]!.head.sha) throw new Error('GitHub could not say');
+      return { commit: { committer: { date: '2026-11-20T08:30:00Z' } } } as T;
+    }
+  }
+
+  it('is the head commit\'s date, asked once per open pull request, and absent where GitHub could not say', async () => {
+    const client = new WithCommits();
+    const feed = await readFeed(client, REPO, [], TEAM);
+    expect(client.gets).toHaveLength(recorded.open.length);
+    for (const i of feed) {
+      if (i.number === recorded.open[0]!.number) expect('pushed_at' in i).toBe(false);
+      else expect(i.pushed_at).toBe('2026-11-20T08:30:00Z');
+    }
+  });
+
+  it('is never read from updated_at: a pull request nobody pushed to has none', async () => {
+    const feed = await readFeed(new Recorded(), REPO, [], TEAM);
+    expect(feed.every((i) => !('pushed_at' in i))).toBe(true);
+  });
+
+  it('refuses a head that is not a commit id, and a date that is not a UTC time', async () => {
+    const asks: string[] = [];
+    const odd = { dryRun: true, get: async <T>(p: string): Promise<T> => (asks.push(p), ({ commit: { committer: { date: 'yesterday' } } }) as T), list: async () => [], write: async () => undefined } as unknown as LoopClient;
+    expect(await headCommitDate(odd, REPO, '../../x')).toBeNull();
+    expect(await headCommitDate(odd, REPO, undefined)).toBeNull();
+    expect(asks).toEqual([]);
+    expect(await headCommitDate(odd, REPO, 'abcdef1234')).toBeNull();
   });
 });
