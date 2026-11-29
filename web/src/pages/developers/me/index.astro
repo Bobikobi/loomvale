@@ -1,0 +1,44 @@
+---
+// My work (issue 727, stage 2, PR4): the personal area. The account's taken tasks, each with where it stands (taken, a pull request is
+// open, done: read from the same hub data as the feed, so there is nothing to type) and how long the claim runs, with a warning in
+// the last 24 hours. The page holds no name and no task: the script (dev-social.client.js) asks /api/dev/mywork/ and writes what it
+// is told as text. Signed out, the page says so and points at the sign-in. The account's controls (sign out, delete) are the ones the
+// landing has, found by the same names.
+import Dev from '../../../layouts/Dev.astro';
+import { LANDING } from '../../../data/dev';
+---
+
+<Dev current="join" title="My work - Loomvale developers" description="The tasks you have taken in the Loomvale developers' area, where each stands and how long you have.">
+  <meta slot="head" name="robots" content="noindex" />
+  <section class="sec" aria-labelledby="work-h" data-t="mywork">
+    <h1 id="work-h">My work</h1>
+    <p class="soon" role="status" data-t="work-signin" hidden>Sign in to see your tasks. <a href={LANDING}>Sign in</a></p>
+    <p class="muted" role="status" data-t="work-note" hidden></p>
+    <ul class="work" data-t="work-list"></ul>
+    <p class="fine">A task is yours for seven days. Work on its pull request starts the seven days again. When the days run out, or the pull request is merged or closed, it is no longer yours.</p>
+    <div class="account" data-dev="account" hidden>
+      <p class="lead-in">You are signed in as <b data-dev="name"></b> with <span data-dev="provider"></span>.</p>
+      <p class="actions">
+        <button class="btn" type="button" data-dev="signout">Sign out</button>
+        <button class="btn" type="button" data-dev="delete">Delete my account</button>
+      </p>
+      <div class="confirm" data-dev="confirm" hidden>
+        <p><b>Delete the account?</b> It removes your account, your likes, your comments and the tasks you took, and signs you out here. It cannot be undone.</p>
+        <p class="actions">
+          <button class="btn" type="button" data-dev="delete-yes">Yes, delete it</button>
+          <button class="btn" type="button" data-dev="delete-no">Keep it</button>
+        </p>
+      </div>
+      <p class="soon" role="alert" data-dev="delete-error" hidden><b>Could not delete.</b> Nothing was changed. Try again in a minute.</p>
+    </div>
+  </section>
+  <p class="toast" role="status" data-t="toast" hidden></p>
+  <template id="dev-work-t">
+    <li>
+      <p><b data-t="label"></b></p>
+      <p data-t="progress"></p>
+      <p class="clock" data-t="clock"></p>
+      <p class="actions"><button class="btn" type="button" data-t="give">Give it back</button></p>
+    </li>
+  </template>
+</Dev>

@@ -11,12 +11,16 @@ class El {
   hidden: boolean;
   textContent = '';
   lastElementChild: El | null = null;
+  readonly attrs: Record<string, string> = {};
   private click: (() => void)[] = [];
   constructor(
     readonly dev: string,
     hidden = false,
   ) {
     this.hidden = hidden;
+  }
+  setAttribute(name: string, value: string): void {
+    this.attrs[name] = value;
   }
   addEventListener(type: string, fn: () => void): void {
     if (type === 'click') this.click.push(fn);
@@ -80,6 +84,9 @@ describe('the account script', () => {
     await p.run();
     expect(p.get('account').hidden).toBe(false);
     expect(p.get('signin').hidden).toBe(true);
+    // the place that was the sign-in leads to the personal area, in the menu and on the phone's bar
+    expect(p.get('who-link').attrs['href']).toBe('/developers/me/');
+    expect(p.get('join-tab').attrs['href']).toBe('/developers/me/');
     expect(p.get('name').textContent).toBe(name);
     expect(p.get('provider').textContent).toBe('Google');
     expect(p.get('who-text').textContent).toBe(name);
