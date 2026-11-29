@@ -187,6 +187,7 @@ async function newGame(page: Page, url: string, viewport: Viewport, race: string
     s.save();
   })()`);
   await continueGame(page, url);
+  if (await page.eval<boolean>('!!document.querySelector(".levelup-notice:not([hidden])")')) throw new Error('saved skill points showed a new level-up notice');
 }
 
 /** Moves the player to the town square, where a node can be learned, and saves. */
