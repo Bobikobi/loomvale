@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, easeAlpha, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, easeAlpha, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
 
 const AIM = { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 };
 const TINT = 0x1b1a2e;
@@ -79,8 +79,8 @@ describe('the phone camera (zoom=auto)', () => {
     expect(Number.isInteger(phoneCameraZoom(4, 413, 2.75) / 4)).toBe(true);
     expect(phoneCameraZoom(4, 390, 0)).toBe(4);
   });
-  test('the figure keeps her share of the height at every phone height (51 art px of 1080 at zoom 3 = 14.2%)', () => {
-    const share = (cssH: number): number => (51 * phoneArtPx(cssH)) / cssH;
+  test('the figure keeps her share of the height at every phone height (FIGURE_ART_H art px of 1080 at zoom 3: 50 = 13.9%)', () => {
+    const share = (cssH: number): number => (FIGURE_ART_H * phoneArtPx(cssH)) / cssH;
     const ref = share(1080);
     for (const h of [360, 390, 412, 600, 720, 1080, 1440]) expect(Math.abs(share(h) - ref)).toBeLessThan(0.05);
   });

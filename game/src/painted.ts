@@ -17,6 +17,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import * as Phaser from 'phaser';
 import { takesHour } from './kitart';
+import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
@@ -1062,7 +1063,7 @@ export class PaintedMount {
     const { map, x0, y0 } = this.baseMode ? baseOf(raw.map, scene) : widen(raw.map, scene, this.link);
     this.x0 = x0;
     this.y0 = y0;
-    const sprites = { ...raw.sprites };
+    const sprites = castScaled({ ...raw.sprites });
     const whole = { w: scene.width, h: scene.height, frames: 1, density: 4 as const };
     // a streamed land's units carry these (painted-stream.ts): none of them is loaded whole
     if (!tiles) for (const n of WHOLE_LAYERS) sprites[`painted:${n}`] = { url: `${base}/${n}.png`, ...whole };

@@ -41,6 +41,7 @@ export const S1_COUNTER_TTL_S = 100 * 24 * 3600;
 export const S1_RATE_LIMIT = 30;
 export const S1_RATE_TTL_S = 60;
 export const S1_REPORTS_KEPT = 50;
+export const S1_REPORT_TTL_S = 90 * 24 * 3600;
 
 /** "2026-W41": the ISO week of a UTC instant. */
 export function s1Window(at: Date): string {
@@ -58,6 +59,9 @@ export const s1Keys = {
   stops: (window: string, step: string) => `s1:${window}:stops:${step}`,
   /** the steps seen in a window, so the reader needs no scan */
   steps: (window: string) => `s1:${window}:steps`,
+  /** Legacy plain-string list, retired at the cutover deadline. */
   reports: (id: string) => `s1:reports:${id}`,
+  /** Sorted set of reports scored by their absolute expiry in milliseconds. */
+  reportExpiries: (id: string) => `s1:report-expiries:${id}`,
   rate: (ipHash: string, minute: number) => `s1:rl:${ipHash}:${minute}`,
 } as const;
