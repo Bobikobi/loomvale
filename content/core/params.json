@@ -1151,10 +1151,10 @@
         "step": 1
       },
       "tool_strike_permille": {
-        "value": 1050,
+        "value": 1125,
         "min": 1000,
         "max": 1500,
-        "step": 50
+        "step": 25
       },
       "windup_min_ms": {
         "value": 200,

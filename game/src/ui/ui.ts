@@ -29,6 +29,7 @@ import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import type { GameSession } from '../session-surface';
 import {
   activeQuests,
+  visibleSteps,
   clock,
   digRiddleOpen,
   gold,
@@ -516,7 +517,7 @@ export class UI {
       lines =
         readyToHandIn(b, s.state, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : questSteps(b, s.state, main, s.tick)
+          : visibleSteps(b, s.state, main, s.tick)
               .filter((st) => !st.done)
               .slice(0, 2)
               .map((st) => st.short ?? st.text);

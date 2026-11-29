@@ -101,3 +101,62 @@ describe('the fight pulse is one dial', () => {
     expect(largestMoves).toEqual([{ rate: 100, ms: 0 }, { rate: 50, ms: 0 }, { rate: 33, ms: 30 }]);
   });
 });
+
+/**
+ * G78: a fight is real time and the server runs it on its tick. Nothing waits for a player's turn: with no input at
+ * all the foe still winds up, strikes and recovers, and no record of the fight carries a turn gate. The probes take the
+ * tick function as an argument so a fixture that adds a turn gate can be shown to fail them.
+ */
+describe('G78: no state field waits for a player turn', () => {
+  type Tick = typeof fightTick;
+  const GATE = /turn|await|waiting|pending|gate/i;
+  const gateKeys = (o: unknown, path = ''): string[] => {
+    if (typeof o !== 'object' || o === null) return [];
+    return Object.entries(o).flatMap(([k, v]) => [...(GATE.test(k) ? [`${path}${k}`] : []), ...gateKeys(v, `${path}${k}.`)]);
+  };
+  function idleFight(tickFn: Tick): { phases: string[]; hp: number; keys: string[] } {
+    const b = structuredClone(base);
+    const w: FightWorld = { players: {}, creatures: {} };
+    const p = fightPlayer(b, playedState(b, 54978, [8, 7]));
+    p.state.player.at = [8, 7];
+    p.state.player.hp = hpCap(b, p.state);
+    p.state.player.fight = { foe: FOE, since: 0 };
+    w.players.me = p;
+    const foe = fightCreature(b, FOE, 'core/wolf', [8, 8], ['bite']);
+    foe.engaged = ['me']; foe.heed = 'me'; foe.facing = [0, -1];
+    w.creatures[FOE] = foe;
+    const start = p.state.player.hp;
+    const phases: string[] = [foe.phase];
+    let world = w;
+    const keys = new Set<string>();
+    for (let tick = 0; tick <= Math.ceil(2000 / b.params.wild.tick_ms); tick++) {
+      world = tickFn(b, world, [], tick).world;
+      for (const k of [...gateKeys(world.players), ...gateKeys(world.creatures)]) keys.add(k);
+      const ph = world.creatures[FOE]!.phase;
+      if (ph !== phases[phases.length - 1]) phases.push(ph);
+    }
+    return { phases, hp: start - world.players.me!.state.player.hp, keys: [...keys] };
+  }
+
+  it('runs the foe through wind-up, strike and recovery with no input, and the bite lands', () => {
+    const r = idleFight(fightTick);
+    expect(r.phases).toEqual(expect.arrayContaining(['windup', 'active', 'recovery']));
+    expect(r.hp).toBeGreaterThan(0);
+    expect(r.keys).toEqual([]);
+  });
+
+  it('fails a fixture that waits for a player input before it advances', () => {
+    const gated: Tick = (b, world, inputs, tick) => inputs.length === 0 ? { world, events: [] } : fightTick(b, world, inputs, tick);
+    const r = idleFight(gated);
+    expect(r.phases).toEqual(['idle']);
+    expect(r.hp).toBe(0);
+  });
+
+  it('names a turn field on a fight record (fixture: a creature that carries `turn`)', () => {
+    const gated: Tick = (b, world, inputs, tick) => {
+      const next = fightTick(b, world, inputs, tick).world;
+      return { world: { ...next, creatures: Object.fromEntries(Object.entries(next.creatures).map(([id, c]) => [id, { ...c, turn: 'me' }])) }, events: [] };
+    };
+    expect(idleFight(gated).keys).toEqual(['foe.turn']);
+  });
+});
