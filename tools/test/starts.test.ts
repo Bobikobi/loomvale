@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { runCheck } from '../src/check';
 import { isAdvisory } from '../src/art/scale';
 import { CONTENT_DIR } from '../src/load';
-import { EFFORT_BAND_PCT, KIT_BAND_PCT, measureStarts } from '../src/starts';
+import { EFFORT_BAND_PCT, KIT_BAND_PCT, checkStarts, measureStarts } from '../src/starts';
 
 describe('the core content', () => {
   it('passes with no line: trees give the wood, every pocket lays or finds an axe, Pell sells another', () => {
@@ -27,6 +27,18 @@ describe('the core content', () => {
     const axe = (item: string) => b.items[item]?.tool?.kind === 'axe';
     const found = (id: string) => Object.values(b.treasures).some((t) => t.pocket === id && t.finds.some((f) => axe(f.item)));
     expect(Object.values(b.pockets).every((p) => p.ground.some((k) => axe(k.item)) || found(p.id))).toBe(true);
+  });
+
+  it('leaves every wake tile outside every slot but a named area (a fig bush stood on the slid bank wake)', () => {
+    const b = runCheck().assembled.bundle!;
+    expect(checkStarts(b, {}).filter((i) => i.where === 'slot.area')).toEqual([]);
+    // the check names a slot that is moved back over a wake tile
+    const wake = b.pockets['core/slid-bank']!.wake;
+    const slots = b.map.slots.map((sl) => (sl.id === 'core/west-glade' ? { ...sl, x: wake.x - 1, y: wake.y - 1, w: 3, h: 3 } : sl));
+    const lines = checkStarts({ ...b, map: { ...b.map, slots } }, {}).filter((i) => i.where === 'slot.area');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.message).toContain('core/west-glade');
+    expect(lines[0]!.message).toContain('core/slid-bank');
   });
 
   it('measures every (race, pocket) pair inside the bands', () => {
