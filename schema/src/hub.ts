@@ -257,6 +257,13 @@ export const HubFeedItem = Type.Object(
     state: Type.Union(FEED_STATES.map((s) => Type.Literal(s)), { description: '"draft" is a pull request marked as a draft; "review" is one marked ready. Only open pull requests are in the feed.' }),
     created_at: Iso,
     updated_at: Iso,
+    pushed_at: Type.Optional(
+      Type.String({
+        pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$',
+        description:
+          "When the newest commit of the pull request was made (the head commit's committer date, UTC, ISO 8601). Unlike `updated_at`, a comment, a label or the community loop's own note does not move it, so it is what says people are still working. Never later than `updated_at`, which GitHub records itself: a commit's own date is typed by its author. Absent when GitHub could not be asked.",
+      }),
+    ),
     missing: Type.Array(HubGap, { maxItems: 3, description: 'The gaps of the records this pull request changes.' }),
   },
   { additionalProperties: false, description: 'One open pull request: what people and the development team are making for the game, as it is on GitHub.' },
