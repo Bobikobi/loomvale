@@ -9,6 +9,8 @@
  *   R4 retired-subject  its subject is retired in the pools and a grep of content/ and docs/design/ finds it nowhere
  *   R5 duplicate        its raw picture is byte for byte another draft's picture, and the other draft ranks higher
  *   R6 broken           the draw reported errors, or its file is empty or missing from the store
+ *   R7 not-art          a screenshot of the game or of a review page, not a drawing (shape and folder, see `r7`)
+ *   R8 failed-eval      a training-eval draw whose key colour leaked into the object (measured, see `r8`)
  *
  * Never removed, whatever the rule says: a draft reviewed keep, rework or reuse-parts (in the index or on the page); a draft a
  * file of the repo uses; a wrong draw kept for another role (`looks_like`); a 3D door draft (paused, not retired); a draft a
@@ -25,6 +27,8 @@ export const RULES = [
   { rule: 'R4', code: 'retired-subject', title: 'its subject is retired and nothing uses the name' },
   { rule: 'R5', code: 'duplicate', title: 'the same picture as a higher ranked draft' },
   { rule: 'R6', code: 'broken', title: 'errors set, or the file is empty or missing' },
+  { rule: 'R7', code: 'not-art', title: 'a screenshot of the game or of a review page, not a drawing' },
+  { rule: 'R8', code: 'failed-eval', title: 'a training-eval draw with the key colour bled into the object' },
 ] as const;
 export type RuleId = (typeof RULES)[number]['rule'];
 export const codeOf = (rule: RuleId): string => RULES.find((r) => r.rule === rule)!.code;
@@ -62,6 +66,14 @@ export interface RetiredEntry { name: string; kit_id?: string; why: string }
 
 export interface Choice { review: ReviewState; at: string }
 
+/** What a look at the picture itself found (`prune-pixels.ts`), keyed by the raw file's sha256 so an apply reads the same numbers. */
+export interface PixelFacts {
+  /** The picture's pixel size, measured when the index has no canvas for it. */
+  size?: readonly [number, number];
+  /** The key colour inside the object: its share and how many separate patches (see `measureLeak`). */
+  leak?: { share: number; patches: number };
+}
+
 export interface PruneInput {
   /** The live drafts: those whose files are still in the store. */
   drafts: readonly Draft[];
@@ -80,6 +92,10 @@ export interface PruneInput {
   /** The names of the objects the game or its pools still has (kit sprites, pool entries): an archived draft of one of these has a home. */
   objects: ReadonlySet<string>;
   now: Date;
+  /** Measured pixel facts by raw sha256 (R7 reads `size`, R8 reads `leak`). A draft with no fact is never removed by those rules. */
+  facts?: ReadonlyMap<string, PixelFacts>;
+  /** When each asset of the store was uploaded (its name to an ISO time). R7 and R8 use it for a draft with no date of its own: a draft is no younger than its upload. */
+  uploaded?: ReadonlyMap<string, string>;
 }
 
 export interface Verdict {
@@ -247,12 +263,75 @@ const r6: Rule = (d, input) => {
   return null;
 };
 
-const FIRST_PASS: readonly [RuleId, Rule][] = [['R1', r1], ['R2', r2], ['R3', r3], ['R4', r4], ['R6', r6]];
+/** The labels where screenshots were found (the manager's leftover sheets, 28.11). They only narrow where R7 looks; the picture's shape decides. */
+export const SCREENSHOT_LABELS = /^(grass-tufts|wt-feat-grass-tufts-tufts|rich-opening-review|light-bench|iso|iso-before)$/;
+/** A run folder of a capture: a review page's shots, a frames folder. */
+const CAPTURE_RUN = /(^|[-_.])review([-_.]|$)|^frames$|^shots?$/i;
+/** A picture the model-drawing routes never signed: no route, prompt, model, recipe or seed. A screenshot is taken, not drawn. */
+export const isDrawn = (d: Draft): boolean => d.route !== null || (d.prompt ?? '') !== '' || d.model !== null || d.recipe !== null || d.seed !== null;
+/** A modern phone held upright is 9:19.5 (390x844, 1170x2532, 780x1688, 500x1082): width over height 0.44 to 0.48. */
+export const isPhoneShape = (w: number, h: number): boolean => w >= 390 && w / h >= 0.44 && w / h <= 0.48;
+
+const PICTURE = ['.png', '.jpg', '.jpeg', '.webp'];
+const isPicture = (d: Draft): boolean => PICTURE.includes((d.files.raw.ext ?? '.png').toLowerCase());
+
+/** Which pixel facts a draft needs for R7 (its size, when the index has no canvas) and R8 (the key colour leak): the CLI measures only these. */
+export function factsWanted(d: Draft): { size: boolean; leak: boolean } {
+  if (!isPicture(d)) return { size: false, leak: false };
+  return {
+    size: d.canvas === null && !isDrawn(d) && d.sources.some((s) => SCREENSHOT_LABELS.test(s.label)),
+    leak: d.sources.some((s) => /^eval$/i.test(s.run ?? '')),
+  };
+}
+
+/**
+ * R7 not-art. A screenshot is not a drawing: it was never drawn by a route and it has the shape of a screen. Two signals, per draft:
+ *   shape    its size (the index canvas, else the measured size) is a phone held upright, 0.44 to 0.48 wide over high and at least 390 wide;
+ *   folder   a source run is a capture folder (`*-review-*`, `frames`, `shots`) and the picture is at least 390 wide.
+ * Both are needed on top of: a source label in SCREENSHOT_LABELS, and no route, prompt, model, recipe or seed. Both signals is 0.95
+ * sure, the shape alone 0.85, the folder alone 0.7 (the sheet shows the least sure first). Crops, close-ups, wide before/after strips
+ * and tiles of those labels fit neither signal and stay, as does a draft with no size known. The label list is only where to look.
+ */
+const r7: Rule = (d, input) => {
+  if (!d.sources.some((s) => SCREENSHOT_LABELS.test(s.label)) || isDrawn(d)) return null;
+  if (!isPicture(d)) return null;
+  const size = d.canvas ?? input.facts?.get(d.files.raw.sha256)?.size ?? null;
+  if (size === null) return null;
+  const shape = isPhoneShape(size[0], size[1]);
+  const run = d.sources.find((s) => SCREENSHOT_LABELS.test(s.label) && CAPTURE_RUN.test(s.run ?? ''))?.run ?? null;
+  const folder = run !== null && size[0] >= 390;
+  if (!shape && !folder) return null;
+  const why = [shape ? `a phone screen shape (${size[0]}x${size[1]})` : null, folder ? `in the capture folder "${run}" (${size[0]}x${size[1]})` : null].filter((x) => x !== null).join(' and ');
+  return { why: `a screenshot, not a drawing: ${why}, never drawn by a route`, sure: shape && folder ? 0.95 : shape ? 0.85 : 0.7 };
+};
+
+/** R8 sets: below this share of key colour inside the object a picture is clean (the sheet of 36 pairs: clean up to 0.10, bled from 0.15). */
+export const LEAK_LINE = 0.15;
+/** R8 also needs this many separate patches: bleed is dozens of small ones, a key's ring or a rope's loop is one or two big ones and stays. */
+export const LEAK_PATCHES = 20;
+
+/**
+ * R8 failed-eval. A draw of a training-eval run (a source run named `eval`) whose key colour leaked into the object: the share of
+ * key-coloured pixels the background cannot reach from the picture's edge, over the object's pixels, is at least LEAK_LINE (0.15) and they
+ * form at least LEAK_PATCHES (20) separate patches. The line is read off the 36 pairs of 64 px and 1024 px draws: 14 are under 0.10 (a clean
+ * object on a magenta ground) and the jug and bucket speckle starts at 0.15. An eval draw that stays clean is kept, and so is one whose only
+ * enclosed key colour is a few big patches (a hollow mouth, a ring): unsure, keep. 0.9 sure from 0.25 up, 0.6 at the line.
+ */
+const r8: Rule = (d, input) => {
+  if (!isPicture(d) || !d.sources.some((s) => /^eval$/i.test(s.run ?? ''))) return null;
+  const leak = input.facts?.get(d.files.raw.sha256)?.leak;
+  if (leak === undefined || leak.share < LEAK_LINE || leak.patches < LEAK_PATCHES) return null;
+  return { why: `eval draw with the key colour inside the object: ${(leak.share * 100).toFixed(0)}% of the object in ${leak.patches} patches (line ${LEAK_LINE * 100}% and ${LEAK_PATCHES} patches)`, sure: Math.min(0.9, 0.6 + (leak.share - LEAK_LINE) * 3) };
+};
+
+const FIRST_PASS: readonly [RuleId, Rule][] = [['R1', r1], ['R2', r2], ['R3', r3], ['R4', r4], ['R6', r6], ['R7', r7], ['R8', r8]];
 
 /** What a rule needs the draft to be, beyond the protections: R2 and R1 are the owner's own word and pass the age check. */
 const IGNORES_AGE: ReadonlySet<RuleId> = new Set(['R1', 'R2']);
 /** R6 (a missing or empty file) does not need a date; the others that look at age do. */
-const NEEDS_DATE: ReadonlySet<RuleId> = new Set(['R3', 'R4', 'R5']);
+const NEEDS_DATE: ReadonlySet<RuleId> = new Set(['R3', 'R4', 'R5', 'R7', 'R8']);
+/** R7 and R8 read a draft's age from its upload to the store when it has no date of its own (most screenshots and eval draws are undated backfills). */
+const AGE_FROM_UPLOAD: ReadonlySet<RuleId> = new Set(['R7', 'R8']);
 
 export function planPrune(input: PruneInput): Plan {
   const remove: Verdict[] = [];
@@ -273,7 +352,11 @@ export function planPrune(input: PruneInput): Plan {
     const guard = protectedBy(d, input);
     if (guard !== null) return hold(guard);
     if (!IGNORES_AGE.has(rule)) {
-      const age = ageDays(d, input.now);
+      let age = ageDays(d, input.now);
+      if (age === null && AGE_FROM_UPLOAD.has(rule)) {
+        const up = input.uploaded?.get(d.stored?.assets.raw ?? '');
+        if (up !== undefined) age = (input.now.getTime() - new Date(up).getTime()) / 86_400_000;
+      }
       if (age !== null && age < YOUNG_DAYS) return hold(`under ${YOUNG_DAYS} days old`);
       if (age === null && NEEDS_DATE.has(rule) && !(rule === 'R3' && hit.sure >= 0.6)) return hold('age unknown');
     }

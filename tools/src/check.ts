@@ -944,6 +944,12 @@ function checkHunt(b: Bundle, origin: Record<string, string>): Issue[] {
     if (h.spawn.cap_per_1000 > cap) {
       err(mapFile, `${where}.hunt.spawn.cap_per_1000`, `at most ${cap} per 1000 habitat tiles at danger ${h.danger} (HUNTING 8), not ${h.spawn.cap_per_1000}`);
     }
+    if (h.spawn.refill_min !== undefined) {
+      const [lo, hi] = h.danger > 0 ? [10, 12] : h.size === 'small' ? [3, 5] : [6, 8];
+      if (h.spawn.refill_min < lo || h.spawn.refill_min > hi) {
+        err(mapFile, `${where}.hunt.spawn.refill_min`, `a taken ${h.danger > 0 ? 'predator' : `${h.size} animal`} is back in ${lo} to ${hi} minutes of play (HUNTING 8), not ${h.spawn.refill_min}`);
+      }
+    }
     if (h.danger === 2 && h.size === 'small') err(mapFile, `${where}.hunt.danger`, 'a small animal does not hunt the player: danger 2 is medium or large (HUNTING 8)');
   }
   const grades = Object.values(b.items)
