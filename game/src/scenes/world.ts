@@ -97,6 +97,7 @@ import {LONGEST_FRAME_MS} from '../session';
 import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
+import { ambientOf } from '../ambient';
 import { type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt } from '../predator';
 import { joltOf } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
@@ -1063,7 +1064,7 @@ export class WorldScene extends Phaser.Scene {
     const tiles = Object.values(m.legend);
     const most = Math.max(1, ...tiles.map((t) => this.b.sprites[t.sprite]?.frames ?? 1));
     // one full-map canvas per frame; the plain valley keeps its two
-    this.groundFrames = RICH.motion ? most : 2;
+    this.groundFrames = RICH.motionFull ? most : 2;
     const variants = new Map<string, string[]>();
     const at = (x: number, y: number) => m.legend[m.ground[y]?.[x] ?? ''];
     // the meadow's shaded and sunlit patches, and the blocks of four forest tiles a canopy covers: both fixed by the map
@@ -1456,7 +1457,7 @@ export class WorldScene extends Phaser.Scene {
           lifespan: { min: 450, max: 900 },
           alpha: { start: 1, end: 0 },
           frequency: 700,
-          maxAliveParticles: 8,
+          maxAliveParticles: ambientOf(RICH).fireSparks,
           blendMode: 'ADD',
           emitting: false,
         })
@@ -1472,7 +1473,7 @@ export class WorldScene extends Phaser.Scene {
           scale: { start: 1, end: 0.5 },
           tint: [0xffc060, 0xff9040, 0xffe080],
           frequency: emberEvery(this.flicker, 1),
-          maxAliveParticles: 10,
+          maxAliveParticles: ambientOf(RICH).fireEmbers,
           blendMode: 'ADD',
           emitting: false,
         });
@@ -1497,7 +1498,7 @@ export class WorldScene extends Phaser.Scene {
         scale: { start: 1, end: 2.5 },
         alpha: { values: [0.7, 0.35, 0] },
         frequency: 900,
-        maxAliveParticles: 6,
+        maxAliveParticles: ambientOf(RICH).fireSmoke,
       });
     }
     spr.setDepth(depth);
@@ -1799,7 +1800,7 @@ export class WorldScene extends Phaser.Scene {
       lifespan: { min: 2500, max: 4000 },
       alpha: { values: [0.7, 0.45, 0] },
       frequency: 420,
-      maxAliveParticles: 10,
+      maxAliveParticles: ambientOf(RICH).chimney,
     });
     this.locals.push({ emitter, rect });
   }
@@ -1920,7 +1921,7 @@ export class WorldScene extends Phaser.Scene {
             lifespan: { min: 400, max: 800 },
             alpha: { start: 1, end: 0 },
             frequency: 110,
-            maxAliveParticles: 12,
+            maxAliveParticles: ambientOf(RICH).campEmbers,
             blendMode: 'ADD',
             emitting: false,
           })
@@ -2078,10 +2079,10 @@ export class WorldScene extends Phaser.Scene {
    */
   private buildAtmosphere(): void {
     this.buildAir();
-    const w = this.b.map.width * T;
-    const hgt = this.b.map.height * T;
     this.mist = this.add.image(0, 0, '__DEFAULT').setOrigin(0).setDepth(DEPTH.mist).setVisible(false);
-    const area = RICH.motion ? this.viewRect : new Phaser.Geom.Rectangle(0, 0, w, hgt);
+    // every tier keeps the emitters to the camera's view; the counts are the preset's (ambient.ts), a still valley's two included
+    const amb = ambientOf(RICH);
+    const area = this.viewRect;
     this.motes = this.add
       .particles(0, 0, 'fx-mote', {
         emitZone: { type: 'random', source: area, quantity: 1 },
@@ -2089,8 +2090,8 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -3, max: 3 },
         speedY: { min: -6, max: -2 },
         alpha: { values: [0, 0.65, 0] },
-        frequency: RICH.motion ? 400 : 70,
-        ...(RICH.motion ? { maxAliveParticles: 14 } : {}),
+        frequency: amb.motes.every,
+        maxAliveParticles: amb.motes.cap,
       })
       .setDepth(DEPTH.motes);
     this.flies = this.add
@@ -2100,10 +2101,10 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -5, max: 5 },
         speedY: { min: -5, max: 5 },
         alpha: { values: [0, 1, 0.2, 1, 0] },
-        frequency: RICH.motion ? 600 : 120,
+        frequency: amb.flies.every,
         blendMode: 'ADD',
         emitting: false,
-        ...(RICH.motion ? { maxAliveParticles: 8 } : {}),
+        maxAliveParticles: amb.flies.cap,
       })
       .setDepth(DEPTH.glow);
     this.buildRain();
@@ -2119,8 +2120,8 @@ export class WorldScene extends Phaser.Scene {
         maxVelocityX: 16,
         maxVelocityY: 12,
         alpha: { values: [0, 1, 0.5, 1, 0.5, 1, 0] },
-        frequency: 900,
-        maxAliveParticles: 6,
+        frequency: amb.butterflies.every,
+        maxAliveParticles: amb.butterflies.cap,
         emitting: false,
       })
       .setDepth(DEPTH.motes);
@@ -2133,8 +2134,8 @@ export class WorldScene extends Phaser.Scene {
         accelerationX: { min: -4, max: 4 },
         maxVelocityX: 8,
         alpha: { values: [0, 1, 1, 0] },
-        frequency: 600,
-        maxAliveParticles: 10,
+        frequency: amb.leaves.every,
+        maxAliveParticles: amb.leaves.cap,
         emitting: false,
       })
       .setDepth(DEPTH.motes);
@@ -2158,8 +2159,8 @@ export class WorldScene extends Phaser.Scene {
             speedX: { min: 1, max: 4 },
             speedY: { min: -3, max: 1 },
             alpha: { values: [0, 0.45, 0.45, 0] },
-            frequency: 260,
-            maxAliveParticles: 14,
+            frequency: ambientOf(RICH).dust.every,
+            maxAliveParticles: ambientOf(RICH).dust.cap,
             emitting: false,
           })
           .setDepth(DEPTH.motes)
@@ -2801,7 +2802,7 @@ export class WorldScene extends Phaser.Scene {
           speedX: { min: -2, max: 2 },
           lifespan: { min: 600, max: 1000 },
           frequency: 150,
-          maxAliveParticles: 6,
+          maxAliveParticles: ambientOf(RICH).glints,
           emitting: false,
         })
         .setDepth(DEPTH.fx);
@@ -3075,7 +3076,7 @@ export class WorldScene extends Phaser.Scene {
   private tuneRain(): void {
     if (!this.rainDrops) return;
     const view = this.cameras.main.worldView;
-    const alive = dropsAlive(view.width * view.height, Math.max(0, this.rainNow));
+    const alive = dropsAlive(view.width * view.height, Math.max(0, this.rainNow) * ambientOf(RICH).rain);
     // the rate first: start() counts down from it, so a rain day does not begin a second late
     if (alive > 0) this.rainDrops.frequency = RAIN_LIFE / alive;
     this.setEmitting(this.rainDrops, alive > 0);
