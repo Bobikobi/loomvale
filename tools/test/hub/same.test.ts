@@ -13,7 +13,7 @@ const REPO = 'mist/vale';
 const reader = (count: number): UsageReader => ({
   counts: async (keys) => keys.map(() => count),
   members: async () => ['opening/arch'],
-  lengths: async (keys) => keys.map(() => 0),
+  reportCounts: async (ids) => ids.map(() => 0),
 });
 
 const build = (now: string, count = 3) =>

@@ -258,7 +258,7 @@ describe('buildHubData usage (docs/team/GRUNT.md, item 17)', () => {
   const fake = (): UsageReader => ({
     counts: async (keys) => keys.map((k) => ({ [s1Keys.visits(week, 'core/old-bridge')]: 40, [s1Keys.pickups(week, 'core/old-bridge')]: 31, [s1Keys.stops(week, 'core/fix-the-bridge')]: 7 })[k] ?? null),
     members: async (key) => (key === s1Keys.steps(week) ? ['core/fix-the-bridge', 'bad step'] : []),
-    lengths: async (keys) => keys.map((k) => (k === s1Keys.reports('core/old-bridge') ? 2 : 0)),
+    reportCounts: async (ids) => ids.map((id) => (id === 'core/old-bridge' ? 2 : 0)),
   });
 
   it('leaves usage null without a reader', async () => {
@@ -275,7 +275,7 @@ describe('buildHubData usage (docs/team/GRUNT.md, item 17)', () => {
   });
 
   it('keeps usage null when the counters cannot be read', async () => {
-    const broken: UsageReader = { counts: async () => Promise.reject(new Error('down')), members: async () => [], lengths: async () => [] };
+    const broken: UsageReader = { counts: async () => Promise.reject(new Error('down')), members: async () => [], reportCounts: async () => [] };
     const doc = await buildHubData({ client: null, now: NOW, previews: false, repository: REPO, usage: broken, log: () => {} });
     expect(doc.usage).toBeNull();
   });
