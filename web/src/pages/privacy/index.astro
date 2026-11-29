@@ -1,7 +1,7 @@
 ---
 // The developers' area's privacy page (issue 727, stage 2): what the area keeps about a signed-in person, what others see, where it
 // lives, for how long, and how to have it removed. Every line is read from what the sign-in and social code do (web/src/dev/):
-// the list of what is stored is the account record there (provider, subject, name, avatar, created), the cookie is
+// the list of what is stored is the account record there (provider, subject, name, avatar, created, and a GitHub login), the cookie is
 // __Host-dev_session for 30 days, and the delete control removes the account, every session of it, its likes and its comments.
 // The sentences on taking a task are added by the stage that builds it (the privacy lane's ruling of 29.11).
 // Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
@@ -20,6 +20,7 @@ const UPDATED = '29 November 2026';
     <ul>
       <li>which one you used, and your account number there;</li>
       <li>your display name (for GitHub, the name on your profile, or your GitHub username if you have not set a name), and the web address of your profile picture;</li>
+      <li>for GitHub, your GitHub username as GitHub gives it at each sign-in (it is how the team's own accounts are recognised);</li>
       <li>the day your account here was made.</li>
     </ul>
     <p>We do not keep your email address and we never see your password. We ask Google only for your name and picture (the "openid profile" permission) and GitHub for nothing beyond your public profile.</p>
