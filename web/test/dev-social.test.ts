@@ -31,7 +31,14 @@ const call = (path: string, init: { method?: string; body?: unknown; cookie?: st
   headers.set('x-real-ip', init.ip ?? '10.0.0.1');
   return new Request(`${ORIGIN}${path}`, { method: init.method ?? 'POST', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
 };
-const body = async (r: Response): Promise<Record<string, any>> => (await r.json()) as Record<string, any>;
+interface Row {
+  name: string;
+  mine: boolean;
+  hidden?: string;
+  text: string;
+}
+type Body = { comments: Row[]; comment: Row & { id: string }; [key: string]: unknown };
+const body = async (r: Response): Promise<Body> => (await r.json()) as Body;
 const likeReq = (cookie: string | undefined, item: string, on: boolean, o: { origin?: string | null } = {}) => call('/api/dev/like/', { cookie, body: { item, on }, ...o });
 const say = (cookie: string, item: string, text: unknown, extra: object = {}) => call('/api/dev/comments/', { cookie, body: { item, text, ...extra } });
 
@@ -152,7 +159,7 @@ describe('comments', () => {
     expect((await body(first))['comment']).toMatchObject({ name: 'ada', text: 'looks good', mine: true });
     await comments(say(bo.cookie, 'pr:12', 'agreed'), deps(store, { now: NOW + 1000 }));
     const list = await body(await comments(call('/api/dev/comments/?item=pr:12', { method: 'GET', cookie: bo.cookie }), d));
-    expect(list['comments'].map((c: any) => [c.name, c.mine])).toEqual([['bo', true], ['ada', false]]);
+    expect(list['comments'].map((c) => [c.name, c.mine])).toEqual([['bo', true], ['ada', false]]);
     expect(JSON.stringify(list)).not.toMatch(/u-ada|u-bo|"uid"/);
     expect(list['team']).toBe(false);
     expect((await body(await counts(call('/api/dev/social/', { method: 'GET' }), d)))['comments']).toEqual({ 'pr:12': 2 });
@@ -223,7 +230,7 @@ describe('comments', () => {
     // a read gives the newest 50 only
     const list = await body(await comments(call('/api/dev/comments/?item=pr:12', { method: 'GET' }), deps(store)));
     expect(list['comments']).toHaveLength(50);
-    expect(list['comments'][0].text).toBe(`t${THREAD_CAP - 1}`);
+    expect(list['comments'][0]!.text).toBe(`t${THREAD_CAP - 1}`);
   });
   it('are deleted by their writer, not by another account', async () => {
     const store = new FakeStore();
@@ -272,7 +279,7 @@ describe('reports and the team', () => {
     for (const r of rs) await report(reportReq(r.cookie, id), d);
     const view = await body(await comments(call('/api/dev/comments/?item=pr:12', { method: 'GET', cookie: team.cookie }), d));
     expect(view['team']).toBe(true);
-    expect(view['comments'].map((c: any) => c.hidden)).toEqual(['reports']);
+    expect(view['comments'].map((c) => c.hidden)).toEqual(['reports']);
     expect((await mod(call('/api/dev/mod/', { cookie: team.cookie, body: { action: 'unhide', item: 'pr:12', id } }), d)).status).toBe(200);
     expect(await shown(d)).toBe(1);
     // one new report does not hide it at once
@@ -349,7 +356,7 @@ describe('deleting an account', () => {
     expect(c['likes']).toEqual({ 'pr:12': 1, 'pr:13': 1, [GAP]: 1 });
     expect(c['comments']).toEqual({ 'pr:12': 1 });
     const t12 = await body(await comments(call('/api/dev/comments/?item=pr:12', { method: 'GET' }), d));
-    expect(t12['comments'].map((x: any) => x.text)).toEqual(['bo one']);
+    expect(t12['comments'].map((x) => x.text)).toEqual(['bo one']);
     const t13 = await body(await comments(call('/api/dev/comments/?item=pr:13', { method: 'GET' }), d));
     expect(t13['comments']).toEqual([]);
     expect(store.sets.get(keys.mylikes('u-ada'))).toBeUndefined();
