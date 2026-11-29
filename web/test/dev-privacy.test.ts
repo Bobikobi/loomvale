@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
+import { AUTH_RATE, SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
 
 const ROOT = join(import.meta.dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
@@ -24,6 +24,26 @@ describe('the privacy page', () => {
   it('names the cookie and the days the code uses', () => {
     expect(text).toContain(SESSION_COOKIE);
     expect(text).toContain(`${SESSION_TTL_S / 86400} days`);
+  });
+  it('states the life of the address count the code uses, and that it is only a hash', () => {
+    expect(text).toContain(`hashed) form of the address, for ${AUTH_RATE.windowS / 60} minutes`);
+  });
+  it('carries the notice items: purpose, whether it is required, recipients, who and how to reach, the age, the right to see, correct and delete', () => {
+    for (const phrase of [
+      'We use this only to keep you signed in',
+      'Signing in is optional',
+      'Google or GitHub learns that you signed in here',
+      'Loomvale is run by the owner of the Loomvale project (GitHub account Bobikobi)',
+      'to see, correct or delete what we hold',
+      'for people 13 or older',
+    ]) expect(text, phrase).toContain(phrase);
+    const article = page.slice(page.indexOf('<article'), page.indexOf('</article>'));
+    expect(article).toContain('href="https://github.com/Bobikobi/loomvale/issues"');
+    expect(article).not.toContain('Bobikobi/GAME');
+  });
+  it('says nothing about what is not built: no task confirm step, no claim, and it does not say nothing reaches anyone else', () => {
+    expect(text).not.toContain('confirm step');
+    expect(text).not.toContain('nothing is sent to anyone else');
   });
   it('says what is kept, what is public, where, how long, and how to delete', () => {
     for (const heading of ['What we keep about you', 'What other people see', 'Where it is kept', 'How long', 'Delete your account']) expect(page, heading).toContain(`>${heading}</h2>`);
