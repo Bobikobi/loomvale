@@ -5,6 +5,7 @@ import Dev from '../../layouts/Dev.astro';
 import { dateTime, hub } from '../../data/site';
 import Controls from '../../components/DevControls.astro';
 import { feedView, meterView } from '../../data/dev';
+import { gapItem, prItem } from '../../data/dev-items';
 
 const { world, feed, gaps, github } = { world: hub.world ?? null, feed: hub.feed ?? [], gaps: hub.gaps ?? [], github: hub.sources.github };
 const meter = world ? meterView(world) : null;
@@ -38,7 +39,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
       ) : (
         <ul>
           {items.map((i) => (
-            <li class="item">
+            <li class="item" data-item={prItem(i.number)}>
               <div class="top">
                 <span class={`chip ${i.chip}`}>{i.stateLabel}</span>
                 <span class="ref">PR #{i.number}</span>
@@ -49,6 +50,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
                 <p class="miss"><b>Still missing:</b> <code>{m.id}</code> {m.line}</p>
               ))}
               <Controls what={`pull request ${i.number}`} />
+              <div class="thread" data-thread hidden />
             </li>
           ))}
         </ul>
@@ -64,14 +66,40 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
       ) : (
         <ul>
           {gaps.map((g) => (
-            <li class="item gap">
+            <li class="item gap" data-item={gapItem(g)}>
               <p><code>{g.id}</code> {g.line}</p>
               <p><a href={g.url}>{g.file}</a></p>
               <Controls what={`${g.id} in ${g.file}`} />
+              <div class="thread" data-thread hidden />
             </li>
           ))}
         </ul>
       )
     }
   </section>
+
+  <p class="toast" role="status" data-t="toast" hidden></p>
+  <template id="dev-thread-t">
+    <div class="tbox">
+      <p class="muted" data-t="empty" hidden>No comments yet.</p>
+      <ul class="comments" data-t="list"></ul>
+      <form data-t="form">
+        <textarea rows="3" maxlength="500" aria-label="Your comment" placeholder="Write a comment"></textarea>
+        <p class="fine">A comment is public, with your name from Google or GitHub. <label><input type="checkbox" data-t="anon" /> Show me as "a developer" instead</label></p>
+        <button class="btn" type="submit">Post comment</button>
+      </form>
+    </div>
+  </template>
+  <template id="dev-comment-t">
+    <li>
+      <p class="cwho"><b data-t="name"></b> <span data-t="at"></span> <i data-t="flag" hidden></i></p>
+      <p class="say" data-t="text"></p>
+      <p class="tools">
+        <button class="link" type="button" data-t="report">Report</button>
+        <button class="link" type="button" data-t="delete">Delete</button>
+        <button class="link" type="button" data-t="hide">Hide</button>
+        <button class="link" type="button" data-t="block">Block the writer</button>
+      </p>
+    </li>
+  </template>
 </Dev>

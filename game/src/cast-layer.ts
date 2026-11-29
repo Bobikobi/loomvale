@@ -22,7 +22,7 @@
  */
 import * as Phaser from 'phaser';
 
-import { type Mask, type Shadow, type Sun, type SunTable, SHADOW, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, sunAt, sunKey } from './cast';
+import { type Mask, type Shadow, type Sun, type SunTable, SHADOW, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { type HerSun, composeShadows } from './her-shadow';
 
@@ -109,6 +109,13 @@ const SNAP = 64;
  */
 const CELL = 32;
 
+/**
+ * A texture source of at most this many pixels is read whole, once, and every frame's mask is cut from it. A frame read on a canvas of its
+ * own costs a flush of the source each time (3 to 5 ms for a 128 px frame on a throttled core, 450 frames in a 40 s walk); the whole sheet
+ * costs about one frame's read for all its frames (public #976). A larger source is read by the frame, as before.
+ */
+const SHEET_PX = 2_000_000;
+
 export class CastLayer {
   private readonly scene: Phaser.Scene;
   private readonly sun: SunTable;
@@ -119,6 +126,8 @@ export class CastLayer {
   private readonly casters: Caster[] = [];
   /** alpha masks by `texture#frame`, on the layer's grid, built once and kept: a sprite's shape does not move */
   private readonly masks = new Map<string, Mask | null>();
+  /** the solid bits of a whole texture source, by the source, for the frames cut from it; null when the browser refuses the pixels */
+  private readonly sheets = new WeakMap<object, { w: number; solid: Uint8Array } | null>();
   /** the shadow of each mask (and its mirror) under the sun of `shadowsSun`; a new shear empties it */
   private readonly shadows = new Map<string, Shadow>();
   private shadowsSun = '';
@@ -560,16 +569,9 @@ export class CastLayer {
     try {
       const source = frame.source.image as CanvasImageSource | null;
       if (source && frame.cutWidth > 0 && frame.cutHeight > 0) {
-        const canvas = document.createElement('canvas');
-        canvas.width = frame.cutWidth;
-        canvas.height = frame.cutHeight;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx) {
-          ctx.drawImage(source, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);
-          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-          const alpha = new Uint8Array(canvas.width * canvas.height);
-          for (let i = 0; i < alpha.length; i++) alpha[i] = (data[i * 4 + 3] ?? 0) >= 128 ? 1 : 0;
-          const grid = downsampleAlpha(alpha, canvas.width, canvas.height, density / this.density);
+        const solid = this.solidOf(source, frame);
+        if (solid) {
+          const grid = downsampleAlpha(solid, frame.cutWidth, frame.cutHeight, density / this.density);
           mask = maskOfAlpha(grid.alpha, grid.w, grid.h);
         }
       }
@@ -578,5 +580,33 @@ export class CastLayer {
     }
     this.masks.set(key, mask);
     return mask;
+  }
+
+  /** The frame's solid bits: cut from the whole source's, read once, or read on a canvas of the frame's own when the source is large. */
+  private solidOf(source: CanvasImageSource, frame: Phaser.Textures.Frame): Uint8Array | null {
+    const size = source as unknown as { width: number; height: number };
+    if (size.width * size.height <= SHEET_PX && frame.cutX + frame.cutWidth <= size.width && frame.cutY + frame.cutHeight <= size.height) {
+      let sheet = this.sheets.get(source);
+      if (sheet === undefined) {
+        sheet = null;
+        const canvas = document.createElement('canvas');
+        canvas.width = size.width;
+        canvas.height = size.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(source, 0, 0);
+          sheet = { w: canvas.width, solid: solidOfRgba(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width * canvas.height) };
+        }
+        this.sheets.set(source, sheet);
+      }
+      return sheet ? cutOfSolid(sheet.solid, sheet.w, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight) : null;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.cutWidth;
+    canvas.height = frame.cutHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(source, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);
+    return solidOfRgba(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width * canvas.height);
   }
 }

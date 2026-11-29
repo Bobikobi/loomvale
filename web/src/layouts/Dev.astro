@@ -2,12 +2,13 @@
 // The frame of the developers' area (issue 727): its own page, not the site's frame. A side menu on a wide screen, a bar of five
 // places at the bottom of a phone, a top bar with the one day/night button, the page, a foot.
 // The scripts: Vercel Web Analytics (the pair every page carries), one small script that sets the day or night version before the
-// page paints and remembers the reader's choice on the reader's device, and the account script at the foot of the page (who is
-// signed in, sign out, delete the account). Nothing is fetched from any other origin.
+// page paints and remembers the reader's choice on the reader's device, and the one script at the foot of the page (the account: who is
+// signed in, sign out, delete the account; the feed's hearts and comment threads, which do nothing on a page without them). Nothing is fetched from any other origin.
 import '../styles/dev.css';
 import { dateTime, fromFixture, hub, PLAY } from '../data/site';
 import { ICONS, LANDING, AREA_NAV, MENU_GROUPS, TAB_KEYS, type NavKey } from '../data/dev';
 import accountScript from '../components/dev-account.client.js?raw';
+import socialScript from '../components/dev-social.client.js?raw';
 
 interface Props {
   title: string;
@@ -134,6 +135,6 @@ const { source, built_at } = hub;
         ))
       }
     </nav>
-    <script is:inline set:html={accountScript} />
+    <script is:inline set:html={accountScript + '\n' + socialScript} />
   </body>
 </html>
