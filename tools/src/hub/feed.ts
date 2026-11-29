@@ -41,12 +41,18 @@ export function buildFeed(
         state: pr.draft ? ('draft' as const) : ('review' as const),
         created_at: pr.created_at,
         updated_at: pr.updated_at ?? pr.created_at,
-        ...(pushedByNumber.has(pr.number) ? { pushed_at: pushedByNumber.get(pr.number)! } : {}),
+        ...(pushedByNumber.has(pr.number) ? { pushed_at: cappedPush(pushedByNumber.get(pr.number)!, pr.updated_at ?? pr.created_at) } : {}),
         missing: gapsOf(changedByNumber.get(pr.number) ?? [], gaps),
       };
     })
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.number - a.number);
 }
+
+/**
+ * A commit's own date is typed by whoever made it, so a commit dated next year would keep a claim alive for a year. GitHub's
+ * `updated_at` is its own record and moves at every push, so the commit time is never taken as later than it.
+ */
+export const cappedPush = (commitDate: string, updatedAt: string): string => (Date.parse(commitDate) > Date.parse(updatedAt) ? updatedAt : commitDate);
 
 /**
  * When a pull request's newest commit was made, from the head commit. A claim on a task is renewed by this, not by `updated_at`:
