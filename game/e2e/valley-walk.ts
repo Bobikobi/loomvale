@@ -364,6 +364,8 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.cost.json`), JSON.stringify(await page.eval('window.__cost')));
   if (sysRows) console.log(`[${name} #${n}] ms per frame by system (${sys!.frames.length} frames; # rows are calls per frame):\n${systemTable(sysRows)}`);
   const counters = o.counters ? await page.eval<{ summary: CountersRead; detail: unknown; frames: number }>(`({ summary: window.__game.countsSummary(), detail: window.__game.countsDetail(), frames: window.__game.counts.frames })`) : null;
+  const injected = o.inject ? await page.eval<unknown>('window.__injectRead ? window.__injectRead() : null') : null;
+  if (injected) console.log(`[${name} #${n}] inject read: ${JSON.stringify(injected)}`);
   const particles = await page.eval<Particles>(`(() => { window.__particlesStop = 1; return window.__particles; })()`);
   const raw = await page.eval<FrameLog & { bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, game: S.game, long: S.long, bake: S.bake }; })()`);
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -398,6 +400,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     memory: { boot_js_heap_mb: bootHeap.retained_mb, start_js_heap_mb: start.retained_mb, end_js_heap_mb: end.retained_mb, start_used_mb: start.used_mb, end_used_mb: end.used_mb, dom_nodes_end: end.nodes },
     frames: summary,
     systems: sysRows ? { rows: sysRows, inventory: sys!.inventory } : undefined,
+    inject_read: injected ?? undefined,
     counters: counters ? { ...counters.summary, frames: counters.frames, last_frame: counters.detail } : null,
     particles_by_texture: Object.fromEntries(Object.entries(particles.by).map(([k, [alive, view]]) => [k, { alive_mean: Number((alive / Math.max(particles.total.length, 1)).toFixed(2)), in_view_mean: Number((view / Math.max(particles.total.length, 1)).toFixed(2)) }])),
     particles: { emitters: particles.emitters, samples: particles.total.length, alive: meanMax(particles.total), in_view: meanMax(particles.view) },

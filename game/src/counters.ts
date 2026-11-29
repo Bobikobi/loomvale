@@ -4,7 +4,7 @@
  *
  * They run only when asked (`?stats=1` or `?counters=1`, `countersWanted`): a page without the query builds none of this, so a player pays nothing.
  *
- * What each one counts (docs/design/VALLEY_COUNTERS.md has the same words):
+ * What each one counts:
  * - **lights**: the lights that give light this frame and whose pool reaches the view (the light layer's lit list; the painted pool's lights), summed over the
  *   sources the scene registered with `light`.
  * - **particles**: the particles alive in the world scene's emitters that are shown (`visible`), and of those the ones inside the camera's view. Every emitter the scene
