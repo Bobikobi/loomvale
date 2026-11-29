@@ -56,6 +56,7 @@ import { UI } from '../src/ui/ui';
 import { CORE_PALETTE } from '../../tools/src/kit/palette';
 import { REPO_ROOT } from '../../tools/src/load';
 import { loadPixelBundle } from '../../tools/test/helpers/world';
+import { pinOldPace } from '../../tools/test/helpers/old-pace';
 
 vi.mock('../src/ui/dialog', () => ({ say: vi.fn() }));
 
@@ -77,7 +78,7 @@ const FRAME = 16;
 let base: Bundle;
 
 beforeAll(() => {
-  base = loadPixelBundle();
+  base = pinOldPace(loadPixelBundle());
 });
 
 afterEach(() => {

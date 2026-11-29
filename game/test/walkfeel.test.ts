@@ -190,7 +190,7 @@ describe('the edge slide', () => {
   const wall = (x: number, y: number) => y < 11 && y >= 0 && x >= 0;
   const FRAME = 16;
 
-  /** Walks `ms` at the walk's pace (170 ms a tile) with a unit direction; the distance moved along x and y, in tiles. */
+  /** Walks `ms` at the walk's pace (the light load, 364 ms a tile since the pace pick of 2026-11-29) with a unit direction; the distance moved along x and y, in tiles. */
   function push(dir: readonly [number, number], ms = 1200): { along: number; into: number; w: Walker } {
     const w = new Walker();
     w.place([4, 10]);
@@ -247,8 +247,8 @@ describe('the old walk (?walk=old)', () => {
     // the measured speeds of the build before: 0.3 of the pace, then the same share of the run's, twice the speed
     const walk = 0.3 * tilesPerS(WALK_MS);
     const run = 0.3 * tilesPerS(RUN_MS);
-    expect(walk).toBeCloseTo(1.76, 2);
-    expect(run).toBeCloseTo(3.53, 2);
+    expect(walk).toBeCloseTo(0.82, 2);
+    expect(run).toBeCloseTo(1.65, 2);
     expect(run / walk).toBeCloseTo(2, 9);
     c.setStick(null);
     expect(c.gait(5000)).toBe('walk');

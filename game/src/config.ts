@@ -16,7 +16,7 @@ export const LEGACY_SAVE_KEY = 'mistvale.save.1';
 /** Tile size in pixels. Every tile is 16x16 and every character frame 16x24. */
 export const T = 16;
 /** Time to walk one tile. */
-export const STEP_MS = 190;
+export const STEP_MS = 406;
 /** Art that the kernel does not name but the client draws. */
 export const DIG_SPOT_SPRITE = 'core/base-kit:props/dig_spot';
 export const FOG_SPRITE = 'core/base-kit:props/fog';
