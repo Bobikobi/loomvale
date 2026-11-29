@@ -6,6 +6,7 @@ import { CORE_PALETTE, hexToRgb } from '../src/kit/palette.js';
 import { INK_MIN_SHARE, checkInk } from '../src/ink-check.js';
 import type { Assembled } from '../src/assemble.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { readPng } from '../src/pngcache.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -98,5 +99,48 @@ describe('the ink check', () => {
     const thin = checkInk(kitWith(sprite(), 1));
     expect(thin).toHaveLength(1);
     expect(thin[0]!.level).toBe('warning');
+  });
+});
+
+describe('the ink share is worked out once per picture', () => {
+  const kitIn = (dir: string, file: Buffer): Assembled => {
+    writeFileSync(join(dir, 'x.png'), file);
+    return { kits: { core: { dir, rel: '', sprites: { 'props/x': { file: 'x.png', w: 5, h: 5, frames: 2, density: 4 } } } } } as unknown as Assembled;
+  };
+
+  test('the same picture twice gives the same lines and measures the edge once', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ink-once-'));
+    // a picture no other test of this file draws (decodes are shared by content, and so is what is worked out from one)
+    const own = PNG.sync.read(sprite());
+    own.data.set([200, 10, 10, 255], (0 * 10 + 9) * 4);
+    const kit = kitIn(dir, PNG.sync.write(own));
+    const png = readPng(join(dir, 'x.png'));
+    const data = png.data;
+    let reads = 0;
+    Object.defineProperty(png, 'data', { get: () => (reads += 1, data) });
+    const first = checkInk(kit);
+    const worked = reads;
+    expect(first).toHaveLength(1);
+    expect(worked).toBeGreaterThan(0);
+    expect(checkInk(kit)).toEqual(first);
+    expect(reads).toBe(worked);
+  });
+
+  test('a picture changed by one pixel gives its own answer, in both directions', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ink-one-'));
+    // one opaque pixel is the whole edge: ink and it passes, green and it fails
+    const dot = (rgba: readonly number[]): Buffer => {
+      const png = new PNG({ width: 10, height: 5 });
+      png.data.set(rgba, (2 * 10 + 2) * 4);
+      return PNG.sync.write(png);
+    };
+    const inked = dot([...INK, 255]);
+    const green = dot(GREEN);
+    expect(checkInk(kitIn(dir, inked))).toEqual([]);
+    const bad = checkInk(kitIn(dir, green));
+    expect(bad).toHaveLength(1);
+    expect(bad[0]!.level).toBe('error');
+    expect(checkInk(kitIn(dir, inked))).toEqual([]);
+    expect(checkInk(kitIn(dir, green))).toEqual(bad);
   });
 });

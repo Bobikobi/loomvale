@@ -15,6 +15,23 @@ const cache = new Map<string, { stamp: string; png: PNG }>();
  */
 const byContent = new Map<string, PNG>();
 
+const derived = new WeakMap<object, Map<string, unknown>>();
+/**
+ * What a check works out from one decoded picture, kept on that picture: the decode is shared by content (above), so every copy of a
+ * picture a test world makes is the same object, and a pixel measure is done once per picture and the arguments that change its
+ * answer (`key`), not once per world. It frees with the picture. A decoded picture is read-only; one a caller changes in place
+ * and asks about again gets the first answer, so a changed drawing is a new picture.
+ */
+export function derivedOf<T>(owner: object, key: string, compute: () => T): T {
+  let byKey = derived.get(owner);
+  if (byKey === undefined) {
+    byKey = new Map();
+    derived.set(owner, byKey);
+  }
+  if (!byKey.has(key)) byKey.set(key, compute());
+  return byKey.get(key) as T;
+}
+
 /** The decoded PNG at `abs`; throws as `PNG.sync.read` does when the file is missing or not a PNG. */
 export function readPng(abs: string): PNG {
   const stat = statSync(abs);
@@ -34,6 +51,11 @@ export function readPng(abs: string): PNG {
 
 /** The distinct opaque-or-partly-opaque colours of a picture, each as `r * 65536 + g * 256 + b`, and how many pixels are half-transparent. */
 export function packedColors(data: Uint8Array | Buffer): { colors: Set<number>; soft: number } {
+  const found = derivedOf(data, 'packedColors', () => packedColorsOf(data));
+  return { colors: new Set(found.colors), soft: found.soft };
+}
+
+function packedColorsOf(data: Uint8Array | Buffer): { colors: Set<number>; soft: number } {
   const colors = new Set<number>();
   let soft = 0;
   let last = -1;
