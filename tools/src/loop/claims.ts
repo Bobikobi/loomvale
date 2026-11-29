@@ -56,9 +56,9 @@ const parse = (text: string | null): Claim | null => {
 export const takenMark = (c: Pick<Claim, 'item' | 'at'>): string => `<!-- loomvale-claim:${c.item}:${c.at} -->`;
 export const expiredMark = (c: Pick<Claim, 'item' | 'at'>): string => `<!-- loomvale-claim-ran-out:${c.item}:${c.at} -->`;
 
-/** A name safe to print in a public comment: letters, digits and a few marks only (no @, no markup, no line breaks), 40 characters. */
+/** A name safe to print in a public comment: letters, digits, space, _ and - only (no @, no markup, no dots, so no address turns into a link, no line breaks), 40 characters. */
 export function safeWho(who: string): string {
-  const clean = who.normalize('NFKC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  const clean = who.normalize('NFKC').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
   return clean || 'a developer';
 }
 

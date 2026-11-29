@@ -62,6 +62,7 @@ describe('what a public note may say', () => {
   it('keeps letters, digits and a few marks, so a display name cannot ping anyone or write markup', () => {
     expect(safeWho('@everyone <b>hi</b>\n[x](http://evil)')).toBe('everyone bhibxhttpevil');
     expect(safeWho('Ada Lovelace')).toBe('Ada Lovelace');
+    expect(safeWho('www.free-skins.example')).toBe('wwwfree-skinsexample');
     expect(safeWho('   ')).toBe('a developer');
     expect(safeWho('<>@@')).toBe('a developer');
     expect(safeWho('x'.repeat(100))).toHaveLength(40);
