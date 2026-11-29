@@ -225,11 +225,11 @@ export class Controls {
     }
     const button = KEY_BUTTON[e.code];
     if (!button || e.repeat) return;
-    // Enter and Space click a button in the top window or a HUD control reached by keyboard.
-    // A HUD button clicked earlier must not swallow A.
+    // Enter and Space on a focused button are the button's own click, but only
+    // in the window on top: a HUD button clicked earlier must not swallow A
     const focused = document.activeElement as HTMLElement | null;
     if ((e.code === 'Enter' || e.code === 'Space') && focused?.tagName === 'BUTTON') {
-      if (topWindow()?.contains(focused) || focused.matches('.hud :focus-visible')) return;
+      if (topWindow()?.contains(focused)) return;
       focused.blur();
     }
     e.preventDefault();
