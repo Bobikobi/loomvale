@@ -343,6 +343,8 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   }
   const sys = o.systems ? await page.eval<{ frames: Record<string, number>[]; inventory: unknown }>(`(() => { window.__sysStop = 1; return { frames: window.__sys.frames, inventory: window.__sys.inventory }; })()`) : null;
   const sysRows = sys ? systemRows(sys.frames) : null;
+  if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.frames.json`), JSON.stringify(sys.frames));
+  if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.cost.json`), JSON.stringify(await page.eval('window.__cost')));
   if (sysRows) console.log(`[${name} #${n}] ms per frame by system (${sys!.frames.length} frames; # rows are calls per frame):\n${systemTable(sysRows)}`);
   const particles = await page.eval<Particles>(`(() => { window.__particlesStop = 1; return window.__particles; })()`);
   const raw = await page.eval<FrameLog & { bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, game: S.game, long: S.long, bake: S.bake }; })()`);

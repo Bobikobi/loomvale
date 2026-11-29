@@ -31,6 +31,10 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   wrap(W.effects, 'update', 'effects');
   wrap(W.light, 'update', 'light.update');
   wrap(W.cast, 'update', 'shadows (cast)');
+  wrap(W.cast, 'paint', 'shadows.paint (repaints)');
+  wrap(W.cast, 'maskFor', 'shadows.maskFor (first read of a frame)');
+  wrap(W.cast, 'shadowFor', 'shadows.shadowFor (incl. maskFor)');
+  wrap(W.cast, 'placeOwn', 'shadows.placeOwn (moving)');
   wrap(W.chunks, 'update', 'ground.chunks');
   wrap(W.stream, 'update', 'ground.stream');
   wrap(W.maskSway, 'update', 'sway mask');
