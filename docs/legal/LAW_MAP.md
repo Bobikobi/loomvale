@@ -135,7 +135,7 @@ Sent to the manager as `PRIVACY FINDINGS` ([PRIVACY_FINDINGS.md](PRIVACY_FINDING
 | F1 | The feedback panel says nothing about the sender is kept, but the message becomes a permanent **public** GitHub issue. | IN-1 | IL-3, US-4 | small (a sentence in the panel; already a fix task) |
 | F2 | Reports (free text) have no expiry; the list is capped at 50 per record. | CT-3 | IL-4, US-1 (retention policy) | small |
 | F3 | After an account is erased, the action log and gold ledger stay under its id, the first action carries the name, and backups hold 14 days of erased data. | SV-1, SV-7, SV-11 | IL-5, EU-3 | medium (a design decision: pseudonymise or delete) |
-| F4 | Deleting a dev account deletes only the session used; other sessions of that user live on in the store until they expire (up to 30 days) but resolve to no user. | DV-2, DV-9 | IL-5 | small |
+| F4 | Deleting a dev account deleted only the session used; the others lived on until they expired. **Closed** in #1007 (head 7bb0e626): every session of the account is deleted. | DV-2, DV-9 | IL-5 | small |
 | F5 | The staging nginx log retention is the host's default, not set in the repository; Vercel's Hobby plan keeps runtime logs for 1 hour and the analytics reporting window for 1 month (plan on record 31.10; the owner confirms). | SV-12, HS-1, HS-2 | IL-3, US-1 | small |
 | F6 | The team's block in #997 "outlives the account": what exactly it stores is to be verified when #997 lands. | DV-8 | IL-5 | to be read |
 | F7 | No written security procedure, database definition or incident log, which the Data Security Regulations ask of every database that is not individual-managed. | DV, CT-3, SV rows | IL-6, US-1 (security programme) | medium (documents, not code) |
