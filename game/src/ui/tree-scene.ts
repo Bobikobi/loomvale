@@ -309,7 +309,7 @@ export function runScene(host: HTMLElement, plateCanvas: HTMLCanvasElement, effe
       painted = now;
       paint(t, pulse);
     }
-    if (!crawling) paintSpark(pulse);
+    if (!crawling && !calm) paintSpark(pulse);
     else if (sparkDirty) {
       sp.setTransform(1, 0, 0, 1, 0, 0);
       sp.clearRect(0, 0, sparkCanvas.width, sparkCanvas.height);

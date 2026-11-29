@@ -227,12 +227,12 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
         label.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(${ax}%, ${ay}%)`;
       });
       // the lines: a learned path in its school's colour with a soft light, a way that can be taken next dimmer, the rest quiet; a need across wings dashed in brass
-      const lineOf = (ax: number, ay: number, bx: number, by: number, from: PlacedNode | undefined, to: PlacedNode | undefined, tint: string, crossing: boolean) => {
+      const lineOf = (ax: number, ay: number, bx: number, by: number, from: PlacedNode | undefined, to: PlacedNode | undefined, tint: string, crossing: boolean, lit = false) => {
         if (!boxIn(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by))) return;
         const a = toScreen(ax, ay);
         const c = toScreen(bx, by);
         const fromLearned = from ? learned.has(from.key) : true;
-        const toLearned = to ? learned.has(to.key) : false;
+        const toLearned = lit || (to ? learned.has(to.key) : false);
         if (crossing) paintLine(ctx, a.x, a.y, c.x, c.y, col.brass, { alpha: 0.6, width: edges, dashed: true });
         else if (fromLearned && toLearned) paintLine(ctx, a.x, a.y, c.x, c.y, col.tintInk(tint), { alpha: 0.95, glow: 5, width: edges });
         else if (fromLearned && to && stateOf(to) === 'open') paintLine(ctx, a.x, a.y, c.x, c.y, col.tint(tint), { alpha: 0.8, glow: 3, width: edges });
@@ -241,7 +241,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       for (const { sc, dx, dy } of wingDirs) {
         const arc = schoolArc(b, sc.id, learned);
         const hub = { x: dx * HUB_AT, y: dy * HUB_AT };
-        lineOf(dx * TRUNK_RADIUS, dy * TRUNK_RADIUS, dx * (HUB_AT - HUB_RADIUS * 1.5), dy * (HUB_AT - HUB_RADIUS * 1.5), undefined, undefined, sc.tint, false);
+        lineOf(dx * TRUNK_RADIUS, dy * TRUNK_RADIUS, dx * (HUB_AT - HUB_RADIUS * 1.5), dy * (HUB_AT - HUB_RADIUS * 1.5), undefined, undefined, sc.tint, false, arc.learned > 0);
         for (const k of sc.roots) {
           const p = tree.byKey.get(k);
           if (p) lineOf(hub.x + dx * HUB_RADIUS * 1.5, hub.y + dy * HUB_RADIUS * 1.5, p.x, p.y, undefined, p, sc.tint, false);
