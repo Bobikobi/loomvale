@@ -13,7 +13,7 @@ interface Props {
   title: string;
   description: string;
   /** the place of the area this page is: marked in the side menu and on the phone's bottom bar */
-  current: NavKey;
+  current?: NavKey;
   /** `menu`: the side menu beside the page (the feed and what follows); `landing`: the front door, a bar only */
   frame?: 'menu' | 'landing';
 }
@@ -116,6 +116,7 @@ const { source, built_at } = hub;
             <a href="/hub/">Start building</a>
             <a href="/docs/">Guide</a>
             <a href="https://github.com/Bobikobi/GAME/pulls">All pull requests</a>
+            <a href="/privacy/">Privacy</a>
           </nav>
           <p>Kernel {source.kernel_version}, commit {source.sha}, built {dateTime(built_at)} UTC{fromFixture && ' (fixture)'}.</p>
         </footer>

@@ -1,0 +1,46 @@
+// The developers' area's privacy page (#727, stage 2). Run after the site build, which writes web/dist.
+// The page states numbers and names the code decides; here they are read from the code, so a change there fails this test
+// until the page says the new thing.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
+
+const ROOT = join(import.meta.dirname, '../..');
+const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
+const page = read('web/dist/privacy/index.html');
+const text = page
+  .replace(/<script[\s\S]*?<\/script>/g, '')
+  .replace(/<style[\s\S]*?<\/style>/g, '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/\s+/g, ' ');
+
+describe('the privacy page', () => {
+  it('is a page of the area with its own title, one h1, and the day/night frame', () => {
+    expect(page).toContain('<title>Privacy - Loomvale developers</title>');
+    expect(page.match(/<h1\b/g)).toHaveLength(1);
+    expect(page).toContain('id="theme"');
+  });
+  it('names the cookie and the days the code uses', () => {
+    expect(text).toContain(SESSION_COOKIE);
+    expect(text).toContain(`${SESSION_TTL_S / 86400} days`);
+  });
+  it('says what is kept, what is public, where, how long, and how to delete', () => {
+    for (const heading of ['What we keep about you', 'What other people see', 'Where it is kept', 'How long', 'Delete your account']) expect(page, heading).toContain(`>${heading}</h2>`);
+    expect(text).toContain('We do not keep your email address');
+    expect(text).toContain('Upstash');
+    expect(text).toContain('Vercel');
+    expect(text).toContain('"a developer"');
+  });
+  it('names a delete control that exists on the Account page', () => {
+    expect(text).toContain('"Delete my account"');
+    expect(read('web/dist/developers/join/index.html')).toContain('>Delete my account<');
+  });
+  it('is linked from the foot of the area, listed in the sitemap, and loads nothing from another origin', () => {
+    expect(read('web/dist/developers/index.html')).toContain('href="/privacy/"');
+    expect(read('web/dist/developers/join/index.html')).toContain('href="/privacy/"');
+    expect(read('web/dist/sitemap.xml')).toContain('/privacy/</loc>');
+    const loaded = [...page.matchAll(/<(?:script|link|img|source|iframe)\b(?![^>]*rel="canonical")[^>]*\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]!);
+    for (const url of loaded) expect(url, url).toMatch(/^\/(?!\/)|^#|^\.\//);
+  });
+});

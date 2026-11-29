@@ -1,0 +1,53 @@
+---
+// The developers' area's privacy page (issue 727, stage 2): what the area keeps about a signed-in person, what others see, where it
+// lives, for how long, and how to have it removed. Every line is read from what the sign-in and social code do (web/src/dev/):
+// the list of what is stored is the account record there (provider, subject, name, avatar, created, and a GitHub login), the
+// cookie is __Host-dev_session for 30 days, and the delete control removes the account, its sessions, likes and comments.
+// Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
+import Dev from '../../layouts/Dev.astro';
+
+const UPDATED = '29 November 2026';
+---
+
+<Dev frame="landing" title="Privacy - Loomvale developers" description="What the Loomvale developers' area keeps about you when you sign in, what others see, where it is kept, and how to delete it.">
+  <article class="prose">
+    <h1>Privacy</h1>
+    <p class="lead">This is about the developers' area of Loomvale (the pages under <code>/developers/</code>): signing in, liking and commenting. Last updated {UPDATED}.</p>
+
+    <h2>What we keep about you</h2>
+    <p>When you sign in with Google or GitHub we keep:</p>
+    <ul>
+      <li>which one you used, and your account number there;</li>
+      <li>your display name, and the web address of your profile picture;</li>
+      <li>for GitHub, your GitHub username;</li>
+      <li>the day your account here was made.</li>
+    </ul>
+    <p>We do not keep your email address and we never see your password. We ask Google only for your name and picture (the "openid profile" permission) and GitHub for nothing beyond your public profile.</p>
+    <p>If you like or comment, we also keep your likes and your comments (the words, the time, and the name shown with them).</p>
+
+    <h2>What other people see</h2>
+    <ul>
+      <li>Your comments are public, with your display name next to them. When you write one you can tick "Show me as a developer" and the name is not shown.</li>
+      <li>A like is only counted. Who liked is not shown on the site.</li>
+      <li>When taking a task opens, the confirm step will say so before you press: the name shown on the task's public GitHub issue is your GitHub username, or your display name if you signed in with Google. You can choose to appear as "a developer" instead.</li>
+    </ul>
+
+    <h2>Where it is kept</h2>
+    <p>The site runs on Vercel and keeps this in a Redis database from Upstash that is linked to it. It is not sold, and nothing is sent to anyone else.</p>
+
+    <h2>How long</h2>
+    <ul>
+      <li>Staying signed in uses one cookie, <code>__Host-dev_session</code>. It lasts 30 days and is renewed while you use the area. Signing out removes it. While you sign in, a second cookie holds a check value for 10 minutes.</li>
+      <li>Your account, likes and comments stay until you delete them.</li>
+      <li>To slow down abuse we count how often a network address asks for something, using a scrambled form of the address that is forgotten after at most a day.</li>
+    </ul>
+    <p>The pages are counted by Vercel Web Analytics, which says it does not use cookies.</p>
+
+    <h2>Delete your account</h2>
+    <p>Sign in, then open Account (the link at the foot of the side menu, or the last tab of the bar at the bottom of a phone). On that page press "Delete my account" and confirm. That removes your account, your sign-in, your likes and your comments, including the ones you wrote as "a developer". It cannot be undone.</p>
+    <p>Two small things stay. A report you made on someone else's comment keeps your internal number until that comment is removed. If the team blocked an account, the block is kept (the provider and account number only), so the account cannot come back by deleting itself and signing up again.</p>
+
+    <h2>Questions</h2>
+    <p>If you cannot do something from the Account panel, or you want to ask a question, open an issue at <a href="https://github.com/Bobikobi/GAME/issues">github.com/Bobikobi/GAME/issues</a>. Do not put private details in it: issues are public.</p>
+  </article>
+</Dev>
