@@ -17,7 +17,7 @@ import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page } from './cdp';
-import { presetTable, type CountersRead, type PresetRow } from './frame-stats';
+import { median, presetTable, type CountersRead, type PresetRow } from './frame-stats';
 import { serve, START, wake } from './frame-probe';
 import { PHONE } from './viewports';
 import { FreeWalk } from './walk';
@@ -84,6 +84,8 @@ interface Walked {
 /** One cold browser walks the lap on one preset (the player's own setting, written before the page loads) and returns the numbers the summary line holds. */
 async function walkOne(local: { url: string }, preset: string, cpu: number, secs: number, profile: boolean): Promise<Walked> {
   const counting = process.env.WALK_COUNTERS !== 'off';
+  // the old names (west-stutter-cpuN.*) stay for a plain Auto walk; a named preset adds its name
+  const suffix = preset === 'auto' ? '' : `-${preset}`;
   const browser = await Browser.launch();
   const load = loadavg()[0]!;
   try {
@@ -126,7 +128,7 @@ async function walkOne(local: { url: string }, preset: string, cpu: number, secs
     const r = await page.eval<{ t: number[]; at: number[]; tile: [number, number][]; long: [number, number][]; bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, long: S.long, bake: S.bake }; })()`);
     if (profile) {
       const pr = (await page.send('Profiler.stop')) as { profile: unknown };
-      writeFileSync(join(OUT, `west-stutter-cpu${cpu}-${preset}.cpuprofile`), JSON.stringify(pr.profile));
+      writeFileSync(join(OUT, `west-stutter-cpu${cpu}${suffix}.cpuprofile`), JSON.stringify(pr.profile));
     }
     if (cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const t = r.t.slice(1);
@@ -145,7 +147,7 @@ async function walkOne(local: { url: string }, preset: string, cpu: number, secs
       secs: +((r.at[r.at.length - 1] ?? 0) / 1000).toFixed(1),
       n: t.length,
       mean: +(t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1)).toFixed(2),
-      p50: +(sorted[Math.floor(sorted.length * 0.5)] ?? 0).toFixed(1),
+      p50: +median(sorted).toFixed(1),
       p95: +(sorted[Math.floor(sorted.length * 0.95)] ?? 0).toFixed(1),
       over50: t.filter((v) => v > 50).length,
       over20: t.filter((v) => v > 20).length,
@@ -159,7 +161,7 @@ async function walkOne(local: { url: string }, preset: string, cpu: number, secs
       worst,
       errors: page.errors.filter((e) => !/favicon/.test(e)).slice(0, 3),
     };
-    const name = process.env.WALK_NAME ?? `cpu${cpu}-${preset}`;
+    const name = process.env.WALK_NAME ?? `cpu${cpu}${suffix}`;
     writeFileSync(join(OUT, `west-stutter-${name}.json`), JSON.stringify({ ...out, frames: r.t.map((v) => +v.toFixed(1)), at: r.at.map((v) => Math.round(v)), tile: r.tile, long: r.long, bake: r.bake }));
     return { preset, out, counters, load };
   } finally {
@@ -174,14 +176,21 @@ async function main(): Promise<void> {
   const cpu = Number(process.env.WALK_CPU ?? 4);
   const profile = process.env.WALK_PROFILE === '1';
   const presets = (process.env.WALK_PRESET ?? 'auto').split(',');
+  if (new Set(presets).size !== presets.length) throw new Error('WALK_PRESET names a preset twice');
   if (!presets.every((p) => ['auto', 'low', 'medium', 'high'].includes(p))) throw new Error('WALK_PRESET is auto, low, medium or high (a comma list walks each)');
   const local = await serve(DIST);
   const rows: PresetRow[] = [];
   try {
     for (const preset of presets) {
-      const w = await walkOne(local, preset, cpu, secs, profile);
-      console.log(JSON.stringify(w.out));
-      rows.push({ preset, viewport: 'phone', frames: w.out as unknown as PresetRow['frames'], counters: w.counters, load: w.load });
+      try {
+        const w = await walkOne(local, preset, cpu, secs, profile);
+        console.log(JSON.stringify(w.out));
+        rows.push({ preset, viewport: 'phone', frames: w.out as unknown as PresetRow['frames'], counters: w.counters, load: w.load });
+      } catch (error) {
+        // one preset's walk failing does not lose the others: the table is printed from the ones that finished
+        console.error(`preset ${preset} failed: ${error instanceof Error ? error.message : String(error)}`);
+        process.exitCode = 1;
+      }
     }
     if (rows.length > 1) console.log(`PER PRESET (west lap, CPU x${cpu}, ${secs} s window)\n${presetTable(rows)}`);
   } finally {

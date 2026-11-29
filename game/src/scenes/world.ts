@@ -3033,7 +3033,7 @@ export class WorldScene extends Phaser.Scene {
     const c = new FrameCounters(this);
     c.light('light layer', () => this.light?.litCount ?? 0);
     c.light('painted pool', () => this.pool?.litCount ?? 0);
-    c.light('lantern glow', () => (this.lantern?.visible ? 1 : 0));
+    c.light('lantern glow', () => (this.lantern?.visible && this.lantern.alpha > 0.01 ? 1 : 0));
     c.layer('hour shade', (visit) => {
       if (this.light) visit(this.light.textures[0]!);
     });

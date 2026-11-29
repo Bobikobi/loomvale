@@ -7,7 +7,7 @@
  * What each one counts:
  * - **lights**: the lights that give light this frame and whose pool reaches the view (the light layer's lit list; the painted pool's lights), summed over the
  *   sources the scene registered with `light`.
- * - **particles**: the particles alive in the world scene's emitters that are shown (`visible`), and of those the ones inside the camera's view. Every emitter the scene
+ * - **particles**: the particles alive in the world scene's emitters that are shown (`visible`, in no hidden container), and of those the ones inside the camera's view. Every emitter the scene
  *   adds is found by the scene's own `addedtoscene` event, so a new emitter needs no registration.
  * - **layers**: the registered transparent layers drawn over the view this frame. A layer is one object or a tiled group (the clouds' nine copies of one patch); it counts
  *   when its visible members (alpha above `LAYER_ALPHA`) together cover at least `LAYER_COVER` of the view. `cover` is the sum of the coverages of every member drawn,
@@ -21,9 +21,18 @@ export const LAYER_ALPHA = 0.01;
 /** A layer is "full-screen" when it covers at least this share of the view. */
 export const LAYER_COVER = 0.5;
 
+/** A container an object sits in: it draws its children only while it is visible, and its alpha multiplies theirs. */
+export interface Parent {
+  visible: boolean;
+  alpha?: number;
+  parentContainer?: Parent | null;
+}
+
 /** The parts of a drawn object the layer count reads (every Phaser image, render texture and shader has them). */
 export interface LayerLike {
   visible: boolean;
+  /** the container it sits in, if any (the valley's veil holds the mist, the banks, the fog and the fog's motes) */
+  parentContainer?: Parent | null;
   /** absent on a shader quad, which has no alpha: it counts as 1 */
   alpha?: number;
   x: number;
@@ -41,6 +50,7 @@ export interface EmitterLike {
   /** the texture the emitter's particles draw: the key names the kind (`fx-mote`, `fx-rain`), for the by-kind breakdown of `detail` */
   texture?: { key: string };
   visible: boolean;
+  parentContainer?: Parent | null;
   alive: ReadonlyArray<{ x: number; y: number }>;
   active?: boolean;
 }
@@ -124,9 +134,19 @@ export function countersWanted(query: string): boolean {
   return q.get('stats') === '1' || q.get('counters') === '1';
 }
 
+/** What the containers an object sits in leave of it: 0 when one is hidden, else the product of their alphas. No allocation. */
+export function ancestry(o: { parentContainer?: Parent | null }): number {
+  let k = 1;
+  for (let p = o.parentContainer; p; p = p.parentContainer) {
+    if (!p.visible) return 0;
+    k *= p.alpha ?? 1;
+  }
+  return k;
+}
+
 /** The share of the view one drawn object covers, 0 when it is hidden or clear. A scroll factor of 0 holds the object to the screen, so the view moves under it. */
 export function coverOf(o: LayerLike, v: ViewLike): number {
-  if (!o.visible || (o.alpha ?? 1) <= LAYER_ALPHA || v.width <= 0 || v.height <= 0) return 0;
+  if (!o.visible || v.width <= 0 || v.height <= 0 || (o.alpha ?? 1) * ancestry(o) <= LAYER_ALPHA) return 0;
   const left = o.x - o.displayWidth * o.originX + v.x * (1 - o.scrollFactorX);
   const top = o.y - o.displayHeight * o.originY + v.y * (1 - o.scrollFactorY);
   const w = Math.min(left + o.displayWidth, v.right) - Math.max(left, v.x);
@@ -237,7 +257,7 @@ export class FrameCounters {
     let inView = 0;
     for (let i = 0; i < this.emitters.length; i++) {
       const e = this.emitters[i]!;
-      if (!e.visible || e.active === false) continue;
+      if (!e.visible || e.active === false || ancestry(e) === 0) continue;
       const list = e.alive;
       alive += list.length;
       for (let k = 0; k < list.length; k++) {
@@ -279,7 +299,7 @@ export class FrameCounters {
     for (const e of this.emitters) {
       const row = (emitters[e.texture?.key ?? '?'] ??= { emitters: 0, alive: 0, inView: 0 });
       row.emitters += 1;
-      if (!e.visible || e.active === false) continue;
+      if (!e.visible || e.active === false || ancestry(e) === 0) continue;
       for (const p of e.alive) {
         row.alive += 1;
         if (p.x >= v.x && p.x <= v.right && p.y >= v.y && p.y <= v.bottom) row.inView += 1;

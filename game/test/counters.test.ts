@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTS, FrameCounters, LAYER_COVER, countersWanted, coverOf, resetCounts, summaryOf, type Counts, type LayerLike, type ViewLike } from '../src/counters';
+import { COUNTS, FrameCounters, LAYER_COVER, ancestry, countersWanted, coverOf, resetCounts, summaryOf, type Counts, type LayerLike, type ViewLike } from '../src/counters';
 
 const VIEW: ViewLike = { x: 100, y: 200, right: 300, bottom: 300, width: 200, height: 100 };
 
@@ -92,6 +92,25 @@ describe('FrameCounters', () => {
     scene.events.emit('addedtoscene', { texture: { key: 'fx-rain' }, visible: false, alive: [{ x: 160, y: 260 }] });
     fc.frame();
     expect(fc.detail().emitters).toEqual({ 'fx-mote': { emitters: 2, alive: 3, inView: 2 }, 'fx-rain': { emitters: 1, alive: 0, inView: 0 } });
+  });
+
+  it('does not count an emitter, or a layer, that sits in a hidden container', () => {
+    const scene = fakeScene();
+    const c = counts();
+    const fc = new FrameCounters(scene, c);
+    const veil = { visible: false, alpha: 1, parentContainer: null };
+    const faded = { visible: true, alpha: 0.005, parentContainer: null };
+    scene.events.emit('addedtoscene', { visible: true, parentContainer: veil, alive: [{ x: 150, y: 250 }] });
+    scene.events.emit('addedtoscene', { visible: true, parentContainer: { visible: true, alpha: 1, parentContainer: null }, alive: [{ x: 160, y: 260 }] });
+    fc.layer('hidden parent', [layer({ parentContainer: veil })]);
+    fc.layer('faded parent', [layer({ parentContainer: faded })]);
+    fc.layer('plain', [layer()]);
+    fc.frame();
+    expect(c.particles).toBe(1);
+    expect(c.particlesInView).toBe(1);
+    expect(c.layers).toBe(1);
+    expect(fc.detail().layers).toEqual({ 'hidden parent': 0, 'faded parent': 0, plain: 1 });
+    expect(ancestry({ parentContainer: { visible: true, alpha: 0.5, parentContainer: { visible: true, alpha: 0.5 } } })).toBe(0.25);
   });
 
   it('forgets an emitter that is destroyed, runs on the scene\'s post-update, and stops with the scene', () => {

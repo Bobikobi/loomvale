@@ -90,7 +90,7 @@ function parseArgs(argv: readonly string[]): Options {
     inject: get('inject') ?? '',
     systems: argv.includes('--systems') ? (argv[argv.indexOf('--systems') + 1] === 'types' ? 'types' : 'systems') : '',
   };
-  if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !o.presets.every((p) => ['auto', 'low', 'medium', 'high'].includes(p)) || !['', 'clear', 'rain', 'fog'].includes(o.sky)) {
+  if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !o.presets.every((p) => ['auto', 'low', 'medium', 'high'].includes(p)) || !['', 'clear', 'rain', 'fog'].includes(o.sky) || new Set(o.presets).size !== o.presets.length || !['on', 'off', undefined].includes(get('counters')) || (!o.counters && /[?&](stats|counters)=1/.test(o.query))) {
     throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high[,..]] [--counters on|off] [--sky clear|rain|fog] [--reduced] [--query &k=v] [--profile] [--systems [types]] [--inject file.js] [--dist DIR] [--out DIR] [--label NAME]');
   }
   return o;

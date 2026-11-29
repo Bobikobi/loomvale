@@ -52,6 +52,13 @@ export function gameClock(tick: number, dayMs: number): string {
 const round = (v: number, places: number): number => Number(v.toFixed(places));
 
 /** The summary of one window. The first entry is dropped: it has no frame before it, so its interval is the time to the first frame, not a frame. */
+/** The median of a sorted list: the mean of the two middle values when the count is even. */
+export function median(sorted: readonly number[]): number {
+  const n = sorted.length;
+  if (n === 0) return 0;
+  return n % 2 === 1 ? sorted[(n - 1) / 2]! : (sorted[n / 2 - 1]! + sorted[n / 2]!) / 2;
+}
+
 export function summarize(log: FrameLog, dayMs: number, worstCount = 5): FrameSummary {
   const t = log.t.slice(1);
   const sorted = [...t].sort((a, b) => a - b);
@@ -65,7 +72,7 @@ export function summarize(log: FrameLog, dayMs: number, worstCount = 5): FrameSu
     secs: round((log.at[log.at.length - 1] ?? 0) / 1000, 1),
     n: t.length,
     mean: round(t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1), 2),
-    p50: round(sorted[Math.floor(sorted.length * 0.5)] ?? 0, 1),
+    p50: round(median(sorted), 1),
     p95: round(sorted[Math.floor(sorted.length * 0.95)] ?? 0, 1),
     over20: t.filter((v) => v > 20).length,
     over50: t.filter((v) => v > 50).length,

@@ -1,6 +1,6 @@
 /** The arithmetic of the frame-time walks (game/e2e/frame-stats.ts): a measuring tool is only as good as its sums. */
 import { describe, expect, it } from 'vitest';
-import { bestOf, bootBytes, countersText, gameClock, presetTable, stopsOf, summarize, type CountersRead, type FrameLog } from '../e2e/frame-stats';
+import { bestOf, bootBytes, countersText, gameClock, median, presetTable, stopsOf, summarize, type CountersRead, type FrameLog } from '../e2e/frame-stats';
 
 const DAY = 1_200_000;
 
@@ -140,5 +140,14 @@ describe('the counters line and the per-preset table', () => {
     expect(t).toHaveLength(4);
     expect(t[2]).toContain('| medium | phone | 900 | 33.4 | 50.1 | 120.5 | 40 | 1.5 / 3.0 | 12.3 / 18.0 | 3.0 / 4.0 | 2.35 / 3.10 | 5.80 |');
     expect(t[3]).toContain('n/a');
+  });
+});
+
+describe('median', () => {
+  it('is the middle value for an odd count and the mean of the two middle ones for an even count', () => {
+    expect(median([])).toBe(0);
+    expect(median([5])).toBe(5);
+    expect(median([1, 2, 9])).toBe(2);
+    expect(median([10, 12, 30, 32])).toBe(21);
   });
 });
