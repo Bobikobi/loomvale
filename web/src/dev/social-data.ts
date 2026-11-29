@@ -22,6 +22,12 @@ export const THREAD_SHOWN = 50;
 /** this many different accounts reporting a comment hides it until the team looks */
 export const REPORT_HIDE_AT = 3;
 
+/**
+ * A report the team has handled (approved or dismissed) is kept this long and then the store removes it by its own expiry: no sweep
+ * job, no cron (the owner's yes, 29 November 2026). A report nobody has handled stays until someone does.
+ */
+export const REPORT_KEEP_S = 90 * 86400;
+
 /** The limits, per account unless the name says address. Past one, the route answers 429 with `Retry-After`. */
 export const LIMITS = {
   like: { limit: 60, windowS: 3600 },
@@ -53,6 +59,8 @@ export const keys = {
   thread: (item: string) => `dev:c:${item}`,
   ucom: (uid: string) => `dev:ucom:${uid}`,
   reports: (id: string) => `dev:reports:${id}`,
+  /** the reporters of a report that was dismissed, kept REPORT_KEEP_S; the open key is emptied so the next report counts from one */
+  reportsDone: (id: string) => `dev:reportsdone:${id}`,
   blockedIdent: (provider: string, subject: string) => `dev:blockedident:${provider}:${subject}`,
   rate: (scope: string, who: string, window: number) => `dev:rate:${scope}:${sha(who).slice(0, 24)}:${window}`,
 };
@@ -154,7 +162,7 @@ export async function readThread(store: DevStore, item: string, withHidden: bool
 export async function removeComment(store: DevStore, item: string, record: CommentRecord): Promise<void> {
   await store.hdel(keys.thread(item), record.id);
   await store.srem(keys.ucom(record.uid), `${item}|${record.id}`);
-  await store.del(keys.reports(record.id));
+  await store.del(keys.reports(record.id), keys.reportsDone(record.id));
   if (!record.hidden) await store.hincrby(keys.counts, `c:${item}`, -1);
 }
 
@@ -168,6 +176,20 @@ export async function setHidden(store: DevStore, item: string, record: CommentRe
   await store.hset(keys.thread(item), record.id, JSON.stringify(next));
   if (wasShown && hidden) await store.hincrby(keys.counts, `c:${item}`, -1);
   if (!wasShown && !hidden) await store.hincrby(keys.counts, `c:${item}`, 1);
+}
+
+/**
+ * The team has looked at the reports on a comment. Approved (the comment is hidden by the team): the reporters stay under the same
+ * key, now with REPORT_KEEP_S to live. Dismissed (shown again): the reporters move to their own key with REPORT_KEEP_S to live and
+ * the open key is cleared, or the next single report would hide the comment again at once. Either way the reports end by the
+ * store's expiry; deleting the comment ends them sooner.
+ */
+export async function handleReports(store: DevStore, id: string, outcome: 'approved' | 'dismissed'): Promise<void> {
+  if (outcome === 'approved') return store.expire(keys.reports(id), REPORT_KEEP_S);
+  const reporters = await store.smembers(keys.reports(id));
+  for (const who of reporters) await store.sadd(keys.reportsDone(id), who);
+  if (reporters.length) await store.expire(keys.reportsDone(id), REPORT_KEEP_S);
+  await store.del(keys.reports(id));
 }
 
 /** Every comment of an account, as `[item, record]`. */

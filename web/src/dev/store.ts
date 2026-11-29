@@ -25,6 +25,8 @@ export interface DevStore {
   hdel(key: string, ...fields: string[]): Promise<void>;
   hgetall(key: string): Promise<Record<string, string>>;
   hlen(key: string): Promise<number>;
+  /** EXPIRE: the key goes away `ttlSeconds` from now (the store's own clock, no sweep job); a key that does not exist stays absent */
+  expire(key: string, ttlSeconds: number): Promise<void>;
 }
 
 export function upstashDevStore(env: Record<string, string | undefined> = process.env): DevStore | null {
@@ -82,6 +84,9 @@ export function upstashDevStore(env: Record<string, string | undefined> = proces
     },
     async hlen(key) {
       return await redis.hlen(key);
+    },
+    async expire(key, ttlSeconds) {
+      await redis.expire(key, ttlSeconds);
     },
   };
 }
