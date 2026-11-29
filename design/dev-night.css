@@ -1,0 +1,41 @@
+/*
+ * The developers' night (public 727; DECISIONS.md, 2026-11-22 and 2026-11-29): look A of the owner's pick, the management
+ * site's dark frame as shown in the picked still. This set is NOT the game's palette: it exists for one scope only, the
+ * night version of the pages under /developers/, and the game never imports it (web/test/dev-night.test.ts checks both).
+ * The game's 32-colour rule, design/tokens.css and its test stay as they are.
+ *
+ * Source (the colours, the two radii and the shadow, as the owner saw them): the picked still's own sheet,
+ * feat-dev-area-feed/.scratch/stills-1122/src/gen.py (THEME_A and the .card rule), shots/feed-A-1920x1080.png and
+ * shots/area-A-1920x1080.png beside it. Every value below is a value of THEME_A there; none was chosen here.
+ *
+ * Used under `:root[data-theme='night']` of web/src/styles/dev.css and nowhere else.
+ */
+:root {
+  /* ground, surfaces and lines, dark to light */
+  --dn-bg: #1b2028;
+  --dn-surface: #242b36;
+  --dn-surface2: #2d3644;
+  --dn-line: #3a4455;
+  /* words */
+  --dn-ink: #e6e9ee;
+  --dn-ink2: #cfd5de;
+  --dn-muted: #9aa5b5;
+  /* the accent and what is written on it */
+  --dn-accent: #5cc3a3;
+  --dn-accent-ink: #0d1a16;
+  /* the signs of kinds and states */
+  --dn-bad: #f07a70;
+  --dn-pr: #6fb2dd;
+  --dn-track: #a590e0;
+  --dn-gap: #f0b45a;
+  --dn-code: #12161c;
+  /* the second sign-in button: light on the dark ground */
+  --dn-gh-bg: #e6e9ee;
+  --dn-gh-ink: #1b2028;
+  /* the frame: a hairline, two radii, a pill for chips, and the card's shadow */
+  --dn-bw: 1px;
+  --dn-radius: 10px;
+  --dn-radius-s: 6px;
+  --dn-radius-pill: 99px;
+  --dn-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 18px rgb(0 0 0 / 0.3);
+}
