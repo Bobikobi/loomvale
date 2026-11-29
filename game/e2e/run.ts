@@ -27,6 +27,14 @@ const E2E_DIR = dirname(fileURLToPath(import.meta.url));
 /** Every script, in the order `pnpm e2e` plays them. A new script goes here and into one group below. */
 const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'stones', 'effects', 'wildlife', 'pack', 'handskill'];
 
+/**
+ * The 3D door is out of CI (the owner, 29.11.2026 08:16: "take out the door and take out the 3D until further notice"): while this is
+ * false, the script that plays /play3d/ (play3d.ts) is in no group and no job builds game/dist-3d, so `load` skips its 3D bag-button
+ * check on its own. The code stays: `pnpm e2e:3d` still plays the door by hand. To bring it back when the owner reopens 3D, set this
+ * to true. The group keeps its name, "3d-and-load", because its job name is a status check the repository may require.
+ */
+const DOOR_3D_IN_CI = false;
+
 interface Entry {
   name: string;
   script: string;
@@ -51,8 +59,8 @@ const GROUPS: Record<string, Group> = {
   'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 11 },
   // landscape plays the 2D game on a phone turned sideways, so it rides with the HUD's scripts, not the 3D door's
   'night-and-hud': { entries: ['stealth', 'tending', 'hud', 'tree', 'landscape', 'controls', 'sea', 'clips'].map(plain), minutes: 19 },
-  // the only scripts that serve game/dist-3d: play3d, and load for its bag button
-  '3d-and-load': { entries: ['play3d', 'load', 'camera'].map(plain), minutes: 14, build3d: true },
+  // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
+  '3d-and-load': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
   // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), and the pack a fall leaves (#922): three short scripts
   'jump-phone': { entries: ['jump', 'wildlife', 'pack'].map(plain), minutes: 14 },
   // the loose stones on a phone on its side: lift, throw, bounce, pile, carry
@@ -73,7 +81,7 @@ const WARP: Record<string, number> = { opening: 4, sea: 4, jump: 4, pack: 4 };
 function checkGroups(): void {
   const plays = Object.values(GROUPS).flatMap((g) => g.entries.filter((e) => e.script !== 'opening').map((e) => e.script));
   const twice = plays.filter((s, i) => plays.indexOf(s) !== i);
-  const missing = ALL.filter((s) => s !== 'opening' && !plays.includes(s));
+  const missing = ALL.filter((s) => s !== 'opening' && !plays.includes(s) && (DOOR_3D_IN_CI || s !== 'play3d'));
   const unknown = plays.filter((s) => !ALL.includes(s));
   if (twice.length + missing.length + unknown.length > 0) {
     throw new Error(`e2e groups: in two groups [${twice.join(', ')}], in none [${missing.join(', ')}], not in ALL [${unknown.join(', ')}]`);
