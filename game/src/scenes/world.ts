@@ -2368,13 +2368,21 @@ export class WorldScene extends Phaser.Scene {
       if (!app.painted) {
         const cm = cam.filters.external.addColorMatrix();
         cm.colorMatrix.saturate(-0.16).contrast(0.07, true);
-      } else if (RICH.light && installGrade(this.game)) {
-        this.grade = new GradePass(cam);
-        cam.filters.external.add(this.grade);
       }
     } catch {
       // a renderer without filters still plays; it only looks newer
       return;
+    }
+    // the painted valley's grade is its own try: a renderer that refuses the pass still gets the cutout and the frame below
+    if (app.painted && RICH.light) {
+      try {
+        if (installGrade(this.game)) {
+          this.grade = new GradePass(cam);
+          cam.filters.external.add(this.grade);
+        }
+      } catch {
+        this.grade = undefined;
+      }
     }
     // the player is cut out of the haze and the frame: a stencil of the player's shape goes down before the
     // mist, and is cleared once the frame is drawn. A filter on the haze layer would do it too, but a filtered
@@ -2394,7 +2402,7 @@ export class WorldScene extends Phaser.Scene {
     if (!g || !m) return;
     const cam = this.cameras.main;
     const rows = (this.gradeRows ??= lightRowsOf(m.scene));
-    const row = m.hold.has('grade') ? undefined : gradeAt(rows, m.minuteNow());
+    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
     const v = cam.worldView;
     g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);

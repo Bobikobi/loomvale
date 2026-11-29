@@ -85,7 +85,7 @@ export const isIdentity = (g: GradeRow): boolean => g.k <= 0;
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 
-/** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's weight here, 0 to 1 (1 at the figure's feet). */
+/** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
 export function applyGrade(c: readonly [number, number, number], g: GradeRow, pool = 0): [number, number, number] {
   const m = g.mat;
   let v = [0, 1, 2].map((r) => clamp01(m[r * 3]! * c[0] + m[r * 3 + 1]! * c[1] + m[r * 3 + 2]! * c[2]));
@@ -95,7 +95,8 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   v = v.map((x) => mix(l0, x, g.sat));
   const l = clamp01(v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2]);
   v = v.map((x, i) => clamp01(x + g.shadow[i]! * (1 - l) * (1 - l) + g.light[i]! * l * l));
-  v = v.map((x) => clamp01(x * (1 + g.pool * pool)));
+  const pw = clamp01(pool);
+  v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
   return [mix(c[0], v[0]!, g.k), mix(c[1], v[1]!, g.k), mix(c[2], v[2]!, g.k)];
 }
 

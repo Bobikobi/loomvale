@@ -40,6 +40,8 @@ describe('the identity and the strength', () => {
     const g: GradeRow = { ...IDENTITY_GRADE, k: 1, pool: 0.2 };
     expect(applyGrade([0.5, 0.5, 0.5], g, 0)[0]!).toBeCloseTo(0.5, 9);
     expect(applyGrade([0.5, 0.5, 0.5], g, 1)[0]!).toBeCloseTo(0.6, 9);
+    // the falloff is the shader's smoothstep: a quarter of the way in gives 0.156 of the lift
+    expect(applyGrade([0.5, 0.5, 0.5], g, 0.25)[0]!).toBeCloseTo(0.5 * (1 + 0.2 * 0.15625), 9);
   });
 });
 

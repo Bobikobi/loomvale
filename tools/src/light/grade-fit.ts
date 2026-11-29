@@ -2,9 +2,9 @@
  * The grade's fit (valley step F3, stage b, public #1030): from an engine still taken with `hold=grade` and a target picture of the same frame, the numbers of one grade row (game/src/grade-shader.ts):
  * a 3 x 3 matrix, a gamma, an S-curve share, a saturation, a shadow and a light tint. The target never enters git; only the numbers do.
  *
- *   npx tsx tools/src/light/grade-fit.ts <engine.png> <target.png> <out-dir> [--mask x0,y0,x1,y1 ...] [--blur N] [--name NAME]
+ *   npx tsx tools/src/light/grade-fit.ts <engine.png> <target.png> <out-dir> [--mask x0,y0,x1,y1 ...] [--blur N] [--name NAME] [--pool P]
  *
- * Both pictures are blurred hard first (default radius 6 px at the engine's size) so a target that redraws a sign, a figure or a leaf (Gemini does) fits by its colour and light and not by its drawing, and
+ * The pool (the lift round the figure) is hand-set, not fitted: `--pool P` writes it into the grade json so a pasted row keeps it. Both pictures are blurred hard first (default radius 6 px at the engine's size) so a target that redraws a sign, a figure or a leaf (Gemini does) fits by its colour and light and not by its drawing, and
  * the masks leave out what must not count (the figure). The fit is a plain least squares on the sRGB values of a grid of samples, found by Adam on finite differences, with a small pull toward the
  * identity so a few wild samples cannot make a wild matrix. It writes `<name>.grade.json` (the row's `grade` object), `<name>.residual.png` (what the grade could not take, in Lab distance, times 4)
  * and `<name>.report.json` (the distance before and after, and a grid of the remaining residual split into lightness and colour: the map that ranks what is still missing, F4 to F6).
@@ -86,7 +86,7 @@ export function lab(r: number, g: number, b: number): [number, number, number] {
 
 export const deltaE = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
-/** The 18 numbers the fit moves, in the order the vector holds them. */
+/** The 18 numbers the fit moves, in the order the vector holds them. The tints sit on their +-0.15 limit in several shipped rows; a refit with +-0.3 (29.11) took at most 0.25 off the distance and still sat on its limit (a tint and the matrix trade off), so the limit stays. */
 const N = 18;
 const LO = [-1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, 0.6, -0.5, 0.4, -0.15, -0.15, -0.15, -0.15, -0.15, -0.15];
 const HI = [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 1.8, 1, 1.6, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15];
@@ -143,6 +143,7 @@ function main(): void {
   const masks = take('--mask').map((s) => s.split(',').map(Number) as [number, number, number, number]);
   const radius = Number(take('--blur')[0] ?? 6);
   const name = take('--name')[0] ?? 'grade';
+  const pool = Number(take('--pool')[0] ?? 0);
   const [enginePath, targetPath, outDir] = args as [string, string, string];
   if (!enginePath || !targetPath || !outDir) throw new Error('usage: grade-fit.ts <engine.png> <target.png> <out-dir> [--mask x0,y0,x1,y1] [--blur N] [--name NAME]');
   mkdirSync(outDir, { recursive: true });
@@ -175,7 +176,7 @@ function main(): void {
     c.n++; c.dE += d; c.before += deltaE(le, lt); c.dL += Math.abs(lg[0] - lt[0]); c.dC += Math.hypot(lg[1] - lt[1], lg[2] - lt[2]);
   }
   writeFileSync(join(outDir, `${name}.residual.png`), PNG.sync.write(res));
-  const grade = { k: 1, mat: row.mat.map((v) => round(v)), gamma: round(row.gamma), contrast: round(row.contrast), sat: round(row.sat), shadow: row.shadow.map((v) => round(v)), light: row.light.map((v) => round(v)) };
+  const grade = { k: 1, mat: row.mat.map((v) => round(v)), gamma: round(row.gamma), contrast: round(row.contrast), sat: round(row.sat), shadow: row.shadow.map((v) => round(v)), light: row.light.map((v) => round(v)), pool };
   writeFileSync(join(outDir, `${name}.grade.json`), JSON.stringify(grade, null, 1));
   const grid = cells.map((c) => ({ dE: round(c.dE / Math.max(1, c.n), 2), dL: round(c.dL / Math.max(1, c.n), 2), dC: round(c.dC / Math.max(1, c.n), 2) }));
   writeFileSync(join(outDir, `${name}.report.json`), JSON.stringify({ engine: enginePath, target: targetPath, blur: radius, samples: pairs.length, mse: round(mse, 6), dE_before: round(b0 / n, 2), dE_after: round(a0 / n, 2), pool_radius: GRADE_POOL.radius, grid_8x4_row_major: grid, note: 'dE on the blurred pair; the grid is what the grade could not take, lightness (dL) and colour (dC) apart' }, null, 1));
