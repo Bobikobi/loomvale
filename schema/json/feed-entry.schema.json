@@ -1,0 +1,131 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "description": "One entry of the developers' feed. Closed list of keys (STRIP_RULE.md R2); a key is never added to tie it to a writer.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "text",
+    "day"
+  ],
+  "properties": {
+    "id": {
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "Opaque, made at random. The only handle of an entry: a removal request names it.",
+      "type": "string"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "const": "feedback",
+          "type": "string"
+        },
+        {
+          "const": "review",
+          "type": "string"
+        },
+        {
+          "const": "report",
+          "type": "string"
+        }
+      ]
+    },
+    "text": {
+      "maxLength": 1200,
+      "description": "The player's words after the strip. Empty only for a review made of a rating and chips.",
+      "type": "string"
+    },
+    "rating": {
+      "minimum": 1,
+      "maximum": 5,
+      "type": "integer"
+    },
+    "liked": {
+      "maxItems": 12,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "const": "story",
+            "type": "string"
+          },
+          {
+            "const": "look",
+            "type": "string"
+          },
+          {
+            "const": "music",
+            "type": "string"
+          },
+          {
+            "const": "exploring",
+            "type": "string"
+          },
+          {
+            "const": "gathering",
+            "type": "string"
+          },
+          {
+            "const": "people",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "confused": {
+      "maxItems": 12,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "const": "next",
+            "type": "string"
+          },
+          {
+            "const": "controls",
+            "type": "string"
+          },
+          {
+            "const": "menus",
+            "type": "string"
+          },
+          {
+            "const": "where",
+            "type": "string"
+          },
+          {
+            "const": "how",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "map": {
+      "pattern": "^[a-z0-9_/-]+$",
+      "maxLength": 80,
+      "description": "Map id.",
+      "type": "string"
+    },
+    "quest": {
+      "pattern": "^[a-z0-9_/-]+$",
+      "maxLength": 80,
+      "description": "Quest id on top of the tracker.",
+      "type": "string"
+    },
+    "build": {
+      "pattern": "^[A-Za-z0-9 ._+-]+$",
+      "maxLength": 80,
+      "description": "Content tag and kernel version.",
+      "type": "string"
+    },
+    "day": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "The day it was sent, UTC. No time of day.",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Bobikobi/GAME/schema/json/feed-entry.schema.json"
+}

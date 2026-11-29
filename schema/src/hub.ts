@@ -30,6 +30,7 @@ import {
   SlotKind,
   type SchemaIssue,
 } from './index';
+import { FEED_SCHEMAS } from './feed';
 import { S1_SCHEMAS } from './s1';
 
 /** Bumped when a document written for the old format would be read differently. */
@@ -447,6 +448,7 @@ export type RequestKindName = (typeof REQUEST_KINDS)[number];
 export const DOCUMENT_SCHEMAS = {
   'hub-data': HubData,
   ...S1_SCHEMAS,
+  ...FEED_SCHEMAS,
 } as const;
 
 /**
