@@ -72,7 +72,7 @@ Each tool's inputs come from the tier before it, so the hunt climbs (memo E7). N
 
 | Tier | Tool | Takes | Range | How |
 |---|---|---|---|---|
-| T0 | A stone, thrown | Small prey, stunned | 3 | Picked up; the first hunt needs no craft |
+| T0 | A stone, thrown | Small prey, stunned | 1 to 6 by the charge: the stone takes the animal when it comes down within `hunt.hit_tiles` (1) of where it stands (#923) | Picked up from the ground; the first hunt needs no craft, only a held press that suits the distance |
 | T1 | A snare | Small prey on a trail sign | Its tile | Fibre cord first, sinew cord later; passive, checked once a game day; a crow can take what it holds |
 | T2 | A sling | Small prey and ground fowl | 6 | Stone and cord |
 | T3 | A spear | Medium prey, unaware | Thrust 1, throw 4 | Wood and flint |
@@ -110,13 +110,15 @@ The tier follows the region's danger `d` (FIRST_MAP.md: `d` is the steps from to
 | Defend | DEFEND (a bluff until the fight, question 1) | d1 | Wild boar, dust adder | Boar 4 / 0 / 8; adder 2 / 0 / 0 | After the fire |
 | Hunt | STALK, then CHASE | d2 | Forest wolf pack, wildcat, white bear | Wolf 8 / +2 / 9 | With the fight, or the pit trap |
 
-Spawning, from memo D: a table per region of species, weight, cluster size and a cap per 1000 habitat tiles (d0 12, d1 8, d2 5); never within 14 tiles of a player or in view, never within 12 tiles of the town square, never on a path leg of the opening; a herd lost a member gets it back from its anchor after a game day, only while no player is within 20 tiles, so the first players never empty the valley.
+Spawning, from memo D: a table per region of species, weight, cluster size and a cap per 1000 habitat tiles (d0 12, d1 8, d2 5); never within 14 tiles of a player or in view, never within 12 tiles of the town square, never on a path leg of the opening; a herd lost a member gets it back from its anchor after a game day, only while no player is within 20 tiles, so the first players never empty the valley. **A small animal a stone took (28.11.2026, the owner: "not from the same place") comes back at ANOTHER spot of its kind, never the one it was taken from.** The spots are the kind's `map.creatures.spots` (content); the spot is drawn when it is taken, from the world's secret key, among the kind's other spots with the fewest animals living at them; a kind with one spot keeps it. The return time is `refillMs` (the next paragraph). Kernel 0.42.0, `wild/seat.ts`, `player.preySeats`.
+
+**How soon a taken animal returns (28.11.2026, the owner: "both yes", public #963).** A kind's `hunt.spawn.refill_min` is whole minutes of play; absent, `refill_d` game days of 20 minutes stand. The classes: small game 3 to 5 minutes (hare, ground fowl), medium game 6 to 8 (deer, boar), a predator 10 to 12; `pnpm check` refuses a kind outside its class. One function, `refillMs` (kernel 0.44.0), is read by the stone take, a fallen foe and the value table, so the three cannot disagree; the core holds hare 4, roe 7, wolf 11. The group period of CREATURE_BEHAVIOUR 5.1.2 rule 1 (`groupPeriod`, floor of the day over `refill_d`) is not wired into the valley step today, so it is untouched and stays in days until a spawner reads it. How many animals stand near the player is measured, not guessed: `pnpm fauna:count` walks the paths and rounds, counts the animals drawn inside a phone screen (844 x 390 px, 13 x 7 tiles), a full frame (1920 x 1080, 31 x 17) and each with a ring of 8 tiles, and says how many `wild.awake_max` leaves out. The extra spots of a kind are laid by `pnpm fauna:spots` within the kind's cap (12, 8, 5 per 1000 habitat tiles) and are never edited by hand (`tools/src/fauna-spots.lock.json` lists them).
 
 ## 9. What a hunt pays, and its cap
 
 No animal and no good carries a price. A hunted good's value comes from the value solver (`kernel/src/values.ts`), which knows four sources today: gather, dig, craft and a node a reaction makes appear. A hunt needs a fifth, `hunt`, which does not exist yet: it prices a drop by the time its whole loop takes (the find, the approach, the dressing), on the solver's effort tiers, so the value follows the work and never a number written on an animal (AGENTS.md: no hardcoded price).
 
-The cap: what one hunt leaves is worth at most `combat.pay_per_s_mg` for each second of that loop at the trader's price, the same cap a fight has (COMBAT.md 4.9, G85 proposed), inside the area's rarity budget (`rarity_budget_permille`). Behind it: one carcass per animal; the herd anchor refills a game day later; goods join the outing, and a fall loses them (G33); the trader's day cap turns hours into gold whatever the source.
+The cap: what one hunt leaves is worth at most `combat.pay_per_s_mg` for each second of that loop at the trader's price, the same cap a fight has (COMBAT.md 4.9, G85 proposed), inside the area's rarity budget (`rarity_budget_permille`). Behind it: one carcass per animal; the herd anchor refills a game day later, a taken small animal at another spot of its kind (section 8); goods join the outing, and a fall loses them (G33); the trader's day cap turns hours into gold whatever the source.
 
 ## 10. The rating's rules
 

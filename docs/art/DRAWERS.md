@@ -289,6 +289,7 @@ Every picture a draw makes is kept and cited (DECISIONS 2026-10-23; [REUSE.md](R
 | `pnpm art:drafts verify [ids] [--base <ref>]` | Re-hashes every cached or fetchable draft against the index; exit 0 when all match, else the mismatches and the missing files. A draft not pushed yet is listed and fails only with `--strict`. `--no-fetch` checks the cache alone. |
 | `pnpm art:drafts annotate-wrong-draws`, `view wrong-draws [--write]` | The wrong-draws library as a view: each PNG listed in `docs/art/wrong-draws/library.jsonl` is matched by hash to its draft, which gets `looks_like`, review `archive` and the keep note; `view` prints the drafts that have a `looks_like` in the library's shape, `--write` writes the file. The library gains no more PNGs. |
 | `pnpm art:drafts stats` | Counts by route, review and source; bytes; releases. |
+| `pnpm art:drafts tag [--dry]`, `find`, `pages [--check]` | Tags, the query and the two generated pages ([REUSE.md](REUSE.md), "Finding a draft"). `push` takes `--subject`, `--verb`, `--view`. |
 
 A draw in `.scratch` is not an archive (REUSE.md): once a run is finished, `push` it, and the folder may go.
 

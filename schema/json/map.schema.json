@@ -1653,7 +1653,13 @@
                             "refill_d": {
                               "minimum": 1,
                               "maximum": 30,
-                              "description": "Game days before a taken animal is replaced at its spot: the respawn the value table counts.",
+                              "description": "Game days before a taken animal is replaced at its spot: the respawn the value table counts. The slow clock and the ceiling of `refill_min`.",
+                              "type": "integer"
+                            },
+                            "refill_min": {
+                              "minimum": 1,
+                              "maximum": 600,
+                              "description": "Minutes of play before a taken animal is replaced at its spot (HUNTING section 8): small game 3 to 5, medium game 6 to 8, a predator 10 to 12. Absent: `refill_d` game days. The kernel reads whole minutes, so no fraction of a day enters.",
                               "type": "integer"
                             }
                           }
@@ -2633,7 +2639,7 @@
         "frame": {
           "minimum": 1,
           "maximum": 99,
-          "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (docs/design/EXPERIENCE_AUDIT.md, gap M5). A save made in an earlier frame is shifted by `moved` when it is adapted. Left out: 1.",
+          "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (docs/design/EXPERIENCE_AUDIT.md, gap M5). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.",
           "type": "integer"
         },
         "moved": {
@@ -2654,6 +2660,60 @@
               "minimum": -1023,
               "maximum": 1023,
               "type": "integer"
+            }
+          }
+        },
+        "remap": {
+          "additionalProperties": false,
+          "description": "A map redrawn rather than moved (a new frame whose ground is not the old one shifted): a save of the frame just before is carried slot by slot. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
+          "type": "object",
+          "required": [
+            "slots"
+          ],
+          "properties": {
+            "slots": {
+              "minItems": 1,
+              "description": "Where the previous frame's slots lay, by id. A slot of today with the same id is where its ground went: a saved tile inside one of these lands on the same share of that slot today (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "w",
+                  "h"
+                ],
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "w": {
+                    "minimum": 1,
+                    "maximum": 1024,
+                    "type": "integer"
+                  },
+                  "h": {
+                    "minimum": 1,
+                    "maximum": 1024,
+                    "type": "integer"
+                  }
+                }
+              }
             }
           }
         },

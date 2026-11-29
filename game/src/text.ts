@@ -20,6 +20,7 @@ import {
   nightEnds,
   nightFalls,
   offeredTo,
+  questShut,
   powerCap,
   questSatisfied,
   recipeTier,
@@ -450,6 +451,11 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
   switch (e.e) {
     case 'gain':
       return { text: `+${e.qty} ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: 'good' };
+    case 'unpack':
+      return {
+        text: e.items.length === 0 ? 'Nothing in your pack was fit to keep.' : `You take your pack: ${e.items.map((i) => `+${i.qty} ${itemName(b, i.item)}`).join(', ')}`,
+        tone: e.items.length === 0 ? 'info' : 'good',
+      };
     case 'bag_full':
       return { text: `Bag full - ${e.qty} ${itemName(b, e.item)} left behind`, tone: 'bad' };
     case 'drop':
@@ -602,7 +608,7 @@ export function toolOpens(b: Bundle, s: PublicState, kind: string): string[] {
     .filter((q) => {
       const state = p.quests[q.id];
       if (state === 'done' || !offeredTo(q, s)) return false;
-      if (state !== 'active' && !(q.requires ?? []).every((r) => p.quests[r] === 'done')) return false;
+      if (state !== 'active' && (questShut(q) || !(q.requires ?? []).every((r) => p.quests[r] === 'done'))) return false;
       return q.steps.some(
         (st) =>
           (st.kind === 'find' && needs.has(st.item)) ||

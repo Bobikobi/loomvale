@@ -186,8 +186,21 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # what the scripts serve: the bundle and game/dist
+      # the painted valley's pictures (game/painted/*.json, tools/src/painted-store.ts): each by its checksum from this cache,
+      # else from the store the repo variable PAINTED_STORE names; the bundle verifies every byte and fails without them
+      - name: Cache the painted pictures
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/.cache/painted
+          key: painted-${{ hashFiles('game/painted/*.json') }}
+      # what the scripts serve: the bundle (with the painted pictures) and game/dist
       - name: Build the game
+        # the Play groups prove the gameplay on the pixel ground in software GL, where the painted page runs at about one frame a second;
+        # the painted page is played on a GPU (`pnpm e2e:local <pr> --post`, the status "e2e on a GPU"). Only this job sets it: a deploy never does
+        env:
+          PAINTED_STORE: ${{ vars.PAINTED_STORE }}
+          PAINTED_REQUIRED: '1'
+          VITE_PAINTED_GROUND: 'off'
         run: |
           pnpm bundle
           pnpm --filter game build
@@ -197,6 +210,25 @@ jobs:
         run: pnpm exec tsx tools/src/site/build-3d.ts
       - name: Play ${{ matrix.group }}
         run: pnpm e2e:group "${{ matrix.group }}" e2e-shots --retry
+      # a script that failed and then passed on its retry leaves the job green; this lists it (game/e2e/run.ts writes
+      # the ledger, tools/src/flakes.ts prints it) so a flake is counted before it turns red. It never changes the job's
+      # result: continue-on-error, and the script prints nothing rather than fail on a missing or torn ledger.
+      - name: List the scripts that passed only on retry
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -s e2e-shots/flakes.jsonl ]; then
+            node tools/src/flakes.ts --table e2e-shots/flakes.jsonl >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+      - name: Keep the flake ledger
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-flakes-${{ matrix.group }}
+          path: e2e-shots/flakes.jsonl
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Keep the screenshots of a failed first attempt
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

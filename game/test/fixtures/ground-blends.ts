@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { frameRect } from '@game/kernel';
-import { assemble } from '../../../tools/src/assemble';
-import { CONTENT_DIR, loadAll } from '../../../tools/src/load';
+import { CONTENT_DIR } from '../../../tools/src/load';
+import { loadPixelBundle } from '../../../tools/test/helpers/world';
 import { readPng } from '../../../tools/src/pngcache';
 import { hash, remapTone, toneField } from '../../src/richground';
 import { deepTile } from '../../src/waterbody';
@@ -15,9 +15,9 @@ const pairs = [
 ] as const;
 const base = (ref: string) => ref.split('/').pop();
 
+/** The tile ground's edges sampled on the frozen pixel valley: an engine rule's bytes, not the shipped map's (the painted valley draws its own ground). */
 export function openingGround() {
-  const bundle = assemble(loadAll().files).bundle;
-  if (!bundle) throw new Error('Could not assemble the opening map');
+  const bundle = loadPixelBundle();
   const { map, sprites } = bundle;
   const at = (x: number, y: number) => map.legend[map.ground[y]?.[x] ?? ''];
   const kindOf = (tile: ReturnType<typeof at>) => tile && (base(tile.sprite) === 'sand' ? 'sand' : tile.tag);
@@ -46,13 +46,16 @@ export function openingGround() {
     sourceCache.set(key, out);
     return out;
   };
-  const edges = pairs.map(([a, b, look]) => ({
-    a, b, look,
-    at: ((x, y) => {
-      const kind = kindOf(at(x, y));
-      return kind === a ? 1 : kind === b ? 0 : undefined;
-    }) as PathAt,
-  }));
+  const edges = pairs.map(([a, b, look]) => {
+    // Legacy samples this field for each pixel. Resolve each ground symbol's side once per pair.
+    const sides = new Map(Object.entries(map.legend).map(([symbol, tile]) => {
+      const kind = kindOf(tile);
+      return [symbol, kind === a ? 1 : kind === b ? 0 : undefined] as const;
+    }));
+    const rows = map.ground.map((row) => row.split('').map((symbol) => sides.get(symbol)));
+    const sideAt: PathAt = (x, y) => rows[y]?.[x];
+    return { a, b, look, at: sideAt };
+  });
 
   // Use the opening's selected variants, sand, meadow tones and actual neighbours.
   const tiles = [];
@@ -86,11 +89,14 @@ export function openingGround() {
   // The pre-change world.ts blendTile and paint chain, running the original compositor for each frame.
   function legacy(tile: Tile, frame: number): Uint8ClampedArray | null {
     const { x, y, key } = tile;
+    let water: Uint8ClampedArray | undefined;
     const read = (ref: string) => {
       if (!/^water(_\d+)?$/.test(base(ref) ?? '')) return pixels(ref, frame);
-      const out = new Uint8ClampedArray(EDGE_PX * EDGE_PX * 4);
-      deepTile(x, y, frame, out, EDGE_PX);
-      return out;
+      if (!water) {
+        water = new Uint8ClampedArray(EDGE_PX * EDGE_PX * 4);
+        deepTile(x, y, frame, water, EDGE_PX);
+      }
+      return water;
     };
     let cur: Uint8ClampedArray | null = null;
     for (const edge of tile.touching) {

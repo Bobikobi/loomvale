@@ -43,6 +43,7 @@ Learned on the first three days of building, each line from a real cost.
 | `pnpm quests` | Any change to a quest, a reward or a timing: the hand per wake pocket must gain no new pair of one type. `pnpm check` prints the same breaches as `!` lines. |
 | `pnpm check` | While creating content, and inside `pnpm verify`. |
 | `pnpm verify` | Before handing work back. No e2e inside it. |
+| `/code-review <PR number>` | After the pull request is open, before asking for it to land. Always name the PR: a bare `/code-review` diffs against the repository's default branch (`main`, since Claude Code 2.1.329), so it reads all of `develop`'s lead over `main` instead of the branch's own change. |
 | `pnpm values` | Core maintainers only, when an anchor must move ([CONTRIBUTING.md](CONTRIBUTING.md)). After a merge, take `develop`'s `content/values.lock.json` and regenerate it instead of merging by hand. |
 | prop-from-ref skill, `pnpm kit:gen`, `pnpm kit:import` | A sprite, prop or tile from a picture outside the game: follow [docs/art/PROP_FROM_REF.md](docs/art/PROP_FROM_REF.md). `kit:gen` calls the importer itself; run `kit:import` alone to bring a finished picture onto the grid. CI refuses a pull request that adds a picture under `content/kit/` unless its body has a line `Source: <where it came from>`. |
 | `pnpm e2e` | Last in a proving run, after `pnpm verify`, one browser at a time; CI runs it on every pull request, skipped by CI on a docs-only pull request. |

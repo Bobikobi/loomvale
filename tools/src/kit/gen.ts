@@ -70,6 +70,8 @@ import {
   type Motif, type ScatterEntry, motifPrompt, motifWarnings, parseMotif, renderMotif, scatterProblem, scatterTile, tileWarnings, variantsOf,
 } from './scatter.js';
 import { noteDraft } from '../art/drafts.js';
+import { VIEWS as DRAFT_VIEWS } from '../art/tags.js';
+import { refProblem } from './bases.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -104,6 +106,10 @@ export interface GenEntry extends ScatterEntry {
   style?: 'rich';
   /** PNG paths (repo root) attached after the reference as style examples; the prompt says to match their shading, hue shifts, texture and outline. */
   style_refs?: string[];
+  /** What the picture shows, recorded on its draft (docs/art/REUSE.md, "Tags"): a body (`human`, `elf`, a creature id) or an object id; with `verb` (`walk`, `still`...) and `view` (`front`, `back`, `side`, `three-quarter`, `top`, `none`). Left out, the tagger reads what the name says. */
+  subject?: string;
+  verb?: string;
+  view?: string;
   /** What earlier rounds learned about this entry, one clause each (`pnpm kit:notes`, or by hand): appended after `detail` in every prompt, so a prompt cut to a token window loses them first. */
   notes?: string[];
 }
@@ -131,6 +137,10 @@ export interface ManifestLine {
   prompt: string;
   /** The route that drew it (`drawers.ts`); absent on lines written before routes existed, which were Codex. */
   drawer?: DrawerId;
+  /** The entry's own tags, passed to the drafts index (`subject`, `verb`, `view`). */
+  subject?: string;
+  verb?: string;
+  view?: string;
   codex: { version: string; exit: number | null; seconds: number; tokens: number | null; log: string } | null;
   raw: string | null;
   out: string | null;
@@ -161,6 +171,9 @@ export function parseSpec(text: string): GenEntry[] {
     if (seen.has(entry.name)) throw new Error(`${where}.name "${entry.name}" appears twice`);
     seen.add(entry.name);
     if (typeof entry.ref !== 'string' || entry.ref === '') throw new Error(`${where}.ref must name a kit sprite or a PNG`);
+    // One base body for each race (DECISIONS 2026-11-28): no key or reference from a retired walk sheet or a clip drawn from one
+    const baseProblem = refProblem(entry.ref);
+    if (baseProblem !== undefined) throw new Error(`${where}: ${baseProblem}`);
     if (typeof entry.what !== 'string' || entry.what.trim() === '') throw new Error(`${where}.what must say what it is`);
     for (const side of ['width', 'height'] as const) {
       const value = entry[side];
@@ -177,6 +190,10 @@ export function parseSpec(text: string): GenEntry[] {
     }
     if (entry.anchor !== undefined && entry.anchor !== 'center' && entry.anchor !== 'bottom') throw new Error(`${where}.anchor must be center or bottom`);
     if (entry.detail !== undefined && typeof entry.detail !== 'string') throw new Error(`${where}.detail must be text`);
+    for (const tag of ['subject', 'verb', 'view'] as const) {
+      if (entry[tag] !== undefined && (typeof entry[tag] !== 'string' || entry[tag] === '')) throw new Error(`${where}.${tag} must be a word`);
+    }
+    if (entry.view !== undefined && !(DRAFT_VIEWS as readonly string[]).includes(entry.view)) throw new Error(`${where}.view must be one of ${DRAFT_VIEWS.join(', ')}`);
     const style: unknown = entry.style;
     if (style === 'kit') throw new Error(`${where}.style "kit" is retired: the whole game is drawn rich (DECISIONS.md, 2026-10-23); leave style out`);
     if (style !== undefined && style !== 'rich') throw new Error(`${where}.style must be rich, or left out`);
@@ -561,6 +578,7 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
     name: entry.name, spec: options.spec.replace(`${ROOT}/`, ''), ref: entry.ref, refSize: [reference.width, reference.height],
     kind, route: entry.route ?? 'image', width: entry.width, height: entry.height, prompt: entry.route === 'grid' ? gridPrompt({ what: entry.what, width: entry.width, height: entry.height, detail: entry.detail, reference: referenceGrid(reference), file: `${entry.name}.txt` }) : buildPrompt(entry, reference, file), codex: null,
     raw: null, out: null, grid: null, logical: null, colors: null, warnings: [], error: null, at,
+    ...(entry.subject === undefined ? {} : { subject: entry.subject }), ...(entry.verb === undefined ? {} : { verb: entry.verb }), ...(entry.view === undefined ? {} : { view: entry.view }),
   };
   // a --dry run of the kaggle route shows the prompt the kernel will read, not the agent's
   if (options.dry && options.drawer === 'kaggle' && !grid) line.prompt = kagglePrompt(entry, recipe);

@@ -19,14 +19,19 @@ const ARROW: Record<Dir, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'Ar
 export const ART_PX = 64;
 const MIDDLE = ART_PX / 2;
 /**
- * How far the thumb is pushed from where it landed, in CSS px. The standard walk (walkfeel.ts, #641) runs at a firm push (35 px or more
- * on the ring of 101 px) and walks below it, and the page lets go on the frame the feet are on the tile, so a walk is pushed inside the walk
- * band: 30 px reads 0.63 of the stick, 32 px (the 2 px flip) 0.70, both a walk at 0.79 to 0.88 of the walk's pace, with a stop of a few
- * px. landscape.ts pushes 60 to prove the stick itself reads full speed.
+ * How far the thumb is pushed from where it landed, in CSS px. The standard walk (walkfeel.ts, #641) runs at a firm push (0.8 of the stick,
+ * 34.4 px on the ring of 101 px) and walks below it at the share `length / 0.8` of the walk pace; the page lets go on the frame the feet are
+ * on the tile. A walk is pushed at the top of the walk band, just under the run: 32 px (the stick reads 0.70) and 34 px (the 2 px flip, 0.77),
+ * a walk at 0.88 to 0.97 of the walk's pace, with a stop of a few px. 30 px (0.63, 0.79 of the pace) put the opening's stew on the edge of
+ * the dusk (#905). landscape.ts pushes 60 to prove the stick itself reads full speed.
  */
-const STICK_OUT = 30;
+const STICK_OUT = 32;
 /** How often the feet are read while a direction is held, in ms. */
 const POLL = 25;
+/** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
+const STUCK_MS = 200;
+/** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
+const NUDGE = 4;
 
 /** In the page: let go of the walk on the frame the feet's centre stands on the tile, or the player faces the way asked. */
 const IN_PAGE = `window.__walk = (() => {
@@ -129,6 +134,8 @@ export class FreeWalk {
   private installed = false;
   /** whether the finger that holds the floating stick is down (it stays down between walks) */
   private fingerDown = false;
+  /** whether the page plays the pixel ground (`pixelGround`), read once */
+  private pixel: boolean | undefined;
   private flip = 0;
 
   constructor(
@@ -171,6 +178,19 @@ export class FreeWalk {
     return closed;
   }
 
+  /**
+   * The walk's finger off the glass before a press. Between walks it stays down where the last push left it, and a press is a new
+   * touch: the page reads every finger again, the held one included, and the body took one more step the last way before the press
+   * landed (CI, the painted ground off: a sign read instead of the herb, a dig and a ruin pressed from the tile past them). The next
+   * walk lands the finger again.
+   */
+  async lift(): Promise<void> {
+    if (!this.touch || !this.fingerDown) return;
+    this.fingerDown = false;
+    this.pushed = null;
+    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+
   /** Let go of everything: no key down, no finger on the pad. */
   async release(): Promise<void> {
     for (const dir of [...this.held]) await this.page.key(ARROW[dir], 'keyUp');
@@ -191,7 +211,10 @@ export class FreeWalk {
     await this.install();
     await this.page.eval(`window.__walk.until([${tile[0]}, ${tile[1]}], ${this.touch})`);
     const [tx, ty] = middleOf(tile);
-    const end = Date.now() + timeoutMs;
+    let end = Date.now() + timeoutMs;
+    // where the feet last moved, and since when they stand still short of the tile
+    let last: [number, number] | undefined;
+    let stillSince = Date.now();
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
@@ -200,11 +223,34 @@ export class FreeWalk {
         if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
         // sees that the tile was not reached and may close a box that opened by itself and walk again
+        // a maze's peek (a step into its frame from outside) is no box: it hands the camera back by itself, so the
+        // walk lets go, waits it out and goes on, its time not counted against the walk (the painted valley's
+        // collapsed hall borders the tangle's frame, so a turn by the hall can step into it)
+        if (now.stop && now.why.peek === true && now.why.blocking !== true) {
+          const t0 = Date.now();
+          await this.release();
+          await this.page.waitFor('!(window.__game.world.peek && window.__game.world.peek.active)', 'the maze peek to end', 10_000);
+          end += Date.now() - t0;
+          last = undefined;
+          continue;
+        }
         if (now.stop) return;
+        if (!last || Math.abs(fx - last[0]) > 0.5 || Math.abs(fy - last[1]) > 0.5) {
+          last = [fx, fy];
+          stillSince = Date.now();
+        }
+        // a trunk's disc can catch the body's box at a corner while the feet are in the tile's span (a painted
+        // land's trees refuse the body at art-pixel precision): held still that long, the feet edge toward the
+        // tile's middle on that axis too, as a player steers round the bark
+        const stuck = Date.now() - stillSince > STUCK_MS;
         // an axis whose span the feet are already in needs no push: a step then walks the one axis it names,
         // and the facing it draws is that axis's own (a diagonal only when the tile is off both spans)
-        const ax = inSpan(fx, tile[0]) ? 0 : Math.sign(tx - fx);
-        const ay = inSpan(fy, tile[1]) ? 0 : Math.sign(ty - fy);
+        let ax = inSpan(fx, tile[0]) ? 0 : Math.sign(tx - fx);
+        let ay = inSpan(fy, tile[1]) ? 0 : Math.sign(ty - fy);
+        if (stuck) {
+          if (ax === 0 && Math.abs(tx - fx) > NUDGE) ax = Math.sign(tx - fx);
+          if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
+        }
         if (ax !== 0 || ay !== 0) await this.steer(ax, ay);
         if (Date.now() > end) {
           throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)}`);
@@ -229,7 +275,8 @@ export class FreeWalk {
     const ahead = [tile[0]! + dx, tile[1]! + dy];
     const behind = [tile[0]! - dx, tile[1]! - dy];
     if (!(await this.open(ahead))) {
-      await this.holdTurn(dir, what);
+      if (await this.pixelGround()) await this.faceByPage(dir);
+      else await this.holdTurn(dir, what);
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
       await this.holdTo(tile, `the tile facing ${what}`);
@@ -254,6 +301,28 @@ export class FreeWalk {
     } finally {
       await this.release();
     }
+  }
+
+  /**
+   * Whether the page plays the pixel ground: CI's browser tests build with the painted ground off (`VITE_PAINTED_GROUND=off`, ci.yml),
+   * and the page then mounts no painted ground. Read once, from the page.
+   */
+  private async pixelGround(): Promise<boolean> {
+    this.pixel ??= await this.page.eval<boolean>('!window.__game.painted');
+    return this.pixel;
+  }
+
+  /**
+   * The pixel ground's turn toward a closed tile: the facing is set through the page, not by a push. Pushed into a closed tile there,
+   * the body slides a whole tile round it instead of turning, even from the tile's middle (CI on #955: the town lantern 22,3 to 23,3,
+   * an oak 18,13 to 18,14), and no player plays that ground. The turn by a push is proved on the painted ground, by the status
+   * "e2e on a GPU" (DECISIONS 2026-11-28). Only this turn goes through the page; walking and pressing are the same on both grounds.
+   */
+  private async faceByPage(dir: Dir): Promise<void> {
+    // the prompt and the marker follow the facing on the scene's next update: two frames before the caller reads them
+    await this.page.eval(
+      `(() => { const r = window.__game.world.room; const o = r && r.ready && !r.leaving ? r : window.__game.session; o.facing = ${JSON.stringify(dir)}; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))); })()`,
+    );
   }
 
   /** Hold a direction until the player faces it, the page letting go on that frame; a wall stops the body there. */
@@ -302,9 +371,10 @@ export class FreeWalk {
     if (ax === 0 && ay === 0) {
       if (!this.pushed) return;
       this.pushed = null;
-      // the page let go on the tile; where the walk ended any other way (a box, a timeout) the finger goes back to the middle
-      const still = await this.page.eval<boolean>(`(() => { const v = __game.controls.vector(); return v[0] !== 0 || v[1] !== 0; })()`);
-      if (still && this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+      // the finger goes back to the middle, also where the page let go on the tile: a finger left out where the push was is read
+      // again by the next touch (a press, a tap) and walks the body on the last way (CI on the pixel ground: one step past a herb,
+      // a dig and a ruin, and a push up into a shop's door from the step under it)
+      if (this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
       return;
     }
     const length = Math.hypot(ax, ay);

@@ -5,8 +5,8 @@
  */
 import {
   type Action, type Bundle, type PublicState, type Rect, type Tile,
-  awakeHuntTick, campTile, carcassGone, findSlot, hourOf, isNight, npcTile,
-  snareAt, spotOpen, stonePrey, valleyDay,
+  awakeHuntTick, campTile, carcassGone, findSlot, hourOf, isNight, npcTile, packsAt,
+  FULL_POWER, seatOf, snareAt, spotOpen, stonePrey, valleyDay,
 } from '@game/kernel';
 
 import { activeQuests, questSteps, readyToHandIn } from './text';
@@ -43,15 +43,40 @@ export function huntingAt(b: Bundle, s: PublicState, tick: number, at: Tile, til
   }
 }
 
-export function huntingNearby(b: Bundle, s: PublicState, tick: number, at: Tile): HuntTarget | undefined {
+/**
+ * The pack a fall left on this tile (G33, G81; kernel 0.43): "Take your pack", while its game day lasts. The kernel decides the
+ * reach (the tile or the next) and what the bag takes; the target only names the pack.
+ */
+export function packAt(s: PublicState, tick: number, at: Tile, tile: Tile): HuntTarget | undefined {
+  const pack = packsAt(s, tick).find((k) => k.at[0] === tile[0] && k.at[1] === tile[1]);
+  if (pack) return { label: 'Take your pack', tile, action: { t: 'takepack', pack: pack.id, at } };
+}
+
+/** An animal the world shows: its spot and the tile it stands on now (scenes/wildlife.ts `shown`). */
+export interface StandingAnimal {
+  spot: number;
+  tile: Tile;
+}
+
+/**
+ * The nearest small game a stone reaches. With the stepped animals (`animals`, public #916) it points at an animal where it stands
+ * now and the take names that tile; without them (the 3D door) at the spots the animals live at (`seatOf`).
+ */
+export function huntingNearby(b: Bundle, s: PublicState, tick: number, at: Tile, animals?: readonly StandingAnimal[]): HuntTarget | undefined {
   if ((s.player.bag[b.params.hunt.throw_item] ?? 0) === 0) return undefined;
   let target: HuntTarget | undefined;
   let nearest = Infinity;
-  for (const [index, spot] of (b.map.creatures?.spots ?? []).entries()) {
-    const distance = (at[0] - spot.x) ** 2 + (at[1] - spot.y) ** 2;
-    if (distance >= nearest || !stonePrey(b, s, tick, index, at)) continue;
+  const standing: readonly StandingAnimal[] = animals ?? (b.map.creatures?.spots ?? []).map((spot, i) => {
+    const seat = seatOf(b, s, i) ?? spot;
+    return { spot: i, tile: [seat.x, seat.y] };
+  });
+  for (const { spot: index, tile } of standing) {
+    const distance = (at[0] - tile[0]) ** 2 + (at[1] - tile[1]) ** 2;
+    if (distance >= nearest || !stonePrey(b, s, tick, index, at, animals ? tile : undefined)) continue;
     nearest = distance;
-    target = { label: 'Throw stone', tile: [spot.x, spot.y], action: { t: 'take', prey: index, at } };
+    const stands: Tile = [tile[0], tile[1]];
+    const throwAt = { t: 'throw' as const, at, aim: stands, kind: b.params.hunt.throw_item, power: FULL_POWER, prey: index };
+    target = { label: 'Throw stone', tile: stands, action: animals ? { ...throwAt, stands } : throwAt };
   }
   return target;
 }

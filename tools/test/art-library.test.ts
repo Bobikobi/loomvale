@@ -62,6 +62,15 @@ describe('the library page', () => {
     expect(/data-total="(\d+)"/.exec(html)?.[1]).toBe(String(live));
   });
 
+  test('a row carries the tags and whether a kit file is the draft; the page has the four tag filters (public #968)', () => {
+    const tagged = rowsOfOne({ ...draft('t', {}), subject: 'elf', verb: 'idle', view: 'front', in_game: ['content/kit/x.png'] });
+    expect(tagged).toMatchObject({ sj: 'elf', vb: 'idle', vw: 'front', ig: true });
+    const bare = rowsOfOne(draft('u', {}));
+    expect(bare).toMatchObject({ sj: '', vb: '', vw: '', ig: false });
+    const html = renderLibrary([tagged], { builtAt: '2026-11-02T10:00:00.000Z' });
+    for (const id of ['fsj', 'fvb', 'fvw', 'fst']) expect(html).toContain(`id="${id}"`);
+  });
+
   test('a prompt cannot close the script element', () => {
     const html = renderLibrary([{ ...rowsOfOne(draft('x', { prompt: '</script><b>' })) }], { builtAt: '2026-11-02T10:00:00.000Z' });
     expect(html).not.toContain('</script><b>');

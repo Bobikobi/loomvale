@@ -23,15 +23,16 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { DRAFTS_REPO, type Draft, DraftIndex, type Gh, INDEX_PATH, isRemoved, realGh, retry } from './drafts.js';
 import { dateOf } from './library.js';
 import { ensureThumbs, thumbPath } from './library-cli.js';
 import { readReviews } from './library-reviews.js';
-import { type Choice, type PickClose, type Plan, type PruneInput, type RetiredEntry, RULES, type Verdict, ERA_END, YOUNG_DAYS, assetsOf, byRule, bytesOf, isThreeD, planPrune, sampleFor } from './prune.js';
+import { type Choice, type PickClose, type PixelFacts, type Plan, type PruneInput, type RetiredEntry, RULES, type Verdict, ERA_END, YOUNG_DAYS, assetsOf, byRule, bytesOf, factsWanted, isThreeD, planPrune, sampleFor } from './prune.js';
+import { imageSize, measureLeak, smallPng } from './prune-pixels.js';
 import { coldCopy, deleteFromStore, expectedHashes, markRemoved, parseList, rowsThatFail, sha256OfText, writeManifest } from './prune-apply.js';
 import { ROOT } from './queue.js';
 
@@ -154,7 +155,7 @@ export function hubCheck(dir = hubDir()): (hub: string) => boolean | null {
 
 /* ---- the store's asset list ---- */
 
-export interface StoreAsset { id: number; name: string; size: number; tag: string }
+export interface StoreAsset { id: number; name: string; size: number; tag: string; created?: string }
 
 export function listStore(gh: Gh = realGh, say: (t: string) => void = () => undefined): StoreAsset[] {
   const rel = retry(gh, ['api', '--paginate', `repos/${DRAFTS_REPO}/releases?per_page=100`, '--jq', '.[] | [.id, .tag_name] | @tsv']);
@@ -163,9 +164,9 @@ export function listStore(gh: Gh = realGh, say: (t: string) => void = () => unde
   const assets: StoreAsset[] = [];
   for (const r of releases) {
     say(`store: ${r.tag}`);
-    const got = retry(gh, ['api', '--paginate', `repos/${DRAFTS_REPO}/releases/${r.id}/assets?per_page=100`, '--jq', '.[] | [.id, .name, .size] | @tsv']);
+    const got = retry(gh, ['api', '--paginate', `repos/${DRAFTS_REPO}/releases/${r.id}/assets?per_page=100`, '--jq', '.[] | [.id, .name, .size, .created_at] | @tsv']);
     if (got.status !== 0) throw new Error(`could not list the assets of ${r.tag}: ${got.stderr.trim().slice(0, 200)}`);
-    for (const l of got.stdout.split('\n').filter((x) => x !== '')) { const [id, name, size] = l.split('\t'); assets.push({ id: Number(id), name: String(name), size: Number(size), tag: r.tag }); }
+    for (const l of got.stdout.split('\n').filter((x) => x !== '')) { const [id, name, size, created] = l.split('\t'); assets.push({ id: Number(id), name: String(name), size: Number(size), tag: r.tag, ...(created === undefined || created === '' ? {} : { created }) }); }
   }
   return assets;
 }
@@ -174,13 +175,69 @@ function storeAssets(out: string, opts: { offline: boolean; refresh: boolean; sa
   const cache = join(out, 'store.json');
   if (!opts.refresh && existsSync(cache)) {
     const c = JSON.parse(readFileSync(cache, 'utf8')) as { at: string; assets: StoreAsset[] };
-    return { assets: c.assets, note: `listed ${c.at} (cache)` };
+    // a list made before the upload times were kept is listed again, unless offline
+    if (opts.offline || c.assets.every((a) => a.created !== undefined)) return { assets: c.assets, note: `listed ${c.at} (cache)` };
   }
   if (opts.offline) return { assets: null, note: 'not listed (--offline): R6 cannot see a missing file' };
   const assets = listStore(realGh, opts.say);
   const at = new Date().toISOString();
   writeFileSync(cache, JSON.stringify({ at, assets }));
   return { assets, note: `listed ${at}` };
+}
+
+/* ---- pixel facts (R7 size, R8 leak) ---- */
+
+/**
+ * The facts the rules need from the picture itself, for the few drafts that need them (`factsWanted`), keyed by raw sha256 and cached in
+ * `facts.json` of the out folder, so an apply reads the numbers the dry run showed. A picture is fetched from the store, checked against the
+ * index's sha256, measured, and not kept. `--offline`, a failed fetch or a failed read leaves no fact, and a draft with no fact is never removed.
+ */
+export function pixelFacts(drafts: readonly Draft[], out: string, opts: { offline: boolean; say: (t: string) => void; gh?: Gh }): { facts: Map<string, PixelFacts>; note: string } {
+  const cachePath = join(out, 'facts.json');
+  const cache: Record<string, PixelFacts> = existsSync(cachePath) ? (JSON.parse(readFileSync(cachePath, 'utf8')) as Record<string, PixelFacts>) : {};
+  const todo = new Map<string, { draft: Draft; size: boolean; leak: boolean }>();
+  for (const d of drafts) {
+    const w = factsWanted(d);
+    if (!w.size && !w.leak) continue;
+    const have = cache[d.files.raw.sha256];
+    if (have !== undefined && (!w.size || have.size !== undefined) && (!w.leak || have.leak !== undefined)) continue;
+    const prior = todo.get(d.files.raw.sha256);
+    todo.set(d.files.raw.sha256, { draft: d, size: w.size || (prior?.size ?? false), leak: w.leak || (prior?.leak ?? false) });
+  }
+  const wanted = [...todo.values()].filter((t) => t.draft.stored !== null && t.draft.stored.assets.raw !== undefined);
+  let failed = 0;
+  if (opts.offline) failed = wanted.length;
+  else if (wanted.length > 0) {
+    const gh = opts.gh ?? realGh;
+    const byTag = new Map<string, typeof wanted>();
+    for (const t of wanted) byTag.set(t.draft.stored!.tag, [...(byTag.get(t.draft.stored!.tag) ?? []), t]);
+    const work = mkdtempSync(join(tmpdir(), 'art-prune-facts-'));
+    try {
+      for (const [tag, items] of byTag) {
+        for (let i = 0; i < items.length; i += 40) {
+          const batch = items.slice(i, i + 40);
+          opts.say(`facts: ${tag} ${i + batch.length}/${items.length}`);
+          retry(gh, ['release', 'download', tag, '--repo', DRAFTS_REPO, '--dir', work, '--clobber', ...batch.flatMap((b) => ['-p', b.draft.stored!.assets.raw!])]);
+          for (const t of batch) {
+            const file = join(work, t.draft.stored!.assets.raw!);
+            const sha = t.draft.files.raw.sha256;
+            if (!existsSync(file) || createHash('sha256').update(readFileSync(file)).digest('hex') !== sha) { failed += 1; rmSync(file, { force: true }); continue; }
+            const fact: PixelFacts = { ...(cache[sha] ?? {}) };
+            if (t.size) { const size = imageSize(file); if (size !== null) fact.size = size; }
+            if (t.leak) { const png = smallPng(file); if (png !== null) { const l = measureLeak(png); fact.leak = { share: Math.round(l.share * 1000) / 1000, patches: l.patches }; } }
+            cache[sha] = fact;
+            rmSync(file, { force: true });
+          }
+        }
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+    writeFileSync(cachePath, JSON.stringify(cache));
+  }
+  const facts = new Map(Object.entries(cache));
+  const needed = [...todo.values()].length;
+  return { facts, note: `${facts.size} pictures measured (cache ${cachePath}); ${needed} newly wanted, ${failed} could not be read, so no rule fires on them` };
 }
 
 /* ---- the sheets ---- */
@@ -321,7 +378,9 @@ export function gather(opts: DryOptions): Gathered {
   const store = storeAssets(opts.out, { offline: opts.offline, refresh: opts.refresh, say: opts.say });
   inputs.push(`the drafts store: ${store.assets === null ? store.note : `${store.assets.length} assets in ${new Set(store.assets.map((a) => a.tag)).size} releases, ${store.note}`}`);
 
-  const input: PruneInput = { drafts, owner, uses, closes, hubOk: hub, retired, nameHits: nameSearch(root), present: store.assets === null ? null : new Set(store.assets.map((a) => a.name)), objects: readObjects(root), now: opts.now ?? new Date() };
+  const px = pixelFacts(drafts, opts.out, { offline: opts.offline, say: opts.say });
+  inputs.push(`pixel facts for R7 and R8: ${px.note}`);
+  const input: PruneInput = { facts: px.facts, drafts, owner, uses, closes, hubOk: hub, retired, nameHits: nameSearch(root), present: store.assets === null ? null : new Set(store.assets.map((a) => a.name)), uploaded: new Map((store.assets ?? []).flatMap((a) => (a.created === undefined ? [] : [[a.name, a.created] as [string, string]]))), objects: readObjects(root), now: opts.now ?? new Date() };
   const full = planPrune(input);
   // `--only R2`: the step a closed pick runs; the other rules still decide what stays, they just report nothing
   const plan = opts.only === undefined ? full : { ...full, remove: full.remove.filter((v) => opts.only!.includes(v.rule)) };

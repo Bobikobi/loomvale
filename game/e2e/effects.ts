@@ -4,10 +4,13 @@
  *
  * - a landed hit of the player plays the spark on the foe's tile, steps through its eight frames in order, and clears;
  * - a bite (the chase's `hurt` from a predator) plays the starburst on the player, steps through its eleven frames, and clears;
- * - a real jump up the town's ledge raises the landing dust where it lands (when the ground there is dry), steps through its twelve
+ * - a real jump up a ledge (raised in the page on the south ruins' floor) raises the landing dust where it lands (when the ground there is dry), steps through its twelve
  *   frames, and clears;
  * - a fire burning full shows the camp fire's loop in place of the kit's burning look, the loop's frame moves, and the kit's look
  *   comes back when the fire is out;
+ * - the moments (VALLEY_EFFECTS.md): the real jump's takeoff kicks up its ground, and each event that starts a moment (a stone lifted,
+ *   set down, pushed; food; a broken tool; a level; a quest done; a fire out; a safe place; a hurt; a dodge, a guard, a foe's fall)
+ *   lays the parts its spot can take, one line each;
  * - nothing is left playing at the end, and no console error was raised by any of it.
  *
  * The events of the hit and the bite are the kernel's own shapes, told to the session the way its fight tells them (the fight itself
@@ -34,13 +37,17 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** The town's face on row 4: level 0 at x=21, level 1 at x=22 (the jump script's ledge). */
-const LOW: [number, number] = [21, 4];
-const HIGH: [number, number] = [22, 4];
-/** The valley's own hearth, lit in the page by a burn long enough to stand full. */
+/**
+ * A ledge on dry ground (the dust is dry ground's): the south ruins' floor, with three open tiles west of LOW for the walk to it. The painted
+ * valley is all level 0, so HIGH is raised in the page to level 1.
+ */
+const LOW: [number, number] = [20, 25];
+const HIGH: [number, number] = [21, 25];
+/** The valley's own hearth, lit in the page by a burn long enough to stand full, and a tile beside it where the camera sees it. */
 const HEARTH = 'core/elder-hearth';
-/** A tile of open meadow for the hit and the bite. */
-const FIELD: [number, number] = [24, 14];
+const BY_HEARTH: [number, number] = [11, 3];
+/** A tile of open meadow for the hit and the bite, with open meadow east of it for the foe. */
+const FIELD: [number, number] = [33, 12];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -111,6 +118,9 @@ async function watch(page: Page, id: string, ms: number): Promise<{ frames: numb
   })`);
 }
 
+/** A fight outcome's shape on a tile (the kernel's FightOutcome), for a dodge and a guard told to the session. */
+const outcomeAt = (at: readonly number[]) => ({ kind: 'attack', number: 0, at: [at[0], at[1]], move: 'attack', striker: { side: 'foe', id: 'w' }, struck: { side: 'player', id: 'p' } });
+
 const isAscending = (frames: number[]): boolean => frames.every((f, i) => i === 0 || f > frames[i - 1]!);
 /**
  * Whether the frames seen are an effect's `count` frames played in order. A slow runner may hold a frame back and skip one, so the
@@ -163,6 +173,7 @@ async function main(): Promise<void> {
     // a real jump up the ledge: the dust where it lands, on dry ground
     // the first minute is the game clock's own: it is put past the minute rather than waited for
     await page.eval(`(() => { const s = window.__game.session; if (s.tick < 60000) s.tick = 60000; })()`);
+    await page.eval(`(() => { const rows = window.__game.bundle.map.levels; rows[${HIGH[1]}] = rows[${HIGH[1]}].slice(0, ${HIGH[0]}) + '1' + rows[${HIGH[1]}].slice(${HIGH[0] + 1}); })()`);
     await page.eval(place([LOW[0] - 2, LOW[1]], 'down'));
     await page.key('ArrowRight', 'keyDown');
     await page.waitFor(`window.__game.session.pos[0] === ${LOW[0]}`, 'the walk to the foot of the ledge', 10_000);
@@ -182,11 +193,17 @@ async function main(): Promise<void> {
       if (dust.at) throw new Error(`a jump onto ${tag || 'unnamed'} ground raised the dust, which belongs to dry ground only`);
       console.log(`effects: a jump onto ${tag || 'unnamed'} ground (${HIGH.join(',')}) raised no dust, as meadow ground keeps its leaves`);
     }
-    // the dust again at the town's dry ground, laid by the scene's own landing call, for the frame count whatever the ledge's ground is
+    // the takeoff: the feet left the low tile, which kicked up its own ground (nothing on ground with no bits of its own)
+    const off = await page.eval<{ id: string; parts: string[] } | undefined>(`window.__game.world.effects.played.find((m) => m.id === 'jump-off')`);
+    const lowBits = await page.eval<boolean>(`(() => { const b = window.__game.bundle; const t = b.map.legend[b.map.ground[${LOW[1]}]?.[${LOW[0]}] ?? '']?.tag; return ['path','riverbank','town','meadow','grove','ruin'].includes(t); })()`);
+    if (!off) throw new Error('the jump played no takeoff');
+    if (lowBits !== off.parts.includes('ground')) throw new Error(`the takeoff laid ${off.parts.join(',') || 'nothing'} on ground that ${lowBits ? 'has' : 'has no'} bits`);
+    console.log(`effects: the jump's takeoff from ${LOW.join(',')} laid ${off.parts.join(',') || 'nothing (no bits there)'}`);
+    // the dust again on dry ground (the ledge's, and the north ruins' floor), laid by the scene's own landing call, for the frame count whatever the ledge's ground is
     await page.eval(`window.__game.world.dustAt(${HIGH[0]}, ${HIGH[1]}); window.__game.world.dustAt(23, 6);`);
 
     // the camp fire: lit in the page for a long burn, it stands in place of the kit's look; out, the kit's look returns
-    await page.eval(place([HIGH[0], HIGH[1] + 2], 'down'));
+    await page.eval(place(BY_HEARTH, 'right'));
     await page.eval(`(() => { const s = window.__game.session; s.state.player.fires = { ...(s.state.player.fires ?? {}), '${HEARTH}': { lit: s.tick, until: s.tick + 400_000_000 } }; window.__game.world.refresh(); })()`);
     await page.waitFor(`window.__game.world.campfireLook('${HEARTH}')?.up === true`, 'the camp fire loop to show over the lit hearth', 5000);
     const seenFrames = await page.eval<number[]>(`new Promise((ok) => {
@@ -202,6 +219,46 @@ async function main(): Promise<void> {
     await page.eval(`(() => { const s = window.__game.session; delete s.state.player.fires['${HEARTH}']; window.__game.world.refresh(); })()`);
     await page.waitFor(`window.__game.world.campfireLook('${HEARTH}')?.up === false && window.__game.world.campfireLook('${HEARTH}')?.kitHidden === false`, 'the kit look to come back when the fire is out', 5000);
     console.log("effects: the fire out, the loop is down and the kit's look is back");
+
+    // the moments the kernel's events start, each told to the session the way the kernel tells it, on the meadow tile
+    await page.eval(place(FIELD, 'right'));
+    const out = outcomeAt(FIELD);
+    const MOMENT_LINES: [string, string, string[]][] = [
+      ['stone-lift', `{ e: 'lift', kind: 'core/stone', qty: 1, at: ${JSON.stringify(FIELD)} }`, ['ground']],
+      ['stone-down', `{ e: 'setdown', kind: 'core/large-stone', at: ${JSON.stringify(FIELD)}, count: 1 }`, ['ground', 'burst']],
+      ['stone-push', `{ e: 'push', kind: 'core/boulder', from: ${JSON.stringify(FIELD)}, at: ${JSON.stringify(FIELD)} }`, ['ground']],
+      ['eat', `{ e: 'eat', item: 'core/berries', hp: 90 }`, ['burst']],
+      ['tool-broke', `{ e: 'tool_broke', item: 'core/axe' }`, ['burst', 'burst']],
+      ['level', `{ e: 'level', profession: 'core/woodcutting', level: 2 }`, ['light', 'burst', 'burst']],
+      ['quest-done', `{ e: 'quest', quest: 'core/first-fire', state: 'done' }`, ['light', 'burst']],
+      ['safe', `{ e: 'safe', id: 'core/bank-wolf', bitten: false }`, ['light']],
+      ['hurt', `{ e: 'hurt', by: 'thorns', hp: 90 }`, ['flash']],
+      ['dodge', `{ e: 'fight_dodge', ...${JSON.stringify(out)}, kind: 'dodge' }`, ['ground']],
+      ['guard', `{ e: 'fight_guard', ...${JSON.stringify(out)}, kind: 'guard' }`, ['burst']],
+      ['foe-fall', `{ e: 'foe_fall', foe: 'w', at: ${JSON.stringify(FIELD)}, drops: [] }`, ['ground', 'burst']],
+    ];
+    for (const [id, event, want] of MOMENT_LINES) {
+      const n = await page.eval<number>(`window.__game.world.effects.played.length`);
+      await page.eval(`window.__game.session.emit('events', [${event}])`);
+      const got = await page.eval<{ id: string; parts: string[] }[]>(`window.__game.world.effects.played.slice(${n})`);
+      const m = got.find((g) => g.id === id);
+      if (!m) throw new Error(`the ${id} event played no moment (saw ${got.map((g) => g.id).join(',') || 'none'})`);
+      if (m.parts.join(',') !== want.join(',')) throw new Error(`${id} laid ${m.parts.join(',') || 'nothing'}, not ${want.join(',')}`);
+      console.log(`effects: ${id} laid ${m.parts.join(', ')}`);
+      if (id === 'hurt') {
+        await page.screenshot(join(OUT, 'effects-3-hurt-flash.png'));
+        await page.waitFor(`window.__game.world.effects.showing.flashes === 0`, 'the hurt flash to clear', 2000);
+      }
+    }
+    // a fire out smokes on its own hearth (the hearth lit and out again, as the kernel tells it)
+    {
+      const n = await page.eval<number>(`window.__game.world.effects.played.length`);
+      await page.eval(`window.__game.session.emit('events', [{ e: 'fire_out', id: '${HEARTH}' }])`);
+      const m = await page.eval<{ id: string; parts: string[] } | undefined>(`window.__game.world.effects.played.slice(${n}).find((g) => g.id === 'fire-out')`);
+      if (!m || m.parts.join(',') !== 'burst') throw new Error(`the fire out laid ${m?.parts.join(',') ?? 'no moment'}, not its smoke`);
+      console.log(`effects: fire-out laid ${m.parts.join(', ')} on ${HEARTH}`);
+    }
+    await page.waitFor(`window.__game.world.effects.showing.rings === 0 && window.__game.world.effects.showing.flashes === 0`, 'every ring and flash to clear', 4000);
 
     await page.waitFor(`${LIVE}.length === 0`, 'every one-shot to clear', 4000);
     if (page.errors.length > 0) throw new Error(`${page.errors.length} page errors were raised: ${page.errors.slice(0, 3).join(' | ')}`);

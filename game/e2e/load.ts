@@ -131,36 +131,80 @@ async function chipReads(page: Page, word: string, count?: RegExp): Promise<Chip
 const WALK_FRAME_MS = 25;
 
 /**
- * Holds an arrow key along the longest open straight line from where the player stands and times the
- * tiles in game time: the milliseconds a tile, from the second tile to the sixth, to within a frame over four tiles.
+ * Holds an arrow key along an open straight line of at least 7 tiles and times the tiles in game time: the milliseconds a
+ * tile, from the second tile to the sixth, to within a frame over four tiles. The line starts where the player stands, or,
+ * when no such line runs from there (the painted valley's wakes stand among trees and banks), on the nearest tile the player
+ * can walk to that has one, or failing that the nearest walkable tile anywhere on the map that has one: the player is set
+ * down there, since the test times the pace and not the way to it.
+ * The game's loop sleeps from before the key goes down until the key is up again, so the body moves only in the frames
+ * stepped here: with the loop awake, a slow runner's own clock walked the body three or four tiles between the key and
+ * the first stepped frame, and the line ran out (CI run 46121996363: 4 tiles, then 3, against the standing stone at its end).
  */
 async function walkMs(page: Page): Promise<number> {
-  const dir = await page.eval<{ key: string; run: number }>(`(() => {
+  // the player free first, so the line starts where the walk will
+  await page.waitFor('!window.__game.session.busy && !window.__game.ui.blocking && !window.__game.world.move', 'the player to be free to walk');
+  const dir = await page.eval<{ key: string; run: number; from: [number, number] }>(`(() => {
     const s = window.__game.session, w = window.__game.world;
     const dirs = [['ArrowRight', 1, 0], ['ArrowLeft', -1, 0], ['ArrowDown', 0, 1], ['ArrowUp', 0, -1]];
-    let best = { key: '', run: 0 };
-    for (const [key, dx, dy] of dirs) {
-      let run = 0;
-      while (run < 12 && w.canWalk(s, s.pos[0] + dx * (run + 1), s.pos[1] + dy * (run + 1))) run++;
-      if (run > best.run) best = { key, run };
+    const lineFrom = (x, y) => {
+      let best = { key: '', run: 0 };
+      for (const [key, dx, dy] of dirs) {
+        let run = 0;
+        while (run < 12 && w.canWalk(s, x + dx * (run + 1), y + dy * (run + 1))) run++;
+        if (run > best.run) best = { key, run };
+      }
+      return best;
+    };
+    // breadth first from where the player stands, so the nearest such tile is taken
+    const seen = new Set([s.pos.join(',')]);
+    const queue = [[s.pos[0], s.pos[1]]];
+    let best = { key: '', run: 0, from: [s.pos[0], s.pos[1]] };
+    for (let k = 0; k < queue.length && k < 4000; k++) {
+      const [x, y] = queue[k];
+      const line = lineFrom(x, y);
+      if (line.run > best.run) best = { ...line, from: [x, y] };
+      if (line.run >= 7) return { ...line, from: [x, y] };
+      for (const [, dx, dy] of dirs) {
+        const n = (x + dx) + ',' + (y + dy);
+        if (!seen.has(n) && w.canWalk(s, x + dx, y + dy)) { seen.add(n); queue.push([x + dx, y + dy]); }
+      }
+    }
+    // a pocket with no such line (the painted north meadow's longest is 5): the nearest walkable tile anywhere on the map
+    // that has one, since the player is set down at the line's start anyway
+    const m = window.__game.session.bundle?.map ?? window.__game.world.b?.map;
+    const far = [];
+    for (let y = 0; m && y < m.height; y++) for (let x = 0; x < m.width; x++) if (!seen.has(x + ',' + y) && w.canWalk(s, x, y)) far.push([x, y]);
+    far.sort((a, b) => Math.abs(a[0] - s.pos[0]) + Math.abs(a[1] - s.pos[1]) - (Math.abs(b[0] - s.pos[0]) + Math.abs(b[1] - s.pos[1])));
+    for (const [x, y] of far) {
+      const line = lineFrom(x, y);
+      if (line.run >= 7) return { ...line, from: [x, y] };
     }
     return best;
   })()`);
-  if (dir.run < 7) throw new Error(`no straight walk of 7 tiles from where the player stands (best ${dir.run})`);
+  if (dir.run < 7) throw new Error(`no straight walk of 7 tiles anywhere the player can walk to (best ${dir.run} from ${dir.from.join(',')})`);
+  await page.eval(`(() => {
+    const s = window.__game.session, at = ${JSON.stringify(dir.from)};
+    if (s.pos[0] === at[0] && s.pos[1] === at[1]) return;
+    s.pos = [at[0], at[1]];
+    s.state.player.at = [at[0], at[1]];
+    window.__game.world.bind(s);
+  })()`);
   await page.waitFor('!window.__game.session.busy && !window.__game.ui.blocking && !window.__game.world.move', 'the player to be free to walk');
-  await page.key(dir.key, 'keyDown');
-  let times: number[];
+  const from = dir.from.join(',');
+  await page.eval(`window.__game.world.game.loop.sleep()`);
+  let walk: { times: number[]; moved?: string };
   try {
-    await page.waitFor('window.__game.controls.vector().some((v) => v !== 0)', 'the held arrow to reach the controls');
-    // the game's own loop, stepped by hand at a frame of WALK_FRAME_MS: the wall clock cannot time the pace, since
-    // a frame walks one tile at most (walking.ts), and a runner drawing a frame slower than the light 170 ms walks
-    // every load at its frame rate (CI run 40279090004: 228 ms light against 229 ms heavy)
-    times = await page.eval<number[]>(`(async () => {
-      const loop = window.__game.world.game.loop, s = window.__game.session;
-      const times = [];
-      let t = loop.lastTime, last = s.pos.join(',');
-      loop.sleep();
-      try {
+    await page.key(dir.key, 'keyDown');
+    try {
+      await page.waitFor('window.__game.controls.vector().some((v) => v !== 0)', 'the held arrow to reach the controls');
+      // the game's own loop, stepped by hand at a frame of WALK_FRAME_MS: the wall clock cannot time the pace, since
+      // a frame walks one tile at most (walking.ts), and a runner drawing a frame slower than the light 170 ms walks
+      // every load at its frame rate (CI run 40279090004: 228 ms light against 229 ms heavy)
+      walk = await page.eval<{ times: number[]; moved?: string }>(`(async () => {
+        const loop = window.__game.world.game.loop, s = window.__game.session;
+        const times = [];
+        let t = loop.lastTime, last = s.pos.join(',');
+        if (last !== ${JSON.stringify(from)}) return { times, moved: last };
         for (let n = 1; n <= 400 && times.length < 6; n++) {
           t += ${WALK_FRAME_MS};
           loop.step(t);
@@ -169,16 +213,21 @@ async function walkMs(page: Page): Promise<number> {
           // the page's events and the test's calls go on between frames
           await new Promise((ok) => setTimeout(ok, 0));
         }
-      } finally {
-        loop.lastTime = performance.now();
-        loop.wake();
-      }
-      return times;
-    })()`);
+        return { times };
+      })()`);
+    } finally {
+      await page.key(dir.key, 'keyUp');
+    }
   } finally {
-    await page.key(dir.key, 'keyUp');
+    await page.eval(`(() => {
+      const loop = window.__game.world.game.loop;
+      loop.lastTime = performance.now();
+      loop.wake();
+    })()`);
   }
-  if (times.length < 6) throw new Error(`${times.length} tiles walked in 400 frames`);
+  if (walk.moved) throw new Error(`the player moved from ${from} to ${walk.moved} before the first stepped frame`);
+  const times = walk.times;
+  if (times.length < 6) throw new Error(`${times.length} tiles walked in 400 frames from ${from} (${dir.key}, a line of ${dir.run})`);
   await page.waitFor('!window.__game.world.move', 'the walk to stop');
   return (times[5]! - times[1]!) / 4;
 }

@@ -8,14 +8,14 @@
   "pocket": {
     "name": "The north meadow",
     "wake": {
-      "x": 7,
-      "y": 6
+      "x": 5,
+      "y": 3
     },
     "pocket": 5,
     "pocket_grown": 7,
     "intro": [
       "You wake in a clear patch of mist. A walking staff lies in the grass.",
-      "Something shines by the broken bridge, far to the south."
+      "Something shines by the broken bridge, to the south-east."
     ],
     "ground": [
       {
