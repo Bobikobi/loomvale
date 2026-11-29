@@ -1,0 +1,56 @@
+---
+// The developers' area's privacy page (issue 727, stage 2): what the area keeps about a signed-in person, what others see, where it
+// lives, for how long, and how to have it removed. Every line is read from what the sign-in and social code do (web/src/dev/):
+// the list of what is stored is the account record there (provider, subject, name, avatar, created, and a GitHub login), the cookie is
+// __Host-dev_session for 30 days, and the delete control removes the account, every session of it, its likes and its comments.
+// The sentences on taking a task are added by the stage that builds it (the privacy lane's ruling of 29.11).
+// Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
+import Dev from '../../layouts/Dev.astro';
+
+const UPDATED = '29 November 2026';
+---
+
+<Dev frame="landing" title="Privacy - Loomvale developers" description="What the Loomvale developers' area keeps about you when you sign in, what others see, where it is kept, and how to delete it.">
+  <article class="prose">
+    <h1>Privacy</h1>
+    <p class="lead">This is about the developers' area of Loomvale (the pages under <code>/developers/</code>): signing in, liking and commenting. Last updated {UPDATED}.</p>
+
+    <h2>What we keep about you</h2>
+    <p>When you sign in with Google or GitHub we keep:</p>
+    <ul>
+      <li>which one you used, and your account number there;</li>
+      <li>your display name (for GitHub, the name on your profile, or your GitHub username if you have not set a name), and the web address of your profile picture;</li>
+      <li>for GitHub, your GitHub username as GitHub gives it at each sign-in (it is how the team's own accounts are recognised);</li>
+      <li>the day your account here was made.</li>
+    </ul>
+    <p>We do not keep your email address and we never see your password. We ask Google only for your name and picture (the "openid profile" permission) and GitHub for nothing beyond your public profile.</p>
+    <p>If you like or comment, we also keep your likes and your comments (the words, the time, and the name shown with them).</p>
+    <p>We use this only to keep you signed in and to show your likes and comments. Signing in is optional. Everything you can read here works without it; without an account you cannot like or comment.</p>
+
+    <h2>What other people see</h2>
+    <ul>
+      <li>Your comments are public, with your display name next to them. When you write one you can tick "Show me as a developer" and the name is not shown.</li>
+      <li>A like is only counted. Who liked is not shown on the site.</li>
+    </ul>
+
+    <h2>Where it is kept</h2>
+    <p>The site runs on Vercel and keeps this in a Redis database from Upstash that is linked to it. It is not sold. When you sign in, Google or GitHub learns that you signed in here; that is part of how signing in works. Nobody else receives your details.</p>
+
+    <h2>How long</h2>
+    <ul>
+      <li>Staying signed in uses one cookie, <code>__Host-dev_session</code>. It lasts 30 days and is renewed while you use the area. Signing out removes it. While you sign in, a second cookie holds a check value for 10 minutes.</li>
+      <li>Your account, likes and comments stay until you delete them.</li>
+      <li>To slow down abuse we count how often a network address asks for something. We keep only a scrambled (hashed) form of the address, for 10 minutes.</li>
+    </ul>
+    <p>The developers' area is for people 13 or older, or older where the law of your country sets a higher age to agree to this yourself.</p>
+    <p>The pages are counted by Vercel Web Analytics, which says it does not use cookies.</p>
+
+    <h2>Delete your account</h2>
+    <p>Sign in, then open Account (the link at the foot of the side menu, or the last tab of the bar at the bottom of a phone). On that page press "Delete my account" and confirm. That removes your account and every sign-in of it, your likes and your comments, including the ones you wrote as "a developer". It cannot be undone.</p>
+    <p>Two small things stay. A report you made on someone else's comment keeps your internal number until that comment is removed. If the team blocked an account, the block is kept (the provider and account number only), so the account cannot come back by deleting itself and signing up again.</p>
+
+    <h2>Who is responsible, and your rights</h2>
+    <p>Loomvale's maintainer, GitHub account <a href="https://github.com/Bobikobi">Bobikobi</a>, is responsible for what this page describes.</p>
+    <p>To see what we hold about you, to correct it, or to have it deleted, <a href="https://github.com/Bobikobi/loomvale/issues/new?template=privacy.yml">open a privacy request</a> on github.com/Bobikobi/loomvale. The form asks you to put no personal details in it, because issues are public, and the maintainer answers there. If you are signed in you can also delete your own account and every sign-in of it yourself, from Account. A contact form is planned.</p>
+  </article>
+</Dev>
