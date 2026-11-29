@@ -174,6 +174,125 @@ describe('R6 broken', () => {
   });
 });
 
+/** A taken picture, never drawn by a route: what a screenshot of the running game looks like in the index. */
+function shot(seed: string, label: string, run: string, canvas: [number, number] | null, over: Partial<Draft> = {}): Draft {
+  const d = draft(seed, { route: null, recipe: null, prompt: null, canvas, asked: null, sources: [{ label, spec: null, run, file: `${seed}.png`, at: '2026-10-25T10:00:00.000Z', provenance: null }], ...over });
+  return d;
+}
+
+describe('R7 not-art', () => {
+  test('removed: a phone-shaped capture of the game in a listed label, whatever its scale', () => {
+    const phone = shot('phone', 'iso', 'iso', [390, 844]);
+    const big = shot('big', 'grass-tufts', 'f', [1170, 2532]);
+    const half = shot('half', 'grass-tufts', 'd', [500, 1082]);
+    const plan = planPrune(input([phone, big, half]));
+    expect(removedIds(plan, 'R7').sort()).toEqual([phone.id, big.id, half.id].sort());
+    expect(plan.remove[0]?.why).toContain('phone screen shape');
+  });
+  test('removed: a capture folder\'s desktop shot and review page, and a video frame whose size was measured', () => {
+    const desktop = shot('desktop', 'rich-opening-review', 'frames', [1440, 900]);
+    const page = shot('page', 'rich-opening-review', 'water-review-2026-10-26', [1050, 850]);
+    const frame = shot('frame', 'wt-feat-grass-tufts-tufts', 'c1', null, { files: { raw: { sha256: sha('frame'), bytes: 100, ext: '.jpg' }, full: null, imported: null } });
+    const facts = new Map([[frame.files.raw.sha256, { size: [780, 1688] as const }]]);
+    const plan = planPrune(input([desktop, page, frame], { facts }));
+    expect(removedIds(plan, 'R7').sort()).toEqual([desktop.id, page.id, frame.id].sort());
+    // the shape and the folder together are surer than either alone
+    const sure = new Map(plan.remove.map((v) => [v.id, v.sure]));
+    expect(sure.get(page.id)!).toBeLessThan(sure.get(frame.id)!);
+  });
+  test('kept: a real tile of the grass-tufts label (a 700x600 crop of the ground), a close-up, a wide strip', () => {
+    // the first cell of the grass-tufts sheet: crop.png, flowers and ground, 700x600
+    const tile = shot('crop', 'grass-tufts', 'a', [700, 600]);
+    const close = shot('close', 'grass-tufts', 'tufts', [700, 500]);
+    const strip = shot('strip', 'light-bench', 'light-bench', [1950, 872]);
+    const plan = planPrune(input([tile, close, strip]));
+    expect(removedIds(plan, 'R7')).toEqual([]);
+  });
+  test('kept: phone-shaped but drawn by a route, outside the listed labels, or with no size known', () => {
+    const drawn = shot('drawn', 'iso', 'iso', [390, 844], { route: 'codex' });
+    const prompted = shot('prompted', 'iso', 'iso', [390, 844], { prompt: 'a phone mock' });
+    const elsewhere = shot('elsewhere', 'a-wave', 'run-1', [390, 844]);
+    const unknown = shot('unknown', 'grass-tufts', 'c1', null);
+    expect(planPrune(input([drawn, prompted, elsewhere, unknown])).remove).toEqual([]);
+  });
+  test('kept: the protections hold for a screenshot (reviewed, used, a wrong draw kept, 3D, young)', () => {
+    const reviewed = shot('reviewed', 'iso', 'iso', [390, 844], { review: 'keep' });
+    const used = shot('used', 'iso', 'iso', [390, 844]);
+    const wrong = shot('wrong', 'iso', 'iso', [390, 844], { looks_like: 'a screenshot kept as a reference' });
+    const threeD = shot('meshy phone', 'iso', 'iso', [390, 844]);
+    const young = shot('young', 'iso', 'iso', [390, 844], { at: '2026-11-20T10:00:00.000Z', sources: [{ label: 'iso', spec: null, run: 'iso', file: 'young.png', at: '2026-11-20T10:00:00.000Z', provenance: null }] });
+    const plan = planPrune(input([reviewed, used, wrong, threeD, young], { uses: new Map([[used.id, ['docs/x.md']]]), owner: new Map<string, Choice>() }));
+    expect(removedIds(plan, 'R7')).toEqual([]);
+    expect(plan.held.map((h) => h.by)).toEqual(expect.arrayContaining(['reviewed keep', 'used by docs/x.md', 'a wrong draw kept for another role', 'the 3D door (paused, not retired)', 'under 7 days old']));
+  });
+});
+
+describe('R7 and R8 age of an undated draft', () => {
+  const undated = (seed: string): Draft => shot(seed, 'iso', 'iso', [390, 844], { at: null, stored: { repo: 'x/y', tag: 'run-undated-iso', assets: { raw: `${sha(seed).slice(0, 16)}.png` } }, sources: [{ label: 'iso', spec: null, run: 'iso', file: 'x.png', at: null, provenance: null }] });
+  test('an undated draft is held without an upload time, removed when it was uploaded long ago, held when uploaded this week', () => {
+    const d = undated('undated');
+    const asset = d.stored!.assets.raw!;
+    const plan = (up?: string): ReturnType<typeof planPrune> => planPrune(input([d], up === undefined ? {} : { uploaded: new Map([[asset, up]]) }));
+    expect(removedIds(plan(), 'R7')).toEqual([]);
+    expect(plan().held.map((h) => h.by)).toContain('age unknown');
+    expect(removedIds(plan('2026-11-04T10:00:00Z'), 'R7')).toEqual([d.id]);
+    expect(removedIds(plan('2026-11-20T10:00:00Z'), 'R7')).toEqual([]);
+  });
+});
+
+describe('R8 failed-eval', () => {
+  const eval1 = (seed: string, over: Partial<Draft> = {}): Draft => draft(seed, { route: null, canvas: [64, 64], sources: [{ label: 'work-art-wave-run-lora', spec: null, run: 'eval', file: `${seed}.png`, at: '2026-11-04T10:00:00.000Z', provenance: null }], ...over });
+  const facts = (d: Draft, leak: { share: number; patches: number }): PruneInput['facts'] => new Map([[d.files.raw.sha256, { leak }]]);
+  test('removed: an eval draw with the key colour all through the object', () => {
+    const bleed = eval1('jug_202_ckpt600_64');
+    const plan = planPrune(input([bleed], { facts: facts(bleed, { share: 0.27, patches: 73 }) }));
+    expect(removedIds(plan, 'R8')).toEqual([bleed.id]);
+    expect(plan.remove[0]?.why).toContain('27% of the object in 73 patches');
+  });
+  test('kept: a clean eval draw, one with only a ring or a hollow mouth, one not measured, one of another run', () => {
+    const clean = eval1('key_101_base_64');
+    const hollow = eval1('bucket_101_lora_64');
+    const unmeasured = eval1('rope_101_base_64');
+    const other = eval1('bucket_x', { sources: [{ label: 'work-art-wave-run-lora', spec: null, run: 'out', file: 'b.png', at: '2026-11-04T10:00:00.000Z', provenance: null }] });
+    const all = new Map([...facts(clean, { share: 0.01, patches: 6 })!, ...facts(hollow, { share: 0.175, patches: 5 })!, ...facts(other, { share: 0.5, patches: 90 })!]);
+    expect(planPrune(input([clean, hollow, unmeasured, other], { facts: all })).remove).toEqual([]);
+  });
+  test('kept: the protections hold for an eval draw', () => {
+    const keep = eval1('k', { review: 'keep' });
+    const used = eval1('u');
+    const young = eval1('y', { at: '2026-11-20T10:00:00.000Z', sources: [{ label: 'work-art-wave-run-lora', spec: null, run: 'eval', file: 'y.png', at: '2026-11-20T10:00:00.000Z', provenance: null }] });
+    const bleed = { share: 0.3, patches: 50 };
+    const all = new Map([...facts(keep, bleed)!, ...facts(used, bleed)!, ...facts(young, bleed)!]);
+    const plan = planPrune(input([keep, used, young], { facts: all, uses: new Map([[used.id, ['content/x.json']]]) }));
+    expect(plan.remove).toEqual([]);
+    expect(plan.held.map((h) => h.by)).toEqual(expect.arrayContaining(['reviewed keep', 'used by content/x.json', 'under 7 days old']));
+  });
+});
+
+describe('the pixel facts', () => {
+  test('a key-coloured ground with a speckled object reads as bleed, a clean one and a ring do not', async () => {
+    const { PNG } = await import('pngjs');
+    const { measureLeak } = await import('../src/art/prune-pixels.js');
+    const make = (paint: (x: number, y: number) => [number, number, number]): InstanceType<typeof PNG> => {
+      const png = new PNG({ width: 256, height: 256 });
+      // a 64 px picture enlarged four times, as the measure sees it
+      for (let y = 0; y < 256; y += 1) for (let x = 0; x < 256; x += 1) { const [r, g, b] = paint(x >> 2, y >> 2); const i = (y * 256 + x) * 4; png.data[i] = r; png.data[i + 1] = g; png.data[i + 2] = b; png.data[i + 3] = 255; }
+      return png;
+    };
+    const KEY: [number, number, number] = [255, 0, 255];
+    const WOOD: [number, number, number] = [140, 90, 40];
+    const inside = (x: number, y: number): boolean => x >= 12 && x < 52 && y >= 12 && y < 52;
+    const clean = measureLeak(make((x, y) => (inside(x, y) ? WOOD : KEY)));
+    const speckled = measureLeak(make((x, y) => (inside(x, y) ? ((x * 7 + y * 3) % 5 === 0 && x % 2 === 0 ? KEY : WOOD) : KEY)));
+    const ring = measureLeak(make((x, y) => (inside(x, y) && !(x >= 28 && x < 36 && y >= 28 && y < 36) ? WOOD : KEY)));
+    expect(clean.share).toBe(0);
+    expect(speckled.share).toBeGreaterThan(0.08);
+    expect(speckled.patches).toBeGreaterThan(20);
+    expect(ring.patches).toBe(0 + 1);
+    expect(ring.share).toBeGreaterThan(0.03);
+  });
+});
+
 describe('the protections', () => {
   test('a draft under 7 days old is kept, except by a pick that closed on it', () => {
     const young = draft('young2', { errors: ['x'], at: '2026-11-20T00:00:00Z', sources: [] });
