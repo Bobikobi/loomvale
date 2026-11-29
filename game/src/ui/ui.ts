@@ -177,6 +177,7 @@ export class UI {
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
     mountTouch(root);
+    window.addEventListener('resize', () => this.clearTouchControls());
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -408,6 +409,21 @@ export class UI {
     this.hudMap.hidden = false;
     this.mapButton?.setAttribute('aria-expanded', 'true');
     this.renderHudMap(s);
+    this.clearTouchControls();
+  }
+
+  /** On a phone the open chart ends 8 px above the Sneak button when it would reach it: only its height shrinks, never its width. */
+  private clearTouchControls(): void {
+    if (this.hudMap.hidden) return;
+    this.hudMap.style.removeProperty('--map-chart-h');
+    const sneak = document.querySelector<HTMLElement>('.touch-on.landscape .tbtn.sneak');
+    if (!sneak) return;
+    const box = this.hudMap.getBoundingClientRect();
+    const hit = sneak.getBoundingClientRect();
+    if (box.right <= hit.left || box.left >= hit.right || box.bottom <= hit.top - 8) return;
+    const chart = this.hudMapChart.offsetHeight;
+    const room = hit.top - 8 - box.top - (box.height - chart);
+    this.hudMap.style.setProperty('--map-chart-h', `${Math.max(24, Math.floor(room))}px`);
   }
 
   /** The open pocket chart updates as the player walks or moves a stall. */

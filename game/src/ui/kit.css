@@ -1161,7 +1161,7 @@
 
 .hud-map-chart {
   display: block;
-  height: 148px;
+  height: var(--map-chart-h, 148px);
   margin: 4px;
   border: 2px solid var(--ui-well);
   border-image: var(--ui-hud-hair) 3 / var(--hud-edge);
