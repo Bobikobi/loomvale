@@ -10,6 +10,7 @@ import type { GameSession } from './session-surface';
 import type { UI } from './ui/ui';
 import type { PaintedMount } from './painted';
 import type { KitAtlas } from './kit-atlas';
+import type { Trim } from './render-trim';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
 export interface WorldView {
@@ -53,6 +54,8 @@ export interface App {
   painted?: PaintedMount;
   /** the kit's sprites in a few sheets, on their way from behind the title (kit-atlas.ts); absent when the build has none or `?loose` */
   kitAtlas?: KitAtlas;
+  /** what the renderer's uniform trim did and may do, for the debug door (render-trim.ts) */
+  trim?: Trim;
 }
 
 export const app = {} as App;

@@ -85,14 +85,44 @@
 .tree-schools {
   display: flex;
   gap: 6px;
+  min-width: 0;
+}
+
+.tree-school-lane {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  position: relative;
   overflow-x: auto;
   scrollbar-width: none;
+  border-left: 3px solid transparent;
+}
+
+/* the lane has moved: a brass edge says there are schools out of sight to the left */
+.tree-school-lane.moved {
+  border-left-color: var(--kit-brass);
+}
+
+/* the schools do not all fit: the "more" button shows; with room it takes none */
+.tree-schools .tree-more {
+  display: none;
+}
+
+.tree-schools.goes-on .tree-more {
+  display: block;
 }
 
 .panel.bag .tree-schools .btn {
   flex: none;
   min-height: 44px;
   padding: 4px 10px;
+}
+
+.panel.bag .tree-schools .tree-more {
+  min-width: 44px;
+  padding: 4px 12px;
+  font-size: 1.4em;
 }
 
 .panel.bag .tree-schools .tree-school {

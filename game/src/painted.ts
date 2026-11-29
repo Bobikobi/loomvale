@@ -38,7 +38,7 @@ export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
-import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
+import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
 import { FIGURE_ART_H, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 
 /** the layers of a river course's water (the river shader's); a still-water land loads none of them */
@@ -1838,7 +1838,8 @@ export class PaintedMount {
     img.setVisible(on);
     if (!on) return;
     img.setTint(tint);
-    const k = `${d.sx.toFixed(3)},${d.sy.toFixed(3)}`;
+    // the bake reads the sun only through its rounded ray offsets, so it is made again only when those change (coverKey), not at every thousandth of the sun's slope
+    const k = coverKey(m.cfg, d.sx, d.sy);
     if (k === this.coverSun) return;
     this.coverSun = k;
     if (this.stream) {
