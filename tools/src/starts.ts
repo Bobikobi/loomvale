@@ -22,8 +22,6 @@ export const KIT_BAND_PCT = 25;
 export const EFFORT_BAND_PCT = 50;
 /** Tool kinds worn in the hand for what they help, that no dig asks for (a resource node may ask for a mined pick or hammer). */
 const WORN_ONLY: ReadonlySet<string> = new Set(['staff', 'hammer', 'pick']);
-/** One tile of walking, in ms: the client's step time. */
-export const WALK_MS = 190;
 
 type Tile = readonly [number, number];
 const STEPS: readonly Tile[] = [
@@ -162,7 +160,7 @@ function pairEffort(b: Bundle, raceId: string, pocketId: string): { ms: number; 
     }
   }
   if (!go(meet)) lost = true;
-  return { ms: ms + tiles * WALK_MS, lost };
+  return { ms: ms + tiles * b.params.walk_step_ms, lost };
 }
 
 export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] {

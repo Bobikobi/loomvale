@@ -197,7 +197,7 @@ describe('clip configs', () => {
 
   it('reads the game paces from the params: one tile per step', () => {
     const p = paces(settings, JSON.parse(readFileSync(join(CONTENT_DIR, 'core', 'params.json'), 'utf8')));
-    expect(p.steady).toBeCloseTo(64000 / 190, 3);
+    expect(p.steady).toBeCloseTo(64000 / 406, 3);
     expect(p.light).toBeGreaterThan(p.steady);
     expect(p.heavy).toBeLessThan(p.steady);
   });

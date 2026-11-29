@@ -130,7 +130,7 @@ export interface WildView {
   leader?: Creature;
   /** the other members of its group, read and never written */
   kin: readonly Creature[];
-  /** ms a tile: walk_step_ms, divided by run_div, times sneak_mul (190 / 95 / 380 in the core) */
+  /** ms a tile: walk_step_ms, divided by run_div, times sneak_mul (406 / 203 / 812 in the core) */
   pace: { walk: number; run: number; sneak: number };
   /** this animal was struck this step */
   hit?: boolean;
