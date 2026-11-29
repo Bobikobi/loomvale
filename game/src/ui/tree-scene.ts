@@ -193,7 +193,7 @@ export function runScene(host: HTMLElement, plateCanvas: HTMLCanvasElement, effe
 
   const wind = (p: Piece, t: number) => {
     // a few horizontal strips keep the top fixed and move the tips
-    const strip = 9;
+    const strip = 16;
     for (let row = 0; row < p.img.height; row += strip) {
       const hh = Math.min(strip, p.img.height - row);
       const fall = row / p.img.height;
@@ -291,11 +291,22 @@ export function runScene(host: HTMLElement, plateCanvas: HTMLCanvasElement, effe
     }
   };
 
+  let last = 0;
+  let painted = 0;
+  let slow = 16;
   const tick = (now: number) => {
     if (!host.isConnected) return;
     const t = (now - T0) / 1000;
     const pulse = (t + 5) % SPARK_PERIOD;
-    if (!calm) paint(t, pulse);
+    // the screen's own rate: a slow wind and a candle read the same at 30 a second, and a device that cannot keep its frames short paints the scene
+    // less often still, so the scene never takes the frames the rest of the game needs (the motion keeps its time, only its steps get fewer)
+    if (last > 0) slow = slow * 0.9 + Math.min(now - last, 200) * 0.1;
+    last = now;
+    const gap = slow > 40 ? 100 : slow > 24 ? 66 : 30;
+    if (!calm && now - painted >= gap) {
+      painted = now;
+      paint(t, pulse);
+    }
     paintSpark(pulse);
     requestAnimationFrame(tick);
   };
