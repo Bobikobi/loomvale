@@ -57,8 +57,6 @@ A changed file that matches a sweep and is in no inventory row **is a finding**,
 it is "personal" in the author's view: an address in a rate-limit key, a free-text box and a
 `localStorage` flag all count.
 
-Through `~/.claude/tools/heavy.sh` only for the build; the greps run directly.
-
 ### Step 2. The inventory row
 
 For every store, field, cookie, third party or email the change touches:
