@@ -465,6 +465,99 @@ a {
 .act.join:hover {
   border-color: var(--fg);
 }
+/* signed in: the heart is filled when the account likes the item; the counts and the comment thread under an item */
+.act .n {
+  font-variant-numeric: tabular-nums;
+}
+.act.on {
+  border-color: var(--alert);
+}
+.act.on svg path {
+  fill: currentColor;
+}
+.thread {
+  margin-top: var(--s-2);
+}
+.tbox {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--line);
+}
+.comments {
+  display: grid;
+  gap: var(--s-3);
+}
+.comments li {
+  display: grid;
+  gap: var(--s-1);
+  padding-bottom: var(--s-3);
+  border-bottom: var(--px) solid var(--line);
+}
+.comments li.hidden {
+  opacity: 0.7;
+}
+.cwho {
+  color: var(--fg2);
+  font-size: var(--t-s);
+}
+.cwho b {
+  color: var(--fg);
+}
+.say {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+.link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  font: 400 var(--t-s) / 1 var(--font-reading);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tbox textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: var(--s-2) var(--s-3);
+  border: var(--px) solid var(--fg);
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px / 24px var(--font-reading);
+  resize: vertical;
+  scroll-margin-bottom: 96px;
+}
+.tbox form {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.tbox .fine {
+  max-width: 34em;
+}
+.muted {
+  color: var(--fg2);
+}
+.toast {
+  position: fixed;
+  left: var(--s-4);
+  right: var(--s-4);
+  bottom: var(--s-4);
+  z-index: 3;
+  max-width: 28em;
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--fg);
+  background: var(--bg);
+  color: var(--fg);
+}
 .chip.need {
   color: var(--alert);
   background: var(--bg);
@@ -637,6 +730,9 @@ a {
 
   .page {
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  .toast {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   .tabs {
     position: fixed;
