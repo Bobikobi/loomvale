@@ -1126,7 +1126,7 @@ export class World3D implements WorldView {
     const w = this.auto;
     if (!w || w.pending) return;
     const elapsed = s.tick - w.start;
-    // the end comes first: a level-up window opening as the unit ends must not undo it
+    // the end comes first so the completed unit is kept before its events reach the HUD
     if (elapsed >= w.ms) return void this.nextUnit(s, w);
     const dir = app.controls.direction();
     if (s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing))) return this.stopWork(s, w);
