@@ -121,7 +121,7 @@ import { ClipPlayer, RUN_CYCLE_FALLBACK_PX, RUN_CYCLE_OVER_WALK, SNEAK_CYCLE_OVE
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, jumpTarget, landStep, throwAim, throwDir, wornSetSheet } from '../walking';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
@@ -2578,20 +2578,7 @@ export class WorldScene extends Phaser.Scene {
     const has = (k: string) => k in this.b.sprites;
     // a complete clothing set is drawn whole on the figure (public #772); the other poses stay the bare figure
     const base = p && pose === 'walk' ? wornSetSheet(this.b, this.session!.state, bare, has, window.location.search) : bare;
-    const stem = pose === 'walk' ? base : base.replace(/_down$/, `_${pose}_down`);
-    const of = (d: string) => stem.replace(/_down$/, `_${d}`);
-    const none = { key: '', flip: false };
-    if (pose !== 'walk' && !has(stem)) return none;
-    // the rig's diagonals (23.10) for the walk and the blink; work poses stay four-way
-    const diagonal = look && (pose === 'walk' || pose === 'idle') ? diagonalSheet(stem, look, dir, has) : undefined;
-    if (diagonal) return diagonal;
-    if (dir === 'down') return { key: stem, flip: false };
-    if (dir === 'right' && !has(of('right'))) {
-      if (has(of('left'))) return { key: of('left'), flip: true };
-      return pose !== 'walk' ? none : { key: stem, flip: false };
-    }
-    if (has(of(dir))) return { key: of(dir), flip: false };
-    return pose !== 'walk' ? none : { key: stem, flip: false };
+    return poseSheet(this.b.sprites, base, pose, dir, look);
   }
 
   /** The first row of a frame that has any solid pixel near its middle, in art pixels: where the figure's head begins in a frame with room above it. */

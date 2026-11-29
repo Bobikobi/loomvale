@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import { hexOfPacked, packedColors, readPng } from '../src/pngcache.js';
+import { derivedOf, hexOfPacked, packedColors, readPng } from '../src/pngcache.js';
 
 function picture(rgba: number[][]): Buffer {
   const png = new PNG({ width: rgba.length, height: 1 });
@@ -49,5 +49,56 @@ describe('one decode per PNG', () => {
     const { colors, soft } = packedColors(data);
     expect([...colors].map(hexOfPacked).sort()).toEqual(['#050505', '#1b1a2e', '#f5f4ef']);
     expect(soft).toBe(1);
+  });
+});
+
+describe('what a picture yields is worked out once', () => {
+  /** The picture's bytes with their length reads counted: the colour scan reads it on every pixel. */
+  class Counted extends Uint8Array {
+    reads = 0;
+    override get length(): number {
+      this.reads += 1;
+      return super.length;
+    }
+  }
+  const bytes = (rgba: number[][]): Counted => {
+    const data = new Counted(rgba.length * 4);
+    rgba.forEach((px, i) => data.set(px, i * 4));
+    data.reads = 0;
+    return data;
+  };
+
+  test('the colours of one picture are scanned once and the second answer is the same', () => {
+    const data = bytes([[27, 26, 46, 255], [245, 244, 239, 255], [5, 5, 5, 100]]);
+    const first = packedColors(data);
+    const worked = data.reads;
+    expect(worked).toBeGreaterThan(0);
+    expect(packedColors(data)).toEqual(first);
+    expect(data.reads).toBe(worked);
+  });
+
+  test('a picture changed by one pixel gives its own colours: the fault it makes and the clean one it loses', () => {
+    const clean = bytes([[27, 26, 46, 255], [27, 26, 46, 255]]);
+    const stray = bytes([[27, 26, 46, 255], [27, 26, 47, 255]]); // one channel of one pixel
+    const half = bytes([[27, 26, 46, 255], [27, 26, 46, 128]]); // one alpha: now half-transparent
+    expect(packedColors(clean).colors.size).toBe(1);
+    expect(packedColors(stray).colors.size).toBe(2);
+    expect(packedColors(half).soft).toBe(1);
+    expect(packedColors(clean).soft).toBe(0);
+    expect(packedColors(clean).colors.size).toBe(1);
+  });
+
+  test('a caller that edits the colours does not change the next answer', () => {
+    const data = bytes([[27, 26, 46, 255]]);
+    packedColors(data).colors.clear();
+    expect(packedColors(data).colors.size).toBe(1);
+  });
+
+  test('derivedOf computes once per picture and key, and keeps nothing on another picture', () => {
+    const a = {};
+    const b = {};
+    let works = 0;
+    const work = () => ++works;
+    expect([derivedOf(a, 'k', work), derivedOf(a, 'k', work), derivedOf(a, 'other', work), derivedOf(b, 'k', work)]).toEqual([1, 1, 2, 3]);
   });
 });
