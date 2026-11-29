@@ -4,5 +4,6 @@ User-agent: *
 Allow: /
 Disallow: /api/feedback
 Disallow: /api/s1/
+Disallow: /api/dev/
 
 Sitemap: https://loomvale.vercel.app/sitemap.xml

@@ -1,15 +1,22 @@
 ---
-// The frame of the developers' home (issue 727, stage 1): its own slim page, not the site's frame. A bar, the page, a foot.
+// The frame of the developers' area (issue 727): its own page, not the site's frame. A side menu on a wide screen, a bar of five
+// places at the bottom of a phone, a top bar with the one day/night button, the page, a foot.
 // The scripts: Vercel Web Analytics (the pair every page carries) and one small script that sets the day or night version
 // before the page paints and remembers the reader's choice on the reader's device. Nothing is fetched from any other origin.
 import '../styles/dev.css';
-import { dateTime, fromFixture, hub } from '../data/site';
+import { dateTime, fromFixture, hub, PLAY } from '../data/site';
+import { ICONS, LANDING, AREA_NAV, MENU_GROUPS, TAB_KEYS, type NavKey } from '../data/dev';
 
 interface Props {
   title: string;
   description: string;
+  /** the place of the area this page is: marked in the side menu and on the phone's bottom bar */
+  current: NavKey;
+  /** `menu`: the side menu beside the page (the feed and what follows); `landing`: the front door, a bar only */
+  frame?: 'menu' | 'landing';
 }
-const { title, description } = Astro.props;
+const { title, description, current, frame = 'menu' } = Astro.props;
+const places = Object.fromEntries(AREA_NAV.map((n) => [n.key, n]));
 const site = Astro.site ?? new URL('https://loomvale.vercel.app');
 const canonical = new URL(Astro.url.pathname, site).href;
 const { source, built_at } = hub;
@@ -63,25 +70,66 @@ const { source, built_at } = hub;
     <link rel="preload" href="/fonts/platypi/platypi-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/atkinson-hyperlegible-next/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin />
   </head>
-  <body>
+  <body class={`frame-${frame}`}>
     <a class="skip" href="#main">Skip to the content</a>
-    <header>
-      <div class="col bar">
-        <a class="wordmark" href="/" aria-label="Loomvale, home">Loomvale</a>
-        <span class="here">Developers</span>
-        <button class="btn" id="theme" type="button" aria-pressed="false" hidden>Night mode</button>
+    <div class="shell">
+      {
+        frame === 'menu' && (
+          <nav class="menu" aria-label="Developers">
+            <a class="brand" href="/" aria-label="Loomvale, home">Loomvale</a>
+            <span class="sub">Developers</span>
+            {MENU_GROUPS.map((g) => (
+              <div class="grp">
+                <h2>{g.title}</h2>
+                <ul>
+                  {g.keys.map((k) => (
+                    <li>
+                      <a href={places[k]!.href} aria-current={k === current ? 'page' : undefined}>
+                        {places[k]!.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            <p class="who">
+              Not signed in
+              <a href={LANDING} aria-current={current === 'join' ? 'page' : undefined}>Sign in</a>
+            </p>
+          </nav>
+        )
+      }
+      <div class="page">
+        <header class="bar">
+          <a class={frame === 'menu' ? 'wordmark phone' : 'wordmark'} href="/" aria-label="Loomvale, home">Loomvale</a>
+          <span class="here">Developers</span>
+          {frame === 'landing' && <a class="btn game" href={PLAY}><span class="full">Back to the game</span><span class="short">Game</span></a>}
+          <button class="btn" id="theme" type="button" aria-pressed="false" hidden>Night mode</button>
+        </header>
+        <main id="main" class="main">
+          <slot />
+        </main>
+        <footer class="foot">
+          <nav aria-label="More for developers">
+            <a href="/hub/">Start building</a>
+            <a href="/docs/">Guide</a>
+            <a href="https://github.com/Bobikobi/GAME/pulls">All pull requests</a>
+          </nav>
+          <p>Kernel {source.kernel_version}, commit {source.sha}, built {dateTime(built_at)} UTC{fromFixture && ' (fixture)'}.</p>
+        </footer>
       </div>
-    </header>
-    <main id="main" class="col">
-      <slot />
-    </main>
-    <footer class="col foot">
-      <nav aria-label="More for developers">
-        <a href="/hub/">Start building</a>
-        <a href="/docs/">Guide</a>
-        <a href="https://github.com/Bobikobi/GAME/pulls">All pull requests</a>
-      </nav>
-      <p>Kernel {source.kernel_version}, commit {source.sha}, built {dateTime(built_at)} UTC{fromFixture && ' (fixture)'}.</p>
-    </footer>
+    </div>
+    <nav class="tabs" aria-label="Developers, main places">
+      {
+        TAB_KEYS.map((k) => (
+          <a href={places[k]!.href} aria-current={k === current ? 'page' : undefined}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+              <path d={ICONS[k]} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>{places[k]!.short}</span>
+          </a>
+        ))
+      }
+    </nav>
   </body>
 </html>
