@@ -51,7 +51,8 @@ const PATH = /`([^`\s*]+(?:\.[A-Za-z0-9]+|\/))`/g;
 /** The backticked paths in the last cell (the Files column) of every row that is written. */
 function filesOf(row: Row): string[] {
   const last = row.cells[row.cells.length - 1] ?? '';
-  if (/^not yet written/i.test(last)) return [];
+  // a row for code in an open pull request or not yet written names files that do not exist on develop yet
+  if (/^(?:PENDING|PLANNED)$/.test(row.cells[1] ?? '') || /^not yet written/i.test(last)) return [];
   return [...last.matchAll(PATH)].map((m) => m[1]!).filter((p) => p.includes('/') || /\.[a-z]+$/.test(p));
 }
 
