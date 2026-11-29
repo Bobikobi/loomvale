@@ -13,7 +13,7 @@ export const TREE_SCENES_BASE = `painted/${TREE_SCENES_ID}`;
 
 /**
  * The race's own world behind its tree (the owner's pick of 28.11, hub answer `skill-tree-motion`): the human's weaver's hall (B), the
- * elf's valley at dusk (A), the skeleton's world of the dead (D, by elimination: the owner's word on D is still to come). Scene C is a
+ * elf's valley at dusk (A), the skeleton's world of the dead (D, by elimination first, then confirmed by the owner on 29.11, hub answer `skill-tree-scene-0535`). Scene C is a
  * spare and is not wired. A race with no scene gets the plain tree.
  */
 export const RACE_SCENES: Readonly<Record<string, string>> = { 'core/human': 'B', 'core/elf': 'A', 'core/skeleton': 'D' };
