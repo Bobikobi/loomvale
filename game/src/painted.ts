@@ -22,6 +22,7 @@ import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
+import { CloudShade } from './painted-cloud-shade';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { edgeTintsFromHour } from './painted-sun-edge';
@@ -840,6 +841,8 @@ export class PaintedMount {
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
   private lit?: Lit;
+  /** the cloud shade over the ground by day (painted-cloud-shade.ts); `hold=cloud` leaves it off */
+  private cloudShade?: CloudShade;
   /** the wind at the hour now (the table's field, wind.ts): the leaning pieces, the ground cover, the meadow's pass and the water's streaks read it */
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
@@ -1173,6 +1176,7 @@ export class PaintedMount {
     const x = this.x0 * T;
     const y = this.y0 * T;
     const textures = w.textures;
+    if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
       this.buildStream(x, y);
       return;
@@ -3411,6 +3415,7 @@ export class PaintedMount {
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
+    this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);
