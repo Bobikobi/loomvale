@@ -1105,7 +1105,7 @@
   flex: none;
 }
 
-/* a pocket chart on a desktop, where there is room beside the world */
+/* The pocket chart opens below the HUD's Map button. */
 .hud-map-anchor {
   position: relative;
 }
@@ -1134,7 +1134,11 @@
 
 /* Keep the open chart clear of the touch navigation column. */
 .touch-on.landscape .hud-map {
-  right: 52px;
+  right: var(--column-clear, 56px);
+}
+
+:root[data-stick-side='right'] .touch-on.landscape .hud-map {
+  right: 0;
 }
 
 /* the chart is the button's face, so the keyboard's focus rings it in the brightest gold rather than filling it */
