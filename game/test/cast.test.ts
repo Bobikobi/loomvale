@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { SUN_TODAY, castsShadow, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
+import { SUN_TODAY, castsShadow, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
 
 /**
  * STYLE section 4, the shadow the owner picked on 18.10: the caster's silhouette laid on
@@ -284,5 +284,36 @@ describe('what casts (wave 2b)', () => {
     expect(castsShadow('core/base-kit:props/grass_tall_c')).toBe(true);
     expect(castsShadow('core/base-kit:props/campfire_lit_b')).toBe(false);
     expect(castsShadow('core/base-kit:props/campfire_unlit_c')).toBe(false);
+  });
+});
+
+/** A mask cut from a whole sheet's bits is the mask read from the frame alone (public #976: a sheet is read once, not once a frame). */
+describe('a mask cut from a whole sheet', () => {
+  const W = 96;
+  const H = 40;
+  const sheet = new Uint8ClampedArray(W * H * 4);
+  let s = 7;
+  for (let i = 0; i < W * H; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    sheet[i * 4 + 3] = (s >> 8) % 3 === 0 ? 0 : (s >> 4) % 256;
+  }
+  const frameRgba = (x: number, y: number, w: number, h: number) => {
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let row = 0; row < h; row++) out.set(sheet.subarray(((y + row) * W + x) * 4, ((y + row) * W + x + w) * 4), row * w * 4);
+    return out;
+  };
+
+  test.each([
+    [0, 0, 32, 40, 1],
+    [32, 0, 32, 40, 4],
+    [64, 8, 29, 30, 2],
+  ])('frame at %i,%i (%ix%i, factor %i) equals its own read', (x, y, w, h, factor) => {
+    const own = downsampleAlpha(solidOfRgba(frameRgba(x, y, w, h), w * h), w, h, factor);
+    const cut = downsampleAlpha(cutOfSolid(solidOfRgba(sheet, W * H), W, x, y, w, h), w, h, factor);
+    expect(maskOfAlpha(cut.alpha, cut.w, cut.h)).toEqual(maskOfAlpha(own.alpha, own.w, own.h));
+  });
+
+  test('a pixel is solid at alpha 128 and clear at 127', () => {
+    expect([...solidOfRgba(new Uint8Array([0, 0, 0, 127, 0, 0, 0, 128]), 2)]).toEqual([0, 1]);
   });
 });
