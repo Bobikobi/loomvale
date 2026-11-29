@@ -507,6 +507,24 @@ export function agrees(look: Facing8, facing: Dir): boolean {
   return look === facing || look.split('_').includes(facing);
 }
 
+/** What `isWalkSheet` reads of a kit sprite. */
+export interface SheetKind {
+  stride?: unknown;
+  clip?: unknown;
+  creature_clip?: unknown;
+}
+
+/**
+ * Whether the kit sprite `key` is a walk sheet a body whose down sheet is `stem` may be drawn from: never a clip (a move drawn for a verb) or a
+ * creature's sheet, and a stride sheet when the down sheet is one (a time-based one when it is not). A clip can carry a walk's name: the human's
+ * knocked-down move seen from the left is `chars/human_down_left`, the very name of the down-left diagonal, and the walk drew it (public #1019).
+ */
+export function isWalkSheet(sprites: Readonly<Record<string, SheetKind>>, key: string, stem: string): boolean {
+  const info = sprites[key];
+  if (!info || info.clip !== undefined || info.creature_clip !== undefined) return false;
+  return (info.stride !== undefined) === (sprites[stem]?.stride !== undefined);
+}
+
 /**
  * The diagonal sheet a body is drawn from, and whether it is mirrored, or undefined to draw the four-way
  * facing as before. The rig draws five facings (down, down_left, left, up_left, up) and mirrors the right
@@ -519,6 +537,31 @@ export function diagonalSheet(stem: string, look: Facing8, facing: Dir, has: (ke
   const mirrored = look.endsWith('_right');
   const key = stem.replace(/_down$/, `_${mirrored ? look.replace(/_right$/, '_left') : look}`);
   return key !== stem && has(key) ? { key, flip: mirrored } : undefined;
+}
+
+/**
+ * The sheet a body is drawn from for a pose, a four-way facing and the drawn look, and whether it is mirrored; an empty key when a pose other than
+ * the walk has no sheet. `base` is the look's down walk sheet (`chars/human_down`); a pose's stem puts the pose before `_down`. The walk takes walk
+ * sheets only (`isWalkSheet`), the other poses any sprite of their name.
+ */
+export function poseSheet(sprites: Readonly<Record<string, SheetKind>>, base: string, pose: string, dir: Dir, look?: Facing8): { key: string; flip: boolean } {
+  const stem = pose === 'walk' ? base : base.replace(/_down$/, `_${pose}_down`);
+  const of = (d: string) => stem.replace(/_down$/, `_${d}`);
+  const has = (k: string) => k in sprites;
+  const none = { key: '', flip: false };
+  if (pose !== 'walk' && !has(stem)) return none;
+  // a walk is drawn from walk sheets only: a clip may carry a walk's name (the knocked-down move from the left is `human_down_left`, public #1019)
+  const sheet = pose === 'walk' ? (k: string) => isWalkSheet(sprites, k, stem) : has;
+  // the rig's diagonals (23.10) for the walk and the blink; work poses stay four-way
+  const diagonal = look && (pose === 'walk' || pose === 'idle') ? diagonalSheet(stem, look, dir, sheet) : undefined;
+  if (diagonal) return diagonal;
+  if (dir === 'down') return { key: stem, flip: false };
+  if (dir === 'right' && !sheet(of('right'))) {
+    if (sheet(of('left'))) return { key: of('left'), flip: true };
+    return pose !== 'walk' ? none : { key: stem, flip: false };
+  }
+  if (sheet(of(dir))) return { key: of(dir), flip: false };
+  return pose !== 'walk' ? none : { key: stem, flip: false };
 }
 
 /**
