@@ -6,6 +6,62 @@
 // Everything shown from the store (a name, a comment) is set as text, never as markup, and only this site is asked.
 (function () {
   var rows = Array.prototype.slice.call(document.querySelectorAll('[data-item]'));
+  var DAY = 86400000;
+  var HOUR = 3600000;
+  // how long a claim has left, in words; `warn` in its last 24 hours
+  var leftWords = function (ms) {
+    if (ms <= 0) return 'It ran out.';
+    if (ms <= DAY) {
+      var h = Math.max(1, Math.ceil(ms / HOUR));
+      return 'Runs out in ' + h + (h === 1 ? ' hour' : ' hours') + '. Work on the pull request keeps it, or give it back.';
+    }
+    var d = Math.floor(ms / DAY);
+    var hh = Math.floor((ms % DAY) / HOUR);
+    return d + (d === 1 ? ' day ' : ' days ') + hh + (hh === 1 ? ' hour' : ' hours') + ' left.';
+  };
+  var PROGRESS = { taken: 'Taken. No pull request yet.', pr: 'A pull request is open.', done: 'Done.' };
+
+  // ---- My work (the personal area): the account's claims, read from /api/dev/mywork/, set as text
+  var workBox = document.querySelector('[data-t="mywork"]');
+  if (workBox) {
+    var wnote = workBox.querySelector('[data-t="work-note"]');
+    var wlist = workBox.querySelector('[data-t="work-list"]');
+    var tpl = document.getElementById('dev-work-t');
+    var wsay = function (text) {
+      wnote.textContent = text;
+      wnote.hidden = !text;
+    };
+    var drawWork = function (list) {
+      while (wlist.firstChild) wlist.removeChild(wlist.firstChild);
+      wsay(list.length ? '' : 'You have not taken a task yet. Open the feed and press "Join the work" on one.');
+      list.forEach(function (c) {
+        var li = tpl.content.firstElementChild.cloneNode(true);
+        var q = function (n) { return li.querySelector('[data-t="' + n + '"]'); };
+        q('label').textContent = c.label;
+        q('progress').textContent = (PROGRESS[c.progress] || '') + (c.pr && c.progress !== 'done' ? ' (#' + c.pr + ')' : '');
+        q('clock').textContent = c.progress === 'done' ? '' : leftWords(c.leftMs);
+        if (c.state === 'warning' && c.progress !== 'done') li.classList.add('warn');
+        q('give').addEventListener('click', function () {
+          fetch('/api/dev/claim/', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: c.item, action: 'give' }) })
+            .then(function (r) { if (r.ok) li.remove(); else wsay('That did not work. Try again in a minute.'); })
+            .catch(function () { wsay('That did not work. Try again in a minute.'); });
+        });
+        wlist.appendChild(li);
+      });
+    };
+    fetch('/api/dev/mywork/', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return wsay('Your work cannot be read right now. Try again in a minute.');
+        var out = d.signedIn !== true;
+        var signin = workBox.querySelector('[data-t="work-signin"]');
+        if (signin) signin.hidden = !out;
+        if (out) return;
+        drawWork(d.claims || []);
+      })
+      .catch(function () { wsay('Your work cannot be read right now. Try again in a minute.'); });
+  }
+
   if (!rows.length) return;
   var signedIn = false;
   var team = false;
@@ -91,6 +147,84 @@
       });
     })
     .catch(function () {});
+
+  // ---- a task: "Join the work" opens a panel; the claim lives in the store (see web/src/dev/claim.ts)
+  var me = null;
+  var mine = {};
+  var taken = {};
+  var stateOf = function (item) {
+    return mine[item] ? 'mine' : taken[item] ? 'taken' : 'free';
+  };
+  var paintJoin = function (row) {
+    var a = row.querySelector('[data-act="join"]');
+    if (!a) return;
+    var st = stateOf(row.getAttribute('data-item'));
+    a.textContent = st === 'mine' ? 'Yours' : st === 'taken' ? 'Taken' : 'Join the work';
+    a.classList.toggle('on', st === 'mine');
+    a.setAttribute('aria-disabled', String(st === 'taken'));
+    // a link to the sign-in until someone is signed in: only then is it a button
+    if (me) a.setAttribute('role', 'button');
+  };
+  var readClaims = function () {
+    return Promise.all([
+      fetch('/api/dev/claims/').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch('/api/dev/mywork/', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    ]).then(function (both) {
+      taken = {};
+      mine = {};
+      ((both[0] && both[0].taken) || []).forEach(function (i) { taken[i] = true; });
+      me = both[1] && both[1].signedIn ? both[1] : null;
+      (me ? me.claims : []).forEach(function (c) {
+        if (c.state !== 'expired' && c.progress !== 'done') mine[c.item] = c;
+      });
+      rows.forEach(paintJoin);
+    });
+  };
+  readClaims();
+  var fillTask = function (row, box) {
+    var item = row.getAttribute('data-item');
+    var st = stateOf(item);
+    part(box, 'free').hidden = st !== 'free';
+    part(box, 'mine').hidden = st !== 'mine';
+    if (st === 'mine') {
+      part(box, 'left').textContent = leftWords(mine[item].leftMs);
+      return;
+    }
+    var isPr = item.indexOf('pr:') === 0;
+    var who = me ? me.who : '';
+    part(box, 'what').textContent = isPr ? 'Take part in this pull request.' : 'Take this task.';
+    part(box, 'anonrow').hidden = !isPr;
+    part(box, 'notice').textContent = isPr
+      ? 'A note on the pull request will say that ' + (part(box, 'anon').checked ? '"a developer"' : who) + ' is taking part' + (me && me.provider === 'google' && !part(box, 'anon').checked ? ' (your display name from Google)' : '') + '. The note is public on GitHub and stays there after the claim ends, after you give the task back and after you delete your account, because this site cannot change GitHub.'
+      : 'Nothing is posted on GitHub for this task. This page only shows it as taken, without your name.';
+  };
+  var openTask = function (row) {
+    var box = row.querySelector('[data-task]');
+    if (!box) return;
+    var item = row.getAttribute('data-item');
+    if (stateOf(item) === 'taken') return say('Someone has this one. Pick another.');
+    if (!box.hasChildNodes()) {
+      box.appendChild(document.getElementById('dev-task-t').content.firstElementChild.cloneNode(true));
+      // a Google display name is usually a real name: it is shown on GitHub only when the person unticks this; a GitHub login is public already
+      part(box, 'anon').checked = Boolean(me && me.provider === 'google');
+      part(box, 'anon').addEventListener('change', function () { fillTask(row, box); });
+      part(box, 'cancel').addEventListener('click', function () { box.hidden = true; });
+      var act = function (action) {
+        return send('/api/dev/claim/', { item: item, action: action, asDeveloper: part(box, 'anon').checked }).then(
+          function (o) {
+            if (o.res.ok) return readClaims().then(function () { fillTask(row, box); });
+            say(o.data && o.data.error === 'taken' ? 'Someone has this one. Pick another.' : o.data && o.data.error === 'limit' ? 'You hold three tasks already. Give one back first.' : o.data && o.data.error === 'gone' ? 'This task is no longer open.' : why(o.res, o.data));
+            return readClaims().then(function () { fillTask(row, box); });
+          },
+          function () { say(why({ status: 0 }, null)); },
+        );
+      };
+      part(box, 'take').addEventListener('click', function () { act('take'); });
+      part(box, 'give').addEventListener('click', function () { act('give'); });
+    }
+    fillTask(row, box);
+    box.hidden = !box.hidden;
+  };
 
   // ---- a heart
   var toggleLike = function (row) {
@@ -228,6 +362,9 @@
     } else if (act === 'comment') {
       e.preventDefault();
       openThread(row);
+    } else if (act === 'join') {
+      e.preventDefault();
+      openTask(row);
     }
   });
 })();

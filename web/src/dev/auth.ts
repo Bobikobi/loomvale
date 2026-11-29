@@ -12,6 +12,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import * as oauth from 'oauth4webapi';
+import { purgeClaims } from './claim-data';
 import { keys as socialKeys, purgeSocial } from './social-data';
 import type { DevStore } from './store';
 
@@ -384,6 +385,7 @@ export async function deleteAccount(request: Request, deps: Deps): Promise<Respo
   const token = readCookie(request, SESSION_COOKIE)!;
   const { user } = found;
   await purgeSocial(deps.store, user.id);
+  await purgeClaims(deps.store, user.id);
   // every sign-in of the account, in every browser, not only the one that pressed the button
   const others = await sessionList(deps.store, user.id);
   await deps.store.del(k.sess(token), ...others.map(k.sessByHash), k.usess(user.id), k.ident(user.provider, user.subject), k.user(user.id));
