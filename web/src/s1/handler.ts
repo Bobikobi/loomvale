@@ -8,7 +8,7 @@ import {
   S1_COUNTER_TTL_S,
   S1_RATE_LIMIT,
   S1_RATE_TTL_S,
-  S1_REPORTS_KEPT,
+  S1_REPORT_TTL_S,
   s1Keys,
   s1Valid,
   s1Window,
@@ -24,8 +24,8 @@ export interface S1Store {
   incr(key: string, ttlSeconds: number): Promise<number>;
   /** SADD with an expiry on the set. */
   sadd(key: string, member: string, ttlSeconds: number): Promise<void>;
-  /** LPUSH, then keep the newest `keep` entries. */
-  push(key: string, value: string, keep: number): Promise<void>;
+  /** Store an individually expiring report, keeping the newest reports for this record. */
+  pushReport(id: string, text: string, expiresAt: number): Promise<void>;
 }
 
 export interface S1Call {
@@ -93,7 +93,7 @@ export async function handleS1(store: S1Store | null, call: S1Call): Promise<Res
     }
     case 'report': {
       const { id, text } = body as S1Report;
-      await store.push(s1Keys.reports(id), text, S1_REPORTS_KEPT);
+      await store.pushReport(id, text, call.now.getTime() + S1_REPORT_TTL_S * 1000);
       break;
     }
   }
