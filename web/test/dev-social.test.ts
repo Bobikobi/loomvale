@@ -1,5 +1,7 @@
 // Likes, comments and moderation of the developers' area (public #727, stage 2, PR3) on a fake store: no network, no secret.
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deleteAccount, isTeam, SESSION_COOKIE, type Deps, type UserRecord } from '../src/dev/auth';
 import { commentDelete, comments, counts, like, likes, mod, report, type SocialDeps } from '../src/dev/social';
@@ -7,6 +9,7 @@ import { cleanComment, COMMENT_MAX_CHARS, keys, LIMITS, newCommentId, REPORT_HID
 import { gapItem, ITEM_PATTERN, itemsOf, prItem } from '../src/data/dev-items';
 import type { DevStore } from '../src/dev/store';
 import { FakeStore } from './dev-fake-store';
+import fixture from '../../schema/test/fixtures/hub-data.json';
 
 const ORIGIN = 'https://loomvale.vercel.app';
 const NOW = Date.parse('2026-11-29T10:00:00Z');
@@ -49,9 +52,22 @@ describe('item ids', () => {
     expect(a).not.toBe(b);
     expect(ITEM_PATTERN.test(a)).toBe(true);
     expect(ITEM_PATTERN.test(prItem(7))).toBe(true);
+    // the ids real records have: a slash in them (core/elder) was refused once, and the feed's gap rows could not be liked
+    expect(ITEM_PATTERN.test(gapItem({ rule: 'no_picture', id: 'core/elder', line: 'only the old 16 px picture' }))).toBe(true);
     for (const bad of ['pr:0', 'pr:-1', 'pr:1/../x', 'gap:x', '', 'pr:12 ', '__proto__']) expect(ITEM_PATTERN.test(bad), bad).toBe(false);
     const set = itemsOf({ feed: [{ number: 5 } as never], gaps: [{ rule: 'no_picture', id: 'x', line: 'one' } as never] });
     expect([...set]).toEqual(['pr:5', a]);
+  });
+});
+
+describe('the ids of the feed the site is built from', () => {
+  it('all match the pattern the server holds them to, the fixture and the data of this build alike', () => {
+    const built = join(import.meta.dirname, '../public/api/hub-data.json');
+    for (const hub of [fixture, ...(existsSync(built) ? [JSON.parse(readFileSync(built, 'utf8'))] : [])]) {
+      const ids = [...itemsOf(hub as never)];
+      expect(ids.length).toBeGreaterThan(0);
+      for (const id of ids) expect(ITEM_PATTERN.test(id), id).toBe(true);
+    }
   });
 });
 

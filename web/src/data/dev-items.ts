@@ -10,8 +10,8 @@ import type { HubData, HubGap } from '@game/schema/hub';
 export const prItem = (number: number): string => `pr:${number}`;
 export const gapItem = (g: Pick<HubGap, 'rule' | 'id' | 'line'>): string => `gap:${g.rule}:${g.id}:${createHash('sha256').update(g.line).digest('hex').slice(0, 8)}`;
 
-/** The shape any item id has; the server also checks it against the feed's own list. */
-export const ITEM_PATTERN = /^(pr:[1-9]\d{0,8}|gap:[a-z_]{2,40}:[A-Za-z0-9._:-]{1,120}:[0-9a-f]{8})$/;
+/** The shape any item id has (a record id has a slash in it: `core/elder`); the server also checks it against the feed's own list. */
+export const ITEM_PATTERN = /^(pr:[1-9]\d{0,8}|gap:[a-z_]{2,40}:[A-Za-z0-9._:/-]{1,120}:[0-9a-f]{8})$/;
 
 /** Every item the feed of this build lists. */
 export function itemsOf(hub: Pick<HubData, 'feed' | 'gaps'>): Set<string> {
