@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deleteAccount, isTeam, SESSION_COOKIE, type Deps, type UserRecord } from '../src/dev/auth';
 import { commentDelete, comments, counts, like, likes, mod, report, type SocialDeps } from '../src/dev/social';
-import { cleanComment, COMMENT_MAX_CHARS, keys, LIMITS, newCommentId, REPORT_HIDE_AT, THREAD_CAP } from '../src/dev/social-data';
+import { cleanComment, COMMENT_MAX_CHARS, keys, LIMITS, newCommentId, REPORT_HIDE_AT, REPORT_KEEP_S, THREAD_CAP } from '../src/dev/social-data';
 import { gapItem, ITEM_PATTERN, itemsOf, prItem } from '../src/data/dev-items';
 import type { DevStore } from '../src/dev/store';
 import { FakeStore } from './dev-fake-store';
@@ -377,5 +377,66 @@ describe('deleting an account', () => {
     expect(t13['comments']).toEqual([]);
     expect(store.sets.get(keys.mylikes('u-ada'))).toBeUndefined();
     expect([...store.data.keys(), ...store.sets.keys()].filter((k) => k.includes('u-ada'))).toEqual([]);
+  });
+});
+
+describe('a handled report is kept 90 days, an open one until it is handled (the owner\'s yes, 29 November 2026)', () => {
+  const DAY = 86400;
+  async function reported() {
+    const store = new FakeStore();
+    const writer = await person(store, 'writer');
+    const team = await person(store, 'maker', { provider: 'github', subject: '1', login: 'Bobikobi' });
+    const d = deps(store);
+    const id = (await body(await comments(say(writer.cookie, 'pr:12', 'spam'), d)))['comment'].id as string;
+    const rs = await Promise.all(['ra', 'rb', 'rc'].map((n) => person(store, n)));
+    for (const r of rs) await report(call('/api/dev/report/', { cookie: r.cookie, body: { item: 'pr:12', id } }), d);
+    const act = (action: string) => mod(call('/api/dev/mod/', { cookie: team.cookie, body: { action, item: 'pr:12', id } }), d);
+    return { store, d, id, act, writer, team };
+  }
+  const open = (store: FakeStore, id: string) => store.sets.get(keys.reports(id))?.size ?? 0;
+  const done = (store: FakeStore, id: string) => store.sets.get(keys.reportsDone(id))?.size ?? 0;
+
+  it('is 90 days of the store\'s own clock', () => {
+    expect(REPORT_KEEP_S).toBe(90 * DAY);
+  });
+  it('an open report stays however long nobody looks', async () => {
+    const { store, id } = await reported();
+    store.advance(400 * DAY);
+    expect(open(store, id)).toBe(3);
+    expect(store.deadline.has(keys.reports(id))).toBe(false);
+  });
+  it('approved (the team hides it): the reporters are there at 90 days minus a second and gone at 90 days plus a second', async () => {
+    const { store, id, act } = await reported();
+    expect((await act('hide')).status).toBe(200);
+    store.advance(90 * DAY - 1);
+    expect(open(store, id)).toBe(3);
+    store.advance(2);
+    expect(open(store, id)).toBe(0);
+    expect(store.sets.has(keys.reports(id))).toBe(false);
+  });
+  it('dismissed (the team shows it again): the open key is cleared at once, the reporters are kept 90 days under their own key, then gone', async () => {
+    const { store, id, act } = await reported();
+    expect((await act('unhide')).status).toBe(200);
+    expect(open(store, id)).toBe(0);
+    expect(done(store, id)).toBe(3);
+    store.advance(90 * DAY - 1);
+    expect(done(store, id)).toBe(3);
+    store.advance(2);
+    expect(done(store, id)).toBe(0);
+    expect(store.sets.has(keys.reportsDone(id))).toBe(false);
+  });
+  it('a block counts as handled for the named comment', async () => {
+    const { store, id, act } = await reported();
+    expect((await act('block')).status).toBe(200);
+    store.advance(90 * DAY + 1);
+    expect(open(store, id)).toBe(0);
+  });
+  it('deleting the comment ends its reports at once, open or kept', async () => {
+    const a = await reported();
+    await a.act('unhide');
+    const del = await commentDelete(call('/api/dev/comment-delete/', { cookie: a.team.cookie, body: { item: 'pr:12', id: a.id } }), a.d);
+    expect(del.status).toBe(200);
+    expect(done(a.store, a.id)).toBe(0);
+    expect(open(a.store, a.id)).toBe(0);
   });
 });
