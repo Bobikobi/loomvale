@@ -8,6 +8,28 @@ export class FakeStore implements DevStore {
   hashes = new Map<string, Map<string, string>>();
   /** how many commands were sent, for the cost lines in the PR body */
   commands = 0;
+  /** the store's clock in seconds, moved only by `advance`; a key with a deadline is gone once the clock reaches it, as in Redis */
+  now = 0;
+  deadline = new Map<string, number>();
+  /** let `seconds` pass: every key whose time is up goes */
+  advance(seconds: number): void {
+    this.now += seconds;
+    for (const [key, at] of [...this.deadline]) {
+      if (at > this.now) continue;
+      this.deadline.delete(key);
+      this.data.delete(key);
+      this.ttl.delete(key);
+      this.sets.delete(key);
+      this.hashes.delete(key);
+    }
+  }
+  private exists(key: string): boolean {
+    return this.data.has(key) || this.sets.has(key) || this.hashes.has(key);
+  }
+  async expire(key: string, ttl: number) {
+    this.commands++;
+    if (this.exists(key)) this.deadline.set(key, this.now + ttl);
+  }
   private hash(key: string): Map<string, string> {
     let h = this.hashes.get(key);
     if (!h) this.hashes.set(key, (h = new Map()));
@@ -25,14 +47,20 @@ export class FakeStore implements DevStore {
   async set(key: string, value: string, ttl?: number) {
     this.commands++;
     this.data.set(key, value);
-    if (ttl) this.ttl.set(key, ttl);
-    else this.ttl.delete(key);
+    if (ttl) {
+      this.ttl.set(key, ttl);
+      this.deadline.set(key, this.now + ttl);
+    } else {
+      this.ttl.delete(key);
+      this.deadline.delete(key);
+    }
   }
   async del(...keys: string[]) {
     this.commands++;
     for (const key of keys) {
       this.data.delete(key);
       this.ttl.delete(key);
+      this.deadline.delete(key);
       this.sets.delete(key);
       this.hashes.delete(key);
     }
