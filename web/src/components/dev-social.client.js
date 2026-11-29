@@ -195,7 +195,7 @@
     part(box, 'what').textContent = isPr ? 'Take part in this pull request.' : 'Take this task.';
     part(box, 'anonrow').hidden = !isPr;
     part(box, 'notice').textContent = isPr
-      ? 'A comment on the pull request will say that ' + (part(box, 'anon').checked ? '"a developer"' : who) + ' is taking part. That comment is public on GitHub' + (me && me.provider === 'google' ? ', and it shows your display name from Google' : '') + '.'
+      ? 'A note on the pull request will say that ' + (part(box, 'anon').checked ? '"a developer"' : who) + ' is taking part' + (me && me.provider === 'google' && !part(box, 'anon').checked ? ' (your display name from Google)' : '') + '. The note is public on GitHub and stays there after the claim ends, after you give the task back and after you delete your account, because this site cannot change GitHub.'
       : 'Nothing is posted on GitHub for this task. This page only shows it as taken, without your name.';
   };
   var openTask = function (row) {
@@ -205,6 +205,8 @@
     if (stateOf(item) === 'taken') return say('Someone has this one. Pick another.');
     if (!box.hasChildNodes()) {
       box.appendChild(document.getElementById('dev-task-t').content.firstElementChild.cloneNode(true));
+      // a Google display name is usually a real name: it is shown on GitHub only when the person unticks this; a GitHub login is public already
+      part(box, 'anon').checked = Boolean(me && me.provider === 'google');
       part(box, 'anon').addEventListener('change', function () { fillTask(row, box); });
       part(box, 'cancel').addEventListener('click', function () { box.hidden = true; });
       var act = function (action) {

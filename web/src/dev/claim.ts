@@ -8,7 +8,7 @@
  *  - GET /api/dev/mywork: the signed-in account's own claims, with the clock and where each stands.
  */
 import { clientIp, currentUser, json } from './auth';
-import { claimKeys, getClaim, giveBack, myWork, publicName, takeTask } from './claim-data';
+import { claimKeys, getClaim, giveBack, myWork, publicName, retain, takeTask } from './claim-data';
 import { clockOf, holds, linkOf } from '../../../tools/src/hub/claims';
 import { LIMITS, over } from './social-data';
 import { tooMany, validItem, write, type SocialDeps } from './social';
@@ -29,6 +29,7 @@ export const claim = (request: Request, deps: ClaimDeps): Promise<Response> =>
     if (await over(store, 'claim', user.id, LIMITS.claim, deps.now)) return tooMany(LIMITS.claim);
     if (action === 'give') {
       const gave = await giveBack(store, user, item);
+      if (gave === 'ok') await retain(store, user.id, deps.hub, deps.now);
       return gave === 'ok' ? json(200, { ok: true }) : gave === 'busy' ? json(409, { error: 'busy' }) : json(403, { error: 'not_yours' });
     }
     const r = await takeTask(store, user, item, body['asDeveloper'] === true, deps.hub, deps.now);
@@ -43,10 +44,17 @@ export async function claims(request: Request, deps: ClaimDeps): Promise<Respons
   try {
     if (await over(deps.store, 'read', clientIp(request), LIMITS.readAddress, deps.now)) return tooMany(LIMITS.readAddress);
     const taken: string[] = [];
+    const renewed = new Set<string>();
     for (const item of (await deps.store.smembers(claimKeys.all)).slice(0, 300)) {
       const c = await getClaim(deps.store, item);
-      if (c && deps.items.has(item) && holds(c, deps.hub, deps.now)) taken.push(item);
+      if (c && deps.items.has(item) && holds(c, deps.hub, deps.now)) {
+        taken.push(item);
+        // a commit on the pull request moved the claim's end: its record's expiry moves with it (privacy mend 1)
+        const seen = linkOf(item, deps.hub).activity;
+        if (seen && Date.parse(seen) > Date.parse(c.at)) renewed.add(c.uid);
+      }
     }
+    for (const uid of [...renewed].slice(0, 20)) await retain(deps.store, uid, deps.hub, deps.now);
     return new Response(JSON.stringify({ taken }), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
@@ -64,6 +72,7 @@ export async function mywork(request: Request, deps: ClaimDeps): Promise<Respons
     const found = await currentUser(request, deps);
     const headers: Record<string, string> = found?.renewed ? { 'Set-Cookie': found.renewed } : {};
     if (!found) return json(200, { signedIn: false, claims: [] }, headers);
+    await retain(deps.store, found.user.id, deps.hub, deps.now);
     return json(200, { signedIn: true, provider: found.user.provider, who: publicName(found.user, false), claims: await myWork(deps.store, found.user.id, deps.hub, deps.now) }, headers);
   } catch {
     return json(503, { error: 'store' });

@@ -59,7 +59,10 @@ export class FakeStore implements DevStore {
     this.commands++;
     if (this.data.has(key)) return false;
     this.data.set(key, value);
-    if (ttl) this.ttl.set(key, ttl);
+    if (ttl) {
+      this.ttl.set(key, ttl);
+      this.deadline.set(key, this.now + ttl);
+    }
     return true;
   }
   async del(...keys: string[]) {

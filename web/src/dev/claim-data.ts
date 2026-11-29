@@ -7,6 +7,10 @@
  *   myclaims:<uid>   set of the items an account has taken.
  *   claimlock:<item> a lock of ten seconds, held while a claim that ran out is replaced, so two takers cannot both replace it.
  *
+ * Retention (the privacy lane's mend 1): a claim record holds the account id, the time and the shown name, so it ends by itself. Its
+ * key and the account's `myclaims` key get a store expiry of the claim's end plus CLAIM_KEEP_DAYS, moved when the end moves (a commit on
+ * the pull request renews the claim: `retain`).
+ *
  * Whether a claim still holds is never stored: it is `holds()` of tools/src/hub/claims.ts over the hub data, the same for the
  * site and the loop. A claim that ran out is as good as free; the next person to take the task replaces it.
  */
@@ -26,6 +30,35 @@ export const claimKeys = {
 };
 
 export const DEVELOPER = 'a developer';
+/** a claim record is removed from the store this many days after the claim's own end (privacy mend 1; the lane's number) */
+export const CLAIM_KEEP_DAYS = 30;
+const DAY_S = 86400;
+
+/** Seconds a claim record may live: until its end plus CLAIM_KEEP_DAYS, at least one second. */
+export function keepSeconds(claim: Claim, hub: HubView, nowMs: number): number {
+  const end = Date.parse(clockOf(claim, linkOf(claim.item, hub), nowMs).expiresAt);
+  return Math.max(1, Math.ceil((end + CLAIM_KEEP_DAYS * DAY_S * 1000 - nowMs) / 1000));
+}
+
+/**
+ * Bring the store's expiry of an account's claims in line with the hub data now: each record lives until its end plus 30 days, the
+ * account's list until the last of them. A record that is gone is taken off the lists on the way.
+ */
+export async function retain(store: DevStore, uid: string, hub: HubView, nowMs: number): Promise<void> {
+  let latest = 0;
+  for (const item of await store.smembers(claimKeys.mine(uid))) {
+    const c = await getClaim(store, item);
+    if (!c || c.uid !== uid) {
+      await store.srem(claimKeys.mine(uid), item);
+      if (!c) await store.srem(claimKeys.all, item);
+      continue;
+    }
+    const ttl = keepSeconds(c, hub, nowMs);
+    await store.expire(claimKeys.claim(item), ttl);
+    latest = Math.max(latest, ttl);
+  }
+  if (latest > 0) await store.expire(claimKeys.mine(uid), latest);
+}
 const LABEL_MAX = 200;
 
 const parse = (text: string | null): Claim | null => {
@@ -73,7 +106,8 @@ export async function takeTask(store: DevStore, user: UserRecord, item: string, 
   const existing = await getClaim(store, item);
   if (existing && existing.uid === user.id && holds(existing, hub, nowMs)) return { ok: true, claim: existing, renewedOwn: true };
   if ((await heldBy(store, user.id, hub, nowMs)).length >= MAX_OPEN_CLAIMS) return { ok: false, why: 'limit' };
-  let written = await store.setnx(claimKeys.claim(item), JSON.stringify(claim));
+  const ttl = keepSeconds(claim, hub, nowMs);
+  let written = await store.setnx(claimKeys.claim(item), JSON.stringify(claim), ttl);
   if (!written) {
     const current = await getClaim(store, item);
     if (current && holds(current, hub, nowMs)) return { ok: false, why: 'taken' };
@@ -83,7 +117,7 @@ export async function takeTask(store: DevStore, user: UserRecord, item: string, 
       const again = await getClaim(store, item);
       if (again && holds(again, hub, nowMs)) return { ok: false, why: 'taken' };
       if (again) await store.srem(claimKeys.mine(again.uid), item);
-      await store.set(claimKeys.claim(item), JSON.stringify(claim));
+      await store.set(claimKeys.claim(item), JSON.stringify(claim), ttl);
       written = true;
     } finally {
       await store.del(claimKeys.lock(item));
@@ -91,6 +125,7 @@ export async function takeTask(store: DevStore, user: UserRecord, item: string, 
   }
   await store.sadd(claimKeys.all, item);
   await store.sadd(claimKeys.mine(user.id), item);
+  await retain(store, user.id, hub, nowMs);
   // two takes at once can both pass the count above: count again now that this one is written, and undo it if the account is over
   if ((await heldBy(store, user.id, hub, nowMs)).length > MAX_OPEN_CLAIMS) {
     await giveBack(store, user, item);

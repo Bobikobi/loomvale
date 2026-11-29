@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { HubFeedItem, HubGap } from '@game/schema/hub';
 import { deleteAccount, SESSION_COOKIE, type UserRecord } from '../src/dev/auth';
 import { claim, claims, mywork, type ClaimDeps } from '../src/dev/claim';
-import { claimKeys, getClaim, labelOf, myWork, publicName, takeTask } from '../src/dev/claim-data';
+import { CLAIM_KEEP_DAYS, claimKeys, getClaim, labelOf, myWork, publicName, takeTask } from '../src/dev/claim-data';
 import { MAX_OPEN_CLAIMS } from '../../tools/src/hub/claims';
 import { gapItem, prItem } from '../src/data/dev-items';
 import type { DevStore } from '../src/dev/store';
@@ -215,5 +215,49 @@ describe('the rules every write follows', () => {
     expect(await getClaim(store, A)).toBeNull();
     expect(await store.smembers(claimKeys.all)).toEqual([]);
     expect([...store.data.keys()].filter((k) => k.includes('myclaims'))).toEqual([]);
+  });
+});
+
+describe('a claim record ends by itself: its end plus 30 days (the privacy lane\'s mend 1)', () => {
+  const S = 86_400;
+  const left = (store: FakeStore, key: string) => (store.deadline.get(key) ?? Number.NaN) - store.now;
+  it('is 30 days', () => {
+    expect(CLAIM_KEEP_DAYS).toBe(30);
+  });
+  it('taking sets the expiry of the record and of the account\'s list to seven days plus 30', async () => {
+    const store = new FakeStore();
+    const ada = await person(store, 'ada');
+    await claim(take(ada.cookie, A), deps(store));
+    expect(left(store, claimKeys.claim(A))).toBe(37 * S);
+    expect(left(store, claimKeys.mine(ada.user.id))).toBe(37 * S);
+  });
+  it('the record is there at 37 days minus a second and gone at 37 days plus a second, with the account\'s list', async () => {
+    const store = new FakeStore();
+    const ada = await person(store, 'ada');
+    await claim(take(ada.cookie, A), deps(store));
+    store.advance(37 * S - 1);
+    expect(await getClaim(store, A)).not.toBeNull();
+    store.advance(2);
+    expect(await getClaim(store, A)).toBeNull();
+    expect(await store.smembers(claimKeys.mine(ada.user.id))).toEqual([]);
+  });
+  it('a commit on the pull request moves the end and the expiry with it, when the taken list is read', async () => {
+    const store = new FakeStore();
+    const ada = await person(store, 'ada');
+    await claim(take(ada.cookie, A), deps(store));
+    const renewed = hubOf([pull(30, new Date(NOW + 6 * DAY).toISOString(), [GAPS[0]!])]);
+    const later = deps(store, { now: NOW + 8 * DAY, hub: renewed });
+    await claims(call('/api/dev/claims/', { method: 'GET' }), later);
+    // the end is the commit plus seven days, now + 5 days; the record lives 30 days past it
+    expect(left(store, claimKeys.claim(A))).toBe(35 * S);
+    expect(left(store, claimKeys.mine(ada.user.id))).toBe(35 * S);
+  });
+  it('giving the task back leaves no record of it, and the account\'s list is emptied', async () => {
+    const store = new FakeStore();
+    const ada = await person(store, 'ada');
+    await claim(take(ada.cookie, A), deps(store));
+    expect((await claim(give(ada.cookie, A), deps(store))).status).toBe(200);
+    expect(await getClaim(store, A)).toBeNull();
+    expect(await store.smembers(claimKeys.mine(ada.user.id))).toEqual([]);
   });
 });
