@@ -1,0 +1,168 @@
+import { join } from 'node:path';
+import { beforeAll, expect, test } from 'vitest';
+import { type Bundle, type State, type Tile, gaitStepMs, makeWalkable, newState, step } from '@game/kernel';
+import { spendWalk } from '../../server/src/api';
+import { CONTENT_DIR } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
+import { loadBundle } from '../../tools/test/helpers/world';
+import { footOf, kitFeetOf } from '../src/kit-feet';
+import { ART_PX, BODY_BOX, Walker, canEnter, jumpTarget, pushOutOfDiscs, type Disc, type Open } from '../src/walking';
+
+const FIG = 'ceosisrael/glade-figs';
+const SIGN = 'core/base-kit:props/sign';
+const OAK = 'core/oak-trees';
+const AT: Tile = [2, 2];
+const CENTRE_Y = (AT[1] + 0.5) * ART_PX;
+const FRAME = 16;
+let base: Bundle;
+let player: State;
+
+beforeAll(() => {
+  base = loadBundle();
+  const start = step(base, newState(base, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  if (!start.ok) throw new Error(start.error);
+  player = start.state;
+});
+
+function readKitFoot(ref: string) {
+  const info = base.sprites[ref]!;
+  const [, creator, , ...file] = info.url.split('/');
+  const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
+  const frame = new Uint8Array(info.w * info.h * 4);
+  for (let y = 0; y < info.h; y++) frame.set(data.subarray(y * width * 4, (y * width + info.w) * 4), y * info.w * 4);
+  return footOf(frame, info.w, info.h, 4 / info.density);
+}
+
+/** Use the shipped props and PNGs on a small meadow so ground and other objects cannot mask their collisions. */
+function rig(kind: string, picked = false) {
+  const node = kind !== SIGN;
+  const id = `${kind}#1`;
+  const sign = base.map.props.find((p) => p.sprite === SIGN && p.solid)!;
+  const b: Bundle = {
+    ...base,
+    npcs: {},
+    restores: {},
+    instances: node ? { [id]: { kind: 'resource', source: kind, x: AT[0], y: AT[1] } } : {},
+    map: {
+      ...base.map, width: 6, height: 5, levels: undefined, ground: Array<string>(5).fill('......'),
+      props: node ? [] : [{ ...sign, x: AT[0], y: AT[1] }], slots: [],
+    },
+  };
+  const nodeAt = new Map(node ? [[AT.join(','), id]] : []);
+  const state = { ...player, nodes: picked ? { [id]: { readyAt: 60_000, draws: 1 } } : {} };
+  const s = { state, tick: 0, pos: [AT[0] - 1, AT[1]] as Tile, facing: 'right' as const };
+  const discs = kitFeetOf(b, readKitFoot)(s);
+  const walkable = makeWalkable(b, true);
+  const open = (x: number, y: number, from: Tile) => canEnter(b, walkable, nodeAt, s, x, y, from, true);
+  const body = new Walker();
+  body.place(s.pos);
+  return { b, s, body, discs, open, nodeAt };
+}
+
+test.each([{ kind: FIG, name: 'ready fig bush' }, { kind: SIGN, name: 'solid sign' }])('$name lets a walk pass at a quarter tile from its foot', ({ kind }) => {
+  const { s, b, body, open, discs, nodeAt } = rig(kind);
+  const foot = discs[0]!;
+  body.y = foot.y - ART_PX / 4;
+  const steps: Tile[] = [];
+  for (let i = 0; i < 45; i++) steps.push(...body.frame([1, 0], FRAME, gaitStepMs(b, s.state, 'walk'), open, discs));
+  expect(steps).toContainEqual(AT);
+  expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
+  expect(body.y).toBeCloseTo(foot.y - ART_PX / 4, 6);
+  expect(canEnter(b, makeWalkable(b), nodeAt, s, AT[0], AT[1])).toBe(false);
+  expect(jumpTarget(b, makeWalkable(b), nodeAt, s)).toBeUndefined();
+});
+
+test.each([{ kind: FIG, name: 'ready fig bush' }, { kind: SIGN, name: 'solid sign' }])('$name stops a head-on walk at the visible foot and the held direction goes around it', ({ kind }) => {
+  const { b, s, body, open, discs } = rig(kind);
+  const foot = discs[0]!;
+  body.y = foot.y;
+  const contactX = foot.x - foot.r - BODY_BOX.w / 2;
+  let touched = false;
+  for (let i = 0; i < 54; i++) {
+    body.frame([1, 0], FRAME, gaitStepMs(b, s.state, 'walk'), open, discs);
+    if (Math.abs(body.x - contactX) < 1e-6) touched = true;
+    const [x, y] = pushOutOfDiscs(body.x, body.y, discs);
+    expect(x).toBeCloseTo(body.x, 6);
+    expect(y).toBeCloseTo(body.y, 6);
+  }
+  expect(touched).toBe(true);
+  expect(body.y).toBeGreaterThan(foot.y);
+  expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
+});
+
+test('a picked bush has no foot and a felled oak still has its stump', () => {
+  const { b, s, body, open, discs } = rig(FIG, true);
+  expect(discs).toEqual([]);
+  for (let i = 0; i < 45; i++) body.frame([1, 0], FRAME, gaitStepMs(b, s.state, 'walk'), open, discs);
+  expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
+  expect(body.y).toBe(CENTRE_Y);
+  const stump = rig(OAK, true);
+  expect(stump.discs.length).toBeGreaterThan(0);
+  expect(stump.discs).not.toEqual(rig(OAK).discs);
+  expect(makeWalkable(stump.b)(AT[0], AT[1], stump.s.state.player)).toBe(false);
+});
+
+test('the hill lantern still blocks at its foot when the rock face prevents the push-out', () => {
+  const prop = base.map.props.find((p) => p.id === 'core/hill-lantern')!;
+  const b = { ...base, instances: {}, map: { ...base.map, props: [prop] } };
+  const s = { state: player, tick: 0, pos: player.player.at };
+  const discs = kitFeetOf(b, readKitFoot)(s);
+  const foot = discs[0]!;
+  const body = new Walker();
+  body.x = foot.x + 67;
+  body.y = foot.y + 67;
+  const walkable = makeWalkable(b, true);
+  const open = (x: number, y: number, from: Tile) => canEnter(b, walkable, new Map(), s, x, y, from, true);
+  for (let i = 0; i < 45; i++) {
+    body.frame([-1, -1], FRAME, gaitStepMs(b, player, 'walk'), open, discs);
+    const [x, y] = pushOutOfDiscs(body.x, body.y, discs);
+    expect(x).toBeCloseTo(body.x, 6);
+    expect(y).toBeCloseTo(body.y, 6);
+  }
+});
+
+function serverWalk(b: Bundle, start: State, body: Walker, open: Open, discs: readonly Disc[], input: readonly [number, number]): Tile[] {
+  let state = { ...start, player: { ...start.player, at: body.tile() } };
+  const stepMs = gaitStepMs(b, state, 'walk');
+  let credit = { at: 0, creditMs: 2 * stepMs, leg: null as Tile | null };
+  const steps: Tile[] = [];
+  for (let tick = FRAME; tick <= FRAME * 54; tick += FRAME) {
+    for (const at of body.frame(input, FRAME, stepMs, open, discs)) {
+      steps.push(at);
+      const paid = spendWalk(b, state, state.player.at, at, tick, credit.at, credit.creditMs, credit.leg);
+      expect(paid, `movement credit for ${state.player.at} to ${at} at ${tick} ms`).toBeDefined();
+      credit = paid!;
+      const move = { t: 'move', at } as const;
+      const result = step(b, state, move, tick, { validateTravel: true });
+      expect(result).toMatchObject({ ok: true, state: { player: { at } } });
+      expect(step(b, state, move, tick)).toMatchObject({ ok: true, state: { player: { at } } });
+      if (result.ok) state = result.state;
+    }
+  }
+  return steps;
+}
+
+test.each([FIG, SIGN, OAK])('the server accepts the reported steps past and around %s', (kind) => {
+  const { b, s, body, open, discs } = rig(kind);
+  for (const offset of [-ART_PX / 4, 0]) {
+    body.place(s.pos);
+    body.y = discs[0]!.y + offset;
+    const steps = serverWalk(b, s.state, body, open, discs, [1, 0]);
+    expect(steps).toContainEqual(AT);
+    expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
+  }
+});
+
+test.each([
+  { name: 'the marked stone', start: [406.6, 684] as const, input: [-1, 0] as const },
+  { name: 'the bell bush beside the dead tree', start: [1744, 727] as const, input: [-1, -1] as const },
+])('the server accepts a walk along the tile edge by $name', ({ start, input }) => {
+  const body = new Walker();
+  [body.x, body.y] = start;
+  const s = { state: player, tick: 0, pos: body.tile() };
+  const discs = kitFeetOf(base, readKitFoot)(s);
+  const walkable = makeWalkable(base, true);
+  const open: Open = (x, y, from) => canEnter(base, walkable, new Map(), s, x, y, from, true);
+  const steps = serverWalk(base, player, body, open, discs, input);
+  expect(steps.at(-1)).toEqual(body.tile());
+});

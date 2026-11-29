@@ -1810,7 +1810,7 @@
             "tier": 1,
             "hp": 16,
             "breath": 80,
-            "pace_ms": 190,
+            "pace_ms": 406,
             "moves": [
               {
                 "id": "bite",

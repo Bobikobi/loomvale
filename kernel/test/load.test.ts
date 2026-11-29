@@ -105,24 +105,24 @@ describe('weight', () => {
 });
 
 describe('the three paces', () => {
-  test('light up to three fifths of the limit, steady up to the limit, heavy above it, at 170, 190 and 230 ms a tile', () => {
+  test('light up to three fifths of the limit, steady up to the limit, heavy above it, at 364, 406 and 492 ms a tile', () => {
     const s = started('core/human');
     expect(loadBand(b, s)).toBe('light');
-    expect(walkStepMs(b, s)).toBe(170);
+    expect(walkStepMs(b, s)).toBe(364);
     s.player.bag['x/pebble'] = share(s, 600);
     expect(loadBand(b, s)).toBe('light');
     s.player.bag['x/pebble'] += 1;
     expect(loadBand(b, s)).toBe('steady');
-    expect(walkStepMs(b, s)).toBe(190);
+    expect(walkStepMs(b, s)).toBe(406);
     s.player.bag['x/pebble'] = loadLimit(b, s);
     expect(loadBand(b, s)).toBe('steady');
     s.player.bag['x/pebble'] += 1;
     expect(loadBand(b, s)).toBe('heavy');
-    expect(walkStepMs(b, s)).toBe(230);
+    expect(walkStepMs(b, s)).toBe(492);
   });
 
   test('the steady pace is the walk the world was measured at', () => {
-    expect(b.params.walk_step_ms).toBe(190);
+    expect(b.params.walk_step_ms).toBe(406);
   });
 
   test('an elf carries the same load four fifths as heavy for pace', () => {
@@ -156,7 +156,7 @@ describe('the three paces', () => {
     expect(step(b, light, { t: 'move', at: walked[3]! }, tick, { validateTravel: true }).ok).toBe(true);
     const heavy = started('core/human');
     heavy.player.bag['x/pebble'] = loadLimit(b, heavy) + 1;
-    expect(walkStepMs(b, heavy)).toBe(230);
+    expect(walkStepMs(b, heavy)).toBe(492);
     expect(step(b, heavy, { t: 'move', at: walked[3]! }, tick, { validateTravel: true }).ok).toBe(false);
   });
 });

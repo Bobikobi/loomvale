@@ -28,8 +28,8 @@ describe('pay_gap_ms and pay_sight_tiles', () => {
     expect(flat.pay_sight_tiles).toBe(5);
   });
 
-  test('the allowance at the core params is 241 steps', () => {
+  test('the allowance at the core params is 115 steps', () => {
     const p = flattenParams(file.params);
-    expect(Math.floor(p.pay_gap_ms / (2 * p.walk_step_ms)) + p.pay_sight_tiles).toBe(241);
+    expect(Math.floor(p.pay_gap_ms / (2 * p.walk_step_ms)) + p.pay_sight_tiles).toBe(115);
   });
 });

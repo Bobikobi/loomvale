@@ -9,7 +9,7 @@
  * figure and the animal walk on the walk map.
  *
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
- * clock, shadow (off), fog (the fog's own clock); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
+ * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
@@ -22,8 +22,10 @@ import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
+import { CloudShade } from './painted-cloud-shade';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
+import { edgeTintsFromHour } from './painted-sun-edge';
 import haloData from './painted-halo.json';
 import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
@@ -220,8 +222,6 @@ const FIGURE = { walk: 'painted:figure', idle: 'painted:figure_idle' } as const;
 const FIGURE_ANCHOR: [number, number] = [64, 90];
 /** art px walked per pose, measured on the sheets by the animation lane (slim_jog/measures.json `travelPerPose`) */
 const TRAVEL = { down: 13.561, left: 23.666, up: 13.586 } as const;
-/** the ground's lightness (0-1) under the feet below which the figure's edge is a lifted rim and above which it is a dark line */
-const EDGE_SPLIT = 0.3;
 /** the drawn sole of the figure's frame, in frame pixels from its top (the sheets' feet sit 4.7 px under the anchor) */
 const FIGURE_SOLE = 94.7;
 /**
@@ -841,6 +841,8 @@ export class PaintedMount {
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
   private lit?: Lit;
+  /** the cloud shade over the ground by day (painted-cloud-shade.ts); `hold=cloud` leaves it off */
+  private cloudShade?: CloudShade;
   /** the wind at the hour now (the table's field, wind.ts): the leaning pieces, the ground cover, the meadow's pass and the water's streaks read it */
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
@@ -1174,6 +1176,7 @@ export class PaintedMount {
     const x = this.x0 * T;
     const y = this.y0 * T;
     const textures = w.textures;
+    if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
       this.buildStream(x, y);
       return;
@@ -3412,6 +3415,7 @@ export class PaintedMount {
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
+    this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);
@@ -3558,19 +3562,14 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    const [r, g, b] = this.edgeRgb;
-    const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    // a dark ground gets a lifted rim (half the way to white), a light one a dark line (a quarter of its own colour)
-    const lift = (c: number): number => c + (255 - c) * 0.55;
-    const rgb = luma < EDGE_SPLIT ? [lift(r), lift(g), lift(b)] : [r * 0.25, g * 0.25, b * 0.25];
-    const tint = (Math.round(rgb[0]!) << 16) | (Math.round(rgb[1]!) << 8) | Math.round(rgb[2]!);
+    const tints = edgeTintsFromHour(this.lit, this.edgeRgb, null);
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     this.edge.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
     });
   }
 
