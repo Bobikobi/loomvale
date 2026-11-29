@@ -114,6 +114,9 @@ import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
+import { GradePass, installGrade } from '../painted-grade';
+import { gradeAt } from '../grade-shader';
+import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
@@ -437,6 +440,9 @@ export class WorldScene extends Phaser.Scene {
   private foeBars!: FoeBarLayer;
   /** the old picture's dark frame, drawn under the cut-out instead of as a filter over everything (WebGL) */
   private vignette: Phaser.GameObjects.Image | undefined;
+  /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
+  private grade: GradePass | undefined;
+  private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -2388,6 +2394,17 @@ export class WorldScene extends Phaser.Scene {
       // a renderer without filters still plays; it only looks newer
       return;
     }
+    // the painted valley's grade is its own try: a renderer that refuses the pass still gets the cutout and the frame below
+    if (app.painted && RICH.light) {
+      try {
+        if (installGrade(this.game)) {
+          this.grade = new GradePass(cam);
+          cam.filters.external.add(this.grade);
+        }
+      } catch {
+        this.grade = undefined;
+      }
+    }
     // the player is cut out of the haze and the frame: a stencil of the player's shape goes down before the
     // mist, and is cleared once the frame is drawn. A filter on the haze layer would do it too, but a filtered
     // see-through layer comes out brighter than it is
@@ -2397,6 +2414,19 @@ export class WorldScene extends Phaser.Scene {
     this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(new URLSearchParams(window.location.search).get('frame') !== 'off');
     this.uncut = this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
+  }
+
+  /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
+  private stepGrade(): void {
+    const g = this.grade;
+    const m = app.painted;
+    if (!g || !m) return;
+    const cam = this.cameras.main;
+    const rows = (this.gradeRows ??= lightRowsOf(m.scene));
+    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
+    if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const v = cam.worldView;
+    g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }
 
   /** The stencil's copy of the player takes the player's frame, place, flip and crop, every frame. */
@@ -2945,6 +2975,7 @@ export class WorldScene extends Phaser.Scene {
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
     app.painted?.update(time, delta);
+    this.stepGrade();
     this.effects.update(time);
     for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
     for (const d of this.drifting) d.update(time);

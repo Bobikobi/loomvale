@@ -277,7 +277,7 @@ async function run(page: Page, url: string): Promise<void> {
   // dark out in the wild opens the night's one warning box (ui.ts warnAtNight), and an open box holds the world: tapped away
   await page.waitFor(`!!document.querySelector('.dialog')`, "the night's warning", 5000);
   await me.clearPlainDialog();
-  await page.waitFor(`(() => { const p = __stealth.predator(); return !!p && !!p.heading && (p.heading[0] !== 0 || p.heading[1] !== 0); })()`, 'the wolf on its round', 20_000);
+  await page.waitFor(`(() => { const p = __stealth.predator(); return !!p && !!p.heading && (p.heading[0] !== 0 || p.heading[1] !== 0); })()`, 'the wolf on its round', 30_000);
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the wolf began a chase on the approach');
 
   // The threat telegraph's near beat, muted (NEXT.md 12 c): near the wolf the prowl is asked for, and nothing leaves
@@ -289,15 +289,15 @@ async function run(page: Page, url: string): Promise<void> {
   console.log(`telegraph: prowl asked at ${prowl.toFixed(3)} beside the moon bank, muted output ${level}`);
   if (level !== 0) throw new Error(`muted, the output is ${level}, not 0`);
 
-  // The open tile beside the moonreed (10,25) is out of the wolf's eyes for about 3 s of each 6 s round, and the gather takes 2.5 s
+  // The open tile beside the moonreed (10,25) is out of the wolf's eyes for about 6.4 s of each 12.8 s round (3 s of 6 s before the wolf's clock was scaled with the pace of 29.11), and the gather takes 2.5 s
   // (`active_ms`): the kernel starts a chase on an act (a step, a gather begun or ended) that it sees. So, as the kernel flow reads the
   // wolf ahead (game/test/stealth-flow.test.ts), the steps start from what its round will see: up into the reeds' cover (10,26) once that
-  // tile stays unseen until the player leaves it again, then up onto 10,25 when it stays unseen from the arrival (a step is 190 ms) to past
+  // tile stays unseen until the player leaves it again, then up onto 10,25 when it stays unseen from the arrival (a step is 364 ms empty-handed, 190 ms before the pace pick of 29.11, which moved every bound below by 174 ms) to past
   // the gather's end, with a margin of about 300 ms for the page's own latency. The wolf passes 11,25, beside the reeds' tile, once a round,
   // and a player standing there is seen even in cover: so the step into the reeds comes once it has passed, within a second of the window.
-  await page.waitFor<boolean>(`__stealth.clear(10, 26, 0, 1800) && __stealth.clear(10, 25, 1000, 2950)`, 'the wolf to pass the reeds going north', 20_000);
+  await page.waitFor<boolean>(`__stealth.clear(10, 26, 0, 1974) && __stealth.clear(10, 25, 1174, 3124)`, 'the wolf to pass the reeds going north', 30_000);
   await me.step('up');
-  await page.waitFor<boolean>(`__stealth.clear(10, 25, 150, 2950) && __stealth.clear(10, 26, 0, 400)`, 'the wolf eyes to face away', 20_000);
+  await page.waitFor<boolean>(`__stealth.clear(10, 25, 324, 3124) && __stealth.clear(10, 26, 0, 574)`, 'the wolf eyes to face away', 30_000);
   const ticks: Record<string, unknown> = { window: await page.eval<number>('__game.session.tick'), chaseBefore: await page.eval('__game.session.state.player.chase') };
   await me.step('up');
   ticks.arrived = await page.eval<number>('__game.session.tick');
@@ -327,7 +327,7 @@ async function run(page: Page, url: string): Promise<void> {
   await page.waitFor<Predator>(`(() => {
     const p = __stealth.predator([10, 25]);
     return p && p.seesPlayer ? p : null;
-  })()`, 'the open tile to enter the wolf cone', 20_000).catch(async (error: unknown) => {
+  })()`, 'the open tile to enter the wolf cone', 30_000).catch(async (error: unknown) => {
     const debug = await page.eval(`(() => { const s = __game.session; return { tick: s.tick, paused: s.paused, state: __stealth.state(), wolf: __stealth.predator(), target: __stealth.predator([10, 25]), chase: s.state.player.chase }; })()`);
     throw new Error(`${error instanceof Error ? error.message : error}: ${JSON.stringify(debug)}`);
   });
