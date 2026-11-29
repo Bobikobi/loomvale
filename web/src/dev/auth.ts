@@ -210,10 +210,26 @@ async function exchange(provider: Provider, c: ProviderConfig, callbackUrl: URL,
 const k = {
   oauth: (state: string) => `dev:oauth:${sha256(state)}`,
   sess: (token: string) => `dev:sess:${sha256(token)}`,
+  /** the session names (hashes of the tokens) of an account, a JSON list, so deleting the account can take every one */
+  usess: (uid: string) => `dev:usess:${uid}`,
+  sessByHash: (hash: string) => `dev:sess:${hash}`,
   user: (id: string) => `dev:user:${id}`,
   ident: (provider: Provider, subject: string) => `dev:ident:${provider}:${subject}`,
   rate: (ip: string, minute: number) => `dev:rate:auth:${sha256(ip).slice(0, 24)}:${minute}`,
 };
+
+/** Most sign-ins an account keeps at once; a new one past it ends the oldest. */
+export const MAX_SESSIONS = 10;
+
+async function sessionList(store: DevStore, uid: string): Promise<string[]> {
+  const list = parse<unknown>(await store.get(k.usess(uid)));
+  return Array.isArray(list) ? list.filter((h): h is string => typeof h === 'string') : [];
+}
+
+async function saveSessionList(store: DevStore, uid: string, list: string[]): Promise<void> {
+  if (list.length) await store.set(k.usess(uid), JSON.stringify(list), SESSION_TTL_S);
+  else await store.del(k.usess(uid));
+}
 
 async function limited(store: DevStore, ip: string, now: number): Promise<boolean> {
   const n = await store.incr(k.rate(ip, Math.floor(now / 1000 / AUTH_RATE.windowS)), AUTH_RATE.windowS);
@@ -279,6 +295,10 @@ export async function callback(request: Request, provider: Provider, deps: Deps)
   const token = newToken();
   const exp = Math.floor(deps.now / 1000) + SESSION_TTL_S;
   await deps.store.set(k.sess(token), JSON.stringify({ uid: user.id, exp } satisfies SessionRecord), SESSION_TTL_S);
+  const list = [...(await sessionList(deps.store, user.id)), sha256(token)];
+  const ended = list.splice(0, Math.max(0, list.length - MAX_SESSIONS));
+  if (ended.length) await deps.store.del(...ended.map(k.sessByHash));
+  await saveSessionList(deps.store, user.id, list);
   return redirect(safeNext(saved.next), [
     ['Set-Cookie', cookie(SESSION_COOKIE, token, SESSION_TTL_S)],
     ['Set-Cookie', cleared(STATE_COOKIE)],
@@ -318,12 +338,16 @@ export async function signout(request: Request, deps: Deps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { Allow: 'POST' });
   if (!fromThisSite(request)) return json(403, { error: 'origin' });
   const token = readCookie(request, SESSION_COOKIE);
-  if (token && deps.store) await deps.store.del(k.sess(token));
+  if (token && deps.store) {
+    const sess = parse<SessionRecord>(await deps.store.get(k.sess(token)));
+    await deps.store.del(k.sess(token));
+    if (sess?.uid) await saveSessionList(deps.store, sess.uid, (await sessionList(deps.store, sess.uid)).filter((h) => h !== sha256(token)));
+  }
   return new Response(null, { status: 204, headers: { 'Set-Cookie': cleared(SESSION_COOKIE), ...noStore } });
 }
 
 /**
- * POST /api/dev/account with `{"delete":true}`: remove the account, its identity record and this session. What a developer
+ * POST /api/dev/account with `{"delete":true}`: remove the account, its identity record and every session of it. What a developer
  * made with it (likes, comments, claims) is deleted by the stages that make them, which hook in here.
  */
 export async function deleteAccount(request: Request, deps: Deps): Promise<Response> {
@@ -335,6 +359,8 @@ export async function deleteAccount(request: Request, deps: Deps): Promise<Respo
   if (!body || typeof body !== 'object' || (body as Record<string, unknown>)['delete'] !== true) return json(400, { error: 'confirm' });
   const token = readCookie(request, SESSION_COOKIE)!;
   const { user } = found;
-  await deps.store.del(k.sess(token), k.ident(user.provider, user.subject), k.user(user.id));
+  // every sign-in of the account, in every browser, not only the one that pressed the button
+  const others = await sessionList(deps.store, user.id);
+  await deps.store.del(k.sess(token), ...others.map(k.sessByHash), k.usess(user.id), k.ident(user.provider, user.subject), k.user(user.id));
   return new Response(null, { status: 204, headers: { 'Set-Cookie': cleared(SESSION_COOKIE), ...noStore } });
 }

@@ -13,7 +13,9 @@ const text = page
   .replace(/<script[\s\S]*?<\/script>/g, '')
   .replace(/<style[\s\S]*?<\/style>/g, '')
   .replace(/<[^>]+>/g, ' ')
-  .replace(/\s+/g, ' ');
+  .replace(/&#39;/g, "'")
+  .replace(/\s+/g, ' ')
+  .replace(/ ([,.;:])/g, '$1');
 
 describe('the privacy page', () => {
   it('is a page of the area with its own title, one h1, and the day/night frame', () => {
@@ -33,12 +35,13 @@ describe('the privacy page', () => {
       'We use this only to keep you signed in',
       'Signing in is optional',
       'Google or GitHub learns that you signed in here',
-      'Loomvale is run by the owner of the Loomvale project (GitHub account Bobikobi)',
-      'to see, correct or delete what we hold',
+      "Loomvale's maintainer, GitHub account Bobikobi, is responsible",
+      'To see what we hold about you, to correct it, or to have it deleted',
       'for people 13 or older',
     ]) expect(text, phrase).toContain(phrase);
     const article = page.slice(page.indexOf('<article'), page.indexOf('</article>'));
-    expect(article).toContain('href="https://github.com/Bobikobi/loomvale/issues"');
+    expect(article).toContain('href="https://github.com/Bobikobi/loomvale/issues/new?template=privacy.yml"');
+    expect(article).toContain('>Who is responsible, and your rights</h2>');
     expect(article).not.toContain('Bobikobi/GAME');
   });
   it('says nothing about what is not built: no task confirm step, no claim, and it does not say nothing reaches anyone else', () => {

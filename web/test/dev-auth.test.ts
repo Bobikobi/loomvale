@@ -279,6 +279,41 @@ describe('the session', () => {
   });
 });
 
+describe('deleting the account takes every sign-in of it, not only this browser\'s (privacy finding F4)', () => {
+  const sessionKeys = (store: FakeStore) => [...store.data.keys()].filter((k) => k.startsWith('dev:sess:'));
+  it('two browsers signed in to one account: deleting from one leaves no session record of the other', async () => {
+    const first = await signIn('github');
+    const second = await signIn('github', { store: first.store });
+    const a = cookieValue(first.back, SESSION_COOKIE)!;
+    const b = cookieValue(second.back, SESSION_COOKIE)!;
+    expect(a).not.toBe(b);
+    expect(sessionKeys(first.store)).toHaveLength(2);
+    const d = deps({}, first.store);
+    const res = await deleteAccount(req('/api/dev/account', { method: 'POST', body: '{"delete":true}', cookie: `${SESSION_COOKIE}=${a}`, origin: ORIGIN }), d);
+    expect(res.status).toBe(204);
+    expect(sessionKeys(first.store)).toEqual([]);
+    expect([...first.store.data.keys()].filter((k) => /^dev:(user|ident|sess|usess):/.test(k))).toEqual([]);
+    expect(await currentUser(req('/x', { cookie: `${SESSION_COOKIE}=${b}` }), d)).toBeNull();
+  });
+  it('signing out takes only that session off the account\'s list; the other browser stays signed in', async () => {
+    const first = await signIn('github');
+    const second = await signIn('github', { store: first.store });
+    const d = deps({}, first.store);
+    await signout(req('/api/dev/signout', { method: 'POST', cookie: `${SESSION_COOKIE}=${cookieValue(first.back, SESSION_COOKIE)!}`, origin: ORIGIN }), d);
+    expect(sessionKeys(first.store)).toHaveLength(1);
+    expect(await currentUser(req('/x', { cookie: `${SESSION_COOKIE}=${cookieValue(second.back, SESSION_COOKIE)!}` }), d)).not.toBeNull();
+    const list = JSON.parse(first.store.data.get([...first.store.data.keys()].find((k) => k.startsWith('dev:usess:'))!)!) as string[];
+    expect(list).toHaveLength(1);
+  });
+  it('an account that signs in on many browsers keeps at most ten sessions: the oldest one is ended, never left without an index', async () => {
+    const first = await signIn('github');
+    for (let i = 0; i < 11; i++) await signIn('github', { store: first.store });
+    const list = JSON.parse(first.store.data.get([...first.store.data.keys()].find((k) => k.startsWith('dev:usess:'))!)!) as string[];
+    expect(list).toHaveLength(10);
+    expect(sessionKeys(first.store)).toHaveLength(10);
+  });
+});
+
 describe('what a provider hands us is cleaned', () => {
   it('keeps a name as plain text of at most 60 characters, never empty', () => {
     expect(cleanName('  Ada\u0000 \n Lovelace‮ ')).toBe('Ada Lovelace');
