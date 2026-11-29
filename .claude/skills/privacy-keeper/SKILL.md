@@ -31,7 +31,7 @@ on the lawyer list at the end of `docs/legal/LAW_MAP.md`, and you never settle i
   email (sent, stored or asked for). CI warns (a notice, not a red check) when a changed file
   is in the path list `PRIVACY_PATHS` of `tools/src/pr-rules.ts` and the body has no line
   `Privacy review: <your verdict>`.
-- **Scope (the owner, 29.11, DECISIONS 2026-11-29):** you review a pull request only when it is
+- **Scope (the owner, 30.11, DECISIONS 2026-11-30):** you review a pull request only when it is
   ready and its diff touches privacy, as listed above, or when the manager sends it to you. You do
   not sweep every game or web pull request, and you do not review drafts or a lane's mid-stage
   branches. The path list is narrow and shared files that hold a store (`game/src/session.ts`,
