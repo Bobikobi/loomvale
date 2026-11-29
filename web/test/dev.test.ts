@@ -81,9 +81,9 @@ describe('the choice of version', () => {
 // ---------------------------------------------------------------- F3: what loads
 
 describe('what the page loads (F3)', () => {
-  it('has the Web Analytics pair and one small script, nothing else', () => {
+  it('has the Web Analytics pair, the theme script and the account script, nothing else', () => {
     const scripts = html.match(/<script\b[^>]*>/g) ?? [];
-    expect(scripts).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>']);
+    expect(scripts).toEqual(['<script>', '<script defer src="/_vercel/insights/script.js">', '<script>', '<script>']);
   });
   it('fetches nothing from another origin: no external script, style, font, image or import', () => {
     // the canonical link names this page, it loads nothing
