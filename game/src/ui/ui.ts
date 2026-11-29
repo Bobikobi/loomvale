@@ -178,6 +178,16 @@ export class UI {
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
     mountTouch(root);
     window.addEventListener('resize', () => this.clearTouchControls());
+    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code !== 'Escape' || this.hudMap.hidden || this.layers.length > 0) return;
+        e.stopImmediatePropagation();
+        this.closeMinimap();
+      },
+      true,
+    );
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
