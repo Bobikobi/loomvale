@@ -1,7 +1,7 @@
 # Personal-data inventory
 
 Every place the public game and site take, store or send personal data, read from the code on `develop`, not from memory.
-Read by the privacy keeper ([skill](../../.claude/skills/privacy-keeper/SKILL.md)); the laws it is held against are in [LAW_MAP.md](LAW_MAP.md). Public tracker: #995.
+Read by the privacy keeper ([skill](../../.claude/skills/privacy-keeper/SKILL.md)); the laws it is held against are in [LAW_MAP.md](LAW_MAP.md). Both files land in the next privacy pull request; until then these two links are dead. Public tracker: #995.
 
 - **Last read:** 2026-11-29, `develop` at `d89b4a1e`.
 - **Row ids are stable.** `LAW_MAP.md`, the `/privacy/` page table and the skill point at them. A row is never renumbered; a retired row is marked `RETIRED`.
