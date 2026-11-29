@@ -22,6 +22,13 @@ describe('every tree is an object (the audit of a land)', () => {
     expect(mergedTreePieces(wood)).toEqual([]);
   });
 
+  test("does not count a neighbour's foot standing under the canopy's upper part", () => {
+    const overlap = land([piece(7, 100, 100, 80, 120), piece(8, 150, 100, 80, 120)], [[120, 210, 4], [200, 215, 4]]);
+    expect(mergedTreePieces(overlap)).toEqual([]);
+    const high = land([piece(7, 100, 100, 80, 120)], [[120, 210, 4], [160, 110, 4]]);
+    expect(mergedTreePieces(high)).toEqual([]);
+  });
+
   test('a land without feet has nothing to report', () => {
     expect(mergedTreePieces({ width: 100, height: 100, objects: [piece(1, 0, 0, 50, 50)] })).toEqual([]);
   });

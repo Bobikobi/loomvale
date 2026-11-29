@@ -1,7 +1,6 @@
 /** The arithmetic of a fight that content is held to (COMBAT 4.9), on the core's wolf. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Bundle, cycleHarm, cycleTicks, feltMs, handStrikeHarm, hitsToFell, moveHarm, windowsPerCycle } from '@game/kernel';
-import { type FightWorld, fightCreature, fightPlayer, fightTick, hpCap } from '@game/kernel';
+import { type Bundle, type FightWorld, cycleHarm, cycleTicks, feltMs, fightCreature, fightPlayer, fightTick, handStrikeHarm, hitsToFell, hpCap, moveHarm, windowsPerCycle } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { fightArena, playedState } from './fight-scripts.js';
 
@@ -55,9 +54,10 @@ describe('fight arithmetic', () => {
  * attributes' keys wait for the combat wave, and 'tech' is refused "not implemented"; only the hand is held here.
  * Rows: the floor ate a +5% tool bonus at bare_base 8 (rules audit 29.11), so the number now has to show.
  */
+type ItemDefLike = NonNullable<Parameters<typeof handStrikeHarm>[1]>;
 describe('G86: the tool in the hand shows', () => {
   /** The hand permilles whose floored harm does not rise above the bare base. */
-  const hidden = (params: Bundle['params'], tool: Pick<ItemDefLike, 'tool'>): number[] => {
+  const hidden = (params: Bundle['params'], tool: ItemDefLike): number[] => {
     const out: number[] = [];
     for (let permille = 1001; permille <= params.combat.tool_strike_permille; permille++) {
       const p = structuredClone(params);
@@ -66,7 +66,6 @@ describe('G86: the tool in the hand shows', () => {
     }
     return out;
   };
-  type ItemDefLike = Parameters<typeof handStrikeHarm>[1] & object;
 
   it('gives the live tool strike more harm than the bare base', () => {
     const tool = b.items['core/walking-staff']!;

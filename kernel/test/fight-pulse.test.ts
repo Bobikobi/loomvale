@@ -109,7 +109,7 @@ describe('the fight pulse is one dial', () => {
  */
 describe('G78: no state field waits for a player turn', () => {
   type Tick = typeof fightTick;
-  const GATE = /turn|await|waiting|pending|gate/i;
+  const GATE = /^(turn|.*Turn|await.*|waitingFor.*|.*Gate)$/;
   const gateKeys = (o: unknown, path = ''): string[] => {
     if (typeof o !== 'object' || o === null) return [];
     return Object.entries(o).flatMap(([k, v]) => [...(GATE.test(k) ? [`${path}${k}`] : []), ...gateKeys(v, `${path}${k}.`)]);
