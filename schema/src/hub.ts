@@ -261,7 +261,7 @@ export const HubFeedItem = Type.Object(
       Type.String({
         pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$',
         description:
-          "When the newest commit of the pull request was made (the head commit's committer date, UTC, ISO 8601). Unlike `updated_at`, a comment, a label or the community loop's own note does not move it, so it is what says people are still working. Absent when GitHub could not be asked.",
+          "When the newest commit of the pull request was made (the head commit's committer date, UTC, ISO 8601). Unlike `updated_at`, a comment, a label or the community loop's own note does not move it, so it is what says people are still working. Never later than `updated_at`, which GitHub records itself: a commit's own date is typed by its author. Absent when GitHub could not be asked.",
       }),
     ),
     missing: Type.Array(HubGap, { maxItems: 3, description: 'The gaps of the records this pull request changes.' }),
