@@ -34,7 +34,9 @@ import { GAME_TITLE, REPO_URL, REVIEW_KEY } from '../config';
 import {
   type FeedbackContext,
   type FeedbackPayload,
+  FEEDBACK_NOTICE,
   FEEDBACK_TEXT_MAX,
+  REVIEW_NOTICE,
   buildFeedbackPayload,
   failureMessage,
   isEmptyFeedback,
@@ -1190,7 +1192,7 @@ export function openFeedback(ui: UI): void {
     });
   });
   p.body.replaceChildren(
-    h('p', null, 'Tell us what you think. Your message carries where you are in the game and the version, nothing about you.'),
+    h('p', null, FEEDBACK_NOTICE),
     text,
     note,
     h('div', { class: 'actions' }, send),
@@ -1315,7 +1317,7 @@ export function openOpeningReview(ui: UI): Promise<void> {
       p.close();
     }, 'small');
     p.body.replaceChildren(
-      h('p', null, 'A few quick questions, once. Nothing about you is sent.'),
+      h('p', null, REVIEW_NOTICE),
       h('h3', null, 'How was it?'),
       stars,
       chips('What felt best?', LIKED, liked),

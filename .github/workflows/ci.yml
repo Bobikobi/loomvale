@@ -20,12 +20,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # schemas, content, lint, types, unit tests, the build and the database: about 2.5 minutes green
+  # schemas, content, lint, types, unit tests, the build and the database: 10 to 14 minutes green on 29.11.2026 (about 340 test files)
   checks:
     name: Check, test and build
     runs-on: ubuntu-24.04
-    # about 3x its green time (170-205 s): a slow evening on the runners must not read as red
-    timeout-minutes: 15
+    # measured, not the 170-205 s this was set from: the step "Schemas, lint, types, tests and build" took 599 s (run 46236090698, attempt 2,
+    # green) and 825 s (its attempt 1, cancelled by the old limit of 15 minutes in the steps after it); run 46240015451 attempt 1 was
+    # cancelled the same way at 15:03. The test run alone is 550-760 s. About 1.7x the slowest green time: a slow evening must not read as red
+    timeout-minutes: 25
     # the base the checks against develop compare with (tools/src/decisions/base.ts): on a pull request
     # the checkout is the merge commit, so HEAD^1 is the tip of the base branch; a push has no base
     env:

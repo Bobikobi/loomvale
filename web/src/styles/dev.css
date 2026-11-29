@@ -906,3 +906,34 @@ a {
   color: var(--alert);
   font-weight: 700;
 }
+
+/* a page of plain reading (the privacy page): one narrow column, the headings set apart, lists with their own marks */
+.prose {
+  max-width: 40em;
+  padding: var(--s-8) 0 var(--s-12);
+}
+.prose h1 {
+  font: var(--w-display) 34px / 40px var(--font-display);
+}
+.prose h2 {
+  margin-top: var(--s-8);
+  font: var(--w-display2) 22px / 28px var(--font-display);
+}
+.prose p,
+.prose ul {
+  margin-top: var(--s-3);
+}
+.prose ul {
+  padding-left: var(--s-6);
+  list-style: disc;
+}
+.prose li + li {
+  margin-top: var(--s-2);
+}
+.prose code {
+  font: 400 var(--t-s) / 24px ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.prose .lead {
+  margin-top: var(--s-3);
+}

@@ -163,16 +163,23 @@ describe('a hunted kind', () => {
     expect(found).toContain('params.hunt.meat_spoil_d: the meat goes before the rest: keep meat_spoil_d at or under hide_spoil_d (HUNTING 6)');
   });
 
-  it('is never protected, and holds the spawn cap of its danger', () => {
-    expect(ours(world(GOODS, [hare(HUNT, { protected: true })]))).toContain(
-      'map.creatures.kinds.core/hare.hunt: a protected creature is never dressed: drop "hunt" or "protected" (HUNTING 10)',
-    );
-    expect(ours(world(GOODS, [hare({ ...HUNT, spawn: { cap_per_1000: 13, refill_d: 1 } })]))).toContain(
-      'map.creatures.kinds.core/hare.hunt.spawn.cap_per_1000: at most 12 per 1000 habitat tiles at danger 0 (HUNTING 8), not 13',
-    );
-    expect(ours(world(GOODS, [hare({ ...HUNT, danger: 2, spawn: { cap_per_1000: 5, refill_d: 3 } })]))).toContain(
-      'map.creatures.kinds.core/hare.hunt.danger: a small animal does not hunt the player: danger 2 is medium or large (HUNTING 8)',
-    );
+  // one world is a full content check (about 4.5 s), so the three worlds of this rule are three tests, as the refill minutes below
+  describe('is never protected, and holds the spawn cap of its danger', () => {
+    it('a protected creature is never dressed', () => {
+      expect(ours(world(GOODS, [hare(HUNT, { protected: true })]))).toContain(
+        'map.creatures.kinds.core/hare.hunt: a protected creature is never dressed: drop "hunt" or "protected" (HUNTING 10)',
+      );
+    });
+    it('at danger 0 the cap is 12 per 1000 habitat tiles, not 13', () => {
+      expect(ours(world(GOODS, [hare({ ...HUNT, spawn: { cap_per_1000: 13, refill_d: 1 } })]))).toContain(
+        'map.creatures.kinds.core/hare.hunt.spawn.cap_per_1000: at most 12 per 1000 habitat tiles at danger 0 (HUNTING 8), not 13',
+      );
+    });
+    it('a small animal does not hunt the player: danger 2 is medium or large', () => {
+      expect(ours(world(GOODS, [hare({ ...HUNT, danger: 2, spawn: { cap_per_1000: 5, refill_d: 3 } })]))).toContain(
+        'map.creatures.kinds.core/hare.hunt.danger: a small animal does not hunt the player: danger 2 is medium or large (HUNTING 8)',
+      );
+    });
   });
 
   // one world is a full content check (about 4.5 s), so the six worlds of this rule are six tests: together in one test they took 27 s of its 30 s
