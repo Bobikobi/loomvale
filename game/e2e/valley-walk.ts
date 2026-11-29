@@ -22,13 +22,14 @@
  * every run's own JSON stays, so the other runs' freezes are not lost to the best-of.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
 import { bestOf, bootBytes, stopsOf, summarize, type FrameLog, type FrameSummary } from './frame-stats';
 import { START, closeBoxes, serve, wake } from './frame-probe';
+import { SYSTEMS, systemRows, systemTable } from './frame-systems';
 import { DESKTOP, PHONE } from './viewports';
 import { type Dir, FreeWalk, VEC } from './walk';
 
@@ -51,6 +52,10 @@ interface Options {
   /** write the walk window's CPU profile and print its top self-time functions */
   profile: boolean;
   reduced: boolean;
+  /** time each system's methods in the page and write the ms per frame at p50 / p95 (frame-systems.ts); 'types' also times each kind of drawn object */
+  systems: '' | 'systems' | 'types';
+  /** a script file run in the page once the world is built, before the walk: a trial of a change without a rebuild (an A/B run against the same page without it) */
+  inject: string;
 }
 
 function parseArgs(argv: readonly string[]): Options {
@@ -74,9 +79,11 @@ function parseArgs(argv: readonly string[]): Options {
     query: get('query') ?? '',
     profile: argv.includes('--profile'),
     reduced: argv.includes('--reduced'),
+    inject: get('inject') ?? '',
+    systems: argv.includes('--systems') ? (argv[argv.indexOf('--systems') + 1] === 'types' ? 'types' : 'systems') : '',
   };
   if (!(o.runs >= 1) || !(o.secs > 0) || !(o.cpu >= 1) || o.viewports.some((v) => !VIEWPORTS[v]) || !['auto', 'low', 'medium', 'high'].includes(o.preset) || !['', 'clear', 'rain', 'fog'].includes(o.sky)) {
-    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--query &k=v] [--profile] [--dist DIR] [--out DIR] [--label NAME]');
+    throw new Error('usage: pnpm perf:valley [--runs N>=1] [--url URL] [--viewport phone|desktop|all] [--secs S>0] [--cpu K>=1] [--preset auto|low|medium|high] [--sky clear|rain|fog] [--reduced] [--query &k=v] [--profile] [--systems [types]] [--inject file.js] [--dist DIR] [--out DIR] [--label NAME]');
   }
   return o;
 }
@@ -276,6 +283,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   const atPlay = { ...net };
   const bootHeap = await heap(page);
 
+  if (o.inject) console.log(`[${name} #${n}] inject ${o.inject}: ${JSON.stringify(await page.eval(readFileSync(resolve(o.inject), 'utf8')))}`);
   await page.eval(openingInPage);
   const walk = new FreeWalk(page, viewport.mobile);
   const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
@@ -298,6 +306,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: o.cpu });
   await page.eval(START);
   await page.eval(PARTICLES);
+  if (o.systems) console.log(`[${name} #${n}] systems: ${await page.eval<string>(SYSTEMS(o.systems === 'types'))}`);
   if (o.profile) {
     await page.send('Profiler.enable');
     await page.send('Profiler.setSamplingInterval', { interval: 500 });
@@ -332,6 +341,11 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.cpuprofile`), JSON.stringify(profile));
     console.log(`[${name} #${n}] profile top self time:\n${topSelf(profile)}`);
   }
+  const sys = o.systems ? await page.eval<{ frames: Record<string, number>[]; inventory: unknown }>(`(() => { window.__sysStop = 1; return { frames: window.__sys.frames, inventory: window.__sys.inventory }; })()`) : null;
+  const sysRows = sys ? systemRows(sys.frames) : null;
+  if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.frames.json`), JSON.stringify(sys.frames));
+  if (sys) writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.cost.json`), JSON.stringify(await page.eval('window.__cost')));
+  if (sysRows) console.log(`[${name} #${n}] ms per frame by system (${sys!.frames.length} frames; # rows are calls per frame):\n${systemTable(sysRows)}`);
   const particles = await page.eval<Particles>(`(() => { window.__particlesStop = 1; return window.__particles; })()`);
   const raw = await page.eval<FrameLog & { bake: [string, number, number][] }>(`(() => { window.__stutterStop = 1; const S = window.__stutter; return { t: S.t, at: S.at, tile: S.tile, game: S.game, long: S.long, bake: S.bake }; })()`);
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -365,6 +379,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     },
     memory: { boot_js_heap_mb: bootHeap.retained_mb, start_js_heap_mb: start.retained_mb, end_js_heap_mb: end.retained_mb, start_used_mb: start.used_mb, end_used_mb: end.used_mb, dom_nodes_end: end.nodes },
     frames: summary,
+    systems: sysRows ? { rows: sysRows, inventory: sys!.inventory } : undefined,
     particles: { emitters: particles.emitters, samples: particles.total.length, alive: meanMax(particles.total), in_view: meanMax(particles.view) },
     route_borders: bordersOf(raw.tile),
     route: { legs, tiles_visited: visited },
