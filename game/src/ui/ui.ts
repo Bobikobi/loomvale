@@ -362,6 +362,8 @@ export class UI {
       if (this.healthSeen) this.healthUntil = Math.max(this.healthUntil, now + HEALTH_HOLD_MS);
       this.healthSeen = { hp: sat, cap };
     }
+    // a box or a panel on top holds the meter's time: it hides 3 s after the player can see it again
+    if (this.blocking && now < this.healthUntil) this.healthUntil = now + HEALTH_HOLD_MS;
     p.meter.hidden = !low && now >= this.healthUntil;
     setClass(p.meter, sat === 0 ? 'meter empty' : low ? 'meter low' : 'meter');
     p.bar.style.width = `${pct}%`;
@@ -591,13 +593,19 @@ export class UI {
     this.tracker.hidden = false;
     this.tracker.classList.remove('fading');
     toggle?.setAttribute('aria-expanded', 'true');
-    this.trackerTimer = window.setTimeout(() => {
+    const fade = (): void => {
+      // a box or a panel on top holds the line: its 6 s run while the player can see it
+      if (this.blocking) {
+        this.trackerTimer = window.setTimeout(fade, 500);
+        return;
+      }
       this.tracker.classList.add('fading');
       this.trackerTimer = window.setTimeout(() => {
         this.tracker.hidden = true;
         toggle?.setAttribute('aria-expanded', 'false');
       }, TRACKER_FADE_MS);
-    }, TRACKER_HOLD_MS);
+    };
+    this.trackerTimer = window.setTimeout(fade, TRACKER_HOLD_MS);
   }
 
   /**
