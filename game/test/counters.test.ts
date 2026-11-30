@@ -102,6 +102,7 @@ describe('FrameCounters', () => {
     const faded = { visible: true, alpha: 0.005, parentContainer: null };
     scene.events.emit('addedtoscene', { visible: true, parentContainer: veil, alive: [{ x: 150, y: 250 }] });
     scene.events.emit('addedtoscene', { visible: true, parentContainer: { visible: true, alpha: 1, parentContainer: null }, alive: [{ x: 160, y: 260 }] });
+    scene.events.emit('addedtoscene', { visible: true, alpha: 0, parentContainer: null, alive: [{ x: 170, y: 270 }] });
     fc.layer('hidden parent', [layer({ parentContainer: veil })]);
     fc.layer('faded parent', [layer({ parentContainer: faded })]);
     fc.layer('plain', [layer()]);

@@ -161,7 +161,7 @@ async function walkOne(local: { url: string }, preset: string, cpu: number, secs
       worst,
       errors: page.errors.filter((e) => !/favicon/.test(e)).slice(0, 3),
     };
-    const name = process.env.WALK_NAME ?? `cpu${cpu}${suffix}`;
+    const name = process.env.WALK_NAME ? `${process.env.WALK_NAME}${suffix}` : `cpu${cpu}${suffix}`;
     writeFileSync(join(OUT, `west-stutter-${name}.json`), JSON.stringify({ ...out, frames: r.t.map((v) => +v.toFixed(1)), at: r.at.map((v) => Math.round(v)), tile: r.tile, long: r.long, bake: r.bake }));
     return { preset, out, counters, load };
   } finally {

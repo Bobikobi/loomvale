@@ -50,6 +50,8 @@ export interface EmitterLike {
   /** the texture the emitter's particles draw: the key names the kind (`fx-mote`, `fx-rain`), for the by-kind breakdown of `detail` */
   texture?: { key: string };
   visible: boolean;
+  /** absent counts as 1; an emitter faded to nothing draws nothing */
+  alpha?: number;
   parentContainer?: Parent | null;
   alive: ReadonlyArray<{ x: number; y: number }>;
   active?: boolean;
@@ -257,7 +259,7 @@ export class FrameCounters {
     let inView = 0;
     for (let i = 0; i < this.emitters.length; i++) {
       const e = this.emitters[i]!;
-      if (!e.visible || e.active === false || ancestry(e) === 0) continue;
+      if (!e.visible || e.active === false || (e.alpha ?? 1) * ancestry(e) <= LAYER_ALPHA) continue;
       const list = e.alive;
       alive += list.length;
       for (let k = 0; k < list.length; k++) {

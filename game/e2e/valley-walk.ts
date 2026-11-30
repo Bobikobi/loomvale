@@ -82,7 +82,7 @@ function parseArgs(argv: readonly string[]): Options {
     label: get('label') ?? (url ? new URL(url).hostname.split('.')[0]! : 'local'),
     preset: get('preset') ?? 'auto',
     presets: (get('preset') ?? 'auto').split(','),
-    counters: get('counters') !== 'off',
+    counters: get('counters') ? get('counters') === 'on' : !url, // a deployed page may predate the counters: off there unless asked
     sky: get('sky') ?? '',
     query: get('query') ?? '',
     profile: argv.includes('--profile'),
