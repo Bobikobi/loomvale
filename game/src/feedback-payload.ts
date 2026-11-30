@@ -12,7 +12,7 @@ export const FEEDBACK_TEXT_MAX = 1200;
  * finding F1): a message becomes a public issue on GitHub that anyone can read, so the panel says so and asks for no name, e-mail or phone.
  */
 const WHERE_IT_GOES =
-  'becomes a public issue on GitHub that anyone can read, so please do not write your name, an e-mail or a phone number. We add where you are in the game and the version, nothing else about you.';
+  'becomes a public issue on GitHub that anyone can read, so please do not write your name, an e-mail or a phone number. A copy, with links, numbers and addresses taken out, may also be shown to the developers of the game once a person on the team has read it. We add where you are in the game and the version, nothing else about you.';
 export const FEEDBACK_NOTICE = `Tell us what you think. What you write ${WHERE_IT_GOES}`;
 export const REVIEW_NOTICE = `A few quick questions, once. What you pick and write ${WHERE_IT_GOES}`;
 export const REVIEW_CHIP_MAX = 12;

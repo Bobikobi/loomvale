@@ -237,6 +237,29 @@ describe('the manager rules', () => {
     expect(maps.get('a1')).toEqual({ rule: 'm', subject: 'human', verb: 'fell', view: 'side' });
     expect(maps.get('b2')).toEqual({ rule: 'm', verb: 'still' });
   });
+
+  test('the figure-moves contacts map reads each lane job name as a clip, once, and leaves the shared stance frames without a verb', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+    const doc = JSON.parse(readFileSync(join(root, 'tools/art/tags-maps/figure-moves-contacts.json'), 'utf8')) as { rule: string; tags: Record<string, string[]>; shared_frames: Record<string, string[]> };
+    expect(doc.rule).toBe('figure-moves-contacts');
+    const ids = Object.values(doc.tags).flat();
+    expect(ids.length).toBe(76);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const key of Object.keys(doc.tags)) {
+      const [subject, verb, view] = key.split('|');
+      expect(['human', 'elf']).toContain(subject);
+      expect(verb).toMatch(/^[a-z_]+$/);
+      expect(['front', 'back', 'side', '']).toContain(view);
+    }
+    const maps = readMaps(root);
+    for (const id of ids) expect(maps.get(id)?.rule, id).toBe('figure-moves-contacts');
+    const shared = Object.keys(doc.shared_frames);
+    expect(shared.length).toBe(12);
+    for (const id of shared) {
+      expect(maps.get(id)?.verb, id).toBeUndefined();
+      expect(doc.shared_frames[id]!.length, id).toBeGreaterThan(1);
+    }
+  });
 });
 
 describe('the valley verbs read from VALLEY_GAPS.md', () => {

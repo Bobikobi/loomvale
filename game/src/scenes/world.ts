@@ -67,6 +67,7 @@ import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, sunAt, sunTableOf } from '../cast';
 import { CastLayer } from '../cast-layer';
+import { restoreArtShown } from '../restore-art';
 import { PaintedPool, type PoolLight } from '../painted-pool';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -1931,8 +1932,8 @@ export class WorldScene extends Phaser.Scene {
         const bottom = (slot.y + slot.h) * T;
         art.push(kitImage(this, (slot.x + slot.w / 2) * T, bottom, r.before).setOrigin(0.5, 1).setDepth(bottom));
       }
-      // on a painted page the painting is the before: the pixel before-tile is not drawn there (refresh shows the after-art once it is done)
-      if (app.painted) for (const img of art) img.setVisible(false);
+      // on a painted page the painting stands for the place, before and after: no pixel tile of the restore is drawn over it (restore-art.ts)
+      for (const img of art) img.setVisible(restoreArtShown(!!app.painted));
       this.restoreArt.set(id, art);
     }
   }
@@ -2814,7 +2815,7 @@ export class WorldScene extends Phaser.Scene {
       const done = p.restored.includes(id);
       for (const img of art) {
         retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
-        img.setVisible(!app.painted || done);
+        img.setVisible(restoreArtShown(!!app.painted));
       }
     }
     for (const [id, img] of this.campArt) {
