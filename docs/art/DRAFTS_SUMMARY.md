@@ -8,18 +8,18 @@
 
 | field | drafts | share |
 | --- | --- | --- |
-| subject | 14324 | 80% |
-| verb | 14127 | 78.9% |
-| view | 14318 | 80% |
+| subject | 14391 | 80.4% |
+| verb | 14186 | 79.2% |
+| view | 14366 | 80.2% |
 | in game | 372 | 2.1% |
-| near-duplicate group | 13093 | 73.1% |
+| near-duplicate group | 13167 | 73.5% |
 
 ## By status
 
 | status | drafts |
 | --- | --- |
-| `candidate` | 13991 |
-| `untagged` | 2739 |
+| `candidate` | 14041 |
+| `untagged` | 2689 |
 | `keep` | 593 |
 | `in-game` | 372 |
 | `rework` | 93 |
@@ -30,9 +30,9 @@
 
 | subject | drafts |
 | --- | --- |
-| `human` | 5430 |
-| `unknown` | 3580 |
-| `elf` | 2712 |
+| `human` | 5483 |
+| `unknown` | 3513 |
+| `elf` | 2726 |
 | `skeleton` | 2579 |
 | `wolf` | 1151 |
 | `trout` | 404 |
@@ -77,11 +77,11 @@
 
 | verb | drafts |
 | --- | --- |
-| `unknown` | 3777 |
+| `unknown` | 3718 |
 | `walk` | 1928 |
 | `still` | 1677 |
 | `fell` | 1566 |
-| `idle` | 1048 |
+| `idle` | 1059 |
 | `hit` | 894 |
 | `pickup` | 745 |
 | `quarry` | 664 |
@@ -90,18 +90,18 @@
 | `guard` | 581 |
 | `strike` | 571 |
 | `bite` | 444 |
-| `run` | 413 |
-| `die` | 360 |
-| `sneak` | 268 |
-| `hit_heavy` | 256 |
-| `jump` | 202 |
-| `land_hard` | 180 |
-| `dig` | 169 |
+| `run` | 416 |
+| `die` | 363 |
+| `sneak` | 274 |
+| `hit_heavy` | 268 |
+| `jump` | 205 |
+| `land_hard` | 183 |
+| `dig` | 172 |
 | `carry` | 162 |
+| `down` | 149 |
 | `push` | 146 |
-| `down` | 143 |
-| `land` | 114 |
-| `hit_behind` | 96 |
+| `land` | 117 |
+| `hit_behind` | 102 |
 | `throw` | 96 |
 | `punch` | 62 |
 | `chop` | 33 |
@@ -119,10 +119,10 @@
 
 | view | drafts |
 | --- | --- |
-| `side` | 4951 |
-| `front` | 3997 |
-| `unknown` | 3586 |
-| `back` | 3575 |
+| `side` | 4967 |
+| `front` | 4013 |
+| `back` | 3591 |
+| `unknown` | 3538 |
 | `none` | 1478 |
 | `three-quarter` | 317 |
 
@@ -168,7 +168,7 @@
 
 ## Leftovers
 
-4753 live drafts (26.5%) have at least one of subject, verb, view unknown; 2951 have none of the three. They are listed by source label (the first source of the draft), the biggest first, with the commonest run folders (digits shown as N).
+4679 live drafts (26.1%) have at least one of subject, verb, view unknown; 2901 have none of the three. They are listed by source label (the first source of the draft), the biggest first, with the commonest run folders (digits shown as N).
 
 | source label | leftover drafts | of them nothing known | commonest run folders |
 | --- | --- | --- | --- |
@@ -185,7 +185,6 @@
 | `wt-feat-art-promote-2-aigen` | 115 | 115 | proc 72, N 18, inputs 16 |
 | `wt-feat-art-promote-2-recipe-t7-pl13` | 108 | 108 | compose 43, gen_l 21, picks 21 |
 | `codex-reduced-2211` | 93 | 65 | push 93 |
-| `figure-moves-pixminimax` | 88 | 50 | out 12, didle-back-N 2, didle-front-N 2 |
 | `anim-routes creature clip trial 793` | 87 | 21 | human-pmm-punchN 25, human-pmm-punchN-lfN 16, RNb 12 |
 | `branch-art-rich-opening-ground` | 87 | 83 | rich-river-kit-N-N-N 23, rich-world-ground-N-N-N 14, rich-world-N-N-N 12 |
 | `anim-routes creature clips trial 793` | 83 | 0 | wolf-kp-bN 32, wolf-kp-b 9, wolf-kp-c 9 |
@@ -232,5 +231,6 @@
 | `props-scale-2b` | 17 | 17 | ps 14, after 1, afterN 1 |
 | `work-char-dl` | 17 | 17 | Meshy_AI_Full_body_ND_game_ani_quadruped 2, digger-fN 2, forager-fN 2 |
 | `pixellab-valley-last-16px-ruins` | 16 | 16 | arch 4, head 4, pillar 4 |
+| `work-game-handoff-theme-stills` | 16 | 16 | out-font 10, out 6 |
 
-89 more labels not shown (533 drafts).
+89 more labels not shown (531 drafts).

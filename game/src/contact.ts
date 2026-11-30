@@ -71,10 +71,9 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/stump': 22,
   'props/log_fallen': 40,
   'props/log_mossy': 35,
-  // camp and ruin: the painted stone ring and rubble heaps, kept at today's height
+  // camp and ruin: the painted stone ring, kept at today's height (the rubble heap has no row: it follows the figure's factor, 40, as before the table)
   'props/campfire_lit': 58,
   'props/campfire_unlit': 51,
-  'props/rubble': 54,
   'props/hazard_pit': 40,
   // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
   'props/sign_hanging': 73,
