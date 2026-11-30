@@ -72,7 +72,8 @@ function main(argv: string[]): number {
     return 0;
   }
   if (cmd === 'run' && a && b) {
-    const run = spawnSync('pnpm', ['painted:gate', a, '--out', b], { stdio: 'inherit' });
+    // a time limit under the job's 30 minutes, so a runner that is too slow ends here as "could not run" with its summary written, not as a killed job with none
+    const run = spawnSync('pnpm', ['painted:gate', a, '--out', b], { stdio: 'inherit', timeout: 26 * 60_000, killSignal: 'SIGKILL' });
     // a gate killed by a signal or never started has no code: that is "could not run", never a pass
     const code = run.status === 0 || run.status === 1 ? run.status : 2;
     const file = join(b, 'gate.json');

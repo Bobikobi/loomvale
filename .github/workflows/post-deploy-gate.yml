@@ -9,7 +9,7 @@ name: Post-deploy gate
 #   - what: the gate wakes a new game on the live page and compares a still at the wake spot and one at the middle of every unit of the land
 #     with the land composed from the same deployment's own files, as painted and turned over. Exit 0 pass, 1 a still failed, 2 the run itself
 #     broke or ran out of time. 1 and 2 are both red; the run summary says which, with the gate's numbers, so "could not run" never reads as a pass.
-#   - where: a hosted runner, in software GL (SwiftShader). Measured on this repo's fixed build (.scratch/prod-gate/PROBE.md in the PR): the first
+#   - where: a hosted runner, in software GL (SwiftShader). Measured on this repo's fixed build (the numbers are in DECISIONS.md, 2026-11-30): the first
 #     settle takes 456-459 s, the other stills 0-23 s, so the 900 s wait below has 2x of room (the broken v0.1.15 build took 560-600+ s, which a 600 s wait lost once). A runner slower than that ends red as "could not run".
 # A production deploy is never undone by this: it tells, it does not roll back. A workflow_run workflow is read from main (AGENTS.md, "How work
 # moves"), so this file takes effect when it reaches main: at the release.
@@ -82,7 +82,15 @@ jobs:
           node-version-file: .nvmrc
           # no cache: this job runs on main's behalf after a deploy and must not write into the default branch's caches
       - run: pnpm install --frozen-lockfile
+      - name: Skip a deployed commit older than the gate
+        id: have
+        run: |
+          # a re-run of a Deploy run from before this check landed: its commit has no gate to run, and the page it deployed is long gone
+          if [ -f tools/src/post-deploy-gate.ts ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=" >> "$GITHUB_OUTPUT"; echo "The deployed commit ${DEPLOYED_SHA:0:9} has no painted gate: an old deploy, not checked." >> "$GITHUB_STEP_SUMMARY"; fi
+        env:
+          DEPLOYED_SHA: ${{ needs.plan.outputs.sha }}
       - name: Run the painted gate on the live page
+        if: steps.have.outputs.ok == '1'
         env:
           # software GL settles the first still in 456-459 s on the fixed build and 560-600+ s on the broken v0.1.15 build (the proof); the default 180 s is for a GPU
           GATE_SETTLE_MS: '900000'
@@ -92,7 +100,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: painted-gate-${{ needs.plan.outputs.sha }}
+          name: painted-gate-${{ needs.plan.outputs.sha }}-${{ github.run_attempt }}
           path: gate-out/
           if-no-files-found: ignore
           retention-days: 14

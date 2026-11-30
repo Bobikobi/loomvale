@@ -24,7 +24,7 @@ import { serve, wake } from '../../game/e2e/frame-probe';
 import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes, type Luma } from './painted-match';
 import { blockCount, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type FigureGap, type Percentiles, type Rgba } from './painted-golden';
 
-/** how long a wait for the land to settle may last: 180 s by default (a GPU settles in seconds); GATE_SETTLE_MS raises it for a software renderer, whose first settle took 456-459 s (the post-deploy job sets 600 s) */
+/** how long a wait for the land to settle may last: 180 s by default (a GPU settles in seconds); GATE_SETTLE_MS raises it for a software renderer, whose first settle took 456-459 s (the post-deploy job sets 900 s) */
 const SETTLE_MS = Number(process.env.GATE_SETTLE_MS) > 0 ? Number(process.env.GATE_SETTLE_MS) : 180_000;
 
 /** the comparison's grid: one cell is K x K painting pixels */
