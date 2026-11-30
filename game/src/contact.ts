@@ -50,7 +50,7 @@ export const FIGURE_DRAWN_ART_H = 67;
 export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   // owner's cuts (29.11 19:55)
   'props/lantern_post': 78,
-  'props/sign': 32,
+  'props/sign': 32, // kept for a creator's slot sign (SIGN_SPRITE in world.ts): no core placement uses it since the hanging sign
   // trees and stones: the painted oaks are 90-100 tall; a standing stone is about 2 m
   'props/tree_oak': 95,
   'props/dead_tree': 95,

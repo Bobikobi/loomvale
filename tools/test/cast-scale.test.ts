@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
@@ -75,6 +76,23 @@ describe('a prop shrinks with its frame; a hand-cut object goes to its height', 
     expect([o.w, o.h]).toEqual([16, 78]);
   });
 });
+describe('the hand-cut object table', () => {
+  test('every path in it names a sprite of a shipped kit, and no target is taller than its sheet draws', () => {
+    const kitDir = fileURLToPath(new URL('../../content/kit/', import.meta.url));
+    const sprites = new Map<string, { file: string; w: number; h: number; frames?: number; cols?: number }>();
+    for (const id of ['core', 'ceosisrael']) {
+      const kit = JSON.parse(readFileSync(`${kitDir}${id}/kit.json`, 'utf8')) as { kit: { sprites: Record<string, { file: string; w: number; h: number; frames?: number; cols?: number }> } };
+      for (const [name, s] of Object.entries(kit.kit.sprites)) if (!sprites.has(name)) sprites.set(name, { ...s, file: `${id}/${s.file}` });
+    }
+    for (const [path, target] of Object.entries(CAST_OBJECT_ART_H)) {
+      const s = sprites.get(path);
+      expect(s, `${path} is not a kit sprite`).toBeDefined();
+      const png = readPng(`${kitDir}${s!.file}`);
+      expect(target, path).toBeLessThanOrEqual(opaqueHeight(png, s!.w, s!.h, s!.cols ?? s!.frames ?? 1, s!.frames ?? 1));
+    }
+  });
+});
+
 describe('the painted hanging sign is a kit prop at the size it has in the painting', () => {
   test('both facings stand 73 art px high on the sheet and are cut to 73, so the reduction is the identity (ratio 1)', () => {
     for (const name of ['sign_hanging', 'sign_hanging_r']) {
@@ -84,6 +102,7 @@ describe('the painted hanging sign is a kit prop at the size it has in the paint
     }
   });
 });
+
 describe('reducing a frame', () => {
   test('the height follows the ratio and the feet stay on the ground row', () => {
     const src = body(12, 30);
