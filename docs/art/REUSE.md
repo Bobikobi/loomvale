@@ -202,8 +202,8 @@ What stays unknown, and why (read off the sheets, 28.11):
 - whole-game phone screenshots (`grass-tufts`, `wt-feat-grass-tufts-tufts`, `iso`, `light-bench`, the review frames): no one subject;
 - mixed contact sheets and sheets of unrelated objects (`art-rich-wave-3`, `3d-trial`, `branch-trial-3d`, the `promote-2-*` labels, `work-art-wave-run-lora`);
 - cut fragments and failed draws (`valley-animals` sp-e and tr-c; hare-a came out as a deer);
-- `contact.png` sheets of the figure-move jobs, left out of the map on purpose;
-- frames shared by two clips (10 work-clip and 12 figure-move drafts sit in folders of different verbs, so the verb is unknown);
+- (settled 30.11, `figure-moves-contacts.json`: the 76 contact sheets of the figure-move jobs are tagged from the job name over each sheet, so none stays unknown);
+- frames shared by two clips (10 work-clip and 12 figure-move drafts sit in folders of different verbs, so the verb is unknown; the 12 stance frames `p00` every figure-move clip starts from are listed with their clips under `shared_frames` in `figure-moves-contacts.json`, a record only);
 - the elf-slim lanes' pictures where no folder word names a race, and every `effect`, `buildings` and `city` picture there;
 - frame numbers with no record of their pose (most of `figure-moves-pixminimax` outside the job folders).
 
