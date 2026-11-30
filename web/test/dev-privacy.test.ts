@@ -8,6 +8,7 @@ import { S1_COUNTER_TTL_S, S1_RATE_TTL_S, S1_REPORT_MAX, S1_REPORT_TTL_S, S1_REP
 import { AUTH_RATE, SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
 import { CLAIM_DAYS, CLAIM_KEEP_DAYS } from '../src/dev/claim-data';
 import { LIMITS, REPORT_KEEP_S } from '../src/dev/social-data';
+import { FEED_HOLD_S, FEED_KEEP_S } from '../src/dev/feed-data';
 
 const ROOT = join(import.meta.dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
@@ -39,6 +40,15 @@ describe('the privacy page', () => {
   });
   it('states the 90 days a handled report is kept, as the code keeps it', () => {
     expect(text).toContain(`until ${REPORT_KEEP_S / 86400} days after the team handles it, or until the comment is removed, whichever comes first`);
+  });
+  it('says what the developers\' feed holds of a player\'s words and for how long, as the code keeps it', () => {
+    expect(text).toContain("A cleaned copy of a feedback message, a review or a report of a placed record may also be shown to developers who are signed in to the developers' area");
+    expect(text).toContain('a member of the team reads the copy before anyone else sees it');
+    expect(text).toContain('That does not make the words anonymous');
+    expect(text).toContain('The copy has no link to the public issue or to you. It holds the words, a star rating and the chips you ticked, the map, the open quest, the game\'s version and the day (never the time).');
+    expect(text).toContain(`A copy the team approves is deleted ${FEED_KEEP_S / 86400} days after the approval, and one that nobody has handled is deleted after ${FEED_HOLD_S / 86400} days.`);
+    expect(text).toContain('A cleaned copy may also be shown to developers, as described under feedback below.');
+    expect(text).toContain('If the waiting list is full, no copy is made; the public issue is not affected.');
   });
   it('says what taking a task keeps, who sees it, and that the GitHub note stays, with the days the code uses', () => {
     expect(CLAIM_DAYS).toBe(7);

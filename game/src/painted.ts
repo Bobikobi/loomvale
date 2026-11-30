@@ -32,6 +32,7 @@ import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { FrontCut, frontStats } from './painted-front';
+import { OccIndex, stripDepth, type Occluders } from './painted-occlude';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
@@ -50,6 +51,11 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
+/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the fog and the sky's effects */
+const STRIP_DEPTH_MIN = 8;
+const STRIP_DEPTH_MAX = 4000;
+/** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
+const PIECE_KEY = /^painted:(objects|wind|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
 /** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
@@ -990,6 +996,20 @@ export class PaintedMount {
   private bandJobs = new Map<string, { gen: Generator<void, boolean, void>; layer: StreamLayerMeta; unit: StreamUnitMeta; flipped: ImageBitmap }>();
   /** per unit key, the ground and walls images laid for it */
   private unitImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** the land's occluders (painted-occlude.ts), read beside the scene; absent for a land that has none or with `?noocc` */
+  private occ?: OccIndex<StreamUnitMeta>;
+  /** the strips showing now, by rectangle: a crop of its unit's own walls texture at the depth of its foot, taken from the unit's pool and given back when no actor behind it needs it */
+  private stripImgs = new Map<number, { im: Phaser.GameObjects.Image; key: string }>();
+  private stripPool = new Map<string, Phaser.GameObjects.Image[]>();
+  /** per `texture|frame`, the box of the frame's opaque pixels (opaqueBox); null when unreadable */
+  private boxes = new Map<Phaser.Textures.Frame, [number, number, number, number] | null>();
+  private boxCanvas?: HTMLCanvasElement;
+  /** per texture key, whether a sprite of it is an actor (not the painting's own piece), so the regex runs once per key */
+  private actorKeys = new Map<string, boolean>();
+  /** per actor, what it was last asked at and the rectangles that answered (stepStrips) */
+  private actorAsks = new WeakMap<object, { x: number; y: number; f: unknown; fx: boolean; sx: number; sy: number; d: number; ids: number[] }>();
+  private stripWant = new Set<number>();
+  private stripAsk = new Set<number>();
   /** per unit (`ux,uy`), a CPU copy of its ground for the figure's edge and contact, made when first read */
   /** the meadow's pass on each streamed ground unit (painted-grass.ts), by the unit's ground key, with the mask's texture key; `ctl` is set when the mask has arrived */
   private grassUnits = new Map<string, { im: Phaser.GameObjects.Image; mk: string; ctl?: GrassPass }>();
@@ -1178,6 +1198,7 @@ export class PaintedMount {
       this.stepLow();
       this.stepFront();
       this.stepHalo();
+      this.stepStrips();
     });
     const scene = this.scene;
     const x = this.x0 * T;
@@ -1535,6 +1556,123 @@ export class PaintedMount {
     this.litMinute = -1;
   }
 
+  /** The land's occluders, once the scene is read (a land without them draws as it did). */
+  setOccluders(data: Occluders | undefined): void {
+    if (data && this.tiles) this.occ = new OccIndex(data, this.tiles.units);
+  }
+
+  /**
+   * The walls' strips over the actors behind them (painted-occlude.ts). Every actor of the world that is not a piece of the painting (the figure, kit props, animals, their
+   * shadows) asks the land's occluders which rectangles lie over its box with a foot below its own; those rectangles are shown, each as a crop of its unit's own walls texture at
+   * the rectangle's place and at the depth of its foot, lit as the walls are, and the rest are given back to the unit's pool. The plate's pixels are hard (no soft edge), so a strip
+   * changes nothing where nothing stands behind it. Run after the world has moved everything this frame (POST_UPDATE); a frame with no actor near a wall draws no strip.
+   * (Every strip resident cost 10 ms a frame at the town: DECISIONS 2026-11-30.)
+   */
+  private stepStrips(): void {
+    const occ = this.occ;
+    const w = this.world;
+    const [ox, oy] = this.origin;
+    const want = this.stripWant;
+    want.clear();
+    if (occ) for (const o of w.children.list as Phaser.GameObjects.Sprite[]) {
+      const key = o.texture?.key;
+      if (!key) continue;
+      let actor = this.actorKeys.get(key);
+      if (actor === undefined) this.actorKeys.set(key, (actor = !PIECE_KEY.test(key)));
+      if (!actor) continue;
+      const d = o.depth;
+      if (d < STRIP_DEPTH_MIN || d >= STRIP_DEPTH_MAX || !o.visible) continue;
+      // an actor that has not moved, changed frame or scale since the last frame asks the same rectangles
+      let c = this.actorAsks.get(o);
+      if (!c || c.x !== o.x || c.y !== o.y || c.f !== o.frame || c.fx !== o.flipX || c.sx !== o.scaleX || c.sy !== o.scaleY || c.d !== d) {
+        const ids = c?.ids ?? [];
+        ids.length = 0;
+        const ob = this.opaqueBox(o);
+        const sx = Math.abs(o.scaleX);
+        const sy = Math.abs(o.scaleY);
+        const fw = o.frame.cutWidth;
+        const l = ob ? (o.flipX ? fw - ob[2] : ob[0]) : 0;
+        const r = ob ? (o.flipX ? fw - ob[0] : ob[2]) : fw;
+        const left = (o.x - o.displayWidth * o.originX + l * sx - ox) * ART;
+        const top = (o.y - o.displayHeight * o.originY + (ob ? ob[1] : 0) * sy - oy) * ART;
+        this.stripAsk.clear();
+        occ.query(left, top, left + (r - l) * sx * ART, top + ((ob ? ob[3] : o.frame.cutHeight) - (ob ? ob[1] : 0)) * sy * ART, d - oy, ART, this.stripAsk);
+        for (const id of this.stripAsk) ids.push(id);
+        c = { x: o.x, y: o.y, f: o.frame, fx: o.flipX, sx: o.scaleX, sy: o.scaleY, d, ids };
+        this.actorAsks.set(o, c);
+      }
+      for (const id of c.ids) want.add(id);
+    }
+    for (const [id, st] of this.stripImgs) {
+      if (want.has(id)) continue;
+      st.im.setVisible(false);
+      this.poolOf(st.key).push(st.im);
+      this.stripImgs.delete(id);
+    }
+    if (!occ) return;
+    for (const id of want) {
+      if (this.stripImgs.has(id)) continue;
+      const unit = occ.unitOf(id);
+      const key = layerKey(unit, 'walls');
+      if (!this.unitImgs.has(key)) continue;
+      const [rx, ry, rw, rh, foot] = occ.rects[id]!;
+      const pool = this.poolOf(key);
+      const im = pool.pop() ?? this.newStrip(key, unit);
+      im.setCrop(rx - unit.x, ry - unit.y, rw, rh).setDepth(stripDepth(oy, foot, ART)).setVisible(true);
+      this.stripImgs.set(id, { im, key });
+    }
+  }
+
+  /**
+   * The box of a frame's opaque pixels (frame px: left, top, right, bottom), read once per frame and kept: a bird's frame is 32 world px square round a body of a few, and asking for the
+   * strips over the whole square would draw dozens of them for nothing. undefined where the frame cannot be read (the whole frame is then its box). The kit's frames are whole
+   * sheet cells (no trim: cut size is real size), and a frame's pixels do not change once drawn; a canvas that is redrawn keeps the box of its first frame.
+   */
+  private opaqueBox(o: Phaser.GameObjects.Sprite): [number, number, number, number] | undefined {
+    const f = o.frame;
+    const known = this.boxes.get(f);
+    if (known !== undefined || this.boxes.has(f)) return known ?? undefined;
+    let box: [number, number, number, number] | null = null;
+    try {
+      const img = f.source.image as CanvasImageSource | undefined;
+      if (img && f.cutWidth > 0 && f.cutHeight > 0) {
+        const c = (this.boxCanvas ??= document.createElement('canvas'));
+        c.width = f.cutWidth;
+        c.height = f.cutHeight;
+        const g = c.getContext('2d', { willReadFrequently: true })!;
+        g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+        const px = g.getImageData(0, 0, c.width, c.height).data;
+        let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (px[(y * c.width + x) * 4 + 3]! >= 8) { if (x < x0) x0 = x; if (x + 1 > x1) x1 = x + 1; if (y < y0) y0 = y; if (y + 1 > y1) y1 = y + 1; }
+        box = x1 > x0 ? [x0, y0, x1, y1] : [0, 0, 0, 0];
+      }
+    } catch { box = null; }
+    this.boxes.set(f, box);
+    return box ?? undefined;
+  }
+
+  private poolOf(key: string): Phaser.GameObjects.Image[] {
+    let p = this.stripPool.get(key);
+    if (!p) this.stripPool.set(key, (p = []));
+    return p;
+  }
+
+  private newStrip(key: string, unit: StreamUnitMeta): Phaser.GameObjects.Image {
+    const w = this.world;
+    const [x, y] = this.origin;
+    const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setLighting(true);
+    w.noCast.add(im);
+    return im;
+  }
+
+  /** A unit's strips go with it. */
+  private dropStrips(key: string): void {
+    for (const [id, st] of this.stripImgs) if (st.key === key) { this.world.noCast.delete(st.im); st.im.destroy(); this.stripImgs.delete(id); }
+    for (const im of this.stripPool.get(key) ?? []) { this.world.noCast.delete(im); im.destroy(); }
+    this.stripPool.delete(key);
+  }
+
   /** The meadow's pass on a ground unit's image, once its mask is in: a land with no mask for it leaves the unit as it was. */
   private startGrass(key: string, unit: StreamUnitMeta, im: Phaser.GameObjects.Image): void {
     const mask = this.tiles?.grass?.mask;
@@ -1599,6 +1737,7 @@ export class PaintedMount {
     this.bandJobs.delete(key);
     this.unitImgs.get(key)?.destroy();
     this.unitImgs.delete(key);
+    if (layer.name === 'walls') this.dropStrips(key);
     if (layer.name === 'objects') {
       const ui = this.tiles!.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy);
       this.tiles!.pieces.forEach((at, i) => {
@@ -1750,6 +1889,13 @@ export class PaintedMount {
     wallTex.refresh();
     wallTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.fogLit = this.fogLitQuad({ x: 0, y: 0, w: width, h: height }, ['painted:fog-noise', 'painted:fog-mask', 'painted:fog-wall', 'painted:ground']);
+  }
+
+  /** Calls `visit` with each fog quad the mount holds now (the whole land's, or a streamed land's units): the layer counter's members (B16). */
+  fogQuads(visit: (o: Phaser.GameObjects.Shader) => void): void {
+    if (this.fog) visit(this.fog);
+    if (this.fogLit) visit(this.fogLit);
+    for (const u of this.fogUnits.values()) if (u.quad) visit(u.quad);
   }
 
   /** The lit fog over one rectangle of the scene (scene px): the whole land, or a streamed land's unit with its own mask and ground. */
@@ -4226,10 +4372,13 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     return (await res.json()) as V;
   };
   // the three small files at once: each is a round trip, 170 ms on a phone's 4G
+  const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
   const mount = new PaintedMount(raw, scene, base, lynx, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles);
+  // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
+  mount.setOccluders(await occ);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));
