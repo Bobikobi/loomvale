@@ -22,9 +22,13 @@ import { dirname, join } from 'node:path';
 import { PNG } from 'pngjs';
 import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H } from '../../../game/src/contact';
 import { readPng } from '../pngcache';
+import { harmoniseSheet } from './harmonise';
 
 /** the one factor: the figure's painted height over the height it is drawn at */
 export const CAST_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H;
+
+/** Whether a placed prop's reduced sheet is harmonised with the painting (tools/src/kit/harmonise.ts, F7). On unless `CAST_HARMONISE=0`, the switch the before stills are built with. */
+export const CAST_HARMONISE = process.env.CAST_HARMONISE !== '0';
 
 export interface Ink {
   /** a pixel this dark (luma, 0-255) is ink: an outline, an eye, a line of shade (the measure's own limit, SCALE_STOCK 1013 section C) */
@@ -332,6 +336,7 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
     ratios.set(to, ratio);
     const [ox, oy] = originOf(s);
     const out = frame ? shrinkSheet(png, s.w, s.h, cols, s.frames, ratio).img : reduceSheet(png, s.w, s.h, cols, s.frames, ox, oy, ratio);
+    if (frame && CAST_HARMONISE) harmoniseSheet(out, frame.w, frame.h, cols, s.frames);
     const file = join(publicDir, to);
     mkdirSync(dirname(file), { recursive: true });
     const res = new PNG({ width: out.width, height: out.height });
