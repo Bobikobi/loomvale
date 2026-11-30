@@ -1,10 +1,10 @@
 {
  "tool": "grade",
  "version": 1,
- "scorer": "grid64x36-lab-mean",
+ "scorer": "grid64x36-lab-mean+look-terms",
  "pass": "score<=threshold",
  "threshold": 13.48,
- "threshold_rule": "kept from the last standard: the sets no longer separate",
+ "threshold_rule": "STALE, kept from the last standard: no live liked result exists to place it against",
  "default_recipe": null,
  "default_recipe_row": null,
  "liked": [],
@@ -14,21 +14,48 @@
    "row": "hub:valley-grade-result:day-1130",
    "by": "owner",
    "label": "The valley's grade is in the engine: does it read as the looks you picked? / Day, 13:24",
-   "score": 10.64
+   "score": 10.64,
+   "ratios": {
+    "chroma_mean": 1.078,
+    "chroma_p90": 0.951,
+    "l_spread": 0.955,
+    "clarity9": 1.063,
+    "hue_entropy": 0.913,
+    "local33": 1.028,
+    "local101": 0.973
+   }
   },
   {
    "id": "hub:valley-grade-result:evening-1130",
    "row": "hub:valley-grade-result:evening-1130",
    "by": "owner",
    "label": "The valley's grade is in the engine: does it read as the looks you picked? / Evening, 20:30",
-   "score": 14.44
+   "score": 289.39,
+   "ratios": {
+    "chroma_mean": 0.817,
+    "chroma_p90": 0.588,
+    "l_spread": 0.552,
+    "clarity9": 0.335,
+    "hue_entropy": 0.665,
+    "local33": 0.301,
+    "local101": 0.293
+   }
   },
   {
    "id": "hub:valley-grade-result:sunset-1130",
    "row": "hub:valley-grade-result:sunset-1130",
    "by": "owner",
    "label": "The valley's grade is in the engine: does it read as the looks you picked? / Sunset, 18:30",
-   "score": 12.52
+   "score": 51.98,
+   "ratios": {
+    "chroma_mean": 1.026,
+    "chroma_p90": 0.92,
+    "l_spread": 0.882,
+    "clarity9": 0.912,
+    "hue_entropy": 0.687,
+    "local33": 0.838,
+    "local101": 0.798
+   }
   }
  ],
  "blind_spots": [],
@@ -38,13 +65,18 @@
    "why": "accepted, no scorer numbers came with it"
   }
  ],
- "known_misses": [],
+ "known_misses": [
+  {
+   "id": "hub:valley-grade-result:day-1130",
+   "why": "every global look term is inside the lane's 10% band (ratios 0.913 to 1.078) and the blurred distance is 10.64 against 13.48; his day words (shine on reflective objects, a shadow matched to the hour) are local, so no honest global term holds it. Owed: the shadows check (#1075) and the shine work (#1076). The manager ruled this a documented miss on 30.11; strip it when those numbers land."
+  }
+ ],
  "separation": {
   "worst_liked": null,
   "best_rejected": 10.64,
   "margin": null,
   "separates": false
  },
- "finding": "does NOT separate: 2 verdicts the scorer cannot hold (see known_misses and the SCORER MISS lines)",
+ "finding": "does NOT separate: 1 verdict the scorer cannot hold (see known_misses and the SCORER MISS lines). The look terms (ratio to the target on the full-resolution frame, band 10%, one point per percentage point outside it) are part of the score. The live liked set for the grade is empty (the 29.11 liked rows were superseded by his 30.11 answers on the same pictures), so the threshold is STALE until a new liked frame exists. His 30.11 rejections (same pictures as the 29.11 yes): day 10.64 (every term inside the band); evening 289.39 (outside: chroma_mean 0.817, chroma_p90 0.588, l_spread 0.552, clarity9 0.335, hue_entropy 0.665, local33 0.301, local101 0.293); sunset 51.98 (outside: l_spread 0.882, hue_entropy 0.687, local33 0.838, local101 0.798). The blurred distance alone passed day and sunset (10.64, 12.52 against 13.48); the terms catch sunset (hue spread, local contrast) and evening, not day: its frame is inside the band on every term, and his day words (shine on reflective objects, a shadow matched to the hour) are local, which global terms cannot read. Day is a known miss. Next: the shadows check (#1075) and the shine work (#1076) bring numbers for the day; the grade standard takes them when they land.",
  "fixtures_sha256": "2487044b27fb2768ba932b9356090cab992fae5c34bdeba232c3551802de92b3"
 }
