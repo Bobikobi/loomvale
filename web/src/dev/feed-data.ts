@@ -60,6 +60,28 @@ export async function writeEntry(store: DevStore, entry: FeedEntry, ttlS: number
 }
 
 /**
+ * How many entries a set holds that are still alive. The sets have no end of their own, so an id whose entry has ended is only
+ * known by its missing key: they are dropped here, which keeps a queue nobody opened from filling with dead ids and refusing for good.
+ */
+async function liveCount(store: DevStore, set: string): Promise<number> {
+  const ids = await store.smembers(set);
+  if (!ids.length) return 0;
+  const values = await store.mget(ids.map((id) => feedKeys.entry(id)));
+  let live = 0;
+  for (const [i, id] of ids.entries()) {
+    if (values[i] !== null && values[i] !== undefined) live++;
+    else await store.srem(set, id);
+  }
+  return live;
+}
+
+/** Whether a set is at its cap; the dead ids are cleared before the answer is given, and only when the raw count says it might be full. */
+async function atCap(store: DevStore, set: string, cap: number): Promise<boolean> {
+  if ((await store.smembers(set)).length < cap) return false;
+  return (await liveCount(store, set)) >= cap;
+}
+
+/**
  * A player's message arrives (R1: the in-game feedback and review, and the placed-record report). It is stripped before anything is
  * written (R4), then it waits for a person (R5): `held`, with the reasons beside it when something stood out. The entry key gets its
  * end before the id joins the queue, so a half-finished write cannot leave text that never ends.
@@ -67,7 +89,7 @@ export async function writeEntry(store: DevStore, entry: FeedEntry, ttlS: number
 export async function receive(store: DevStore, input: FeedInput, now: Date): Promise<'held' | 'empty' | 'full'> {
   const made = makeEntry(input, now);
   if (!made) return 'empty';
-  if ((await store.smembers(feedKeys.held)).length >= FEED_HELD_CAP) return 'full';
+  if (await atCap(store, feedKeys.held, FEED_HELD_CAP)) return 'full';
   if (!(await writeEntry(store, made.entry, FEED_HOLD_S))) return 'empty';
   if (made.check.length) await store.set(feedKeys.why(made.entry.id), JSON.stringify(made.check), FEED_HOLD_S);
   await store.sadd(feedKeys.held, made.entry.id);
@@ -130,7 +152,7 @@ export async function approve(store: DevStore, id: string, edited?: string): Pro
     next = { ...entry, text: stripText(edited, entry.text.length).text };
     if (next.text === '' && entry.rating === undefined && !entry.liked && !entry.confused) return 'empty';
   }
-  if ((await store.smembers(feedKeys.ok)).length >= FEED_OK_CAP) return 'full';
+  if (await atCap(store, feedKeys.ok, FEED_OK_CAP)) return 'full';
   // only the press that takes the id off the queue goes on
   if (!(await store.srem(feedKeys.held, id))) return 'gone';
   if (!(await writeEntry(store, next, FEED_KEEP_S))) return 'empty';

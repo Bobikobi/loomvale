@@ -48,6 +48,7 @@ describe('the privacy page', () => {
     expect(text).toContain('The copy has no link to the public issue or to you. It holds the words, a star rating and the chips you ticked, the map, the open quest, the game\'s version and the day (never the time).');
     expect(text).toContain(`A copy the team approves is deleted ${FEED_KEEP_S / 86400} days after the approval, and one that nobody has handled is deleted after ${FEED_HOLD_S / 86400} days.`);
     expect(text).toContain('A cleaned copy may also be shown to developers, as described under feedback below.');
+    expect(text).toContain('If the waiting list is full, no copy is made; the public issue is not affected.');
   });
   it('says what taking a task keeps, who sees it, and that the GitHub note stays, with the days the code uses', () => {
     expect(CLAIM_DAYS).toBe(7);

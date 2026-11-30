@@ -329,17 +329,33 @@ describe('R7: the life of an entry', () => {
 });
 
 describe('the caps', () => {
+  /** a set holding `n` live entries */
+  async function fill(store: FakeStore, set: string, n: number): Promise<void> {
+    for (let i = 0; i < n; i++) {
+      const id = i.toString(16).padStart(32, '0');
+      await writeEntry(store, { id, kind: 'report', text: 'x', day: '2026-11-30' }, 1000 * DAY);
+      await store.sadd(set, id);
+    }
+  }
+
   it('a message that finds the queue full is not kept, and nothing of it is written', async () => {
     const store = new FakeStore();
-    for (let i = 0; i < FEED_HELD_CAP; i++) await store.sadd(feedKeys.held, i.toString(16).padStart(32, '0'));
+    await fill(store, feedKeys.held, FEED_HELD_CAP);
     const before = everything(store);
     expect(await receive(store, { kind: 'feedback', text: 'one too many' }, NOW)).toBe('full');
     expect(everything(store)).toBe(before);
   });
 
+  it('ids whose entry has ended do not count against the cap, however long nobody opened the queue', async () => {
+    const store = new FakeStore();
+    for (let i = 0; i < FEED_HELD_CAP; i++) await store.sadd(feedKeys.held, i.toString(16).padStart(32, '0'));
+    expect(await receive(store, { kind: 'feedback', text: 'dead ids only' }, NOW)).toBe('held');
+    expect(await store.smembers(feedKeys.held)).toHaveLength(1);
+  });
+
   it('the team cannot approve past the cap of approved entries', async () => {
     const store = new FakeStore();
-    for (let i = 0; i < FEED_OK_CAP; i++) await store.sadd(feedKeys.ok, i.toString(16).padStart(32, '0'));
+    await fill(store, feedKeys.ok, FEED_OK_CAP);
     const id = await held(store, { kind: 'feedback', text: 'hello' });
     expect(await approve(store, id)).toBe('full');
     expect((await queue(store)).map((q) => q.entry.id)).toEqual([id]);
