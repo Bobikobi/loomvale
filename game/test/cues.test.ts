@@ -84,8 +84,10 @@ function assertG24(
 
 describe('G24: visible HUD beats have sound rows', () => {
   let state: ReturnType<typeof newState>;
+  let previousBundle: PropertyDescriptor | undefined;
   beforeAll(() => {
     state = newState(bundle, 1);
+    previousBundle = Object.getOwnPropertyDescriptor(app, 'bundle');
     app.bundle = bundle;
     app.session = { state } as unknown as GameSession;
     vi.stubGlobal('document', { querySelector: () => null });
@@ -95,6 +97,8 @@ describe('G24: visible HUD beats have sound rows', () => {
   afterAll(() => {
     vi.unstubAllGlobals();
     delete app.session;
+    if (previousBundle) Object.defineProperty(app, 'bundle', previousBundle);
+    else Reflect.deleteProperty(app, 'bundle');
   });
 
   // Use shipped IDs and values that reach conditional toasts, plaques and story boxes.

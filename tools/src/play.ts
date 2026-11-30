@@ -165,9 +165,20 @@ export function isMazeVisit(q: QuestDef): boolean {
 }
 
 const FIRST_STEPS = /\bfirst[\s-]+steps\b/i;
-const CONTROLS = /\b(?:press(?:ing)?|click(?:ing)?|tap(?:ping)?|spacebar|backspace|wasd|arrow\s*keys?|arrow(?:up|down|left|right)|key[a-z]|f(?:[1-9]|1[0-2]))\b|\b(?:enter|escape|tab|shift|ctrl|alt|space|[a-z])\s+key\b|\bhold\s+(?:enter|escape|tab|shift|ctrl|alt|space)\b|\[[a-z]\]/i;
-const METHOD = /(?:^|[.!?:]\s+)(?:use|equip|select)\b|\b(?:dig|cut|chop|fell|fish|mine|strike|pick)\b[^.!?]*\b(?:with|using|when the ring)\b/i;
-const LESSON = /(?:^|[.!?]\s+)(?:learn (?:to|how)|how to|try (?:digging|felling|fishing|gathering|crafting)|dig|chop|fell|fish|mine|gather|craft)\b/i;
+const KEY_NAMES = 'enter|escape|tab|shift|ctrl|alt|space|spacebar';
+const CONTROLS = new RegExp([
+  String.raw`\bspacebar\b|\[[a-z]\]|(?<!\w)(?:"[a-z]"|'[a-z]')(?!\w)`,
+  String.raw`\b(?:${KEY_NAMES})\s+key\b`,
+  String.raw`\b(?:press(?:ing)?|tap(?:ping)?|click(?:ing)?|hold(?:ing)?)\s+(?:the\s+)?(?:${KEY_NAMES})\b`,
+  String.raw`\b(?:press(?:ing)?|tap(?:ping)?|click(?:ing)?)\s+(?:the\s+(?:screen|button|icon)|to)\b`,
+].join('|'), 'i');
+// Preserve case for unmarked letter keys so the article in “press a flower” stays prose.
+const LETTER_CONTROL = /\b(?:[Pp]ress|[Tt]ap|[Hh]old|PRESS|TAP|HOLD)\s+[A-Z]\b/;
+const METHOD = new RegExp([
+  String.raw`(?:^|[.!?:]\s+)(?:use|equip|select)\b`,
+  String.raw`\b(?:dig|cut|chop|fell|fish|mine|strike|pick)\b[^.!?]*\b(?:when the ring|(?:with|using)\s+(?:(?:a|an|the|your)\s+)?(?:${TOOL_KINDS.join('|')}|shovel))\b`,
+].join('|'), 'i');
+const LESSON = /(?:^|[.!?]\s+)(?:learn\s+(?:to|how\s+to)|how\s+to|try\s+(?:digg|cutt|chopp|fell|fish|min|strik|pick|gather|craft)ing)\b/i;
 const TALK_PARTS = ['offer', 'waiting', 'done', 'done_bitten'] as const;
 
 /** G103 catches lesson copy in the authored opening and the task toasts both doors render. */
@@ -186,7 +197,7 @@ function checkOpeningCopy(b: Bundle, opening: ReadonlySet<string>, origin: Recor
     const inspect = (where: string, line: string) => {
       const copy = line.replace(/^(?:New task|Task done):\s*/, '');
       const namesInCopy = new Set([...copy.toLowerCase().matchAll(listed)].map((match) => match[1]));
-      const problem = FIRST_STEPS.test(copy) || CONTROLS.test(copy) ? 'tutorial or control prompt'
+      const problem = FIRST_STEPS.test(copy) || CONTROLS.test(copy) || LETTER_CONTROL.test(copy) ? 'tutorial or control prompt'
         : METHOD.test(copy) || LESSON.test(copy) ? 'instructions for how to act'
         : namesInCopy.size > 1 ? 'list of tools or professions' : undefined;
       if (problem) issues.push({

@@ -24,19 +24,39 @@ describe('the core content', () => {
 
   it.each([
     ['quest.summary', { summary: 'Press E by the bridge.' }, 'Press E'],
+    ['quest.summary', { summary: 'Press E to dig' }, 'Press E to dig'],
+    ['quest.summary', { summary: 'Tap the screen to strike' }, 'Tap the screen to strike'],
+    ['quest.summary', { summary: 'Use the shovel to dig' }, 'Use the shovel to dig'],
+    ['quest.summary', { summary: 'Learn how to fish' }, 'Learn how to fish'],
+    ['quest.summary', { summary: 'Hold Shift to run' }, 'Hold Shift to run'],
+    ['quest.summary', { summary: '[E] to open' }, '[E] to open'],
+    ['quest.summary', { summary: 'Dig with your shovel when the ring closes' }, 'Dig with your shovel when the ring closes'],
     ['quest.summary', { summary: 'Dig with a trowel by the bridge.' }, 'trowel'],
     ['quest.title', { title: 'First steps' }, 'First steps'],
-    ['quest.toast.active', { title: 'Click the bridge' }, 'Click'],
+    ['quest.toast.active', { title: 'Click the icon' }, 'Click'],
     ['quest.toast.active', { title: 'Spacebar at the bridge' }, 'Spacebar'],
     ['quest.steps.0.clue', { steps: [{ kind: 'find', item: 'core/axe', clue: 'Axe, trowel and basket.' }] }, 'Axe, trowel and basket'],
     ['quest.steps', { steps: [{ kind: 'bring', item: 'core/axe', qty: 1 }, { kind: 'bring', item: 'core/trowel', qty: 1 }] }, 'tracker tool counts'],
-  ] satisfies [string, Partial<QuestDef>, string][])('G103: flags %s in an opening quest', (where, copy, text) => {
+  ] satisfies [string, Partial<QuestDef>, string][])('G103: flags %s in an opening quest (%j)', (where, copy, text) => {
     const { bundle: b, origin } = result.assembled;
     const q = b!.quests['core/glint-by-the-bridge']!;
     const fixture = { ...b!, quests: { ...b!.quests, [q.id]: { ...q, ...copy } } };
     const issues = checkPlay(fixture, origin);
     expect(formatIssues({ ...result, issues }), `G103 must flag ${where} (${text})`).toContain(`! ${where}:`);
     expect(issues).toContainEqual(expect.objectContaining({ where, message: expect.stringContaining(`${RULES_PAGE} G103,`) }));
+  });
+
+  it.each([
+    ['summary', 'Find a key to the old gate'],
+    ['summary', 'We kept pressing on through the pass'],
+    ['title', 'Gather herbs for Pell'],
+    ['title', 'Fish for Maru'],
+    ['summary', 'Pick berries with Maru'],
+  ] as const)('G103: allows opening quest %s %j', (field, line) => {
+    const { bundle: b, origin } = result.assembled;
+    const q = b!.quests['core/glint-by-the-bridge']!;
+    const fixture = { ...b!, quests: { ...b!.quests, [q.id]: { ...q, [field]: line } } };
+    expect(checkPlay(fixture, origin).filter((issue) => issue.message.includes(`${RULES_PAGE} G103,`))).toEqual([]);
   });
 
   it('G12: flags a choice with more gold and more of the same reward', () => {
