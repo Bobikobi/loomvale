@@ -6790,7 +6790,8 @@
             103
           ],
           "fit_permille": 562
-        }
+        },
+        "scale": 0.81
       },
       "chars/skeleton_jump_left": {
         "file": "chars/skeleton_jump_left.png",
@@ -6812,7 +6813,8 @@
             103
           ],
           "fit_permille": 562
-        }
+        },
+        "scale": 0.81
       },
       "chars/skeleton_dig_left": {
         "file": "chars/skeleton_dig_left.png",
@@ -6834,7 +6836,8 @@
             103
           ],
           "fit_permille": 562
-        }
+        },
+        "scale": 0.81
       },
       "chars/skeleton_idle_front": {
         "file": "chars/skeleton_idle_front.png",
@@ -6856,7 +6859,8 @@
             103
           ],
           "fit_permille": 562
-        }
+        },
+        "scale": 0.81
       },
       "chars/skeleton_sneak_left": {
         "file": "chars/skeleton_sneak_left.png",
@@ -6878,7 +6882,8 @@
             103
           ],
           "fit_permille": 562
-        }
+        },
+        "scale": 0.81
       },
       "tiles/planks": {
         "file": "tiles/planks.png",
