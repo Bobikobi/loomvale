@@ -156,6 +156,25 @@ describe('the hue-band secondary (round 2)', () => {
       last = o;
     }
   });
+  test('no hue family is crossed: in every row that has a secondary the hue map keeps its order and moves a hue by at most 15 degrees', () => {
+    const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river.rows;
+    let seen = 0;
+    for (const r of rows) {
+      const g = gradeOf(r);
+      if (!g || (g.hue.every((h) => h === 0) && g.chroma.every((c) => c === 1))) continue;
+      seen++;
+      const sec: GradeRow = { ...IDENTITY_GRADE, k: 1, hue: g.hue, chroma: g.chroma };
+      let last = -1e9;
+      for (let deg = -60; deg <= 160; deg += 0.5) {
+        const o = opp(applyGrade(fromOpp(0.45, deg, 0.2), sec));
+        const out = o.h < deg - 180 ? o.h + 360 : o.h;
+        expect(Math.abs(out - deg), `row ${r.minute} at ${deg}`).toBeLessThanOrEqual(15);
+        expect(out, `row ${r.minute} order at ${deg}`).toBeGreaterThanOrEqual(last - 0.05);
+        last = out;
+      }
+    }
+    expect(seen, 'the sunset rows carry a secondary').toBeGreaterThanOrEqual(4);
+  });
   test('the rows carry the secondary and a row without one is the identity', () => {
     expect(gradeOf({ grade: { k: 1 } })!.hue).toEqual([0, 0, 0]);
     expect(gradeOf({ grade: { k: 1 } })!.chroma).toEqual([1, 1, 1]);
