@@ -27,6 +27,8 @@ export interface Example {
   by: 'owner' | 'gate';
   label: string;
   score: number;
+  /** the look terms' ratios to the target, when the row carries them (the grade) */
+  ratios?: Record<string, number>;
 }
 
 export interface BlindSpot { id: string; label: string; score: number; why: string }
@@ -130,7 +132,11 @@ export function recompute<Ctx>(adapter: Adapter<Ctx>, allRows: readonly VerdictR
   } else {
     // the sets overlap: the threshold stays where it was (or at the worst liked) and is never moved to make a miss go away
     threshold = prev?.threshold ?? worstLiked ?? 0;
-    rule = prev?.threshold !== undefined ? 'kept from the last standard: the sets no longer separate' : 'the worst liked score: there is no rejected result to place it against';
+    rule = prev?.threshold === undefined
+      ? 'the worst liked score: there is no rejected result to place it against'
+      : worstLiked === null
+        ? 'STALE, kept from the last standard: no live liked result exists to place it against'
+        : 'kept from the last standard: the sets no longer separate';
   }
   const known = new Map((prev?.known_misses ?? []).map((m) => [m.id, m.why]));
   const misses: { id: string; why: string; known: boolean }[] = [];
