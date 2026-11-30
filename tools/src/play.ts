@@ -5,7 +5,8 @@
  * 8.10): a breach stops the check, core and extensions alike.
  */
 import { OWN_FIRE, campTile, findSlot, inRect, isSafeGround, makeWalkable, type Bundle, type QuestDef } from '@game/kernel';
-import { QUEST_TYPES } from '@game/schema';
+import { QUEST_TYPES, TOOL_KINDS } from '@game/schema';
+import { questEventLine } from '../../game/src/text';
 import type { Issue } from './load';
 
 export const RULES_PAGE = 'docs/design/GAME_RULES.md';
@@ -163,6 +164,145 @@ export function isMazeVisit(q: QuestDef): boolean {
   return q.type === 'maze' && q.steps.length > 0 && q.steps.every((s) => s.kind === 'visit');
 }
 
+const FIRST_STEPS = /\bfirst[\s-]+steps\b/i;
+const CONTROLS = /\b(?:press(?:ing)?|click(?:ing)?|tap(?:ping)?|spacebar|backspace|wasd|arrow\s*keys?|arrow(?:up|down|left|right)|key[a-z]|f(?:[1-9]|1[0-2]))\b|\b(?:enter|escape|tab|shift|ctrl|alt|space|[a-z])\s+key\b|\bhold\s+(?:enter|escape|tab|shift|ctrl|alt|space)\b|\[[a-z]\]/i;
+const METHOD = /(?:^|[.!?:]\s+)(?:use|equip|select)\b|\b(?:dig|cut|chop|fell|fish|mine|strike|pick)\b[^.!?]*\b(?:with|using|when the ring)\b/i;
+const LESSON = /(?:^|[.!?]\s+)(?:learn (?:to|how)|how to|try (?:digging|felling|fishing|gathering|crafting)|dig|chop|fell|fish|mine|gather|craft)\b/i;
+const TALK_PARTS = ['offer', 'waiting', 'done', 'done_bitten'] as const;
+
+/** G103 catches lesson copy in the authored opening and the task toasts both doors render. */
+function checkOpeningCopy(b: Bundle, opening: ReadonlySet<string>, origin: Record<string, string>): Issue[] {
+  const issues: Issue[] = [];
+  const names = new Set([
+    ...TOOL_KINDS,
+    ...Object.values(b.professions).map((p) => p.name.toLowerCase()),
+    ...Object.values(b.items).filter((i) => i.tool).map((i) => i.name.toLowerCase()),
+  ]);
+  const terms = [...names].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const listed = new RegExp(`\\b(${terms.join('|')})s?\\b`, 'gi');
+  for (const id of opening) {
+    const q = b.quests[id];
+    if (!q) continue;
+    const inspect = (where: string, line: string) => {
+      const copy = line.replace(/^(?:New task|Task done):\s*/, '');
+      const namesInCopy = new Set([...copy.toLowerCase().matchAll(listed)].map((match) => match[1]));
+      const problem = FIRST_STEPS.test(copy) || CONTROLS.test(copy) ? 'tutorial or control prompt'
+        : METHOD.test(copy) || LESSON.test(copy) ? 'instructions for how to act'
+        : namesInCopy.size > 1 ? 'list of tools or professions' : undefined;
+      if (problem) issues.push({
+        file: origin[id] ?? 'content', where, level: 'warning',
+        message: `${problem} in ${JSON.stringify(line)}. Say where or when (${RULES_PAGE} G103, "The start is a world to discover")`,
+      });
+    };
+    inspect('quest.title', q.title);
+    inspect('quest.summary', q.summary);
+    for (const state of ['active', 'done'] as const) inspect(`quest.toast.${state}`, questEventLine(q.title, state).text);
+    q.steps.forEach((step, i) => {
+      if ('clue' in step) inspect(`quest.steps.${i}.clue`, step.clue);
+    });
+    const inputs = q.steps.flatMap((step) => {
+      if (step.kind === 'bring') return [step.item];
+      if (step.kind === 'build') return b.camps[step.camp]?.inputs.map((s) => s.item) ?? [];
+      if (step.kind === 'restore') return b.restores[step.restore]?.inputs.map((s) => s.item) ?? [];
+      return [];
+    });
+    const trackerTools = new Set(inputs.filter((id) => b.items[id]?.tool));
+    if (trackerTools.size > 1) inspect('quest.steps', [...trackerTools].map((id) => b.items[id]!.name).join(', '));
+    for (const part of TALK_PARTS) q.talk?.[part]?.forEach((line, i) => inspect(`quest.talk.${part}.${i}`, line));
+    q.talk?.variants?.forEach((variant, i) => {
+      for (const part of ['offer', 'waiting', 'done'] as const) {
+        variant[part]?.forEach((line, j) => inspect(`quest.talk.variants.${i}.${part}.${j}`, line));
+      }
+    });
+  }
+  return issues;
+}
+
+/** Bigger is better on each axis. The caller negates costs. */
+function strictlyBetter(first: readonly number[], second: readonly number[]): boolean {
+  return first.length > 0 && first.every((value, i) => value > second[i]!);
+}
+
+function questPay(q: QuestDef): Record<string, number> {
+  const r = q.reward;
+  const pay: Record<string, number> = { ...(r.gold_mg === undefined ? {} : { gold: r.gold_mg }) };
+  if (r.rep > 0 && q.giver) pay[`rep:${q.giver}`] = r.rep;
+  for (const { item, instead, qty } of r.items ?? []) {
+    const key = `item:${item}:${instead ?? ''}`;
+    pay[key] = (pay[key] ?? 0) + qty;
+  }
+  return pay;
+}
+
+function sameUnlocks(a: QuestDef, b: QuestDef): boolean {
+  return (['recipes', 'opens'] as const).every((key) => {
+    const left = new Set(a.reward[key]);
+    const right = new Set(b.reward[key]);
+    return left.size === right.size && [...left].every((id) => right.has(id));
+  });
+}
+
+type ShopOffer = Bundle['shops'][string]['sells'][number];
+
+/** Compare offers for the same use. Price is already resolved from item values or the written offer by assembly. */
+function offerNumbers(b: Bundle, first: ShopOffer, second: ShopOffer): [number[], number[]] | undefined {
+  if (first.item === second.item) return [[-first.price_mg], [-second.price_mg]];
+  const x = b.items[first.item];
+  const y = b.items[second.item];
+  if (!x || !y || x.kind !== y.kind || x.bind !== y.bind || x.wear || y.wear || x.weapon || y.weapon) return undefined;
+  const left = [-first.price_mg, -x.weight];
+  const right = [-second.price_mg, -y.weight];
+  if (x.tool && y.tool && x.tool.kind === y.tool.kind) {
+    left.push(x.tool.tier);
+    right.push(y.tool.tier);
+    if (x.tool.uses !== undefined || y.tool.uses !== undefined) {
+      left.push(x.tool.uses ?? Infinity);
+      right.push(y.tool.uses ?? Infinity);
+    }
+  } else if (x.food && y.food) {
+    left.push(x.food.satiety);
+    right.push(y.food.satiety);
+    if (x.food.hurt !== undefined || y.food.hurt !== undefined) {
+      left.push(-(x.food.hurt ?? 0));
+      right.push(-(y.food.hurt ?? 0));
+    }
+  } else return undefined;
+  return [left, right];
+}
+
+function checkChoiceDominance(b: Bundle, origin: Record<string, string>): Issue[] {
+  const issues: Issue[] = [];
+  const report = (file: string, where: string, worse: string, better: string) => issues.push({
+    file: origin[file] ?? 'content', where, level: PLAY_LEVEL,
+    message: `"${better}" is strictly better than "${worse}" on every comparable number (${RULES_PAGE} G12, "A choice is real")`,
+  });
+  // The two errands are one choice by the decision of 2026-10-10. A shared prerequisite alone does not make a choice.
+  const maru = b.quests['core/three-fruits'];
+  const pell = b.quests['core/herbs-for-pell'];
+  if (maru && pell && sameUnlocks(maru, pell)) {
+    const a = questPay(maru);
+    const z = questPay(pell);
+    const axes = [...new Set([...Object.keys(a), ...Object.keys(z)])];
+    const left = axes.map((key) => a[key] ?? 0);
+    const right = axes.map((key) => z[key] ?? 0);
+    if (strictlyBetter(left, right)) report(pell.id, 'quest.reward', pell.id, maru.id);
+    if (strictlyBetter(right, left)) report(maru.id, 'quest.reward', maru.id, pell.id);
+  }
+  for (const shop of Object.values(b.shops)) {
+    for (const [i, a] of shop.sells.entries()) {
+      for (const [j, z] of shop.sells.entries()) {
+        if (j <= i) continue;
+        const numbers = offerNumbers(b, a, z);
+        if (!numbers) continue;
+        const [left, right] = numbers;
+        if (strictlyBetter(left, right)) report(shop.id, `shop.sells.${j}`, z.item, a.item);
+        if (strictlyBetter(right, left)) report(shop.id, `shop.sells.${i}`, a.item, z.item);
+      }
+    }
+  }
+  return issues;
+}
+
 export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
   const issues: Issue[] = [];
   const at = (id: string) => origin[id] ?? 'content';
@@ -173,6 +313,8 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
   const isFind = (item: string) => findable.has(item);
 
   const opening = openingQuests(b);
+  issues.push(...checkOpeningCopy(b, opening, origin));
+  issues.push(...checkChoiceDominance(b, origin));
   const expeditionRewarded = new Set(
     Object.values(b.expeditions).flatMap((x) =>
       (x.reward.items?.length ?? 0) + (x.reward.opens?.length ?? 0) > 0 ? x.chain : [],
