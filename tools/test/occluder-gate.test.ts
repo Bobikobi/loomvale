@@ -69,3 +69,13 @@ describe('the valley\'s two town-wall gates are open (tiles 27,1 and 27,3, cut b
     });
   }
 });
+
+describe('the camp oak\'s lawn is not in the walls plate (scene px 661..769 x 611..742, DECISIONS 2026-11-30, the camp oak)', () => {
+  // the model's walls pass drew a rock wall over the camp oak's lawn, the layers stage kept it (0.56 of it in the wall class against a bar of .55) and the plate held 8,710 px of lawn and oak;
+  // drawn above the actors it cut the oak's crown. A strip there means the plate holds those pixels again: a re-export of the land brings them back, `plateclean.py` takes them out
+  const land = readLand('valley-blk2x3');
+  test('no strip and no standing rectangle lies in the lawn slab of the camp oak', () => {
+    const inBox = (r: Rect): boolean => r[0] < 769 && r[0] + r[2] > 661 && r[1] < 742 && r[1] + r[3] > 611;
+    expect([...land.strips.filter(inBox), ...land.standing.filter(inBox)], 'the walls plate holds the camp oak\'s lawn again: clean it again after the export (DECISIONS 2026-11-30, the camp oak), then prune the occluders').toEqual([]);
+  });
+});

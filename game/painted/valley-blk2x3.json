@@ -71,7 +71,7 @@
     {
       "path": "scene.json",
       "bytes": 86948,
-      "sha256": "23e4434ef7ac05ebd97b7e5ddd3acb97b3811bc9757acac6707b6ddce9946547"
+      "sha256": "861bec07105862a5c5496550868729622dceacc9362d5ae1ae061d734364c9b2"
     },
     {
       "path": "tiles/alpha-0-0.bin",
@@ -191,7 +191,7 @@
     {
       "path": "tiles/index.json",
       "bytes": 11215,
-      "sha256": "f560af7ca551197e56c7698f35aa361964e1fbd5beb2ace7ac564bcebcd06df3"
+      "sha256": "3db76565078a1d1d67aa4d5bf4a6579d9965acf81a3cfea80bf214c6b30ecf94"
     },
     {
       "path": "tiles/objects-0-0.webp",
@@ -310,8 +310,8 @@
     },
     {
       "path": "tiles/walls-0-0.webp",
-      "bytes": 206506,
-      "sha256": "52285cdb90fc0d42d51e880b6de57b7d7ca5070a9d2844bda980918083344760"
+      "bytes": 194186,
+      "sha256": "c958f39cc3926a7d6daf5c2385cf8478f35262d0d2685d87d963dc8c1cae482d"
     },
     {
       "path": "tiles/walls-0-1.webp",
