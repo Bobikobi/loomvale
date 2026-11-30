@@ -7,3 +7,5 @@ tools/kit-gen/drafts.jsonl merge=union
 # The PixelLab ledger is append-only: both sides' lines are kept (docs/art/DRAWERS.md).
 tools/kit-gen/pixellab-ledger.jsonl merge=union
 tools/kit-gen/pixellab/nightly-log.jsonl merge=union
+# The verdict ledger is append-only too: both sides' lines are kept (tools/src/standards/verdict.ts); a corrected verdict is a new row.
+tools/standards/verdicts.jsonl merge=union
