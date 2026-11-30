@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { OccIndex, coversPixel, footDepth, stripDepth, stripsOf, type Occluders } from '../src/painted-occlude';
+
+// a wall face on land art rows 100..150 (foot 150), columns 20..259: one strip, and the plate's pixels at (100, 130) and above its top at (100, 90) are the cases
+const wall: Occluders = { format: 1, scene: 't', rects: [[20, 100, 240, 51, 150]] };
+
+describe('a wall covers what stands behind it and nothing in front', () => {
+  it('draws a figure whose foot is behind the wall under the wall\'s pixels', () => {
+    expect(coversPixel(wall.rects, 100, 130, 120)).toBe(true);
+  });
+  it('draws a figure whose foot is in front of the wall over it', () => {
+    expect(coversPixel(wall.rects, 100, 130, 160)).toBe(false);
+  });
+  it('leaves a crown above the wall\'s top visible: no strip has a pixel there', () => {
+    expect(coversPixel(wall.rects, 100, 90, 120)).toBe(false);
+    expect(coversPixel(wall.rects, 100, 99, 120)).toBe(false);
+  });
+  it('lets an actor whose foot is on the strip\'s own row stand in front of it', () => {
+    expect(stripDepth(0, 150, 4)).toBeLessThan(footDepth(0, 150, 4));
+    expect(coversPixel(wall.rects, 100, 130, 150)).toBe(false);
+    expect(coversPixel(wall.rects, 100, 130, 149)).toBe(true);
+  });
+  it('the old tile: a dead tree whose foot (land art row 128) is behind a wall top whose ground is row 160 is covered where the wall is', () => {
+    // the town gate, tile (27, 2): the thin wall top beside the tree stands a face height (43) below each row; row 117 stands on 160
+    const gate: Occluders = { format: 1, scene: 't', rects: [[1650, 100, 12, 30, 160]] };
+    expect(coversPixel(gate.rects, 1655, 117, 128)).toBe(true);
+  });
+});
+
+describe('a unit owns the strips whose top left corner is inside it', () => {
+  it('splits the list by unit', () => {
+    const d: Occluders = { format: 1, scene: 't', rects: [[10, 10, 5, 5, 20], [1300, 10, 5, 5, 20], [10, 900, 5, 5, 920]] };
+    expect(stripsOf(d, { x: 0, y: 0, w: 1280, h: 896 })).toEqual([[10, 10, 5, 5, 20]]);
+    expect(stripsOf(d, { x: 1280, y: 0, w: 1203, h: 896 })).toEqual([[1300, 10, 5, 5, 20]]);
+    expect(stripsOf(d, { x: 0, y: 896, w: 1280, h: 896 })).toEqual([[10, 900, 5, 5, 920]]);
+  });
+});
+
+describe('an actor asks for the strips over its box', () => {
+  const units = [{ x: 0, y: 0, w: 1280, h: 896 }, { x: 1280, y: 0, w: 1203, h: 896 }];
+  const idx = new OccIndex({ format: 1, scene: 't', rects: [[20, 100, 240, 51, 150], [1300, 100, 40, 40, 140]] }, units);
+  const ask = (l: number, t: number, r: number, b: number, footRow: number): number[] => {
+    const out = new Set<number>();
+    idx.query(l, t, r, b, footDepth(0, footRow, 4), 4, out);
+    return [...out].sort();
+  };
+  it('gets the wall whose foot is below its own and whose pixels lie under its box', () => {
+    expect(ask(90, 60, 140, 130, 120)).toEqual([0]);
+  });
+  it('gets nothing from a wall it stands in front of, or on the foot row of', () => {
+    expect(ask(90, 60, 140, 130, 160)).toEqual([]);
+    expect(ask(90, 60, 140, 130, 150)).toEqual([]);
+  });
+  it('gets nothing from a wall its box does not touch, and nothing for a crown above the wall', () => {
+    expect(ask(400, 60, 450, 130, 120)).toEqual([]);
+    expect(ask(90, 40, 140, 99, 60)).toEqual([]);
+  });
+  it('finds a rectangle across a cell border and in the second unit, and names the unit that owns it', () => {
+    expect(ask(1310, 90, 1330, 120, 100)).toEqual([1]);
+    expect(idx.unitOf(1)).toBe(units[1]);
+    expect(idx.unitOf(0)).toBe(units[0]);
+  });
+  it('a box with no wall near it asks for no strip at all: the frame draws none', () => {
+    expect(ask(600, 600, 650, 650, 640)).toEqual([]);
+  });
+});
