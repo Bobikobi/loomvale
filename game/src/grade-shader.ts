@@ -11,6 +11,7 @@
  */
 
 import { DEPTH_BLUR_GLSL } from './depth-blur';
+import { SHINE_GLSL } from './shine';
 
 /** A row's grade. Missing fields are the engine's own (the matrix the identity, the curve flat, the tints none). */
 export interface GradeRow {
@@ -163,6 +164,7 @@ uniform vec3 uSecB;
 varying vec2 outTexCoord;
 const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
 ${DEPTH_BLUR_GLSL}
+${SHINE_GLSL}
 const vec2 SEC0 = vec2(${Math.cos((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)});
 const vec2 SEC1 = vec2(${Math.cos((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)});
 const vec2 SEC2 = vec2(${Math.cos((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)});
@@ -197,6 +199,7 @@ void main () {
   vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
   float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
   v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
+  v = shineAdd(outTexCoord, v, src);
   gl_FragColor = vec4(mix(c, v, uCurve.w) * src.a, src.a);
 }
 `;

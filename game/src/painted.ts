@@ -21,6 +21,7 @@ import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
+import { plateShineClass } from './shine';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
@@ -4294,6 +4295,24 @@ export class PaintedMount {
   /** Each leaning piece's lean now, in art px at its top. */
   leansNow(): { i: number; fx: number; fy: number; lean: number; k: number }[] {
     return this.leaners.map((l) => ({ i: l.o.i, fx: l.o.fx, fy: l.o.fy, lean: l.lean, k: l.shown }));
+  }
+
+  private shineClasses: Map<unknown, number> | undefined;
+  private shineCount = -1;
+
+  /** The shine class of a piece of the plate (shine.ts, by the picture's own index), by its sprite; none for any other image. */
+  plateClassOf(spr: unknown): number {
+    if (!this.shineClasses || this.shineCount !== this.sprites.length) {
+      const m = new Map<unknown, number>();
+      this.sprites.forEach((s, k) => {
+        const o = this.spriteObj[k];
+        const c = o ? plateShineClass(o.kind, o.river) : 0;
+        if (c) m.set(s, c);
+      });
+      this.shineClasses = m;
+      this.shineCount = this.sprites.length;
+    }
+    return this.shineClasses.get(spr) ?? 0;
   }
 
   /** The light as the engine holds it now, for the report. */

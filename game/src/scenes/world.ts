@@ -117,6 +117,7 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { DepthBlur, type DepthItem } from '../painted-depth-blur';
+import { glintColour, kitShineClass, shineStrength } from '../shine';
 import { gradeAt } from '../grade-shader';
 import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
@@ -2442,6 +2443,7 @@ export class WorldScene extends Phaser.Scene {
     const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
     if (!row) {
       g.depthOn = 0;
+      g.shine = [0, 1, 1, 1];
       return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
     }
     const v = cam.worldView;
@@ -2455,18 +2457,30 @@ export class WorldScene extends Phaser.Scene {
    */
   private stepDepth(g: GradePass, k: number, off: boolean): void {
     const d = this.depthBlur;
+    const m = app.painted;
     const on = off ? 0 : Math.min(1, Math.max(0, k / 0.35));
     g.depthOn = d ? on : 0;
-    if (!d || on <= 0) return;
+    // the shine (shine.ts) rides on the same buffer: the glints of the reflective pieces in view, while the sun is up
+    const lit = m?.lightNow();
+    const strength = d && lit && !m!.hold.has('noshine') ? shineStrength(lit.elev, lit.sun) : 0;
+    const sun = strength > 0 && lit ? { sl: lit.sl, elev: lit.elev, up: true } : undefined;
+    g.shine = sun && lit ? [strength, ...glintColour(lit.sun)] : [0, 1, 1, 1];
+    if (!d || (on <= 0 && !sun)) return;
     const cam = this.cameras.main;
     g.screen = [cam.width, cam.height];
     d.fit(cam.width, cam.height);
     const items: DepthItem[] = [];
     for (const c of this.cast?.entries ?? []) {
       if (c.layer !== 'standing' || !c.enabled) continue;
-      items.push({ img: c.image, foot: c.image.depth, figure: c.image === this.player });
+      const img = c.image;
+      items.push({ img, foot: img.depth, figure: img === this.player, cls: sun ? this.shineClassOf(img) : 0 });
     }
-    d.update(cam, items);
+    d.update(cam, items, sun);
+  }
+
+  /** The shine class of an image on the stage (shine.ts): a piece of the plate by the picture's index, a kit prop by its name; none for the rest. Public for the stills' probe. */
+  shineClassOf(img: Phaser.GameObjects.Image): number {
+    return app.painted?.plateClassOf(img) || kitShineClass(img.texture.key);
   }
 
   /** The stencil's copy of the player takes the player's frame, place, flip and crop, every frame. */

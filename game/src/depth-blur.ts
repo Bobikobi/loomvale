@@ -30,10 +30,10 @@ export function depthPx(rowFrac: number, h: number): number {
 /** Material classes in the buffer's G channel (the shine step's; 0 is none). */
 export const DEPTH_CLASS = { none: 0, water: 1, glass: 2, metal: 3, wetStone: 4, stone: 5 } as const;
 
-/** The flat colour a piece is drawn with: R its blur share in 0..255 from its foot's row, G its class, B 0. A foot below the band is R 0 (sharp). */
-export function depthTint(footFrac: number, cls: number = DEPTH_CLASS.none): number {
+/** The flat colour a piece is drawn with: R its blur share in 0..255 from its foot's row, G its class, B 255 on a glint (the piece cropped to the shine's rectangle), else 0. A foot below the band is R 0 (sharp). */
+export function depthTint(footFrac: number, cls: number = DEPTH_CLASS.none, glint = false): number {
   const r = Math.round(255 * depthShare(footFrac));
-  return (r << 16) | ((cls & 255) << 8);
+  return (r << 16) | ((cls & 255) << 8) | (glint ? 255 : 0);
 }
 
 /** The blur radius in px the shader takes from a buffer sample (premultiplied R and A, 0..1) and the ground's own radius at the pixel. */

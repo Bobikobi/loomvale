@@ -22,6 +22,8 @@ export class GradePass extends Phaser.Filters.Controller {
   depth: { glTexture: unknown } | undefined;
   depthOn = 0;
   screen: [number, number] = [1920, 1080];
+  /** the shine (shine.ts): the sun's strength and the glint's colour; 0 strength leaves the frame as drawn */
+  shine: [number, number, number, number] = [0, 1, 1, 1];
   constructor(camera: Phaser.Cameras.Scene2D.Camera) {
     super(camera, 'FilterGrade');
     this.active = false;
@@ -57,6 +59,7 @@ export function installGrade(game: Phaser.Game): boolean {
           const p = this.programManager;
           const g = c.grade;
           p.setUniform('uDepth', 1);
+          p.setUniform('uShine', c.depth ? [...c.shine] : [0, 1, 1, 1]);
           p.setUniform('uDepthOn', [c.depth && c.depthOn > 0 ? c.depthOn : 0, c.screen[1], 1 / c.screen[0], 1 / c.screen[1]]);
           // GLSL's mat3 is column by column: the row-major matrix is sent transposed
           const m = g.mat;
