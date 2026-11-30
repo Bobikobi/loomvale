@@ -30,11 +30,23 @@ export interface GradeRow {
   light: readonly [number, number, number];
   /** how much brighter the ground is made round the figure, a share (0.1 is ten percent at her feet) */
   pool: number;
+  /** the secondary (round 2): a hue shift in degrees for each of the three bands (SECOND_CENTRES_DEG), signed; 0 each is no shift */
+  hue: readonly [number, number, number];
+  /** the secondary's chroma gain for each band; 1 each is no change */
+  chroma: readonly [number, number, number];
 }
 
 export const IDENTITY_MAT: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, contrast: 0, sat: 1, shadow: [0, 0, 0], light: [0, 0, 0], pool: 0 };
+export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, contrast: 0, sat: 1, shadow: [0, 0, 0], light: [0, 0, 0], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1] };
+
+/**
+ * The secondary (a colourist's hue-band correction, public #1030 round 2): after the tints, a chroma gain and a small hue shift per band, so the roof, the path and the grass can each reach the
+ * target's colour without the global numbers moving a material the others need. Done on the colour's opponent plane (a = (r - luma) / .587, b = (luma - b) / .587; luma is untouched), where the
+ * bands stand at these angles (the roof, the path and the grass of the sunset frame) and reach SECOND_HALF_DEG to each side, a smoothstep of the cosine: no mask, no edge. A grey takes none of it.
+ */
+export const SECOND_CENTRES_DEG = [45, 60, 76] as const;
+export const SECOND_HALF_DEG = 20;
 
 /** The pool's reach round the figure, in screen heights (the figure is about a seventh of one), and how its light falls off. */
 export const GRADE_POOL = { radius: 0.34 } as const;
@@ -46,7 +58,7 @@ export const LUMA = [0.299, 0.587, 0.114] as const;
 export function gradeOf(row: { grade?: Partial<GradeRow> } | undefined): GradeRow | undefined {
   const g = row?.grade;
   if (!g) return undefined;
-  return { ...IDENTITY_GRADE, ...g, mat: g.mat ?? IDENTITY_MAT, shadow: g.shadow ?? [0, 0, 0], light: g.light ?? [0, 0, 0] };
+  return { ...IDENTITY_GRADE, ...g, mat: g.mat ?? IDENTITY_MAT, shadow: g.shadow ?? [0, 0, 0], light: g.light ?? [0, 0, 0], hue: g.hue ?? [0, 0, 0], chroma: g.chroma ?? [1, 1, 1] };
 }
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -66,6 +78,8 @@ export function gradeBetween(a: GradeRow | undefined, b: GradeRow | undefined, t
     shadow: mixN(a.shadow, b.shadow, t) as [number, number, number],
     light: mixN(a.light, b.light, t) as [number, number, number],
     pool: mix(a.pool, b.pool, t),
+    hue: mixN(a.hue, b.hue, t) as [number, number, number],
+    chroma: mixN(a.chroma, b.chroma, t) as [number, number, number],
   };
 }
 
@@ -86,6 +100,38 @@ export function gradeAt(rows: readonly { minute: number; grade?: Partial<GradeRo
 export const isIdentity = (g: GradeRow): boolean => g.k <= 0;
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+const smooth = (e0: number, e1: number, x: number): number => {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+};
+
+/** The secondary on one colour (0..1 per channel): the shader's maths. */
+export function secondary(v: readonly number[], hue: readonly number[], chroma: readonly number[]): number[] {
+  const l = v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2];
+  const a = (v[0]! - l) / 0.587;
+  const b = (l - v[2]!) / 0.587;
+  const ch = Math.hypot(a, b);
+  const dx = a / Math.max(ch, 1e-5);
+  const dy = b / Math.max(ch, 1e-5);
+  const cosw = Math.cos((SECOND_HALF_DEG * Math.PI) / 180);
+  let rot = 0;
+  let gain = 0;
+  for (let k = 0; k < 3; k++) {
+    const rad = (SECOND_CENTRES_DEG[k]! * Math.PI) / 180;
+    const w = smooth(cosw, 1, dx * Math.cos(rad) + dy * Math.sin(rad));
+    rot += w * ((hue[k]! * Math.PI) / 180);
+    gain += w * (chroma[k]! - 1);
+  }
+  const gate = smooth(0.000225, 0.0036, ch * ch);   // the shader's gate, on the chroma squared (no square root)
+  rot *= gate;
+  gain = 1 + gain * gate;
+  const a2 = gain * (Math.cos(rot) * a - Math.sin(rot) * b);
+  const b2 = gain * (Math.sin(rot) * a + Math.cos(rot) * b);
+  const r = l + 0.587 * a2;
+  const bl = l - 0.587 * b2;
+  const g = (l - LUMA[0] * r - LUMA[2] * bl) / LUMA[1];
+  return [clamp01(r), clamp01(g), clamp01(bl)];
+}
 
 /** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
 export function applyGrade(c: readonly [number, number, number], g: GradeRow, pool = 0): [number, number, number] {
@@ -97,6 +143,7 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   v = v.map((x) => mix(l0, x, g.sat));
   const l = clamp01(v[0]! * LUMA[0] + v[1]! * LUMA[1] + v[2]! * LUMA[2]);
   v = v.map((x, i) => clamp01(x + g.shadow[i]! * (1 - l) * (1 - l) + g.light[i]! * l * l));
+  if (g.hue.some((h) => h !== 0) || g.chroma.some((c) => c !== 1)) v = secondary(v, g.hue, g.chroma);
   const pw = clamp01(pool);
   v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
   return [mix(c[0], v[0]!, g.k), mix(c[1], v[1]!, g.k), mix(c[2], v[2]!, g.k)];
@@ -111,9 +158,15 @@ uniform vec4 uCurve;
 uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform vec4 uFig;
+uniform vec4 uSecA;
+uniform vec3 uSecB;
 varying vec2 outTexCoord;
 const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
 ${DEPTH_BLUR_GLSL}
+const vec2 SEC0 = vec2(${Math.cos((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)});
+const vec2 SEC1 = vec2(${Math.cos((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)});
+const vec2 SEC2 = vec2(${Math.cos((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)});
+const float SEC_COSW = ${Math.cos((SECOND_HALF_DEG * Math.PI) / 180).toFixed(6)};
 void main () {
   vec4 src = depthBlurSample(outTexCoord);
   if (uCurve.w <= 0.0) { gl_FragColor = src; return; }
@@ -125,6 +178,22 @@ void main () {
   v = mix(vec3(l0), v, uCurve.z);
   float l = clamp(dot(v, LUMA), 0.0, 1.0);
   v = clamp(v + uShadow * (1.0 - l) * (1.0 - l) + uLight * l * l, 0.0, 1.0);
+  if (uSecA.w > 0.0) {
+    float sl = dot(v, LUMA);
+    vec2 ab = vec2(v.r - sl, sl - v.b) * ${(1 / 0.587).toFixed(6)};
+    float sc2 = dot(ab, ab);
+    vec2 sd = ab * inversesqrt(max(sc2, 0.0000001));
+    vec3 sw = smoothstep(SEC_COSW, 1.0, vec3(dot(sd, SEC0), dot(sd, SEC1), dot(sd, SEC2)));
+    float gate = smoothstep(0.000225, 0.0036, sc2);
+    float rot = dot(sw, uSecA.xyz) * gate;
+    float gn = 1.0 + dot(sw, uSecB) * gate;
+    float rr = rot * rot;
+    vec2 cs = vec2(1.0 - 0.5 * rr, rot * (1.0 - rr * 0.16666667));
+    vec2 ab2 = gn * vec2(cs.x * ab.x - cs.y * ab.y, cs.y * ab.x + cs.x * ab.y);
+    float r2 = sl + 0.587 * ab2.x;
+    float b2 = sl - 0.587 * ab2.y;
+    v = clamp(vec3(r2, (sl - LUMA.r * r2 - LUMA.b * b2) / LUMA.g, b2), 0.0, 1.0);
+  }
   vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
   float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
   v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
