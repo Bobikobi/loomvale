@@ -41,8 +41,6 @@ if __name__ == '__main__':
     row = json.load(open(rowp))
     c = load(src); ct = load(tgt); T = stats(lab(ct)); Mc = area_masks(c); Mt = area_masks(ct); TA = area_stats(lab(ct), Mt)
     P0 = np.array(list(row['mat']) + [row['gamma'], row['contrast'], row['sat']] + list(row['shadow']) + list(row['light']))
-    lo = np.array([-0.6, -0.6, -0.6] * 3 + [0.6, 0.0, 0.5] + [-0.15] * 6)
-    hi = np.array([1.5, 0.6, 0.6, 0.6, 1.5, 0.6, 0.6, 0.6, 1.5] + [1.8, 0.8, 1.7] + [0.15] * 6)
     # diagonal stays the main part; off-diagonals limited as in the lamps-fog refit (|offdiag| <= .4)
     lo = np.array([0.7, -0.4, -0.4, -0.4, 0.7, -0.4, -0.4, -0.4, 0.5] + [0.6, 0.0, 0.5] + [-0.15] * 6)
     hi = np.array([1.5, 0.4, 0.4, 0.4, 1.5, 0.4, 0.4, 0.4, 1.5] + [1.8, 0.8, 1.7] + [0.15] * 6)

@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { GRADE_FS, IDENTITY_GRADE, applyGrade, gradeAt, gradeBetween, gradeOf, isIdentity, type GradeRow } from '../src/grade-shader.js';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, gradeAt, gradeBetween, gradeOf, isIdentity, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
  * the uniforms the filter sets.
  */
 const SAMPLE: [number, number, number][] = [[0, 0, 0], [1, 1, 1], [0.5, 0.5, 0.5], [0.2, 0.6, 0.3], [0.9, 0.4, 0.1], [0.05, 0.1, 0.8]];
-const WARM: GradeRow = { k: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1 };
+const WARM: GradeRow = { k: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1] };
 
 describe('the identity and the strength', () => {
   test('k 0 returns every colour unchanged, whatever the other numbers say', () => {
@@ -91,7 +91,7 @@ describe('the table', () => {
       let last = gradeAt(rows, 0);
       for (let m = 0; m < 1440; m++) {
         const g = gradeAt(rows, m);
-        for (const v of [g.k, g.gamma, g.contrast, g.sat, g.pool, ...g.mat, ...g.shadow, ...g.light]) expect(Number.isFinite(v), `${w} at ${m}`).toBe(true);
+        for (const v of [g.k, g.gamma, g.contrast, g.sat, g.pool, ...g.mat, ...g.shadow, ...g.light, ...g.hue, ...g.chroma]) expect(Number.isFinite(v), `${w} at ${m}`).toBe(true);
         expect(g.k, `${w} k at ${m}`).toBeGreaterThanOrEqual(0);
         expect(g.k, `${w} k at ${m}`).toBeLessThanOrEqual(1);
         expect(g.gamma, `${w} gamma at ${m}`).toBeGreaterThan(0.5);
@@ -99,6 +99,11 @@ describe('the table', () => {
         expect(g.sat, `${w} sat at ${m}`).toBeGreaterThanOrEqual(0.5);
         expect(g.sat, `${w} sat at ${m}`).toBeLessThanOrEqual(1.5);
         expect(g.pool, `${w} pool at ${m}`).toBeLessThanOrEqual(0.3);
+        for (const h of g.hue) expect(Math.abs(h), `${w} hue shift at ${m}`).toBeLessThanOrEqual(15);
+        for (const c of g.chroma) {
+          expect(c, `${w} band gain at ${m}`).toBeGreaterThanOrEqual(0.5);
+          expect(c, `${w} band gain at ${m}`).toBeLessThanOrEqual(1.8);
+        }
         expect(Math.abs(g.k - last.k), `${w} k jump at ${m}`).toBeLessThan(0.04);
         last = g;
       }
@@ -107,8 +112,61 @@ describe('the table', () => {
   }
 });
 
+/** The opponent plane of the secondary: a = (r - luma) / .587, b = (luma - b) / .587; the hue is its angle, the chroma its length. */
+const opp = (c: readonly number[]): { l: number; h: number; ch: number } => {
+  const l = 0.299 * c[0]! + 0.587 * c[1]! + 0.114 * c[2]!;
+  const a = (c[0]! - l) / 0.587;
+  const b = (l - c[2]!) / 0.587;
+  return { l, h: (Math.atan2(b, a) * 180) / Math.PI, ch: Math.hypot(a, b) };
+};
+/** A colour whose opponent angle is `deg` and chroma `ch` at luma `l` (the inverse of opp). */
+const fromOpp = (l: number, deg: number, ch: number): [number, number, number] => {
+  const a = ch * Math.cos((deg * Math.PI) / 180);
+  const b = ch * Math.sin((deg * Math.PI) / 180);
+  const r = l + 0.587 * a;
+  const bl = l - 0.587 * b;
+  return [r, (l - 0.299 * r - 0.114 * bl) / 0.587, bl];
+};
+
+describe('the hue-band secondary (round 2)', () => {
+  const ID = { ...IDENTITY_GRADE, k: 1 };
+  const SEC: GradeRow = { ...ID, hue: [6, -3, 9], chroma: [1.4, 0.9, 0.95] };
+  test('no shift and gain 1 change nothing; a grey is never moved by any band', () => {
+    for (const c of SAMPLE) applyGrade(c, { ...ID, hue: [0, 0, 0], chroma: [1, 1, 1] }).forEach((v, i) => expect(v).toBeCloseTo(c[i]!, 9));
+    for (const v of [0.1, 0.4, 0.8]) applyGrade([v, v, v], SEC).forEach((x) => expect(x).toBeCloseTo(v, 9));
+  });
+  test('a colour at a band centre takes that band\'s gain and shift, and keeps its luma', () => {
+    const c = fromOpp(0.45, SECOND_CENTRES_DEG[0], 0.2);
+    const o = opp(applyGrade(c, SEC));
+    expect(o.l).toBeCloseTo(0.45, 3);
+    expect(o.ch / 0.2).toBeGreaterThan(1.3);
+    expect(o.h - SECOND_CENTRES_DEG[0]).toBeGreaterThan(4);
+    expect(o.h - SECOND_CENTRES_DEG[0]).toBeLessThan(8);
+  });
+  test('a colour far from every band (a blue) is left alone', () => {
+    const c: [number, number, number] = [0.1, 0.2, 0.8];
+    applyGrade(c, SEC).forEach((v, i) => expect(v).toBeCloseTo(c[i]!, 9));
+  });
+  test('the bands blend smoothly: the output hue and chroma never jump along the hue circle', () => {
+    let last = opp(applyGrade(fromOpp(0.45, 0, 0.2), SEC));
+    for (let deg = 1; deg <= 120; deg++) {
+      const o = opp(applyGrade(fromOpp(0.45, deg, 0.2), SEC));
+      expect(Math.abs(o.ch - last.ch), `chroma at ${deg}`).toBeLessThan(0.02);
+      expect(Math.abs(o.h - deg - (last.h - (deg - 1))), `hue at ${deg}`).toBeLessThan(2.5);
+      last = o;
+    }
+  });
+  test('the rows carry the secondary and a row without one is the identity', () => {
+    expect(gradeOf({ grade: { k: 1 } })!.hue).toEqual([0, 0, 0]);
+    expect(gradeOf({ grade: { k: 1 } })!.chroma).toEqual([1, 1, 1]);
+    const m = gradeBetween({ ...ID, hue: [4, 0, 8], chroma: [1.2, 1, 1] }, { ...ID, hue: [0, 0, 0], chroma: [1, 1, 1] }, 0.5);
+    expect(m.hue).toEqual([2, 0, 4]);
+    expect(m.chroma[0]).toBeCloseTo(1.1, 9);
+  });
+});
+
 describe('the shader text', () => {
   test('reads the uniforms the filter sets', () => {
-    for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig']) expect(GRADE_FS).toContain(u);
+    for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
   });
 });

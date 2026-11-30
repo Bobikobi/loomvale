@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """look_numbers.py FRAME [FRAME...] TARGET: what a still is judged by, per image: chroma (Lab C*) mean and p90, lightness (L*) p1/p5/p95 and p5-p95 spread, hue spread (entropy of the
 chroma-weighted hue histogram, a* spread), local contrast at 33 and 101 px, clarity (9 px high-pass energy) and the mean absolute Laplacian (not a bar: it reads hard pixel edges). Ratios to the last image (the target) are printed."""
-import sys, json, numpy as np
+import sys, numpy as np
 from PIL import Image
 from scipy import ndimage as ni
 from skimage.color import rgb2lab
