@@ -43,6 +43,9 @@ describe('the valley\'s solid props', () => {
   const land = readLand('valley-blk2x3');
   const rows = checkProps(land.props, land.strips, land.standing);
 
+  test('the props the baseline names are read, not skipped', () => {
+    for (const name of Object.keys(KNOWN)) expect(rows.map((r) => r.name), name).toContain(name);
+  });
   test('the dead tree at the town gate (27, 2) has plate pixels in front of it and the strips cover them', () => {
     const tree = rows.find((r) => r.name === 'dead_tree@27,2')!;
     expect(tree.covered).toBeGreaterThan(100);

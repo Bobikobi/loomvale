@@ -1618,7 +1618,8 @@ export class PaintedMount {
 
   /**
    * The box of a frame's opaque pixels (frame px: left, top, right, bottom), read once per frame and kept: a bird's frame is 32 world px square round a body of a few, and asking for the
-   * strips over the whole square would draw dozens of them for nothing. undefined where the frame cannot be read (the whole frame is then its box).
+   * strips over the whole square would draw dozens of them for nothing. undefined where the frame cannot be read (the whole frame is then its box). The kit's frames are whole
+   * sheet cells (no trim: cut size is real size), and a frame's pixels do not change once drawn; a canvas that is redrawn keeps the box of its first frame.
    */
   private opaqueBox(o: Phaser.GameObjects.Sprite): [number, number, number, number] | undefined {
     const f = o.frame;
@@ -1660,8 +1661,8 @@ export class PaintedMount {
 
   /** A unit's strips go with it. */
   private dropStrips(key: string): void {
-    for (const [id, st] of this.stripImgs) if (st.key === key) { st.im.destroy(); this.stripImgs.delete(id); }
-    for (const im of this.stripPool.get(key) ?? []) im.destroy();
+    for (const [id, st] of this.stripImgs) if (st.key === key) { this.world.noCast.delete(st.im); st.im.destroy(); this.stripImgs.delete(id); }
+    for (const im of this.stripPool.get(key) ?? []) { this.world.noCast.delete(im); im.destroy(); }
     this.stripPool.delete(key);
   }
 
