@@ -1,0 +1,162 @@
+/**
+ * `pnpm shadows:check`: the owner's light rules L2, L10, L11 and L12 as numbers on the engine's own frames of the painted valley (public #1071).
+ *
+ *   pnpm shadows:check dist:/abs/path/to/game/dist [--out DIR] [--views door,bridge,pine]   takes the frames (a headless browser), then measures them
+ *   pnpm shadows:check --from DIR [--out DIR]                                                  measures frames a run already took (no browser)
+ *
+ * It writes shadows.json (every piece, every rule, every hour), shadows.txt (the four numbers and the table), worst.md (the ten worst pieces, each with a crop at 800 pixels) and the crops,
+ * and prints one line: `SHADOWS CHECK <L2 %> <L10 %> <L11 %> <L12 count> <worst list path>`. The measure is measure.ts; what it is made of is in its header. Nothing here reads a private file:
+ * the pieces and the sun come from the page's own record in the capture, as the occluders check's do.
+ */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { PNG } from 'pngjs';
+import { captureViews, HOURS, VIEWS, type CapturedView } from './capture';
+import { pieceOf, type Piece } from './geometry';
+import { lumaOf, type Gray } from './image';
+import { measureView, PAIR, summarize, worst, zoneRadius, type HourData, type PieceRow, type ViewData, type ViewResult } from './measure';
+
+const usage = 'usage: pnpm shadows:check <https://.../play/ | dist:/abs/path/to/game/dist> | --from DIR   [--out DIR] [--views door,bridge,pine]';
+
+function readPng(path: string): PNG {
+  return PNG.sync.read(readFileSync(path));
+}
+
+/** A capture folder's record of one view, with its frames read as luma (the plates' only at the two hours that need them). */
+export function loadView(dir: string, name: string): { data: ViewData; rec: CapturedView } {
+  const rec = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as CapturedView;
+  const frame = { w: rec.size[0], h: rec.size[1] };
+  const hours: HourData[] = rec.hours.map((h) => {
+    const pieces = h.pieces.map((r) => pieceOf(r)).filter((p): p is Piece => !!p);
+    const gray = (tag: string): Gray => lumaOf(readPng(join(dir, `${name}-${h.minute}-${tag}.png`)));
+    return { minute: h.minute, pageMinute: h.pageMinute, pieces, C: gray('C'), K: gray('K'), N: PAIR.includes(h.minute) ? gray('N') : undefined };
+  });
+  return { data: { name, frame, zoom: rec.zoom, sun: rec.sun, hours }, rec };
+}
+
+const pct = (a: { pass: number; of: number }): string => (a.of ? `${Math.round((100 * a.pass) / a.of)}%` : 'n/a');
+
+/** A frame cropped to a window and shrunk (nearest) to fit `maxW`, with the piece's foot ticked. */
+function panel(png: PNG, box: { x0: number; y0: number; x1: number; y1: number }, scale: number, foot: [number, number]): PNG {
+  const w = Math.max(1, Math.round((box.x1 - box.x0) * scale));
+  const h = Math.max(1, Math.round((box.y1 - box.y0) * scale));
+  const out = new PNG({ width: w, height: h });
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const sx = Math.min(png.width - 1, box.x0 + Math.floor(x / scale));
+      const sy = Math.min(png.height - 1, box.y0 + Math.floor(y / scale));
+      const si = (sy * png.width + sx) * 4;
+      const di = (y * w + x) * 4;
+      out.data[di] = png.data[si]!;
+      out.data[di + 1] = png.data[si + 1]!;
+      out.data[di + 2] = png.data[si + 2]!;
+      out.data[di + 3] = 255;
+    }
+  }
+  // the foot: a small cross in the sun's own yellow, so the eye knows where the rule measures from
+  const fx = Math.round((foot[0] - box.x0) * scale);
+  const fy = Math.round((foot[1] - box.y0) * scale);
+  for (let d = -3; d <= 3; d++) {
+    for (const [x, y] of [[fx + d, fy], [fx, fy + d]] as const) {
+      if (x >= 0 && y >= 0 && x < w && y < h) {
+        const i = (y * w + x) * 4;
+        out.data[i] = 255;
+        out.data[i + 1] = 230;
+        out.data[i + 2] = 0;
+      }
+    }
+  }
+  return out;
+}
+
+/** The crop of a piece at 10:00 and 16:00, side by side, no wider than 800 pixels. */
+function cropOf(dir: string, view: string, row: PieceRow, frame: { w: number; h: number }): PNG {
+  const r = zoneRadius({ height: row.height } as Piece);
+  const [left, top, bw, bh] = row.box;
+  const box = {
+    x0: Math.max(0, Math.min(row.foot[0] - r, left) - 8),
+    y0: Math.max(0, Math.min(row.foot[1] - r, top) - 8),
+    x1: Math.min(frame.w, Math.max(row.foot[0] + r, left + bw) + 8),
+    y1: Math.min(frame.h, Math.max(row.foot[1] + Math.round(r / 2), top + bh) + 8),
+  };
+  const scale = Math.min(4, 396 / (box.x1 - box.x0), 400 / (box.y1 - box.y0));
+  const a = panel(readPng(join(dir, `${view}-${PAIR[0]}-C.png`)), box, scale, row.foot);
+  const b = panel(readPng(join(dir, `${view}-${PAIR[1]}-C.png`)), box, scale, row.foot);
+  const out = new PNG({ width: a.width + 4 + b.width, height: Math.max(a.height, b.height) });
+  out.data.fill(40);
+  PNG.bitblt(a, out, 0, 0, a.width, a.height, 0, 0);
+  PNG.bitblt(b, out, 0, 0, b.width, b.height, a.width + 4, 0);
+  return out;
+}
+
+const cell = (v: string): string => (v === 'pass' ? 'ok' : v === 'fail' ? 'FAIL' : '-');
+
+function table(results: readonly ViewResult[]): string {
+  const lines = ['view    piece                       foot         L2    L10   L11   L12   stays  severity'];
+  for (const r of results) {
+    for (const p of r.rows) {
+      lines.push(`${r.view.padEnd(7)} ${(p.name + (p.kind === 'figure' ? ' (control)' : p.kind === 'kit' ? ' (kit)' : p.mass ? ' (mass)' : p.tree ? ' (tree)' : '')).padEnd(27)} ${`${p.foot[0]},${p.foot[1]}`.padEnd(12)} ${cell(p.L2).padEnd(5)} ${cell(p.L10).padEnd(5)} ${cell(p.L11).padEnd(5)} ${cell(p.L12).padEnd(5)} ${String(p.stays).padStart(6)} ${String(p.severity).padStart(9)}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+export async function run(argv: string[]): Promise<{ line: string; worstPath: string }> {
+  const parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, from: { type: 'string' }, views: { type: 'string' } } });
+  const out = resolve(parsed.values.out ?? 'shadows-out');
+  const names = (parsed.values.views ?? VIEWS.map((v) => v.name).join(',')).split(',').filter(Boolean);
+  let dir = parsed.values.from ? resolve(parsed.values.from) : '';
+  if (!dir) {
+    const target = parsed.positionals[0];
+    if (!target) throw new Error(usage);
+    dir = join(out, 'frames');
+    await captureViews(target, dir, VIEWS.filter((v) => names.includes(v.name)), HOURS);
+  }
+  rmSync(join(out, 'crops'), { recursive: true, force: true });
+  mkdirSync(join(out, 'crops'), { recursive: true });
+  const results: ViewResult[] = [];
+  const frames = new Map<string, { w: number; h: number }>();
+  for (const name of names) {
+    if (!existsSync(join(dir, `${name}.json`))) throw new Error(`no capture of view ${name} in ${dir}`);
+    const { data } = loadView(dir, name);
+    frames.set(name, data.frame);
+    results.push(measureView(data));
+  }
+  const sum = summarize(results);
+  const ranked = results.flatMap((r) => worst(r.rows.filter((p) => p.counted && !p.tree), 1000).map((p) => ({ view: r.view, p }))).sort((a, b) => b.p.failed.length - a.p.failed.length || b.p.severity - a.p.severity).slice(0, 10);
+  const worstLines = ['# Worst pieces', '', 'Most rules failed first, then the most pixels failing them. Crops: 10:00 left, 16:00 right, the foot ticked in yellow.', ''];
+  ranked.forEach(({ view, p }, k) => {
+    const file = `crops/${String(k + 1).padStart(2, '0')}-${view}-${p.name.replace(/[^a-z0-9]+/gi, '-')}.png`;
+    writeFileSync(join(out, file), PNG.sync.write(cropOf(dir, view, p, frames.get(view)!)));
+    worstLines.push(`${k + 1}. **${view} ${p.name}** foot ${p.foot.join(',')}: failed ${p.failed.join(', ')}; dark that stays ${p.stays} px; ![](${file})`);
+  });
+  const text = [
+    `L2  a cast is present        ${pct(sum.L2)}  (${sum.L2.pass} of ${sum.L2.of} pieces that could be read)`,
+    `L10 the shadow moves         ${pct(sum.L10)}  (${sum.L10.pass} of ${sum.L10.of})`,
+    `L11 one sun                  ${pct(sum.L11)}  (${sum.L11.pass} of ${sum.L11.of})`,
+    `L12 nothing dark stays       ${sum.L12.fail} pieces fail, of ${sum.L12.of} that are not trees  (trees: ${sum.L12.trees} of ${sum.L12.treesOf}, listed and not counted)`,
+    `pieces counted ${sum.pieces}; read by no rule ${sum.unmeasurable}; plate joins found ${sum.joins}; dark regions no piece owns ${sum.orphans}`,
+    ...results.flatMap((r) => r.warnings.map((w) => `warning (${r.view}): ${w}`)),
+    '',
+    table(results),
+  ].join('\n');
+  writeFileSync(join(out, 'shadows.txt'), `${text}\n`);
+  writeFileSync(join(out, 'shadows.json'), JSON.stringify({ summary: sum, views: results }, null, 1));
+  writeFileSync(join(out, 'worst.md'), `${worstLines.join('\n')}\n`);
+  console.log(text);
+  const worstPath = relative(process.cwd(), join(out, 'worst.md'));
+  const line = `SHADOWS CHECK ${pct(sum.L2)} ${pct(sum.L10)} ${pct(sum.L11)} ${sum.L12.fail} ${worstPath}`;
+  console.log(`\n${line}`);
+  return { line, worstPath };
+}
+
+if (process.argv[1]?.endsWith('shadows/cli.ts')) {
+  run(process.argv.slice(2)).then(
+    () => process.exit(0),
+    (e) => {
+      console.error((e as Error).message);
+      process.exit(2);
+    },
+  );
+}

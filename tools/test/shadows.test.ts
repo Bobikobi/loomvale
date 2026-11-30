@@ -1,0 +1,117 @@
+/**
+ * The shadows check (tools/src/shadows, public #1071) against pictures of the valley's own engine: two must-fail fixtures and one must-pass.
+ *
+ *   pine-cut  the tall-pine frame: a straight 45 degree cut in plate unit 0-1 (ground-0-1.webp, local x680-780, y150-235): dark one side, lit the other, the same at every hour and no cast
+ *             of anything. A measure that reads "dark at both hours" as a painted shadow counts it against the pieces beside it; this one must not (must-fail for a naive measure).
+ *             The same window holds snag 350, a piece on the grade audit's "painted shadow stays" list: it must fail L12 (must-fail for the check).
+ *   figure    the door frame: the figure's own engine cast (cast-layer.ts, an actor), the check's positive control: L2, L10 and L11 must pass, and it is not counted. The house 74 beside
+ *             it is on the grade audit's list as well and must fail L12.
+ *
+ * The fixtures were cut from a capture of develop on 30 November 2026 by tools/src/shadows/fixture.ts: frames of the two hours (10:00 and 16:00) as drawn, with the cast pass out and as plates
+ * alone, cropped; the pieces whose foot lies in the window, re-based. See tools/test/fixtures/shadows/README.md.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PNG } from 'pngjs';
+import { describe, expect, it } from 'vitest';
+import { loadView } from '../src/shadows/cli';
+import { cutPiece } from '../src/shadows/fixture';
+import { lumaOf } from '../src/shadows/image';
+import { BARS, measureView, summarize } from '../src/shadows/measure';
+import { START_UNDER } from '../src/shadows/geometry';
+
+const FIX = join(process.cwd(), 'tools/test/fixtures/shadows');
+
+describe('the shadows check against the valley engine frames', () => {
+  const pine = loadView(join(FIX, 'pine-cut'), 'pine').data;
+  const pineRes = measureView(pine, { keep: true });
+  const fig = loadView(join(FIX, 'figure'), 'door').data;
+  const figRes = measureView(fig, { keep: true });
+  const row = (rows: typeof pineRes.rows, name: string) => rows.find((r) => r.name === name)!;
+
+  it('the pine frame holds a plate cut: dark one side, lit the other, the same at both hours', () => {
+    // the cut runs from (730,305) to (920,140) in the full frame; the window starts at (560,0). Points either side of it, 25 px off along its normal (0.656, 0.755).
+    const png = (min: number) => lumaOf(PNG.sync.read(readFileSync(join(FIX, 'pine-cut', `pine-${min}-N.png`))));
+    const a = png(600);
+    const b = png(960);
+    let steps = 0;
+    for (const t of [0.2, 0.3, 0.4, 0.5]) {
+      const x = 730 + t * 190 - 560;
+      const y = 305 - t * 165;
+      const at = (g: typeof a, k: number) => g.data[Math.round(y + 0.755 * k) * g.w + Math.round(x + 0.656 * k)]!;
+      for (const g of [a, b]) expect(at(g, -25) - at(g, 25)).toBeGreaterThan(25);
+      expect(Math.abs(at(a, 25) - at(b, 25))).toBeLessThan(6);
+      steps++;
+    }
+    expect(steps).toBe(4);
+  });
+
+  it('counts none of the cut as a painted shadow', () => {
+    const stay = pineRes.maps!.stay;
+    let near = 0;
+    for (let t = 0; t <= 1; t += 0.005) {
+      const x = Math.round(730 + t * 190 - 560);
+      const y = Math.round(305 - t * 165);
+      for (let dy = -30; dy <= 30; dy++) {
+        for (let dx = -30; dx <= 30; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < pine.frame.w && yy < pine.frame.h && stay[yy * pine.frame.w + xx]) near++;
+        }
+      }
+    }
+    expect(near).toBe(0);
+  });
+
+  it('fails a painted shadow that stays: snag 350 of the grade audit fails L12', () => {
+    const snag = row(pineRes.rows, 'snag 350');
+    expect(snag.L12).toBe('fail');
+    expect(snag.stays).toBeGreaterThanOrEqual(BARS.areaMin);
+    expect(snag.failed).toContain('L12');
+  });
+
+  it('fails house 74 of the grade audit on L12 as well', () => {
+    expect(row(figRes.rows, 'house 74').L12).toBe('fail');
+  });
+
+  it("passes the figure's own engine cast on L2, L10 and L11, and does not count it", () => {
+    const f = figRes.rows.find((r) => r.kind === 'figure')!;
+    expect(f.L2).toBe('pass');
+    expect(f.L10).toBe('pass');
+    expect(f.L11).toBe('pass');
+    expect(f.failed).toEqual([]);
+    expect(f.counted).toBe(false);
+    // and the summary leaves it out of every percentage
+    const s = summarize([figRes]);
+    const plate = figRes.rows.filter((r) => r.counted && r.L2 !== 'na').length;
+    expect(s.L2.of).toBe(plate);
+  });
+
+  it('measures both hours with the sun up and the page on the held clock', () => {
+    expect(pineRes.warnings).toEqual([]);
+    expect(figRes.warnings).toEqual([]);
+  });
+});
+
+describe('the shadow start the check holds', () => {
+  it("is the engine's own: the painted cast starts 3% of the frame's cut height under the lowest solid row (game/src/cast-layer.ts)", () => {
+    const src = readFileSync(join(process.cwd(), 'game/src/cast-layer.ts'), 'utf8');
+    expect(START_UNDER).toBe(0.03);
+    expect(src).toContain('Math.trunc(frame.cutHeight * 0.03)');
+  });
+});
+
+describe('cutting a fixture', () => {
+  it('crops a piece to the window and re-bases it', () => {
+    const w = 8;
+    const h = 4;
+    const mask = new Uint8Array(w * h).fill(1);
+    const bits = Buffer.alloc(Math.ceil((w * h) / 8));
+    for (let i = 0; i < w * h; i++) if (mask[i]) bits[i >> 3]! |= 128 >> (i & 7);
+    const p = { kind: 'piece' as const, id: 1, objKind: 'rock', tex: 't', box: [10, 20, w, h] as [number, number, number, number], depthRow: 24, objBox: null, objFoot: [14, 24] as [number, number], mass: false, caster: null, mask: bits.toString('base64') };
+    const c = cutPiece(p, { x0: 12, y0: 21, x1: 40, y1: 40 })!;
+    expect(c.box).toEqual([0, 0, 6, 3]);
+    expect(c.objFoot).toEqual([2, 3]);
+    expect(cutPiece(p, { x0: 30, y0: 0, x1: 40, y1: 10 })).toBeUndefined();
+  });
+});

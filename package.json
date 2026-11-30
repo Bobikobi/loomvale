@@ -15,6 +15,7 @@
     "painted:fetch": "tsx tools/src/painted-store-cli.ts fetch",
     "painted:manifest": "tsx tools/src/painted-store-cli.ts manifest",
     "painted:gate": "tsx tools/src/painted-gate.ts",
+    "shadows:check": "tsx tools/src/shadows/cli.ts",
     "values": "tsx tools/src/cli.ts values",
     "world:lock": "tsx tools/src/cli.ts lock",
     "bundle": "tsx tools/src/cli.ts bundle",
