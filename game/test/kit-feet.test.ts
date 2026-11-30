@@ -37,7 +37,8 @@ function readKitFoot(ref: string) {
 function rig(kind: string, picked = false) {
   const node = kind !== SIGN;
   const id = `${kind}#1`;
-  const sign = base.map.props.find((p) => p.sprite === SIGN && p.solid)!;
+  // a solid placement of the map's signs (they draw the painted hanging sign now), set to the kit's plain sign: the foot rule is asserted on that sprite's own foot
+  const sign = { ...base.map.props.find((p) => p.sign !== undefined && p.solid)!, sprite: SIGN };
   const b: Bundle = {
     ...base,
     npcs: {},

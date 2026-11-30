@@ -1025,7 +1025,7 @@
     },
     "props": [
       {
-        "sprite": "core/base-kit:props/sign",
+        "sprite": "core/base-kit:props/sign_hanging",
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1034,7 +1034,7 @@
         "y": 5
       },
       {
-        "sprite": "core/base-kit:props/sign",
+        "sprite": "core/base-kit:props/sign_hanging_r",
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1043,7 +1043,7 @@
         "y": 1
       },
       {
-        "sprite": "core/base-kit:props/sign",
+        "sprite": "core/base-kit:props/sign_hanging",
         "w": 1,
         "h": 1,
         "solid": true,
