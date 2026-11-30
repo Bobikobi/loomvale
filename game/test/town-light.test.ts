@@ -112,7 +112,10 @@ describe('the mist', () => {
 
 describe('the table and the shader', () => {
   test('the shader names every uniform the pass sets, one lamp and one window each', () => {
-    for (const u of ['uTown', 'uLampGain', 'uHaloGain', 'uGlass', 'uWinCol', 'uMist', 'uMistCol', 'uLamp0', `uLamp${MAX_LAMPS - 1}`, 'uWin0', `uWin${MAX_WINDOWS - 1}`]) expect(GRADE_FS).toContain(`uniform`), expect(GRADE_FS).toContain(u);
+    for (const u of ['uTown', 'uLampGain', 'uHaloGain', 'uGlass', 'uWinCol', 'uMist', 'uMistCol', 'uLamp0', `uLamp${MAX_LAMPS - 1}`, 'uWin0', `uWin${MAX_WINDOWS - 1}`]) {
+      expect(GRADE_FS).toContain('uniform');
+      expect(GRADE_FS).toContain(u);
+    }
   });
   test('every light stands inside the land picture, and the quest lantern stands within a tile of a painted lamp', () => {
     const s = DATA.scenes['valley-blk2x3']!;

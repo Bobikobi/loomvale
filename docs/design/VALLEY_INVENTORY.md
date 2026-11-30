@@ -591,7 +591,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/marked-stone | prop | 5,10 | rich | note; core/base-kit:props/standing_stone | content/core/map.json |
 | core/ruins-wolf | prop | 21,12 | drawn clip, 8 frames | hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback | content/core/map.json |
 | core/stag | prop | 17,15 | rich | core/base-kit:props/broken_statue | content/core/map.json |
-| core/town-lantern | prop | 24,4 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
+| core/town-lantern | prop | 22,4 | rich | note; core/base-kit:props/lantern_post | content/core/map.json |
 | props/dead_tree@12,5 | prop | 12,5 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@14,6 | prop | 14,6 | rich | core/base-kit:props/dead_tree | content/core/map.json |
 | props/dead_tree@25,10 | prop | 25,10 | rich | core/base-kit:props/dead_tree | content/core/map.json |

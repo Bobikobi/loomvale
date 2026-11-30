@@ -5582,7 +5582,7 @@
     {
       "id": "core/town-lantern",
       "kind": "prop",
-      "where": "24,4",
+      "where": "22,4",
       "state": "rich",
       "frames": null,
       "note": "note; core/base-kit:props/lantern_post",
