@@ -12,6 +12,7 @@ import {
   FEED_LIKED,
   FEED_MARKER,
   FEED_TEXT_MAX,
+  feedEntryOk,
   feedEntryValid,
   type FeedEntry,
 } from '@game/schema/feed';
@@ -142,9 +143,9 @@ export function makeEntry(input: FeedInput, now: Date, newId: () => string = () 
   // and so is one the strip would change (a long number or key where an id should be)
   const fits = (key: 'map' | 'quest' | 'build', value: string | null | undefined): string | undefined =>
     value && feedEntryValid({ id, kind: input.kind, text: '', day, [key]: value }) && stripText(value, 80).removed === 0 ? value : undefined;
-  const map = fits('map', input.map);
-  const quest = fits('quest', input.quest);
-  const build = fits('build', input.build);
+  const map = input.kind === 'report' ? undefined : fits('map', input.map);
+  const quest = input.kind === 'report' ? undefined : fits('quest', input.quest);
+  const build = input.kind === 'report' ? undefined : fits('build', input.build);
   const entry: FeedEntry = {
     id,
     kind: input.kind,
@@ -157,5 +158,5 @@ export function makeEntry(input: FeedInput, now: Date, newId: () => string = () 
     ...(build ? { build } : {}),
     day,
   };
-  return feedEntryValid(entry) ? { entry, check: stripped.check } : null;
+  return feedEntryOk(entry) ? { entry, check: stripped.check } : null;
 }

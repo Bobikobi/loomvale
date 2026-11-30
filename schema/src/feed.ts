@@ -57,3 +57,6 @@ export const FEED_ENTRY_KEYS = ['id', 'kind', 'text', 'rating', 'liked', 'confus
 export const FEED_SCHEMAS = { 'feed-entry': FeedEntry } as const;
 
 export const feedEntryValid = (v: unknown): v is FeedEntry => Value.Check(FeedEntry, v);
+
+/** The schema and the length of the entry's own kind (the schema alone allows 1,200 for every kind): what a store checks before it writes. */
+export const feedEntryOk = (v: unknown): v is FeedEntry => feedEntryValid(v) && v.text.length <= FEED_TEXT_MAX[v.kind];

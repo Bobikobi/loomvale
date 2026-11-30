@@ -173,6 +173,9 @@ describe('R2: the entry is a closed record', () => {
   it('chips and a rating belong to a review; a report is words only, with no map, quest or build', () => {
     const report = makeEntry({ kind: 'report', text: 'the sign is on the wrong tile', rating: 5, liked: ['The story'] }, NOW, id)!;
     expect(Object.keys(report.entry).sort()).toEqual(['day', 'id', 'kind', 'text']);
+    // even when the caller hands the context in
+    const withContext = makeEntry({ kind: 'report', text: 'wrong tile', map: 'core/world', quest: 'core/first', build: 'content abcd1234 kernel 1.0.0' }, NOW, id)!;
+    expect(Object.keys(withContext.entry).sort()).toEqual(['day', 'id', 'kind', 'text']);
   });
 
   it('a context value that does not fit is left out and the rest is kept', () => {

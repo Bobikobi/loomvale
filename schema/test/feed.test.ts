@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { FEED_CONFUSED, FEED_ENTRY_KEYS, FEED_LIKED, FeedEntry, feedEntryValid } from '../src/feed';
+import { FEED_CONFUSED, FEED_ENTRY_KEYS, FEED_LIKED, FEED_TEXT_MAX, FeedEntry, feedEntryOk, feedEntryValid } from '../src/feed';
 import { DOCUMENT_SCHEMAS } from '../src/hub';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +30,13 @@ describe('feed-entry', () => {
     expect(feedEntryValid({ ...good, text: 'x'.repeat(1201) })).toBe(false);
     expect(feedEntryValid({ ...good, kind: 'review', liked: ['nonsense'] })).toBe(false);
     expect(feedEntryValid({ ...good, kind: 'review', liked: ['story'], confused: ['menus'] })).toBe(true);
+  });
+
+  it('feedEntryOk holds each kind to its own length, which the schema alone does not', () => {
+    expect(feedEntryOk({ ...good, text: 'x'.repeat(FEED_TEXT_MAX.feedback) })).toBe(true);
+    expect(feedEntryOk({ ...good, kind: 'report', text: 'x'.repeat(FEED_TEXT_MAX.report + 1) })).toBe(false);
+    expect(feedEntryOk({ ...good, kind: 'review', text: 'x'.repeat(FEED_TEXT_MAX.review + 1) })).toBe(false);
+    expect(feedEntryOk({ ...good, kind: 'report', text: 'x'.repeat(FEED_TEXT_MAX.report) })).toBe(true);
   });
 
   it('is emitted with the other schemas and committed', () => {
