@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { S1_COUNTER_TTL_S, S1_RATE_TTL_S, S1_REPORT_MAX, S1_REPORT_TTL_S, S1_REPORTS_KEPT } from '../../schema/src/s1';
 import { AUTH_RATE, SESSION_COOKIE, SESSION_TTL_S } from '../src/dev/auth';
+import { CLAIM_DAYS, CLAIM_KEEP_DAYS } from '../src/dev/claim-data';
+import { LIMITS, REPORT_KEEP_S } from '../src/dev/social-data';
 
 const ROOT = join(import.meta.dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
@@ -29,7 +31,22 @@ describe('the privacy page', () => {
     expect(text).toContain(`${SESSION_TTL_S / 86400} days`);
   });
   it('states the life of the address count the code uses, and that it is only a hash', () => {
-    expect(text).toContain(`hashed) form of the address, for ${AUTH_RATE.windowS / 60} minutes`);
+    const windows = [AUTH_RATE.windowS, ...Object.values(LIMITS).map((l) => l.windowS)];
+    expect(Math.min(...windows)).toBe(600);
+    expect(Math.max(...windows)).toBe(86400);
+    expect(text).toContain("for as long as the limit's window lasts: 10 minutes to one day");
+    expect(text).toContain('hashed) form of the address or account number');
+  });
+  it('states the 90 days a handled report is kept, as the code keeps it', () => {
+    expect(text).toContain(`until ${REPORT_KEEP_S / 86400} days after the team handles it, or until the comment is removed, whichever comes first`);
+  });
+  it('says what taking a task keeps, who sees it, and that the GitHub note stays, with the days the code uses', () => {
+    expect(CLAIM_DAYS).toBe(7);
+    expect(text).toContain('A claim lasts seven days from the later of when you took it and the newest change on its pull request');
+    expect(text).toContain(`from our database within ${CLAIM_KEEP_DAYS} days after its seven days run out`);
+    expect(text).toContain('This site shows a task as taken, never by whom');
+    expect(text).toContain('That note is public on GitHub');
+    expect(text).toContain('A note already posted on GitHub stays there, because this site cannot change GitHub');
   });
   it('carries the notice items: purpose, whether it is required, recipients, who and how to reach, the age, the right to see, correct and delete', () => {
     for (const phrase of [
@@ -45,8 +62,7 @@ describe('the privacy page', () => {
     expect(article).toContain('>Who is responsible, and your rights</h2>');
     expect(article).not.toContain('Bobikobi/GAME');
   });
-  it('says nothing about what is not built: no task confirm step, no claim, and it does not say nothing reaches anyone else', () => {
-    expect(text).not.toContain('confirm step');
+  it('does not say nothing reaches anyone else, now that a note on GitHub names a taker', () => {
     expect(text).not.toContain('nothing is sent to anyone else');
   });
   it('says what is kept, what is public, where, how long, and how to delete', () => {
