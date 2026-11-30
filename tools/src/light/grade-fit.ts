@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 
 import { GRADE_POOL, IDENTITY_GRADE, applyGrade, type GradeRow } from '../../../game/src/grade-shader';
+import { requireStandard } from '../standards/standard';
 
 type Img = { data: Float32Array; width: number; height: number };
 
@@ -140,8 +141,12 @@ const round = (v: number, d = 4): number => Math.round(v * 10 ** d) / 10 ** d;
 function main(): void {
   const args = process.argv.slice(2);
   const take = (flag: string): string[] => { const out: string[] = []; for (let i = 0; i < args.length; i++) if (args[i] === flag) { out.push(args[i + 1]!); args.splice(i, 2); i--; } return out; };
+  // public #1066: the fit runs only with the grade's standard loaded, and its blur defaults to the standard's recipe
+  let std: ReturnType<typeof requireStandard>;
+  try { std = requireStandard('grade'); } catch (e) { console.error((e as Error).message); process.exit(1); }
   const masks = take('--mask').map((s) => s.split(',').map(Number) as [number, number, number, number]);
-  const radius = Number(take('--blur')[0] ?? 6);
+  const recipeBlur = (std.default_recipe as { blur?: number } | null)?.blur;
+  const radius = Number(take('--blur')[0] ?? recipeBlur ?? 6);
   const name = take('--name')[0] ?? 'grade';
   const pool = Number(take('--pool')[0] ?? 0);
   const [enginePath, targetPath, outDir] = args as [string, string, string];
@@ -180,6 +185,7 @@ function main(): void {
   writeFileSync(join(outDir, `${name}.grade.json`), JSON.stringify(grade, null, 1));
   const grid = cells.map((c) => ({ dE: round(c.dE / Math.max(1, c.n), 2), dL: round(c.dL / Math.max(1, c.n), 2), dC: round(c.dC / Math.max(1, c.n), 2) }));
   writeFileSync(join(outDir, `${name}.report.json`), JSON.stringify({ engine: enginePath, target: targetPath, blur: radius, samples: pairs.length, mse: round(mse, 6), dE_before: round(b0 / n, 2), dE_after: round(a0 / n, 2), pool_radius: GRADE_POOL.radius, grid_8x4_row_major: grid, note: 'dE on the blurred pair; the grid is what the grade could not take, lightness (dL) and colour (dC) apart' }, null, 1));
+  console.log(`grade standard: threshold ${std.threshold} on ${std.scorer}, ${std.liked.length} liked and ${std.must_fail.length} rejected examples, recipe ${std.default_recipe_row ?? 'none'}`);
   console.log(`${name}: dE ${round(b0 / n, 2)} -> ${round(a0 / n, 2)} on ${n} px (${pairs.length} samples), grade -> ${join(outDir, `${name}.grade.json`)}`);
   void IDENTITY_GRADE;
 }

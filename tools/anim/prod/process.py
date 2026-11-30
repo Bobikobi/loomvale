@@ -5,7 +5,7 @@
 
 SRC are 128 x 128 PNGs in play order (files, or folders holding f*.png). Writes OUT/<race>/<motion>-<view>[-<variant>]/f00.png..
 and clip.json (the gate numbers and the facts passed in). The eye read (gate d) and the verdict are added with `verdict.py`."""
-import argparse, glob, json, sys
+import argparse, glob, json, os, sys
 from pathlib import Path
 from PIL import Image
 import numpy as np
@@ -45,6 +45,18 @@ def ints(s):
     return [int(x) for x in s.split(",") if x != ""]
 
 
+def load_standard():
+    """The clip gates' standard (public #1066): process.py runs only with it loaded. One clear line when it is missing."""
+    path = Path(os.environ.get("VERDICT_STANDARDS_DIR") or Path(__file__).resolve().parents[2] / "standards") / "clip-gates.json"
+    try:
+        std = json.loads(path.read_text())
+        if std["tool"] != "clip-gates" or "threshold" not in std:
+            raise ValueError
+    except (OSError, ValueError, KeyError):
+        sys.exit("standard missing: tools/standards/clip-gates.json - run pnpm standards:recompute --tool clip-gates before clips are processed")
+    return std
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("src", nargs="+")
@@ -57,6 +69,7 @@ def main(argv=None):
     ap.add_argument("--gait", choices=("walk", "run", "sneak"), default=None, help="gate (g): hold the side-view clip to the game's pace for this gait (footspeed.py)"); ap.add_argument("--fit", type=float, default=None, help="the clip's fit_permille / 1000 for gate (g); default 0.719")
     ap.add_argument("--meta", default="{}", help="json: job ids, seeds, generations, effects, notes"); ap.add_argument("--tile", default="")
     a = ap.parse_args(argv)
+    std = load_standard()
     ref = gates.Reference(a.kept, a.race, a.view, a.size)
     files = expand(a.src); drop = set(ints(a.drop))
     files = [f for i, f in enumerate(files) if i not in drop]
@@ -84,7 +97,7 @@ def main(argv=None):
     old.write_text(json.dumps(m, indent=1))
     preview(fr, d / "preview.gif", a.ms, a.tile or None)
     brief = {k: m[k] for k in ("frames", "a_raw_spread", "a_spread_after", "a_bob_px", "gate_a", "b_identity_max", "gate_b", "c_heights", "c_upright_dev_max", "c_lowest_height", "gate_c", "e_close", "e_step_max", "gate_e", "gate_g", "f_flags")}
-    print(name, json.dumps(brief))
+    print(name, json.dumps(brief), f"standard clip-gates: {len(std['liked'])} liked, {len(std['must_fail'])} must-fail, threshold {std['threshold']}")
     return m
 
 

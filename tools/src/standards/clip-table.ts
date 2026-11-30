@@ -1,0 +1,89 @@
+/**
+ * The clip gates' inputs (public #1066, part 3b): `tools/standards/clip-numbers.json`, read once from the animation lanes' own `clip.json` files and the
+ * animation set's manifest on the machine that drew them, and kept as numbers so a standard can be rebuilt anywhere.
+ *
+ *   clips       a clip he saw on a hub card, by its picture's basename; numbers from the set's manifest;
+ *   gate_fails  each clip one of the gates a, b, c, e, g refused (distinct by its numbers), from every lane's `clip.json`;
+ *   eye_fails   each clip the builder's eye refused that every gate passed: what the gates cannot see.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { relative } from 'node:path';
+import { clipNumbersPath, type ClipEntry, type ClipTable } from './adapters';
+import { failedGates, type ClipNumbers } from './clip-score';
+
+interface ClipJson {
+  gate_a?: string; gate_b?: string; gate_c?: string; gate_e?: string; gate_g?: string;
+  a_spread_after?: number; a_bob_px?: number; b_identity_max?: number; c_upright_dev_max?: number;
+  e_close?: number; e_step_max?: number; e_loop_from?: number;
+  g_foot?: { art?: number; needs?: Record<string, number> };
+}
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** The numbers of a clip's gates, or null when the gates did not run on it (the file holds no gate fields). */
+export function numbersOf(j: ClipJson & { gates?: ClipJson }): ClipNumbers | null {
+  const g = j.gates ?? j;
+  if (!num(g.a_spread_after) || !num(g.a_bob_px) || !num(g.b_identity_max) || !num(g.c_upright_dev_max)) return null;
+  const n: ClipNumbers = { a_spread_after: g.a_spread_after, a_bob_px: g.a_bob_px, b_identity_max: g.b_identity_max, c_upright_dev_max: g.c_upright_dev_max };
+  const looped = j.gate_e === 'PASS' || j.gate_e === 'FAIL' || g.gate_e === 'PASS' || g.gate_e === 'FAIL';
+  if (looped && num(g.e_close) && num(g.e_step_max)) { n.e_close = g.e_close; n.e_step_max = g.e_step_max; }
+  const need = g.g_foot?.needs === undefined ? undefined : Math.max(...Object.values(g.g_foot.needs));
+  if (num(g.g_foot?.art) && need !== undefined && Number.isFinite(need)) { n.g_art = g.g_foot.art; n.g_need = need; }
+  return n;
+}
+
+export interface ClipTableOptions {
+  /** the animation set's folder: `manifest.json` and `card/*.gif` */
+  animSet: string;
+  /** a folder holding the lanes' worktrees; every `.scratch/**\/clip.json` under it is read */
+  lanes: string;
+}
+
+interface ManifestRow { clip: string; verdict: string; gates?: ClipJson; note?: string; flags_for_the_eye?: unknown[] }
+
+export function buildClipTable(o: ClipTableOptions): ClipTable & { stats: { files: number; withGates: number; failing: number; distinct: number } } {
+  const table: ClipTable = { clips: {}, gate_fails: {}, eye_fails: {} };
+  const manifest = JSON.parse(readFileSync(`${o.animSet}/manifest.json`, 'utf8')) as { rows: (ManifestRow | null)[] };
+  const stemOf = (clip: string): string => clip.replace(/\//g, '-');
+  for (const r of manifest.rows) {
+    if (r === null || r.gates === undefined) continue;
+    const n = numbersOf({ ...r.gates, gate_e: r.gates.gate_e });
+    if (n === null) continue;
+    const entry: ClipEntry = { ...n, from: 'animation set manifest' };
+    // the card's pictures are `<race>-<motion>-<view>.gif`; a manifest clip with another name was never on the card
+    if (existsSync(`${o.animSet}/card/${stemOf(r.clip)}.gif`)) table.clips[stemOf(r.clip)] = entry;
+    if (r.verdict.startsWith('FAIL') && failedGates(n).length === 0) {
+      table.eye_fails[r.clip] = { ...entry, why: `the builder's eye refused it${typeof r.note === 'string' && r.note !== '' ? `: ${r.note.replace(/\s+/g, ' ').slice(0, 160)}` : ''}; every gate passed` };
+    }
+  }
+  const files = execFileSync('find', [o.lanes, '-name', 'clip.json', '-path', '*/.scratch/*'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter((l) => l !== '').sort();
+  const seen = new Set<string>();
+  let withGates = 0, failing = 0;
+  for (const f of files) {
+    let j: ClipJson;
+    try { j = JSON.parse(readFileSync(f, 'utf8')) as ClipJson; } catch { continue; }
+    const n = numbersOf(j);
+    if (n === null) continue;
+    withGates += 1;
+    if (failedGates(n).length === 0) continue;
+    failing += 1;
+    const key = JSON.stringify(n);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const rel = relative(o.lanes, f).replace(/\/clip\.json$/, '').replace(/\/\.scratch\//, '/');
+    table.gate_fails[rel] = { ...n, from: 'clip.json' };
+  }
+  return { ...table, stats: { files: files.length, withGates, failing, distinct: seen.size } };
+}
+
+const sorted = <T>(o: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+export function writeClipTable(t: ClipTable, dir?: string): string {
+  const path = clipNumbersPath(dir);
+  writeFileSync(path, `${JSON.stringify({
+    _why: 'The inputs of the clip gates standard (tools/src/standards/clip-table.ts): the gate numbers of each clip the owner saw on a hub card, of each clip a gate refused, and of each clip the builder\'s eye refused that every gate passed. Written by pnpm verdict:backfill from the lanes\' clip.json files; read by pnpm standards:recompute.',
+    clips: sorted(t.clips), gate_fails: sorted(t.gate_fails), eye_fails: sorted(t.eye_fails),
+  }, null, 1)}\n`);
+  return path;
+}

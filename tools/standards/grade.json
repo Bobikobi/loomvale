@@ -1,0 +1,81 @@
+{
+ "tool": "grade",
+ "version": 1,
+ "scorer": "grid64x36-lab-mean",
+ "pass": "score<=threshold",
+ "threshold": 13.48,
+ "threshold_rule": "midway between the worst liked score and the best rejected score",
+ "default_recipe": {
+  "fit": "grade-fit",
+  "blur": 6,
+  "fit_name": "day804",
+  "grade": {
+   "k": 1,
+   "mat": [
+    1.2685,
+    -0.3076,
+    0.1133,
+    0.2279,
+    0.9766,
+    -0.0605,
+    0.171,
+    -0.0469,
+    0.9801
+   ],
+   "gamma": 1.0208,
+   "contrast": 0.3423,
+   "sat": 1.1317,
+   "shadow": [
+    -0.017,
+    -0.0172,
+    0.0063
+   ],
+   "light": [
+    0.0338,
+    -0.0474,
+    -0.0719
+   ]
+  }
+ },
+ "default_recipe_row": "hub:valley-grade-result:day",
+ "liked": [
+  {
+   "id": "hub:valley-grade-result:day",
+   "row": "hub:valley-grade-result:day",
+   "by": "owner",
+   "label": "The valley's grade is in the engine: does it read as the looks you picked? / Day, 13:24",
+   "score": 10.64
+  },
+  {
+   "id": "hub:valley-grade-result:sunset",
+   "row": "hub:valley-grade-result:sunset",
+   "by": "owner",
+   "label": "The valley's grade is in the engine: does it read as the looks you picked? / Sunset, 18:30",
+   "score": 12.52
+  }
+ ],
+ "must_fail": [
+  {
+   "id": "hub:valley-grade-result:evening",
+   "row": "hub:valley-grade-result:evening",
+   "by": "owner",
+   "label": "The valley's grade is in the engine: does it read as the looks you picked? / Evening, 20:30",
+   "score": 14.44
+  }
+ ],
+ "blind_spots": [],
+ "unscored": [
+  {
+   "row": "hub:valley-grade-probe:grade-probe",
+   "why": "accepted, no scorer numbers came with it"
+  }
+ ],
+ "known_misses": [],
+ "separation": {
+  "worst_liked": 12.52,
+  "best_rejected": 14.44,
+  "margin": 1.92,
+  "separates": true
+ },
+ "finding": "separates: every liked result scores at most 12.52, every rejected one at least 14.44 (margin 1.92)"
+}
