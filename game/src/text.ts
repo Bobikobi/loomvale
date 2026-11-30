@@ -462,6 +462,10 @@ export function searchRows(b: Bundle, s: PublicState, tick: number, spotId: stri
   return held.rows.map((item, index) => ({ index, item, name: itemName(b, item), sprite: b.items[item]?.sprite }));
 }
 
+export function questEventLine(title: string, state: 'active' | 'done') {
+  return state === 'active' ? { text: `New task: ${title}`, tone: 'info' as const } : { text: `Task done: ${title}`, tone: 'good' as const };
+}
+
 export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: string; icon?: string; tone?: 'good' | 'bad' | 'info'; second?: string } | undefined {
   switch (e.e) {
     case 'gain':
@@ -490,9 +494,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'learn':
       return { text: `New recipe: ${b.recipes[e.recipe]?.title ?? e.recipe}`, tone: 'good' };
     case 'quest':
-      return e.state === 'active'
-        ? { text: `New task: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'info' }
-        : { text: `Task done: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'good' };
+      return questEventLine(b.quests[e.quest]?.title ?? e.quest, e.state);
     case 'restore': {
       const r = b.restores[e.restore];
       // a restore with no inputs is a place a quest opens, not one the player mended
