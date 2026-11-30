@@ -437,7 +437,7 @@ a {
   color: var(--fg2);
 }
 
-/* the feed's filter (All / Pull requests / Reports), what players wrote, and the team's waiting list (public #727, 3b-2) */
+/* the feed's filter (All / Pull requests / Reports), what players wrote, and the team's waiting list (public issue 727, 3b-2) */
 .filters {
   display: flex;
   flex-wrap: wrap;
