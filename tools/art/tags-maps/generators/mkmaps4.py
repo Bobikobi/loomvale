@@ -1,5 +1,5 @@
 """Writes tools/art/tags-maps/figure-moves-contacts.json (public #968 part 3). Run once from a worktree that sees the figure-moves lane's
-.scratch folder (FM = its path, default below); the JSON is the committed result and this script is the provenance.
+.scratch folder (FM = its path, required); the JSON is the committed result and this script is the provenance.
 
 What it reads: every `<FM>/jobs/<job>/contact.png` (the contact sheet the lane's mv.py wrote beside a job's frames) and
 `<FM>/jobs/eidle-all-contact*.png`, hashed to a draft id and joined to the index. The job name is the lane's own record of what the sheet
@@ -9,7 +9,9 @@ tags a field it must agree (a mismatch stops the run).
 A frame that sits in the folders of several clips of different verbs (the stance frame p00 every clip starts from) is NOT tagged with a verb:
 it is listed under `shared_frames` with the clips it belongs to, as a record only (the tagger does not read that key)."""
 import glob, hashlib, json, os, re, sys, collections
-FM = os.environ.get("FM", "/mnt/data/GAME.worktrees/feat-figure-moves/.scratch/figure-moves")
+FM = os.environ.get("FM")
+if not FM or not os.path.isdir(FM + "/jobs"): sys.exit("set FM to the figure-moves lane's .scratch folder (it holds jobs/)")
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))  # the repo root
 ids = {}
 for l in open("tools/kit-gen/drafts.jsonl"):
     d = json.loads(l); r = ids.setdefault(d["id"], {"sources": []})
@@ -23,6 +25,7 @@ PRE = {"bhuman": "human", "belf": "elf", "d": "human", "e": "elf", "": "human"}
 JOB = re.compile(r"^(bhuman-|belf-|bhuman|belf|d|e|)(die|dig|down|hb|hh|idle|jump|landhard|land|run|sneak|walk)-(left|front|back)(-[a-z0-9]+)*$")
 def sha(f): return hashlib.sha256(open(f, "rb").read()).hexdigest()[:16]
 groups = collections.defaultdict(list); stats = collections.Counter(); shared = {}
+if not glob.glob(FM + "/jobs/*/contact.png"): sys.exit("no contact sheets under FM: refusing to overwrite the committed map")
 for f in sorted(glob.glob(FM + "/jobs/*/contact.png")):
     job = f.split("/")[-2]; i = sha(f)
     if i not in fm: stats["not-in-fm-index"] += 1; continue
