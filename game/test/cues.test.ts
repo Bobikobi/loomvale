@@ -17,7 +17,7 @@ import * as text from '../src/text';
 import { eventToasts } from '../src/toasts';
 import { say } from '../src/ui/dialog';
 import { EVENT_SOUNDS, feedback } from '../src/ui/feedback';
-import { fallLines, UI } from '../src/ui/ui';
+import { UI } from '../src/ui/ui';
 
 vi.mock('../src/ui/dialog', () => ({ say: vi.fn().mockResolvedValue(null) }));
 vi.mock('../src/ui/dom', async (importOriginal) => ({
@@ -29,24 +29,33 @@ const G24_EXCEPTIONS = {
   place: 'G63 quiet plaque; open for the owner',
 } satisfies Partial<Record<GameEvent['e'], string>>;
 
-const G24_KNOWN_GAPS = {
-  unpack: 'owed: visible beat with no sound row (#1059 finding)',
-  drop: 'owed: visible beat with no sound row (#1059 finding)',
-  spoil: 'owed: visible beat with no sound row (#1059 finding)',
-  take_prey: 'owed: visible beat with no sound row (#1059 finding)',
-  wear: 'owed: visible beat with no sound row (#1059 finding)',
-  unwear: 'owed: visible beat with no sound row (#1059 finding)',
-  dawn: 'owed: visible beat with no sound row (#1059 finding)',
-  visit: 'owed: visible beat with no sound row (#1059 finding)',
-  board: 'owed: visible beat with no sound row (#1059 finding)',
-  sea: 'owed: visible beat with no sound row (#1059 finding)',
-  land: 'owed: visible beat with no sound row (#1059 finding)',
-} satisfies Partial<Record<GameEvent['e'], string>>;
+const G24_KNOWN_GAPS = {} satisfies Partial<Record<GameEvent['e'], string>>;
 
 type EventSounds = Partial<Record<GameEvent['e'], Cue>>;
 
 let bundle: Bundle;
-beforeAll(() => { bundle = loadBundle(); });
+let state: ReturnType<typeof newState>;
+let previousBundle: PropertyDescriptor | undefined;
+
+beforeAll(() => {
+  bundle = loadBundle();
+  state = newState(bundle, 1);
+  previousBundle = Object.getOwnPropertyDescriptor(app, 'bundle');
+  app.bundle = bundle;
+  app.session = { state } as unknown as GameSession;
+});
+
+afterAll(() => {
+  delete app.session;
+  if (previousBundle) Object.defineProperty(app, 'bundle', previousBundle);
+  else Reflect.deleteProperty(app, 'bundle');
+});
+
+async function storyLines(ui: UI, event: GameEvent): Promise<string[]> {
+  vi.mocked(say).mockClear();
+  await ui['storyBeats']([event]);
+  return vi.mocked(say).mock.calls.flatMap((call) => call[2]);
+}
 
 /** Read the discriminant of the kernel's public union, including imported event types. */
 function kernelEventKinds(): string[] {
@@ -83,22 +92,13 @@ function assertG24(
 }
 
 describe('G24: visible HUD beats have sound rows', () => {
-  let state: ReturnType<typeof newState>;
-  let previousBundle: PropertyDescriptor | undefined;
   beforeAll(() => {
-    state = newState(bundle, 1);
-    previousBundle = Object.getOwnPropertyDescriptor(app, 'bundle');
-    app.bundle = bundle;
-    app.session = { state } as unknown as GameSession;
     vi.stubGlobal('document', { querySelector: () => null });
     vi.stubGlobal('window', { setTimeout: () => 0 });
   });
 
   afterAll(() => {
     vi.unstubAllGlobals();
-    delete app.session;
-    if (previousBundle) Object.defineProperty(app, 'bundle', previousBundle);
-    else Reflect.deleteProperty(app, 'bundle');
   });
 
   // Use shipped IDs and values that reach conditional toasts, plaques and story boxes.
@@ -123,9 +123,7 @@ describe('G24: visible HUD beats have sound rows', () => {
       const toast = eventToasts(bundle, state, [event]).flatMap((entry) => entry.lines);
       const root = { append: vi.fn(), querySelector: () => null };
       feedback(root as unknown as HTMLElement, [event]);
-      vi.mocked(say).mockClear();
-      await ui['storyBeats']([event]);
-      const story = vi.mocked(say).mock.calls.flatMap((call) => call[2]);
+      const story = await storyLines(ui, event);
       if (root.append.mock.calls.length || [...toast, ...story].some((line) => line.trim())) visible.push(kind);
     }
     return visible;
@@ -153,6 +151,25 @@ describe('G24: visible HUD beats have sound rows', () => {
     const sounds = { ...EVENT_SOUNDS, drop: { sfx: 'pickup' } } satisfies EventSounds;
     expect(() => assertG24(['drop'], sounds, { drop: 'fixture gap' })).toThrow(/remove it from G24_KNOWN_GAPS.*drop/);
   });
+
+  test('a visit does not sound when its toast gives way to the quiet place plaque', () => {
+    const event = { e: 'visit', slot: 'core/town-square' } satisfies GameEvent;
+    const root = {} as HTMLElement;
+    const timeout = vi.spyOn(window, 'setTimeout');
+    const previousSeen = state.player.seen;
+    try {
+      feedback(root, [event]);
+      expect(timeout).toHaveBeenCalledOnce();
+      timeout.mockClear();
+
+      state.player.seen = [...(previousSeen ?? []), event.slot];
+      feedback(root, [event]);
+      expect(timeout).not.toHaveBeenCalled();
+    } finally {
+      state.player.seen = previousSeen;
+      timeout.mockRestore();
+    }
+  });
 });
 
 describe('cues', () => {
@@ -172,10 +189,11 @@ describe('cues', () => {
   });
 });
 
-function eventsWithoutVisibleCue(b: Bundle, sounds: EventSounds): string[] {
-  const s = newState(b, 1);
+async function eventsWithoutVisibleCue(sounds: EventSounds): Promise<string[]> {
   const item = 'core/berry';
   const quest = 'core/first-fire';
+  const passage = 'core/bay-crossing';
+  const crossingEvent = 'core/drifting-crate';
   const samples = {
     gain: { e: 'gain', item, qty: 1 },
     gold: { e: 'gold', delta: 1 },
@@ -189,7 +207,7 @@ function eventsWithoutVisibleCue(b: Bundle, sounds: EventSounds): string[] {
     restore: { e: 'restore', restore: 'core/old-bridge' },
     build: { e: 'build', camp: 'core/campfire' },
     eat: { e: 'eat', item, hp: 1 },
-    fire: { e: 'fire', id: OWN_FIRE, until: s.tick + 1000 },
+    fire: { e: 'fire', id: OWN_FIRE, until: state.tick + 1000 },
     fire_out: { e: 'fire_out', id: OWN_FIRE },
     nothing: { e: 'nothing', verb: 'dig' },
     miss: { e: 'miss', recipe: 'core/herb-tea' },
@@ -199,23 +217,39 @@ function eventsWithoutVisibleCue(b: Bundle, sounds: EventSounds): string[] {
     seen: { e: 'seen', id: 'core/camp-wolf' },
     safe: { e: 'safe', id: 'core/camp-wolf', bitten: false },
     bag_full: { e: 'bag_full', item, qty: 1 },
+    unpack: { e: 'unpack', pack: 1, items: [{ item, qty: 1 }] },
+    drop: { e: 'drop', item, qty: 1, at: [1, 1] },
+    spoil: { e: 'spoil', item, qty: 1 },
+    take_prey: { e: 'take_prey' },
+    wear: { e: 'wear', item: 'core/work-clothes', slot: 'top', look: false },
+    unwear: { e: 'unwear', item: 'core/work-clothes', slot: 'top', look: false },
+    dawn: { e: 'dawn', day: 2, renewed: 1 },
+    visit: { e: 'visit', slot: 'core/town-square' },
+    board: { e: 'board', passage, event: crossingEvent },
+    sea: { e: 'sea', passage, event: crossingEvent, outcome: 'met' },
+    land: { e: 'land', passage, at: [1, 1], back: false },
     spend: { e: 'spend', item, qty: 1 },
   } satisfies { [K in keyof typeof EVENT_SOUNDS | 'spend']: Extract<GameEvent, { e: K }> };
   const events: Partial<Record<GameEvent['e'], GameEvent>> = samples;
-  return (Object.keys(sounds) as GameEvent['e'][]).filter((kind) => {
+  const missing: string[] = [];
+  const ui = Object.create(UI.prototype) as UI;
+  for (const kind of Object.keys(sounds) as GameEvent['e'][]) {
     const event = events[kind];
     if (!event) throw new Error(`G27 needs a sample event for ${kind}`);
-    const lines = event.e === 'fall' ? fallLines(b, s.player.town, event.lost) : eventToasts(b, s, [event]).flatMap((toast) => toast.lines);
-    return !lines.some((line) => line.trim().length > 0);
-  });
+    const toast = eventToasts(bundle, state, [event]).flatMap((entry) => entry.lines);
+    if (toast.some((line) => line.trim())) continue;
+    const story = await storyLines(ui, event);
+    if (!story.some((line) => line.trim())) missing.push(kind);
+  }
+  return missing;
 }
 
 describe('G27: sounds have a visible twin', () => {
-  test('a fixture that plays a sound for spending an item fails', () => {
-    expect(eventsWithoutVisibleCue(bundle, { ...EVENT_SOUNDS, spend: { sfx: 'pickup' } }), 'G27 sound without a visible cue').toEqual(['spend']);
+  test('a fixture that plays a sound for spending an item fails', async () => {
+    expect(await eventsWithoutVisibleCue({ ...EVENT_SOUNDS, spend: { sfx: 'pickup' } }), 'G27 sound without a visible cue').toEqual(['spend']);
   });
 
-  test('every HUD sound has a toast or a story box', () => {
-    expect(eventsWithoutVisibleCue(bundle, EVENT_SOUNDS)).toEqual([]);
+  test('every HUD sound has a toast or a story box', async () => {
+    expect(await eventsWithoutVisibleCue(EVENT_SOUNDS)).toEqual([]);
   });
 });
