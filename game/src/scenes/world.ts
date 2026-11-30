@@ -1647,7 +1647,7 @@ export class WorldScene extends Phaser.Scene {
       }
       if (f.cycle) f.cycle.active = full;
       // the full fire is the kit's campfire, a little smaller when it settles; the last wood is a drawn tongue
-      f.spr.setAlpha(1).setScale(full ? (stage === 'full' ? 1 : 0.9) : 1);
+      setRel(f.spr.setAlpha(1), full ? (stage === 'full' ? 1 : 0.9) : 1);
       // at night the fire itself, its flame and its sparks are lifted over the shade, so the light has a source
       const nightFull = night && full;
       const sx = nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1;
@@ -1715,9 +1715,14 @@ export class WorldScene extends Phaser.Scene {
       sprite: f.spr.texture.key,
       burning: f.stage !== 'out',
       alpha: drawn ? f.flame.alpha : f.spr.alpha,
-      scale: drawn ? f.baseY : f.spr.scaleX,
+      scale: drawn ? f.baseY : f.spr.scaleX / baseOf(f.spr),
       stage: f.stage,
     };
+  }
+
+  /** How a restore's art is drawn now, for a test: whether each piece shows and the texture it wears. On a painted page the before-art is hidden (the painting is the before). */
+  restoreLook(id: string): { visible: boolean; ref: string }[] | undefined {
+    return this.restoreArt.get(id)?.map((img) => ({ visible: img.visible, ref: img.texture.key }));
   }
 
   /** The pack's camp fire over a fire's hearth now, for a test: whether it is up, the frame it shows, and whether the kit's own look is hidden under it. */
@@ -1925,6 +1930,8 @@ export class WorldScene extends Phaser.Scene {
         const bottom = (slot.y + slot.h) * T;
         art.push(kitImage(this, (slot.x + slot.w / 2) * T, bottom, r.before).setOrigin(0.5, 1).setDepth(bottom));
       }
+      // on a painted page the painting is the before: the pixel before-tile is not drawn there (refresh shows the after-art once it is done)
+      if (app.painted) for (const img of art) img.setVisible(false);
       this.restoreArt.set(id, art);
     }
   }
@@ -2777,7 +2784,10 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, art] of this.restoreArt) {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
-      for (const img of art) retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+      for (const img of art) {
+        retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+        img.setVisible(!app.painted || done);
+      }
     }
     for (const [id, img] of this.campArt) {
       const built = p.camp.includes(id);
