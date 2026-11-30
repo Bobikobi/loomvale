@@ -53,8 +53,9 @@ const STEPS: readonly [string, RegExp][] = [
 /** "name at host dot com": an address written to dodge a pattern. Not removed, sent to the team as `check`. */
 const SPELLED = /[\p{L}\p{N}._-]+\s*[([{]?\s*at\s*[)\]}]?\s*[\p{L}\p{N}-]+\s*[([{]?\s*dot\s*[)\]}]?\s*[\p{L}]{2,}/iu;
 
-// zero-width, soft hyphen, bidi controls, the word joiner family and the byte-order mark
-const HIDDEN = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu;
+// everything a reader cannot see but a pattern can trip on: format, private-use and unassigned code points (zero-width, bidi, tag
+// characters), plus the default-ignorable ones that are not in those classes (combining grapheme joiner, Hangul fillers, variation selectors)
+const HIDDEN = /[\p{Cf}\p{Co}\p{Cn}\p{Default_Ignorable_Code_Point}]/gu;
 
 export interface Stripped {
   text: string;
@@ -72,13 +73,16 @@ function cut(text: string, max: number): string {
 }
 
 export function stripText(raw: string, max: number): Stripped {
+  const check = new Set<string>();
   let text = raw
     .normalize('NFKC')
-    .replace(HIDDEN, '')
+    .replace(HIDDEN, () => {
+      check.add('hidden characters');
+      return '';
+    })
     .replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ')
     .replace(/[\u2018\u2019]/g, "'")
     .trim();
-  const check = new Set<string>();
   let removed = 0;
   for (const [code, pattern] of STEPS) {
     text = text.replace(pattern, (found: string) => {
@@ -135,8 +139,9 @@ export function makeEntry(input: FeedInput, now: Date, newId: () => string = () 
   const day = now.toISOString().slice(0, 10);
   const id = newId();
   // a map, quest or build that does not fit its pattern is context we cannot vouch for: left out, the rest is kept
+  // and so is one the strip would change (a long number or key where an id should be)
   const fits = (key: 'map' | 'quest' | 'build', value: string | null | undefined): string | undefined =>
-    value && feedEntryValid({ id, kind: input.kind, text: '', day, [key]: value }) ? value : undefined;
+    value && feedEntryValid({ id, kind: input.kind, text: '', day, [key]: value }) && stripText(value, 80).removed === 0 ? value : undefined;
   const map = fits('map', input.map);
   const quest = fits('quest', input.quest);
   const build = fits('build', input.build);

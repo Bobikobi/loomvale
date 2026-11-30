@@ -37,6 +37,24 @@ describe('R4: what the strip removes', () => {
     else expect(out.check.filter((c) => c.startsWith('removed'))).toEqual([]);
   });
 
+  it('invisible code points cannot hide an address: tag characters, variation selectors, fillers, joiners, bidi marks, private use', () => {
+    const hide = (...cps: number[]) => String.fromCodePoint(...cps);
+    const payloads = [
+      hide(0xe0061, 0xe0062), // tag characters
+      hide(0xfe0f, 0xe0100), // variation selectors
+      hide(0x3164, 0x115f, 0x1160, 0xffa0), // Hangul fillers
+      hide(0x034f, 0x200d, 0x2062), // joiners and invisible operators
+      hide(0x202e, 0x2066), // bidi
+      hide(0xe000, 0x0378), // private use, unassigned
+    ];
+    for (const hidden of payloads) {
+      const out = strip(`mail ada${hidden}@exa${hidden}mple.com or 05${hidden}4123${hidden}4567`);
+      expect(out.text, JSON.stringify(hidden)).toBe(`mail ${M} or ${M}`);
+      expect(out.check).toContain('hidden characters');
+    }
+    expect(strip('nothing odd here').check).not.toContain('hidden characters');
+  });
+
   it('an e-mail with spaces around the @ is removed and goes to the team', () => {
     const out = strip('mail ada . l @ example.com please');
     expect(out.text).not.toContain('example.com');
@@ -163,6 +181,16 @@ describe('R2: the entry is a closed record', () => {
     expect(made.entry.quest).toBeUndefined();
     expect(made.entry.build).toBeUndefined();
     expect(made.entry.text).toContain('Lovely');
+  });
+
+  it('free text cannot ride in the context fields: the build is the game\'s own format, and an id with a long number or a key in it is left out', () => {
+    for (const build of ['content abcd1234 kernel 1.0.0 call me on 054 123 4567', 'my name is Dana', 'content abcd1234', 'kernel 1.0.0']) {
+      expect(makeEntry({ ...review, build }, NOW, id)!.entry.build, build).toBeUndefined();
+    }
+    expect(makeEntry({ ...review, build: 'content abcd1234 kernel 0.46.0' }, NOW, id)!.entry.build).toBe('content abcd1234 kernel 0.46.0');
+    expect(makeEntry({ ...review, map: 'core/0541234567', quest: 'core/abcdefghijklmnopqrstuvwx' }, NOW, id)!.entry).not.toHaveProperty('map');
+    expect(makeEntry({ ...review, map: 'core/0541234567', quest: 'core/abcdefghijklmnopqrstuvwx' }, NOW, id)!.entry).not.toHaveProperty('quest');
+    expect(makeEntry({ ...review, map: 'core/the-old-school' }, NOW, id)!.entry.map).toBe('core/the-old-school');
   });
 
   it('nothing typed, no rating, no chip: no entry', () => {

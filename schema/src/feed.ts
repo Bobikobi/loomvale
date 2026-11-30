@@ -44,7 +44,7 @@ export const FeedEntry = Type.Object(
     confused: Type.Optional(Type.Array(ids(FEED_CONFUSED), { maxItems: 12, uniqueItems: true })),
     map: Type.Optional(Type.String({ pattern: '^[a-z0-9_/-]+$', maxLength: 80, description: 'Map id.' })),
     quest: Type.Optional(Type.String({ pattern: '^[a-z0-9_/-]+$', maxLength: 80, description: 'Quest id on top of the tracker.' })),
-    build: Type.Optional(Type.String({ pattern: '^[A-Za-z0-9 ._+-]+$', maxLength: 80, description: 'Content tag and kernel version.' })),
+    build: Type.Optional(Type.String({ pattern: '^content [a-z0-9._-]{1,12} kernel [0-9]+\\.[0-9]+\\.[0-9]+$', maxLength: 80, description: 'Content tag and kernel version, as the game writes it: "content abcd1234 kernel 1.0.0".' })),
     day: Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The day it was sent, UTC. No time of day.' }),
   },
   { additionalProperties: false, description: 'One entry of the developers\' feed. Closed list of keys (STRIP_RULE.md R2); a key is never added to tie it to a writer.' },
