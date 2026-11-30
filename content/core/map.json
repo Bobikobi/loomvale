@@ -1657,6 +1657,10 @@
             "alarm": 4,
             "looks_back": true,
             "drinks": true,
+            "drink": {
+              "hours": [[5, 8], [17, 20]],
+              "steps": 7
+            },
             "carrion": false,
             "fire": "keeps_away",
             "water": "wall",

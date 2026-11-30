@@ -2392,7 +2392,17 @@ const Behaviour = Type.Object(
     ),
     alarm: Int(0, 12, 'The noise its ALERT tell makes, in HUNTING section 4\'s table, so other animals hear it; 0 is a silent kind (CREATURE_BEHAVIOUR section 1).'),
     looks_back: Type.Optional(Type.Boolean({ description: 'At FLEE\'s end it takes two steps of ALERT at sight + 2, facing the player, before WANDER: the deer\'s stop and turn. Absent: no.' })),
-    drinks: Type.Optional(Type.Boolean({ description: 'Twice a day its WANDER target is the nearest water or riverbank tile within roam, at dawn and at dusk (CREATURE_BEHAVIOUR section 4). Absent: no.' })),
+    drinks: Type.Optional(Type.Boolean({ description: 'This kind can visit the nearest water edge within roam on its drink schedule (CREATURE_BEHAVIOUR section 4). Absent: no.' })),
+    drink: Type.Optional(Type.Object(
+      {
+        hours: Type.Array(Type.Tuple([Int(0, 23), Int(0, 24)]), {
+          minItems: 1, maxItems: 2, uniqueItems: true,
+          description: 'Drink windows of the game day, start inclusive and end exclusive; a window may wrap midnight.',
+        }),
+        steps: Int(1, 60, 'Think steps spent drinking after reaching the water edge.'),
+      },
+      { additionalProperties: false, description: 'The drink schedule for a kind with drinks enabled.' },
+    )),
     carrion: Type.Optional(Type.Boolean({ description: 'It comes to a carcass within sight + 4 after 30 think steps (CREATURE_BEHAVIOUR section 2). Absent: no.' })),
     fire: literals(FIRE_CODES, 'A fire on the ground: prey keeps away, a hunter holds at the edge of its safe ring, a moth is drawn to a lamp, or it ignores the fire (CREATURE_BEHAVIOUR section 2).'),
     water: literals(WATER_CODES, 'A water tile: a wall, crossed in the air, swum, lived in, or the edge it lives along (CREATURE_BEHAVIOUR section 1).'),

@@ -6362,6 +6362,414 @@
         },
         "scale": 1.19
       },
+      "chars/elf_die_left": {
+        "file": "chars/elf_die_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 15,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "die",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_die_front": {
+        "file": "chars/elf_die_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 15,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "die",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790
+        },
+        "scale": 1.18
+      },
+      "chars/elf_die_back": {
+        "file": "chars/elf_die_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 15,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "die",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_jump_left": {
+        "file": "chars/elf_jump_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "jump",
+          "frame_ms": 33,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_jump_front": {
+        "file": "chars/elf_jump_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "jump",
+          "frame_ms": 33,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790
+        },
+        "scale": 1.18
+      },
+      "chars/elf_jump_back": {
+        "file": "chars/elf_jump_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "jump",
+          "frame_ms": 33,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_land_left": {
+        "file": "chars/elf_land_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 10,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "land",
+          "frame_ms": 50,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.27
+      },
+      "chars/elf_land_front": {
+        "file": "chars/elf_land_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "land",
+          "frame_ms": 50,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790
+        },
+        "scale": 1.18
+      },
+      "chars/elf_land_back": {
+        "file": "chars/elf_land_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 11,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "land",
+          "frame_ms": 50,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_land_hard_left": {
+        "file": "chars/elf_land_hard_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 15,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "land_hard",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_land_hard_front": {
+        "file": "chars/elf_land_hard_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "land_hard",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790
+        },
+        "scale": 1.18
+      },
+      "chars/elf_land_hard_back": {
+        "file": "chars/elf_land_hard_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 15,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "land_hard",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.25
+      },
+      "chars/elf_idle_front": {
+        "file": "chars/elf_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "idle",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790
+        },
+        "scale": 1.13
+      },
+      "chars/elf_idle_back": {
+        "file": "chars/elf_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "idle",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.2
+      },
+      "chars/elf_dig_left": {
+        "file": "chars/elf_dig_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "dig",
+          "frame_ms": 70,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.24
+      },
+      "chars/elf_dig_front": {
+        "file": "chars/elf_dig_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "dig",
+          "frame_ms": 70,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790
+        },
+        "scale": 1.14
+      },
+      "chars/elf_dig_back": {
+        "file": "chars/elf_dig_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "dig",
+          "frame_ms": 70,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840
+        },
+        "scale": 1.27
+      },
       "chars/skeleton_die_front": {
         "file": "chars/skeleton_die_front.png",
         "w": 128,
@@ -6382,8 +6790,7 @@
             103
           ],
           "fit_permille": 562
-        },
-        "scale": 0.81
+        }
       },
       "chars/skeleton_jump_left": {
         "file": "chars/skeleton_jump_left.png",
@@ -6405,8 +6812,7 @@
             103
           ],
           "fit_permille": 562
-        },
-        "scale": 0.81
+        }
       },
       "chars/skeleton_dig_left": {
         "file": "chars/skeleton_dig_left.png",
@@ -6428,8 +6834,7 @@
             103
           ],
           "fit_permille": 562
-        },
-        "scale": 0.81
+        }
       },
       "chars/skeleton_idle_front": {
         "file": "chars/skeleton_idle_front.png",
@@ -6451,8 +6856,7 @@
             103
           ],
           "fit_permille": 562
-        },
-        "scale": 0.81
+        }
       },
       "chars/skeleton_sneak_left": {
         "file": "chars/skeleton_sneak_left.png",
@@ -6474,8 +6878,7 @@
             103
           ],
           "fit_permille": 562
-        },
-        "scale": 0.81
+        }
       },
       "tiles/planks": {
         "file": "tiles/planks.png",
