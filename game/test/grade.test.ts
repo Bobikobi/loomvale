@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, gradeAt, gradeBetween, gradeOf, isIdentity, type GradeRow } from '../src/grade-shader.js';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureBody, gradeAt, gradeBetween, gradeOf, isIdentity, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
@@ -181,6 +181,33 @@ describe('the hue-band secondary (round 2)', () => {
     const m = gradeBetween({ ...ID, hue: [4, 0, 8], chroma: [1.2, 1, 1] }, { ...ID, hue: [0, 0, 0], chroma: [1, 1, 1] }, 0.5);
     expect(m.hue).toEqual([2, 0, 4]);
     expect(m.chroma[0]).toBeCloseTo(1.1, 9);
+  });
+});
+
+describe('the figure keeps her own colour through the grade', () => {
+  const worlds = lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>;
+  // the warm skin of the base body B as the engine draws it (the sheet's ramp (237,168,58) and (184,102,31), lit: stills of the town door, grade off)
+  const SKIN: [number, number, number][] = [[252, 174, 59], [196, 106, 32], [217, 131, 65], [172, 90, 49]].map((c) => c.map((v) => v / 255) as [number, number, number]);
+  const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
+  const GRASS: [number, number, number] = [0.35, 0.55, 0.2];
+  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 1110].map((m) => [id, m] as const))) {
+    const g = gradeAt(worlds[w]!.rows, minute);
+    if (g.k <= 0) continue;
+    test(`world ${w} at ${minute}: on her body the skin comes out within 6 of 255 per channel of the engine's own, and stone and grass still take the grade`, () => {
+      for (const c of SKIN) applyGrade(c, g, 1, 1).forEach((v, i) => expect(Math.abs(v - c[i]!) * 255, `skin ${c} channel ${i}`).toBeLessThanOrEqual(6));
+      for (const c of [STONE, GRASS]) expect(applyGrade(c, g, 1, 1), 'a colour that is not skin is graded on her body too').toEqual(applyGrade(c, g, 1, 0));
+    });
+  }
+  test('off her body nothing is kept, and the body weight is 1 at her middle and 0 well outside', () => {
+    const g = gradeAt(worlds.river!.rows, 780);
+    for (const c of SKIN) expect(applyGrade(c, g, 0, 0)).toEqual(applyGrade(c, g));
+    expect(figureBody(0, 0)).toBe(1);
+    expect(figureBody(0.2, 0)).toBe(0);
+    expect(figureBody(0, 0.2)).toBe(0);
+  });
+  test('the shader reads the same body and the same skin window', () => {
+    expect(GRADE_FS).toContain('uFig.y +');
+    expect(GRADE_FS).toContain('smoothstep');
   });
 });
 
