@@ -93,6 +93,13 @@ describe('the hand-cut object table', () => {
   });
 });
 
+describe('the rubble heap keeps the height it had before the table (DECISIONS 2026-11-30: "kept at today\'s height")', () => {
+  test('no row of the table sets it, so it follows the figure\'s factor: its 54 px sheet is reduced to 40', () => {
+    expect(CAST_OBJECT_ART_H['props/rubble']).toBeUndefined();
+    expect(Math.round((54 * FIGURE_ART_H) / FIGURE_DRAWN_ART_H)).toBe(40);
+  });
+});
+
 describe('the painted hanging sign is a kit prop at the size it has in the painting', () => {
   test('both facings stand 73 art px high on the sheet and are cut to 73, so the reduction is the identity (ratio 1)', () => {
     for (const name of ['sign_hanging', 'sign_hanging_r']) {
