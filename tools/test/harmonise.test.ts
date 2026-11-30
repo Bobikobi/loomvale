@@ -28,7 +28,7 @@ const px = (img: Rgba, x: number, y: number): number[] => [...img.data.slice((y 
 describe('the families of the land', () => {
   test('green, wood and stone are the land\'s; red, fire and the ink are not', () => {
     expect(familyOf(LEAF)).toBe('green');
-    expect(familyOf([130, 100, 60])).toBe('wood');
+    expect(familyOf([130, 105, 80])).toBe('wood');
     expect(familyOf([120, 118, 112])).toBe('stone');
     expect(familyOf(RED)).toBeUndefined();
     expect(familyOf([255, 190, 40])).toBeUndefined(); // lantern glow: saturated orange-yellow
