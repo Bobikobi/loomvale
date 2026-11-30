@@ -32,6 +32,15 @@ describe('the grade fit', () => {
     p.slice(0, 9).forEach((v, i) => expect(v).toBeCloseTo(i % 4 === 0 ? 1 : 0, 1));
     expect(p[9]).toBeCloseTo(1, 1);
   });
+  test('a fit given bounds stays inside them: a flat target does not take the contrast below its floor or the matrix past its off-diagonal limit', () => {
+    // a target squeezed toward grey: a free fit lowers the contrast and spreads the matrix; the bounds hold both
+    const pairs = spread(300).map((from) => ({ from, to: from.map((v) => 0.4 + (v - 0.4) * 0.3) as [number, number, number] }));
+    const { p } = fit(pairs, 300, 2e-4, { contrast: [0.1, 0.6], sat: [0.9, 1.2], offdiag: 0.25 });
+    expect(p[10]!).toBeGreaterThanOrEqual(0.1 - 1e-9);
+    expect(p[11]!).toBeGreaterThanOrEqual(0.9 - 1e-9);
+    expect(p[11]!).toBeLessThanOrEqual(1.2 + 1e-9);
+    for (const i of [1, 2, 3, 5, 6, 7]) expect(Math.abs(p[i]!)).toBeLessThanOrEqual(0.25 + 1e-9);
+  });
   test('resize and blur keep a flat picture flat and keep its size', () => {
     const flat = { width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.4) };
     const big = resize(flat, 16, 8);

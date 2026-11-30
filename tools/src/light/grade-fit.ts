@@ -2,7 +2,7 @@
  * The grade's fit (valley step F3, stage b, public #1030): from an engine still taken with `hold=grade` and a target picture of the same frame, the numbers of one grade row (game/src/grade-shader.ts):
  * a 3 x 3 matrix, a gamma, an S-curve share, a saturation, a shadow and a light tint. The target never enters git; only the numbers do.
  *
- *   npx tsx tools/src/light/grade-fit.ts <engine.png> <target.png> <out-dir> [--mask x0,y0,x1,y1 ...] [--blur N] [--name NAME] [--pool P]
+ *   npx tsx tools/src/light/grade-fit.ts <engine.png> <target.png> <out-dir> [--mask x0,y0,x1,y1 ...] [--blur N] [--name NAME] [--pool P] [--contrast lo,hi] [--sat lo,hi] [--offdiag V]
  *
  * The pool (the lift round the figure) is hand-set, not fitted: `--pool P` writes it into the grade json so a pasted row keeps it. Both pictures are blurred hard first (default radius 6 px at the engine's size) so a target that redraws a sign, a figure or a leaf (Gemini does) fits by its colour and light and not by its drawing, and
  * the masks leave out what must not count (the figure). The fit is a plain least squares on the sRGB values of a grid of samples, found by Adam on finite differences, with a small pull toward the
@@ -96,8 +96,21 @@ export function rowOf(p: readonly number[], k = 1): GradeRow {
   return { k, mat: p.slice(0, 9), gamma: p[9]!, contrast: p[10]!, sat: p[11]!, shadow: [p[12]!, p[13]!, p[14]!], light: [p[15]!, p[16]!, p[17]!], pool: 0 };
 }
 
+/** Narrower limits for a fit that must stay readable: the evening's, where a free fit to a bright target took a flat curve (contrast -0.5) and a wild matrix. */
+export interface FitBounds {
+  contrast?: [number, number];
+  sat?: [number, number];
+  /** the largest size of any matrix number off the diagonal */
+  offdiag?: number;
+}
+
 /** Least squares of the grade on pairs of colours (engine, target), Adam on finite differences, a small pull toward START. */
-export function fit(pairs: { from: [number, number, number]; to: [number, number, number] }[], steps = 400, pull = 2e-4): { p: number[]; mse: number } {
+export function fit(pairs: { from: [number, number, number]; to: [number, number, number] }[], steps = 400, pull = 2e-4, bounds: FitBounds = {}): { p: number[]; mse: number } {
+  const lo = LO.slice();
+  const hi = HI.slice();
+  if (bounds.contrast) [lo[10], hi[10]] = bounds.contrast;
+  if (bounds.sat) [lo[11], hi[11]] = bounds.sat;
+  if (bounds.offdiag !== undefined) for (const i of [1, 2, 3, 5, 6, 7]) [lo[i], hi[i]] = [-bounds.offdiag, bounds.offdiag];
   const loss = (p: number[]): number => {
     const row = rowOf(p);
     let s = 0;
@@ -125,7 +138,7 @@ export function fit(pairs: { from: [number, number, number]; to: [number, number
       m[i] = 0.9 * m[i]! + 0.1 * g[i]!;
       v[i] = 0.999 * v[i]! + 0.001 * g[i]! * g[i]!;
       const mh = m[i]! / (1 - 0.9 ** t), vh = v[i]! / (1 - 0.999 ** t);
-      p[i] = Math.min(HI[i]!, Math.max(LO[i]!, p[i]! - (lr * mh) / (Math.sqrt(vh) + 1e-8)));
+      p[i] = Math.min(hi[i]!, Math.max(lo[i]!, p[i]! - (lr * mh) / (Math.sqrt(vh) + 1e-8)));
     }
   }
   const row = rowOf(p);
@@ -144,6 +157,14 @@ function main(): void {
   const radius = Number(take('--blur')[0] ?? 6);
   const name = take('--name')[0] ?? 'grade';
   const pool = Number(take('--pool')[0] ?? 0);
+  const range = (flag: string): [number, number] | undefined => { const v = take(flag)[0]; return v ? (v.split(',').map(Number) as [number, number]) : undefined; };
+  const bounds: FitBounds = {};
+  const bc = range('--contrast');
+  const bs = range('--sat');
+  const bo = take('--offdiag')[0];
+  if (bc) bounds.contrast = bc;
+  if (bs) bounds.sat = bs;
+  if (bo !== undefined) bounds.offdiag = Number(bo);
   const [enginePath, targetPath, outDir] = args as [string, string, string];
   if (!enginePath || !targetPath || !outDir) throw new Error('usage: grade-fit.ts <engine.png> <target.png> <out-dir> [--mask x0,y0,x1,y1] [--blur N] [--name NAME]');
   mkdirSync(outDir, { recursive: true });
@@ -155,7 +176,7 @@ function main(): void {
   const pairs: { from: [number, number, number]; to: [number, number, number] }[] = [];
   const step = Math.max(2, Math.round(w / 160));
   for (let y = step >> 1; y < h; y += step) for (let x = step >> 1; x < w; x += step) if (!out(x, y)) pairs.push({ from: px(E, y * w + x), to: px(T, y * w + x) });
-  const { p, mse } = fit(pairs);
+  const { p, mse } = fit(pairs, 400, 2e-4, bounds);
   const row = rowOf(p);
   // the report: distance (CIE76 on the blurred pair) before and after, over every unmasked pixel, and a grid of what is left
   const GX = 8, GY = 4;

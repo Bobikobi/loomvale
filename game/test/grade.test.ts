@@ -95,7 +95,8 @@ describe('the table', () => {
         expect(g.k, `${w} k at ${m}`).toBeGreaterThanOrEqual(0);
         expect(g.k, `${w} k at ${m}`).toBeLessThanOrEqual(1);
         expect(g.gamma, `${w} gamma at ${m}`).toBeGreaterThan(0.5);
-        expect(g.gamma, `${w} gamma at ${m}`).toBeLessThan(2);
+        // 2.5: the evening rows are lifted by hand to gamma 2.1 (DECISIONS 2026-11-30), past the fit's own 1.8 limit
+        expect(g.gamma, `${w} gamma at ${m}`).toBeLessThan(2.5);
         expect(g.sat, `${w} sat at ${m}`).toBeGreaterThanOrEqual(0.5);
         expect(g.sat, `${w} sat at ${m}`).toBeLessThanOrEqual(1.5);
         expect(g.pool, `${w} pool at ${m}`).toBeLessThanOrEqual(0.3);
