@@ -1,0 +1,89 @@
+name: Post-deploy gate
+
+# After a production deploy, the painted gate looks at the live page (public #1048, #1013 PR 5). v0.1.15 shipped the painted valley
+# upside down and nothing stopped it: the gameplay tests cannot see that fault (they run on the pixel ground) and the gate that can,
+# `pnpm painted:gate` (#1029), ran only by hand. This runs it without anyone remembering to.
+#   - when: the Deploy workflow finished, and its jobs hold "Deploy production (<sha>)" with the conclusion success (deploy.yml names the
+#     job so; tools/src/post-deploy-gate.ts `plan` reads it). A develop or preview deploy, a skipped deploy and a failed one end green here
+#     with nothing to check.
+#   - what: the gate wakes a new game on the live page and compares a still at the wake spot and one at the middle of every unit of the land
+#     with the land composed from the same deployment's own files, as painted and turned over. Exit 0 pass, 1 a still failed, 2 the run itself
+#     broke or ran out of time. 1 and 2 are both red; the run summary says which, with the gate's numbers, so "could not run" never reads as a pass.
+#   - where: a hosted runner, in software GL (SwiftShader). Measured on this repo's fixed build (.scratch/prod-gate/PROBE.md in the PR): the first
+#     settle takes 456-459 s, the other stills 0-23 s, so the 900 s wait below has 2x of room (the broken v0.1.15 build took 560-600+ s, which a 600 s wait lost once). A runner slower than that ends red as "could not run".
+# A production deploy is never undone by this: it tells, it does not roll back. A workflow_run workflow is read from main (AGENTS.md, "How work
+# moves"), so this file takes effect when it reaches main: at the release.
+
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # the live game page; the repository variable PROD_PLAY_URL names another when the address moves
+  PLAY_URL: ${{ vars.PROD_PLAY_URL || 'https://loomvale.vercel.app/play/' }}
+
+# a newer production deploy replaces the check of an older one: the page to judge is the one players have now
+concurrency:
+  group: post-deploy-gate
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      # main's own copy of the script (this workflow is read from main too): it reads the Deploy run's jobs and holds no deployed code
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          sha=$(node tools/src/post-deploy-gate.ts plan "$RUNNER_TEMP/jobs.json")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ -z "$sha" ]; then echo "No production deploy went through in Deploy run $RUN_ID: nothing to check." >> "$GITHUB_STEP_SUMMARY"; fi
+
+  gate:
+    needs: plan
+    if: needs.plan.outputs.sha != ''
+    name: Painted gate on the live page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # the deployed commit's own copy of the gate, so the check matches the build it looks at
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the painted gate on the live page
+        env:
+          # software GL settles the first still in 456-459 s on the fixed build and 560-600+ s on the broken v0.1.15 build (the proof); the default 180 s is for a GPU
+          GATE_SETTLE_MS: '900000'
+          DEPLOYED_SHA: ${{ needs.plan.outputs.sha }}
+        run: pnpm exec tsx tools/src/post-deploy-gate.ts run "$PLAY_URL" gate-out
+      - name: Keep the stills
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: painted-gate-${{ needs.plan.outputs.sha }}
+          path: gate-out/
+          if-no-files-found: ignore
+          retention-days: 14
