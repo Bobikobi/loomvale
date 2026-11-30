@@ -191,6 +191,15 @@ and Vercel's deployments list grows by one per landing, not by one per push.
 The way back: reconnect the repository in the Vercel project's Settings, Git, and set the variable to `0`. Then
 every run of the workflow stops at its first step, and the hook works again. The secrets can stay.
 
+After every production deploy from CI, `.github/workflows/post-deploy-gate.yml` runs the painted gate on the live page
+(`https://loomvale.vercel.app/play/`, or the repository variable `PROD_PLAY_URL`): a still at the wake spot and one at the middle
+of each unit of the land, compared with the land composed from the deployment's own files (public #1048; v0.1.15 shipped the
+valley upside down). It tells, it does not roll back. A red run is a production page that is wrong (the run summary lists each
+still's numbers) or a check that could not run (the summary says "COULD NOT RUN": a slow runner, a page that never settled); open
+the run, and run `pnpm painted:gate <url>` by hand with `E2E_GPU=1` on the laptop to see. It runs in software GL on a hosted
+runner: the first still settles in about 460 s, the wait is 900 s. A deploy of develop or a preview is not checked. The workflow
+is read from `main`, so it starts at the release that carries it.
+
 ## Never
 
 - `docker system prune` on this host: the other product's images and its auto-updater live there.
