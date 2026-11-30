@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "637 rows (578 with art, 59 n/a): 5 16px, 276 rich, 247 drawn clip, 50 code-drawn, 0 missing",
+  "summary": "637 rows (578 with art, 59 n/a): 5 16px, 276 rich, 252 drawn clip, 45 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 276,
-    "drawn clip": 247,
-    "code-drawn": 50,
+    "drawn clip": 252,
+    "code-drawn": 45,
     "missing": 0,
     "n/a": 59
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 172,
-      "code-drawn": 50,
+      "drawn clip": 177,
+      "code-drawn": 45,
       "missing": 0,
       "n/a": 0
     },
@@ -3273,11 +3273,11 @@
       "id": "core/skeleton:die:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 7,
+      "note": "core/base-kit:chars/skeleton_die_front",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_die_front.png"
     },
     {
       "id": "core/skeleton:die:left",
@@ -3313,11 +3313,11 @@
       "id": "core/skeleton:dig:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/skeleton_dig_left",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_dig_left.png"
     },
     {
       "id": "core/skeleton:dodge:back",
@@ -3573,11 +3573,11 @@
       "id": "core/skeleton:idle:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 7,
+      "note": "core/base-kit:chars/skeleton_idle_front",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_idle_front.png"
     },
     {
       "id": "core/skeleton:idle:left",
@@ -3613,11 +3613,11 @@
       "id": "core/skeleton:jump:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/skeleton_jump_left",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jump_left.png"
     },
     {
       "id": "core/skeleton:land:back",
@@ -3853,11 +3853,11 @@
       "id": "core/skeleton:sneak:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/skeleton_sneak_left",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_sneak_left.png"
     },
     {
       "id": "core/skeleton:strike:back",

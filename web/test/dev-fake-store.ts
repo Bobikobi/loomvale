@@ -82,6 +82,10 @@ export class FakeStore implements DevStore {
     this.ttl.set(key, ttl);
     return n;
   }
+  async mget(keys: string[]) {
+    this.commands++;
+    return keys.map((key) => this.data.get(key) ?? null);
+  }
   async take(key: string) {
     this.commands++;
     const v = this.data.get(key) ?? null;
