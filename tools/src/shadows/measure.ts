@@ -49,6 +49,12 @@ export const BARS = {
   stayTol: 0.25,
   /** L10 is readable when the sun's motion between the two hours moves at least this share of the expected shadow (its overlap with itself is at most 1 minus this) */
   moveMin: 0.4,
+  /**
+   * what the picture marks: a wrong or missing shadow (dark that stays, dark that does not move, dark off the sun's direction, dark no piece owns) of at least this many frame pixels, the
+   * biggest first, at most `rings` of them in a spot. 2500 frame pixels is 280 art pixels, about 17 x 17: a small stone's shadow is under it, a wall's is over. OPEN: the owner judges it.
+   */
+  ringMin: 2500,
+  rings: 5,
 } as const;
 
 /** the two hours L12 and L10 compare: 10:00 and 16:00 */
@@ -132,6 +138,18 @@ export interface PieceRow {
   counted: boolean;
 }
 
+/** The wrong dark of one piece, as pixel indices of the frame (only kept for the picture): what stays, what does not move, and what lies off the sun's direction. */
+export interface Gap {
+  name: string;
+  tree: boolean;
+  foot: [number, number];
+  /** frame pixels in the union of the three sets: the area a player sees wrong */
+  area: number;
+  stay: number[];
+  still: number[];
+  stray: number[];
+}
+
 export interface ViewResult {
   view: string;
   rows: PieceRow[];
@@ -140,7 +158,8 @@ export interface ViewResult {
   orphans: { x: number; y: number; px: number }[];
   warnings: string[];
   /** the masks behind the numbers, for a picture: only when asked (`keep`) */
-  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array };
+  gaps?: Gap[];
+  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array; orphan: Uint8Array };
 }
 
 const TREES = new Set(['oak', 'pine', 'bush']);
@@ -357,6 +376,7 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
   const bakedOf = (kk: number, i: number): boolean => !!baked[i] && owner[i] === kk && touches[kk]!.has(cc.labels[i]!);
 
   const stayMask = new Uint8Array(frame.w * frame.h);
+  const gaps: Gap[] = [];
   const stillMask = new Uint8Array(frame.w * frame.h);
   const markStay = new Uint8Array(frame.w * frame.h);
   const rows: PieceRow[] = [];
@@ -367,6 +387,7 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
     // per hour: the dark that is the piece's and the shadow the sun puts at its base, as pixel sets (L10 compares them across hours)
     const mineAt: number[][] = [];
     const expAt: number[][] = [];
+    const strayAt: number[][] = [];
     const hours: HourRead[] = view.hours.map((h, hi) => {
       const k = h.pieces.findIndex((q) => keyOf(q) === key);
       const sun = suns[hi]!;
@@ -374,6 +395,7 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
       const empty: HourRead = { minute: h.minute, judged, expected: 0, exclusive: 0, recall: null, dark: 0, stray: 0, reach: null, L2: 'na', L11: 'na' };
       mineAt[hi] = [];
       expAt[hi] = [];
+      strayAt[hi] = [];
       if (k < 0 || !sun.up) return empty;
       const m = hourMaps[hi]!;
       const p = h.pieces[k]!;
@@ -401,7 +423,9 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
       const exp = pixelsOf(f, (i) => !!X[i] && !m.covered[i], frame);
       mineAt[hi] = mine.idx;
       expAt[hi] = exp.idx;
-      const stray = mine.idx.filter((i) => !m.explained[i]).length;
+      const strayIdx = mine.idx.filter((i) => !m.explained[i]);
+      strayAt[hi] = strayIdx;
+      const stray = strayIdx.length;
       let L11: Verdict = 'na';
       // the shadow's start under another piece (a tree's crown over a foot): nothing there to read, so no verdict
       const hid = pixelsOf(f, (i) => !!X[i] && !!m.covered[i], frame);
@@ -452,6 +476,19 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
     }
     const L12: Verdict = !plate ? 'na' : stays >= BARS.areaMin ? 'fail' : 'pass';
     if (marked && L12 === 'fail') for (const i of stayIdx) markStay[i] = 1;
+    if (opts.keep && plate && !p0.rec.mass) {
+      const hrsFail = (k: 'L11') => hours.some((h) => h.judged && h[k] === 'fail');
+      const strayU = new Set<number>();
+      if (hrsFail('L11')) for (const hi of [ia, ib]) for (const i of strayAt[hi]!) strayU.add(i);
+      const still: number[] = [];
+      if (L10 === 'fail') {
+        const at = new Set(mineAt[ia]!);
+        for (const i of mineAt[ib]!) if (at.has(i)) still.push(i);
+      }
+      const stay = L12 === 'fail' ? stayIdx : [];
+      const union = new Set<number>([...stay, ...still, ...strayU]);
+      if (union.size) gaps.push({ name: p0.rec.kind === 'piece' ? `${p0.rec.objKind} ${p0.rec.id}` : p0.name, tree: isTree(p0), foot: [Math.round(p0.foot.x), Math.round(p0.foot.y)], area: union.size, stay, still, stray: [...strayU] });
+    }
     rows.push({
       name: p0.rec.kind === 'piece' ? `${p0.rec.objKind} ${p0.rec.id}` : p0.name,
       kind: p0.rec.kind, objKind: p0.rec.objKind, id: p0.rec.id, tree: isTree(p0), mass: p0.rec.mass,
@@ -479,7 +516,17 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
     if (oc.sizes[l]! < BARS.areaMin * 4) continue;
     orphans.push({ x: Math.round(sums[l * 2]! / oc.sizes[l]!), y: Math.round(sums[l * 2 + 1]! / oc.sizes[l]!), px: oc.sizes[l]! });
   }
-  return { view: view.name, rows, joins, orphans, warnings, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask } : undefined };
+  if (opts.keep) {
+    const members = new Map<number, number[]>();
+    for (let i = 0; i < orphanMask.length; i++) {
+      const l = oc.labels[i]!;
+      if (l && oc.sizes[l]! >= BARS.areaMin * 4) (members.get(l) ?? members.set(l, []).get(l)!).push(i);
+    }
+    for (const [l, idx] of members) {
+      gaps.push({ name: 'unowned dark', tree: false, foot: [Math.round(sums[l * 2]! / idx.length), Math.round(sums[l * 2 + 1]! / idx.length)], area: idx.length, stay: idx, still: [], stray: [] });
+    }
+  }
+  return { view: view.name, rows, joins, orphans, warnings, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask } : undefined };
 }
 
 /** Fills `failed` and `severity` of each row, and orders nothing: `worst` does that. Severity is the pixels that fail: the dark that stays, and the cast that is missing. */
@@ -508,6 +555,8 @@ export interface Summary {
   L12: { fail: number; of: number; trees: number; treesOf: number };
   pieces: number;
   unmeasurable: number;
+  /** the plate trees (oaks, pines, bushes) of the spots: all of them, those whose foot is in view, and those a rule could read there */
+  treesScored: { all: number; inView: number; L2: number; L10: number; L11: number };
   joins: number;
   orphans: number;
 }
@@ -527,6 +576,13 @@ export function summarize(results: readonly ViewResult[]): Summary {
     L11: share('L11'),
     L12: { fail: plate.filter((r) => r.L12 === 'fail').length, of: plate.length, trees: trees.filter((r) => r.L12 === 'fail').length, treesOf: trees.length },
     pieces: rows.length,
+    treesScored: {
+      all: trees.filter((r) => r.kind === 'piece').length,
+      inView: trees.filter((r) => r.kind === 'piece' && r.foot[0] >= 0 && r.foot[0] < 1920 && r.foot[1] >= 0 && r.foot[1] < 1080).length,
+      L2: trees.filter((r) => r.kind === 'piece' && r.L2 !== 'na').length,
+      L10: trees.filter((r) => r.kind === 'piece' && r.L10 !== 'na').length,
+      L11: trees.filter((r) => r.kind === 'piece' && r.L11 !== 'na').length,
+    },
     unmeasurable: rows.filter((r) => r.L2 === 'na' && r.L10 === 'na' && r.L11 === 'na').length,
     joins: results.reduce((n, r) => n + r.joins.length, 0),
     orphans: results.reduce((n, r) => n + r.orphans.length, 0),

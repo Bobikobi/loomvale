@@ -19,7 +19,7 @@ import { cutPiece } from '../src/shadows/fixture';
 import { lumaOf } from '../src/shadows/image';
 import { BARS, measureView, summarize } from '../src/shadows/measure';
 import { START_UNDER } from '../src/shadows/geometry';
-import { CYAN, MAGENTA, markedPair, outline } from '../src/shadows/marks';
+import { CYAN, layersOf, MAGENTA, markedPair, outline, ringsOf, YELLOW } from '../src/shadows/marks';
 
 const FIX = join(process.cwd(), 'tools/test/fixtures/shadows');
 
@@ -135,7 +135,7 @@ describe('the marks picture (--mark)', () => {
     const pine = loadView(join(FIX, 'pine-cut'), 'pine').data;
     const res = measureView(pine, { keep: true });
     const at = (min: number) => PNG.sync.read(readFileSync(join(FIX, 'pine-cut', `pine-${min}-C.png`)));
-    const pair = markedPair(at(600), at(960), res.maps!.markStay, res.maps!.still);
+    const pair = markedPair(at(600), at(960), layersOf(res.gaps!, pine.frame.w, pine.frame.h));
     expect(pair.width).toBe(pine.frame.w * 2);
     expect(pair.height).toBe(pine.frame.h);
     const count = (rgb: readonly number[], x0: number, x1: number) => {
@@ -150,5 +150,19 @@ describe('the marks picture (--mark)', () => {
     expect(count(MAGENTA, 0, pine.frame.w)).toBeGreaterThan(100);
     expect(count(MAGENTA, pine.frame.w, pair.width)).toBe(count(MAGENTA, 0, pine.frame.w));
     expect(count(CYAN, 0, pair.width)).toBe(2 * count(CYAN, 0, pine.frame.w));
+    expect(count(YELLOW, 0, pair.width)).toBe(2 * count(YELLOW, 0, pine.frame.w));
+  });
+
+  it('rings only the biggest gaps: none under the cut-off, at most five, the biggest first', () => {
+    const gap = (area: number) => ({ name: `g${area}`, tree: false, foot: [0, 0] as [number, number], area, stay: [], still: [], stray: [] });
+    const r = ringsOf([gap(100), gap(BARS.ringMin - 1), gap(9000), gap(3000), gap(5000), gap(4000), gap(6000), gap(7000), gap(8000)]);
+    expect(r.map((g) => g.area)).toEqual([9000, 8000, 7000, 6000, 5000]);
+    expect(ringsOf([gap(BARS.ringMin - 1)])).toEqual([]);
+  });
+
+  it('counts the trees: scored, in view, read by each rule', () => {
+    const s = summarize([measureView(loadView(join(FIX, 'pine-cut'), 'pine').data)]);
+    expect(s.treesScored.all).toBeGreaterThanOrEqual(s.treesScored.inView);
+    expect(s.treesScored.inView).toBeGreaterThanOrEqual(s.treesScored.L2);
   });
 });

@@ -1,13 +1,21 @@
 /**
- * The check's picture for the owner (`pnpm shadows:check --mark`): a frame at 10:00 and at 16:00 side by side, the pieces that fail outlined on both:
- * magenta round the dark that stays (L12, a painted shadow left on the ground) and cyan round the shadow that does not move (L10, dark at the same pixels at both hours).
+ * The check's picture for the owner (`pnpm shadows:check --mark`): a frame at 10:00 and at 16:00 side by side, the biggest wrong or missing shadows ringed on both:
+ * magenta round dark that stays (a painted shadow left on the ground, or dark no piece owns), cyan round a shadow that does not move between the hours, yellow round dark the sun
+ * does not put there (off its direction). At most `BARS.rings` rings a spot, none under `BARS.ringMin` pixels.
  */
-import { dilate, erode } from './image';
-import type { Rgba } from './image';
 import { PNG } from 'pngjs';
+import { BARS, type Gap } from './measure';
+import { dilate, erode } from './image';
 
-export const MAGENTA: readonly [number, number, number] = [255, 0, 255];
-export const CYAN: readonly [number, number, number] = [0, 255, 255];
+export type Rgb = readonly [number, number, number];
+export const MAGENTA: Rgb = [255, 0, 255];
+export const CYAN: Rgb = [0, 255, 255];
+export const YELLOW: Rgb = [255, 230, 0];
+
+export interface Layer {
+  mask: Uint8Array;
+  rgb: Rgb;
+}
 
 /** The ring round a mask: its edge pixels, three pixels thick, so it reads on a full frame at any size. */
 export function outline(mask: Uint8Array, w: number, h: number): Uint8Array {
@@ -17,29 +25,46 @@ export function outline(mask: Uint8Array, w: number, h: number): Uint8Array {
   return dilate(edge, w, h, 1);
 }
 
-function paint(img: Rgba & { data: Uint8Array }, ring: Uint8Array, rgb: readonly [number, number, number]): void {
-  for (let i = 0; i < ring.length; i++) {
-    if (!ring[i]) continue;
-    img.data[i * 4] = rgb[0];
-    img.data[i * 4 + 1] = rgb[1];
-    img.data[i * 4 + 2] = rgb[2];
-    img.data[i * 4 + 3] = 255;
-  }
+/** The gaps worth a ring: the biggest first, none under `ringMin`, at most `rings`. */
+export function ringsOf(gaps: readonly Gap[]): Gap[] {
+  return [...gaps].filter((g) => g.area >= BARS.ringMin).sort((a, b) => b.area - a.area).slice(0, BARS.rings);
 }
 
-/** Two frames of one size, side by side (the earlier hour left), each with the rings drawn on a copy. */
-export function markedPair(left: PNG, right: PNG, stay: Uint8Array, still: Uint8Array): PNG {
+/** The three layers of rings for a set of gaps (a ring for each colour's pixels, merged where they touch). */
+export function layersOf(gaps: readonly Gap[], w: number, h: number): Layer[] {
+  const make = (pick: (g: Gap) => number[]): Uint8Array => {
+    const m = new Uint8Array(w * h);
+    for (const g of gaps) for (const i of pick(g)) m[i] = 1;
+    return m;
+  };
+  return [
+    { mask: outline(make((g) => g.still), w, h), rgb: CYAN },
+    { mask: outline(make((g) => g.stray), w, h), rgb: YELLOW },
+    { mask: outline(make((g) => g.stay), w, h), rgb: MAGENTA },
+  ];
+}
+
+/** A copy of a frame with the rings drawn on it (the rings are already outlines). */
+export function ringed(src: PNG, layers: readonly Layer[]): PNG {
+  const copy = new PNG({ width: src.width, height: src.height });
+  copy.data = Buffer.from(src.data);
+  for (const { mask, rgb } of layers) {
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue;
+      copy.data[i * 4] = rgb[0];
+      copy.data[i * 4 + 1] = rgb[1];
+      copy.data[i * 4 + 2] = rgb[2];
+      copy.data[i * 4 + 3] = 255;
+    }
+  }
+  return copy;
+}
+
+/** Two frames of one size, side by side (the earlier hour left), each with the rings drawn on it. */
+export function markedPair(left: PNG, right: PNG, layers: readonly Layer[]): PNG {
   const w = left.width;
   const h = left.height;
   const out = new PNG({ width: w * 2, height: h });
-  const cyan = outline(still, w, h);
-  const magenta = outline(stay, w, h);
-  [left, right].forEach((src, k) => {
-    const copy = new PNG({ width: w, height: h });
-    copy.data = Buffer.from(src.data);
-    paint(copy, cyan, CYAN);
-    paint(copy, magenta, MAGENTA);
-    PNG.bitblt(copy, out, 0, 0, w, h, k * w, 0);
-  });
+  [left, right].forEach((src, k) => PNG.bitblt(ringed(src, layers), out, 0, 0, w, h, k * w, 0));
   return out;
 }
