@@ -1,0 +1,314 @@
+{
+"rule": "figure-moves-contacts",
+"label": "figure-moves-pixminimax",
+"note": "The lane's job name over each contact sheet (.scratch/figure-moves/jobs/<job>/contact.png), found by the sheet's hash: subject, verb, view of the clip the sheet shows (mkmaps4.py). `shared_frames`: the 12 stance frames (p00) that sit in the folders of clips of different verbs; their verb stays unknown, the clips are a record only.",
+"tags": {
+"elf|idle|": [
+"41fdd9c959507ef8",
+"4a2d7839cb9800e7"
+],
+"elf|idle|back": [
+"11eca4e7abc6c14d"
+],
+"elf|idle|front": [
+"dcdff477ba5fc3be"
+],
+"elf|idle|side": [
+"ce22da2bc413e74a"
+],
+"elf|jump|back": [
+"ebd22edb32750aa7"
+],
+"elf|jump|front": [
+"c76b14b5da2e017d"
+],
+"elf|jump|side": [
+"5473a9d48c7f6aac"
+],
+"elf|land_hard|back": [
+"13dd396e66f91958"
+],
+"elf|land_hard|front": [
+"7b93f683552302a0"
+],
+"elf|land_hard|side": [
+"3ea66a37bae2956e"
+],
+"elf|land|back": [
+"d840df781ff94a5b"
+],
+"elf|land|front": [
+"7ff56c2244a02d08"
+],
+"elf|land|side": [
+"76bc20c11555005b"
+],
+"human|die|back": [
+"45e4aeca573c7492",
+"7f5d68780726630a"
+],
+"human|die|front": [
+"7b4c6688d133ff00",
+"c27da4410b3ce35e"
+],
+"human|die|side": [
+"206dd2f2167742b3",
+"d15f7e0ae740bd26"
+],
+"human|dig|back": [
+"74c508946322e1d1"
+],
+"human|dig|front": [
+"71a50f34988c0892"
+],
+"human|dig|side": [
+"a5a66380f9325e13"
+],
+"human|down|back": [
+"78e67755b6d2770f",
+"c1b0f889e000d537"
+],
+"human|down|front": [
+"9bc21c1bc337d9a7",
+"d96f6bc544e7e3f8"
+],
+"human|down|side": [
+"07762310a7c719b5",
+"6497f08efced8235"
+],
+"human|hit_behind|back": [
+"3c567697177ad014",
+"bbc111b8096240af"
+],
+"human|hit_behind|front": [
+"b5aff21aa910e82d",
+"e8f450aa18a58ba8"
+],
+"human|hit_behind|side": [
+"2d1b08cb80388f44",
+"e4547509107f1d9a"
+],
+"human|hit_heavy|back": [
+"056f8c63f52cdcfe",
+"059c170a8fbc86f3",
+"c7b9cb933726b5cd",
+"eeb5ff5818cad9b6"
+],
+"human|hit_heavy|front": [
+"992b29c11a6b0b76",
+"a098d281e9ab3770",
+"df6642c249620dd6",
+"e9486ad074b424f8"
+],
+"human|hit_heavy|side": [
+"607804f090b5f620",
+"818b16f1487175f2",
+"d26218d194b80a32",
+"d39011f51d60d503"
+],
+"human|idle|back": [
+"7adfed41d1e5675b",
+"c27f9db6db294161"
+],
+"human|idle|front": [
+"2deee3826f5a7523",
+"b4ff0ea5a5e5097c"
+],
+"human|idle|side": [
+"60dcdc3e92b95382",
+"d74cda01d2b4d8a7"
+],
+"human|jump|back": [
+"9aa0f8b4f8c5791d"
+],
+"human|jump|front": [
+"f942c8d41d6a57e0"
+],
+"human|jump|side": [
+"4bb1a2ebb516987a"
+],
+"human|land_hard|back": [
+"82b5ddc1976637d9",
+"87fbaf6e73434c44"
+],
+"human|land_hard|front": [
+"3d7faa645978f048"
+],
+"human|land_hard|side": [
+"cba38d2e786872e7"
+],
+"human|land|back": [
+"e8a6b79a8b24acaf"
+],
+"human|land|front": [
+"8869ce9dd5d508bd"
+],
+"human|land|side": [
+"142d9bc7336294f3"
+],
+"human|run|back": [
+"73c7ef0fd68b800d",
+"bd7397accdd2e391",
+"d81888be51e6c97f"
+],
+"human|run|front": [
+"bbaccbcb3f6706cd",
+"ea199ae263e594ae"
+],
+"human|run|side": [
+"792ee8da8bc8d940",
+"7ca7d56b29b18c25"
+],
+"human|sneak|back": [
+"dcceb25390de6a6f",
+"f07471503a1eb8ca"
+],
+"human|sneak|front": [
+"4c1cf82e7f99418b",
+"b5833826207ded4d"
+],
+"human|sneak|side": [
+"613efc0c5fa73af4",
+"f959a2f25fa1d52b"
+]
+},
+"shared_frames": {
+"1605b03d02d55862": [
+"ddie-front-1",
+"ddig-front-1",
+"ddown-front-1",
+"dhb-front-1",
+"dhh-front-1",
+"didle-front-1",
+"didle-front-2",
+"drun-front-1",
+"dsneak-front-1",
+"dsneak-front-2"
+],
+"2723a23c605a2792": [
+"eidle-left-1",
+"ejump-left-1",
+"eland-left-1",
+"elandhard-left-1"
+],
+"2e189ee5b37facbf": [
+"belf-die-back-1",
+"belf-jump-back-1",
+"belf-land-back-1",
+"belf-landhard-back-1",
+"belf-run-back-1",
+"belf-sneak-back-1"
+],
+"629714cf24ceb61a": [
+"eidle-back-1",
+"ejump-back-1",
+"eland-back-1",
+"elandhard-back-1"
+],
+"70ab81cfe1ab280d": [
+"ddie-back-1",
+"ddig-back-1",
+"ddown-back-1",
+"dhb-back-1",
+"dhh-back-1",
+"didle-back-1",
+"didle-back-2",
+"drun-back-1",
+"dsneak-back-1",
+"dsneak-back-2"
+],
+"7d9cf87a74064e24": [
+"bhuman-die-front-1",
+"bhuman-dig-front-1",
+"bhuman-down-front-1",
+"bhuman-hb-front-1",
+"bhuman-hh-front-1",
+"bhuman-idle-front-1",
+"bhuman-idle-front-2",
+"bhuman-run-front-1",
+"bhuman-sneak-front-1",
+"bhuman-walk-front-1",
+"die-front-1",
+"hh-front-1",
+"hh-front-2",
+"jump-front-1",
+"land-front-1",
+"landhard-front-1",
+"run-front-1"
+],
+"a46418d22e141f5f": [
+"eidle-front-1",
+"ejump-front-1",
+"eland-front-1",
+"elandhard-front-1"
+],
+"a63243d06fe4b47b": [
+"belf-die-left-1",
+"belf-jump-left-1",
+"belf-land-left-1",
+"belf-landhard-left-1",
+"belf-run-left-1",
+"belf-sneak-left-1"
+],
+"cfdf6ccc2c3bdfb3": [
+"bhuman-die-left-1",
+"bhuman-dig-left-1",
+"bhuman-down-left-1",
+"bhuman-hb-left-1",
+"bhuman-hh-left-1",
+"bhuman-idle-left-1",
+"bhuman-idle-left-2",
+"bhuman-run-left-1",
+"bhuman-sneak-left-1",
+"bhuman-walk-left-1",
+"die-left-1",
+"hh-left-1",
+"hh-left-2",
+"jump-left-1",
+"land-left-1",
+"landhard-left-1",
+"run-left-1"
+],
+"d1fead6b4b517b94": [
+"ddie-left-1",
+"ddig-left-1",
+"ddown-left-1",
+"dhb-left-1",
+"dhh-left-1",
+"didle-left-1",
+"didle-left-2",
+"drun-left-1",
+"dsneak-left-1",
+"dsneak-left-2"
+],
+"d46737a02f93ca8e": [
+"bhuman-die-back-1",
+"bhuman-dig-back-1",
+"bhuman-down-back-1",
+"bhuman-hb-back-1",
+"bhuman-hh-back-1",
+"bhuman-idle-back-1",
+"bhuman-idle-back-2",
+"bhuman-run-back-1",
+"bhuman-sneak-back-1",
+"bhuman-walk-back-1",
+"die-back-1",
+"hh-back-1",
+"hh-back-2",
+"jump-back-1",
+"land-back-1",
+"landhard-back-1",
+"landhard-back-2",
+"run-back-1",
+"run-back-2"
+],
+"f5b7d046a17b9e99": [
+"belf-die-front-1",
+"belf-jump-front-1",
+"belf-land-front-1",
+"belf-landhard-front-1",
+"belf-run-front-1",
+"belf-sneak-front-1"
+]
+}
+}
