@@ -82,6 +82,7 @@ export function wildKindOf(bundle: Bundle, id: string): WildKind | undefined {
     alarm: b.alarm,
     looksBack: b.looks_back === true,
     ...(k.hours ? { hours: [k.hours[0]!, k.hours[1]!] as const } : {}),
+    ...(b.drinks && b.drink ? { drink: b.drink } : {}),
     small: (k.hunt?.size ?? 'small') === 'small',
   } : undefined;
   cache.set(id, kind);
@@ -168,6 +169,8 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
     world.noises = world.noises.filter((n) => n.until > now);
     const phase = p % round;
     const hour = hourOf(bundle, now);
+    const dayMs = bundle.params.day_length_ms;
+    const day = idiv(now + idiv(dayMs, 2), dayMs);
     const rand = randOf(valleyDay(bundle, now));
     for (const a of world.animals) {
       if (!a.stepped || a.c.id % round !== phase) continue;
@@ -184,6 +187,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         },
         // tall grass and bushes are no tile tag yet: no cover, so sight is never cut short (HUNTING 3)
         cover: () => false,
+        ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
         noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r })),

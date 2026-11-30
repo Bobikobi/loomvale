@@ -70,8 +70,8 @@ export const PRIVACY_PATHS = new RegExp(
       'vercel\\.json',
       '\\.github/workflows/(?:cla|loop|deploy)\\.yml',
       'content/extensions/[^/]+/profile\\.json',
-      'tools/src/hub/(?:feed|github)\\.ts',
-      'tools/src/loop/vote\\.ts',
+      'tools/src/hub/(?:feed|github|claims)\\.ts',
+      'tools/src/loop/(?:vote|claims)\\.ts',
       'docs/legal/(?:DATA_INVENTORY|LAW_MAP|privacy-accounts-draft)\\.md',
     ].join('|') +
     ')$',

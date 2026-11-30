@@ -98,6 +98,7 @@ import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
+import { FrameCounters, countersWanted } from '../counters';
 import { type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt } from '../predator';
 import { joltOf } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
@@ -649,6 +650,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** the scene is built in slices, behind the title (`build`, `drive`): false until the last one has run */
   private built = false;
+  /** the frame counters (B14 to B16), only on a page that asked for them (`?stats=1`, `?counters=1`) */
+  private counters: FrameCounters | undefined;
   private steps: Generator<void> | undefined;
   private stepsRun = 0;
   private priming = false;
@@ -681,6 +684,7 @@ export class WorldScene extends Phaser.Scene {
   private *build(): Generator<void> {
     performance.mark('boot:world');
     this.b = app.bundle;
+    if (countersWanted(window.location.search)) this.counters = this.makeCounters();
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
@@ -3067,6 +3071,47 @@ export class WorldScene extends Phaser.Scene {
       this.refreshZones();
     }
     if (RICH.motion) this.flyBirds(time);
+  }
+
+  /**
+   * The frame counters (counters.ts, charter B14 to B16) and what they read: the sources of light and the transparent layers over the view. The members are read
+   * through closures, so a layer made later (the veil, the painted fog) is counted from the frame it exists. The set is the whole list of layers the scene lays over
+   * the view; a new full-screen layer is added here with its name, and shows in `window.__game.countsDetail()`.
+   */
+  private makeCounters(): FrameCounters {
+    const c = new FrameCounters(this);
+    c.light('light layer', () => this.light?.litCount ?? 0);
+    c.light('painted pool', () => this.pool?.litCount ?? 0);
+    c.light('lantern glow', () => (this.lantern?.visible && this.lantern.alpha > 0.01 ? 1 : 0));
+    c.layer('hour shade', (visit) => {
+      if (this.light) visit(this.light.textures[0]!);
+    });
+    c.layer('light pools', (visit) => {
+      if (this.light) visit(this.light.textures[1]!);
+    });
+    c.layer('night shade', (visit) => {
+      if (this.shade) visit(this.shade);
+    });
+    c.layer('dark frame', (visit) => {
+      if (this.vignette) visit(this.vignette);
+    });
+    c.layer('mist', (visit) => {
+      if (this.veil?.visible && this.mist) visit(this.mist);
+    });
+    c.layer('fog banks', (visit) => {
+      if (this.veil?.visible) for (const b of this.banks) visit(b.img);
+    });
+    c.layer('cloud shade', (visit) => {
+      for (const img of this.clouds) visit(img);
+    });
+    c.layer('rain wash', (visit) => {
+      if (this.rainWash) visit(this.rainWash);
+    });
+    c.layer('painted fog', (visit) => app.painted?.fogQuads(visit));
+    c.layer('pool passes', (visit) => {
+      if (this.pool) for (const img of this.pool.passes) visit(img);
+    });
+    return c;
   }
 
   /**
