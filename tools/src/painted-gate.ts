@@ -9,6 +9,8 @@
  * the same deployment's own ground and wall files: once as painted, once with every unit turned over in place (what v0.1.15 showed: the units' layers
  * were uploaded from a plain bitmap, which the browser does not flip). A still passes when it matches the painted ground at MIN_MATCH or more
  * and leads the turned-over one by MIN_LEAD or more. The HUD is hidden for the stills. Exit 0 when every still passes, 1 when one fails, 2 when the run itself broke.
+ * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (no E2E_GPU) took 456-459 s.
+ * After every production deploy `.github/workflows/post-deploy-gate.yml` runs it on the live page (tools/src/post-deploy-gate.ts), in software GL with 900 s.
  *
  * The gameplay tests cannot see this fault: the walk map and the pieces' positions are right under a wrong picture, and CI's browser groups
  * build with the painted ground off. This is the check that looks at the picture.
@@ -21,6 +23,9 @@ import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { serve, wake } from '../../game/e2e/frame-probe';
 import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes, type Luma } from './painted-match';
 import { blockCount, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type FigureGap, type Percentiles, type Rgba } from './painted-golden';
+
+/** how long a wait for the land to settle may last: 180 s by default (a GPU settles in seconds); GATE_SETTLE_MS raises it for a software renderer, whose first settle took 456-459 s (the post-deploy job sets 900 s) */
+const SETTLE_MS = Number(process.env.GATE_SETTLE_MS) > 0 ? Number(process.env.GATE_SETTLE_MS) : 180_000;
 
 /** the comparison's grid: one cell is K x K painting pixels */
 const K = 4;
@@ -67,7 +72,7 @@ const STOP = `(() => { const w = window.__game.world; w.game.loop.stop(); const 
 const GO = `(() => { const g = window.__game; g.world.game.loop.start(g.world.game.step.bind(g.world.game)); return 1; })()`;
 
 async function still(page: Page, out: string, name: string, land: Land, plain: Luma, turned: Luma): Promise<GateRow> {
-  await page.waitFor(SETTLED, `the land's work at ${name}`, 180_000, false);
+  await page.waitFor(SETTLED, `the land's work at ${name}`, SETTLE_MS, false);
   await sleep(1500);
   // the loop is stopped for the capture, so the camera cannot move between the picture and the box it is compared with
   const file = join(out, `${name}.png`);
@@ -154,7 +159,7 @@ async function golden(target: string, out: string): Promise<number> {
       const page = await browser.newPage({ width: sz.w, height: sz.h, mobile: sz.mobile });
       await wake(page, url, 'core/slid-bank', '&sky=clear');
       if (!(await page.eval<boolean>(`!!(window.__game.painted && window.__game.painted.stream)`))) throw new Error('this page has no streamed painted land to check');
-      await page.waitFor(SETTLED, 'the land after waking', 180_000, false);
+      await page.waitFor(SETTLED, 'the land after waking', SETTLE_MS, false);
       renderer = await page.eval<string>(`(() => { const c = document.createElement('canvas').getContext('webgl'); const e = c && c.getExtension('WEBGL_debug_renderer_info'); return e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; })()`);
       await page.eval(`(document.getElementById('ui').style.visibility = 'hidden', 1)`);
       await page.eval(`(() => { const p = window.__game.painted; const day = p.bundle.params.day_length_ms; const tick = ((${GOLDEN_MINUTE} * day / 1440 - day / 2) % day + day) % day; p.setHold('clock,wind,grass,water'); p.frozenTick = tick; p.session.tick = tick; return tick; })()`);
@@ -169,7 +174,7 @@ async function golden(target: string, out: string): Promise<number> {
       for (const sc of screens) {
         if (sc.look) await page.eval(`(window.__game.painted.lookAt(${sc.look[0]}, ${sc.look[1]}), 1)`);
         await sleep(1500);
-        await page.waitFor(SETTLED, `the land's work at ${sc.name}`, 180_000, false);
+        await page.waitFor(SETTLED, `the land's work at ${sc.name}`, SETTLE_MS, false);
         await sleep(2500);
         await page.eval(`(window.__game.world.game.loop.stop(), 1)`);
         const { box } = await page.eval<View>(VIEW);
@@ -250,7 +255,7 @@ async function main(): Promise<number> {
     await wake(page, url, 'core/slid-bank');
     const renderer = await page.eval<string>(`(() => { const c = document.createElement('canvas').getContext('webgl'); const e = c && c.getExtension('WEBGL_debug_renderer_info'); return e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; })()`);
     if (!(await page.eval<boolean>(`!!(window.__game.painted && window.__game.painted.stream)`))) throw new Error('this page has no streamed painted land to check');
-    await page.waitFor(SETTLED, 'the land after waking', 180_000, false);
+    await page.waitFor(SETTLED, 'the land after waking', SETTLE_MS, false);
     const land = await page.eval<Land>(LAND);
     // the gate reads the picture, not the page's frame: the HUD is DOM over the canvas and covers a third of a phone's frame
     await page.eval(`(document.getElementById('ui').style.visibility = 'hidden', 1)`);

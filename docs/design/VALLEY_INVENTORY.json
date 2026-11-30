@@ -5710,34 +5710,34 @@
       "sheet": "content/kit/core/props/rock_mossy.png"
     },
     {
-      "id": "props/sign@14,1",
-      "kind": "prop",
-      "where": "14,1",
-      "state": "rich",
-      "frames": null,
-      "note": "sign; core/base-kit:props/sign",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign.png"
-    },
-    {
-      "id": "props/sign@23,4",
+      "id": "props/sign_hanging@23,4",
       "kind": "prop",
       "where": "23,4",
       "state": "rich",
       "frames": null,
-      "note": "sign; core/base-kit:props/sign",
+      "note": "sign; core/base-kit:props/sign_hanging",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign.png"
+      "sheet": "content/kit/core/props/sign_hanging.png"
     },
     {
-      "id": "props/sign@6,5",
+      "id": "props/sign_hanging@6,5",
       "kind": "prop",
       "where": "6,5",
       "state": "rich",
       "frames": null,
-      "note": "sign; core/base-kit:props/sign",
+      "note": "sign; core/base-kit:props/sign_hanging",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/sign.png"
+      "sheet": "content/kit/core/props/sign_hanging.png"
+    },
+    {
+      "id": "props/sign_hanging_r@14,1",
+      "kind": "prop",
+      "where": "14,1",
+      "state": "rich",
+      "frames": null,
+      "note": "sign; core/base-kit:props/sign_hanging_r",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/props/sign_hanging_r.png"
     },
     {
       "id": "core/a-coin-for-maru",

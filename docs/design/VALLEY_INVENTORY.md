@@ -604,9 +604,9 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | props/grass_tall@9,27 | prop | 9,27 | rich | core/base-kit:props/grass_tall | content/core/map.json |
 | props/rock_mossy@23,17 | prop | 23,17 | rich | core/base-kit:props/rock_mossy | content/core/map.json |
 | props/rock_mossy@28,19 | prop | 28,19 | rich | core/base-kit:props/rock_mossy | content/core/map.json |
-| props/sign@14,1 | prop | 14,1 | rich | sign; core/base-kit:props/sign | content/core/map.json |
-| props/sign@23,4 | prop | 23,4 | rich | sign; core/base-kit:props/sign | content/core/map.json |
-| props/sign@6,5 | prop | 6,5 | rich | sign; core/base-kit:props/sign | content/core/map.json |
+| props/sign_hanging@23,4 | prop | 23,4 | rich | sign; core/base-kit:props/sign_hanging | content/core/map.json |
+| props/sign_hanging@6,5 | prop | 6,5 | rich | sign; core/base-kit:props/sign_hanging | content/core/map.json |
+| props/sign_hanging_r@14,1 | prop | 14,1 | rich | sign; core/base-kit:props/sign_hanging_r | content/core/map.json |
 | core/a-coin-for-maru | quest | 13,2 | n/a | riddle, given by core/elder | content/core/quests/a-coin-for-maru.json |
 | core/a-whole-one | quest | 20,2 | n/a | gamble, given by core/trader | content/core/quests/a-whole-one.json |
 | core/buried-axe | quest | 5,13 | n/a | discovery, wake pocket core/slid-bank | content/core/quests/buried-axe.json |
