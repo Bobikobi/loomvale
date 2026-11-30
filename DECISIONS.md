@@ -5452,5 +5452,5 @@ The owner, 30.11 about 00:0x, in the manager's chat: "the privacy checker should
 **What:** step F6 of the valley final cut (#1028) tried a perspective lean: each tree's baked wind frames sheared outward by its distance from the screen's centre, off on low detail and with `hold=nolean`, only `painted.ts` and `painted-wind.ts` touched; feet never move (foot rows identical, test added).
 **Result:** cost under the 0.3 ms bar (stepWind mean +0.05-0.09 ms, p95 0.3-0.4 against 0.2-0.3). But the baked frames allow only 2 px (3 px for the tallest), so the pine stand at the screen's edge moves a few device px; two 13 s clips on the same path, real GPU, and a 1:1 crop show ON and OFF the same to the eye. Not shown to the owner (the brief: only if it adds depth).
 **Why (seen):** a lean this small is below what a player reads as depth.
-**Retry when:** trees are drawn with separate trunk and crown layers, or the lean budget is larger than the baked frames' 2-3 px.
+X
 **Model:** Claude Opus 5.5, lane valley-scale-59; ruled by the manager. **Link:** branch feat/valley-lean cccf83e7 (tag attempt/2026-11-valley-lean), public #1028 F6.
