@@ -362,6 +362,20 @@ describe('the caps', () => {
   });
 });
 
+describe('approving that fails halfway', () => {
+  it('puts the id back in the queue, so the copy can still be seen and deleted', async () => {
+    const store = new FakeStore();
+    const id = await held(store, { kind: 'feedback', text: 'hello' });
+    const original = store.sadd.bind(store);
+    store.sadd = async (key: string, member: string) => {
+      if (key === feedKeys.ok) throw new Error('store down');
+      return original(key, member);
+    };
+    await expect(approve(store, id)).rejects.toThrow('store down');
+    expect((await queue(store)).map((q) => q.entry.id)).toEqual([id]);
+  });
+});
+
 describe('the intake at the two sources (R1), off unless the host turns it on', () => {
   const github = (status = 201) => async () => new Response('{}', { status });
   const post1 = (body: unknown) => new Request(`${ORIGIN}/api/feedback`, { method: 'POST', body: JSON.stringify(body), headers: { origin: ORIGIN } });

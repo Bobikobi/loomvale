@@ -10,6 +10,11 @@ import { upstashDevStore } from './store';
 
 export const INGEST_FLAG = 'DEV_VOICES_INGEST';
 
+/** The player's answer waits for the copy at most this long: a slow store must not hold a confirmation (and so invite a retry that makes a second issue). */
+const WAIT_MS = 2000;
+const bounded = (work: Promise<unknown>): Promise<void> =>
+  Promise.race([work.then(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, WAIT_MS).unref?.())]);
+
 const on = (env: Record<string, string | undefined>): boolean => env[INGEST_FLAG] === '1';
 
 export function feedSink(env: Record<string, string | undefined>): FeedSink | undefined {
@@ -17,7 +22,7 @@ export function feedSink(env: Record<string, string | undefined>): FeedSink | un
   const store = upstashDevStore(env);
   if (!store) return undefined;
   return async (input) => {
-    await receive(store, { kind: input.kind, text: input.text, ...(input.rating === undefined ? {} : { rating: input.rating }), liked: input.liked, confused: input.confused, map: input.map, quest: input.quest || null, build: input.build }, new Date());
+    await bounded(receive(store, { kind: input.kind, text: input.text, ...(input.rating === undefined ? {} : { rating: input.rating }), liked: input.liked, confused: input.confused, map: input.map, quest: input.quest || null, build: input.build }, new Date()));
   };
 }
 
@@ -26,6 +31,6 @@ export function reportSink(env: Record<string, string | undefined>): ReportSink 
   const store = upstashDevStore(env);
   if (!store) return undefined;
   return async (text) => {
-    await receive(store, { kind: 'report', text }, new Date());
+    await bounded(receive(store, { kind: 'report', text }, new Date()));
   };
 }

@@ -137,7 +137,7 @@ export type Decision = 'approved' | 'gone' | 'not_removal' | 'empty' | 'full';
 /**
  * A team member approves a waiting entry, with the words they took out if they took any out (R5: out, never in). The text is
  * stripped again after the edit, because taking a character out can make a pattern. The entry then lives FEED_KEEP_S from now (R7).
- * An id that is not waiting (already handled, removed, ended) is `gone`, so a double press does nothing.
+ * An id that is not waiting (already handled, removed, ended) is `gone`, so a double press does nothing. The caps are soft: checked before the write, not atomic with it.
  */
 export async function approve(store: DevStore, id: string, edited?: string): Promise<Decision> {
   if (!FEED_ID.test(id)) return 'gone';
@@ -155,8 +155,15 @@ export async function approve(store: DevStore, id: string, edited?: string): Pro
   if (await atCap(store, feedKeys.ok, FEED_OK_CAP)) return 'full';
   // only the press that takes the id off the queue goes on
   if (!(await store.srem(feedKeys.held, id))) return 'gone';
-  if (!(await writeEntry(store, next, FEED_KEEP_S))) return 'empty';
-  await store.sadd(feedKeys.ok, id);
+  try {
+    if (!(await writeEntry(store, next, FEED_KEEP_S))) throw new Error('refused');
+    await store.sadd(feedKeys.ok, id);
+  } catch (e) {
+    // the id left the queue; if a later step failed it goes back, so its text is never left where nobody can see or delete it
+    await store.sadd(feedKeys.held, id).catch(() => undefined);
+    if (e instanceof Error && e.message === 'refused') return 'empty';
+    throw e;
+  }
   await store.del(feedKeys.why(id));
   return 'approved';
 }
