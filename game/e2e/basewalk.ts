@@ -62,7 +62,7 @@ async function main(): Promise<number> {
     const big = Object.entries(looked.fires).filter(([, f]) => f.rel > 1.01 || f.rel < 0.85).map(([id]) => id);
     if (bad.length || big.length) throw new Error(`painted page draws pixel before-art ${JSON.stringify(bad)} or an oversize fire ${JSON.stringify(big)}`);
     // the figure at rest on the painted base is the race's base body B (frame 0 of chars/<race>_hit_*), never the retired walk sheet's last pose (DECISIONS 2026-11-28; figure-base.ts)
-    await page.waitFor(`(() => { const g = __game; return g.world.textures.exists('core/base-kit:chars/' + g.session.state.player.race.replace('core/', '') + '_hit_front'); })()`, "the base body's sheet", 30_000);
+    await page.waitFor(`(() => { const g = __game; const r = g.session.state.player.race.replace('core/', ''); return ['front', 'left', 'back'].every((v) => g.world.textures.exists('core/base-kit:chars/' + r + '_hit_' + v)); })()`, "the base body's three sheets", 30_000);
     const stood = JSON.parse(await page.eval<string>(`(async () => { const g = __game, w = g.world, s = g.session, race = s.state.player.race.replace('core/', ''), face0 = s.facing, o = {}; for (const f of ['down', 'left', 'right', 'up']) { s.facing = f; w.faceFrame(); o[f] = { key: w.player.texture.key, frame: String(w.player.frame.name), flipX: w.player.flipX }; } s.facing = face0; w.faceFrame(); return JSON.stringify({ race, o }); })()`)) as { race: string; o: Record<string, { key: string; frame: string; flipX: boolean }> };
     say({ station: 'painted-stand', ...stood });
     const view: Record<string, string> = { down: 'front', left: 'left', right: 'left', up: 'back' };

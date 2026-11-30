@@ -18,7 +18,7 @@ const VIEW: Record<Dir, { view: 'front' | 'left' | 'back'; flip: boolean }> = {
 
 /** The base sheet for a race's walk sprite (`core/base-kit:chars/human_down`) and a facing, with whether it is drawn flipped; none for a sprite that is not a race's walk sheet. */
 export function standSheet(raceSprite: string, facing: Dir): { key: string; flip: boolean } | undefined {
-  const m = /^(.*chars\/)(human|elf|skeleton)_down$/.exec(raceSprite);
+  const m = /^(.*chars\/)([a-z]+)_down$/.exec(raceSprite);
   if (!m) return undefined;
   const v = VIEW[facing];
   return { key: `${m[1]}${m[2]}_hit_${v.view}`, flip: v.flip };
