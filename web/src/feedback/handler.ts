@@ -50,6 +50,8 @@ export interface Parsed {
   rating?: number;
   liked: string[];
   confused: string[];
+  /** the three context values that may go to the developers' feed (never the tile or the hour); quest is '' when none is open */
+  context: { map: string; quest: string; build: string };
   rows: [string, string][];
 }
 
@@ -96,6 +98,7 @@ export function parse(raw: unknown): Parsed | null {
     ...(rating === undefined ? {} : { rating }),
     liked,
     confused,
+    context: { map, quest, build },
     rows: [
       ['Map', map],
       ['Tile', `${tile[0]}, ${tile[1]}`],
@@ -134,7 +137,13 @@ function fromThisSite(request: Request): boolean {
   }
 }
 
-export async function handle(request: Request, env: Record<string, string | undefined>, doFetch: typeof fetch = fetch, now = Date.now()): Promise<Response> {
+/**
+ * What the feed's intake is given once the public issue exists (STRIP_RULE R1: the in-game feedback and review). Optional and absent
+ * unless the host turns the feed's intake on; a failure of it never changes the answer to the player.
+ */
+export type FeedSink = (input: { kind: 'feedback' | 'review'; text: string; rating?: number; liked: string[]; confused: string[]; map: string; quest: string; build: string }) => Promise<void>;
+
+export async function handle(request: Request, env: Record<string, string | undefined>, doFetch: typeof fetch = fetch, now = Date.now(), sink?: FeedSink): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' });
   if (!fromThisSite(request)) return json(403, { error: 'origin' });
   const token = env['FEEDBACK_GITHUB_TOKEN'] || env['HUB_GITHUB_TOKEN'];
@@ -172,6 +181,21 @@ export async function handle(request: Request, env: Record<string, string | unde
   if (!res.ok) {
     console.error(`feedback: GitHub answered ${res.status}`);
     return json(502, { error: 'github' });
+  }
+  // the cleaned copy for the developers' feed is made only after the issue exists, so a retry after a failure cannot make two
+  if (sink) {
+    try {
+      await sink({
+        kind: parsed.kind,
+        text: parsed.text,
+        ...(parsed.rating === undefined ? {} : { rating: parsed.rating }),
+        liked: parsed.liked,
+        confused: parsed.confused,
+        ...parsed.context,
+      });
+    } catch {
+      /* the feed is best effort; nothing is logged, a log line could carry what the strip is for */
+    }
   }
   return json(200, { ok: true });
 }
