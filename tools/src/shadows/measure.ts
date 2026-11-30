@@ -23,7 +23,7 @@
  * The figure stands in every view as the control: an actor's engine cast, which must pass.
  */
 import { components, dilate, erode, boxMean, nearestOffsets, type Gray } from './image';
-import { expectedCast, piecesMask, sunOf, type Piece } from './geometry';
+import { expectedCast, piecesMask, sunOf, type Piece, START_UNDER } from './geometry';
 import { findJoins, joinMaskOf, type Join } from './joins';
 
 /** the numbers the measures are held to; every one is a pixel count, a share or an angle at the game's zoom (the camera draws 3 frame pixels to an art pixel) */
@@ -381,7 +381,7 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
       let hit = 0;
       const r = zoneRadius(p);
       const y0 = Math.max(0, Math.floor(p.foot.y - 2 * r));
-      const y1 = Math.min(frame.h, Math.ceil(p.foot.y + 12));
+      const y1 = Math.min(frame.h, Math.ceil(p.foot.y + 12 + Math.round(view.zoom) * Math.trunc((p.height / Math.round(view.zoom)) * START_UNDER)));
       for (let y = y0; y < y1; y++) {
         for (let x = 0; x < frame.w; x++) {
           const i = y * frame.w + x;

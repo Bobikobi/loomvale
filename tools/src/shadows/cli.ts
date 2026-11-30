@@ -5,7 +5,7 @@
  *   pnpm shadows:check --from DIR [--out DIR]                                                  measures frames a run already took (no browser)
  *
  * It writes shadows.json (every piece, every rule, every hour), shadows.txt (the four numbers and the table), worst.md (the ten worst pieces, each with a crop at 800 pixels) and the crops,
- * and prints one line: `SHADOWS CHECK <L2 %> <L10 %> <L11 %> <L12 count> <worst list path>`. The measure is measure.ts; what it is made of is in its header. Nothing here reads a private file:
+ * and prints one line (it informs and never fails: the exit code is 0 whatever the numbers, 2 only when it could not measure): `SHADOWS CHECK <L2 %> <L10 %> <L11 %> <L12 count> <worst list path>`. The measure is measure.ts; what it is made of is in its header. Nothing here reads a private file:
  * the pieces and the sun come from the page's own record in the capture, as the occluders check's do.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -104,7 +104,7 @@ function table(results: readonly ViewResult[]): string {
 
 export async function run(argv: string[]): Promise<{ line: string; worstPath: string }> {
   const parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, from: { type: 'string' }, views: { type: 'string' } } });
-  const out = resolve(parsed.values.out ?? 'shadows-out');
+  const out = resolve(parsed.values.out ?? '.scratch/shadows-out');
   const names = (parsed.values.views ?? VIEWS.map((v) => v.name).join(',')).split(',').filter(Boolean);
   let dir = parsed.values.from ? resolve(parsed.values.from) : '';
   if (!dir) {

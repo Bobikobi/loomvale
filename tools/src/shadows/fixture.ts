@@ -75,7 +75,7 @@ export function cutFixture(dir: string, view: string, win: Window, out: string, 
       });
       return { ...h, pieces };
     });
-  const small: CapturedView = { ...rec, box: [win.x0, win.y0, win.x1 - win.x0, win.y1 - win.y0], size: [win.x1 - win.x0, win.y1 - win.y0], hours };
+  const small: CapturedView = { ...rec, size: [win.x1 - win.x0, win.y1 - win.y0], hours };
   writeFileSync(join(out, `${view}.json`), JSON.stringify(small));
 }
 

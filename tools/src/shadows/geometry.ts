@@ -103,7 +103,7 @@ export function expectedCast(p: Piece, sun: Sun, frame: { w: number; h: number }
   const mask = maskOfAlpha(p.alpha, w, h);
   const s = shadowOf(mask, sun);
   // the shadow's row 0 lies on the lowest solid row, and a painted land moves it down by START_UNDER of the frame's height, in whole art pixels
-  const feetRow = top + mask.feet + zoom * Math.trunc((h / zoom) * START_UNDER);
+  const feetRow = top + mask.feet + Math.round(zoom) * Math.trunc((h / Math.round(zoom)) * START_UNDER);
   for (const sp of s.spans) {
     const y = feetRow + sp.y;
     if (y < 0 || y >= frame.h) continue;
