@@ -23,6 +23,8 @@ export const GROUND = {
   blueHigh: 0.3,
   /** patches under this many pixels are not kept */
   keepMin: 400,
+  /** pixels worn off a crown's edge before the canopy is read */
+  canopyEdge: 6,
 } as const;
 
 export interface Patch {
@@ -69,7 +71,23 @@ function litRef(L: Float32Array, skip: Uint8Array, w: number, h: number): Float3
 /** The ground shadows of a view: dark ground at both hours, in patches, each told a shadow or a change of material. `colours` are the plate frames at the two hours (without them every patch reads as a shadow). */
 export function groundPatches(args: { w: number; h: number; lumas: readonly [Gray, Gray]; colours?: readonly [Rgba, Rgba]; covered: Uint8Array }): Patch[] {
   const { w, h, lumas, colours, covered } = args;
-  const skip = dilate(covered, w, h, 3);
+  return patchesIn(w, h, lumas, colours, dilate(covered, w, h, 3));
+}
+
+/**
+ * The canopy's own dark: the same read inside the crowns (the pixels of the tree pieces, their edge worn off by `canopyEdge`), against the lit crown round it. A forest's shadow is mostly
+ * one crown over the next and the ground at the trunks' feet, which the ground read skips as covered; this is the best the check does there, and it is not validated: a crown's own dark
+ * leaves read as shade too.
+ */
+export function canopyPatches(args: { w: number; h: number; lumas: readonly [Gray, Gray]; colours?: readonly [Rgba, Rgba]; trees: Uint8Array }): Patch[] {
+  const { w, h, lumas, colours, trees } = args;
+  const inner = erode(trees, w, h, GROUND.canopyEdge);
+  const skip = new Uint8Array(w * h);
+  for (let i = 0; i < skip.length; i++) skip[i] = inner[i] ? 0 : 1;
+  return patchesIn(w, h, lumas, colours, skip);
+}
+
+function patchesIn(w: number, h: number, lumas: readonly [Gray, Gray], colours: readonly [Rgba, Rgba] | undefined, skip: Uint8Array): Patch[] {
   const both = new Uint8Array(w * h).fill(1);
   for (const l of lumas) {
     const ref = litRef(l.data, skip, w, h);

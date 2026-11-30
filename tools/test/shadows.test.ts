@@ -19,7 +19,7 @@ import { cutPiece } from '../src/shadows/fixture';
 import { lumaOf } from '../src/shadows/image';
 import { BARS, measureView, summarize } from '../src/shadows/measure';
 import { START_UNDER } from '../src/shadows/geometry';
-import { groundPatches, GROUND } from '../src/shadows/ground';
+import { canopyPatches, groundPatches, GROUND } from '../src/shadows/ground';
 import { CYAN, layersOf, MAGENTA, markedPair, outline, ringsOf, YELLOW } from '../src/shadows/marks';
 
 const FIX = join(process.cwd(), 'tools/test/fixtures/shadows');
@@ -155,10 +155,14 @@ describe('the marks picture (--mark)', () => {
   });
 
   it('rings only the biggest gaps: none under the cut-off, at most five, the biggest first', () => {
-    const gap = (area: number) => ({ name: `g${area}`, tree: false, foot: [0, 0] as [number, number], area, stay: [], still: [], stray: [] });
+    const gap = (area: number, cls: 'ground' | 'small' | 'tree' = 'ground') => ({ name: `g${area}`, tree: cls === 'tree', cls, foot: [0, 0] as [number, number], area, stay: [], still: [], stray: [] });
     const r = ringsOf([gap(100), gap(BARS.ringMin - 1), gap(9000), gap(3000), gap(5000), gap(4000), gap(6000), gap(7000), gap(8000)]);
     expect(r.map((g) => g.area)).toEqual([9000, 8000, 7000, 6000, 5000]);
     expect(ringsOf([gap(BARS.ringMin - 1)])).toEqual([]);
+    // each class has its own cut-off and its own five: a big ground patch does not take a small piece's place
+    const mixed = ringsOf([gap(30000), gap(BARS.smallMin, 'small'), gap(BARS.smallMin - 1, 'small'), gap(BARS.treeMin, 'tree'), gap(BARS.treeMin - 1, 'tree')]);
+    expect(mixed.map((g) => g.cls)).toEqual(['ground', 'small', 'tree']);
+    expect(ringsOf(Array.from({ length: 8 }, (_, k) => gap(BARS.smallMin + k, 'small'))).length).toBe(BARS.rings);
   });
 
   it('counts the trees: scored, in view, read by each rule', () => {
@@ -208,5 +212,18 @@ describe('ground shadow as its own class (ground.ts)', () => {
     const under = new Uint8Array(w * h);
     for (let y = 70; y < 190; y++) for (let x = 40; x < 160; x++) under[y * w + x] = 1;
     expect(groundPatches({ w, h, lumas: [lumaOf(dark), lumaOf(dark)], colours: [dark, dark], covered: under })).toEqual([]);
+  });
+
+  it('reads the canopy only inside the crowns, against the lit crown round it', () => {
+    const crown = frame((x, y) => (inBox(x, y, 40, 40, 360, 260) ? (inBox(x, y, 100, 100, 200, 200) ? [60, 100, 40] : [100, 160, 70]) : [200, 200, 200]));
+    const trees = new Uint8Array(w * h);
+    for (let y = 40; y < 260; y++) for (let x = 40; x < 360; x++) trees[y * w + x] = 1;
+    const patches = canopyPatches({ w, h, lumas: [lumaOf(crown), lumaOf(crown)], colours: [crown, crown], trees });
+    expect(patches.length).toBe(1);
+    expect(patches[0]!.shadow).toBe(true);
+    expect(patches[0]!.x).toBeGreaterThan(120);
+    expect(patches[0]!.x).toBeLessThan(180);
+    // with no tree there is no canopy to read
+    expect(canopyPatches({ w, h, lumas: [lumaOf(crown), lumaOf(crown)], colours: [crown, crown], trees: new Uint8Array(w * h) })).toEqual([]);
   });
 });

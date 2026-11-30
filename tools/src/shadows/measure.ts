@@ -23,7 +23,7 @@
  * The figure stands in every view as the control: an actor's engine cast, which must pass.
  */
 import { components, dilate, erode, boxMean, nearestOffsets, type Gray, type Rgba } from './image';
-import { groundPatches } from './ground';
+import { canopyPatches, groundPatches } from './ground';
 import { expectedCast, piecesMask, sunOf, type Piece, START_UNDER } from './geometry';
 import { findJoins, joinMaskOf, type Join } from './joins';
 
@@ -55,6 +55,11 @@ export const BARS = {
    * biggest first, at most `rings` of them in a spot. 2500 frame pixels is 280 art pixels, about 17 x 17: a small stone's shadow is under it, a wall's is over. OPEN: the owner judges it.
    */
   ringMin: 2500,
+  /** the same cut-off for the small standing pieces (a sign post, a hanging sign, a lamp post, a small stall, a crate: standing non-tree pieces up to `smallHeight` frame pixels tall) and for the trees and the canopy: their shadows are small, a cut-off made for a wall hides them. OPEN: the owner judges it. */
+  smallMin: 250,
+  treeMin: 1000,
+  smallHeight: 300,
+  /** at most this many rings a class (ground, small pieces, trees) in a spot, so a big patch does not swallow the small ones */
   rings: 5,
 } as const;
 
@@ -141,6 +146,8 @@ export interface PieceRow {
   counted: boolean;
 }
 
+export type GapClass = 'ground' | 'small' | 'tree';
+
 /** The wrong dark of one piece, as pixel indices of the frame (only kept for the picture): what stays, what does not move, and what lies off the sun's direction. */
 export interface Gap {
   name: string;
@@ -148,8 +155,8 @@ export interface Gap {
   foot: [number, number];
   /** frame pixels in the union of the three sets: the area a player sees wrong */
   area: number;
-  /** a ground shadow (dark ground at both hours, whoever owns it) and no piece's */
-  ground?: boolean;
+  /** the class the picture ranks it in: dark ground (patches and the big pieces), small standing pieces, trees (and the canopy's own dark) */
+  cls: GapClass;
   stay: number[];
   still: number[];
   stray: number[];
@@ -166,7 +173,7 @@ export interface ViewResult {
   /** the ground shadow class: every patch of dark ground at both hours, told a shadow or a change of material */
   ground: { x: number; y: number; px: number; shadow: boolean; ratio: [number, number, number] }[];
   gaps?: Gap[];
-  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array; orphan: Uint8Array; persist: Uint8Array; pieceGaps: Gap[] };
+  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array; orphan: Uint8Array; persist: Uint8Array };
 }
 
 const TREES = new Set(['oak', 'pine', 'bush']);
@@ -279,6 +286,10 @@ function overlap(a: readonly number[], b: readonly number[]): number {
 }
 
 /** a tree's dark under the crown is cover shade by design: the plate's trees, and the kit's */
+/** The small standing pieces: signs, lamp posts, stalls, crates (the engine's kinds snag and stall); rocks, stairs, walls and houses are ground. */
+export const BIG_KINDS = new Set(['rock', 'stair', 'wall', 'house', 'hut']);
+export const isSmall = (p: Piece): boolean => !isTree(p) && !BIG_KINDS.has(p.rec.objKind ?? '') && p.height <= BARS.smallHeight;
+const classOf = (p: Piece): GapClass => (isTree(p) ? 'tree' : isSmall(p) ? 'small' : 'ground');
 const isTree = (p: Piece): boolean => TREES.has(p.rec.objKind ?? '') || /(^|[/_-])(tree|bush)_/.test(p.rec.tex);
 
 /** Measures one view: every piece in view at the hours of `view.hours`. */
@@ -494,7 +505,7 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
       }
       const stay = L12 === 'fail' ? stayIdx : [];
       const union = new Set<number>([...stay, ...still, ...strayU]);
-      if (union.size) gaps.push({ name: p0.rec.kind === 'piece' ? `${p0.rec.objKind} ${p0.rec.id}` : p0.name, tree: isTree(p0), foot: [Math.round(p0.foot.x), Math.round(p0.foot.y)], area: union.size, stay, still, stray: [...strayU] });
+      if (union.size) gaps.push({ name: p0.rec.kind === 'piece' ? `${p0.rec.objKind} ${p0.rec.id}` : p0.name, tree: isTree(p0), cls: classOf(p0), foot: [Math.round(p0.foot.x), Math.round(p0.foot.y)], area: union.size, stay, still, stray: [...strayU] });
     }
     rows.push({
       name: p0.rec.kind === 'piece' ? `${p0.rec.objKind} ${p0.rec.id}` : p0.name,
@@ -523,29 +534,19 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
     if (oc.sizes[l]! < BARS.areaMin * 4) continue;
     orphans.push({ x: Math.round(sums[l * 2]! / oc.sizes[l]!), y: Math.round(sums[l * 2 + 1]! / oc.sizes[l]!), px: oc.sizes[l]! });
   }
-  let pieceGaps: Gap[] = [];
   // ground shadow as its own class: dark ground at both hours, whoever owns it (ground.ts). A piece's gap loses the pixels a ground patch has.
   const ha = view.hours[ia]!;
   const hb = view.hours[ib]!;
   const patches = groundPatches({ w: frame.w, h: frame.h, lumas: [ha.N!, hb.N!], colours: ha.Nrgb && hb.Nrgb ? [ha.Nrgb, hb.Nrgb] : undefined, covered: coveredAB });
+  const treeMask = new Uint8Array(frame.w * frame.h);
+  for (const hi of [ia, ib]) for (const p of view.hours[hi]!.pieces) if (isTree(p) && p.rec.kind === 'piece' && !p.rec.mass) { const m = piecesMask([p], frame); for (let i = 0; i < m.length; i++) if (m[i]) treeMask[i] = 1; }
+  const canopy = canopyPatches({ w: frame.w, h: frame.h, lumas: [ha.N!, hb.N!], colours: ha.Nrgb && hb.Nrgb ? [ha.Nrgb, hb.Nrgb] : undefined, trees: treeMask });
   const ground: ViewResult['ground'] = patches.map((p) => ({ x: p.x, y: p.y, px: p.idx.length, shadow: p.shadow, ratio: p.ratio.map((v) => Math.round(v * 100) / 100) as [number, number, number] }));
   if (opts.keep) {
-    const gm = new Uint8Array(frame.w * frame.h);
-    for (const p of patches) if (p.shadow) for (const i of p.idx) gm[i] = 1;
-    pieceGaps = gaps.map((g) => ({ ...g }));
-    const own: Gap[] = [];
-    for (const g of gaps) {
-      const stay = g.stay.filter((i) => !gm[i]);
-      const still = g.still.filter((i) => !gm[i]);
-      const stray = g.stray.filter((i) => !gm[i]);
-      const area = new Set([...stay, ...still, ...stray]).size;
-      if (area >= BARS.areaMin) own.push({ ...g, stay, still, stray, area });
-    }
-    gaps.length = 0;
-    gaps.push(...own);
-    for (const p of patches) if (p.shadow) gaps.push({ name: 'ground shadow', tree: false, ground: true, foot: [p.x, p.y], area: p.idx.length, stay: p.idx, still: [], stray: [] });
+    for (const p of patches) if (p.shadow) gaps.push({ name: 'ground shadow', tree: false, cls: 'ground', foot: [p.x, p.y], area: p.idx.length, stay: p.idx, still: [], stray: [] });
+    for (const p of canopy) if (p.shadow) gaps.push({ name: 'canopy dark', tree: true, cls: 'tree', foot: [p.x, p.y], area: p.idx.length, stay: p.idx, still: [], stray: [] });
   }
-  return { view: view.name, rows, joins, orphans, warnings, ground, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask, persist: persistOpen, pieceGaps } : undefined };
+  return { view: view.name, rows, joins, orphans, warnings, ground, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask, persist: persistOpen } : undefined };
 }
 
 /** Fills `failed` and `severity` of each row, and orders nothing: `worst` does that. Severity is the pixels that fail: the dark that stays, and the cast that is missing. */

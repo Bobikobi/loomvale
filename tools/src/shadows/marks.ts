@@ -1,7 +1,7 @@
 /**
  * The check's picture for the owner (`pnpm shadows:check --mark`): a frame at 10:00 and at 16:00 side by side, the biggest wrong or missing shadows ringed on both:
  * magenta round dark that stays (a painted shadow left on the ground, or dark no piece owns), cyan round a shadow that does not move between the hours, yellow round dark the sun
- * does not put there (off its direction). At most `BARS.rings` rings a spot, none under `BARS.ringMin` pixels.
+ * does not put there (off its direction). At most `BARS.rings` rings a class (ground, small pieces, trees) a spot, none under the class's cut-off.
  */
 import { PNG } from 'pngjs';
 import { BARS, type Gap } from './measure';
@@ -25,9 +25,11 @@ export function outline(mask: Uint8Array, w: number, h: number): Uint8Array {
   return dilate(edge, w, h, 1);
 }
 
-/** The gaps worth a ring: the biggest first, none under `ringMin`, at most `rings`. */
+const CUT = { ground: BARS.ringMin, small: BARS.smallMin, tree: BARS.treeMin } as const;
+
+/** The gaps worth a ring: in each class (ground, small pieces, trees) the biggest first, none under that class's cut-off, at most `rings` of the class. */
 export function ringsOf(gaps: readonly Gap[]): Gap[] {
-  return [...gaps].filter((g) => g.area >= BARS.ringMin).sort((a, b) => b.area - a.area).slice(0, BARS.rings);
+  return (['ground', 'small', 'tree'] as const).flatMap((c) => gaps.filter((g) => g.cls === c && g.area >= CUT[c]).sort((a, b) => b.area - a.area).slice(0, BARS.rings));
 }
 
 /** The three layers of rings for a set of gaps (a ring for each colour's pixels, merged where they touch). */

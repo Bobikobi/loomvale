@@ -16,7 +16,7 @@ import { captureViews, HOURS, VIEWS, type CapturedView } from './capture';
 import { pieceOf, type Piece } from './geometry';
 import { layersOf, markedPair, ringed, ringsOf } from './marks';
 import { lumaOf, type Gray } from './image';
-import { BARS, measureView, PAIR, summarize, type Gap, type HourData, type ViewData, type ViewResult } from './measure';
+import { BARS, BIG_KINDS, measureView, PAIR, summarize, type Gap, type HourData, type ViewData, type ViewResult } from './measure';
 
 const usage = 'usage: pnpm shadows:check <https://.../play/ | dist:/abs/path/to/game/dist> | --from DIR   [--out DIR] [--views door,bridge,pine] [--mark]';
 
@@ -37,13 +37,24 @@ export function loadView(dir: string, name: string): { data: ViewData; rec: Capt
   return { data: { name, frame, zoom: rec.zoom, sun: rec.sun, hours }, rec };
 }
 
-/** One line on the ground shadow class of a view: patches found, over the cut-off, ringed, and those read as a change of material. */
-function groundLine(ground: ViewResult['ground'], rings: Gap[]): string {
-  const sh = ground.filter((p) => p.shadow);
-  const over = sh.filter((p) => p.px >= BARS.ringMin).length;
-  const ringedGround = rings.filter((g) => g.ground).length;
-  const material = ground.filter((p) => !p.shadow);
-  return `ground shadow: ${sh.length} patches of dark ground at both hours, ${over} over the cut-off, ${ringedGround} ringed here; ${material.length} more read as a change of material (${material.filter((p) => p.px >= BARS.ringMin).length} over the cut-off) and are not counted`;
+/** What each class of the picture found in a view, one line a class. */
+function classLines(res: ViewResult, rings: Gap[]): string {
+  const gaps = res.gaps ?? [];
+  const cut = { ground: BARS.ringMin, small: BARS.smallMin, tree: BARS.treeMin } as const;
+  const line = (c: Gap['cls'], what: string): string => {
+    const mine = gaps.filter((g) => g.cls === c);
+    return `${what}: ${mine.length} gaps, ${mine.filter((g) => g.area >= cut[c]).length} over the cut-off of ${cut[c]} px, ${rings.filter((g) => g.cls === c).length} ringed`;
+  };
+  const sh = res.ground.filter((p) => p.shadow).length;
+  const material = res.ground.filter((p) => !p.shadow);
+  const small = res.rows.filter((r) => r.counted && !r.tree && !r.mass && !BIG_KINDS.has(r.objKind ?? '') && r.height <= BARS.smallHeight);
+  const read = small.filter((r) => r.L2 !== 'na' || r.L10 !== 'na' || r.L11 !== 'na');
+  const failing = small.filter((r) => r.failed.length > 0);
+  return [
+    `${line('ground', 'ground shadow')} (${sh} patches of dark ground at both hours; ${material.length} more read as a change of material and are not counted)`,
+    `${line('small', 'small standing pieces')} (${small.length} in the view, ${read.length} read by a rule, ${failing.length} fail one: ${failing.map((r) => r.name).join(', ') || 'none'})`,
+    line('tree', 'trees and canopy dark'),
+  ].join('\n');
 }
 
 const pct = (a: { pass: number; of: number }): string => (a.of ? `${Math.round((100 * a.pass) / a.of)}%` : 'n/a');
@@ -134,7 +145,7 @@ export async function run(argv: string[]): Promise<{ line: string; worstPath: st
       const at = (min: number) => readPng(join(dir, `${name}-${min}-C.png`));
       writeFileSync(join(out, 'marks', `${name}.png`), PNG.sync.write(markedPair(at(PAIR[0]), at(PAIR[1]), layersOf(rings, data.frame.w, data.frame.h))));
       const share = (g: Gap): string => `${g.area} px (${((100 * g.area) / (data.frame.w * data.frame.h)).toFixed(2)}% of the frame): dark that stays ${g.stay.length}, does not move ${g.still.length}, off the sun ${g.stray.length}`;
-      writeFileSync(join(out, 'marks', `${name}.txt`), `${rings.map((g, k) => `${k + 1}. ${g.name}${g.tree ? ' (tree)' : ''} at ${g.foot.join(',')}: ${share(g)}`).join('\n') || 'no gap over the cut-off'}\n${groundLine(res.ground, rings)}\n`);
+      writeFileSync(join(out, 'marks', `${name}.txt`), `${rings.map((g, k) => `${k + 1}. ${g.name}${g.tree ? ' (tree)' : ''} at ${g.foot.join(',')}: ${share(g)}`).join('\n') || 'no gap over the cut-off'}\n${classLines(res, rings)}\n`);
     }
     res.maps = undefined;
     res.gaps = undefined;
