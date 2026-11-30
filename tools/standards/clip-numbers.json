@@ -1,0 +1,1760 @@
+{
+ "_why": "The inputs of the clip gates standard (tools/src/standards/clip-table.ts): the gate numbers of each clip the owner saw on a hub card, of each clip a gate refused, and of each clip the builder's eye refused that every gate passed. Written by pnpm verdict:backfill from the lanes' clip.json files; read by pnpm standards:recompute.",
+ "clips": {
+  "elf-dodge-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest"
+  },
+  "elf-dodge-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest"
+  },
+  "elf-dodge-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "elf-fell-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.095,
+   "e_step_max": 7.812,
+   "from": "animation set manifest"
+  },
+  "elf-fell-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "e_close": 0.171,
+   "e_step_max": 9.086,
+   "from": "animation set manifest"
+  },
+  "elf-fell-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 1.3,
+   "c_upright_dev_max": 1,
+   "e_close": 4.721,
+   "e_step_max": 22.161,
+   "from": "animation set manifest"
+  },
+  "elf-fish-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 0,
+   "e_close": 0.094,
+   "e_step_max": 8.599,
+   "from": "animation set manifest"
+  },
+  "elf-fish-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.104,
+   "e_step_max": 14.451,
+   "from": "animation set manifest"
+  },
+  "elf-fish-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 1.1,
+   "c_upright_dev_max": 1,
+   "e_close": 10.285,
+   "e_step_max": 16.068,
+   "from": "animation set manifest"
+  },
+  "elf-guard-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 2,
+   "e_close": 3.21,
+   "e_step_max": 3.984,
+   "from": "animation set manifest"
+  },
+  "elf-guard-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.1,
+   "c_upright_dev_max": 2,
+   "e_close": 1.306,
+   "e_step_max": 3.704,
+   "from": "animation set manifest"
+  },
+  "elf-guard-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 1,
+   "e_close": 0.959,
+   "e_step_max": 2.542,
+   "from": "animation set manifest"
+  },
+  "elf-hit-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "elf-hit-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "elf-hit-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "elf-pickup-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "e_close": 0.114,
+   "e_step_max": 5.149,
+   "from": "animation set manifest"
+  },
+  "elf-pickup-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 0,
+   "e_close": 0.158,
+   "e_step_max": 8.182,
+   "from": "animation set manifest"
+  },
+  "elf-pickup-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 0,
+   "e_close": 0.119,
+   "e_step_max": 14.047,
+   "from": "animation set manifest"
+  },
+  "elf-quarry-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "e_close": 0.355,
+   "e_step_max": 7.398,
+   "from": "animation set manifest"
+  },
+  "elf-quarry-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.073,
+   "e_step_max": 5.488,
+   "from": "animation set manifest"
+  },
+  "elf-quarry-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.9,
+   "c_upright_dev_max": 3,
+   "e_close": 3.542,
+   "e_step_max": 17.705,
+   "from": "animation set manifest"
+  },
+  "elf-strike-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 2,
+   "from": "animation set manifest"
+  },
+  "human-dodge-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 2,
+   "from": "animation set manifest"
+  },
+  "human-dodge-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 3,
+   "from": "animation set manifest"
+  },
+  "human-dodge-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "human-fell-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 0,
+   "e_close": 0.15,
+   "e_step_max": 10.275,
+   "from": "animation set manifest"
+  },
+  "human-fell-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.277,
+   "e_step_max": 13.552,
+   "from": "animation set manifest"
+  },
+  "human-fell-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 0,
+   "e_close": 8.923,
+   "e_step_max": 13.104,
+   "from": "animation set manifest"
+  },
+  "human-fish-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.271,
+   "e_step_max": 8.299,
+   "from": "animation set manifest"
+  },
+  "human-fish-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 2,
+   "e_close": 8.136,
+   "e_step_max": 19.954,
+   "from": "animation set manifest"
+  },
+  "human-guard-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 2,
+   "e_close": 2.831,
+   "e_step_max": 2.831,
+   "from": "animation set manifest"
+  },
+  "human-hit-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest"
+  },
+  "human-hit-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 3,
+   "from": "animation set manifest"
+  },
+  "human-hit-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "human-pickup-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.254,
+   "e_step_max": 6.453,
+   "from": "animation set manifest"
+  },
+  "human-pickup-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "e_close": 0.251,
+   "e_step_max": 8.855,
+   "from": "animation set manifest"
+  },
+  "human-pickup-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "e_close": 0.26,
+   "e_step_max": 8.116,
+   "from": "animation set manifest"
+  },
+  "human-quarry-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.184,
+   "e_step_max": 10.434,
+   "from": "animation set manifest"
+  },
+  "human-quarry-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.222,
+   "e_step_max": 6.646,
+   "from": "animation set manifest"
+  },
+  "human-quarry-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 1,
+   "e_close": 9.379,
+   "e_step_max": 17.974,
+   "from": "animation set manifest"
+  },
+  "human-strike-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "skeleton-dodge-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 2,
+   "from": "animation set manifest"
+  },
+  "skeleton-dodge-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 3,
+   "from": "animation set manifest"
+  },
+  "skeleton-dodge-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 2,
+   "from": "animation set manifest"
+  },
+  "skeleton-fell-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 1,
+   "e_close": 0.104,
+   "e_step_max": 10.019,
+   "from": "animation set manifest"
+  },
+  "skeleton-fell-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 1,
+   "e_close": 0.156,
+   "e_step_max": 11.723,
+   "from": "animation set manifest"
+  },
+  "skeleton-fell-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 1.8,
+   "c_upright_dev_max": 1,
+   "e_close": 8.816,
+   "e_step_max": 14.939,
+   "from": "animation set manifest"
+  },
+  "skeleton-fish-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 0,
+   "e_close": 0.043,
+   "e_step_max": 11.543,
+   "from": "animation set manifest"
+  },
+  "skeleton-fish-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 0,
+   "e_close": 0.059,
+   "e_step_max": 12.805,
+   "from": "animation set manifest"
+  },
+  "skeleton-fish-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 1.6,
+   "c_upright_dev_max": 1,
+   "e_close": 6.006,
+   "e_step_max": 15.25,
+   "from": "animation set manifest"
+  },
+  "skeleton-guard-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 3,
+   "e_close": 3.233,
+   "e_step_max": 4.547,
+   "from": "animation set manifest"
+  },
+  "skeleton-guard-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 1,
+   "e_close": 0.645,
+   "e_step_max": 0.944,
+   "from": "animation set manifest"
+  },
+  "skeleton-hit-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 1,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest"
+  },
+  "skeleton-hit-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 3,
+   "from": "animation set manifest"
+  },
+  "skeleton-hit-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 7.4,
+   "c_upright_dev_max": 2,
+   "from": "animation set manifest"
+  },
+  "skeleton-pickup-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 1,
+   "c_upright_dev_max": 0,
+   "e_close": 0.128,
+   "e_step_max": 7.991,
+   "from": "animation set manifest"
+  },
+  "skeleton-pickup-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 0,
+   "e_close": 0.19,
+   "e_step_max": 10.548,
+   "from": "animation set manifest"
+  },
+  "skeleton-pickup-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 1,
+   "c_upright_dev_max": 3,
+   "e_close": 6.232,
+   "e_step_max": 13.389,
+   "from": "animation set manifest"
+  },
+  "skeleton-quarry-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.9,
+   "c_upright_dev_max": 0,
+   "e_close": 0.089,
+   "e_step_max": 10.881,
+   "from": "animation set manifest"
+  },
+  "skeleton-quarry-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 0,
+   "e_close": 0.094,
+   "e_step_max": 11.131,
+   "from": "animation set manifest"
+  },
+  "skeleton-quarry-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 1.2,
+   "c_upright_dev_max": 2,
+   "e_close": 6.627,
+   "e_step_max": 16.877,
+   "from": "animation set manifest"
+  },
+  "skeleton-strike-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 3,
+   "from": "animation set manifest"
+  }
+ },
+ "gate_fails": {
+  "art-anim-production/anim-prod/set/elf/idle-back-q34-s1437": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 7,
+   "e_close": 3.883,
+   "e_step_max": 6.378,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/idle-back-q34-s1438": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 4,
+   "e_close": 3.942,
+   "e_step_max": 4.412,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/idle-back-q34-t2-s1457": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 4,
+   "e_close": 4.734,
+   "e_step_max": 4.78,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/idle-front-q34-s1435": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 7,
+   "e_close": 8.455,
+   "e_step_max": 7.59,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/idle-front-q34-s1436": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 6,
+   "e_close": 5.118,
+   "e_step_max": 4.48,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1455": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 6,
+   "e_close": 4.554,
+   "e_step_max": 4.023,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1456": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 6,
+   "e_close": 4.476,
+   "e_step_max": 3.462,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/elf/quarry-left-try1": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 21.9,
+   "c_upright_dev_max": 12,
+   "e_close": 3.542,
+   "e_step_max": 26.354,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/fish-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 5.8,
+   "c_upright_dev_max": 0,
+   "e_close": 0.255,
+   "e_step_max": 12.169,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 8,
+   "e_close": 5.698,
+   "e_step_max": 6.224,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-back-q34-s1217": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 10,
+   "e_close": 4.04,
+   "e_step_max": 6.448,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-back-q34-s1218": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 10,
+   "e_close": 6.262,
+   "e_step_max": 6.262,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-back-q34-s1309": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 12,
+   "e_close": 1.425,
+   "e_step_max": 3.826,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-back-q34-s1310": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 12,
+   "e_close": 2.777,
+   "e_step_max": 4.754,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.1,
+   "c_upright_dev_max": 9,
+   "e_close": 0.805,
+   "e_step_max": 4.936,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-front-q34-s1215": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.1,
+   "c_upright_dev_max": 11,
+   "e_close": 3.961,
+   "e_step_max": 9.552,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-front-q34-s1216": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 12,
+   "e_close": 7.263,
+   "e_step_max": 7.263,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-front-q34-s1307": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 6.6,
+   "c_upright_dev_max": 11,
+   "e_close": 4.191,
+   "e_step_max": 4.191,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/guard-left-try1": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 2.6,
+   "c_upright_dev_max": 15,
+   "e_close": 3.826,
+   "e_step_max": 3.826,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/hit-left-try1": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 10.8,
+   "c_upright_dev_max": 11,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-back-q34-s1433": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 11,
+   "e_close": 7.14,
+   "e_step_max": 5.734,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-back-q34-s1434": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 12,
+   "e_close": 5.826,
+   "e_step_max": 6.674,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1453": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 10,
+   "e_close": 5.866,
+   "e_step_max": 5.535,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1454": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 2,
+   "e_close": 5.297,
+   "e_step_max": 4.562,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-front-q34-s1431": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 12,
+   "e_close": 7.139,
+   "e_step_max": 6.446,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-front-q34-s1432": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 11,
+   "e_close": 6.482,
+   "e_step_max": 6.44,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1451": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.1,
+   "c_upright_dev_max": 8,
+   "e_close": 4.831,
+   "e_step_max": 4.252,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1452": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.1,
+   "c_upright_dev_max": 10,
+   "e_close": 6.284,
+   "e_step_max": 4.78,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/dodge-left-try1": {
+   "a_spread_after": 30,
+   "a_bob_px": 0,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 13,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/guard-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 8,
+   "e_close": 1.685,
+   "e_step_max": 5.959,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1213": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 9,
+   "e_close": 7.88,
+   "e_step_max": 11.262,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1214": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 10,
+   "e_close": 6.598,
+   "e_step_max": 6.996,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1305": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 10,
+   "e_close": 1.488,
+   "e_step_max": 7.194,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1306": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 8,
+   "e_close": 3.83,
+   "e_step_max": 4.853,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1441": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 9,
+   "e_close": 7.833,
+   "e_step_max": 8.468,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1442": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 11,
+   "e_close": 8.253,
+   "e_step_max": 6.761,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-back-q34-t2-s1461": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 2,
+   "e_close": 4.459,
+   "e_step_max": 4.264,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1439": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.9,
+   "c_upright_dev_max": 9,
+   "e_close": 9.101,
+   "e_step_max": 9.749,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1440": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 10,
+   "e_close": 9.748,
+   "e_step_max": 10.61,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1459": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 4,
+   "e_close": 5.822,
+   "e_step_max": 6.018,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1460": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 7,
+   "e_close": 8.266,
+   "e_step_max": 7.258,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/strike-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 11,
+   "from": "clip.json"
+  },
+  "art-anim-production/anim-prod/set/skeleton/strike-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 13,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/die-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 13,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 33,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/die-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 10,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 72,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/die-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0.9,
+   "c_upright_dev_max": 65,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/dig-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 8.6,
+   "c_upright_dev_max": 1,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/dig-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 9.1,
+   "c_upright_dev_max": 3,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/dig-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 8.8,
+   "c_upright_dev_max": 4,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/idle-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 7.8,
+   "c_upright_dev_max": 4,
+   "e_close": 3.003,
+   "e_step_max": 7.678,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/idle-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 9.2,
+   "c_upright_dev_max": 4,
+   "e_close": 2.101,
+   "e_step_max": 3.401,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/idle-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 8.6,
+   "c_upright_dev_max": 3,
+   "e_close": 1.305,
+   "e_step_max": 9.99,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/jump-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 34,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/jump-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 41,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/jump-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 34,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/land-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 11,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/land-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/land_hard-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/land_hard-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/run-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 8.5,
+   "c_upright_dev_max": 4,
+   "e_close": 8.059,
+   "e_step_max": 8.203,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/run-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 9.4,
+   "c_upright_dev_max": 13,
+   "e_close": 14.577,
+   "e_step_max": 14.677,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/run-pl-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "e_close": 12.864,
+   "e_step_max": 11.115,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/elf/run-pl-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 11,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 10,
+   "e_close": 10.898,
+   "e_step_max": 14.965,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/die-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 31,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/die-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 6,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 56,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/die-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 10,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 56,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/dig-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 3.1,
+   "c_upright_dev_max": 5,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/dig-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 4.1,
+   "c_upright_dev_max": 1,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/down-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 42,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/down-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 39,
+   "b_identity_max": 1,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/hit_heavy-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/run-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 10,
+   "e_close": 13.03,
+   "e_step_max": 13.244,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/run-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 6,
+   "e_close": 7.887,
+   "e_step_max": 12.537,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/run-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 9,
+   "e_close": 11.409,
+   "e_step_max": 13.743,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/sneak-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 28,
+   "e_close": 2.633,
+   "e_step_max": 2.633,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/sneak-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 30,
+   "e_close": 2.442,
+   "e_step_max": 6.784,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/sneak-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 17,
+   "e_close": 4.686,
+   "e_step_max": 6.495,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/walk-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 4,
+   "e_close": 4.178,
+   "e_step_max": 7.429,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/walk-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 3,
+   "e_close": 3.025,
+   "e_step_max": 9.794,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/human/walk-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 2,
+   "e_close": 8.899,
+   "e_step_max": 11.182,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/skeleton/die-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 8.8,
+   "c_upright_dev_max": 73,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/skeleton/idle-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 8,
+   "c_upright_dev_max": 1,
+   "e_close": 8.349,
+   "e_step_max": 7.641,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/skeleton/jump-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 34,
+   "b_identity_max": 8.5,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/skeleton/sneak-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 8.4,
+   "c_upright_dev_max": 0,
+   "e_close": 2.44,
+   "e_step_max": 9.377,
+   "g_art": 0.72,
+   "g_need": 5.6,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-b/skeleton/sneak-left-v2": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 8.8,
+   "c_upright_dev_max": 18,
+   "e_close": 5.721,
+   "e_step_max": 14.291,
+   "g_art": 6.29,
+   "g_need": 5.6,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-c/human/walk-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 8.2,
+   "c_upright_dev_max": 2,
+   "e_close": 6.629,
+   "e_step_max": 8.295,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-c/human/walk-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 7.6,
+   "c_upright_dev_max": 0,
+   "e_close": 6.304,
+   "e_step_max": 11.605,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-c/human/walk-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 7.3,
+   "c_upright_dev_max": 0,
+   "e_close": 5.303,
+   "e_step_max": 10.595,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/die-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 30,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/die-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 40,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/die-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 11,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 42,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/dig-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 1.4,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/down-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 20,
+   "b_identity_max": 1,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/down-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 28,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/down-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 32,
+   "b_identity_max": 1,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/hit_behind-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/hit_heavy-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/hit_heavy-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/hit_heavy-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 10,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/run-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 7,
+   "e_close": 14.411,
+   "e_step_max": 15.294,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/run-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 22,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 14,
+   "e_close": 8.689,
+   "e_step_max": 15.598,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/run-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 17,
+   "b_identity_max": 0.8,
+   "c_upright_dev_max": 6,
+   "e_close": 14.637,
+   "e_step_max": 19.088,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/sneak-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 17,
+   "e_close": 5.409,
+   "e_step_max": 3.992,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/sneak-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 11,
+   "e_close": 3.25,
+   "e_step_max": 2.311,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-d/human/sneak-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 19,
+   "e_close": 4.251,
+   "e_step_max": 3.905,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set-gpt/human/walk-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 9.7,
+   "c_upright_dev_max": 2,
+   "e_close": 6.564,
+   "e_step_max": 15.674,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/die-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 9,
+   "b_identity_max": 1.1,
+   "c_upright_dev_max": 59,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/die-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 1.3,
+   "c_upright_dev_max": 55,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/die-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 54,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/jump-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 25,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 1,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/jump-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 31,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/jump-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 29,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/land-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 13,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/land_hard-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 14,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/run-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 11,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 4,
+   "e_close": 7.065,
+   "e_step_max": 13.275,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/run-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 1,
+   "e_close": 4.711,
+   "e_step_max": 13.593,
+   "from": "clip.json"
+  },
+  "feat-figure-moves/figure-moves/set/human/run-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 12,
+   "b_identity_max": 0,
+   "c_upright_dev_max": 9,
+   "e_close": 11.339,
+   "e_step_max": 14.749,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/elf/carry-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 8.1,
+   "c_upright_dev_max": 2,
+   "e_close": 2.515,
+   "e_step_max": 3.019,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/elf/lift-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 12,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/elf/lift-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 11.3,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/human/carry-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 7,
+   "b_identity_max": 6.2,
+   "c_upright_dev_max": 0,
+   "e_close": 4.651,
+   "e_step_max": 5.201,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/human/carry-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 9,
+   "b_identity_max": 6,
+   "c_upright_dev_max": 1,
+   "e_close": 3.096,
+   "e_step_max": 4.39,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/human/carry-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 13,
+   "b_identity_max": 7.4,
+   "c_upright_dev_max": 0,
+   "e_close": 5.17,
+   "e_step_max": 6.773,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/human/lift-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 11.7,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/human/lift-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 11.9,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/skeleton/carry-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 10.4,
+   "c_upright_dev_max": 0,
+   "e_close": 4.482,
+   "e_step_max": 4.38,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/skeleton/carry-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 6,
+   "b_identity_max": 10.9,
+   "c_upright_dev_max": 0,
+   "e_close": 6.561,
+   "e_step_max": 5.681,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/skeleton/lift-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 8,
+   "b_identity_max": 14.2,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  },
+  "feat-stone-art/stone-art/set/skeleton/lift-left": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 13.5,
+   "c_upright_dev_max": 0,
+   "from": "clip.json"
+  }
+ },
+ "eye_fails": {
+  "elf/fell-left-side-s706": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 0,
+   "e_close": 0.154,
+   "e_step_max": 9.155,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Second seed of the side swing: the swing is there on frames 3-4 but frames 11-14 turn the body to the viewer with the hands at the chest, so it reads as a twist; every gate passed"
+  },
+  "elf/strike-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (977, 978) of the skeleton's try-3 wording; both read the same: the arm goes up to the head, no forward punch. Frames of seed 9; every gate passed"
+  },
+  "elf/strike-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (975, 976) of the skeleton's try-3 wording; both read the same: seed 975 swings the arm out sideways, seed 976 only moves the h; every gate passed"
+  },
+  "human/fell-left-side-s703": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "e_close": 0.169,
+   "e_step_max": 17.225,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 1: the torso turns to the viewer on frames 3-5 with the forearms crossed over the chest, a twist and not a swing. Gates a, b, c, e pass.; every gate passed"
+  },
+  "human/fell-left-side-s704": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 0,
+   "e_close": 0.32,
+   "e_step_max": 9.973,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 1, second seed: forearms cross over the chest facing the viewer on frames 12-14, and no wind-up behind the shoulder. Gates a, b, c, e pass.; every gate passed"
+  },
+  "human/fell-left-side-t2-s723": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.298,
+   "e_step_max": 10.462,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 2: side view held, the wind-up is there, but the hands come apart and one arm sweeps across; no two-hand swing.; every gate passed"
+  },
+  "human/fell-left-side-t2-s724": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.3,
+   "c_upright_dev_max": 0,
+   "e_close": 0.165,
+   "e_step_max": 9.674,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 2, second seed: same as 723, one arm sweeps, hands apart.; every gate passed"
+  },
+  "human/strike-back": {
+   "a_spread_after": 0,
+   "a_bob_px": 2,
+   "b_identity_max": 1.5,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (973, 974) of the skeleton's try-3 wording; both read the same: the arm goes up to the head (a scratch or a wave) and a spark b; every gate passed"
+  },
+  "human/strike-front": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.2,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (971, 972) of the skeleton's try-3 wording; both read the same: the fist rises overhead (an uppercut or a wave) or the arm fold; every gate passed"
+  },
+  "skeleton/fell-left-side-s701": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 0,
+   "e_close": 0.153,
+   "e_step_max": 10.369,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 1: the body turns to face the viewer on frames 3-5 with both arms spread apart (the hands unclasp), so it is no longer a side swing in the left ; every gate passed"
+  },
+  "skeleton/fell-left-side-s702": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 0,
+   "e_close": 0.15,
+   "e_step_max": 9.502,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 1, second seed: the arms reach out to the left but the hands come apart and the figure stays upright and leaning, no back-shoulder wind-up; it r; every gate passed"
+  },
+  "skeleton/fell-left-side-t2-s721": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 0,
+   "e_close": 0.095,
+   "e_step_max": 9.161,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 2: stays in side view, but only one arm swings out to the left; the hands come apart, so it is no two-hand swing.; every gate passed"
+  },
+  "skeleton/fell-left-side-t2-s722": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 2,
+   "c_upright_dev_max": 0,
+   "e_close": 0.077,
+   "e_step_max": 14.611,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Side swing, try 2, second seed: flames drawn on the skull for three frames, and one arm only.; every gate passed"
+  },
+  "skeleton/fell-left-side-t3-s731": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.6,
+   "c_upright_dev_max": 0,
+   "e_close": 0.225,
+   "e_step_max": 11.068,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Try 3: arm folded across the face on frame 4, then one arm straight up (frame 5).; every gate passed"
+  },
+  "skeleton/fell-left-side-t3-s732": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 0,
+   "e_close": 0.138,
+   "e_step_max": 14.984,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Try 3, second seed: arms cross the body and one goes up beside the skull (frames 31-32 of the sheet), no flat swing.; every gate passed"
+  },
+  "skeleton/strike-back-try2": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Try 2, a hook: seed 613 waves the right hand beside the head, seed 614 puts the hand on the head; neither reads as a strike. Try 3 queued.; every gate passed"
+  },
+  "skeleton/strike-back-try3": {
+   "a_spread_after": 0,
+   "a_bob_px": 1,
+   "b_identity_max": 0.5,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Try 3 from behind: the arm goes up beside the head again (107 against 96, frames 3-5). A punch away from the viewer has no sideways travel to draw.; every gate passed"
+  },
+  "skeleton/strike-front-try2": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.4,
+   "c_upright_dev_max": 0,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Try 2, a hook: seed 612 swings the right forearm across the chest (frames 3-6) but it reads as an arm folded over the chest, no strike; seed 611 raises the fist; every gate passed"
+  },
+  "skeleton/strike-front-try3": {
+   "a_spread_after": 0,
+   "a_bob_px": 0,
+   "b_identity_max": 0.7,
+   "c_upright_dev_max": 1,
+   "from": "animation set manifest",
+   "why": "the builder's eye refused it: Try 3, a stomach-height punch toward the viewer. Gates a, b, c, f pass on the numbers; the fist is drawn at torso scale (forced perspective), so the figure's si; every gate passed"
+  }
+ }
+}
