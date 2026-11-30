@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Bundle, type FightInput, type FightWorld, fightTick, movePulseTimeline, pulseDurations } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world.js';
+import { pinOldPace } from '../../tools/test/helpers/old-pace.js';
 import { fightArena, fightScripts, scriptInputs, scriptWorld } from './fight-scripts.js';
 import { fightYard, fuzzAccounts, fuzzInputs, fuzzWorld } from './fight-fuzz.js';
 
@@ -161,7 +162,7 @@ function run(b: Bundle, w: FightWorld, ticks: number, inputsAt: (w: FightWorld, 
 
 describe('every strike that resolves tells exactly one outcome', () => {
   let b: Bundle;
-  beforeAll(() => { b = fightArena(loadBundle()); });
+  beforeAll(() => { b = fightArena(pinOldPace(loadBundle())); });
 
   it('over the 3,000 golden ticks', () => {
     const ledger = new Ledger(b);
@@ -172,8 +173,8 @@ describe('every strike that resolves tells exactly one outcome', () => {
   });
 
   it('over a dense seeded fuzz of walls, guards, dodges and fights that end mid-move', () => {
-    const { b: yard, solid } = fightYard(loadBundle());
-    const accounts = fuzzAccounts(fightArena(loadBundle()));
+    const { b: yard, solid } = fightYard(pinOldPace(loadBundle()));
+    const accounts = fuzzAccounts(fightArena(pinOldPace(loadBundle())));
     const totals: Record<string, number> = {};
     let strict = 0, ended = 0, moves = 0, told = 0, untold = 0;
     for (let round = 0; round < 40; round++) {

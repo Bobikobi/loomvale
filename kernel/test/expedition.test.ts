@@ -21,6 +21,7 @@ import {
   windowOpen,
 } from '@game/kernel';
 import { loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { pinOldPace } from '../../tools/test/helpers/old-pace.js';
 
 type Prop = Bundle['map']['props'][number];
 
@@ -44,7 +45,7 @@ const WOLF = 'core/ruins-wolf';
 let base: Bundle;
 
 beforeAll(() => {
-  base = loadPixelBundle();
+  base = pinOldPace(loadPixelBundle());
 });
 
 function world(): Bundle {
