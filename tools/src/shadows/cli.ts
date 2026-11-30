@@ -136,7 +136,7 @@ export async function run(argv: string[]): Promise<{ line: string; worstPath: st
     `L10 the shadow moves         ${pct(sum.L10)}  (${sum.L10.pass} of ${sum.L10.of})`,
     `L11 one sun                  ${pct(sum.L11)}  (${sum.L11.pass} of ${sum.L11.of})`,
     `L12 nothing dark stays       ${sum.L12.fail} pieces fail, of ${sum.L12.of} that are not trees  (trees: ${sum.L12.trees} of ${sum.L12.treesOf}, listed and not counted)`,
-    `pieces counted ${sum.pieces}; read by no rule ${sum.unmeasurable}; plate joins found ${sum.joins}; dark regions no piece owns ${sum.orphans}`,
+    `pieces counted ${sum.pieces}; read by no rule ${sum.unmeasurable}; straight plate cuts the detector took out (not validated) ${sum.joins}; dark regions no piece owns ${sum.orphans}`,
     ...results.flatMap((r) => r.warnings.map((w) => `warning (${r.view}): ${w}`)),
     '',
     table(results),

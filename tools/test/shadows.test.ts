@@ -46,6 +46,8 @@ describe('the shadows check against the valley engine frames', () => {
     expect(steps).toBe(4);
   });
 
+  // what holds it out is the foot rule (a painted shadow must touch a piece's foot): with the rule off 9224 px of the cut's dark side are counted against the pieces; the join detector
+  // does not find this cut (one side of it lies under the pine crowns), so it is not what this test exercises
   it('counts none of the cut as a painted shadow', () => {
     const stay = pineRes.maps!.stay;
     let near = 0;
