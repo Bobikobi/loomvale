@@ -84,6 +84,8 @@ export class LightLayer {
   private readonly key = { ox: Number.NaN, oy: 0, w: 0, h: 0, tint: 0, alpha: 0, rx: 0, ry: 0, lights: new Float64Array(0) };
   private keyNow = new Float64Array(0);
   private keyLen = -1;
+  /** The two textures it draws over the view, for the layer counter (B16): the hour's shade, then the pools' added light. */
+  readonly textures: readonly Phaser.GameObjects.RenderTexture[];
   /** the shade's colour and alpha now, for a still and a test */
   wash = { tint: 0, alpha: 0 };
 
@@ -94,12 +96,18 @@ export class LightLayer {
     this.makeTextures();
     this.shade = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.shade).setBlendMode(Phaser.BlendModes.MULTIPLY).setScale(1 / ART).setVisible(false);
     this.pools = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.pools).setBlendMode(Phaser.BlendModes.ADD).setScale(1 / ART).setVisible(false);
+    this.textures = [this.shade, this.pools];
   }
 
   add(light: Omit<Light, 'phase' | 'strength' | 'on'> & Partial<Pick<Light, 'strength' | 'on'>>): Light {
     const l: Light = { strength: 1, on: true, phase: Math.random() * Math.PI * 2, ...light };
     this.lights.push(l);
     return l;
+  }
+
+  /** How many lights gave light in the last frame's view (the counters, B14). */
+  get litCount(): number {
+    return this.lit.length;
   }
 
   /** The shade's alpha inside the ring around the player now: the hour's, or the floor's if that is less. */
