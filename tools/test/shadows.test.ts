@@ -19,6 +19,7 @@ import { cutPiece } from '../src/shadows/fixture';
 import { lumaOf } from '../src/shadows/image';
 import { BARS, measureView, summarize } from '../src/shadows/measure';
 import { START_UNDER } from '../src/shadows/geometry';
+import { groundPatches, GROUND } from '../src/shadows/ground';
 import { CYAN, layersOf, MAGENTA, markedPair, outline, ringsOf, YELLOW } from '../src/shadows/marks';
 
 const FIX = join(process.cwd(), 'tools/test/fixtures/shadows');
@@ -164,5 +165,48 @@ describe('the marks picture (--mark)', () => {
     const s = summarize([measureView(loadView(join(FIX, 'pine-cut'), 'pine').data)]);
     expect(s.treesScored.all).toBeGreaterThanOrEqual(s.treesScored.inView);
     expect(s.treesScored.inView).toBeGreaterThanOrEqual(s.treesScored.L2);
+  });
+});
+
+describe('ground shadow as its own class (ground.ts)', () => {
+  const w = 400;
+  const h = 300;
+  const frame = (paint: (x: number, y: number) => [number, number, number]) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...paint(x, y), 255], (y * w + x) * 4);
+    return { width: w, height: h, data };
+  };
+  const grass: [number, number, number] = [120, 150, 70];
+  const inBox = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x < x1 && y >= y0 && y < y1;
+  const none = new Uint8Array(w * h);
+
+  it('finds a wide dark patch that is the same at both hours, and tells a shade of the surround from a change of material', () => {
+    // a shade (the grass made darker) at x50-150, a change of material (sand colour, yellower and darker) at x250-350, and a thin dark line at x200
+    const paint = (x: number, y: number): [number, number, number] => {
+      if (inBox(x, y, 50, 80, 150, 180)) return [grass[0] * 0.6, grass[1] * 0.6, grass[2] * 0.7];
+      if (inBox(x, y, 250, 80, 350, 180)) return [grass[0] * 0.8, grass[1] * 0.8, grass[2] * 0.4];
+      if (inBox(x, y, 200, 20, 203, 280)) return [40, 40, 30];
+      return grass;
+    };
+    const a = frame(paint);
+    const patches = groundPatches({ w, h, lumas: [lumaOf(a), lumaOf(a)], colours: [a, a], covered: none });
+    const big = patches.filter((p) => p.idx.length > 5000);
+    expect(big.length).toBe(2);
+    const shade = big.find((p) => p.x < 200)!;
+    const material = big.find((p) => p.x > 200)!;
+    expect(shade.shadow).toBe(true);
+    expect(material.shadow).toBe(false);
+    // the thin line is no patch
+    expect(patches.some((p) => Math.abs(p.x - 201) < 4)).toBe(false);
+    expect(GROUND.openRadius).toBeGreaterThan(1);
+  });
+
+  it('leaves out dark that is only at one hour (a shadow that moves) and the ground under a piece', () => {
+    const dark = frame((x, y) => (inBox(x, y, 50, 80, 150, 180) ? [70, 90, 50] : grass));
+    const lit = frame(() => grass);
+    expect(groundPatches({ w, h, lumas: [lumaOf(dark), lumaOf(lit)], colours: [dark, lit], covered: none })).toEqual([]);
+    const under = new Uint8Array(w * h);
+    for (let y = 70; y < 190; y++) for (let x = 40; x < 160; x++) under[y * w + x] = 1;
+    expect(groundPatches({ w, h, lumas: [lumaOf(dark), lumaOf(dark)], colours: [dark, dark], covered: under })).toEqual([]);
   });
 });

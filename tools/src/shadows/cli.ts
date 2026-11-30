@@ -16,7 +16,7 @@ import { captureViews, HOURS, VIEWS, type CapturedView } from './capture';
 import { pieceOf, type Piece } from './geometry';
 import { layersOf, markedPair, ringed, ringsOf } from './marks';
 import { lumaOf, type Gray } from './image';
-import { measureView, PAIR, summarize, type Gap, type HourData, type ViewData, type ViewResult } from './measure';
+import { BARS, measureView, PAIR, summarize, type Gap, type HourData, type ViewData, type ViewResult } from './measure';
 
 const usage = 'usage: pnpm shadows:check <https://.../play/ | dist:/abs/path/to/game/dist> | --from DIR   [--out DIR] [--views door,bridge,pine] [--mark]';
 
@@ -31,9 +31,19 @@ export function loadView(dir: string, name: string): { data: ViewData; rec: Capt
   const hours: HourData[] = rec.hours.map((h) => {
     const pieces = h.pieces.map((r) => pieceOf(r)).filter((p): p is Piece => !!p);
     const gray = (tag: string): Gray => lumaOf(readPng(join(dir, `${name}-${h.minute}-${tag}.png`)));
-    return { minute: h.minute, pageMinute: h.pageMinute, pieces, C: gray('C'), K: gray('K'), N: PAIR.includes(h.minute) ? gray('N') : undefined };
+    const nPng = PAIR.includes(h.minute) ? readPng(join(dir, `${name}-${h.minute}-N.png`)) : undefined;
+    return { minute: h.minute, pageMinute: h.pageMinute, pieces, C: gray('C'), K: gray('K'), N: nPng ? lumaOf(nPng) : undefined, Nrgb: nPng };
   });
   return { data: { name, frame, zoom: rec.zoom, sun: rec.sun, hours }, rec };
+}
+
+/** One line on the ground shadow class of a view: patches found, over the cut-off, ringed, and those read as a change of material. */
+function groundLine(ground: ViewResult['ground'], rings: Gap[]): string {
+  const sh = ground.filter((p) => p.shadow);
+  const over = sh.filter((p) => p.px >= BARS.ringMin).length;
+  const ringedGround = rings.filter((g) => g.ground).length;
+  const material = ground.filter((p) => !p.shadow);
+  return `ground shadow: ${sh.length} patches of dark ground at both hours, ${over} over the cut-off, ${ringedGround} ringed here; ${material.length} more read as a change of material (${material.filter((p) => p.px >= BARS.ringMin).length} over the cut-off) and are not counted`;
 }
 
 const pct = (a: { pass: number; of: number }): string => (a.of ? `${Math.round((100 * a.pass) / a.of)}%` : 'n/a');
@@ -124,7 +134,7 @@ export async function run(argv: string[]): Promise<{ line: string; worstPath: st
       const at = (min: number) => readPng(join(dir, `${name}-${min}-C.png`));
       writeFileSync(join(out, 'marks', `${name}.png`), PNG.sync.write(markedPair(at(PAIR[0]), at(PAIR[1]), layersOf(rings, data.frame.w, data.frame.h))));
       const share = (g: Gap): string => `${g.area} px (${((100 * g.area) / (data.frame.w * data.frame.h)).toFixed(2)}% of the frame): dark that stays ${g.stay.length}, does not move ${g.still.length}, off the sun ${g.stray.length}`;
-      writeFileSync(join(out, 'marks', `${name}.txt`), `${rings.map((g, k) => `${k + 1}. ${g.name}${g.tree ? ' (tree)' : ''} at ${g.foot.join(',')}: ${share(g)}`).join('\n') || 'no gap over the cut-off'}\n`);
+      writeFileSync(join(out, 'marks', `${name}.txt`), `${rings.map((g, k) => `${k + 1}. ${g.name}${g.tree ? ' (tree)' : ''} at ${g.foot.join(',')}: ${share(g)}`).join('\n') || 'no gap over the cut-off'}\n${groundLine(res.ground, rings)}\n`);
     }
     res.maps = undefined;
     res.gaps = undefined;

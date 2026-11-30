@@ -22,7 +22,8 @@
  * denominators are printed. Trees (oak, pine, bush) are listed but not counted in the headline L12: their dark under the crown is cover shade by design (the grade lane's audit did the same).
  * The figure stands in every view as the control: an actor's engine cast, which must pass.
  */
-import { components, dilate, erode, boxMean, nearestOffsets, type Gray } from './image';
+import { components, dilate, erode, boxMean, nearestOffsets, type Gray, type Rgba } from './image';
+import { groundPatches } from './ground';
 import { expectedCast, piecesMask, sunOf, type Piece, START_UNDER } from './geometry';
 import { findJoins, joinMaskOf, type Join } from './joins';
 
@@ -81,6 +82,8 @@ export interface HourData {
   K: Gray;
   /** the plates alone; only the two hours of PAIR need it */
   N?: Gray;
+  /** the same frame in colour (the ground shadow class tells a shadow from a change of material by it); optional */
+  Nrgb?: Rgba;
 }
 
 export interface ViewData {
@@ -145,6 +148,8 @@ export interface Gap {
   foot: [number, number];
   /** frame pixels in the union of the three sets: the area a player sees wrong */
   area: number;
+  /** a ground shadow (dark ground at both hours, whoever owns it) and no piece's */
+  ground?: boolean;
   stay: number[];
   still: number[];
   stray: number[];
@@ -158,8 +163,10 @@ export interface ViewResult {
   orphans: { x: number; y: number; px: number }[];
   warnings: string[];
   /** the masks behind the numbers, for a picture: only when asked (`keep`) */
+  /** the ground shadow class: every patch of dark ground at both hours, told a shadow or a change of material */
+  ground: { x: number; y: number; px: number; shadow: boolean; ratio: [number, number, number] }[];
   gaps?: Gap[];
-  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array; orphan: Uint8Array };
+  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array; orphan: Uint8Array; persist: Uint8Array; pieceGaps: Gap[] };
 }
 
 const TREES = new Set(['oak', 'pine', 'bush']);
@@ -516,17 +523,29 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
     if (oc.sizes[l]! < BARS.areaMin * 4) continue;
     orphans.push({ x: Math.round(sums[l * 2]! / oc.sizes[l]!), y: Math.round(sums[l * 2 + 1]! / oc.sizes[l]!), px: oc.sizes[l]! });
   }
+  let pieceGaps: Gap[] = [];
+  // ground shadow as its own class: dark ground at both hours, whoever owns it (ground.ts). A piece's gap loses the pixels a ground patch has.
+  const ha = view.hours[ia]!;
+  const hb = view.hours[ib]!;
+  const patches = groundPatches({ w: frame.w, h: frame.h, lumas: [ha.N!, hb.N!], colours: ha.Nrgb && hb.Nrgb ? [ha.Nrgb, hb.Nrgb] : undefined, covered: coveredAB });
+  const ground: ViewResult['ground'] = patches.map((p) => ({ x: p.x, y: p.y, px: p.idx.length, shadow: p.shadow, ratio: p.ratio.map((v) => Math.round(v * 100) / 100) as [number, number, number] }));
   if (opts.keep) {
-    const members = new Map<number, number[]>();
-    for (let i = 0; i < orphanMask.length; i++) {
-      const l = oc.labels[i]!;
-      if (l && oc.sizes[l]! >= BARS.areaMin * 4) (members.get(l) ?? members.set(l, []).get(l)!).push(i);
+    const gm = new Uint8Array(frame.w * frame.h);
+    for (const p of patches) if (p.shadow) for (const i of p.idx) gm[i] = 1;
+    pieceGaps = gaps.map((g) => ({ ...g }));
+    const own: Gap[] = [];
+    for (const g of gaps) {
+      const stay = g.stay.filter((i) => !gm[i]);
+      const still = g.still.filter((i) => !gm[i]);
+      const stray = g.stray.filter((i) => !gm[i]);
+      const area = new Set([...stay, ...still, ...stray]).size;
+      if (area >= BARS.areaMin) own.push({ ...g, stay, still, stray, area });
     }
-    for (const [l, idx] of members) {
-      gaps.push({ name: 'unowned dark', tree: false, foot: [Math.round(sums[l * 2]! / idx.length), Math.round(sums[l * 2 + 1]! / idx.length)], area: idx.length, stay: idx, still: [], stray: [] });
-    }
+    gaps.length = 0;
+    gaps.push(...own);
+    for (const p of patches) if (p.shadow) gaps.push({ name: 'ground shadow', tree: false, ground: true, foot: [p.x, p.y], area: p.idx.length, stay: p.idx, still: [], stray: [] });
   }
-  return { view: view.name, rows, joins, orphans, warnings, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask } : undefined };
+  return { view: view.name, rows, joins, orphans, warnings, ground, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask, persist: persistOpen, pieceGaps } : undefined };
 }
 
 /** Fills `failed` and `severity` of each row, and orders nothing: `worst` does that. Severity is the pixels that fail: the dark that stays, and the cast that is missing. */
