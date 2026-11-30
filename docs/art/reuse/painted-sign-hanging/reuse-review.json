@@ -1,0 +1,21 @@
+{
+  "id": "painted-sign-hanging",
+  "what": "The hanging sign of the valley's painted plate (a post with an arm and a hung board, left of the town steps), cut out as a kit prop in both facings",
+  "decided_by": "the owner, 29.11 23:08 (relayed by the manager): the kit sign (orange, thick outline, an X) does not fit the painting; the painted hanging sign is nicer and fits",
+  "route": "reuse of our own material (docs/art/REUSE.md, step 3): no drawing, no image model, no outside source",
+  "source": {
+    "scene": "valley-blk2x3 (game/painted/valley-blk2x3.json, release painted-store-1)",
+    "file": "tiles/objects-0-0.webp",
+    "piece": "scene.json objects[94] (kind 'snag' in the scene's own index, a hanging sign in fact): painted px (1253,170), 50 x 73, feet at (1258,242)",
+    "box_in_file": "x 1875-1924, y 98-170 of objects-0-0.webp (2048 x 274)",
+    "alpha": "the piece's own alpha (binary), kept whole; nothing was cut by a colour mask"
+  },
+  "native": "docs/art/reuse/painted-sign-hanging/native-cut-50x73.png (the raw cut, unchanged)",
+  "made": [
+    "content/kit/core/props/sign_hanging.png: the cut at its own size (1 painted px = 1 art px), set bottom middle in a 64 x 128 frame, every pixel snapped to the nearest allowed colour (core 32 + shared ramps bark and skin: RMS 18.8 against the cut, wood+bark 23.3, the 32 alone 25.5; bark+skin keeps the board's greyer brown), no resampling",
+    "content/kit/core/props/sign_hanging_r.png: the same sheet mirrored left to right (the placement where the board must hang the other way)"
+  ],
+  "palette": "ramp-added: bark, skin",
+  "status": "keep",
+  "note": "the lettering on the board is the painter's marks, not words; mirrored, it is still marks"
+}

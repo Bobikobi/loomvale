@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { FIGURE_ART_H, FIGURE_DRAWN_ART_H } from '../../game/src/contact.js';
+import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H } from '../../game/src/contact.js';
 import { readPng } from '../src/pngcache.js';
 import { CAST_SCALE, carryPoint, castUrl, cutHeightOf, inCast, opaqueHeight, originOf, overlayOf, paletteOf, ratioOf, reduceCell, reduceSheet, shrinks, shrinkSheet, shrunkSize, type CastSprite, type Rgba } from '../src/kit/cast-scale.js';
 
@@ -68,11 +69,40 @@ describe('a prop shrinks with its frame; a hand-cut object goes to its height', 
     expect(opaqueHeight(src, 32, 32, 1, 1)).toBe(20);
     expect(cutHeightOf('core/base-kit:props/lantern_post')).toBe(78);
     expect(cutHeightOf('core/base-kit:props/sign')).toBe(32);
-    expect(cutHeightOf('core/base-kit:props/tree_oak')).toBeUndefined();
+    expect(cutHeightOf('core/base-kit:props/tree_oak')).toBe(95);
+    expect(cutHeightOf('ceosisrael/base-kit:props/fig_bush')).toBe(50);
+    expect(cutHeightOf('core/base-kit:props/herb_plant')).toBeUndefined();
     const o = overlayOf({ url: '', w: 36, h: 192, frames: 1, density: 4 }, 'x', 0.40625, { w: 16, h: 78 });
     expect([o.w, o.h]).toEqual([16, 78]);
   });
 });
+describe('the hand-cut object table', () => {
+  test('every path in it names a sprite of a shipped kit, and no target is taller than its sheet draws', () => {
+    const kitDir = fileURLToPath(new URL('../../content/kit/', import.meta.url));
+    const sprites = new Map<string, { file: string; w: number; h: number; frames?: number; cols?: number }>();
+    for (const id of ['core', 'ceosisrael']) {
+      const kit = JSON.parse(readFileSync(`${kitDir}${id}/kit.json`, 'utf8')) as { kit: { sprites: Record<string, { file: string; w: number; h: number; frames?: number; cols?: number }> } };
+      for (const [name, s] of Object.entries(kit.kit.sprites)) if (!sprites.has(name)) sprites.set(name, { ...s, file: `${id}/${s.file}` });
+    }
+    for (const [path, target] of Object.entries(CAST_OBJECT_ART_H)) {
+      const s = sprites.get(path);
+      expect(s, `${path} is not a kit sprite`).toBeDefined();
+      const png = readPng(`${kitDir}${s!.file}`);
+      expect(target, path).toBeLessThanOrEqual(opaqueHeight(png, s!.w, s!.h, s!.cols ?? s!.frames ?? 1, s!.frames ?? 1));
+    }
+  });
+});
+
+describe('the painted hanging sign is a kit prop at the size it has in the painting', () => {
+  test('both facings stand 73 art px high on the sheet and are cut to 73, so the reduction is the identity (ratio 1)', () => {
+    for (const name of ['sign_hanging', 'sign_hanging_r']) {
+      const png = readPng(fileURLToPath(new URL(`../../content/kit/core/props/${name}.png`, import.meta.url)));
+      expect([png.width, png.height]).toEqual([64, 128]);
+      expect(opaqueHeight(png, 64, 128, 1, 1)).toBe(CAST_OBJECT_ART_H[`props/${name}`]);
+    }
+  });
+});
+
 describe('reducing a frame', () => {
   test('the height follows the ratio and the feet stay on the ground row', () => {
     const src = body(12, 30);
