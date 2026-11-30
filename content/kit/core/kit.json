@@ -6362,6 +6362,121 @@
         },
         "scale": 1.19
       },
+      "chars/skeleton_die_front": {
+        "file": "chars/skeleton_die_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 7,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "front",
+          "verb": "die",
+          "frame_ms": 130,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_jump_left": {
+        "file": "chars/skeleton_jump_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "left",
+          "verb": "jump",
+          "frame_ms": 55,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_dig_left": {
+        "file": "chars/skeleton_dig_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "left",
+          "verb": "dig",
+          "frame_ms": 80,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_idle_front": {
+        "file": "chars/skeleton_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 7,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "front",
+          "verb": "idle",
+          "frame_ms": 200,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_sneak_left": {
+        "file": "chars/skeleton_sneak_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "left",
+          "verb": "sneak",
+          "frame_ms": 100,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
       "tiles/planks": {
         "file": "tiles/planks.png",
         "w": 64,
