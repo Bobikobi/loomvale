@@ -1,21 +1,20 @@
 /**
  * The valley's animals on the screen (public #916): the kernel steps them (`wildStep`, DECISIONS 2026-11-27) in a world this layer
  * holds for the session, and each one shown is drawn from its kind's sheets in the kit (`creature_clip`), the sheet of its heading,
- * walk while it moves and idle while it stands, the way the drawn wolf is (DECISIONS 2026-11-27 "The drawn wolf stands in the
+ * walk while it moves and an individual idle rhythm while it stands, following the drawn wolf (DECISIONS 2026-11-27 "The drawn wolf stands in the
  * valley"). A kind whose sheets are not all loaded draws its still (`still_of`) when the kit has one, else nothing; a sheet that lands
  * in the kit later is picked up with no code change. Display only: every rule is the kernel's.
  */
 import type * as Phaser from 'phaser';
 import { type Bundle, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
-import { type CreatureSprites, WalkWatch, clipFrame, creatureClipFor, creatureSheets, creatureX, viewOfHeading } from '../clips';
+import { type CreatureSprites, clipFrame, creatureClipFor, creatureSheets, creatureX, viewOfHeading } from '../clips';
 import { T } from '../config';
 import type { Dir } from '../input';
-import { baseOf, kitSprite, retex } from '../kitart';
-import { wildDrawnAt } from '../wild-view';
+import { baseOf, kitSprite, retex, setRel } from '../kitart';
+import { wildDrawnAt, wildIdleTime, wildPose } from '../wild-view';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
-  watch: WalkWatch;
   dir: Dir;
   verb: 'walk' | 'idle';
   start: number;
@@ -85,16 +84,19 @@ export class WildLife {
       if (!d) {
         const key = 'still' in look ? look.still : creatureSheets(this.b.sprites as CreatureSprites, a.kind)[0]!;
         const spr = kitSprite(this.scene, 0, 0, key, 0).setOrigin(0.5, 1);
-        d = { spr, watch: new WalkWatch(), dir: 'down', verb: 'idle', start: now };
+        d = { spr, dir: 'down', verb: 'idle', start: now };
         this.drawn.set(a.spot, d);
         this.onSprite(spr);
       }
       const drawn = wildDrawnAt(a, tick);
-      const x = (drawn.at[0] + 0.5) * T;
-      const y = (drawn.at[1] + 1) * T;
-      if ('sheets' in look) this.dress(d, a.kind, now, drawn.at, drawn.heading, drawn.tiles, x, y);
+      const pose = wildPose(a, drawn, tick);
+      const lowered = pose.pose === 'lowered';
+      const x = (pose.at[0] + 0.5) * T;
+      const y = (pose.at[1] + 1) * T + (lowered ? 0.75 : 0);
+      if ('sheets' in look) this.dress(d, a.kind, a.c.id, pose, now, x, y);
       else d.spr.setPosition(Math.round(x), Math.round(y));
-      d.spr.setDepth(Math.round(y)).setVisible(true);
+      setRel(d.spr, 1, lowered ? 0.91 : 1);
+      d.spr.setDepth(Math.round((drawn.at[1] + 1) * T)).setVisible(true);
     }
   }
 
@@ -133,9 +135,9 @@ export class WildLife {
    * The sheet of the way it heads (a right-facing animal is the left sheet flipped), walk while its drawn place moves and idle
    * while it stands; a flight plays the walk faster, by the tiles it covers in a think over a walk's. Its feet on (x, y).
    */
-  private dress(d: Drawn, kind: string, now: number, at: readonly [number, number], heading: readonly [number, number], tiles: number, x: number, y: number): void {
-    const verb = d.watch.walking(now, at) ? 'walk' : 'idle';
-    const face = viewOfHeading(heading, d.dir);
+  private dress(d: Drawn, kind: string, id: number, drawn: ReturnType<typeof wildPose>, now: number, x: number, y: number): void {
+    const verb = drawn.pose === 'walk' ? 'walk' : 'idle';
+    const face = viewOfHeading(drawn.heading, d.dir);
     if (face) d.dir = face.dir;
     const found = creatureClipFor(this.b.sprites as CreatureSprites, kind, verb, d.dir);
     if (!found) return;
@@ -149,10 +151,12 @@ export class WildLife {
       d.key = found.key;
     }
     const walkTiles = THINK_MS / this.b.params.walk_step_ms;
-    const quick = verb === 'walk' && tiles > walkTiles ? walkTiles / tiles : 1;
-    d.spr.setFrame(clipFrame(now - d.start, found.frames, found.frame_ms * quick, Infinity) ?? 0).setFlipX(found.flip);
+    const quick = verb === 'walk' && drawn.tiles > walkTiles ? walkTiles / drawn.tiles : 1;
+    const elapsed = drawn.pose === 'walk' ? now - d.start
+      : drawn.pose === 'idle' ? wildIdleTime(id, now, found.frames * found.frame_ms) : 0;
+    d.spr.setFrame(clipFrame(elapsed, found.frames, found.frame_ms * quick, Infinity) ?? 0).setFlipX(found.flip);
     // a quarter of a world unit is one art pixel: the image is placed on that grid
     const at4 = (v: number) => Math.round(v * 4) / 4;
-    d.spr.setPosition(at4(creatureX(x, found, baseOf(d.spr))), Math.round(y));
+    d.spr.setPosition(at4(creatureX(x, found, baseOf(d.spr))), at4(y));
   }
 }
