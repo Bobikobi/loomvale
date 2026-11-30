@@ -16,6 +16,7 @@
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import * as Phaser from 'phaser';
+import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -4004,11 +4005,21 @@ export class PaintedMount {
     }
   }
 
+  /**
+   * The painted page draws no air (16 px air shows as 8-pixel squares at this camera, and the veil is off by the owner's light rules), so an
+   * emitter that is hidden here, or sits under the hidden veil, is not stepped: `idleEmitter`. Called every frame; an emitter is made idle once.
+   */
   private hideAir(): void {
     for (const obj of this.world.children.list) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
-      if (key.startsWith('fx-') || key.startsWith('senses-')) (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
-      if (obj === this.world.veil) (obj as Phaser.GameObjects.Container).setVisible(false);
+      if (key.startsWith('fx-') || key.startsWith('senses-')) {
+        (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+        idleEmitter(this.world, obj);
+      }
+      if (obj === this.world.veil) {
+        (obj as Phaser.GameObjects.Container).setVisible(false);
+        for (const child of (obj as Phaser.GameObjects.Container).list) idleEmitter(this.world, child);
+      }
     }
   }
 
