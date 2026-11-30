@@ -66,6 +66,7 @@ describe('the notice where the words are written', () => {
   ])('the %s panel says the text is public on GitHub and asks for no name, e-mail or phone', (_kind, notice) => {
     expect(notice).toMatch(/public issue on GitHub/);
     expect(notice).toMatch(/anyone can read/);
+    expect(notice).toMatch(/may also be shown to the developers of the game once a person on the team has read it/);
     expect(notice).toMatch(/name, an e-mail or a phone number/);
     expect(notice).not.toMatch(/nothing about you is sent/i);
   });

@@ -24,6 +24,8 @@ export interface DevStore {
   hset(key: string, field: string, value: string): Promise<void>;
   hdel(key: string, ...fields: string[]): Promise<void>;
   hgetall(key: string): Promise<Record<string, string>>;
+  /** MGET: the values of many keys in one command, in the order asked; a missing key is null */
+  mget(keys: string[]): Promise<(string | null)[]>;
   hlen(key: string): Promise<number>;
   /** EXPIRE: the key goes away `ttlSeconds` from now (the store's own clock, no sweep job); a key that does not exist stays absent */
   expire(key: string, ttlSeconds: number): Promise<void>;
@@ -81,6 +83,10 @@ export function upstashDevStore(env: Record<string, string | undefined> = proces
     async hgetall(key) {
       const all = await redis.hgetall<Record<string, string>>(key);
       return all ? Object.fromEntries(Object.entries(all).map(([f, v]) => [f, String(v)])) : {};
+    },
+    async mget(keys) {
+      if (!keys.length) return [];
+      return (await redis.mget<(string | null)[]>(...keys)).map((v) => (v === null || v === undefined ? null : String(v)));
     },
     async hlen(key) {
       return await redis.hlen(key);

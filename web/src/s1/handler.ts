@@ -48,7 +48,10 @@ const reply = (status: number, headers?: Record<string, string>): Response => ne
 
 const isEndpoint = (name: string): name is S1Endpoint => ['visit', 'pickup', 'stop', 'report'].includes(name);
 
-export async function handleS1(store: S1Store | null, call: S1Call): Promise<Response> {
+/** The feed's intake for a placed-record report (STRIP_RULE R1, CT-3): the words only, given after the report is kept. Absent unless the host turns it on. */
+export type ReportSink = (text: string) => Promise<void>;
+
+export async function handleS1(store: S1Store | null, call: S1Call, reportSink?: ReportSink): Promise<Response> {
   if (call.method !== 'POST') return reply(405, { Allow: 'POST' });
   if (!isEndpoint(call.endpoint)) return reply(404);
   // same origin only: a browser page of another site is refused, a plain request (curl, the beacon of /play/) has no Origin or ours
@@ -94,6 +97,14 @@ export async function handleS1(store: S1Store | null, call: S1Call): Promise<Res
     case 'report': {
       const { id, text } = body as S1Report;
       await store.pushReport(id, text, call.now.getTime() + S1_REPORT_TTL_S * 1000);
+      // the record's number stays with the report in CT-3 and goes nowhere else: the feed gets the words alone
+      if (reportSink) {
+        try {
+          await reportSink(text);
+        } catch {
+          /* best effort, and nothing is logged */
+        }
+      }
       break;
     }
   }
