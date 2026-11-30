@@ -8,8 +8,8 @@ import { checkProp, checkProps, readLand, type Prop, type Rect } from '../src/oc
  * DECISIONS 2026-11-30, retry when tall things get their see-through). A prop may not grow its number, and a prop not listed has none.
  */
 const KNOWN: Record<string, number> = {
-  'dead_tree@27,2': 11,
-  'rubble@19,12': 468,
+  'dead_tree@27,2': 13,   // 11 at the figure's factor; #1050 cuts it to 95 (CAST_OBJECT_ART_H)
+  'rubble@19,12': 544,   // 468 at the figure's factor (40 px high); #1050 draws it at 54 (CAST_OBJECT_ART_H), and the same plate masses under the larger sprite are 544
 };
 
 function sprite(w: number, h: number): PNG {
