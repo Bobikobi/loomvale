@@ -44,7 +44,8 @@ export const FIGURE_DRAWN_ART_H = 67;
  * Placed kit objects that do NOT follow the figure's factor (FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art pixels of the opaque drawing each is
  * reduced to. The painting is not reduced, so an object that stands beside a painted twin must match the twin, not the figure; the table (lane valley-scale-59, 29.11, from the owner's
  * "objects too small or too big in every picture") names the twin or the real proportion of each. The lantern post (78, the small painted lamp posts) and the old sign (32) are
- * the owner's own cuts of 29.11 19:55; every other path here is the table's proposal. A path left out follows the factor (plants, mushrooms, dig spots, the stand-ins).
+ * the owner's own cuts of 29.11 19:55; every other path here is the table's proposal. A path left out follows the factor. The camp fires and rubble heap keep their pre-table
+ * heights this way.
  * Read by the cast reduction (tools/src/kit/cast-scale.ts).
  */
 export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
@@ -71,9 +72,6 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/stump': 22,
   'props/log_fallen': 40,
   'props/log_mossy': 35,
-  // camp and ruin: the painted stone ring, kept at today's height (the rubble heap has no row: it follows the figure's factor, 40, as before the table)
-  'props/campfire_lit': 58,
-  'props/campfire_unlit': 51,
   'props/hazard_pit': 40,
   // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
   'props/sign_hanging': 73,
