@@ -70,8 +70,10 @@ export function shadeOf(pal: readonly Rgb[], fill: Rgb): Rgb | undefined {
   const target: Rgb = [fill[0] * 0.5, fill[1] * 0.5, fill[2] * 0.5];
   let best: Rgb | undefined;
   let bestD = Infinity;
+  const ff = familyOf(fill);
   for (const c of pal) {
     if (luma(c) > fl - 6) continue;
+    if (ff && familyOf(c) !== ff) continue;
     const d = 0.299 * (c[0] - target[0]) ** 2 + 0.587 * (c[1] - target[1]) ** 2 + 0.114 * (c[2] - target[2]) ** 2;
     if (d < bestD) {
       bestD = d;
@@ -127,13 +129,34 @@ export function outlineFromFill(img: Rgba, cx: number, cy: number, w: number, h:
   return next.size;
 }
 
-/** Pass B over a whole sheet: every colour of a land hue family is replaced by the land ramp's colour at its lightness (one mapping per distinct colour, so equal colours stay equal). */
-export function landRemap(img: Rgba, ramps: LandRamps): number {
+/** How far pass B pulls a colour toward the land's ramp (0 = none, 1 = a full remap). A manager trial setting (F7, 30.11): the final strength is the owner's. `CAST_PULL` overrides it for the full-versus-half numbers. */
+export const LAND_PULL = process.env.CAST_PULL !== undefined ? Number(process.env.CAST_PULL) : 0.5;
+
+/** Pass B over a whole sheet: every colour of a land hue family moves LAND_PULL of the way to the land ramp's colour at its lightness (one mapping per distinct colour, so equal colours stay equal). The lightest colour of each family in the sheet stays as drawn, so a canopy keeps its highlight; a colour lighter than the ramp's top step and a dark neutral (ink) stay too. */
+export function landRemap(img: Rgba, ramps: LandRamps, pull: number = LAND_PULL): number {
   const map = new Map<number, number>();
-  for (const c of paletteColours(img)) {
+  const lightest = new Map<string, Rgb>();
+  const fams = new Map<string, string>();
+  const cols = paletteColours(img);
+  for (const c of cols) {
     const fam = familyOf(c);
-    const to = fam ? landColour(ramps, fam, luma(c)) : undefined;
-    if (to) map.set((c[0] << 16) | (c[1] << 8) | c[2], (to[0] << 16) | (to[1] << 8) | to[2]);
+    if (!fam) continue;
+    fams.set(c.join(','), fam);
+    const best = lightest.get(fam);
+    if (!best || luma(c) > luma(best)) lightest.set(fam, c);
+  }
+  for (const c of cols) {
+    const fam = fams.get(c.join(','));
+    if (!fam) continue;
+    const top = lightest.get(fam)!;
+    if (pull < 1 && c[0] === top[0] && c[1] === top[1] && c[2] === top[2]) continue;
+    if (fam === 'stone' && luma(c) < INK_LUMA) continue;
+    const steps = ramps.families[fam]?.steps;
+    if (steps?.length && luma(c) > luma(steps[steps.length - 1]!)) continue;
+    const full = landColour(ramps, fam, luma(c));
+    if (!full) continue;
+    const to = [0, 1, 2].map((k) => Math.round(c[k]! + (full[k]! - c[k]!) * pull));
+    map.set((c[0] << 16) | (c[1] << 8) | c[2], (to[0]! << 16) | (to[1]! << 8) | to[2]!);
   }
   let changed = 0;
   for (let i = 0; i < img.width * img.height; i++) {

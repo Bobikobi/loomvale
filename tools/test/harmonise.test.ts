@@ -53,7 +53,7 @@ describe('the families of the land', () => {
 describe('pass A, the outline from the fill', () => {
   test('a shade darker than the fill and nearest to half of it; none when the fill is the darkest the sheet has', () => {
     expect(shadeOf([INK, DARK_LEAF, LEAF], LEAF)).toEqual(DARK_LEAF);
-    expect(shadeOf([INK, DARK_LEAF], DARK_LEAF)).toEqual(INK);
+    expect(shadeOf([INK, DARK_LEAF], DARK_LEAF)).toBeUndefined(); // the ink is no green: a shade is of the fill's own family
     expect(shadeOf([DARK_LEAF], DARK_LEAF)).toBeUndefined();
   });
   test('edge ink takes the shade of the fill, inner ink stays, the shape and the fill do not move', () => {
@@ -73,12 +73,28 @@ describe('pass A, the outline from the fill', () => {
 describe('pass B, the land ramps', () => {
   test('green and wood colours take the land\'s, red and the ink stay', () => {
     const img = leaf();
-    const changed = landRemap(img, LAND_RAMPS);
+    const changed = landRemap(img, LAND_RAMPS, 1);
     expect(changed).toBeGreaterThan(0);
-    expect(px(img, 3, 3)).not.toEqual([...LEAF]);
-    expect(familyOf(px(img, 3, 3) as unknown as Rgb)).toBe('green');
+    expect(px(img, 5, 5)).not.toEqual([...DARK_LEAF]);
+    expect(familyOf(px(img, 5, 5) as unknown as Rgb)).toBe('green');
+    expect(px(img, 3, 3)).toEqual([...LEAF]); // lighter than the ramp's top step: kept
     expect(px(img, 4, 5)).toEqual([...RED]);
     expect(px(img, 4, 4)).toEqual([...INK]);
+  });
+});
+
+describe('pass B at a pull', () => {
+  test('half a pull moves the darker greens part of the way and keeps the sheet\'s lightest green', () => {
+    const full = leaf();
+    const half = leaf();
+    landRemap(full, LAND_RAMPS, 1);
+    landRemap(half, LAND_RAMPS, 0.5);
+    const dark = px(half, 5, 5);
+    const darkFull = px(full, 5, 5);
+    const darkOrig = [...DARK_LEAF];
+    for (let k = 0; k < 3; k++) expect(Math.abs(dark[k]! - (darkOrig[k]! + darkFull[k]!) / 2)).toBeLessThanOrEqual(1);
+    expect(px(half, 3, 3)).toEqual([...LEAF]);
+    expect(px(half, 4, 5)).toEqual([...RED]);
   });
 });
 
