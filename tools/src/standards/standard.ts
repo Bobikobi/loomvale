@@ -51,6 +51,8 @@ export interface Standard {
   known_misses: { id: string; why: string }[];
   separation: { worst_liked: number | null; best_rejected: number | null; margin: number | null; separates: boolean };
   finding: string;
+  /** SHA-256 of the local grade grids, when available. */
+  fixtures_sha256?: string;
 }
 
 export class StandardMissing extends Error {}
@@ -65,7 +67,9 @@ export function requireStandard(tool: ToolId, dir: string = STANDARDS_DIR): Stan
   } catch {
     throw new StandardMissing(`standard unreadable: tools/standards/${tool}.json is not JSON - run pnpm standards:recompute --tool ${tool}`);
   }
-  if (s.tool !== tool || typeof s.threshold !== 'number') throw new StandardMissing(`standard malformed: tools/standards/${tool}.json has no tool/threshold - run pnpm standards:recompute --tool ${tool}`);
+  if (s === null || s.tool !== tool || !Number.isFinite(s.threshold) || !Array.isArray(s.liked) || !Array.isArray(s.must_fail)) {
+    throw new StandardMissing(`standard malformed: tools/standards/${tool}.json has invalid tool, threshold or example sets - run pnpm standards:recompute --tool ${tool}`);
+  }
   return s;
 }
 
@@ -84,6 +88,7 @@ export interface Adapter<Ctx> {
   /** examples the tool makes itself: its own gate failures */
   extraMustFail?: (ctx: Ctx) => Example[];
   blindSpots?: (ctx: Ctx) => BlindSpot[];
+  findingDetail?: (result: { liked: Example[]; mustFail: Example[]; margin: number | null; blindSpots: BlindSpot[]; rows: VerdictRow[]; unscored: Standard['unscored'] }) => string;
 }
 
 const LIKE = new Set(['liked', 'best', 'accepted']);
@@ -97,7 +102,7 @@ export function liveRows(rows: readonly VerdictRow[]): VerdictRow[] {
 
 export interface Recomputed { standard: Standard; misses: { id: string; why: string; known: boolean }[]; changed: boolean }
 
-export function recompute<Ctx>(adapter: Adapter<Ctx>, allRows: readonly VerdictRow[], prev: Standard | null, ctx: Ctx): Recomputed {
+export function recompute<Ctx>(adapter: Adapter<Ctx>, allRows: readonly VerdictRow[], prev: Standard | null, ctx: Ctx, fixtureHash = prev?.fixtures_sha256): Recomputed {
   const rows = liveRows(allRows).filter(adapter.selects);
   const liked: Example[] = [];
   const mustFail: Example[] = [];
@@ -146,11 +151,13 @@ export function recompute<Ctx>(adapter: Adapter<Ctx>, allRows: readonly VerdictR
   const old = withRecipe.find((x) => x.row.id === prev?.default_recipe_row);
   if (old !== undefined && (best === null || old.e.score <= best.e.score)) best = old;
 
-  const finding = separation.separates
+  const summary = separation.separates
     ? `separates: every liked result scores at most ${worstLiked}, every rejected one at least ${bestRejected} (margin ${separation.margin})`
     : misses.length > 0
       ? `does NOT separate: ${misses.length} verdict${misses.length === 1 ? '' : 's'} the scorer cannot hold (see known_misses and the SCORER MISS lines)`
       : 'cannot be tested yet: needs at least one liked and one rejected result with numbers';
+  const blindSpots = adapter.blindSpots?.(ctx) ?? [];
+  const detail = adapter.findingDetail?.({ liked, mustFail, margin: separation.margin, blindSpots, rows, unscored });
 
   const standard: Standard = {
     tool: adapter.tool,
@@ -163,11 +170,12 @@ export function recompute<Ctx>(adapter: Adapter<Ctx>, allRows: readonly VerdictR
     default_recipe_row: best === null ? null : best.row.id,
     liked,
     must_fail: mustFail,
-    blind_spots: adapter.blindSpots?.(ctx) ?? [],
+    blind_spots: blindSpots,
     unscored,
     known_misses: prev?.known_misses ?? [],
     separation,
-    finding,
+    finding: detail ? `${summary}. ${detail}` : summary,
+    ...(fixtureHash === undefined ? {} : { fixtures_sha256: fixtureHash }),
   };
   return { standard, misses, changed: prev === null || JSON.stringify(prev) !== JSON.stringify(standard) };
 }

@@ -1553,5 +1553,5 @@
   "margin": 0.046,
   "separates": true
  },
- "finding": "separates: every liked result scores at most 1, every rejected one at least 1.046 (margin 0.046)"
+ "finding": "separates: every liked result scores at most 1, every rejected one at least 1.046 (margin 0.046). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
 }

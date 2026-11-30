@@ -3,8 +3,7 @@
  *
  * Both pictures are reduced to a 64 x 36 grid of block-mean sRGB (a 30 px block of a 1920 x 1080 frame, so the reduction is a hard blur), and the score
  * is the mean CIE76 distance between the two grids' Lab values. It is `grade-fit.ts`'s own measure (blurred Lab distance to the target) taken on the
- * grid, so a standard's examples can live in the repo as numbers: CI has no pictures. A target mock-up never enters git as a picture; a 64 x 36 grid of it
- * (a thirtieth of the frame's width) is the numbers the scorer reads.
+ * grid. The target and its grid stay local. The ledger records the scalar score and fitted recipe for recompute in CI.
  *
  * Lower is better. A picture passes when its score is at or under the standard's threshold (`tools/standards/grade.json`).
  */

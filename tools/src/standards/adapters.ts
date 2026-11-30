@@ -1,27 +1,39 @@
 /**
  * The two tools with a standard so far (public #1066, part 3): the grade pass and the animation gates. Each adapter says which ledger rows judge the
- * tool, and how a row becomes scored examples. The inputs that cannot come from the ledger itself (a picture's grid, a clip's gate numbers) live in two
- * files beside the standards, written by the backfill and by `pnpm verdict add`, so CI and another machine need no picture:
+ * tool, and how a row becomes scored examples. CI uses the measured grade scores in the ledger and the clip gate numbers beside the standards.
  *
- *   grade-fixtures.json   row id -> { result, target }  the 64 x 36 grids of the picture he saw and the look it was held to
+ *   .scratch/standards-local/grade-fixtures.json   local grids for independently rescoring the original grade verdicts
  *   clip-numbers.json     the gate numbers of each clip he saw, of each clip a gate failed, and of each clip the builder's eye refused
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { REPO_ROOT } from '../load';
 import { STANDARDS_DIR, readStandard, recompute, type Adapter, type BlindSpot, type Example, type Recomputed } from './standard';
 import { CLIP_SCORER, CLIP_THRESHOLD, failedGates, scoreClip, type ClipNumbers } from './clip-score';
 import { GRADE_SCORER, gridFromBase64, scoreGrids } from './grade-score';
 import type { ToolId, VerdictRow } from './verdict';
 
 export interface GradeFixture { result: string; target: string }
-export interface GradeCtx { fixtures: Record<string, GradeFixture> }
+export interface GradeCtx { fixtures: Record<string, GradeFixture>; sha256?: string }
 
-export const gradeFixturesPath = (dir: string = STANDARDS_DIR): string => join(dir, 'grade-fixtures.json');
+export const gradeFixturesPath = (dir: string = STANDARDS_DIR): string => join(
+  resolve(dir) === join(REPO_ROOT, 'tools/standards') ? REPO_ROOT : dir,
+  '.scratch/standards-local',
+  'grade-fixtures.json',
+);
 export const clipNumbersPath = (dir: string = STANDARDS_DIR): string => join(dir, 'clip-numbers.json');
 
 export function loadGradeCtx(dir: string = STANDARDS_DIR): GradeCtx {
   const p = gradeFixturesPath(dir);
-  return { fixtures: existsSync(p) ? ((JSON.parse(readFileSync(p, 'utf8')) as { fixtures: Record<string, GradeFixture> }).fixtures ?? {}) : {} };
+  if (!existsSync(p)) return { fixtures: {} };
+  const bytes = readFileSync(p);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const expected = readStandard('grade', dir)?.fixtures_sha256;
+  if (expected !== undefined && sha256 !== expected) {
+    throw new Error(`grade.json fixtures_sha256 mismatch for grade-fixtures.json: expected ${expected}, got ${sha256}`);
+  }
+  return { fixtures: (JSON.parse(bytes.toString('utf8')) as { fixtures: Record<string, GradeFixture> }).fixtures, sha256 };
 }
 
 /** The score of a fixture, from its two grids: what the scorer says of the picture he saw. */
@@ -32,10 +44,21 @@ export const gradeAdapter: Adapter<GradeCtx> = {
   scorer: GRADE_SCORER,
   selects: (r: VerdictRow) => r.tool === 'grade' && r.subject === 'grade-light',
   examples: (row, ctx): Example[] => {
-    // the score is computed from the stored grids, never read back from a number somebody typed
     const f = ctx.fixtures[row.id];
-    if (f === undefined) return [];
-    return [{ id: row.id, row: row.id, by: 'owner', label: row.what, score: scoreFixture(f) }];
+    const recorded = row.numbers?.['score'];
+    const score = f === undefined ? recorded : scoreFixture(f);
+    if (score === undefined) return [];
+    if (recorded !== undefined && score !== recorded) {
+      throw new Error(`grade score mismatch for ${row.id}: ledger ${recorded}, scorer ${score}`);
+    }
+    return [{ id: row.id, row: row.id, by: 'owner', label: row.what, score }];
+  },
+  findingDetail: ({ liked, mustFail, margin }) => {
+    const hours = new Set([...liked, ...mustFail].map((e) => e.id));
+    if (hours.size === 3 && ['day', 'sunset', 'evening'].every((hour) => hours.has(`hub:valley-grade-result:${hour}`))) {
+      return `The margin is thin: ${margin} dE on three pictures at shipped hours day 13:24, sunset 18:30 and evening 20:30.`;
+    }
+    return '';
   },
 };
 
@@ -77,6 +100,11 @@ export const clipAdapter: Adapter<ClipCtx> = {
     Object.entries(ctx.table.gate_fails).map(([id, n]) => ({ id: `gate:${id}`, row: null, by: 'gate' as const, label: `${id} fails ${failedGates(n).map((g) => `gate ${g}`).join(' and ')}`, score: scoreClip(n) })),
   blindSpots: (ctx): BlindSpot[] =>
     Object.entries(ctx.table.eye_fails).map(([id, n]) => ({ id: `eye:${id}`, label: id, score: scoreClip(n), why: n.why })),
+  findingDetail: ({ blindSpots, rows, unscored }) => {
+    const unscoredIds = new Set(unscored.map((e) => e.row));
+    const rejected = rows.filter((r) => r.verdict === 'rejected' && unscoredIds.has(r.id)).length;
+    return `The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: ${blindSpots.length} eye-rejected clips passed every gate. ${unscored.length} owner verdict rows are unscored, including ${rejected} rejections.`;
+  },
 };
 
 /** The tools that have a standard; a third joins by an adapter here and a name in `TOOLS`. */
@@ -84,7 +112,10 @@ export const STANDARD_TOOLS: readonly ToolId[] = ['grade', 'clip-gates'];
 
 export function recomputeTool(tool: ToolId, rows: readonly VerdictRow[], dir: string = STANDARDS_DIR): Recomputed {
   const prev = readStandard(tool, dir);
-  if (tool === 'grade') return recompute(gradeAdapter, rows, prev, loadGradeCtx(dir));
+  if (tool === 'grade') {
+    const ctx = loadGradeCtx(dir);
+    return recompute(gradeAdapter, rows, prev, ctx, ctx.sha256);
+  }
   if (tool === 'clip-gates') return recompute(clipAdapter, rows, prev, loadClipCtx(dir));
   throw new Error(`no standard is built for tool ${tool} yet (${STANDARD_TOOLS.join(', ')})`);
 }

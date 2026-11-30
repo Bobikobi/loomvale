@@ -77,5 +77,6 @@
   "margin": 1.92,
   "separates": true
  },
- "finding": "separates: every liked result scores at most 12.52, every rejected one at least 14.44 (margin 1.92)"
+ "finding": "separates: every liked result scores at most 12.52, every rejected one at least 14.44 (margin 1.92). The margin is thin: 1.92 dE on three pictures at shipped hours day 13:24, sunset 18:30 and evening 20:30.",
+ "fixtures_sha256": "2487044b27fb2768ba932b9356090cab992fae5c34bdeba232c3551802de92b3"
 }

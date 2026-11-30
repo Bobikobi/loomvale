@@ -4,17 +4,17 @@
  * to run without their standard.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { clipAdapter, gradeAdapter, loadClipCtx, loadGradeCtx, recomputeTool, scoreFixture, type ClipCtx, type GradeCtx } from '../src/standards/adapters';
+import { clipAdapter, gradeAdapter, gradeFixturesPath, loadClipCtx, loadGradeCtx, recomputeTool, scoreFixture, type ClipCtx, type GradeCtx } from '../src/standards/adapters';
 import { CLIP_LIMITS, CLIP_THRESHOLD, failedGates, gateShares, scoreClip } from '../src/standards/clip-score';
 import { GRID_H, GRID_W, gridFromBase64, gridToBase64, scoreGrids, type Grid } from '../src/standards/grade-score';
 import { StandardMissing, STANDARDS_DIR, readStandard, recompute, requireStandard, type Standard } from '../src/standards/standard';
-import { readLedger, type VerdictRow } from '../src/standards/verdict';
+import { LEDGER_PATH, readLedger, type VerdictRow } from '../src/standards/verdict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const scratch = mkdtempSync(join(tmpdir(), 'standards-'));
@@ -132,8 +132,12 @@ function holds(tool: 'grade' | 'clip-gates', rescored: (id: string) => number | 
   });
 }
 
-describe('the grade standard (the owner\'s day and sunset against his evening)', () => {
-  const ctx = loadGradeCtx();
+const haveGradeFixtures = existsSync(gradeFixturesPath());
+if (!haveGradeFixtures) console.warn('grade fixture tests skipped: .scratch/standards-local/grade-fixtures.json is missing');
+
+describe.skipIf(!haveGradeFixtures)('the grade standard (the owner\'s day and sunset against his evening)', () => {
+  let ctx: GradeCtx;
+  beforeAll(() => { ctx = loadGradeCtx(); });
   holds('grade', (id) => (ctx.fixtures[id] === undefined ? undefined : scoreFixture(ctx.fixtures[id])));
   const s = readStandard('grade') as Standard;
 
@@ -177,7 +181,7 @@ describe('the clip gates standard', () => {
   });
 
   test('what the gates cannot see is written down: clips the builder\'s eye refused that every gate passed', () => {
-    expect(s.blind_spots.length).toBeGreaterThan(0);
+    expect(s.blind_spots).toHaveLength(19);
     expect(s.blind_spots.every((b) => b.score <= 1)).toBe(true);
     expect(s.finding).toBeTruthy();
   });
@@ -185,7 +189,8 @@ describe('the clip gates standard', () => {
   test('no clip the owner refused has gate numbers, and the standard says so', () => {
     const owner = s.must_fail.filter((e) => e.by === 'owner');
     expect(owner).toEqual([]);
-    expect(s.unscored.length).toBeGreaterThan(0);
+    expect(s.unscored).toHaveLength(20);
+    expect(s.unscored.filter((e) => e.why.startsWith('rejected,'))).toHaveLength(2);
   });
 });
 
@@ -279,17 +284,80 @@ describe('the guards', () => {
     expect(STANDARDS_DIR).toContain('standards');
   });
 
-  test('grade-fit refuses to run without the grade standard', () => {
-    const r = spawnSync(join(root, 'node_modules', '.bin', 'tsx'), ['tools/src/light/grade-fit.ts', 'a.png', 'b.png', fresh()], { cwd: root, encoding: 'utf8', env: { ...process.env, VERDICT_STANDARDS_DIR: fresh() } });
-    expect(r.status).toBe(1);
-    expect(r.stderr.trim()).toMatch(/^standard missing: tools\/standards\/grade\.json - run pnpm standards:recompute --tool grade/);
-    expect(r.stderr.trim().split('\n')).toHaveLength(1);
-  }, 60_000);
+  const havePython = spawnSync('python3', ['-I', '-c', 'import numpy, PIL'], { encoding: 'utf8' }).status === 0;
+  for (const [tool, command, ...args] of [
+    ['grade', process.execPath, '--import', 'tsx', 'tools/src/light/grade-fit.ts', 'a.png', 'b.png', join(scratch, 'grade-output')],
+    ['clip-gates', 'python3', '-I', 'tools/anim/prod/process.py', 'x.png', '--kept', 'k', '--out', 'o', '--race', 'human', '--motion', 'walk'],
+  ] as const) {
+    test.skipIf(tool === 'clip-gates' && !havePython).each(['missing', 'malformed'] as const)('%s standard stops ' + tool + ' with one error line', (problem) => {
+      const dir = fresh();
+      if (problem === 'malformed') {
+        writeFileSync(join(dir, `${tool}.json`), JSON.stringify({ tool, threshold: '1', liked: [], must_fail: [] }));
+      }
+      const r = spawnSync(command, args, { cwd: root, encoding: 'utf8', env: { ...process.env, VERDICT_STANDARDS_DIR: dir } });
+      const repair = `run pnpm standards:recompute --tool ${tool}`;
+      const reason = problem === 'malformed'
+        ? ` has invalid tool, threshold or example sets - ${repair}`
+        : ` - ${repair} ${tool === 'grade' ? 'before grade runs' : 'before clips are processed'}`;
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toBe(`standard ${problem}: tools/standards/${tool}.json${reason}\n`);
+    });
+  }
+});
 
-  const havePython = spawnSync('python3', ['-c', 'import numpy, PIL'], { encoding: 'utf8' }).status === 0;
-  test.skipIf(!havePython)('process.py refuses to run without the clip standard', () => {
-    const r = spawnSync('python3', ['-I', 'tools/anim/prod/process.py', 'x.png', '--kept', 'k', '--out', 'o', '--race', 'human', '--motion', 'walk'], { cwd: root, encoding: 'utf8', env: { ...process.env, VERDICT_STANDARDS_DIR: fresh() } });
-    expect(r.status).not.toBe(0);
-    expect(r.stderr.trim()).toContain('standard missing: tools/standards/clip-gates.json - run pnpm standards:recompute --tool clip-gates');
+describe('recompute from the ledger through pnpm', () => {
+  const run = (dir: string, ...args: string[]) => spawnSync('pnpm', args, {
+    cwd: root, encoding: 'utf8', timeout: 10_000, env: { ...process.env, VERDICT_STANDARDS_DIR: dir },
   });
+  const rebuild = (dir: string) => run(dir, 'standards:recompute', '--tool', 'grade');
+  const add = (dir: string, id: string, verdict: 'liked' | 'rejected', ...extra: string[]) => {
+    const r = run(dir, 'verdict', 'add', '--id', id, '--source', 'chat', '--subject', 'grade-light', '--tool', 'grade', '--verdict', verdict, '--words', 'Synthetic grade verdict', ...extra);
+    expect(r.status, r.stderr || r.stdout).toBe(0);
+    expect(r.stdout).toContain(`added ${id}`);
+  };
+
+  test('a rejection the scorer cannot separate prints one SCORER MISS and exits 3', () => {
+    const dir = fresh();
+    const grid = (v: number): string => Buffer.alloc(GRID_W * GRID_H * 3, v).toString('base64');
+    const target = grid(128);
+    const accepted = { result: grid(135), target };
+    const path = gradeFixturesPath(dir);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ fixtures: {
+      'chat:liked': accepted,
+      'chat:reject-far': { result: grid(170), target },
+      'chat:reject-close': accepted,
+    } }));
+    add(dir, 'chat:liked', 'liked');
+    add(dir, 'chat:reject-far', 'rejected');
+    const baseline = rebuild(dir);
+    expect(baseline.status, baseline.stderr || baseline.stdout).toBe(0);
+
+    add(dir, 'chat:reject-close', 'rejected');
+    const miss = rebuild(dir);
+    expect(miss.status, miss.stderr || miss.stdout).toBe(3);
+    expect(miss.stdout.split('\n').filter((line) => line.startsWith('SCORER MISS'))).toEqual([
+      expect.stringMatching(/^SCORER MISS grade chat:reject-close: /),
+    ]);
+    expect(readStandard('grade', dir)?.separation.separates).toBe(false);
+  }, 20_000);
+
+  test('a better liked fit becomes the default and a rejection joins must-fail', () => {
+    const dir = fresh();
+    copyFileSync(LEDGER_PATH, join(dir, 'verdicts.jsonl'));
+    copyFileSync(join(STANDARDS_DIR, 'grade.json'), join(dir, 'grade.json'));
+    const before = readStandard('grade', dir);
+    const better = { fit: 'grade-fit', blur: 6, fit_name: 'test-better' };
+    expect(before?.default_recipe_row).toBe('hub:valley-grade-result:day');
+    add(dir, 'chat:test-better', 'liked', '--numbers', 'score=1', '--recipe', JSON.stringify(better));
+    let r = rebuild(dir);
+    expect(r.status, r.stderr || r.stdout).toBe(0);
+    expect.soft(readStandard('grade', dir)).toMatchObject({ default_recipe_row: 'chat:test-better', default_recipe: better, threshold: before?.threshold });
+
+    add(dir, 'chat:test-rejected', 'rejected', '--numbers', 'score=30');
+    r = rebuild(dir);
+    expect(r.status, r.stderr || r.stdout).toBe(0);
+    expect(readStandard('grade', dir)?.must_fail).toContainEqual(expect.objectContaining({ row: 'chat:test-rejected', score: 30 }));
+  }, 20_000);
 });

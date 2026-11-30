@@ -17,7 +17,7 @@ import { REPO_ROOT } from '../load';
 import { PRIVATE_RULES } from '../private-strings';
 import { INDEX_PATH, foldIndex, parseIndex, type Draft } from '../art/drafts';
 
-export const LEDGER_PATH = join(REPO_ROOT, 'tools/standards/verdicts.jsonl');
+export const LEDGER_PATH = join(process.env['VERDICT_STANDARDS_DIR'] ?? join(REPO_ROOT, 'tools/standards'), 'verdicts.jsonl');
 
 export const SOURCES = ['chat', 'hub', 'lands'] as const;
 export type Source = (typeof SOURCES)[number];
@@ -263,7 +263,7 @@ export function listRows(rows: readonly VerdictRow[], opts: { tool?: string; sub
   return rows.filter((r) => (opts.tool === undefined || r.tool === opts.tool) && (opts.subject === undefined || r.subject === opts.subject) && (opts.verdict === undefined || r.verdict === opts.verdict));
 }
 
-/** `pnpm verdict add --source chat|hub|lands --subject ... --verdict ... --words "..." --shown a,b [--tool id] [--what text] [--at time] [--context c] [--id id] [--numbers k=v,k=v] [--supersedes id]` and `list [--tool id] [--subject s] [--verdict v]`. */
+/** `pnpm verdict add --source chat|hub|lands --subject ... --verdict ... --words "..." --shown a,b [--tool id] [--what text] [--at time] [--context c] [--id id] [--numbers k=v,k=v] [--recipe JSON] [--supersedes id]` and `list [--tool id] [--subject s] [--verdict v]`. */
 export function runCli(argv: readonly string[], ledger: string = LEDGER_PATH, drafts?: DraftLookup, now: () => string = () => new Date().toISOString().slice(0, 19)): { code: number; out: string } {
   const [cmd, ...rest] = argv;
   const flags = new Map<string, string>();
@@ -300,7 +300,19 @@ export function runCli(argv: readonly string[], ledger: string = LEDGER_PATH, dr
     ...(need('supersedes') !== undefined ? { supersedes: need('supersedes') as string } : {}),
   };
   const recipe = recipeFor(shown, drafts);
-  if (recipe !== null) row.recipe = recipe;
+  const suppliedRecipe = need('recipe');
+  if (recipe !== null) {
+    if (suppliedRecipe !== undefined) return { code: 2, out: '--recipe cannot replace a shown draft\'s recorded recipe' };
+    row.recipe = recipe;
+  } else if (suppliedRecipe !== undefined) {
+    try {
+      const fit: unknown = JSON.parse(suppliedRecipe);
+      if (typeof fit !== 'object' || fit === null || Array.isArray(fit)) throw new Error();
+      row.recipe = fit as Record<string, unknown>;
+    } catch {
+      return { code: 2, out: '--recipe expects a JSON object of recorded settings' };
+    }
+  }
   const res = appendRows([row], ledger);
   if (res.refused.length > 0) return { code: 1, out: `refused ${row.id}:\n- ${res.refused[0]?.problems.join('\n- ')}` };
   if (res.same.length > 0 || res.changed.length > 0) return { code: 1, out: `${row.id} is already in the ledger (a changed word is a new row with --supersedes)` };

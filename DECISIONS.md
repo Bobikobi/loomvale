@@ -5438,3 +5438,12 @@ The owner, 30.11 about 00:0x, in the manager's chat: "the privacy checker should
 **What:** each animal's id gives its idle sheet a phase, a pace (85-115% of the sheet's rate) and an occasional standing turn and shuffle that never moves its kernel tile. ALERT holds facing the kernel's source. Roe walk to a reachable water edge within roam during 05:00-08:00 and 17:00-20:00 (CREATURE_BEHAVIOUR 4), drink for seven think steps (a proposal inside HUNTING 2's 4-12 step GRAZE beat), then walk back to their anchor; the trip yields to ALERT and FLEE as GRAZE does. GRAZE and DRINK use a lowered idle pose (3 art px down, 91% height) until layer B's clips land, so 0 generations.
 **Why:** the owner, 29.11: "animals walk to drink water, stop to eat, look to the sides in fear at a noise, natural movements even when they stand still". Water is the 114 `~` cells of the painted valley's ground; a headless dusk sweep found a reachable edge for all seven roe.
 **Retry when:** layer B's clips (graze, drink, alert) replace the code dip; the drink length is measured in play. **Model:** Codex (gpt-6.2-sol, high) from the manager's brief. **Link:** public #1027.
+
+## 2026-11-30 ✅ Every owner verdict is a ledger row and each tool is held to a standard rebuilt from it (public #1066)
+
+Backfilled the owner's verdicts and rebuilt the grade and clip-gates standards from the ledger. The generating tools require their standards, and the grade uses the best liked fit as its default recipe.
+Grade separation is a thin 1.92 dE across three pictures at the shipped hours of 13:24, 18:30 and 20:30.
+Liked clips and gate failures separate by 0.046. All gates passed 19 clips rejected by eye, and 20 verdict rows lack gate numbers, including both owner rejection rows.
+The owner's newer word on the same grade frames (30.11 09:25, hub valley-grade-result: day and sunset "needs work", evening none) supersedes the liked rows of 29.11; those rows and the scorer terms that must fail them (chroma, contrast, clarity against the target) follow in the next pull request.
+The standards preserve what the measured scores can reproduce. Revisit them with more graded pictures and gate numbers for clips the owner rejected.
+Codex (gpt-6.2-sol, high). [Public #1066](https://github.com/Bobikobi/loomvale/issues/1066).

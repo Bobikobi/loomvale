@@ -9,15 +9,15 @@
  * an explicit table; a pick word it does not hold stops the backfill and prints itself. Only what he said becomes a row: an option he did not pick has none,
  * a free-text answer with no choice has none (counted as skipped), and a recipe is joined only where the shown picture IS a draft by hash.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { REPO_ROOT } from '../load';
 import { gradeFixturesPath, type GradeFixture } from './adapters';
 import { buildClipTable, writeClipTable } from './clip-table';
 import { gridOfPng, gridToBase64, scoreGrids } from './grade-score';
 import {
-  LEDGER_PATH, SUBJECTS, appendRows, retiredOr, loadDrafts, recipeFor, rowProblems, shownRef,
+  LEDGER_PATH, SUBJECTS, appendRows, retiredOr, recipeFor, rowProblems, shownRef,
   type AppendResult, type DraftLookup, type ShownRef, type Subject, type ToolId, type Verdict, type VerdictRow,
 } from './verdict';
 
@@ -238,6 +238,7 @@ export function writeGradeFixtures(fixtures: Record<string, GradeFixture>, dir: 
   const path = gradeFixturesPath(dir);
   const have = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { fixtures: Record<string, GradeFixture> }).fixtures : {};
   const all = Object.fromEntries(Object.entries({ ...have, ...fixtures }).sort(([a], [b]) => (a < b ? -1 : 1)));
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify({ _why: 'The inputs of the grade standard (tools/src/standards/grade-score.ts): for each grade verdict, the 64 x 36 block-mean grids (one byte a channel, base64) of the picture he saw and of the look it was held to. The target is a Gemini mock-up that never enters git as a picture; this is its thirtieth-width numbers. Written by pnpm verdict:backfill, read by pnpm standards:recompute.', fixtures: all }, null, 1)}\n`);
 }
 

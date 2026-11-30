@@ -5,7 +5,7 @@
 
 SRC are 128 x 128 PNGs in play order (files, or folders holding f*.png). Writes OUT/<race>/<motion>-<view>[-<variant>]/f00.png..
 and clip.json (the gate numbers and the facts passed in). The eye read (gate d) and the verdict are added with `verdict.py`."""
-import argparse, glob, json, os, sys
+import argparse, glob, json, math, os, sys
 from pathlib import Path
 from PIL import Image
 import numpy as np
@@ -48,12 +48,17 @@ def ints(s):
 def load_standard():
     """The clip gates' standard (public #1066): process.py runs only with it loaded. One clear line when it is missing."""
     path = Path(os.environ.get("VERDICT_STANDARDS_DIR") or Path(__file__).resolve().parents[2] / "standards") / "clip-gates.json"
+    repair = "run pnpm standards:recompute --tool clip-gates"
     try:
         std = json.loads(path.read_text())
-        if std["tool"] != "clip-gates" or "threshold" not in std:
-            raise ValueError
-    except (OSError, ValueError, KeyError):
-        sys.exit("standard missing: tools/standards/clip-gates.json - run pnpm standards:recompute --tool clip-gates before clips are processed")
+    except FileNotFoundError:
+        sys.exit(f"standard missing: tools/standards/clip-gates.json - {repair} before clips are processed")
+    except (OSError, ValueError):
+        sys.exit(f"standard unreadable: tools/standards/clip-gates.json - {repair}")
+    if (not isinstance(std, dict) or std.get("tool") != "clip-gates"
+            or type(std.get("threshold")) not in (int, float) or not math.isfinite(std["threshold"])
+            or not isinstance(std.get("liked"), list) or not isinstance(std.get("must_fail"), list)):
+        sys.exit(f"standard malformed: tools/standards/clip-gates.json has invalid tool, threshold or example sets - {repair}")
     return std
 
 
