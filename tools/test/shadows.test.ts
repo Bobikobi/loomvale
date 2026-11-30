@@ -227,3 +227,29 @@ describe('ground shadow as its own class (ground.ts)', () => {
     expect(canopyPatches({ w, h, lumas: [lumaOf(crown), lumaOf(crown)], colours: [crown, crown], trees: new Uint8Array(w * h) })).toEqual([]);
   });
 });
+
+describe('what the owner judged on the cards (30 November 2026)', () => {
+  // the town door is the reference spot ("in the town it is the most accurate", 14:54): window 0,100 to 800,1000 of the door frame, its round-4 rings are the must-mark list
+  it('marks the town door: the wall-foot strip, the stalls and the lamp posts', () => {
+    const door = loadView(join(FIX, 'door-signs'), 'door').data;
+    const res = measureView(door, { keep: true });
+    const rings = ringsOf(res.gaps!);
+    const small = rings.filter((g) => g.cls === 'small').map((g) => g.name);
+    for (const name of ['stall 52', 'snag 84', 'stall 61', 'snag 98']) expect(small).toContain(name);
+    // the wall-foot strip along the garden wall (frame 162,941 in the full frame: 12042 px), a ground ring
+    expect(rings.some((g) => g.cls === 'ground' && g.name === 'ground shadow' && Math.abs(g.foot[0] - 159) < 30 && Math.abs(g.foot[1] - 840) < 30)).toBe(true);
+    // every one of them is a ring by its own class: ground at 2500 px, small at 250 px
+    for (const g of rings) expect(g.area).toBeGreaterThanOrEqual(g.cls === 'ground' ? BARS.ringMin : g.cls === 'small' ? BARS.smallMin : BARS.treeMin);
+  });
+
+  // crop 6 of round 4 (pine canopy dark at 1524,543) is "a tree with a dark top, not a shadow" (14:54): the canopy read stays in the report as info and marks nothing
+  it('keeps the canopy read as info only: reported, never ringed, in no gap', () => {
+    const pine = loadView(join(FIX, 'pine-crown'), 'pine').data;
+    const res = measureView(pine, { keep: true });
+    const crop6 = res.canopy.find((c) => Math.abs(c.x - 268) < 25 && Math.abs(c.y - 206) < 25);
+    expect(crop6).toBeDefined();
+    expect(res.gaps!.some((g) => g.name === 'canopy dark')).toBe(false);
+    const rung = new Set(ringsOf(res.gaps!).flatMap((g) => [...g.stay, ...g.still, ...g.stray]));
+    expect(crop6!.idx!.filter((i) => rung.has(i)).length).toBe(0);
+  });
+});

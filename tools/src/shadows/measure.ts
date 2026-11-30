@@ -172,6 +172,8 @@ export interface ViewResult {
   /** the masks behind the numbers, for a picture: only when asked (`keep`) */
   /** the ground shadow class: every patch of dark ground at both hours, told a shadow or a change of material */
   ground: { x: number; y: number; px: number; shadow: boolean; ratio: [number, number, number] }[];
+  /** INFO only, not counted, not ringed, in no pass or fail: dark inside the crowns at both hours (ground.ts canopyPatches). The owner (30.11, crop 6): a tree with a dark top is no shadow. */
+  canopy: { x: number; y: number; px: number; idx?: number[] }[];
   gaps?: Gap[];
   maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array; orphan: Uint8Array; persist: Uint8Array };
 }
@@ -541,12 +543,13 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
   const treeMask = new Uint8Array(frame.w * frame.h);
   for (const hi of [ia, ib]) for (const p of view.hours[hi]!.pieces) if (isTree(p) && p.rec.kind === 'piece' && !p.rec.mass) { const m = piecesMask([p], frame); for (let i = 0; i < m.length; i++) if (m[i]) treeMask[i] = 1; }
   const canopy = canopyPatches({ w: frame.w, h: frame.h, lumas: [ha.N!, hb.N!], colours: ha.Nrgb && hb.Nrgb ? [ha.Nrgb, hb.Nrgb] : undefined, trees: treeMask });
+  // INFO only (the owner, 30.11: a tree with a dark top is not a shadow): the canopy read is reported, never counted, never ringed, in no verdict
+  const canopyInfo: ViewResult['canopy'] = canopy.filter((p) => p.shadow).map((p) => ({ x: p.x, y: p.y, px: p.idx.length, idx: opts.keep ? p.idx : undefined }));
   const ground: ViewResult['ground'] = patches.map((p) => ({ x: p.x, y: p.y, px: p.idx.length, shadow: p.shadow, ratio: p.ratio.map((v) => Math.round(v * 100) / 100) as [number, number, number] }));
   if (opts.keep) {
     for (const p of patches) if (p.shadow) gaps.push({ name: 'ground shadow', tree: false, cls: 'ground', foot: [p.x, p.y], area: p.idx.length, stay: p.idx, still: [], stray: [] });
-    for (const p of canopy) if (p.shadow) gaps.push({ name: 'canopy dark', tree: true, cls: 'tree', foot: [p.x, p.y], area: p.idx.length, stay: p.idx, still: [], stray: [] });
   }
-  return { view: view.name, rows, joins, orphans, warnings, ground, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask, persist: persistOpen } : undefined };
+  return { view: view.name, rows, joins, orphans, warnings, ground, canopy: canopyInfo, gaps: opts.keep ? gaps : undefined, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask, orphan: orphanMask, persist: persistOpen } : undefined };
 }
 
 /** Fills `failed` and `severity` of each row, and orders nothing: `worst` does that. Severity is the pixels that fail: the dark that stays, and the cast that is missing. */

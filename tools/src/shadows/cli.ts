@@ -53,7 +53,8 @@ function classLines(res: ViewResult, rings: Gap[]): string {
   return [
     `${line('ground', 'ground shadow')} (${sh} patches of dark ground at both hours; ${material.length} more read as a change of material and are not counted)`,
     `${line('small', 'small standing pieces')} (${small.length} in the view, ${read.length} read by a rule, ${failing.length} fail one: ${failing.map((r) => r.name).join(', ') || 'none'})`,
-    line('tree', 'trees and canopy dark'),
+    line('tree', 'trees'),
+    `canopy dark, INFO only (not counted, not ringed, in no verdict; the owner, 30.11: a tree with a dark top is not a shadow): ${res.canopy.length} patches, ${res.canopy.reduce((a, c) => a + c.px, 0)} px`,
   ].join('\n');
 }
 
