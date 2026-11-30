@@ -32,6 +32,8 @@ export class DepthBlur {
   private dirty = false;
 
   constructor(private readonly scene: Phaser.Scene, key: string, w: number, h: number) {
+    // a second world scene in one game finds the first one's texture under this key: addDynamicTexture would return null, so the old one goes first
+    if (scene.textures.exists(key)) scene.textures.remove(key);
     this.rt = scene.textures.addDynamicTexture(key, Math.max(2, Math.round(w * DEPTH_SCALE)), Math.max(2, Math.round(h * DEPTH_SCALE)))!;
   }
 
