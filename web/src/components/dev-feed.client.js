@@ -18,7 +18,7 @@
   var words = {};
   try {
     words = JSON.parse(list.getAttribute('data-chip-words') || '{}');
-  } catch (e) {
+  } catch {
     words = {};
   }
   var KINDS = { feedback: 'Feedback', review: 'Review', report: 'Report' };
