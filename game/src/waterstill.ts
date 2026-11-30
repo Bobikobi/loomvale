@@ -1,7 +1,7 @@
 /**
  * Still water, v10 (look lane, 14.11). The picture's own water is the base: the ground plate under it is lit by the engine's one light like the ground
- * beside it, so its hue and its hour are the world's by construction. The water layers only CHANGE it, in whole art pixels (one effect pixel is one art
- * pixel, 3 x 3 device pixels at the game's zoom): a darks pass drawn by MULTIPLY (depth toward the middle, the dark tones of the streaks, the wet band
+ * beside it, so its hue and its hour are the world's by construction. The water layers only CHANGE it, with effects snapped to the painted land's grid:
+ * a darks pass drawn by MULTIPLY (depth toward the middle, the dark tones of the streaks, the wet band
  * behind the foam and round what stands in the water: it can only take light off) and a lights pass drawn by ADD (the light tones of the streaks, the
  * broken foam, the sun's glints and its warm road: it can only put light on). Nothing replaces a pixel, so nothing is made up that the painting did
  * not draw, and no synthetic bed, tint table or reflection is laid over it (v9 did, and the middle went black).
@@ -120,7 +120,8 @@ uniform float uRamp;
 uniform float uNoon; // 0 below sun elevation .5, 1 from .75 (fogform.ts burnOf): the high sun's glare on the bright water
 uniform vec2 uSize;
 uniform vec2 uGrid;
-uniform float uArt;
+uniform float uFieldCell; // scene pixels per baked texel
+uniform float uArt; // scene pixels per effect cell
 uniform float uTime;
 uniform float uPass;
 uniform vec2 uWind;
@@ -173,8 +174,12 @@ float vnoise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void main () {
-  vec2 a = floor(((uUnit.xy + outTexCoord * uUnit.zw) * uSize + vec2(${S.grid.x.toFixed(3)}, ${S.grid.y.toFixed(3)})) / uArt);
-  vec2 uvA = (a + 0.5) / uGrid;
+  vec2 offset = vec2(${S.grid.x.toFixed(3)}, ${S.grid.y.toFixed(3)});
+  vec2 a = floor(((uUnit.xy + outTexCoord * uUnit.zw) * uSize + offset) / uArt);
+  vec2 centre = (a + 0.5) * uArt;
+  // Resolve the existing bake at the centre of each effect cell. The two grids share an origin.
+  vec2 uvA = (floor(centre / uFieldCell) + 0.5) / uGrid;
+  vec2 uvCell = unitUv((centre - offset) / uSize);
   vec4 fd = texture2D(uField, uvA);
   float ident = uPass < 0.5 ? 1.0 : 0.0;
   if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
@@ -227,7 +232,7 @@ void main () {
   float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
   float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
   float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid;
-  float shade = texture2D(uShade, unitUv((a + 0.5) * uArt / uSize)).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
+  float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
   float rip = ripple(a, t, W) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
   if (rip < 0.0 && litD * dim < ${S.floor.toFixed(3)}) rip = -rip; // the floor forbids darkening this water: that piece is a lighter one
@@ -277,9 +282,9 @@ ${DARK}
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
-  if (rip > 0.0) add += texture2D(uPlate, unitUv(uvA)).rgb * texture2D(uTone, outTexCoord).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
+  if (rip > 0.0) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, outTexCoord).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
-  if (uRamp > 0.5) add += texture2D(uPlate, unitUv(uvA)).rgb * texture2D(uTone, outTexCoord).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim;
+  if (uRamp > 0.5) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, outTexCoord).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, outTexCoord).rgb;
