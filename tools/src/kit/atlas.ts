@@ -66,8 +66,11 @@ export function packShelves(sizes: readonly { id: string; w: number; h: number }
   return { rects, sheets: sheets.map((s) => ({ w: s.w, h: s.h })), left };
 }
 
-/** Packs every sprite file the boot loads (urls relative to `publicDir`; a clip's sheet is left out) and writes the sheets and `atlas.json` into `publicDir/kit`. */
-export function writeAtlas(sprites: Record<string, { url: string; clip?: unknown }>, publicDir: string): { sheets: number; files: number; left: number } {
+/**
+ * Packs every sprite file the boot loads (urls relative to `publicDir`; a clip's sheet is left out) and writes the sheets and `<name>.json` into `publicDir/kit`.
+ * `name` is `atlas` for the pixel game and `atlas-cast` for the painted lands' table (the cast reduced, tools/src/kit/cast-scale.ts), which holds every other sprite as it is.
+ */
+export function writeAtlas(sprites: Record<string, { url: string; clip?: unknown }>, publicDir: string, name = 'atlas'): { sheets: number; files: number; left: number } {
   const urls = [...new Set(Object.values(sprites).filter((s) => s.clip === undefined).map((s) => s.url))].sort();
   const pngs = new Map<string, PNG>();
   for (const url of urls) pngs.set(url, PNG.sync.read(readFileSync(join(publicDir, url))));
@@ -76,10 +79,10 @@ export function writeAtlas(sprites: Record<string, { url: string; clip?: unknown
   for (const [url, r] of rects) PNG.bitblt(pngs.get(url)!, out[r.s]!, 0, 0, r.w, r.h, r.x, r.y);
   const file: AtlasFile = { format: 1, sheets: [], rects: Object.fromEntries([...rects].sort(([a], [b]) => (a < b ? -1 : 1))) };
   out.forEach((png, i) => {
-    const name = `kit/atlas-${i}.png`;
-    writeFileSync(join(publicDir, name), PNG.sync.write(png, { colorType: 6, deflateLevel: 9, deflateStrategy: 0, filterType: -1 }));
-    file.sheets.push({ file: name, w: png.width, h: png.height });
+    const sheet = `kit/${name}-${i}.png`;
+    writeFileSync(join(publicDir, sheet), PNG.sync.write(png, { colorType: 6, deflateLevel: 9, deflateStrategy: 0, filterType: -1 }));
+    file.sheets.push({ file: sheet, w: png.width, h: png.height });
   });
-  writeFileSync(join(publicDir, 'kit', 'atlas.json'), JSON.stringify(file));
+  writeFileSync(join(publicDir, 'kit', `${name}.json`), JSON.stringify(file));
   return { sheets: out.length, files: rects.size, left: left.length };
 }

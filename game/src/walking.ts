@@ -12,7 +12,8 @@ import type { GameSession } from './session-surface';
 type Walkable = ReturnType<typeof makeWalkable>;
 
 /**
- * The kernel's rule, a rock face's, and a plant or stone that is ready stands in the way. `nodeAt` holds each node and find by its tile, `x,y`.
+ * The kernel's rule and a rock face's. The pixel walker also treats a ready node as a wall. On painted ground its foot is resolved by the Walker.
+ * `nodeAt` holds each node and find by its tile, `x,y`.
  *
  * A step into a four-adjacent tile also asks the kernel's height rule (G68, `stepRuleFor`: built once per bundle, and the very function
  * `walkDistance` reads for the server's check), so a face between levels stops the body as a wall does and a crossing lets it by, and the
@@ -28,13 +29,14 @@ export function canEnter(
   x: number,
   y: number,
   from: readonly [number, number] = s.pos,
+  kitFeet = false,
 ): boolean {
   if (!walkable(x, y, s.state.player)) return false;
   if (Math.abs(x - from[0]) + Math.abs(y - from[1]) === 1 && !stepRuleFor(b)(from[0], from[1], x, y)) return false;
-  return !nodeStands(b, nodeAt, s, x, y);
+  return kitFeet || !nodeStands(b, nodeAt, s, x, y);
 }
 
-/** Whether a plant or stone that is ready stands on the tile: the body does not enter it, walking or landing. */
+/** A ready node closes a tile to the pixel walk and to jump landings. */
 function nodeStands(b: Bundle, nodeAt: ReadonlyMap<string, string>, s: Pick<GameSession, 'tick' | 'state'>, x: number, y: number): boolean {
   const node = nodeAt.get(`${x},${y}`);
   return !!node && b.instances[node]?.kind === 'resource' && (s.state.nodes[node]?.readyAt ?? 0) <= s.tick;
@@ -139,11 +141,22 @@ export function facedTile(s: Pick<GameSession, 'pos' | 'facing'>): [number, numb
  */
 export type Open = (x: number, y: number, from: readonly [number, number]) => boolean;
 
-/** A round blocker at art-pixel precision, in the world's art pixels: a tree's trunk foot (a painted land's `feet`). The tiles stay the walk's refusals for walls, cliffs and water; a disc refuses only the ground it covers, so a wood's crowns stay open and the body passes between trunks. */
+/** A round blocker in world art pixels, used for kit feet and the painted land's trunks. */
 export interface Disc {
   x: number;
   y: number;
   r: number;
+}
+
+/** Whether any foot overlaps the body box past rounding error. */
+function overlapsDisc(x: number, y: number, discs: readonly Disc[]): boolean {
+  for (const d of discs) {
+    const dx = Math.max(0, Math.abs(x - d.x) - BODY_BOX.w / 2);
+    const dy = Math.max(0, Math.abs(y - d.y) - BODY_BOX.h / 2);
+    const r = d.r - 1e-6;
+    if (dx * dx + dy * dy < r * r) return true;
+  }
+  return false;
 }
 
 /** How far (art px) the figure's drawn feet stand under the body's point: the world draws the sprite's foot half a tile under it (world.ts drawBody, T / 2 world px). */
@@ -216,12 +229,15 @@ export class Walker {
   walked = 0;
   /** whether the body moved in the last frame; standing still is a frame with no motion */
   moving = false;
+  /** The tile left at the last report, so a sidestep can avoid bouncing back across that edge. */
+  private previousTile: [number, number] | undefined;
 
   /** Stand in the middle of a tile. */
   place(tile: readonly [number, number]): void {
     this.x = tile[0] * ART_PX + ART_PX / 2;
     this.y = tile[1] * ART_PX + ART_PX / 2;
     this.moving = false;
+    this.previousTile = undefined;
   }
 
   /** The tile under the feet's centre. */
@@ -258,6 +274,7 @@ export class Walker {
       const note = (now = this.tile()) => {
         while (now[0] !== at[0] || now[1] !== at[1]) {
           const across = Math.sign(now[0] - at[0]);
+          this.previousTile = at;
           at = across ? [at[0] + across, at[1]] : [at[0], at[1] + Math.sign(now[1] - at[1])];
           entered.push(at);
         }
@@ -273,22 +290,27 @@ export class Walker {
         // Report the path taken. A sideways step around a trunk replaces the piece's forward attempt.
         const rounded = before && this.shove(discs, open, before, [mx, my], note);
         if (!rounded) {
-          note(afterX);
           const [tx, ty] = this.tile();
-          if (afterY && Math.abs(tx - afterX[0]) + Math.abs(ty - afterX[1]) > 1) {
-            // The push-out crossed a tile corner. Report the Y step and the checked axes of the correction.
-            const { x, y } = this;
-            [this.x, this.y] = afterY;
-            note();
-            const across = this.slideTo(x, y, open, 0) ?? this.slideTo(x, y, open, 1);
-            if (across) note(across);
+          const distance = Math.abs(tx - at[0]) + Math.abs(ty - at[1]);
+          // A foot can push an attempted axis crossing back. Report the resolved step when its edge is open.
+          const direct = before && (distance === 0 || (distance === 1 && open(tx, ty, at)));
+          if (!direct) {
+            note(afterX);
+            if (afterY && Math.abs(tx - afterX[0]) + Math.abs(ty - afterX[1]) > 1) {
+              // The push-out crossed a tile corner. Report the Y step and the checked axes of the correction.
+              const { x, y } = this;
+              [this.x, this.y] = afterY;
+              note();
+              const across = this.slideTo(x, y, open, 0) ?? this.slideTo(x, y, open, 1);
+              if (across) note(across);
+            }
           }
         }
         note();
         if (rounded) continue;
         // a straight walk that meets a corner is eased onto its lane, when the lane goes on
-        if (my === 0 && gotX !== mx) this.toLane(1, Math.abs(mx - gotX), Math.sign(mx), open);
-        if (mx === 0 && gotY !== my) this.toLane(0, Math.abs(my - gotY), Math.sign(my), open);
+        if (my === 0 && gotX !== mx) this.toLane(1, Math.abs(mx - gotX), Math.sign(mx), open, discs);
+        if (mx === 0 && gotY !== my) this.toLane(0, Math.abs(my - gotY), Math.sign(my), open, discs);
       }
     }
     const walked = Math.hypot(this.x - x0, this.y - y0);
@@ -297,7 +319,7 @@ export class Walker {
     return entered;
   }
 
-  /** Push out of a trunk if the tiles allow it. True if a sideways step replaced the stalled piece. */
+  /** Push out of a foot if the tiles allow it. True when the forward attempt was replaced or cancelled. */
   private shove(
     discs: readonly Disc[],
     open: Open,
@@ -305,45 +327,62 @@ export class Walker {
     [mx, my]: readonly [number, number],
     note: (tile: [number, number]) => void,
   ): boolean {
-    const [nx, ny, hit] = resolveDiscs(this.x, this.y, discs);
-    if (!hit || (nx === this.x && ny === this.y)) return false;
-    const hw = BODY_BOX.w / 2;
-    const hh = BODY_BOX.h / 2;
-    const x0 = Math.floor((nx - hw) / ART_PX);
-    const x1 = Math.floor((nx + hw - 1e-6) / ART_PX);
-    const y0 = Math.floor((ny - hh) / ART_PX);
-    const y1 = Math.floor((ny + hh - 1e-6) / ART_PX);
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (!open(tx, ty, [Math.floor(this.x / ART_PX), Math.floor(this.y / ART_PX)])) return false;
-    this.x = nx;
-    this.y = ny;
+    const { x: fx, y: fy } = this;
+    const [nx, ny, hit] = resolveDiscs(fx, fy, discs);
+    if (!hit) return false;
+    // Another foot or a wall can prevent the push from clearing the overlap.
+    const pushed = !overlapsDisc(nx, ny, discs) && (this.slideTo(nx, ny, open, 0) ?? this.slideTo(nx, ny, open, 1));
 
     const reach = Math.hypot(mx, my);
     const moved = Math.hypot(nx - before[0], ny - before[1]);
     // Keep the natural push-out when it already gives the body useful motion, including an oblique slide.
-    if (moved >= reach / 4) return false;
+    if (pushed && moved >= reach / 4) return false;
     // The perpendicular points clockwise in screen space from the input. On dead centre, take that side.
     const sideX = -my;
     const sideY = mx;
     const offset = (before[0] - hit.x) * sideX + (before[1] - hit.y) * sideY;
     const side = offset < -1e-6 * reach ? -1 : 1;
 
-    // Spend at most the piece's reach from where it began, checking both axes before reporting either. The offset's
-    // side first; when a refused tile or another trunk stands there, the other side (a body pressed between two
-    // trunks in a grove still has a way round the one ahead: public #919, the load walk at 3,14)
+    // Spend at most the piece's reach from where it began, checking both axes before reporting either. Try the offset's
+    // side first, then the other side (public #919, the load walk at 3,14).
     const [x, y] = before;
+    const [tx, ty] = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+    let backtrack: { x: number; y: number; across: [number, number] } | undefined;
     for (const s of [side, -side]) {
       this.x = x;
       this.y = y;
       const across = this.slideTo(x + s * sideX, y + s * sideY, open, 0);
-      const [sx, sy] = resolveDiscs(this.x, this.y, discs);
-      if (across && Math.hypot(sx - this.x, sy - this.y) <= 1e-6) {
+      if (across && !overlapsDisc(this.x, this.y, discs)) {
+        const [nextX, nextY] = this.tile();
+        if (nextX === this.previousTile?.[0] && nextY === this.previousTile[1] && ((nextX - tx) * mx < 0 || (nextY - ty) * my < 0)) {
+          backtrack ??= { x: this.x, y: this.y, across };
+          continue;
+        }
         note(across);
         return true;
       }
     }
-    this.x = nx;
-    this.y = ny;
-    return false;
+    // A diagonal sidestep that stays on course avoids bouncing over the same tile edge.
+    if (backtrack) {
+      this.x = backtrack.x;
+      this.y = backtrack.y;
+      note(backtrack.across);
+      return true;
+    }
+    if (pushed) {
+      this.x = nx;
+      this.y = ny;
+      return false;
+    }
+    // A save or regrowth can place the body inside a foot. Let the player walk out.
+    if (overlapsDisc(x, y, discs)) {
+      this.x = fx;
+      this.y = fy;
+      return false;
+    }
+    this.x = x;
+    this.y = y;
+    return true;
   }
 
   /** An all-or-nothing move over checked tile edges. Return the tile reached between the two axes. */
@@ -413,7 +452,7 @@ export class Walker {
    * Ease the body across `axis` toward the middle of the line of tiles its feet stand in, by up to `budget` art
    * pixels, when the tile ahead in that line (the way `ahead` points along the other axis) is open.
    */
-  private toLane(axis: 0 | 1, budget: number, ahead: number, open: Open): void {
+  private toLane(axis: 0 | 1, budget: number, ahead: number, open: Open, discs: readonly Disc[]): void {
     const [tx, ty] = this.tile();
     const next = axis === 1 ? open(tx + ahead, ty, [tx, ty]) : open(tx, ty + ahead, [tx, ty]);
     if (!next) return;
@@ -421,7 +460,12 @@ export class Walker {
     const middle = (axis === 0 ? tx : ty) * ART_PX + ART_PX / 2;
     const step = Math.sign(middle - pos) * Math.min(budget, Math.abs(middle - pos));
     if (step === 0) return;
+    const { x, y } = this;
     this.slide(axis, step, open);
+    if (overlapsDisc(this.x, this.y, discs)) {
+      this.x = x;
+      this.y = y;
+    }
   }
 }
 
@@ -507,6 +551,24 @@ export function agrees(look: Facing8, facing: Dir): boolean {
   return look === facing || look.split('_').includes(facing);
 }
 
+/** What `isWalkSheet` reads of a kit sprite. */
+export interface SheetKind {
+  stride?: unknown;
+  clip?: unknown;
+  creature_clip?: unknown;
+}
+
+/**
+ * Whether the kit sprite `key` is a walk sheet a body whose down sheet is `stem` may be drawn from: never a clip (a move drawn for a verb) or a
+ * creature's sheet, and a stride sheet when the down sheet is one (a time-based one when it is not). A clip can carry a walk's name: the human's
+ * knocked-down move seen from the left is `chars/human_down_left`, the very name of the down-left diagonal, and the walk drew it (public #1019).
+ */
+export function isWalkSheet(sprites: Readonly<Record<string, SheetKind>>, key: string, stem: string): boolean {
+  const info = sprites[key];
+  if (!info || info.clip !== undefined || info.creature_clip !== undefined) return false;
+  return (info.stride !== undefined) === (sprites[stem]?.stride !== undefined);
+}
+
 /**
  * The diagonal sheet a body is drawn from, and whether it is mirrored, or undefined to draw the four-way
  * facing as before. The rig draws five facings (down, down_left, left, up_left, up) and mirrors the right
@@ -519,6 +581,31 @@ export function diagonalSheet(stem: string, look: Facing8, facing: Dir, has: (ke
   const mirrored = look.endsWith('_right');
   const key = stem.replace(/_down$/, `_${mirrored ? look.replace(/_right$/, '_left') : look}`);
   return key !== stem && has(key) ? { key, flip: mirrored } : undefined;
+}
+
+/**
+ * The sheet a body is drawn from for a pose, a four-way facing and the drawn look, and whether it is mirrored; an empty key when a pose other than
+ * the walk has no sheet. `base` is the look's down walk sheet (`chars/human_down`); a pose's stem puts the pose before `_down`. The walk takes walk
+ * sheets only (`isWalkSheet`), the other poses any sprite of their name.
+ */
+export function poseSheet(sprites: Readonly<Record<string, SheetKind>>, base: string, pose: string, dir: Dir, look?: Facing8): { key: string; flip: boolean } {
+  const stem = pose === 'walk' ? base : base.replace(/_down$/, `_${pose}_down`);
+  const of = (d: string) => stem.replace(/_down$/, `_${d}`);
+  const has = (k: string) => k in sprites;
+  const none = { key: '', flip: false };
+  if (pose !== 'walk' && !has(stem)) return none;
+  // a walk is drawn from walk sheets only: a clip may carry a walk's name (the knocked-down move from the left is `human_down_left`, public #1019)
+  const sheet = pose === 'walk' ? (k: string) => isWalkSheet(sprites, k, stem) : has;
+  // the rig's diagonals (23.10) for the walk and the blink; work poses stay four-way
+  const diagonal = look && (pose === 'walk' || pose === 'idle') ? diagonalSheet(stem, look, dir, sheet) : undefined;
+  if (diagonal) return diagonal;
+  if (dir === 'down') return { key: stem, flip: false };
+  if (dir === 'right' && !sheet(of('right'))) {
+    if (sheet(of('left'))) return { key: of('left'), flip: true };
+    return pose !== 'walk' ? none : { key: stem, flip: false };
+  }
+  if (sheet(of(dir))) return { key: of(dir), flip: false };
+  return pose !== 'walk' ? none : { key: stem, flip: false };
 }
 
 /**
