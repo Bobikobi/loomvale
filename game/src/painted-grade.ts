@@ -56,6 +56,10 @@ export function installGrade(game: Phaser.Game): boolean {
           p.setUniform('uShadow', [...g.shadow]);
           p.setUniform('uLight', [...g.light]);
           p.setUniform('uFig', [c.fig[0], c.fig[1], g.pool, c.aspect]);
+          // the secondary: the shifts in radians and a flag (off when every band is neutral, so the shader skips it), then each band's gain less one
+          const on = g.hue.some((h) => h !== 0) || g.chroma.some((x) => x !== 1);
+          p.setUniform('uSecA', [(g.hue[0]! * Math.PI) / 180, (g.hue[1]! * Math.PI) / 180, (g.hue[2]! * Math.PI) / 180, on ? 1 : 0]);
+          p.setUniform('uSecB', [g.chroma[0]! - 1, g.chroma[1]! - 1, g.chroma[2]! - 1]);
         }
       } as unknown as typeof Phaser.Renderer.WebGL.RenderNodes.RenderNode,
     );

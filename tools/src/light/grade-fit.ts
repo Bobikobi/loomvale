@@ -94,7 +94,7 @@ const HI = [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 1.8, 1, 1.6, 0.15, 0.15
 const START = [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0];
 
 export function rowOf(p: readonly number[], k = 1): GradeRow {
-  return { k, mat: p.slice(0, 9), gamma: p[9]!, contrast: p[10]!, sat: p[11]!, shadow: [p[12]!, p[13]!, p[14]!], light: [p[15]!, p[16]!, p[17]!], pool: 0 };
+  return { k, mat: p.slice(0, 9), gamma: p[9]!, contrast: p[10]!, sat: p[11]!, shadow: [p[12]!, p[13]!, p[14]!], light: [p[15]!, p[16]!, p[17]!], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1] };
 }
 
 /** Least squares of the grade on pairs of colours (engine, target), Adam on finite differences, a small pull toward START. */
