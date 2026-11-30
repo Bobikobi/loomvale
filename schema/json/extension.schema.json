@@ -26213,8 +26213,50 @@
                               "type": "boolean"
                             },
                             "drinks": {
-                              "description": "Twice a day its WANDER target is the nearest water or riverbank tile within roam, at dawn and at dusk (CREATURE_BEHAVIOUR section 4). Absent: no.",
+                              "description": "This kind can visit the nearest water edge within roam on its drink schedule (CREATURE_BEHAVIOUR section 4). Absent: no.",
                               "type": "boolean"
+                            },
+                            "drink": {
+                              "additionalProperties": false,
+                              "description": "The drink schedule for a kind with drinks enabled.",
+                              "type": "object",
+                              "required": [
+                                "hours",
+                                "steps"
+                              ],
+                              "properties": {
+                                "hours": {
+                                  "minItems": 1,
+                                  "maxItems": 2,
+                                  "uniqueItems": true,
+                                  "description": "Drink windows of the game day, start inclusive and end exclusive; a window may wrap midnight.",
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array",
+                                    "items": [
+                                      {
+                                        "minimum": 0,
+                                        "maximum": 23,
+                                        "type": "integer"
+                                      },
+                                      {
+                                        "minimum": 0,
+                                        "maximum": 24,
+                                        "type": "integer"
+                                      }
+                                    ],
+                                    "additionalItems": false,
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                  }
+                                },
+                                "steps": {
+                                  "minimum": 1,
+                                  "maximum": 60,
+                                  "description": "Think steps spent drinking after reaching the water edge.",
+                                  "type": "integer"
+                                }
+                              }
                             },
                             "carrion": {
                               "description": "It comes to a carcass within sight + 4 after 30 think steps (CREATURE_BEHAVIOUR section 2). Absent: no.",

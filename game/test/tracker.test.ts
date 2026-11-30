@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Action, type Bundle, type State, makeWalkable, newState, npcTile, replay, serialize, step } from '@game/kernel';
-import { activeQuests } from '../src/text';
+import { MAX_VISIBLE_STEPS, activeQuests, questSteps, visibleSteps } from '../src/text';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
@@ -52,5 +52,48 @@ describe('the tracked task', () => {
     expect(activeQuests(bundle, s)).toEqual([ARCH, LONG_NIGHT]);
     expect(activeQuests(bundle, saved)).toEqual([ARCH, LONG_NIGHT]);
     expect(activeQuests(bundle, replayed.state)).toEqual([ARCH, LONG_NIGHT]);
+  });
+});
+
+describe('G3: at most three steps visible at once', () => {
+  const five = (b: Bundle): { b: Bundle; s: State; id: string } => {
+    const fixture = structuredClone(b);
+    const id = 'core/five-open-steps';
+    const base = Object.values(fixture.quests)[0]!;
+    fixture.quests[id] = {
+      ...structuredClone(base), id, giver: undefined,
+      steps: Array.from({ length: 5 }, (_, i) => ({ kind: 'bring' as const, item: 'core/herb', qty: i + 1 })),
+    } as never;
+    const s = newState(fixture, 3);
+    s.player.quests[id] = 'active';
+    return { b: fixture, s, id };
+  };
+
+  test('a chain with five open steps shows three, and the next one appears when the first closes', () => {
+    const { b, s, id } = five(bundle);
+    expect(questSteps(b, s, id)).toHaveLength(5);
+    expect(questSteps(b, s, id).every((st) => !st.done)).toBe(true);
+    const shown = visibleSteps(b, s, id);
+    expect(MAX_VISIBLE_STEPS).toBe(3);
+    expect(shown).toHaveLength(3);
+    expect(shown.map((st) => st.text)).toEqual(questSteps(b, s, id).slice(0, 3).map((st) => st.text));
+    s.player.bag['core/herb'] = 1;
+    const next = visibleSteps(b, s, id);
+    expect(next).toHaveLength(3);
+    expect(next.map((st) => st.text)).toEqual(questSteps(b, s, id).slice(1, 4).map((st) => st.text));
+    s.player.bag['core/herb'] = 2;
+    expect(visibleSteps(b, s, id).map((st) => st.text)).toEqual(questSteps(b, s, id).slice(2, 5).map((st) => st.text));
+  });
+
+  test('is red for a view that lists every step (fixture)', () => {
+    const { b, s, id } = five(bundle);
+    const everything = questSteps(b, s, id);
+    expect(everything.length).toBeGreaterThan(MAX_VISIBLE_STEPS);
+  });
+
+  test('no real quest shows more than three steps', () => {
+    for (const id of Object.keys(bundle.quests)) {
+      expect(visibleSteps(bundle, newState(bundle, 1), id).length, id).toBeLessThanOrEqual(MAX_VISIBLE_STEPS);
+    }
   });
 });
