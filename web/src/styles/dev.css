@@ -354,7 +354,8 @@ a {
   font-size: var(--t-s);
   margin-left: var(--s-2);
 }
-.item {
+.item,
+.voice {
   padding: var(--s-4) var(--card-pad);
   margin-bottom: var(--card-gap);
   border: var(--card-bw) solid var(--line);
@@ -434,6 +435,65 @@ a {
 .empty {
   padding: var(--s-4) 0;
   color: var(--fg2);
+}
+
+/* the feed's filter (All / Pull requests / Reports), what players wrote, and the team's waiting list (public issue 727, 3b-2) */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: var(--s-4) 0 var(--s-3);
+}
+.fchip {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 var(--s-4);
+  border: var(--px) solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  font: 700 var(--t-s) / 1 var(--font-reading);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fchip:hover {
+  border-color: var(--fg);
+}
+.fchip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+/* a sentence that must show on every screen, the phone on its side included (a .fine does not) */
+.notice {
+  max-width: 40em;
+  margin: var(--s-3) 0;
+  color: var(--fg2);
+  font-size: var(--t-s);
+  line-height: 24px;
+}
+.voice .tags {
+  color: var(--fg2);
+  font-size: var(--t-s);
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.voice .marks,
+.voice .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.voice .btn {
+  min-height: 48px;
+}
+.voice .btn.go {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.voice .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 /* the foot: where to go next, and what this was built from */
@@ -579,7 +639,8 @@ a {
   text-decoration: underline;
   cursor: pointer;
 }
-.tbox textarea {
+.tbox textarea,
+.voice textarea {
   width: 100%;
   min-height: 80px;
   padding: var(--s-2) var(--s-3);
@@ -872,6 +933,9 @@ a {
   .steps p,
   .fine {
     display: none;
+  }
+  .voice textarea {
+    min-height: 72px;
   }
   .steps {
     grid-template-columns: repeat(3, 1fr);
