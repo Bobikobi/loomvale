@@ -118,6 +118,11 @@
     "chars/human_run_left": "chars/human_hit_left",
     "chars/human_sneak_back": "chars/human_hit_back",
     "chars/human_sneak_front": "chars/human_hit_front",
-    "chars/human_sneak_left": "chars/human_hit_left"
+    "chars/human_sneak_left": "chars/human_hit_left",
+    "chars/skeleton_die_front": "chars/skeleton_hit_front",
+    "chars/skeleton_dig_left": "chars/skeleton_hit_left",
+    "chars/skeleton_idle_front": "chars/skeleton_hit_front",
+    "chars/skeleton_jump_left": "chars/skeleton_hit_left",
+    "chars/skeleton_sneak_left": "chars/skeleton_hit_left"
   }
 }

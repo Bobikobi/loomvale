@@ -95,6 +95,9 @@ jobs:
           { echo "target=$target"; echo "sha=$sha"; echo "pr=$pr"; } >> "$GITHUB_OUTPUT"
 
   deploy:
+    # the name carries what was deployed, so post-deploy-gate.yml can tell a production deploy that went through from every other run
+    # of this workflow by the jobs API alone (tools/src/post-deploy-gate.ts reads "Deploy production (<sha>)"); change it there too
+    name: Deploy ${{ needs.plan.outputs.target }} (${{ needs.plan.outputs.sha }})
     needs: plan
     if: needs.plan.outputs.target != ''
     runs-on: ubuntu-24.04
