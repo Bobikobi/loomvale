@@ -483,16 +483,6 @@ a {
   flex-wrap: wrap;
   gap: var(--s-2);
 }
-.voice textarea {
-  width: 100%;
-  min-height: 96px;
-  padding: var(--s-2) var(--s-3);
-  border: var(--px) solid var(--fg);
-  background: var(--bg);
-  color: var(--fg);
-  font: 400 16px / 24px var(--font-reading);
-  resize: vertical;
-}
 .voice .btn {
   min-height: 48px;
 }

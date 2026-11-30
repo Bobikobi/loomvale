@@ -76,7 +76,10 @@
 
   // ---- the filter: all of it, the pull requests, or what players wrote
   var current = 'all';
+  var none = false;
+  var CAP = 100; // the server sends at most the newest 100 approved copies
   var apply = function () {
+    q('voice-none').hidden = !none || current === 'pr';
     Array.prototype.forEach.call(list.children, function (li) {
       li.hidden = current !== 'all' && li.getAttribute('data-src') !== current;
     });
@@ -113,7 +116,8 @@
         li.setAttribute('data-day', e.day);
         list.insertBefore(li, before);
       });
-    q('voice-none').hidden = voices.length > 0;
+    none = voices.length === 0;
+    q('voice-cap').hidden = voices.length < CAP;
   };
 
   // ---- the waiting list (the team only)
@@ -143,10 +147,15 @@
         return fetch('/api/dev/voice-mod/', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function (res) {
             return res.json().catch(function () { return null; }).then(function (data) {
-              if (res.ok) return load();
+              if (res.ok || res.status === 404) {
+                // the row goes at once and the count follows; the read after it only refreshes the feed
+                li.remove();
+                q('queue-count').textContent = queueList.children.length + ' waiting';
+                if (!res.ok) say(why(res, data));
+                return load();
+              }
               say(why(res, data));
-              if (res.status === 404) li.remove();
-              else buttons.forEach(function (b) { b.disabled = false; });
+              buttons.forEach(function (b) { b.disabled = false; });
             });
           })
           .catch(function () {

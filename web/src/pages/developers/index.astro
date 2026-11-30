@@ -42,6 +42,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
     <p class="notice" data-t="voice-notice" hidden>{VOICE_NOTICE}</p>
     <p class="empty" data-t="voice-signin" hidden>Sign in to read what players wrote. <a href={LANDING}>Sign in</a></p>
     <p class="empty" data-t="voice-none" hidden>Nothing from players has been approved yet.</p>
+    <p class="notice" data-t="voice-cap" hidden>Showing the newest 100 copies.</p>
     <p class="empty" data-t="voice-error" hidden>What players wrote cannot be read right now. Try again in a minute.</p>
     {items.length === 0 && (
       <p class="empty">{github ? 'No open pull requests right now.' : 'GitHub could not be read when this page was built.'} <a href="https://github.com/Bobikobi/GAME/pulls">See them on GitHub</a>.</p>

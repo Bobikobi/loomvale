@@ -100,6 +100,14 @@ describe('the script', () => {
   it('shows the waiting list only when the answer says the account is on the team', () => {
     expect(script).toMatch(/d\.team === true && d\.queue/);
   });
+  it('writes a day as DD.MM.YY the way data/dev.ts does (the script cannot import it)', () => {
+    expect(script).toContain("return day.slice(8, 10) + '.' + day.slice(5, 7) + '.' + day.slice(2, 4);");
+    expect(dayShort('2026-11-30')).toBe('30.11.26');
+  });
+  it('says when the list is cut at the newest 100 and keeps the "none yet" line off the pull request chip', () => {
+    expect(feed).toContain('data-t="voice-cap"');
+    expect(script).toMatch(/q\('voice-none'\)\.hidden = !none \|\| current === 'pr'/);
+  });
   it('never uses time in what it shows: a day, never an hour', () => {
     expect(script).not.toMatch(/toLocale|getHours|Date\.now|new Date/);
   });
