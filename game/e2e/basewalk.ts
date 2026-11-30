@@ -61,6 +61,13 @@ async function main(): Promise<number> {
     const bad = Object.entries(looked.restores).filter(([, r]) => !r.done && r.art.some((a) => a.visible)).map(([id]) => id);
     const big = Object.entries(looked.fires).filter(([, f]) => f.rel > 1.01 || f.rel < 0.85).map(([id]) => id);
     if (bad.length || big.length) throw new Error(`painted page draws pixel before-art ${JSON.stringify(bad)} or an oversize fire ${JSON.stringify(big)}`);
+    // the figure at rest on the painted base is the race's base body B (frame 0 of chars/<race>_hit_*), never the retired walk sheet's last pose (DECISIONS 2026-11-28; figure-base.ts)
+    await page.waitFor(`(() => { const g = __game; return g.world.textures.exists('core/base-kit:chars/' + g.session.state.player.race.replace('core/', '') + '_hit_front'); })()`, "the base body's sheet", 30_000);
+    const stood = JSON.parse(await page.eval<string>(`(async () => { const g = __game, w = g.world, s = g.session, race = s.state.player.race.replace('core/', ''), face0 = s.facing, o = {}; for (const f of ['down', 'left', 'right', 'up']) { s.facing = f; w.faceFrame(); o[f] = { key: w.player.texture.key, frame: String(w.player.frame.name), flipX: w.player.flipX }; } s.facing = face0; w.faceFrame(); return JSON.stringify({ race, o }); })()`)) as { race: string; o: Record<string, { key: string; frame: string; flipX: boolean }> };
+    say({ station: 'painted-stand', ...stood });
+    const view: Record<string, string> = { down: 'front', left: 'left', right: 'left', up: 'back' };
+    const wrong = Object.entries(stood.o).filter(([d, v]) => !v.key.endsWith(`chars/${stood.race}_hit_${view[d]}`) || v.frame !== '0' || v.flipX !== (d === 'right')).map(([d]) => d);
+    if (wrong.length) throw new Error(`the figure stands on a sheet that is not the base body B at ${JSON.stringify(wrong)}: ${JSON.stringify(stood.o)}`);
     if (process.env.FRAMES) {
       const fr = await page.eval<{ mean: number; p95: number; n: number; fps: number | null }>(`new Promise((resolve) => { const t = []; let last = performance.now(); const end = last + ${Number(process.env.FRAMES)}; const f = (now) => { t.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else { t.shift(); t.sort((a, b) => a - b); resolve({ mean: t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1), p95: t[Math.floor(t.length * 0.95)] ?? 0, n: t.length, fps: window.__game.loop ? window.__game.loop.actualFps : null }); } }; requestAnimationFrame(f); })`);
       say({ station: 'frames', mean_ms: Number(fr.mean.toFixed(2)), p95_ms: Number(fr.p95.toFixed(2)), n: fr.n, fps: fr.fps });
