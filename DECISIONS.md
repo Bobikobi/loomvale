@@ -5438,3 +5438,19 @@ The owner, 30.11 about 00:0x, in the manager's chat: "the privacy checker should
 **What:** each animal's id gives its idle sheet a phase, a pace (85-115% of the sheet's rate) and an occasional standing turn and shuffle that never moves its kernel tile. ALERT holds facing the kernel's source. Roe walk to a reachable water edge within roam during 05:00-08:00 and 17:00-20:00 (CREATURE_BEHAVIOUR 4), drink for seven think steps (a proposal inside HUNTING 2's 4-12 step GRAZE beat), then walk back to their anchor; the trip yields to ALERT and FLEE as GRAZE does. GRAZE and DRINK use a lowered idle pose (3 art px down, 91% height) until layer B's clips land, so 0 generations.
 **Why:** the owner, 29.11: "animals walk to drink water, stop to eat, look to the sides in fear at a noise, natural movements even when they stand still". Water is the 114 `~` cells of the painted valley's ground; a headless dusk sweep found a reachable edge for all seven roe.
 **Retry when:** layer B's clips (graze, drink, alert) replace the code dip; the drink length is measured in play. **Model:** Codex (gpt-6.2-sol, high) from the manager's brief. **Link:** public #1027.
+
+## 2026-11-29 ✅ Our 3 px grid keeps the GPT look: the owner picked the snapped land (grid test, private #51, hub card soft-grid 29.11 22:15)
+
+**What:** a trial on the private line compared the painted land at its native size (A: 1 painted px to 3.28 device px, square) with the same land snapped to our 3 px art grid (B: snapped from native x3, about 9% smaller, said on the card). The card carried the agreed looks (light targets, the 50 px figure) and nothing else; the owner picked B, "snapped land".
+**Result:** the snap changes about 90% of the pixels, yet by eye A and B read the same; the lock to a loose grid scored R 0.81 / 0.77. No engine change: the grid the game already draws on stays.
+**Why (measured + the owner's eye):** the look survives the snap, so the land keeps one grid with the figure and the kit, and no soft (unsnapped) ground path is built. The Gemini 1920 x 1080 frame was found to be a stretch of 1536 x 1024 (non-square pixels 4.10 x 3.46); the stretched version was kept out of the card.
+**Retry when:** a land is drawn whose detail is finer than 3 device px and the snap visibly eats it at 1:1.
+**Model:** Claude Sonnet 5.5, lane soft-grid; ruled by the manager, picked by the owner. **Link:** private tracker #51, hub card soft-grid.
+
+## 2026-11-30 ❌ Trees on the painted valley do not lean by perspective: a shear of the baked wind frames adds no depth (feat/valley-lean, tag attempt/2026-11-valley-lean)
+
+**What:** step F6 of the valley final cut (#1028) tried a perspective lean: each tree's baked wind frames sheared outward by its distance from the screen's centre, off on low detail and with `hold=nolean`, only `painted.ts` and `painted-wind.ts` touched; feet never move (foot rows identical, test added).
+**Result:** cost under the 0.3 ms bar (stepWind mean +0.05-0.09 ms, p95 0.3-0.4 against 0.2-0.3). But the baked frames allow only 2 px (3 px for the tallest), so the pine stand at the screen's edge moves a few device px; two 13 s clips on the same path, real GPU, and a 1:1 crop show ON and OFF the same to the eye. Not shown to the owner (the brief: only if it adds depth).
+**Why (seen):** a lean this small is below what a player reads as depth.
+**Retry when:** trees are drawn with separate trunk and crown layers, or the lean budget is larger than the baked frames' 2-3 px.
+**Model:** Claude Opus 5.5, lane valley-scale-59; ruled by the manager. **Link:** branch feat/valley-lean cccf83e7 (tag attempt/2026-11-valley-lean), public #1028 F6.
