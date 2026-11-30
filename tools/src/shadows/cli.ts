@@ -2,7 +2,7 @@
  * `pnpm shadows:check`: the owner's light rules L2, L10, L11 and L12 as numbers on the engine's own frames of the painted valley (public #1071).
  *
  *   pnpm shadows:check dist:/abs/path/to/game/dist [--out DIR] [--views door,bridge,pine]   takes the frames (a headless browser), then measures them
- *   pnpm shadows:check --from DIR [--out DIR]                                                  measures frames a run already took (no browser)
+ *   pnpm shadows:check --from DIR [--out DIR] [--mark]                                                  measures frames a run already took (no browser)
  *
  * It writes shadows.json (every piece, every rule, every hour), shadows.txt (the four numbers and the table), worst.md (the ten worst pieces, each with a crop at 800 pixels) and the crops,
  * and prints one line (it informs and never fails: the exit code is 0 whatever the numbers, 2 only when it could not measure): `SHADOWS CHECK <L2 %> <L10 %> <L11 %> <L12 count> <worst list path>`. The measure is measure.ts; what it is made of is in its header. Nothing here reads a private file:
@@ -14,10 +14,11 @@ import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import { captureViews, HOURS, VIEWS, type CapturedView } from './capture';
 import { pieceOf, type Piece } from './geometry';
+import { markedPair } from './marks';
 import { lumaOf, type Gray } from './image';
 import { measureView, PAIR, summarize, worst, zoneRadius, type HourData, type PieceRow, type ViewData, type ViewResult } from './measure';
 
-const usage = 'usage: pnpm shadows:check <https://.../play/ | dist:/abs/path/to/game/dist> | --from DIR   [--out DIR] [--views door,bridge,pine]';
+const usage = 'usage: pnpm shadows:check <https://.../play/ | dist:/abs/path/to/game/dist> | --from DIR   [--out DIR] [--views door,bridge,pine] [--mark]';
 
 function readPng(path: string): PNG {
   return PNG.sync.read(readFileSync(path));
@@ -103,7 +104,7 @@ function table(results: readonly ViewResult[]): string {
 }
 
 export async function run(argv: string[]): Promise<{ line: string; worstPath: string }> {
-  const parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, from: { type: 'string' }, views: { type: 'string' } } });
+  const parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, from: { type: 'string' }, views: { type: 'string' }, mark: { type: 'boolean' } } });
   const out = resolve(parsed.values.out ?? '.scratch/shadows-out');
   const names = (parsed.values.views ?? VIEWS.map((v) => v.name).join(',')).split(',').filter(Boolean);
   let dir = parsed.values.from ? resolve(parsed.values.from) : '';
@@ -121,7 +122,14 @@ export async function run(argv: string[]): Promise<{ line: string; worstPath: st
     if (!existsSync(join(dir, `${name}.json`))) throw new Error(`no capture of view ${name} in ${dir}`);
     const { data } = loadView(dir, name);
     frames.set(name, data.frame);
-    results.push(measureView(data));
+    const res = measureView(data, { keep: !!parsed.values.mark });
+    results.push(res);
+    if (parsed.values.mark && res.maps) {
+      mkdirSync(join(out, 'marks'), { recursive: true });
+      const at = (min: number) => readPng(join(dir, `${name}-${min}-C.png`));
+      writeFileSync(join(out, 'marks', `${name}.png`), PNG.sync.write(markedPair(at(PAIR[0]), at(PAIR[1]), res.maps.markStay, res.maps.still)));
+      res.maps = undefined;
+    }
   }
   const sum = summarize(results);
   const ranked = results.flatMap((r) => worst(r.rows.filter((p) => p.counted && !p.tree), 1000).map((p) => ({ view: r.view, p }))).sort((a, b) => b.p.failed.length - a.p.failed.length || b.p.severity - a.p.severity).slice(0, 10);

@@ -19,6 +19,7 @@ import { cutPiece } from '../src/shadows/fixture';
 import { lumaOf } from '../src/shadows/image';
 import { BARS, measureView, summarize } from '../src/shadows/measure';
 import { START_UNDER } from '../src/shadows/geometry';
+import { CYAN, MAGENTA, markedPair, outline } from '../src/shadows/marks';
 
 const FIX = join(process.cwd(), 'tools/test/fixtures/shadows');
 
@@ -115,5 +116,39 @@ describe('cutting a fixture', () => {
     expect(c.box).toEqual([0, 0, 6, 3]);
     expect(c.objFoot).toEqual([2, 3]);
     expect(cutPiece(p, { x0: 30, y0: 0, x1: 40, y1: 10 })).toBeUndefined();
+  });
+});
+
+describe('the marks picture (--mark)', () => {
+  it('rings a mask on its edge only, three pixels thick', () => {
+    const w = 40;
+    const h = 40;
+    const m = new Uint8Array(w * h);
+    for (let y = 10; y < 30; y++) for (let x = 10; x < 30; x++) m[y * w + x] = 1;
+    const ring = outline(m, w, h);
+    expect(ring[20 * w + 20]).toBe(0);
+    expect(ring[10 * w + 20]).toBe(1);
+    expect(ring[8 * w + 20]).toBe(0);
+  });
+
+  it('draws magenta round dark that stays and cyan round a shadow that does not move, on both hours side by side', () => {
+    const pine = loadView(join(FIX, 'pine-cut'), 'pine').data;
+    const res = measureView(pine, { keep: true });
+    const at = (min: number) => PNG.sync.read(readFileSync(join(FIX, 'pine-cut', `pine-${min}-C.png`)));
+    const pair = markedPair(at(600), at(960), res.maps!.markStay, res.maps!.still);
+    expect(pair.width).toBe(pine.frame.w * 2);
+    expect(pair.height).toBe(pine.frame.h);
+    const count = (rgb: readonly number[], x0: number, x1: number) => {
+      let n = 0;
+      for (let y = 0; y < pair.height; y++) for (let x = x0; x < x1; x++) {
+        const i = (y * pair.width + x) * 4;
+        if (pair.data[i] === rgb[0] && pair.data[i + 1] === rgb[1] && pair.data[i + 2] === rgb[2]) n++;
+      }
+      return n;
+    };
+    // snag 350 fails L12: its dark that stays is ringed in magenta on the 10:00 half and on the 16:00 half alike
+    expect(count(MAGENTA, 0, pine.frame.w)).toBeGreaterThan(100);
+    expect(count(MAGENTA, pine.frame.w, pair.width)).toBe(count(MAGENTA, 0, pine.frame.w));
+    expect(count(CYAN, 0, pair.width)).toBe(2 * count(CYAN, 0, pine.frame.w));
   });
 });

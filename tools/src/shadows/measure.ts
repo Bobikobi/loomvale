@@ -140,7 +140,7 @@ export interface ViewResult {
   orphans: { x: number; y: number; px: number }[];
   warnings: string[];
   /** the masks behind the numbers, for a picture: only when asked (`keep`) */
-  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array };
+  maps?: { baked: Uint8Array; joined: Uint8Array; owner: Int32Array; stay: Uint8Array; markStay: Uint8Array; still: Uint8Array };
 }
 
 const TREES = new Set(['oak', 'pine', 'bush']);
@@ -357,6 +357,8 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
   const bakedOf = (kk: number, i: number): boolean => !!baked[i] && owner[i] === kk && touches[kk]!.has(cc.labels[i]!);
 
   const stayMask = new Uint8Array(frame.w * frame.h);
+  const stillMask = new Uint8Array(frame.w * frame.h);
+  const markStay = new Uint8Array(frame.w * frame.h);
   const rows: PieceRow[] = [];
   keys.forEach((key, kk) => {
     const p0 = pieces0[kk]!;
@@ -427,8 +429,14 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
       const sunMoves = overlap(expAt[ia]!, expAt[ib]!);
       if (sunMoves <= 1 - BARS.moveMin) L10 = overlap(mineAt[ia]!, mineAt[ib]!) <= sunMoves + BARS.stayTol ? 'pass' : 'fail';
     }
+    const marked = plate && !p0.rec.mass && !isTree(p0);
+    if (marked && L10 === 'fail') {
+      const at = new Set(mineAt[ia]!);
+      for (const i of mineAt[ib]!) if (at.has(i)) stillMask[i] = 1;
+    }
     let stays = 0;
     let joinPx = 0;
+    const stayIdx: number[] = [];
     if (plate && f) {
       for (let ly = 0; ly < f.h; ly++) {
         for (let lx = 0; lx < f.w; lx++) {
@@ -436,12 +444,14 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
           if (owner[i] !== kk) continue;
           if (bakedOf(kk, i)) {
             stays++;
+            stayIdx.push(i);
             stayMask[i] = 1;
           } else if (joined[i]) joinPx++;
         }
       }
     }
     const L12: Verdict = !plate ? 'na' : stays >= BARS.areaMin ? 'fail' : 'pass';
+    if (marked && L12 === 'fail') for (const i of stayIdx) markStay[i] = 1;
     rows.push({
       name: p0.rec.kind === 'piece' ? `${p0.rec.objKind} ${p0.rec.id}` : p0.name,
       kind: p0.rec.kind, objKind: p0.rec.objKind, id: p0.rec.id, tree: isTree(p0), mass: p0.rec.mass,
@@ -469,7 +479,7 @@ export function measureView(view: ViewData, opts: { keep?: boolean } = {}): View
     if (oc.sizes[l]! < BARS.areaMin * 4) continue;
     orphans.push({ x: Math.round(sums[l * 2]! / oc.sizes[l]!), y: Math.round(sums[l * 2 + 1]! / oc.sizes[l]!), px: oc.sizes[l]! });
   }
-  return { view: view.name, rows, joins, orphans, warnings, maps: opts.keep ? { baked, joined, owner, stay: stayMask } : undefined };
+  return { view: view.name, rows, joins, orphans, warnings, maps: opts.keep ? { baked, joined, owner, stay: stayMask, markStay, still: stillMask } : undefined };
 }
 
 /** Fills `failed` and `severity` of each row, and orders nothing: `worst` does that. Severity is the pixels that fail: the dark that stays, and the cast that is missing. */
