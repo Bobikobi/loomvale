@@ -10,7 +10,8 @@ import { STEP_MS } from '../src/config';
 import { Controls, DIRS, type Dir, STICK_DEAD, STICK_FULL, stickFrom } from '../src/input';
 import { s1Use } from '../src/net/s1';
 import { Session } from '../src/session';
-import { ART_PX, BODY_BOX, type Facing8, SECTOR_LEAD_DEG, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, landStep } from '../src/walking';
+import { type ClipSprites, clipFor } from '../src/clips';
+import { ART_PX, BODY_BOX, type Facing8, SECTOR_LEAD_DEG, type SheetKind, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, isWalkSheet, landStep, poseSheet } from '../src/walking';
 import { loadPixelBundle, seedFor } from '../../tools/test/helpers/world';
 
 /** About sixty frames a second, as the scene runs. */
@@ -41,16 +42,16 @@ function fourConnected(from: Tile, tiles: Tile[]): boolean {
 }
 
 describe('the walk on open ground (measurable 1)', () => {
-  test('holding right for 1.9 s moves the feet 10 tiles', () => {
+  test('holding right for ten steps of the walk (4.06 s) moves the feet 10 tiles', () => {
     const w = new Walker();
     w.place([0, 0]);
     const x0 = w.x;
-    hold(w, [1, 0], 1900);
+    hold(w, [1, 0], 10 * STEP_MS);
     expect(Math.abs((w.x - x0) / ART_PX - 10)).toBeLessThanOrEqual(0.3);
     expect(w.y).toBe(ART_PX / 2);
   });
 
-  test('right and down for 1.9 s move the feet 10 tiles in a straight line, 7.07 on each axis', () => {
+  test('right and down for ten steps of the walk move the feet 10 tiles in a straight line, 7.07 on each axis', () => {
     const controls = keyboard();
     controls.down('ArrowRight');
     controls.down('ArrowDown');
@@ -59,8 +60,8 @@ describe('the walk on open ground (measurable 1)', () => {
     const w = new Walker();
     w.place([0, 0]);
     const [x0, y0] = [w.x, w.y];
-    for (let t = 0; t < 1900; t += FRAME) {
-      w.frame(input, Math.min(FRAME, 1900 - t), STEP_MS, open);
+    for (let t = 0; t < 10 * STEP_MS; t += FRAME) {
+      w.frame(input, Math.min(FRAME, 10 * STEP_MS - t), STEP_MS, open);
       expect(Math.abs(w.x - x0 - (w.y - y0))).toBeLessThan(1e-6);
     }
     expect(Math.abs((w.x - x0) / ART_PX - 7.07)).toBeLessThanOrEqual(0.3);
@@ -383,5 +384,32 @@ describe('the drawn facing (eight sectors, the rig of 23.10)', () => {
     expect(diagonalSheet('chars/forager_down', 'left', 'left', has)).toBeUndefined();
     expect(diagonalSheet('chars/explorer_down', 'down_left', 'left', has)).toBeUndefined();
     expect(diagonalSheet('chars/forager_down', 'down_left', 'right', has)).toBeUndefined();
+  });
+
+  test('a walk never draws a clip that carries a walk name: the knocked-down move from the left is not the down-left walk (public #1019)', () => {
+    const b = loadPixelBundle();
+    const sprites = b.sprites as Readonly<Record<string, SheetKind & { clip?: { verb?: string } }>>;
+    // the clash this guards: the human's knocked-down clip, left view, is named as the down-left walk would be, and it is still a clip of its own
+    expect(sprites['core/base-kit:chars/human_down_left']?.clip?.verb).toBe('down');
+    expect(clipFor(b.sprites as ClipSprites, 'down', 'core/human', 'left')?.key).toBe('core/base-kit:chars/human_down_left');
+    // every walk sheet a race or a worn set is drawn on, every one of the eight looks on each four-way facing it leans on, and every look alone
+    const bases = Object.keys(sprites).filter((k) => /:chars\/[a-z-]+(_w)?_down$/.test(k) && !sprites[k]!.clip && sprites[`${k.slice(0, -5)}_left`]);
+    for (const race of Object.values(b.races)) expect(bases).toContain(race.sprite);
+    const facings: Dir[] = ['up', 'down', 'left', 'right'];
+    for (const base of bases) {
+      for (const look of [...facings, 'down_left', 'down_right', 'up_left', 'up_right'] as Facing8[]) {
+        for (const facing of facings) {
+          const { key } = poseSheet(sprites, base, 'walk', facing, look);
+          expect(isWalkSheet(sprites, key, base) || key === base, `${base} ${look} ${facing} drew ${key}`).toBe(true);
+          expect(sprites[key]?.clip, `${base} ${look} ${facing} drew ${key}`).toBeUndefined();
+        }
+      }
+    }
+    // the human walking down-left draws her left walk sheet, mirrored for down-right
+    expect(poseSheet(sprites, 'core/base-kit:chars/human_down', 'walk', 'left', 'down_left')).toEqual({ key: 'core/base-kit:chars/human_left', flip: false });
+    expect(poseSheet(sprites, 'core/base-kit:chars/human_down', 'walk', 'right', 'down_right')).toEqual({ key: 'core/base-kit:chars/human_left', flip: true });
+    // a sheet of the other kind (a time-based one beside a stride stem) is not a walk sheet; a drawn diagonal walk is
+    expect(isWalkSheet({ a_down: { stride: {} }, a_left: {} }, 'a_left', 'a_down')).toBe(false);
+    expect(poseSheet({ a_down: { stride: {} }, a_down_left: { stride: {} } }, 'a_down', 'walk', 'down', 'down_left')).toEqual({ key: 'a_down_left', flip: false });
   });
 });

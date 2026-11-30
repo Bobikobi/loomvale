@@ -33,8 +33,9 @@ jobs:
 
       # a quest file changed -> "Quest review:" (quest-designer skill); a story file changed -> "Story review:"
       # (story-keeper skill); a picture added under content/kit -> "Source:" (docs/art/PROP_FROM_REF.md); an interaction clip
-      # added or changed, or a new prop or item -> "Player eye:" (player-eye skill, issue #878; a notice only, never a failure); every pull
-      # request -> "Tree:" (AGENTS.md, "Tree first, both ways").
+      # added or changed, or a new prop or item -> "Player eye:" (player-eye skill, issue #878; a notice only, never a failure); a file that takes,
+      # stores or sends personal data, or the privacy and terms pages -> "Privacy review:" (privacy-keeper skill, public #995; a notice
+      # only, never a failure); every pull request -> "Tree:" (AGENTS.md, "Tree first, both ways").
       # The body goes in through the environment, never into the script.
       - name: Read the changed files and the body
         env:

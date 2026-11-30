@@ -53,7 +53,7 @@ export function probeRedraws(screen: TitleScreen, connected: boolean): boolean {
   return connected && screen === 'home';
 }
 
-export function showTitle(ui: UI): Promise<void> {
+export function showTitle(ui: UI, kitFeet = false): Promise<void> {
   return new Promise((resolve) => {
     // a save from before the new opening is dropped once, and said so once (CR-62)
     let dropped = Session.dropOld();
@@ -171,7 +171,7 @@ export function showTitle(ui: UI): Promise<void> {
     };
 
     const resumeLocal = () => {
-      const session = Session.restore(app.bundle);
+      const session = Session.restore(app.bundle, kitFeet);
       if (!session) {
         leavePlay?.();
         note('That save could not be read. Start a new game.');

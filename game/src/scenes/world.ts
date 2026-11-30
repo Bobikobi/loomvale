@@ -1,8 +1,8 @@
 /**
  * The overworld: the map, everything standing on it, and the player walking
  * tile by tile. Walking uses the kernel's own walkable() so the client never
- * lets a player stand where the kernel would refuse an action; on top of it,
- * a plant or stone that is ready blocks the way until it is gathered.
+ * lets a player stand where the kernel would refuse a step. The painted
+ * walker resolves kit objects at their feet. The pixel walker uses tiles.
  *
  * Everything cosmetic on top of the plain valley sits behind RICH (config.ts):
  * detail (tile variants, tone patches, canopies, edge strips, shadows), motion
@@ -115,6 +115,9 @@ import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
+import { GradePass, installGrade } from '../painted-grade';
+import { gradeAt } from '../grade-shader';
+import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
@@ -122,10 +125,11 @@ import { ClipPlayer, RUN_CYCLE_FALLBACK_PX, RUN_CYCLE_OVER_WALK, SNEAK_CYCLE_OVE
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, jumpTarget, landStep, throwAim, throwDir, wornSetSheet } from '../walking';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
+import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { ROOM, doorsOf, type RoomScene } from './room';
 
@@ -382,6 +386,8 @@ const BUILD_STEPS = 18;
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
+  private walkGround!: ReturnType<typeof makeWalkable>;
+  private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   private session: GameSession | undefined;
   private unbind: (() => void)[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
@@ -435,6 +441,9 @@ export class WorldScene extends Phaser.Scene {
   private foeBars!: FoeBarLayer;
   /** the old picture's dark frame, drawn under the cut-out instead of as a filter over everything (WebGL) */
   private vignette: Phaser.GameObjects.Image | undefined;
+  /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
+  private grade: GradePass | undefined;
+  private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -678,6 +687,7 @@ export class WorldScene extends Phaser.Scene {
     if (countersWanted(window.location.search)) this.counters = this.makeCounters();
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
+    this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -697,6 +707,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildProps();
     yield;
     this.buildNodes();
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref) => this.readKitFoot(ref)) : undefined;
     yield;
     this.buildNpcs();
     yield;
@@ -1246,6 +1257,22 @@ export class WorldScene extends Phaser.Scene {
     }
     this.pixelCache.set(cacheKey, out);
     return out;
+  }
+
+  /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
+  private readKitFoot(ref: string): Foot | undefined {
+    const info = this.b.sprites[ref];
+    if (!info || !this.textures.exists(ref)) return undefined;
+    const frame = this.textures.getFrame(ref, info.frames > 1 ? 0 : undefined);
+    if (!frame) return undefined;
+    const { cutWidth: w, cutHeight: h, cutX, cutY } = frame;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
+    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref));
   }
 
   /**
@@ -2371,6 +2398,17 @@ export class WorldScene extends Phaser.Scene {
       // a renderer without filters still plays; it only looks newer
       return;
     }
+    // the painted valley's grade is its own try: a renderer that refuses the pass still gets the cutout and the frame below
+    if (app.painted && RICH.light) {
+      try {
+        if (installGrade(this.game)) {
+          this.grade = new GradePass(cam);
+          cam.filters.external.add(this.grade);
+        }
+      } catch {
+        this.grade = undefined;
+      }
+    }
     // the player is cut out of the haze and the frame: a stencil of the player's shape goes down before the
     // mist, and is cleared once the frame is drawn. A filter on the haze layer would do it too, but a filtered
     // see-through layer comes out brighter than it is
@@ -2380,6 +2418,19 @@ export class WorldScene extends Phaser.Scene {
     this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(new URLSearchParams(window.location.search).get('frame') !== 'off');
     this.uncut = this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
+  }
+
+  /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
+  private stepGrade(): void {
+    const g = this.grade;
+    const m = app.painted;
+    if (!g || !m) return;
+    const cam = this.cameras.main;
+    const rows = (this.gradeRows ??= lightRowsOf(m.scene));
+    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
+    if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const v = cam.worldView;
+    g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }
 
   /** The stencil's copy of the player takes the player's frame, place, flip and crop, every frame. */
@@ -2561,20 +2612,7 @@ export class WorldScene extends Phaser.Scene {
     const has = (k: string) => k in this.b.sprites;
     // a complete clothing set is drawn whole on the figure (public #772); the other poses stay the bare figure
     const base = p && pose === 'walk' ? wornSetSheet(this.b, this.session!.state, bare, has, window.location.search) : bare;
-    const stem = pose === 'walk' ? base : base.replace(/_down$/, `_${pose}_down`);
-    const of = (d: string) => stem.replace(/_down$/, `_${d}`);
-    const none = { key: '', flip: false };
-    if (pose !== 'walk' && !has(stem)) return none;
-    // the rig's diagonals (23.10) for the walk and the blink; work poses stay four-way
-    const diagonal = look && (pose === 'walk' || pose === 'idle') ? diagonalSheet(stem, look, dir, has) : undefined;
-    if (diagonal) return diagonal;
-    if (dir === 'down') return { key: stem, flip: false };
-    if (dir === 'right' && !has(of('right'))) {
-      if (has(of('left'))) return { key: of('left'), flip: true };
-      return pose !== 'walk' ? none : { key: stem, flip: false };
-    }
-    if (has(of(dir))) return { key: of(dir), flip: false };
-    return pose !== 'walk' ? none : { key: stem, flip: false };
+    return poseSheet(this.b.sprites, base, pose, dir, look);
   }
 
   /** The first row of a frame that has any solid pixel near its middle, in art pixels: where the figure's head begins in a frame with room above it. */
@@ -2941,6 +2979,7 @@ export class WorldScene extends Phaser.Scene {
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
     app.painted?.update(time, delta);
+    this.stepGrade();
     this.effects.update(time);
     for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
     for (const d of this.drifting) d.update(time);
@@ -3348,7 +3387,9 @@ export class WorldScene extends Phaser.Scene {
     const turned = facing !== s.facing || look !== this.look;
     s.facing = facing;
     this.look = agrees(look, facing) ? look : facing;
-    for (const tile of this.body.frame(drive ?? input, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), app.painted?.trunkDiscs)) {
+    const direction = drive ?? input;
+    const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
+    for (const tile of this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs)) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
@@ -3454,9 +3495,9 @@ export class WorldScene extends Phaser.Scene {
     this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff);
   }
 
-  /** The kernel's rule, a rock face's, and a plant or stone that is ready stands in the way (walking.ts); `from` is the tile left, the player's own when none is given. */
+  /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
   canWalk(s: GameSession, x: number, y: number, from?: readonly [number, number]): boolean {
-    return canEnter(this.b, this.walkable, this.nodeAt, s, x, y, from);
+    return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
   }
 
   private arrive(s: GameSession): void {

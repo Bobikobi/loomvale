@@ -1,4 +1,5 @@
 /** Command line entry point for the GitHub community loop. */
+import { claimReader } from './claims';
 import { loadConfig } from './config';
 import { GitHubClient } from './github';
 import { ensureLabels, runAll, runDiscovery, runProposals, runRequests, runSummary, runVotes } from './run';
@@ -26,6 +27,7 @@ try {
     config: loadConfig(),
     now,
     stepSummary: process.env.GITHUB_STEP_SUMMARY,
+    claims: claimReader(),
   };
   if (command === 'all') await runAll(options);
   else if (command === 'summary' && !args.includes('--post')) await runSummary(options, false);

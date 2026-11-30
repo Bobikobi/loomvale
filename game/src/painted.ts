@@ -9,7 +9,7 @@
  * figure and the animal walk on the walk map.
  *
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
- * clock, shadow (off), fog (the fog's own clock); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
+ * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
@@ -17,12 +17,15 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import * as Phaser from 'phaser';
 import { takesHour } from './kitart';
+import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
+import { CloudShade } from './painted-cloud-shade';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
+import { edgeTintsFromHour } from './painted-sun-edge';
 import haloData from './painted-halo.json';
 import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
@@ -219,8 +222,6 @@ const FIGURE = { walk: 'painted:figure', idle: 'painted:figure_idle' } as const;
 const FIGURE_ANCHOR: [number, number] = [64, 90];
 /** art px walked per pose, measured on the sheets by the animation lane (slim_jog/measures.json `travelPerPose`) */
 const TRAVEL = { down: 13.561, left: 23.666, up: 13.586 } as const;
-/** the ground's lightness (0-1) under the feet below which the figure's edge is a lifted rim and above which it is a dark line */
-const EDGE_SPLIT = 0.3;
 /** the drawn sole of the figure's frame, in frame pixels from its top (the sheets' feet sit 4.7 px under the anchor) */
 const FIGURE_SOLE = 94.7;
 /**
@@ -840,6 +841,8 @@ export class PaintedMount {
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
   private lit?: Lit;
+  /** the cloud shade over the ground by day (painted-cloud-shade.ts); `hold=cloud` leaves it off */
+  private cloudShade?: CloudShade;
   /** the wind at the hour now (the table's field, wind.ts): the leaning pieces, the ground cover, the meadow's pass and the water's streaks read it */
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
@@ -948,7 +951,7 @@ export class PaintedMount {
   /** the land's units, when it streams (scene.json's `tiles`); undefined for a land laid whole */
   readonly tiles?: PaintedTiles;
   /** the stream of units (painted-stream.ts), made at build when the land streams */
-  stream?: PaintedStream<Blob | HTMLImageElement, ImageBitmap>;
+  stream?: PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>;
   /** a streamed land's pieces' alpha by piece index (readUnitAlpha), and the units whose sheet waits to be read */
   private pieceAlpha = new Map<number, Uint8Array>();
   private alphaQueue: StreamUnitMeta[] = [];
@@ -983,7 +986,7 @@ export class PaintedMount {
   /** the wall shade's offset (scene px) and tint at the hour laid last (applyLight) */
   private shadeLook?: { dx: number; dy: number; tint: number };
   /** per streamed layer key whose texture is being laid by bands: the bitmap, its texture's storage, the bands' rows and their cut bitmaps once made, and the next band */
-  private bandJobs = new Map<string, { gen: Generator<void, boolean, void>; layer: StreamLayerMeta; unit: StreamUnitMeta }>();
+  private bandJobs = new Map<string, { gen: Generator<void, boolean, void>; layer: StreamLayerMeta; unit: StreamUnitMeta; flipped: ImageBitmap }>();
   /** per unit key, the ground and walls images laid for it */
   private unitImgs = new Map<string, Phaser.GameObjects.Image>();
   /** per unit (`ux,uy`), a CPU copy of its ground for the figure's edge and contact, made when first read */
@@ -1063,7 +1066,7 @@ export class PaintedMount {
     const { map, x0, y0 } = this.baseMode ? baseOf(raw.map, scene) : widen(raw.map, scene, this.link);
     this.x0 = x0;
     this.y0 = y0;
-    const sprites = { ...raw.sprites };
+    const sprites = castScaled({ ...raw.sprites });
     const whole = { w: scene.width, h: scene.height, frames: 1, density: 4 as const };
     // a streamed land's units carry these (painted-stream.ts): none of them is loaded whole
     if (!tiles) for (const n of WHOLE_LAYERS) sprites[`painted:${n}`] = { url: `${base}/${n}.png`, ...whole };
@@ -1173,6 +1176,7 @@ export class PaintedMount {
     const x = this.x0 * T;
     const y = this.y0 * T;
     const textures = w.textures;
+    if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
       this.buildStream(x, y);
       return;
@@ -1296,7 +1300,7 @@ export class PaintedMount {
       this.spriteObj.push(o);
     }
     const early = this.early;
-    this.stream = new PaintedStream<Blob | HTMLImageElement, ImageBitmap>(
+    this.stream = new PaintedStream<Blob | HTMLImageElement, [ImageBitmap, ImageBitmap]>(
       tiles.units,
       this.base,
       {
@@ -1305,8 +1309,9 @@ export class PaintedMount {
           return key && early.has(key) ? early.get(key)! : BROWSER_EARLY.fetch(url);
         },
         // an ImageBitmap, made off the main thread: the texture upload of a decoded <img> copied it again on the main thread (17 to 46 ms a layer, twice per texture, on this laptop's GPU),
-        // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44)
-        decode: (b) => createImageBitmap(b),
+        // from a bitmap it is 2 to 3 ms (the stutter bars of the preview, private #44). Decoded both ways (decodeBoth): the flipped one is what the texture is uploaded from, the
+        // plain one is its image (public #1013: uploaded from the plain bitmap, every unit showed turned over in place)
+        decode: (b) => this.decodeBoth(b),
         upload: (key, img, layer, unit) => this.uploadUnit(key, img, layer, unit),
         band: (key) => this.bandUnit(key),
         drop: (key, layer, unit, was) => this.dropUnit(key, layer, unit, was),
@@ -1333,20 +1338,24 @@ export class PaintedMount {
    * A layer's texture: before the land is first lit, made whole in this frame (first light waits for nothing); after, made empty and laid by bands of BAND_ROWS, one band a
    * frame (bandUnit), and the scene builds on it once the last is in.
    */
-  private uploadUnit(key: string, img: ImageBitmap, layer: StreamLayerMeta, unit: StreamUnitMeta): void | 'bands' {
+  private uploadUnit(key: string, pair: [ImageBitmap, ImageBitmap], layer: StreamLayerMeta, unit: StreamUnitMeta): void | 'bands' {
     return timed(`up.${layer.name}`, () => {
-      if (this.litSince !== undefined && !this.hold.has('nobands') && this.startBands(key, img, layer, unit)) return 'bands';
-      if (!this.world.textures.exists(key)) this.world.textures.addImage(key, img as unknown as HTMLImageElement);
+      if (this.litSince !== undefined && !this.hold.has('nobands') && this.startBands(key, pair, layer, unit)) return 'bands';
+      // the upload is of the flipped bitmap (decodeBoth); the plain one stays as the image the CPU readers draw from
+      const t = this.world.textures.exists(key) ? null : this.world.textures.addImage(key, pair[0] as unknown as HTMLImageElement);
+      if (t) t.source[0]!.image = pair[1] as unknown as HTMLImageElement;
+      if (!this.keepsFlipped()) pair[0].close();
       this.layUnit(key, layer, unit);
       return undefined;
     });
   }
 
   /**
-   * The texture of `key` made empty (bandStorage) under the bitmap as its image, which is what the CPU readers draw from, and its bands to lay, one a frame (bandUnit). False
-   * when the renderer offers no way or the layer is one band (the whole upload then).
+   * The texture of `key` made empty (bandStorage) under the plain bitmap as its image, which is what the CPU readers draw from, and its bands to lay, one a frame (bandUnit),
+   * cut from the flipped bitmap: its rows from the top are the picture's from the bottom, which is how the storage holds them. False when the renderer offers no way or the
+   * layer is one band (the whole upload then).
    */
-  private startBands(key: string, img: ImageBitmap, layer: StreamLayerMeta, unit: StreamUnitMeta): boolean {
+  private startBands(key: string, [flipped, img]: [ImageBitmap, ImageBitmap], layer: StreamLayerMeta, unit: StreamUnitMeta): boolean {
     const textures = this.world.textures;
     if (textures.exists(key) || img.height <= BAND_ROWS) return false;
     const tex = this.bandStorage(img.width, img.height);
@@ -1357,9 +1366,9 @@ export class PaintedMount {
       return false;
     }
     t.source[0]!.image = img as unknown as HTMLImageElement;
-    const gen = this.laidByBands(tex, img, `band.${layer.name}`);
+    const gen = this.laidByBands(tex, flipped, `band.${layer.name}`);
     gen.next(); // the cuts start now, off the main thread
-    this.bandJobs.set(key, { gen, layer, unit });
+    this.bandJobs.set(key, { gen, layer, unit, flipped });
     return true;
   }
 
@@ -1369,6 +1378,7 @@ export class PaintedMount {
     if (!job) return true;
     if (!job.gen.next().done) return false;
     this.bandJobs.delete(key);
+    if (!this.keepsFlipped()) job.flipped.close();
     timed(`up.${job.layer.name}`, () => this.layUnit(key, job.layer, job.unit));
     return true;
   }
@@ -1491,7 +1501,7 @@ export class PaintedMount {
     // the relief joins its colour whichever is whole first; the colour's normal map is the relief's own texture, not a second copy of it (that copy was half a relief's upload)
     if (textures.exists(colourKey) && textures.exists(normalKey) && !this.bandJobs.has(colourKey) && !this.bandJobs.has(normalKey)) {
       const relief = textures.get(normalKey).source[0]!;
-      if (this.hold.has('nobands') || this.hold.has('copyrelief')) textures.get(colourKey).setDataSource(relief.image as HTMLImageElement);
+      if (this.keepsFlipped()) textures.get(colourKey).setDataSource((relief.glTexture as unknown as BandTex).pixels as HTMLImageElement);
       else this.shareStorage(textures.get(colourKey), relief.glTexture as unknown as BandTex);
     }
     if (relief) return;
@@ -1576,7 +1586,9 @@ export class PaintedMount {
   private dropUnit(key: string, layer: StreamLayerMeta, unit: StreamUnitMeta, was: boolean): void {
     if (!was) return;
     const textures = this.world.textures;
-    this.bandJobs.get(key)?.gen.return(false);
+    const job = this.bandJobs.get(key);
+    job?.gen.return(false);
+    job?.flipped.close();
     this.bandJobs.delete(key);
     this.unitImgs.get(key)?.destroy();
     this.unitImgs.delete(key);
@@ -2697,8 +2709,13 @@ export class PaintedMount {
    * A picture decoded twice, off the main thread: flipped and plain. A bitmap's upload ignores the flip an image or a canvas gets (the frames' rows are counted by it), so the texture is
    * uploaded from the flipped one and keeps the plain one as its image, which is what the CPU reads (bitmapTex).
    */
-  private decodeBoth(b: Blob): Promise<[ImageBitmap, ImageBitmap]> {
+  private decodeBoth(b: Blob | HTMLImageElement): Promise<[ImageBitmap, ImageBitmap]> {
     return Promise.all([createImageBitmap(b, { imageOrientation: 'flipY' }), createImageBitmap(b)]);
+  }
+
+  /** Whether a unit layer's flipped bitmap outlives its upload: only where the relief is uploaded a second time as its colour's own copy (`hold=nobands`, `hold=copyrelief`). */
+  private keepsFlipped(): boolean {
+    return this.hold.has('nobands') || this.hold.has('copyrelief');
   }
 
   /** A decoded picture as an image texture under `key` (made once): 2 to 3 ms to upload, where a canvas drawn from an <img> was 12 to 20 (the stutter bars of the preview, private #44). */
@@ -3405,6 +3422,7 @@ export class PaintedMount {
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
+    this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);
@@ -3551,19 +3569,14 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    const [r, g, b] = this.edgeRgb;
-    const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    // a dark ground gets a lifted rim (half the way to white), a light one a dark line (a quarter of its own colour)
-    const lift = (c: number): number => c + (255 - c) * 0.55;
-    const rgb = luma < EDGE_SPLIT ? [lift(r), lift(g), lift(b)] : [r * 0.25, g * 0.25, b * 0.25];
-    const tint = (Math.round(rgb[0]!) << 16) | (Math.round(rgb[1]!) << 8) | Math.round(rgb[2]!);
+    const tints = edgeTintsFromHour(this.lit, this.edgeRgb, null);
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     this.edge.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
     });
   }
 

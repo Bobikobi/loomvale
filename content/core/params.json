@@ -175,9 +175,9 @@
       "step": 60000
     },
     "walk_step_ms": {
-      "value": 190,
+      "value": 406,
       "min": 120,
-      "max": 400,
+      "max": 800,
       "step": 10
     },
     "move_reach_max": {
@@ -295,7 +295,7 @@
           "step": 1
         },
         "pace_ms": {
-          "value": 600,
+          "value": 1282,
           "min": 100,
           "max": 10000,
           "step": 100
@@ -307,15 +307,15 @@
           "step": 1
         },
         "catch_ms": {
-          "value": 2500,
+          "value": 5342,
           "min": 1000,
-          "max": 6000,
+          "max": 12000,
           "step": 250
         },
         "bite_ms": {
-          "value": 2000,
+          "value": 4273,
           "min": 1000,
-          "max": 5000,
+          "max": 10000,
           "step": 250
         },
         "bite_pct": {
@@ -468,15 +468,15 @@
         "step": 100
       },
       "light_step_ms": {
-        "value": 170,
+        "value": 364,
         "min": 120,
-        "max": 190,
+        "max": 406,
         "step": 10
       },
       "heavy_step_ms": {
-        "value": 230,
-        "min": 190,
-        "max": 400,
+        "value": 492,
+        "min": 406,
+        "max": 800,
         "step": 10
       },
       "heavy_breath_permille": {
@@ -1151,10 +1151,10 @@
         "step": 1
       },
       "tool_strike_permille": {
-        "value": 1050,
+        "value": 1125,
         "min": 1000,
         "max": 1500,
-        "step": 50
+        "step": 25
       },
       "windup_min_ms": {
         "value": 200,

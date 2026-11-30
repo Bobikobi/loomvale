@@ -51,6 +51,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
               ))}
               <Controls what={`pull request ${i.number}`} />
               <div class="thread" data-thread hidden />
+              <div class="thread" data-task hidden />
             </li>
           ))}
         </ul>
@@ -71,6 +72,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
               <p><a href={g.url}>{g.file}</a></p>
               <Controls what={`${g.id} in ${g.file}`} />
               <div class="thread" data-thread hidden />
+              <div class="thread" data-task hidden />
             </li>
           ))}
         </ul>
@@ -88,6 +90,27 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
         <p class="fine">A comment is public, with your name from Google or GitHub. <label><input type="checkbox" data-t="anon" /> Show me as "a developer" instead</label></p>
         <button class="btn" type="submit">Post comment</button>
       </form>
+    </div>
+  </template>
+  <template id="dev-task-t">
+    <div class="tbox">
+      <div data-t="free">
+        <p data-t="what"></p>
+        <p class="fine" data-t="notice"></p>
+        <p class="fine" data-t="anonrow"><label><input type="checkbox" data-t="anon" /> Show me as "a developer" instead</label></p>
+        <p class="actions">
+          <button class="btn" type="button" data-t="take">Take it</button>
+          <button class="btn" type="button" data-t="cancel">Not now</button>
+        </p>
+      </div>
+      <div data-t="mine" hidden>
+        <p data-t="left"></p>
+        <p class="fine">It runs for seven days. Work on the pull request keeps it going. When it is merged it is done.</p>
+        <p class="actions">
+          <button class="btn" type="button" data-t="give">Give it back</button>
+          <a class="btn" href="/developers/me/">My work</a>
+        </p>
+      </div>
     </div>
   </template>
   <template id="dev-comment-t">

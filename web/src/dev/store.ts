@@ -7,6 +7,8 @@ export interface DevStore {
   get(key: string): Promise<string | null>;
   /** set a value; with `ttlSeconds` it expires, without it it stays */
   set(key: string, value: string, ttlSeconds?: number): Promise<void>;
+  /** SET NX: write only when the key is absent; true when it was written. This is what makes one taker per task. */
+  setnx(key: string, value: string, ttlSeconds?: number): Promise<boolean>;
   del(...keys: string[]): Promise<void>;
   /** INCR; the first increment of a key also sets its expiry. Returns the new value. */
   incr(key: string, ttlSeconds: number): Promise<number>;
@@ -23,6 +25,8 @@ export interface DevStore {
   hdel(key: string, ...fields: string[]): Promise<void>;
   hgetall(key: string): Promise<Record<string, string>>;
   hlen(key: string): Promise<number>;
+  /** EXPIRE: the key goes away `ttlSeconds` from now (the store's own clock, no sweep job); a key that does not exist stays absent */
+  expire(key: string, ttlSeconds: number): Promise<void>;
 }
 
 export function upstashDevStore(env: Record<string, string | undefined> = process.env): DevStore | null {
@@ -38,6 +42,10 @@ export function upstashDevStore(env: Record<string, string | undefined> = proces
     async set(key, value, ttlSeconds) {
       if (ttlSeconds) await redis.set(key, value, { ex: ttlSeconds });
       else await redis.set(key, value);
+    },
+    async setnx(key, value, ttlSeconds) {
+      const done = ttlSeconds ? await redis.set(key, value, { nx: true, ex: ttlSeconds }) : await redis.set(key, value, { nx: true });
+      return done === 'OK';
     },
     async del(...keys) {
       if (keys.length) await redis.del(...keys);
@@ -76,6 +84,9 @@ export function upstashDevStore(env: Record<string, string | undefined> = proces
     },
     async hlen(key) {
       return await redis.hlen(key);
+    },
+    async expire(key, ttlSeconds) {
+      await redis.expire(key, ttlSeconds);
     },
   };
 }

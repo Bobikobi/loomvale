@@ -45,7 +45,7 @@ export const NAV: readonly { label: string; href: string; section?: Section }[] 
 export const FOOT_COLS: readonly { title: string; links: readonly { label: string; href: string }[] }[] = [
   { title: 'Play', links: [ { label: 'Classic, in your browser', href: PLAY }, { label: 'Leaderboard', href: '/hub/boards/' }, { label: 'Guide', href: '/docs/' } ] },
   { title: 'Build', links: [ { label: 'Developer area', href: '/hub/' }, { label: 'API and schemas', href: '/api/' }, { label: 'llms.txt', href: '/llms.txt' } ] },
-  { title: 'Community', links: [ { label: 'GitHub', href: REPO }, { label: 'Rules', href: '/hub/rules/' }, { label: 'Licence', href: repoFile('LICENSE') } ] },
+  { title: 'Community', links: [ { label: 'GitHub', href: REPO }, { label: 'Rules', href: '/hub/rules/' }, { label: 'Licence', href: repoFile('LICENSE') }, { label: 'Privacy', href: '/privacy/' }, { label: 'Terms', href: '/terms/' } ] },
 ];
 
 export const FOOT: readonly { label: string; href: string }[] = [
