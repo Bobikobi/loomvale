@@ -5465,6 +5465,12 @@ The owner, 30.11 about 00:0x, in the manager's chat: "the privacy checker should
 **Why:** the owner, 29.11: "animals walk to drink water, stop to eat, look to the sides in fear at a noise, natural movements even when they stand still". Water is the 114 `~` cells of the painted valley's ground; a headless dusk sweep found a reachable edge for all seven roe.
 **Retry when:** layer B's clips (graze, drink, alert) replace the code dip; the drink length is measured in play. **Model:** Codex (gpt-6.2-sol, high) from the manager's brief. **Link:** public #1027.
 
+## 2026-11-30 ✅ Rules into code, bundle 2: opening copy, visible cues and choice dominance (public #1059)
+
+- `g103-start-is-discovery` (G103) prints a `!` for tutorial or control prompts, how-to copy and lists of tools or professions in the opening's quest text and task toasts. `tools/test/play.test.ts` breaks those patterns in a wake-pocket quest and checks the shipped opening.
+- `g24-beat-has-sound` (G24) runs in the normal suite for kernel event kinds the HUD renders as a toast, banner or plaque, or story box. The sole exception is `place` (G63 quiet plaque; open for the owner). The eleven owed sound rows are `unpack`, `drop`, `spoil`, `take_prey`, `wear`, `unwear`, `dawn`, `visit`, `board`, `sea`, and `land`. The gate fails on a new gap or an owed entry that gains a sound row.
+- `g27-nothing-only-in-sound` (G27) checks that HUD event sounds have actual toast or story copy and that reaction sounds have visible shapes in `game/test/cues.test.ts`. A sound added to an item-spend event fails.
+- `g12-choice-is-real` (G12) checks the two town errands' comparable rewards and shop offers for strict numerical dominance in `tools/test/play.test.ts`. The broken quest and shop fixtures fail. Shop comparison reads assembled prices, including prices derived from item values.
 ## 2026-11-30 ✅ The painted page does not step the air it hides: one chokepoint, the emitters made idle (public #999, the air cut, refs #976)
 **What:** `hideAir()` idles every hidden `fx-*` emitter and every emitter under the hidden veil (off the update list, stopped, cleared, `emitParticle` a no-op), and an `addedtoscene` listener idles a later one (a burst's) when it is added. The pixel ground is not touched.
 **Result:** `ParticleEmitter.preUpdate` on the undrawn emitters went from 0.33-0.40 ms a frame (53 calls) on medium clear, 0.33 high clear, 0.47 / 0.53 in rain on medium / high, to 0 ms and 0 calls on every run; particles drawn in view 0.0 / 0 on every preset, day, rain and night.
