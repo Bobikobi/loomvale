@@ -7,6 +7,7 @@
  */
 import type * as Phaser from 'phaser';
 import { RICH } from './config';
+import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './counters';
 import { FrameTimer, measureRefresh, readDevice, type Device } from './device';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
@@ -28,6 +29,12 @@ export function startPerf(query: string, storage: Storage | null): Perf {
   if (!new URLSearchParams(query).has('rich')) Object.assign(RICH, richOf(effective.quality, motionReduced(settings, phoneAsksReducedMotion())));
   return { settings, device, effective, timer: new FrameTimer() };
 }
+
+/**
+ * The frame counters (counters.ts, B14 to B16) as the debug door shows them: `counts` is live, `countsDetail()` names each source and layer,
+ * `countsReset()` starts the running totals over and `countsSummary()` reads them as mean and max (what the walks print).
+ */
+export const COUNTS_DOOR = { counts: COUNTS, countsDetail, countsReset: () => resetCounts(), countsSummary: () => summaryOf() } as const;
 
 /** Hands the cap to Phaser's loop; 0 removes the limit. */
 export function applyCap(game: { loop: Pick<Phaser.Game['loop'], 'fpsLimit' | 'setFPSLimit'> }, perf: Perf): void {
@@ -63,6 +70,7 @@ export function showStats(game: Phaser.Game, perf: Perf): void {
     const { device: d, effective: e, timer: t } = perf;
     box.textContent = `fps ${game.loop.actualFps.toFixed(0)}  ms p50 ${t.p50.toFixed(1)} p95 ${t.p95.toFixed(1)}\n`
       + `tier ${d.tier}  screen ${d.refreshHz || '?'} Hz\n`
-      + `preset ${e.quality}  cap ${e.frameCap || 'max'}`;
+      + `preset ${e.quality}  cap ${e.frameCap || 'max'}`
+      + (COUNTS.on ? `\n${countsLine(COUNTS)}` : '');
   }, OVERLAY_MS);
 }

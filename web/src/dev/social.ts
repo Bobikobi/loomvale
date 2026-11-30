@@ -41,7 +41,7 @@ export interface SocialDeps extends Deps {
 
 const MAX_BODY = 4000;
 export const tooMany = (limit: Limit): Response => json(429, { error: 'rate' }, { 'Retry-After': String(limit.windowS) });
-const closed = (): Response => json(503, { error: 'closed' });
+export const closed = (): Response => json(503, { error: 'closed' });
 export const validItem = (raw: unknown, deps: SocialDeps): raw is string => typeof raw === 'string' && ITEM_PATTERN.test(raw) && deps.items.has(raw);
 
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -62,7 +62,7 @@ function view(r: CommentRecord, viewer: string | null, team: boolean): Record<st
 }
 
 /** Run a write for a signed-in, not blocked account, from this site, with a JSON body; any store failure is a 503. */
-export async function write(request: Request, deps: SocialDeps, run: (user: UserRecord, body: Record<string, unknown>, store: DevStore) => Promise<Response>): Promise<Response> {
+export async function write(request: Request, deps: Deps, run: (user: UserRecord, body: Record<string, unknown>, store: DevStore) => Promise<Response>): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { Allow: 'POST' });
   if (!fromThisSite(request)) return json(403, { error: 'origin' });
   if (!deps.store) return closed();

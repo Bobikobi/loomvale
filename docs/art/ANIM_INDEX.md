@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 382; in game 204, draft only 64, missing 114. Cells the game asks for: 254, of which missing 30. Tagged drafts counted: 12137.
+Cells: 382; in game 209, draft only 60, missing 113. Cells the game asks for: 254, of which missing 29. Tagged drafts counted: 12189.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 0 in game, 2 draft only, 108 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -116,18 +116,18 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `quarry` | in game (45 frames, core/chars/skeleton_quarry_front.png); 2 draft takes | in game (45 frames, core/chars/skeleton_quarry_back.png); 2 draft takes | in game (45 frames, core/chars/skeleton_quarry_left.png); 2 draft takes |
 | `fish` | in game (45 frames, core/chars/skeleton_fish_front.png); 2 draft takes | in game (45 frames, core/chars/skeleton_fish_back.png); 2 draft takes | in game (45 frames, core/chars/skeleton_fish_left.png); 5 draft takes |
 | `pickup` | in game (9 frames, core/chars/skeleton_pickup_front.png); 2 draft takes | in game (45 frames, core/chars/skeleton_pickup_back.png); 2 draft takes | in game (44 frames, core/chars/skeleton_pickup_left.png); 2 draft takes |
-| `dig` | draft only (3 takes, groups 0bc3b668a121a18e 4281b26d2786a63c 4d3a24b8c1c43d4f +1) | **missing** | draft only (2 takes, groups 15b7e8f09faec820 ac64e97e4bf55d0a) |
+| `dig` | draft only (3 takes, groups 0bc3b668a121a18e 4281b26d2786a63c 4d3a24b8c1c43d4f +1) | **missing** | in game (8 frames, core/chars/skeleton_dig_left.png); 4 draft takes |
 | `carry` | in game (9 frames, core/chars/skeleton_carry_front.png); 3 draft takes | in game (9 frames, core/chars/skeleton_carry_back.png); 3 draft takes | in game (9 frames, core/chars/skeleton_carry_left.png); 3 draft takes |
 | `throw` | in game (9 frames, core/chars/skeleton_throw_front.png); 2 draft takes | in game (9 frames, core/chars/skeleton_throw_back.png); 1 draft takes | in game (9 frames, core/chars/skeleton_throw_left.png); 1 draft takes |
 | `push` | in game (9 frames, core/chars/skeleton_push_front.png); 1 draft takes | in game (9 frames, core/chars/skeleton_push_back.png); 2 draft takes | in game (9 frames, core/chars/skeleton_push_left.png); 2 draft takes |
 | `lift` | in game (9 frames, core/chars/skeleton_lift_front.png) | in game (9 frames, core/chars/skeleton_lift_back.png) | in game (9 frames, core/chars/skeleton_lift_left.png) |
-| `jump` | draft only (4 takes, groups 0d96a3cde0f101c1 1aaa33de3108123d 1be1071d1a23f726 +15) | draft only (3 takes, groups 1206985853e50d27 1d6bf8f57d2179aa 2d92957a6959d7ea +5) | draft only (3 takes, groups 04fb54aab4c613c9 2399a85a2fac39cb 30cd0529ead1ffcc +6) |
+| `jump` | draft only (4 takes, groups 0d96a3cde0f101c1 1aaa33de3108123d 1be1071d1a23f726 +15) | draft only (3 takes, groups 1206985853e50d27 1d6bf8f57d2179aa 2d92957a6959d7ea +5) | in game (8 frames, core/chars/skeleton_jump_left.png); 5 draft takes |
 | `land` | **missing** | **missing** | **missing** |
 | `land_hard` | **missing** | **missing** | **missing** |
-| `die` | **missing** | **missing** | **missing** |
+| `die` | in game (7 frames, core/chars/skeleton_die_front.png); 2 draft takes | **missing** | **missing** |
 | `run` | draft only (2 takes, groups 0baf39a390c0c57a 2b76863328cafe7e 31236f74f6bce9b4 +5) | draft only (2 takes, groups 1b68bc51d5a4832f 37f6517b4e89daeb 590ac93fa19c77f6 +2) | draft only (1 take, groups 0313366481d05325 515508ce347a8ab3 92e660e82a0e2f8c +1) |
-| `sneak` | draft only (1 take, groups 54d9b0a4978384d8) | **missing** | draft only (1 take, groups d04c8c10375c3436) |
-| `idle` | draft only (3 takes, groups 2761381a6742b022 9dad458ec2dea937 bfc107d719d8dd9a) | draft only (4 takes, groups 29a4f31853d47f6b 432f553bf8b19dd3 72dc01a96ac50c75 +2) | draft only (3 takes, groups 12f102857ea35602 190dd36b3b152a9c 1fdb94f689af9d9b +4) |
+| `sneak` | draft only (1 take, groups 54d9b0a4978384d8) | **missing** | in game (8 frames, core/chars/skeleton_sneak_left.png); 3 draft takes |
+| `idle` | in game (7 frames, core/chars/skeleton_idle_front.png); 5 draft takes | draft only (4 takes, groups 29a4f31853d47f6b 432f553bf8b19dd3 72dc01a96ac50c75 +2) | draft only (3 takes, groups 12f102857ea35602 190dd36b3b152a9c 1fdb94f689af9d9b +4) |
 | `hit_heavy` | **missing** | **missing** | **missing** |
 | `hit_behind` | **missing** | **missing** | **missing** |
 | `down` | **missing** | **missing** | **missing** |
