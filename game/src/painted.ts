@@ -1162,6 +1162,10 @@ export class PaintedMount {
   build(world: unknown): void {
     this.world = world as WorldShape;
     const w = this.world;
+    // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
+    w.events.on('addedtoscene', (obj: unknown) => {
+      if (idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
+    });
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
