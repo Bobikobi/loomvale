@@ -76,7 +76,7 @@ describe('session persistence', () => {
   test('resumes a painted save in the open part of a solid sign’s tile', () => {
     const session = startedSession();
     const open = makeWalkable(bundle, true);
-    const sign = bundle.map.props.find((p) => p.solid && p.sprite.endsWith('/sign') && open(p.x, p.y, session.state.player))!;
+    const sign = bundle.map.props.find((p) => p.solid && p.sprite.includes('/sign') && open(p.x, p.y, session.state.player))!;
     const at: Tile = [sign.x, sign.y];
     session.pos = at;
     session.state.player.at = at;
