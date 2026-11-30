@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { type GateFile, productionSha, summarize } from '../src/post-deploy-gate.js';
+import { type GateFile, namesDeployJob, productionSha, summarize } from '../src/post-deploy-gate.js';
 
 const SHA = 'a'.repeat(40);
 
@@ -52,5 +52,15 @@ describe('summarize: a run that could not judge is never worded as a pass', () =
     expect(t).toContain('COULD NOT RUN (this is not a pass)');
     expect(t).not.toContain('PASS');
     expect(t).not.toContain('matches the painted ground');
+  });
+});
+
+describe('namesDeployJob: a renamed deploy job is noticed, not skipped in silence', () => {
+  test('a production, a develop or a skipped deploy job is the name deploy.yml gives', () => {
+    expect(namesDeployJob([{ name: 'plan' }, { name: `Deploy production (${SHA})` }])).toBe(true);
+    expect(namesDeployJob([{ name: 'plan' }, { name: 'Deploy  ()', conclusion: 'skipped' }])).toBe(true);
+  });
+  test('the old bare name "deploy" is not it', () => {
+    expect(namesDeployJob([{ name: 'plan' }, { name: 'deploy', conclusion: 'skipped' }])).toBe(false);
   });
 });

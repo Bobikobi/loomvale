@@ -6,7 +6,8 @@
  *
  * `plan` reads the Deploy run's jobs (`gh api repos/R/actions/runs/ID/jobs`): deploy.yml names its job "Deploy <target> (<sha>)", so a
  * production deploy that went through is the job named "Deploy production (<40 hex>)" with the conclusion success. A skipped deploy, a develop
- * or preview one, and a failed one give no answer, and the workflow ends green there with nothing to check. The check runs on that rule,
+ * or preview one, and a failed one give no answer, and the workflow ends green there with nothing to check. When NO job is named that way (deploy.yml
+ * changed), `plan` exits 3 and the run is red: a trigger that went quiet is the failure this exists to end. The check runs on that rule,
  * not on the Deploy run's own conclusion, because a Deploy run that planned no deploy is green too.
  *
  * `run` exits with the gate's own code: 0 every still passed, 1 a still failed (the page the players get is wrong), 2 the run itself broke
@@ -19,6 +20,11 @@ import { join } from 'node:path';
 import type { GateRow } from './painted-gate';
 
 export type Job = { name?: string; conclusion?: string | null };
+
+/** True when some job is named the way deploy.yml names its deploy job, a skipped one ("Deploy  ()") included: the rename this reads is in place. */
+export function namesDeployJob(jobs: Job[]): boolean {
+  return jobs.some((j) => /^Deploy .*\(.*\)$/.test(j.name ?? ''));
+}
 
 /** The deployed commit when these jobs hold a successful production deploy; '' otherwise. */
 export function productionSha(jobs: Job[]): string {
@@ -57,7 +63,12 @@ function main(argv: string[]): number {
   const [cmd, a, b] = argv;
   if (cmd === 'plan' && a) {
     const parsed = JSON.parse(readFileSync(a, 'utf8')) as { jobs?: Job[] } | Job[];
-    console.log(productionSha(Array.isArray(parsed) ? parsed : (parsed.jobs ?? [])));
+    const jobs = Array.isArray(parsed) ? parsed : (parsed.jobs ?? []);
+    if (!namesDeployJob(jobs)) {
+      console.error('::error::no job of the Deploy run is named "Deploy <target> (<sha>)": deploy.yml was renamed or changed, and this check can no longer tell a production deploy; fix tools/src/post-deploy-gate.ts');
+      return 3;
+    }
+    console.log(productionSha(jobs));
     return 0;
   }
   if (cmd === 'run' && a && b) {

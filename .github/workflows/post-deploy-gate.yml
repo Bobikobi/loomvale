@@ -27,14 +27,10 @@ env:
   # the live game page; the repository variable PROD_PLAY_URL names another when the address moves
   PLAY_URL: ${{ vars.PROD_PLAY_URL || 'https://loomvale.vercel.app/play/' }}
 
-# a newer production deploy replaces the check of an older one: the page to judge is the one players have now
-concurrency:
-  group: post-deploy-gate
-  cancel-in-progress: true
-
 jobs:
   plan:
-    if: github.event.workflow_run.conclusion == 'success'
+    # a Deploy run of this repository that succeeded; whether it deployed production is read from its jobs below
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -52,7 +48,14 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          # exits non-zero, so this step is red, when no job of the run is named "Deploy <target> (<sha>)": the rename in deploy.yml is
+          # what this check stands on, and a check that goes quiet when it breaks is the failure it exists to end
           sha=$(node tools/src/post-deploy-gate.ts plan "$RUNNER_TEMP/jobs.json")
+          if [ -n "$sha" ]; then
+            # production deploys main (CI's push on main, or a dispatch from it): the commit must be main's own history
+            state=$(gh api "repos/$REPO/compare/main...$sha" --jq .status)
+            case "$state" in identical|behind) ;; *) echo "::error::the deployed commit $sha is not on main (compare says $state)"; exit 1 ;; esac
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           if [ -z "$sha" ]; then echo "No production deploy went through in Deploy run $RUN_ID: nothing to check." >> "$GITHUB_STEP_SUMMARY"; fi
 
@@ -62,6 +65,12 @@ jobs:
     name: Painted gate on the live page
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # one check at a time, and a started one is never cancelled by another run: the group is taken by this job only, so the Deploy runs that
+    # deploy nothing (every pull request's CI starts one) never reach it. A check queued behind a running one is replaced by a newer one, and
+    # the gate judges the live page, so the newest is the one that matters
+    concurrency:
+      group: post-deploy-gate
+      cancel-in-progress: false
     steps:
       # the deployed commit's own copy of the gate, so the check matches the build it looks at
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,7 +80,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # no cache: this job runs on main's behalf after a deploy and must not write into the default branch's caches
       - run: pnpm install --frozen-lockfile
       - name: Run the painted gate on the live page
         env:
