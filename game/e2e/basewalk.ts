@@ -59,7 +59,7 @@ async function main(): Promise<number> {
     const looked = JSON.parse(look) as { restores: Record<string, { done: boolean; art: { visible: boolean }[] }>; fires: Record<string, { rel: number }> };
     say({ station: 'painted-draw', ...looked });
     const bad = Object.entries(looked.restores).filter(([, r]) => !r.done && r.art.some((a) => a.visible)).map(([id]) => id);
-    const big = Object.entries(looked.fires).filter(([, f]) => f.rel > 1.01).map(([id]) => id);
+    const big = Object.entries(looked.fires).filter(([, f]) => f.rel > 1.01 || f.rel < 0.85).map(([id]) => id);
     if (bad.length || big.length) throw new Error(`painted page draws pixel before-art ${JSON.stringify(bad)} or an oversize fire ${JSON.stringify(big)}`);
     if (process.env.FRAMES) {
       const fr = await page.eval<{ mean: number; p95: number; n: number; fps: number | null }>(`new Promise((resolve) => { const t = []; let last = performance.now(); const end = last + ${Number(process.env.FRAMES)}; const f = (now) => { t.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else { t.shift(); t.sort((a, b) => a - b); resolve({ mean: t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1), p95: t[Math.floor(t.length * 0.95)] ?? 0, n: t.length, fps: window.__game.loop ? window.__game.loop.actualFps : null }); } }; requestAnimationFrame(f); })`);
