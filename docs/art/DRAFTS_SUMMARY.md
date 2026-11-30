@@ -8,9 +8,9 @@
 
 | field | drafts | share |
 | --- | --- | --- |
-| subject | 14272 | 79.7% |
-| verb | 14081 | 78.6% |
-| view | 14272 | 79.7% |
+| subject | 14324 | 80% |
+| verb | 14127 | 78.9% |
+| view | 14318 | 80% |
 | in game | 372 | 2.1% |
 | near-duplicate group | 13093 | 73.1% |
 
@@ -18,8 +18,8 @@
 
 | status | drafts |
 | --- | --- |
-| `candidate` | 13945 |
-| `untagged` | 2785 |
+| `candidate` | 13991 |
+| `untagged` | 2739 |
 | `keep` | 593 |
 | `in-game` | 372 |
 | `rework` | 93 |
@@ -31,9 +31,9 @@
 | subject | drafts |
 | --- | --- |
 | `human` | 5430 |
-| `unknown` | 3632 |
+| `unknown` | 3580 |
 | `elf` | 2712 |
-| `skeleton` | 2527 |
+| `skeleton` | 2579 |
 | `wolf` | 1151 |
 | `trout` | 404 |
 | `roe` | 351 |
@@ -77,11 +77,11 @@
 
 | verb | drafts |
 | --- | --- |
-| `unknown` | 3823 |
+| `unknown` | 3777 |
 | `walk` | 1928 |
 | `still` | 1677 |
 | `fell` | 1566 |
-| `idle` | 1041 |
+| `idle` | 1048 |
 | `hit` | 894 |
 | `pickup` | 745 |
 | `quarry` | 664 |
@@ -91,13 +91,13 @@
 | `strike` | 571 |
 | `bite` | 444 |
 | `run` | 413 |
-| `die` | 353 |
+| `die` | 360 |
+| `sneak` | 268 |
 | `hit_heavy` | 256 |
-| `sneak` | 252 |
-| `jump` | 194 |
+| `jump` | 202 |
 | `land_hard` | 180 |
+| `dig` | 169 |
 | `carry` | 162 |
-| `dig` | 161 |
 | `push` | 146 |
 | `down` | 143 |
 | `land` | 114 |
@@ -119,9 +119,9 @@
 
 | view | drafts |
 | --- | --- |
-| `side` | 4919 |
-| `front` | 3983 |
-| `unknown` | 3632 |
+| `side` | 4951 |
+| `front` | 3997 |
+| `unknown` | 3586 |
 | `back` | 3575 |
 | `none` | 1478 |
 | `three-quarter` | 317 |
@@ -168,7 +168,7 @@
 
 ## Leftovers
 
-4805 live drafts (26.8%) have at least one of subject, verb, view unknown; 2997 have none of the three. They are listed by source label (the first source of the draft), the biggest first, with the commonest run folders (digits shown as N).
+4753 live drafts (26.5%) have at least one of subject, verb, view unknown; 2951 have none of the three. They are listed by source label (the first source of the draft), the biggest first, with the commonest run folders (digits shown as N).
 
 | source label | leftover drafts | of them nothing known | commonest run folders |
 | --- | --- | --- | --- |
@@ -196,7 +196,6 @@
 | `props-wave-1-runs` | 69 | 58 | chars-N 40, new-content-art 18, direction-N 5 |
 | `wt-codex-rich-opening-world-motion-2026-10-29` | 63 | 63 | recording 63 |
 | `trees-trial` | 54 | 54 | b 46, a 8 |
-| `figure-moves-skeleton` | 52 | 46 | out 46, sk-drafts 6 |
 | `wt-feat-art-promote-2-recipe-t7-gptchar` | 52 | 35 | frames 33, strips 9, sheets 6 |
 | `anim-routes creature clips trial 793: bridge mend and wolf eye (22.11)` | 50 | 36 | pixellab 37, eye 6, inputs 3 |
 | `anim-routes work clips 771` | 50 | 25 | sheets 20, hit-left 8, strike-left 8 |
@@ -232,5 +231,6 @@
 | `chatgpt-2026-11-02-b` | 17 | 0 | human 10, skeleton 7 |
 | `props-scale-2b` | 17 | 17 | ps 14, after 1, afterN 1 |
 | `work-char-dl` | 17 | 17 | Meshy_AI_Full_body_ND_game_ani_quadruped 2, digger-fN 2, forager-fN 2 |
+| `pixellab-valley-last-16px-ruins` | 16 | 16 | arch 4, head 4, pillar 4 |
 
-90 more labels not shown (549 drafts).
+89 more labels not shown (533 drafts).

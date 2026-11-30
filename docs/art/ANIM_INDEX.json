@@ -8,7 +8,7 @@
   "asked": 254,
   "askedMissing": 29
  },
- "tagged_drafts": 12137,
+ "tagged_drafts": 12189,
  "required": [
   {
    "gap": "B4",
@@ -6549,7 +6549,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/skeleton_dig_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "15b7e8f09faec820",
       "ac64e97e4bf55d0a"
@@ -6812,7 +6812,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/skeleton_jump_left.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "04fb54aab4c613c9",
       "2399a85a2fac39cb",
@@ -6899,7 +6899,7 @@
      "asked": true,
      "frames": 7,
      "file": "content/kit/core/chars/skeleton_die_front.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -7009,7 +7009,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/skeleton_sneak_left.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "d04c8c10375c3436"
      ]
@@ -7022,7 +7022,7 @@
      "asked": true,
      "frames": 7,
      "file": "content/kit/core/chars/skeleton_idle_front.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "2761381a6742b022",
       "9dad458ec2dea937",
