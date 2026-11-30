@@ -1,8 +1,10 @@
 @import '../../../design/tokens.css';
+/* the night version's own set (look A of the owner's pick); the game never imports it (web/test/dev-night.test.ts) */
+@import '../../../design/dev-night.css';
 
 /*
- * The developers' home (issue 727, stage 1; DECISIONS.md, 2026-11-15): the shared goal on top, the feed under it, a day and
- * a night version. Tokens only: no hex here (web/test/tokens.test.ts), no shadow, no radius, no gradient. Every word is
+ * The developers' area (issue 727; DECISIONS.md, 2026-11-15 and 2026-11-22): the frame (a side menu on a wide screen, a bar of
+ * five places at the bottom of a phone), the landing, the shared goal on top, the feed under it, a day and a night version. Tokens only: no hex here (web/test/tokens.test.ts), no shadow, no radius, no gradient. Every word is
  * 16 px or more. The two themes are the role blocks below; tools and web/test/dev.test.ts measure their contrast.
  */
 @font-face {
@@ -30,29 +32,61 @@
   --line: var(--paper2);
   --accent: var(--green);
   --alert: var(--red);
+  /* what a version gives the shape: by day all of it is nothing (square, flat, a list ruled by its lines), so the day is as it was */
+  --surface: var(--paper);
+  --accent-ink: var(--paper);
+  --r: 0;
+  --rs: 0;
+  --rp: 0;
+  --shadow: none;
+  --card-bw: 0;
+  --card-pad: 0;
+  --card-gap: 0;
   color-scheme: light;
 }
 /* THEME:night */
 :root[data-theme='night'] {
-  --bg: var(--ink);
-  --fg: var(--paper);
-  --fg2: var(--paper2);
-  --muted: var(--grey2);
-  --line: var(--ink2);
-  --accent: var(--green3);
-  --alert: var(--gold);
+  --bg: var(--dn-bg);
+  --fg: var(--dn-ink);
+  --fg2: var(--dn-ink2);
+  --muted: var(--dn-muted);
+  --line: var(--dn-line);
+  --accent: var(--dn-accent);
+  --alert: var(--dn-gap);
+  --surface: var(--dn-surface);
+  --accent-ink: var(--dn-accent-ink);
+  /* the pick's hairline, two radii and the card's shadow: look A */
+  --px: var(--dn-bw);
+  --r: var(--dn-radius);
+  --rs: var(--dn-radius-s);
+  --rp: var(--dn-radius-pill);
+  --shadow: var(--dn-shadow);
+  --card-bw: var(--dn-bw);
+  --card-pad: var(--s-4);
+  --card-gap: var(--s-3);
   color-scheme: dark;
 }
 /* THEME:night-without-script: a reader whose browser asks for dark and who has not chosen */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --bg: var(--ink);
-    --fg: var(--paper);
-    --fg2: var(--paper2);
-    --muted: var(--grey2);
-    --line: var(--ink2);
-    --accent: var(--green3);
-    --alert: var(--gold);
+    --bg: var(--dn-bg);
+    --fg: var(--dn-ink);
+    --fg2: var(--dn-ink2);
+    --muted: var(--dn-muted);
+    --line: var(--dn-line);
+    --accent: var(--dn-accent);
+    --alert: var(--dn-gap);
+    --surface: var(--dn-surface);
+    --accent-ink: var(--dn-accent-ink);
+    /* the pick's hairline, two radii and the card's shadow: look A */
+    --px: var(--dn-bw);
+    --r: var(--dn-radius);
+    --rs: var(--dn-radius-s);
+    --rp: var(--dn-radius-pill);
+    --shadow: var(--dn-shadow);
+    --card-bw: var(--dn-bw);
+    --card-pad: var(--s-4);
+    --card-gap: var(--s-3);
     color-scheme: dark;
   }
 }
@@ -122,18 +156,107 @@ a {
 .skip:focus {
   top: var(--s-2);
 }
-.col {
-  max-width: calc(720px + 2 * var(--gutter));
+/* the frame: side menu | (bar, page, foot); on a phone the menu gives way to the bottom bar */
+.shell {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+}
+.page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: calc(880px + 2 * var(--gutter));
   margin: 0 auto;
   padding: 0 var(--gutter);
 }
+.frame-landing .main {
+  max-width: calc(1180px + 2 * var(--gutter));
+}
+.menu {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  flex: none;
+  width: 248px;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-4) var(--s-3);
+  background: var(--surface);
+  border-right: var(--px) solid var(--fg);
+}
+.menu .brand {
+  margin: var(--s-1) var(--s-2) 0;
+  font: var(--w-display) 24px / 28px var(--font-display);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.menu .sub {
+  margin: 0 var(--s-2) var(--s-3);
+  color: var(--fg2);
+}
+.menu .grp h2 {
+  margin: var(--s-4) var(--s-2) var(--s-1);
+  font: 700 var(--t-s) / 24px var(--font-reading);
+  color: var(--fg2);
+}
+.menu a:not(.brand) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  text-decoration: none;
+}
+.menu a:not(.brand):not([aria-current]):hover {
+  background: var(--line);
+}
+.menu a[aria-current='page'],
+.tabs a[aria-current='page'] {
+  font-weight: 700;
+}
+.menu a[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.menu .who {
+  margin-top: auto;
+  padding-top: var(--s-3);
+  border-top: var(--px) solid var(--fg);
+  color: var(--fg2);
+}
+.menu .who a {
+  color: var(--fg);
+  font-weight: 700;
+}
+.tabs {
+  display: none;
+}
 
-/* the bar: the wordmark, where we are, and the one control */
+/* the bar: the wordmark (on a phone), where we are, and the one control */
 .bar {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  height: 56px;
+  height: 72px;
+  width: 100%;
+  max-width: calc(880px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+.frame-landing .bar {
+  max-width: calc(1180px + 2 * var(--gutter));
+  border-bottom: var(--px) solid var(--line);
+}
+.wordmark.phone {
+  display: none;
 }
 .wordmark {
   font: var(--w-display) 24px / 28px var(--font-display);
@@ -145,6 +268,9 @@ a {
   font-size: var(--t-s);
   flex: 1;
   min-width: 0;
+}
+.frame-menu .here {
+  font: 700 var(--t-s) / 24px var(--font-reading);
 }
 .btn {
   display: inline-flex;
@@ -159,7 +285,13 @@ a {
   cursor: pointer;
   white-space: nowrap;
 }
-.btn[hidden] {
+[hidden] {
+  display: none !important;
+}
+.bar #theme {
+  margin-left: auto;
+}
+.btn.game .short {
   display: none;
 }
 .btn:hover {
@@ -209,6 +341,7 @@ a {
 .sec {
   margin-top: var(--s-8);
 }
+.sec > h1,
 .sec > h2 {
   font: var(--w-display2) 20px / 24px var(--font-display);
   padding-bottom: var(--s-2);
@@ -221,9 +354,15 @@ a {
   font-size: var(--t-s);
   margin-left: var(--s-2);
 }
-.item {
-  padding: var(--s-4) 0;
+.item,
+.voice {
+  padding: var(--s-4) var(--card-pad);
+  margin-bottom: var(--card-gap);
+  border: var(--card-bw) solid var(--line);
   border-bottom: var(--px) solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   display: grid;
   gap: var(--s-2);
 }
@@ -298,14 +437,78 @@ a {
   color: var(--fg2);
 }
 
+/* the feed's filter (All / Pull requests / Reports), what players wrote, and the team's waiting list (public issue 727, 3b-2) */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: var(--s-4) 0 var(--s-3);
+}
+.fchip {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 var(--s-4);
+  border: var(--px) solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  font: 700 var(--t-s) / 1 var(--font-reading);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fchip:hover {
+  border-color: var(--fg);
+}
+.fchip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+/* a sentence that must show on every screen, the phone on its side included (a .fine does not) */
+.notice {
+  max-width: 40em;
+  margin: var(--s-3) 0;
+  color: var(--fg2);
+  font-size: var(--t-s);
+  line-height: 24px;
+}
+.voice .tags {
+  color: var(--fg2);
+  font-size: var(--t-s);
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.voice .marks,
+.voice .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.voice .btn {
+  min-height: 48px;
+}
+.voice .btn.go {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.voice .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* the foot: where to go next, and what this was built from */
 .foot {
-  margin-top: var(--s-12);
+  width: calc(100% - 2 * var(--gutter));
+  max-width: 880px;
+  margin: var(--s-12) auto 0;
   padding: var(--s-4) 0 var(--s-8);
   border-top: var(--px) solid var(--line);
   font-size: var(--t-s);
   line-height: 24px;
   color: var(--fg2);
+}
+.frame-landing .foot {
+  max-width: 1180px;
 }
 .foot nav {
   display: flex;
@@ -323,10 +526,306 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* the feed's controls: a heart, a comment, and "Join the work" */
+.social {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  padding-top: var(--s-3);
+  border-top: var(--px) solid var(--line);
+}
+.social .sp {
+  flex: 1;
+}
+.act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 48px;
+  padding: 0 var(--s-3);
+  border: var(--px) solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font: 700 var(--t-s) / 1 var(--font-reading);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.act:hover {
+  border-color: var(--fg);
+}
+.act.join {
+  padding: 0 var(--s-4);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.act.join:hover {
+  border-color: var(--fg);
+}
+/* signed in: the heart is filled when the account likes the item; the counts and the comment thread under an item */
+.act .n {
+  font-variant-numeric: tabular-nums;
+}
+.act.on {
+  border-color: var(--alert);
+}
+.act.on svg path {
+  fill: currentColor;
+}
+.thread {
+  margin-top: var(--s-2);
+}
+.tbox {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--line);
+}
+.tbox .actions,
+.work .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.act.join[aria-disabled='true'] {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--fg2);
+}
+.act.join.on {
+  background: var(--bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.comments {
+  display: grid;
+  gap: var(--s-3);
+}
+.comments li {
+  display: grid;
+  gap: var(--s-1);
+  padding-bottom: var(--s-3);
+  border-bottom: var(--px) solid var(--line);
+}
+.comments li.hidden {
+  opacity: 0.7;
+}
+.cwho {
+  color: var(--fg2);
+  font-size: var(--t-s);
+}
+.cwho b {
+  color: var(--fg);
+}
+.say {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+.link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  font: 400 var(--t-s) / 1 var(--font-reading);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tbox textarea,
+.voice textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: var(--s-2) var(--s-3);
+  border: var(--px) solid var(--fg);
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px / 24px var(--font-reading);
+  resize: vertical;
+  scroll-margin-bottom: 96px;
+}
+.tbox form {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.tbox .fine {
+  max-width: 34em;
+}
+.muted {
+  color: var(--fg2);
+}
+.toast {
+  position: fixed;
+  left: var(--s-4);
+  right: var(--s-4);
+  bottom: var(--s-4);
+  z-index: 3;
+  max-width: 28em;
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--fg);
+  background: var(--bg);
+  color: var(--fg);
+}
+.chip.need {
+  color: var(--alert);
+  background: var(--bg);
+  outline: var(--px) solid var(--alert);
+  outline-offset: calc(-1 * var(--px));
+}
+
+/* the shape a version gives (look A by night; by day each value is 0 or none and nothing here shows) */
+.btn,
+.act {
+  border-radius: var(--r);
+}
+.menu a:not(.brand) {
+  border-radius: var(--rs);
+}
+.chip,
+.meter,
+.meter i {
+  border-radius: var(--rp);
+}
+.peek,
+.steps li {
+  background: var(--surface);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+
+/* the landing (look B): a hero, the work as it is right now, three steps */
+.hero {
+  display: grid;
+  gap: var(--s-8);
+  padding: var(--s-8) 0;
+  align-items: center;
+}
+.hero h1 {
+  font: var(--w-display) 40px / 46px var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.lead {
+  margin-top: var(--s-3);
+  max-width: 34em;
+  font-size: 20px;
+  line-height: 30px;
+  color: var(--fg2);
+}
+.signin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+.btn.sign {
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: 0 var(--s-6);
+  font-size: 18px;
+  text-decoration: none;
+  border-color: var(--fg);
+}
+.btn.sign span {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.btn.sign small {
+  font: 400 var(--t-s) / 18px var(--font-reading);
+}
+.btn.sign.gh {
+  background: var(--fg);
+  color: var(--bg);
+}
+.btn.sign:hover {
+  background: var(--bg);
+}
+.btn.sign.gh:hover {
+  background: var(--fg);
+}
+.soon,
+.fine {
+  margin-top: var(--s-3);
+  max-width: 34em;
+  color: var(--fg2);
+}
+.soon b {
+  color: var(--fg);
+}
+.feedlink {
+  margin-top: var(--s-4);
+  text-decoration: none;
+}
+/* signed in: the account panel stands where the buttons were */
+.account {
+  margin-top: var(--s-6);
+  max-width: 34em;
+}
+.account .actions,
+.account .confirm .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.account .actions .btn {
+  margin-top: 0;
+  text-decoration: none;
+}
+.account .confirm {
+  margin-top: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--alert);
+}
+.peek {
+  padding: var(--s-4) var(--s-6) var(--s-4);
+  border: var(--px) solid var(--fg);
+}
+.peek h2 {
+  font: var(--w-display2) 20px / 26px var(--font-display);
+}
+.peek li {
+  padding: var(--s-3) 0;
+  border-top: var(--px) solid var(--line);
+}
+.peek li:first-child {
+  margin-top: var(--s-2);
+}
+.peek .fine {
+  margin-top: var(--s-2);
+}
+.steps {
+  display: grid;
+  gap: var(--s-4);
+  padding-bottom: var(--s-8);
+}
+.steps li {
+  padding: var(--s-6);
+  border: var(--px) solid var(--fg);
+}
+.steps .n {
+  color: var(--accent);
+  font: var(--w-display) 28px / 32px var(--font-display);
+}
+.steps h2 {
+  font: var(--w-display2) 22px / 28px var(--font-display);
+}
+.steps p {
+  margin-top: var(--s-1);
+  color: var(--fg2);
+}
+
 @media (min-width: 720px) {
-  .bar {
-    height: 72px;
-  }
   .goal h1 {
     font-size: 32px;
     line-height: 38px;
@@ -334,4 +833,171 @@ a {
   .item {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+@media (min-width: 960px) {
+  .hero {
+    grid-template-columns: 1.2fr 1fr;
+    gap: var(--s-12);
+    padding: var(--s-12) 0 var(--s-8);
+  }
+  .hero h1 {
+    font-size: 56px;
+    line-height: 62px;
+  }
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* a phone, upright or on its side: no side menu, the five places at the bottom, a slimmer top */
+@media (max-width: 719px), (max-height: 480px) {
+  .menu {
+    display: none;
+  }
+  .wordmark.phone {
+    display: block;
+  }
+  .here {
+    display: none;
+  }
+  .bar {
+    height: 56px;
+    gap: var(--s-2);
+  }
+
+  .page {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  .toast {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--s-1);
+    padding: 0 var(--s-1) env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: var(--px) solid var(--fg);
+  }
+  .tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border-top: 4px solid transparent;
+    color: var(--fg2);
+    font: 400 var(--t-s) / 18px var(--font-reading);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .tabs a[aria-current='page'] {
+    border-top-color: var(--accent);
+    background: var(--line);
+    color: var(--fg);
+  }
+  .hero h1 {
+    font-size: 34px;
+    line-height: 40px;
+  }
+}
+@media (max-width: 719px) {
+  .btn.game .full {
+    display: none;
+  }
+  .btn.game .short {
+    display: inline;
+  }
+}
+@media (max-height: 480px) {
+  .hero {
+    padding: var(--s-3) 0;
+    gap: var(--s-6);
+    grid-template-columns: 1fr;
+  }
+  .lead {
+    font-size: var(--t-s);
+    line-height: 24px;
+    margin-top: var(--s-2);
+  }
+  .signin {
+    margin-top: var(--s-3);
+  }
+  .peek,
+  .steps p,
+  .fine {
+    display: none;
+  }
+  .voice textarea {
+    min-height: 72px;
+  }
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--s-2);
+    padding-bottom: var(--s-4);
+  }
+  .steps li {
+    padding: var(--s-2) var(--s-3);
+  }
+}
+
+/* My work: the account's taken tasks, each with where it stands and how long it runs */
+.work {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 40em;
+}
+.work li {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border: var(--px) solid var(--line);
+}
+.work li.warn {
+  border-color: var(--alert);
+}
+.work .clock {
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
+.work li.warn .clock {
+  color: var(--alert);
+  font-weight: 700;
+}
+
+/* a page of plain reading (the privacy page): one narrow column, the headings set apart, lists with their own marks */
+.prose {
+  max-width: 40em;
+  padding: var(--s-8) 0 var(--s-12);
+}
+.prose h1 {
+  font: var(--w-display) 34px / 40px var(--font-display);
+}
+.prose h2 {
+  margin-top: var(--s-8);
+  font: var(--w-display2) 22px / 28px var(--font-display);
+}
+.prose p,
+.prose ul {
+  margin-top: var(--s-3);
+}
+.prose ul {
+  padding-left: var(--s-6);
+  list-style: disc;
+}
+.prose li + li {
+  margin-top: var(--s-2);
+}
+.prose code {
+  font: 400 var(--t-s) / 24px ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.prose .lead {
+  margin-top: var(--s-3);
 }

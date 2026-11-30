@@ -1,0 +1,29 @@
+name: Privacy request
+description: Ask what Loomvale holds about you, ask to correct it, or ask to have it deleted.
+title: "Privacy request"
+labels: ["privacy"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public, and so is everything you write in it. Please put no personal details here:** no real name, e-mail address, phone number, home address or school. You do not need them.
+        The maintainer answers in this issue. If you are signed in to the developers' area you can also delete your own account yourself, from Account.
+        What the site keeps, and for how long, is on the [privacy page](https://loomvale.vercel.app/privacy/).
+  - type: dropdown
+    id: ask
+    attributes:
+      label: What do you want?
+      options:
+        - See what you hold about me
+        - Correct something you hold about me
+        - Delete something you hold about me
+        - Something else about my privacy
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Where and what, in general words
+      description: For example "my account in the developers' area, signed in with GitHub", or "a feedback message I sent from the game on 28 November". Do not paste the message itself, a name or an address.
+    validations:
+      required: true

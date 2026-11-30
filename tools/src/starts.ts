@@ -11,7 +11,7 @@
  * pair reaches the bridge with its axe in about the same time, and a pocket's
  * own find shows on its road, within the senses of every race.
  */
-import { type Bundle, type Rect, findSlot, makeWalkable, mulDivUp, near, senseReach } from '@game/kernel';
+import { type Bundle, type Rect, findSlot, inRect, makeWalkable, mulDivUp, near, senseReach } from '@game/kernel';
 import type { Issue } from './load';
 import { isTool, isWood } from './material';
 import { openingQuests } from './play';
@@ -22,8 +22,6 @@ export const KIT_BAND_PCT = 25;
 export const EFFORT_BAND_PCT = 50;
 /** Tool kinds worn in the hand for what they help, that no dig asks for (a resource node may ask for a mined pick or hammer). */
 const WORN_ONLY: ReadonlySet<string> = new Set(['staff', 'hammer', 'pick']);
-/** One tile of walking, in ms: the client's step time. */
-export const WALK_MS = 190;
 
 type Tile = readonly [number, number];
 const STEPS: readonly Tile[] = [
@@ -162,7 +160,7 @@ function pairEffort(b: Bundle, raceId: string, pocketId: string): { ms: number; 
     }
   }
   if (!go(meet)) lost = true;
-  return { ms: ms + tiles * WALK_MS, lost };
+  return { ms: ms + tiles * b.params.walk_step_ms, lost };
 }
 
 export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] {
@@ -223,6 +221,12 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
   for (const p of Object.values(b.pockets)) {
     const { x, y } = p.wake;
     if (!walkable(x, y, { restored: [], camp: [] })) err(at(p.id), 'pocket.wake', `[${x}, ${y}] is not a tile to stand on: off the map, solid, or taken`);
+    // nothing is placed on the tile a character wakes on: a node, a spot or a camp laid over it would stand on the figure
+    for (const slot of b.map.slots) {
+      if (slot.kind !== 'area' && inRect(x, y, slot)) {
+        err(at(slot.id), 'slot.area', `the slot ${slot.id} (${slot.x}, ${slot.y}, ${slot.w} x ${slot.h}) covers [${x}, ${y}], the tile ${p.id} wakes on: move or shrink the slot so its area leaves the wake tile free`);
+      }
+    }
     if ((p.pocket_grown ?? 7) < (p.pocket ?? 5)) err(at(p.id), 'pocket.pocket_grown', `the pocket grown (${p.pocket_grown ?? 7} tiles) is smaller than the pocket (${p.pocket ?? 5}): the first task pushes the mist back, never in`);
   }
 

@@ -1,0 +1,29 @@
+---
+// The three controls under a feed item (issue 727, stage 2): a heart, a comment, "Join the work". Signed out, a tap leads to the
+// landing, where the sign-in buttons are; signed in, the page's script (dev-social.client.js) turns the heart and the comment into
+// buttons. The markup holds no number: the two count marks stay empty and hidden until the script reads the store (nothing is invented).
+import { LANDING } from '../data/dev';
+
+interface Props {
+  /** what the controls are about, for the words a screen reader hears */
+  what: string;
+}
+const { what } = Astro.props;
+const icon = {
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20Z',
+  comment: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+};
+---
+
+<div class="social">
+  <a class="act" data-act="like" href={LANDING} rel="nofollow" aria-label={`Like ${what}. Sign in first.`}>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d={icon.heart} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+    <span>Like</span><b class="n" data-n="likes" hidden></b>
+  </a>
+  <a class="act" data-act="comment" href={LANDING} rel="nofollow" aria-label={`Comment on ${what}. Sign in first.`}>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d={icon.comment} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+    <span>Comment</span><b class="n" data-n="comments" hidden></b>
+  </a>
+  <span class="sp"></span>
+  <a class="act join" data-act="join" href={LANDING} rel="nofollow" aria-label={`Join the work on ${what}. Sign in first.`}>Join the work</a>
+</div>

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { FEEDBACK_TEXT_MAX, buildFeedbackPayload, failureMessage, isEmptyFeedback, sendFeedback } from '../src/feedback-payload';
+import { FEEDBACK_NOTICE, FEEDBACK_TEXT_MAX, REVIEW_NOTICE, buildFeedbackPayload, failureMessage, isEmptyFeedback, sendFeedback } from '../src/feedback-payload';
 
 const ctx = { map: 'core/world', tile: [12, 7] as [number, number], quest: 'core/first', hour: '18:30', build: 'content abcd1234 kernel 1.0.0' };
 
@@ -55,5 +55,19 @@ describe('sending', () => {
   test('the unavailable message says so and promises the text is kept', () => {
     expect(failureMessage('unavailable')).toMatch(/^Sending is not available yet/);
     expect(failureMessage('unavailable')).toMatch(/kept/);
+  });
+});
+
+describe('the notice where the words are written', () => {
+  // docs/legal/STRIP_RULE.md, finding F1: both panels end in a public GitHub issue
+  test.each([
+    ['feedback', FEEDBACK_NOTICE],
+    ['review', REVIEW_NOTICE],
+  ])('the %s panel says the text is public on GitHub and asks for no name, e-mail or phone', (_kind, notice) => {
+    expect(notice).toMatch(/public issue on GitHub/);
+    expect(notice).toMatch(/anyone can read/);
+    expect(notice).toMatch(/may also be shown to the developers of the game once a person on the team has read it/);
+    expect(notice).toMatch(/name, an e-mail or a phone number/);
+    expect(notice).not.toMatch(/nothing about you is sent/i);
   });
 });

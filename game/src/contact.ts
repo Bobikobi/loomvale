@@ -30,8 +30,55 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
   return artPxWorld * Math.max(1, Math.round(phoneArtPx(cssHeight) * ratio));
 }
 
-/** The figure's height in art pixels on a painted land: the yardstick the lantern's pool and the contact patch's ring are sized in. */
-export const FIGURE_ART_H = 51;
+/**
+ * The figure's height in art pixels on a painted land: the one number the cast is reduced to (tools/src/kit/cast-scale.ts) and the yardstick the lantern's pool and the
+ * contact patch's ring are sized in. 50 is the owner's pick of 29.11 19:55 ("Smaller: Gemini's 50"; he first saw 59 as the manager's reading of "between 67 and 51"); he
+ * corrects it at the end, so it is the only place it is written.
+ */
+export const FIGURE_ART_H = 50;
+
+/** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); the cast is reduced by `FIGURE_ART_H` over this. */
+export const FIGURE_DRAWN_ART_H = 67;
+
+/**
+ * Placed kit objects that do NOT follow the figure's factor (FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art pixels of the opaque drawing each is
+ * reduced to. The painting is not reduced, so an object that stands beside a painted twin must match the twin, not the figure; the table (lane valley-scale-59, 29.11, from the owner's
+ * "objects too small or too big in every picture") names the twin or the real proportion of each. The lantern post (78, the small painted lamp posts) and the old sign (32) are
+ * the owner's own cuts of 29.11 19:55; every other path here is the table's proposal. A path left out follows the factor (plants, mushrooms, dig spots, the stand-ins).
+ * Read by the cast reduction (tools/src/kit/cast-scale.ts).
+ */
+export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
+  // owner's cuts (29.11 19:55)
+  'props/lantern_post': 78,
+  'props/sign': 32, // kept for a creator's slot sign (SIGN_SPRITE in world.ts): no core placement uses it since the hanging sign
+  // trees and stones: the painted oaks are 90-100 tall; a standing stone is about 2 m
+  'props/tree_oak': 95,
+  'props/dead_tree': 95,
+  'props/young_tree': 67,
+  'props/sapling': 55,
+  'props/standing_stone': 60,
+  'props/broken_statue': 100,
+  // bushes: the painted bushes are 55-60 wide x 35-45 tall
+  'props/bush_berry': 50,
+  'props/bush_empty': 36,
+  'props/fig_bush': 50,
+  'props/fig_bush_empty': 50,
+  // rocks, stones, stump, logs: the painted twins and the style card's 0.58-0.74 x figure for rocks
+  'props/rock_mossy': 32,
+  'props/rock_small': 30,
+  'props/rock_stones': 30,
+  'props/pebbles': 20,
+  'props/stump': 22,
+  'props/log_fallen': 40,
+  'props/log_mossy': 35,
+  // camp and ruin: the painted stone ring, kept at today's height (the rubble heap has no row: it follows the figure's factor, 40, as before the table)
+  'props/campfire_lit': 58,
+  'props/campfire_unlit': 51,
+  'props/hazard_pit': 40,
+  // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
+  'props/sign_hanging': 73,
+  'props/sign_hanging_r': 73,
+};
 
 /** The camera zoom of a painted land: `figzoom` (a whole number of screen px per art px, for tests) when asked, else the default above. */
 export function paintedCameraZoom(artPxWorld: number, figZoom = 0): number {

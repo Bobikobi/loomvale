@@ -1,11 +1,12 @@
 /**
- * The wild brain (HUNTING 2 and 3): the noticing count and the ten states, one think step at a time.
+ * The wild brain (HUNTING 2 and 3): the noticing count and the states, one think step at a time.
  * `think` changes the one animal it is given and nothing else; every other member of its group is read
  * through the view. No float, no clock and no draw but the public behaviour draw (`roll`).
  */
 import { idiv } from '../num';
+import { drinkWindow, tripFromWater, tripToWater } from './drink';
 import { avoids, followTarget, regroupTarget, regroups } from './groups';
-import { type Field, boltPath, fleeMap, homeMap, nextTile, NEIGHBOURS, ringTiles, stepToward, valueAt, homeStep } from './paths';
+import { type Field, type PreferStep, boltPath, fleeMap, homeMap, nextTile, NEIGHBOURS, ringTiles, stepToward, valueAt, homeStep } from './paths';
 import { type Notice, d2, hearsNoise, notices, threshold } from './senses';
 import {
   type Creature,
@@ -71,6 +72,7 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.back;
   delete c.runLeft;
   delete c.bolt;
+  delete c.drink;
 }
 
 function enterQuiet(kind: WildKind, c: Creature, s: WildState, view: WildView, regroup = false): void {
@@ -135,6 +137,7 @@ function goTier(kind: WildKind, c: Creature, src: Tile, view: WildView, out: Thi
   if (s === 'ALERT') {
     if (c.state === 'ALERT' && !c.back) {
       c.left = WILD.alertQuiet;
+      c.src = [src[0], src[1]];
       faceToward(c, src);
       return;
     }
@@ -167,15 +170,16 @@ function homeward(kind: WildKind, c: Creature, view: WildView): void {
   c.target = [view.anchorAt[0], view.anchorAt[1]];
 }
 
-/** A step straight toward a target: the open neighbour that brings it closest, ties N E S W; none at a low point. */
-function towardStep(c: Creature, target: Tile, view: WildView): Tile | undefined {
+/** A step straight toward a target: the open neighbour that brings it closest; none at a low point. */
+function towardStep(c: Creature, target: Tile, view: WildView, prefer?: PreferStep): Tile | undefined {
   let best: Tile | undefined;
   let near = d2(c.at, target);
   for (const [dx, dy] of NEIGHBOURS) {
     const t: Tile = [c.at[0] + dx, c.at[1] + dy];
-    if (view.open(t[0], t[1]) && d2(t, target) < near) {
+    const dd = d2(t, target);
+    if (view.open(t[0], t[1]) && (dd < near || (best && dd === near && prefer?.(t, best)))) {
       best = t;
-      near = d2(t, target);
+      near = dd;
     }
   }
   return best;
@@ -186,10 +190,15 @@ function towardStep(c: Creature, target: Tile, view: WildView): Tile | undefined
  * past the map's box; 'there' on it, 'stuck' when neither leads closer, else 'on'.
  */
 function walk(c: Creature, target: Tile, paceMs: number, view: WildView, stopShort = false): 'there' | 'stuck' | 'on' {
+  // Among equally short routes, make progress along the larger offset first. Draw when both are equally direct.
+  const prefer: PreferStep | undefined = c.state === 'WANDER' ? (candidate, best) => {
+    const closer = d2(candidate, target) - d2(best, target);
+    return closer === 0 ? roll(c, view, 2) === 0 : closer < 0;
+  } : undefined;
   const n = stepsToMove(c, paceMs);
   for (let i = 0; i < n; i++) {
     if (same(c.at, target)) break;
-    const t = stepToward(view.open, c.at, target) ?? towardStep(c, target, view);
+    const t = stepToward(view.open, c.at, target, prefer) ?? towardStep(c, target, view, prefer);
     if (!t) return 'stuck';
     if (stopShort && same(t, target)) break;
     moveTo(c, t);
@@ -354,6 +363,7 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
     case 'IDLE':
     case 'GRAZE':
     case 'WANDER':
+    case 'DRINK':
     case 'RETURN': {
       const listens = c.state !== 'RETURN' || kind.tier === 'flee';
       if (!listens || !react(kind, c, view, out, n, sound, loud ? loudAt : undefined)) quiet(kind, c, view, isAwake);
@@ -442,6 +452,45 @@ function react(
   return true;
 }
 
+function beginDrink(kind: WildKind, c: Creature, view: WildView): boolean {
+  if (!kind.drink || view.tick < (c.avoidUntil ?? 0)) return false;
+  const window = drinkWindow(kind, view);
+  if (window === undefined || (c.drankAt !== undefined && c.drankAt >= window)) return false;
+  if (d2(c.at, view.anchorAt) > kind.roam * kind.roam) return false;
+  c.drankAt = window;
+  const trip = tripToWater(kind, c, view);
+  if (!trip) return false;
+  enter(c, 'DRINK', view);
+  delete c.target;
+  c.drink = trip;
+  c.left = kind.drink.steps;
+  if (trip.water && !trip.path.length) faceToward(c, trip.water);
+  return true;
+}
+
+function drink(kind: WildKind, c: Creature, view: WildView): void {
+  let trip = c.drink;
+  if (!trip) return homeward(kind, c, view);
+  if (trip.water && !trip.path.length) {
+    faceToward(c, trip.water);
+    c.left -= 1;
+    if (c.left > 0) return;
+    trip = tripFromWater(kind, c, view);
+    if (!trip) return homeward(kind, c, view);
+    c.drink = trip;
+    c.credit = 0;
+  }
+  const n = stepsToMove(c, view.pace.walk);
+  for (let i = 0; i < n && trip.path.length; i++) {
+    const t = trip.path.pop()!;
+    if (!view.open(t[0], t[1])) return homeward(kind, c, view);
+    moveTo(c, t);
+  }
+  if (trip.path.length) return;
+  if (trip.water) faceToward(c, trip.water);
+  else enterQuiet(kind, c, 'IDLE', view);
+}
+
 /** The quiet states' own beats when nothing moved them (HUNTING 2). */
 function quiet(kind: WildKind, c: Creature, view: WildView, isAwake: boolean): void {
   if (c.state === 'RETURN') {
@@ -460,6 +509,8 @@ function quiet(kind: WildKind, c: Creature, view: WildView, isAwake: boolean): v
     return;
   }
   if (!isAwake) return homeward(kind, c, view);
+  if (c.state === 'DRINK') return drink(kind, c, view);
+  if (beginDrink(kind, c, view)) return;
   if (c.state === 'IDLE') {
     c.left -= 1;
     if (c.left <= 0) enterQuiet(kind, c, nextQuiet(kind, c, view), view);

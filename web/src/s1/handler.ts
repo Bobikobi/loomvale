@@ -8,7 +8,7 @@ import {
   S1_COUNTER_TTL_S,
   S1_RATE_LIMIT,
   S1_RATE_TTL_S,
-  S1_REPORTS_KEPT,
+  S1_REPORT_TTL_S,
   s1Keys,
   s1Valid,
   s1Window,
@@ -24,8 +24,8 @@ export interface S1Store {
   incr(key: string, ttlSeconds: number): Promise<number>;
   /** SADD with an expiry on the set. */
   sadd(key: string, member: string, ttlSeconds: number): Promise<void>;
-  /** LPUSH, then keep the newest `keep` entries. */
-  push(key: string, value: string, keep: number): Promise<void>;
+  /** Store an individually expiring report, keeping the newest reports for this record. */
+  pushReport(id: string, text: string, expiresAt: number): Promise<void>;
 }
 
 export interface S1Call {
@@ -48,7 +48,10 @@ const reply = (status: number, headers?: Record<string, string>): Response => ne
 
 const isEndpoint = (name: string): name is S1Endpoint => ['visit', 'pickup', 'stop', 'report'].includes(name);
 
-export async function handleS1(store: S1Store | null, call: S1Call): Promise<Response> {
+/** The feed's intake for a placed-record report (STRIP_RULE R1, CT-3): the words only, given after the report is kept. Absent unless the host turns it on. */
+export type ReportSink = (text: string) => Promise<void>;
+
+export async function handleS1(store: S1Store | null, call: S1Call, reportSink?: ReportSink): Promise<Response> {
   if (call.method !== 'POST') return reply(405, { Allow: 'POST' });
   if (!isEndpoint(call.endpoint)) return reply(404);
   // same origin only: a browser page of another site is refused, a plain request (curl, the beacon of /play/) has no Origin or ours
@@ -93,7 +96,15 @@ export async function handleS1(store: S1Store | null, call: S1Call): Promise<Res
     }
     case 'report': {
       const { id, text } = body as S1Report;
-      await store.push(s1Keys.reports(id), text, S1_REPORTS_KEPT);
+      await store.pushReport(id, text, call.now.getTime() + S1_REPORT_TTL_S * 1000);
+      // the record's number stays with the report in CT-3 and goes nowhere else: the feed gets the words alone
+      if (reportSink) {
+        try {
+          await reportSink(text);
+        } catch {
+          /* best effort, and nothing is logged */
+        }
+      }
       break;
     }
   }

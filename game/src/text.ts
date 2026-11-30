@@ -219,6 +219,21 @@ export function restoreHint(b: Bundle, s: PublicState, restoreId: string, tick =
   return next ? `It does not open by hand. ${next.text}` : 'It does not open by hand.';
 }
 
+/** G3: no more than this many steps of a quest are in view at once; the next is revealed by the one before. */
+export const MAX_VISIBLE_STEPS = 3;
+
+/**
+ * The steps of a quest that may be shown (G3): all of them when it has no more than three, otherwise a window of
+ * three that starts at the first open step, so finished ones scroll away and the next one appears as the last closes.
+ */
+export function visibleSteps(b: Bundle, s: PublicState, questId: string, tick = s.tick): ReturnType<typeof questSteps> {
+  const steps = questSteps(b, s, questId, tick);
+  if (steps.length <= MAX_VISIBLE_STEPS) return steps;
+  const first = steps.findIndex((st) => !st.done);
+  const start = first < 0 ? steps.length - MAX_VISIBLE_STEPS : Math.min(first, steps.length - MAX_VISIBLE_STEPS);
+  return steps.slice(start, start + MAX_VISIBLE_STEPS);
+}
+
 export function activeQuests(b: Bundle, s: PublicState): string[] {
   return Object.keys(s.player.quests)
     .filter((id) => s.player.quests[id] === 'active' && b.quests[id])
@@ -447,6 +462,10 @@ export function searchRows(b: Bundle, s: PublicState, tick: number, spotId: stri
   return held.rows.map((item, index) => ({ index, item, name: itemName(b, item), sprite: b.items[item]?.sprite }));
 }
 
+export function questEventLine(title: string, state: 'active' | 'done') {
+  return state === 'active' ? { text: `New task: ${title}`, tone: 'info' as const } : { text: `Task done: ${title}`, tone: 'good' as const };
+}
+
 export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: string; icon?: string; tone?: 'good' | 'bad' | 'info'; second?: string } | undefined {
   switch (e.e) {
     case 'gain':
@@ -475,9 +494,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'learn':
       return { text: `New recipe: ${b.recipes[e.recipe]?.title ?? e.recipe}`, tone: 'good' };
     case 'quest':
-      return e.state === 'active'
-        ? { text: `New task: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'info' }
-        : { text: `Task done: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'good' };
+      return questEventLine(b.quests[e.quest]?.title ?? e.quest, e.state);
     case 'restore': {
       const r = b.restores[e.restore];
       // a restore with no inputs is a place a quest opens, not one the player mended

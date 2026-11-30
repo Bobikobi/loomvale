@@ -1025,7 +1025,7 @@
     },
     "props": [
       {
-        "sprite": "core/base-kit:props/sign",
+        "sprite": "core/base-kit:props/sign_hanging",
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1034,7 +1034,7 @@
         "y": 5
       },
       {
-        "sprite": "core/base-kit:props/sign",
+        "sprite": "core/base-kit:props/sign_hanging_r",
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1043,7 +1043,7 @@
         "y": 1
       },
       {
-        "sprite": "core/base-kit:props/sign",
+        "sprite": "core/base-kit:props/sign_hanging",
         "w": 1,
         "h": 1,
         "solid": true,
@@ -1657,6 +1657,10 @@
             "alarm": 4,
             "looks_back": true,
             "drinks": true,
+            "drink": {
+              "hours": [[5, 8], [17, 20]],
+              "steps": 7
+            },
             "carrion": false,
             "fire": "keeps_away",
             "water": "wall",
@@ -1810,7 +1814,7 @@
             "tier": 1,
             "hp": 16,
             "breath": 80,
-            "pace_ms": 190,
+            "pace_ms": 406,
             "moves": [
               {
                 "id": "bite",
@@ -2588,8 +2592,8 @@
         "label": "Quiet glade",
         "x": 2,
         "y": 12,
-        "w": 4,
-        "h": 3
+        "w": 3,
+        "h": 4
       },
       {
         "id": "core/grove-clearing",

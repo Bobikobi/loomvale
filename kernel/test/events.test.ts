@@ -29,6 +29,7 @@ import {
   tendHolds,
 } from '@game/kernel';
 import { loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { pinOldPace } from '../../tools/test/helpers/old-pace.js';
 
 type Prop = Bundle['map']['props'][number];
 
@@ -58,7 +59,7 @@ const SOUTH_BANK = 'core/the-south-bank';
 let base: Bundle;
 
 beforeAll(() => {
-  base = loadPixelBundle();
+  base = pinOldPace(loadPixelBundle());
 });
 
 /** A wolf that notices by reach, beside the town (the outrun test of hazards.test.ts). */

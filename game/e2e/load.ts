@@ -127,7 +127,7 @@ async function chipReads(page: Page, word: string, count?: RegExp): Promise<Chip
   return (await chip(page))!;
 }
 
-/** A frame of game time while the walk is timed: under the light 170 ms a tile, so no frame is held to one tile. */
+/** A frame of game time while the walk is timed: under the light 364 ms a tile, so no frame is held to one tile. */
 const WALK_FRAME_MS = 25;
 
 /**
@@ -198,7 +198,7 @@ async function walkMs(page: Page): Promise<number> {
     try {
       await page.waitFor('window.__game.controls.vector().some((v) => v !== 0)', 'the held arrow to reach the controls');
       // the game's own loop, stepped by hand at a frame of WALK_FRAME_MS: the wall clock cannot time the pace, since
-      // a frame walks one tile at most (walking.ts), and a runner drawing a frame slower than the light 170 ms walks
+      // a frame walks one tile at most (walking.ts), and a runner drawing a frame slower than the light 364 ms walks
       // every load at its frame rate (CI run 40279090004: 228 ms light against 229 ms heavy)
       walk = await page.eval<{ times: number[]; moved?: string }>(`(async () => {
         const loop = window.__game.world.game.loop, s = window.__game.session;
@@ -376,8 +376,8 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await capture(page, viewport, '04-load-heavy');
   const heavy = await walkMs(page);
   log(`a heavy tile takes ${heavy.toFixed(0)} ms`);
-  // 230 against 170 ms a tile in game time, whatever the runner's frame rate: the heavy walk is the slower by a margin
-  if (heavy < 200 || heavy < light * 1.15) throw new Error(`a heavy tile took ${heavy.toFixed(0)} ms against ${light.toFixed(0)} ms light: the load does not slow the walk`);
+  // 492 against 364 ms a tile in game time, whatever the runner's frame rate: the heavy walk is the slower by a margin
+  if (heavy < 400 || heavy < light * 1.15) throw new Error(`a heavy tile took ${heavy.toFixed(0)} ms against ${light.toFixed(0)} ms light: the load does not slow the walk`);
 
   // 5. put a stone down: it leaves the weight, lies on the tile, the prompt offers it back, and a pick-up returns it
   const put = await page.eval<{ ok: boolean; error?: string; before: number; after: number; pile: number }>(`(async () => {

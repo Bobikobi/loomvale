@@ -5,6 +5,7 @@
 import * as Phaser from 'phaser';
 import { app } from './app';
 import { showStats, watchPerf, type Perf } from './perf';
+import { trimRenderer } from './render-trim';
 import { BootScene } from './scenes/boot';
 import { RoomScene } from './scenes/room';
 import { WorldScene } from './scenes/world';
@@ -22,6 +23,10 @@ export function startGame(perf: Perf, query: string): void {
     // the canvas takes the device's pixels (view.ts) instead of the window's CSS pixels
     scale: { mode: Phaser.Scale.NONE, width: first.w, height: first.h },
     scene: [BootScene, WorldScene, RoomScene],
+  });
+  // before the first frame is drawn (READY comes before the loop starts); `?trim=off` leaves Phaser's own batch untouched, for an A/B in one build
+  game.events.once(Phaser.Core.Events.READY, () => {
+    app.trim = trimRenderer(Phaser.VERSION, (game.renderer as unknown as { renderNodes?: Parameters<typeof trimRenderer>[1] }).renderNodes, new URLSearchParams(query).get('trim') === 'off');
   });
   app.perf = perf;
   app.game = game;

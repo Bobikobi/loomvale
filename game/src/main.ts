@@ -4,7 +4,7 @@ import { app } from './app';
 import raw from './generated/bundle.json';
 import { sound } from './audio';
 import { RICH } from './config';
-import { startPerf } from './perf';
+import { COUNTS_DOOR, startPerf } from './perf';
 import { applyDisplay } from './settings-apply';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
@@ -50,9 +50,9 @@ const perf = startPerf(query, safeStorage());
 applyDisplay(document.documentElement, perf.settings);
 // the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow
 // behind it (game.ts), and a start pressed before the world is ready waits on a "preparing the valley" bar (ui.ts `begin`)
-app.ui.openTitle();
+app.ui.openTitle(!paintedOff());
 // the kit's atlas sheets start behind the title, beside the engine's download (kit-atlas.ts); the boot cuts them into the sprites' own textures
-const atlas = kitAtlasOf(query);
+const atlas = kitAtlasOf(query, paintedOff() ? 'atlas' : 'atlas-cast');
 requestAnimationFrame(() =>
   requestAnimationFrame(() =>
     setTimeout(
@@ -75,5 +75,5 @@ window.addEventListener('pagehide', () => app.session?.save());
 
 // test and support hook: ?debug exposes the running game to the console, with the ?rich= groups it drew
 if (new URLSearchParams(location.search).has('debug')) {
-  (window as unknown as { __game: typeof app }).__game = Object.assign(app, { rich: RICH });
+  (window as unknown as { __game: typeof app }).__game = Object.assign(app, { rich: RICH, ...COUNTS_DOOR });
 }

@@ -1,8 +1,8 @@
 /**
  * The overworld: the map, everything standing on it, and the player walking
  * tile by tile. Walking uses the kernel's own walkable() so the client never
- * lets a player stand where the kernel would refuse an action; on top of it,
- * a plant or stone that is ready blocks the way until it is gathered.
+ * lets a player stand where the kernel would refuse a step. The painted
+ * walker resolves kit objects at their feet. The pixel walker uses tiles.
  *
  * Everything cosmetic on top of the plain valley sits behind RICH (config.ts):
  * detail (tile variants, tone patches, canopies, edge strips, shadows), motion
@@ -67,6 +67,7 @@ import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, sunAt, sunTableOf } from '../cast';
 import { CastLayer } from '../cast-layer';
+import { restoreArtShown } from '../restore-art';
 import { PaintedPool, type PoolLight } from '../painted-pool';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -97,6 +98,8 @@ import {LONGEST_FRAME_MS} from '../session';
 import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
+import { ambientOf } from '../ambient';
+import { FrameCounters, countersWanted } from '../counters';
 import { type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt } from '../predator';
 import { joltOf } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
@@ -113,6 +116,9 @@ import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
+import { GradePass, installGrade } from '../painted-grade';
+import { gradeAt } from '../grade-shader';
+import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
@@ -124,6 +130,7 @@ import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees,
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
+import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { ROOM, doorsOf, type RoomScene } from './room';
 
@@ -380,6 +387,8 @@ const BUILD_STEPS = 18;
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
+  private walkGround!: ReturnType<typeof makeWalkable>;
+  private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   private session: GameSession | undefined;
   private unbind: (() => void)[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
@@ -433,6 +442,9 @@ export class WorldScene extends Phaser.Scene {
   private foeBars!: FoeBarLayer;
   /** the old picture's dark frame, drawn under the cut-out instead of as a filter over everything (WebGL) */
   private vignette: Phaser.GameObjects.Image | undefined;
+  /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
+  private grade: GradePass | undefined;
+  private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -639,6 +651,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** the scene is built in slices, behind the title (`build`, `drive`): false until the last one has run */
   private built = false;
+  /** the frame counters (B14 to B16), only on a page that asked for them (`?stats=1`, `?counters=1`) */
+  private counters: FrameCounters | undefined;
   private steps: Generator<void> | undefined;
   private stepsRun = 0;
   private priming = false;
@@ -671,8 +685,10 @@ export class WorldScene extends Phaser.Scene {
   private *build(): Generator<void> {
     performance.mark('boot:world');
     this.b = app.bundle;
+    if (countersWanted(window.location.search)) this.counters = this.makeCounters();
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
+    this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -692,6 +708,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildProps();
     yield;
     this.buildNodes();
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref) => this.readKitFoot(ref)) : undefined;
     yield;
     this.buildNpcs();
     yield;
@@ -1063,7 +1080,7 @@ export class WorldScene extends Phaser.Scene {
     const tiles = Object.values(m.legend);
     const most = Math.max(1, ...tiles.map((t) => this.b.sprites[t.sprite]?.frames ?? 1));
     // one full-map canvas per frame; the plain valley keeps its two
-    this.groundFrames = RICH.motion ? most : 2;
+    this.groundFrames = RICH.motionFull ? most : 2;
     const variants = new Map<string, string[]>();
     const at = (x: number, y: number) => m.legend[m.ground[y]?.[x] ?? ''];
     // the meadow's shaded and sunlit patches, and the blocks of four forest tiles a canopy covers: both fixed by the map
@@ -1241,6 +1258,22 @@ export class WorldScene extends Phaser.Scene {
     }
     this.pixelCache.set(cacheKey, out);
     return out;
+  }
+
+  /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
+  private readKitFoot(ref: string): Foot | undefined {
+    const info = this.b.sprites[ref];
+    if (!info || !this.textures.exists(ref)) return undefined;
+    const frame = this.textures.getFrame(ref, info.frames > 1 ? 0 : undefined);
+    if (!frame) return undefined;
+    const { cutWidth: w, cutHeight: h, cutX, cutY } = frame;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
+    return footOf(ctx.getImageData(0, 0, w, h).data, w, h, (ART_PX / T) / drawnDensity(ref));
   }
 
   /**
@@ -1456,7 +1489,7 @@ export class WorldScene extends Phaser.Scene {
           lifespan: { min: 450, max: 900 },
           alpha: { start: 1, end: 0 },
           frequency: 700,
-          maxAliveParticles: 8,
+          maxAliveParticles: ambientOf(RICH).fireSparks,
           blendMode: 'ADD',
           emitting: false,
         })
@@ -1472,7 +1505,7 @@ export class WorldScene extends Phaser.Scene {
           scale: { start: 1, end: 0.5 },
           tint: [0xffc060, 0xff9040, 0xffe080],
           frequency: emberEvery(this.flicker, 1),
-          maxAliveParticles: 10,
+          maxAliveParticles: ambientOf(RICH).fireEmbers,
           blendMode: 'ADD',
           emitting: false,
         });
@@ -1497,7 +1530,7 @@ export class WorldScene extends Phaser.Scene {
         scale: { start: 1, end: 2.5 },
         alpha: { values: [0.7, 0.35, 0] },
         frequency: 900,
-        maxAliveParticles: 6,
+        maxAliveParticles: ambientOf(RICH).fireSmoke,
       });
     }
     spr.setDepth(depth);
@@ -1615,7 +1648,7 @@ export class WorldScene extends Phaser.Scene {
       }
       if (f.cycle) f.cycle.active = full;
       // the full fire is the kit's campfire, a little smaller when it settles; the last wood is a drawn tongue
-      f.spr.setAlpha(1).setScale(full ? (stage === 'full' ? 1 : 0.9) : 1);
+      setRel(f.spr.setAlpha(1), full ? (stage === 'full' ? 1 : 0.9) : 1);
       // at night the fire itself, its flame and its sparks are lifted over the shade, so the light has a source
       const nightFull = night && full;
       const sx = nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1;
@@ -1683,9 +1716,14 @@ export class WorldScene extends Phaser.Scene {
       sprite: f.spr.texture.key,
       burning: f.stage !== 'out',
       alpha: drawn ? f.flame.alpha : f.spr.alpha,
-      scale: drawn ? f.baseY : f.spr.scaleX,
+      scale: drawn ? f.baseY : f.spr.scaleX / baseOf(f.spr),
       stage: f.stage,
     };
+  }
+
+  /** How a restore's art is drawn now, for a test: whether each piece shows and the texture it wears. On a painted page the before-art is hidden (the painting is the before). */
+  restoreLook(id: string): { visible: boolean; ref: string }[] | undefined {
+    return this.restoreArt.get(id)?.map((img) => ({ visible: img.visible, ref: img.texture.key }));
   }
 
   /** The pack's camp fire over a fire's hearth now, for a test: whether it is up, the frame it shows, and whether the kit's own look is hidden under it. */
@@ -1799,7 +1837,7 @@ export class WorldScene extends Phaser.Scene {
       lifespan: { min: 2500, max: 4000 },
       alpha: { values: [0.7, 0.45, 0] },
       frequency: 420,
-      maxAliveParticles: 10,
+      maxAliveParticles: ambientOf(RICH).chimney,
     });
     this.locals.push({ emitter, rect });
   }
@@ -1893,6 +1931,8 @@ export class WorldScene extends Phaser.Scene {
         const bottom = (slot.y + slot.h) * T;
         art.push(kitImage(this, (slot.x + slot.w / 2) * T, bottom, r.before).setOrigin(0.5, 1).setDepth(bottom));
       }
+      // on a painted page the painting stands for the place, before and after: no pixel tile of the restore is drawn over it (restore-art.ts)
+      for (const img of art) img.setVisible(restoreArtShown(!!app.painted));
       this.restoreArt.set(id, art);
     }
   }
@@ -1920,7 +1960,7 @@ export class WorldScene extends Phaser.Scene {
             lifespan: { min: 400, max: 800 },
             alpha: { start: 1, end: 0 },
             frequency: 110,
-            maxAliveParticles: 12,
+            maxAliveParticles: ambientOf(RICH).campEmbers,
             blendMode: 'ADD',
             emitting: false,
           })
@@ -2078,10 +2118,10 @@ export class WorldScene extends Phaser.Scene {
    */
   private buildAtmosphere(): void {
     this.buildAir();
-    const w = this.b.map.width * T;
-    const hgt = this.b.map.height * T;
     this.mist = this.add.image(0, 0, '__DEFAULT').setOrigin(0).setDepth(DEPTH.mist).setVisible(false);
-    const area = RICH.motion ? this.viewRect : new Phaser.Geom.Rectangle(0, 0, w, hgt);
+    // every tier keeps the emitters to the camera's view; the counts are the preset's (ambient.ts), a still valley's two included
+    const amb = ambientOf(RICH);
+    const area = this.viewRect;
     this.motes = this.add
       .particles(0, 0, 'fx-mote', {
         emitZone: { type: 'random', source: area, quantity: 1 },
@@ -2089,8 +2129,8 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -3, max: 3 },
         speedY: { min: -6, max: -2 },
         alpha: { values: [0, 0.65, 0] },
-        frequency: RICH.motion ? 400 : 70,
-        ...(RICH.motion ? { maxAliveParticles: 14 } : {}),
+        frequency: amb.motes.every,
+        maxAliveParticles: amb.motes.cap,
       })
       .setDepth(DEPTH.motes);
     this.flies = this.add
@@ -2100,10 +2140,10 @@ export class WorldScene extends Phaser.Scene {
         speedX: { min: -5, max: 5 },
         speedY: { min: -5, max: 5 },
         alpha: { values: [0, 1, 0.2, 1, 0] },
-        frequency: RICH.motion ? 600 : 120,
+        frequency: amb.flies.every,
         blendMode: 'ADD',
         emitting: false,
-        ...(RICH.motion ? { maxAliveParticles: 8 } : {}),
+        maxAliveParticles: amb.flies.cap,
       })
       .setDepth(DEPTH.glow);
     this.buildRain();
@@ -2119,8 +2159,8 @@ export class WorldScene extends Phaser.Scene {
         maxVelocityX: 16,
         maxVelocityY: 12,
         alpha: { values: [0, 1, 0.5, 1, 0.5, 1, 0] },
-        frequency: 900,
-        maxAliveParticles: 6,
+        frequency: amb.butterflies.every,
+        maxAliveParticles: amb.butterflies.cap,
         emitting: false,
       })
       .setDepth(DEPTH.motes);
@@ -2133,8 +2173,8 @@ export class WorldScene extends Phaser.Scene {
         accelerationX: { min: -4, max: 4 },
         maxVelocityX: 8,
         alpha: { values: [0, 1, 1, 0] },
-        frequency: 600,
-        maxAliveParticles: 10,
+        frequency: amb.leaves.every,
+        maxAliveParticles: amb.leaves.cap,
         emitting: false,
       })
       .setDepth(DEPTH.motes);
@@ -2158,8 +2198,8 @@ export class WorldScene extends Phaser.Scene {
             speedX: { min: 1, max: 4 },
             speedY: { min: -3, max: 1 },
             alpha: { values: [0, 0.45, 0.45, 0] },
-            frequency: 260,
-            maxAliveParticles: 14,
+            frequency: ambientOf(RICH).dust.every,
+            maxAliveParticles: ambientOf(RICH).dust.cap,
             emitting: false,
           })
           .setDepth(DEPTH.motes)
@@ -2366,6 +2406,17 @@ export class WorldScene extends Phaser.Scene {
       // a renderer without filters still plays; it only looks newer
       return;
     }
+    // the painted valley's grade is its own try: a renderer that refuses the pass still gets the cutout and the frame below
+    if (app.painted && RICH.light) {
+      try {
+        if (installGrade(this.game)) {
+          this.grade = new GradePass(cam);
+          cam.filters.external.add(this.grade);
+        }
+      } catch {
+        this.grade = undefined;
+      }
+    }
     // the player is cut out of the haze and the frame: a stencil of the player's shape goes down before the
     // mist, and is cleared once the frame is drawn. A filter on the haze layer would do it too, but a filtered
     // see-through layer comes out brighter than it is
@@ -2375,6 +2426,19 @@ export class WorldScene extends Phaser.Scene {
     this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(new URLSearchParams(window.location.search).get('frame') !== 'off');
     this.uncut = this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
+  }
+
+  /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
+  private stepGrade(): void {
+    const g = this.grade;
+    const m = app.painted;
+    if (!g || !m) return;
+    const cam = this.cameras.main;
+    const rows = (this.gradeRows ??= lightRowsOf(m.scene));
+    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
+    if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const v = cam.worldView;
+    g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }
 
   /** The stencil's copy of the player takes the player's frame, place, flip and crop, every frame. */
@@ -2721,7 +2785,10 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, art] of this.restoreArt) {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
-      for (const img of art) retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+      for (const img of art) {
+        retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
+        img.setVisible(restoreArtShown(!!app.painted));
+      }
     }
     for (const [id, img] of this.campArt) {
       const built = p.camp.includes(id);
@@ -2788,7 +2855,7 @@ export class WorldScene extends Phaser.Scene {
           speedX: { min: -2, max: 2 },
           lifespan: { min: 600, max: 1000 },
           frequency: 150,
-          maxAliveParticles: 6,
+          maxAliveParticles: ambientOf(RICH).glints,
           emitting: false,
         })
         .setDepth(DEPTH.fx);
@@ -2923,6 +2990,7 @@ export class WorldScene extends Phaser.Scene {
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
     app.painted?.update(time, delta);
+    this.stepGrade();
     this.effects.update(time);
     for (const f of this.fires.values()) if (f.pv && f.pvOn && RICH.motion) this.effects.loop(f.pv, 'campfire', time, f.phase * 1000);
     for (const d of this.drifting) d.update(time);
@@ -3007,6 +3075,47 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * The frame counters (counters.ts, charter B14 to B16) and what they read: the sources of light and the transparent layers over the view. The members are read
+   * through closures, so a layer made later (the veil, the painted fog) is counted from the frame it exists. The set is the whole list of layers the scene lays over
+   * the view; a new full-screen layer is added here with its name, and shows in `window.__game.countsDetail()`.
+   */
+  private makeCounters(): FrameCounters {
+    const c = new FrameCounters(this);
+    c.light('light layer', () => this.light?.litCount ?? 0);
+    c.light('painted pool', () => this.pool?.litCount ?? 0);
+    c.light('lantern glow', () => (this.lantern?.visible && this.lantern.alpha > 0.01 ? 1 : 0));
+    c.layer('hour shade', (visit) => {
+      if (this.light) visit(this.light.textures[0]!);
+    });
+    c.layer('light pools', (visit) => {
+      if (this.light) visit(this.light.textures[1]!);
+    });
+    c.layer('night shade', (visit) => {
+      if (this.shade) visit(this.shade);
+    });
+    c.layer('dark frame', (visit) => {
+      if (this.vignette) visit(this.vignette);
+    });
+    c.layer('mist', (visit) => {
+      if (this.veil?.visible && this.mist) visit(this.mist);
+    });
+    c.layer('fog banks', (visit) => {
+      if (this.veil?.visible) for (const b of this.banks) visit(b.img);
+    });
+    c.layer('cloud shade', (visit) => {
+      for (const img of this.clouds) visit(img);
+    });
+    c.layer('rain wash', (visit) => {
+      if (this.rainWash) visit(this.rainWash);
+    });
+    c.layer('painted fog', (visit) => app.painted?.fogQuads(visit));
+    c.layer('pool passes', (visit) => {
+      if (this.pool) for (const img of this.pool.passes) visit(img);
+    });
+    return c;
+  }
+
+  /**
    * The rain as the owner picked it on 21.10 (DECISIONS "Rain: the drops fall and land"): streaks over the view
    * and each drop's mark on the ground it lands on, behind `RICH.motion`; the day's cool, dimmed light behind
    * `RICH.light`. Nothing falls until a rain day (`showRain`).
@@ -3062,7 +3171,7 @@ export class WorldScene extends Phaser.Scene {
   private tuneRain(): void {
     if (!this.rainDrops) return;
     const view = this.cameras.main.worldView;
-    const alive = dropsAlive(view.width * view.height, Math.max(0, this.rainNow));
+    const alive = dropsAlive(view.width * view.height, Math.max(0, this.rainNow) * ambientOf(RICH).rain);
     // the rate first: start() counts down from it, so a rain day does not begin a second late
     if (alive > 0) this.rainDrops.frequency = RAIN_LIFE / alive;
     this.setEmitting(this.rainDrops, alive > 0);
@@ -3289,7 +3398,9 @@ export class WorldScene extends Phaser.Scene {
     const turned = facing !== s.facing || look !== this.look;
     s.facing = facing;
     this.look = agrees(look, facing) ? look : facing;
-    for (const tile of this.body.frame(drive ?? input, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), app.painted?.trunkDiscs)) {
+    const direction = drive ?? input;
+    const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
+    for (const tile of this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs)) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
@@ -3395,9 +3506,9 @@ export class WorldScene extends Phaser.Scene {
     this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff);
   }
 
-  /** The kernel's rule, a rock face's, and a plant or stone that is ready stands in the way (walking.ts); `from` is the tile left, the player's own when none is given. */
+  /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
   canWalk(s: GameSession, x: number, y: number, from?: readonly [number, number]): boolean {
-    return canEnter(this.b, this.walkable, this.nodeAt, s, x, y, from);
+    return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
   }
 
   private arrive(s: GameSession): void {

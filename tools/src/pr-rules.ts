@@ -1,7 +1,7 @@
 /**
- * What a pull request must say about the tools that fire on it (.github/workflows/pr-triggers.yml). Five lines of
- * the body; the first four are asked when the diff touches the thing they are about (the player eye line only as a
- * notice, never a failure), the fifth always:
+ * What a pull request must say about the tools that fire on it (.github/workflows/pr-triggers.yml). Six lines of
+ * the body; the first five are asked when the diff touches the thing they are about (the player eye and privacy lines
+ * only as notices, never a failure), the sixth always:
  *   `Quest review:` the one-line verdict of the quest-designer skill, owed when a quest file changes (its reward and
  *                   its timing live in the quest file);
  *   `Story review:` the one-line verdict of the story-keeper skill, owed when a file a player reads as story changes
@@ -11,6 +11,8 @@
  *   `Player eye:`  (a warning, never a failure) the one-line verdict of the player-eye skill (pass, fail or unsure), asked when an interaction clip
  *                   (lift, carry, throw, push: a clip with hand or held-object data) is added or changed, or a new
  *                   object (a prop or an item) is added under content/kit/ (issue #878);
+ *   `Privacy review:` (a warning, never a failure) the one-line verdict of the privacy-keeper skill (pass, fail or unsure), asked when
+ *                   a file that takes, stores or sends personal data, or the pages that describe it, changes (docs/legal/DATA_INVENTORY.md, issue #995);
  *   `Tree:`         where the work sits in the skill tree, owed by every pull request (AGENTS.md, "Tree first, both
  *                   ways"): the school and the node ids it builds or serves, or the path of the proposal that extends
  *                   the tree, or `none:` and why nothing a player can grow in changes.
@@ -41,6 +43,42 @@ export const PLAYER_EYE_CLIPS = /^content\/kit\/[^/]+\/chars\/.+_(?:lift|carry|t
 
 /** A new object a player sees or holds: a prop or an item (ground and characters are not objects). */
 export const PLAYER_EYE_OBJECTS = /^content\/kit\/[^/]+\/(?:props|items)\/.+\.png$/;
+
+/**
+ * The files that take, store or send personal data, and the pages that describe them: the file column of docs/legal/DATA_INVENTORY.md.
+ * Narrow on purpose: a shared file such as the save, the settings panel or the config is not here, because
+ * every UI change touches it; the keeper's own search (`.claude/skills/privacy-keeper`, step 1) finds a new store or third party there by its text.
+ */
+export const PRIVACY_PATHS = new RegExp(
+  '^(?:' +
+    [
+      'web/src/(?:dev|feedback|s1)/.+',
+      'web/src/pages/api/.+',
+      'web/src/components/dev-.+',
+      'web/src/layouts/(?:Site|Dev)\\.astro',
+      'web/src/pages/hub/tree\\.astro',
+      'web/src/data/tree\\.ts',
+      'web/src/pages/(?:privacy|terms)/.+',
+      'game/index\\.html',
+      'game/src/net/.+',
+      'game/src/(?:remote|feedback-payload)\\.ts',
+      'game/src/ui/signup\\.ts',
+      'game/src/audio/storage\\.ts',
+      'schema/src/s1\\.ts',
+      'server/(?:src|migrations)/.+',
+      'deploy/.+',
+      'vercel\\.json',
+      '\\.github/workflows/(?:cla|loop|deploy)\\.yml',
+      'content/extensions/[^/]+/profile\\.json',
+      'tools/src/hub/(?:feed|github|claims)\\.ts',
+      'tools/src/loop/(?:vote|claims)\\.ts',
+      'docs/legal/(?:DATA_INVENTORY|LAW_MAP|privacy-accounts-draft)\\.md',
+    ].join('|') +
+    ')$',
+);
+
+/** A verdict of the privacy-keeper skill: pass, fail or unsure, free words after it. */
+const PRIVACY_VERDICT = /^(?:pass|fail|unsure)\b/i;
 
 /** A verdict of the player-eye skill: pass, fail or unsure, free words after it. */
 const PLAYER_EYE_VERDICT = /^(?:pass|fail|unsure)\b/i;
@@ -86,6 +124,8 @@ export interface Verdict {
   pictures: string[];
   /** the pictures that owe a player-eye verdict: clips added, changed or renamed, new objects */
   playerEye: string[];
+  /** the files that owe a privacy-keeper verdict: a data flow or the page that describes it changed */
+  privacy: string[];
   tree: TreeForm;
 }
 
@@ -97,6 +137,7 @@ export function decide(changes: readonly Change[], body: string): Verdict {
   const playerEye = changes
     .filter((c) => !c.status.startsWith('D') && (PLAYER_EYE_CLIPS.test(c.path) || (c.status.startsWith('A') && PLAYER_EYE_OBJECTS.test(c.path))))
     .map((c) => c.path);
+  const privacy = changes.filter((c) => PRIVACY_PATHS.test(c.path)).map((c) => c.path);
   const problems: string[] = [];
   const warnings: string[] = [];
 
@@ -149,6 +190,22 @@ export function decide(changes: readonly Change[], body: string): Verdict {
     }
   }
 
+  // Warn-only, the same shape as the player eye (public #995): the keeper skill is new, and a path list cannot see every new store.
+  const privacyLine = labelled(body, 'Privacy review');
+  if (privacy.length > 0) {
+    const list = `${privacy.slice(0, 3).join(', ')}${privacy.length > 3 ? ', ...' : ''}`;
+    const asked = 'Run the privacy-keeper skill (.claude/skills/privacy-keeper) on it';
+    if (privacyLine === undefined) {
+      warnings.push(
+        `This pull request changes a file that takes, stores or sends personal data, or the page that describes it (${list}). ${asked} and put its verdict in one line in the body, as "Privacy review: <pass | fail - ... | unsure - ...>". (A notice for now: it does not fail the check.)`,
+      );
+    } else if (NONE.test(privacyLine)) {
+      warnings.push(`The body says "Privacy review: ${privacyLine}", but this pull request changes ${privacy.length} file${privacy.length === 1 ? '' : 's'} that owe it (${list}). ${asked} and give its verdict. (A notice for now: it does not fail the check.)`);
+    } else if (!PRIVACY_VERDICT.test(privacyLine)) {
+      warnings.push(`The body says "Privacy review: ${privacyLine}", which is not a verdict (pass, fail or unsure) of the privacy-keeper skill. Write "Privacy review: pass - <the inventory rows checked>", "Privacy review: fail - <what and why>" or "Privacy review: unsure - <what to ask the manager>". (A notice for now: it does not fail the check.)`);
+    }
+  }
+
   const treeLine = labelled(body, 'Tree');
   const tree = treeForm(treeLine);
   const forms = '"Tree: <school>/<node ids>" for the nodes it builds or serves, "Tree: extends the tree: <path of the proposal>" for a new branch or node group, or "Tree: none: <why nothing a player can grow in changes>"';
@@ -157,7 +214,7 @@ export function decide(changes: readonly Change[], body: string): Verdict {
   } else if (tree === 'unreadable') {
     problems.push(`The body says "Tree: ${treeLine}", which is none of the three forms. Write ${forms}.`);
   }
-  return { problems, warnings, quests, stories, pictures, playerEye, tree };
+  return { problems, warnings, quests, stories, pictures, playerEye, privacy, tree };
 }
 
 /** `git diff --name-status` output (tab separated; a rename lists both paths) as changes. */

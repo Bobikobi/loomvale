@@ -176,9 +176,9 @@ async function main(): Promise<void> {
     await page.eval(`(() => { const rows = window.__game.bundle.map.levels; rows[${HIGH[1]}] = rows[${HIGH[1]}].slice(0, ${HIGH[0]}) + '1' + rows[${HIGH[1]}].slice(${HIGH[0] + 1}); })()`);
     await page.eval(place([LOW[0] - 2, LOW[1]], 'down'));
     await page.key('ArrowRight', 'keyDown');
-    await page.waitFor(`window.__game.session.pos[0] === ${LOW[0]}`, 'the walk to the foot of the ledge', 10_000);
+    await page.waitFor(`window.__game.session.pos[0] === ${LOW[0]}`, 'the walk to the foot of the ledge', 10_000, false);
     await page.key('ArrowRight', 'keyUp');
-    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000);
+    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000, false);
     await page.waitFor(`window.__game.session.state.player.at[0] === ${LOW[0]} && window.__game.session.state.player.at[1] === ${LOW[1]}`, 'the kernel to hold the walked-to tile', 10_000);
     const tag = await page.eval<string>(`(() => { const b = window.__game.bundle; return b.map.legend[b.map.ground[${HIGH[1]}]?.[${HIGH[0]}] ?? '']?.tag ?? ''; })()`);
     await page.tap('.tbtn.jump');

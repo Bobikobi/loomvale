@@ -54,11 +54,21 @@ describe('resolve, overrides', () => {
 });
 
 describe('richOf', () => {
-  it('maps the presets to the groups', () => {
-    expect(richOf('low', false)).toEqual({ detail: false, motion: false, light: false });
-    expect(richOf('medium', false)).toEqual({ detail: true, motion: false, light: true });
-    expect(richOf('high', false)).toEqual({ detail: true, motion: true, light: true });
-    expect(richOf('high', true).motion).toBe(false);
+  it('maps the presets to the groups: motion from medium up, its high-only part on high', () => {
+    expect(richOf('low', false)).toEqual({ detail: false, motion: false, motionFull: false, light: false });
+    expect(richOf('medium', false)).toEqual({ detail: true, motion: true, motionFull: false, light: true });
+    expect(richOf('high', false)).toEqual({ detail: true, motion: true, motionFull: true, light: true });
+  });
+  it('reduced motion takes both motion flags off on every preset (G29)', () => {
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const r = richOf(q, true);
+      expect(r.motion).toBe(false);
+      expect(r.motionFull).toBe(false);
+    }
+    expect(richOf('medium', true)).toEqual({ detail: true, motion: false, motionFull: false, light: true });
+  });
+  it('motionFull is never on without motion', () => {
+    for (const q of ['low', 'medium', 'high'] as const) for (const r of [false, true]) expect(richOf(q, r).motionFull && !richOf(q, r).motion).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { decide, labelled, parseNameStatus, treeForm, PLAYER_EYE_CLIPS } from '../src/pr-rules';
+import { decide, labelled, parseNameStatus, treeForm, PLAYER_EYE_CLIPS, PRIVACY_PATHS } from '../src/pr-rules';
 
 const quest = { status: 'M', path: 'content/core/quests/first-fire.json' };
 const sprite = { status: 'A', path: 'content/kit/core/props/stool.png' };
@@ -14,6 +14,9 @@ const docs = { status: 'M', path: 'AGENTS.md' };
 const blink = { status: 'A', path: 'content/kit/core/chars/elder_blink.png' };
 const lift = { status: 'M', path: 'content/kit/core/chars/human_lift_left.png' };
 const world = 'Player eye: pass';
+/** a file that stores personal data (the developers' sign-in), and the page that describes it */
+const signIn = { status: 'M', path: 'web/src/dev/auth.ts' };
+const policyPage = { status: 'M', path: 'web/src/pages/privacy/index.astro' };
 /** every body owes the tree line, so the bodies below that should pass carry it */
 const tree = 'Tree: none: a test body, nothing a player grows in';
 /** a quest is story too, so a quest's body owes both lines */
@@ -41,7 +44,7 @@ describe('the body rule script', () => {
       if (status === 0) {
         expect(stdout).toBe('::notice::Release pull request. Each change carried its own lines when it entered develop.\n');
       } else {
-        expect(stdout.split('\n')[0]).toBe('quest files changed: 1; story files changed: 1; pictures added under content/kit/: 1; player-eye pictures: 1; tree line: missing');
+        expect(stdout.split('\n')[0]).toBe('quest files changed: 1; story files changed: 1; pictures added under content/kit/: 1; player-eye pictures: 1; privacy files: 0; tree line: missing');
         expect(stdout.match(/^::error::/gm)).toHaveLength(4);
         expect(stdout.match(/^::warning::/gm)).toHaveLength(1);
       }
@@ -222,3 +225,74 @@ describe('reading', () => {
     ]);
   });
 });
+
+describe('the privacy review notice (public #995)', () => {
+  it('asks for the line when a data flow or its page changes', () => {
+    for (const change of [signIn, policyPage, { status: 'A', path: 'server/migrations/0008_new.sql' }, { status: 'M', path: 'game/index.html' }]) {
+      const verdict = decide([change], tree);
+      expect(verdict.privacy, change.path).toEqual([change.path]);
+      expect(verdict.warnings, change.path).toHaveLength(1);
+      expect(verdict.warnings[0]).toMatch(/Privacy review: <pass \| fail/);
+    }
+  });
+  it('is only a notice: it never fails the check', () => {
+    expect(decide([signIn], tree).problems).toEqual([]);
+    expect(decide([signIn], `Privacy review: nope\n${tree}`).problems).toEqual([]);
+  });
+  it('is quiet when the body carries a verdict', () => {
+    for (const line of ['Privacy review: pass - DV-1 to DV-5 checked, no new field', 'Privacy review: fail - a new store with no row', 'privacy review: unsure - is a nickname personal data?']) {
+      expect(decide([signIn], `${line}\n${tree}`).warnings, line).toEqual([]);
+    }
+  });
+  it('is not met by the template placeholder, an empty line, a comment or a non-verdict', () => {
+    for (const body of [`Privacy review: <verdict of the privacy-keeper skill in one line>\n${tree}`, `Privacy review:\n${tree}`, `<!-- Privacy review: pass -->\n${tree}`, tree]) {
+      expect(decide([signIn], body).warnings, body).toHaveLength(1);
+    }
+    expect(decide([signIn], `Privacy review: n/a\n${tree}`).warnings[0]).toMatch(/changes 1 file that owe/);
+    expect(decide([signIn], `Privacy review: looks fine\n${tree}`).warnings[0]).toMatch(/pass, fail or unsure/);
+  });
+  it('says nothing for a change that touches no data flow', () => {
+    for (const change of [docs, quest, sprite, { status: 'M', path: 'game/src/ui/panels.ts' }, { status: 'M', path: 'web/src/pages/index.astro' }]) {
+      expect(decide([change], `Source: kit:gen\nQuest review: ok\nStory review: ok\n${tree}`).privacy, change.path).toEqual([]);
+    }
+  });
+  it('lists the files and shortens a long list', () => {
+    const many = ['a', 'b', 'c', 'd'].map((n) => ({ status: 'M', path: `web/src/dev/${n}.ts` }));
+    expect(decide(many, tree).warnings[0]).toMatch(/web\/src\/dev\/a\.ts, web\/src\/dev\/b\.ts, web\/src\/dev\/c\.ts, \.\.\./);
+  });
+  it('holds a path list that stays narrow', () => {
+    expect(PRIVACY_PATHS.test('web/src/pages/api/feedback.ts')).toBe(true);
+    expect(PRIVACY_PATHS.test('tools/src/loop/claims.ts')).toBe(true);
+    expect(PRIVACY_PATHS.test('tools/src/hub/claims.ts')).toBe(true);
+    expect(PRIVACY_PATHS.test('web/src/dev')).toBe(false);
+    expect(PRIVACY_PATHS.test('xweb/src/dev/auth.ts')).toBe(false);
+    expect(PRIVACY_PATHS.test('game/src/session.ts')).toBe(false);
+  });
+  it('runs through the CLI as a warning with exit 0', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pr-rules-privacy-'));
+    const diff = join(dir, 'diff');
+    const report = join(dir, 'report');
+    writeFileSync(diff, `M\t${signIn.path}\n`);
+    const input = openSync(diff, 'r');
+    const output = openSync(report, 'w');
+    try {
+      const run = (body: string) =>
+        spawnSync(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('../src/pr-rules-cli.ts', import.meta.url))], {
+          stdio: [openSync(diff, 'r'), output, 'inherit'],
+          env: { ...process.env, BASE: 'develop', HEAD_REF: 'feat/x', HEAD_REPOSITORY: 'mist/vale', GITHUB_REPOSITORY: 'mist/vale', PR_BODY: body },
+        });
+      const without = run(tree);
+      expect(without.status).toBe(0);
+      expect(readFileSync(report, 'utf8')).toMatch(/::warning::.*Privacy review/);
+      writeFileSync(report, '');
+      const withLine = run(`Privacy review: pass - nothing new\n${tree}`);
+      expect(withLine.status).toBe(0);
+      expect(readFileSync(report, 'utf8')).not.toMatch(/::warning::/);
+    } finally {
+      closeSync(input);
+      closeSync(output);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+

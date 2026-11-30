@@ -3,6 +3,7 @@
  * page so a test reads them without building it.
  */
 import type { HubFeedItem, HubWorld } from '@game/schema/hub';
+import { FEED_CONFUSED, FEED_LIKED } from '@game/schema/feed';
 
 /** The standing tracks of the game read this, never an "agent" mark and never a person's name (DECISIONS.md, 2026-11-15). */
 export const TEAM_NAME = 'Development team';
@@ -28,3 +29,62 @@ export function feedView(item: HubFeedItem): Omit<HubFeedItem, 'maker'> & { make
     stateLabel: item.state === 'draft' ? 'In work' : 'In review',
   };
 }
+
+/** A UTC day `YYYY-MM-DD` in the site's form DD.MM.YY, cut from the text (a date-only string shifts when it goes through a time zone). */
+export const dayShort = (day: string): string => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(2, 4)}`;
+
+/** The UTC day a pull request last changed (the field the hub sorts the feed on), the key the page interleaves players' entries by. */
+export const prDay = (item: Pick<HubFeedItem, 'updated_at'>): string => item.updated_at.slice(0, 10);
+
+/**
+ * The words of the review chips by the id an entry stores, written into the page for its script (which has no imports): the table
+ * is the schema's own, turned over, so a chip added there is worded here without a second list.
+ */
+export const feedChipWords = (): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(FEED_LIKED).map(([label, id]) => [id, label])),
+  ...Object.fromEntries(Object.entries(FEED_CONFUSED).map(([label, id]) => [id, label])),
+});
+
+/** The sentence under the feed's player words: the keeper's claim and no stronger (docs/legal/STRIP_RULE.md, "What the rule does not claim"). */
+export const VOICE_NOTICE = "We remove what we can recognise in players' words, and a person reads each one before it shows. That does not make them anonymous.";
+
+/** The landing, where a signed-out tap on a heart, a comment or "Join the work" leads; it holds the sign-in buttons. */
+export const LANDING = '/developers/join/';
+
+export type NavKey = 'feed' | 'world' | 'missing' | 'guides' | 'start' | 'join';
+export interface NavItem {
+  key: NavKey;
+  label: string;
+  href: string;
+  /** the label under the icon on the phone's bottom bar, where the full label would not fit */
+  short: string;
+}
+
+/**
+ * The area's places, every one a page or a part of a page that exists today (no tab for a page that is not built). The side
+ * menu groups them; the phone's bottom bar takes the five that matter most, in the same order.
+ */
+export const AREA_NAV: readonly NavItem[] = [
+  { key: 'feed', label: 'Feed', short: 'Feed', href: '/developers/' },
+  { key: 'world', label: 'The wide world', short: 'World', href: '/developers/#goal-h' },
+  { key: 'missing', label: 'Still missing', short: 'Missing', href: '/developers/#gaps-h' },
+  { key: 'guides', label: 'Guides', short: 'Guides', href: '/docs/' },
+  { key: 'join', label: 'Sign in', short: 'Sign in', href: LANDING },
+  { key: 'start', label: 'Start building', short: 'Build', href: '/hub/' },
+];
+export const MENU_GROUPS: readonly { title: string; keys: readonly NavKey[] }[] = [
+  { title: 'Explore', keys: ['feed', 'world', 'missing'] },
+  { title: 'Help', keys: ['guides', 'start'] },
+];
+/** The phone's bottom bar: five targets, the same for every page of the area. */
+export const TAB_KEYS: readonly NavKey[] = ['feed', 'world', 'missing', 'guides', 'join'];
+
+/** 24 x 24 outline icons, drawn with `currentColor` so both versions colour them. */
+export const ICONS: Record<NavKey, string> = {
+  feed: 'M4 6h16M4 12h16M4 18h10',
+  world: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  missing: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5',
+  guides: 'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h10',
+  start: 'M8 8l-4 4l4 4M16 8l4 4l-4 4M13.5 6l-3 12',
+  join: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8ZM4.5 20a7.5 7.5 0 0 1 15 0',
+};

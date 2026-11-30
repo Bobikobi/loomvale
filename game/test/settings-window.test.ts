@@ -129,7 +129,7 @@ describe('applied at once', () => {
   it('the quality groups and the page attributes follow the press', () => {
     const t = setup();
     t.apply.set({ quality: 'low' });
-    expect(RICH).toEqual({ detail: false, motion: false, light: false });
+    expect(RICH).toEqual({ detail: false, motion: false, motionFull: false, light: false });
     t.apply.set({ quality: 'high', textSize: 18 });
     expect(RICH.motion).toBe(true);
     expect(t.root.dataset.textSize).toBe('18');

@@ -31,7 +31,7 @@ Ten states. The animal's tier (section 8) decides what ALERT turns into.
 | CHASE | Follows at the player's walk, never faster | Out of sight 5000 ms (`give_up_ms`), or past its leash of 7 tiles from its den (`leash_tiles`) -> RETURN |
 | RETURN | Walks back to its anchor and forgets the target | At the anchor -> IDLE |
 
-Speeds come from the walk the kernel already has: a step is `walk_step_ms` (190 in the core); a run is that divided by `gait.run_div` (2); a sneak that times `gait.sneak_mul` (2). Small and medium prey flee at the run, so a chase never catches them: a trap, a sling, bait or an unaware strike does. A hunter chases at the walk, so a player who keeps walking away is never caught (memo pitfalls, "danger rule"). The STALK and CHASE states wait for the fight; until then no hunting animal is placed (section 8).
+Speeds come from the walk the kernel already has: a step is `walk_step_ms` (406 in the core since the owner's pace pick of 2026-11-29, 190 before); a run is that divided by `gait.run_div` (2); a sneak that times `gait.sneak_mul` (2). Small and medium prey flee at the run, so a chase never catches them: a trap, a sling, bait or an unaware strike does. A hunter chases at the walk, so a player who keeps walking away is never caught (memo pitfalls, "danger rule"). The STALK and CHASE states wait for the fight; until then no hunting animal is placed (section 8).
 
 ## 3. Noticing: an integer threshold, no roll
 

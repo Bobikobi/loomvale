@@ -130,11 +130,15 @@ export function resolve(s: Settings, d: Device): Effective {
   return { quality, frameCap };
 }
 
-/** The ?rich= groups a preset draws; reduced motion takes the motion group off whatever the preset says. */
+/**
+ * The ?rich= groups a preset draws. Motion is on from medium up (the preset a mid phone gets must show the valley
+ * moving: charter section 6); `motionFull`, its high-only part, only on high. Reduced motion takes both off
+ * whatever the preset says (G29).
+ */
 export function richOf(quality: Effective['quality'], reducedMotion: boolean): Rich {
   const high = quality === 'high';
   const low = quality === 'low';
-  return { detail: !low, motion: high && !reducedMotion, light: !low };
+  return { detail: !low, motion: !low && !reducedMotion, motionFull: high && !reducedMotion, light: !low };
 }
 
 /** Whether motion is off: the player's own choice, else what the phone asks for (prefers-reduced-motion). */

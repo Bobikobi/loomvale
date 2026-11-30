@@ -1,0 +1,95 @@
+---
+// The site's privacy page (public issue 995, the privacy keeper; the developers' part is issue 727, stage 2). Two parts: what the game and the
+// site do for every visitor (the live flows of docs/legal/DATA_INVENTORY.md: LC-*, CT-*, IN-*, HS-*, TP-1, CM-*), then what the
+// developers' area keeps about a signed-in person, what others see, where it lives, for how long, and how to have it removed. Every line is read from what the sign-in and social code do (web/src/dev/):
+// the list of what is stored is the account record there (provider, subject, name, avatar, created, and a GitHub login), the cookie is
+// __Host-dev_session for 30 days, and the delete control removes the account, every session of it, its likes and its comments.
+// The sentence on taking a task is added when that code is on develop (the privacy lane's ruling of 29.11); the
+// game server with accounts is not on this page until its cutover (docs/legal/privacy-accounts-draft.md). Change a sentence here with its row.
+// Google's consent screen needs this page's address. Plain English; no email is kept, so none is named.
+import Dev from '../../layouts/Dev.astro';
+
+const UPDATED = '29 November 2026';
+---
+
+<Dev frame="landing" title="Privacy - Loomvale" description="What Loomvale keeps about you when you play, send feedback or sign in to the developers' area, who sees it, where it is kept, for how long, and how to ask for it to be deleted.">
+  <article class="prose">
+    <h1>Privacy</h1>
+    <p class="lead">What Loomvale keeps about you when you play, send a message from the game, or sign in to the developers' area, and how to have it removed. Last updated {UPDATED}.</p>
+
+    <h2>The game and the site, for everyone</h2>
+    <p>You do not need an account to read the site or to play the demo. This part is about what happens when you do.</p>
+
+    <h3>Your game is saved in your browser</h3>
+    <p>The demo keeps your save, your settings, your sound choice and a few small flags in your browser's own storage (<code>localStorage</code>). The save includes the character name you typed. None of it is sent to us or to anyone. It stays until you press "start over" or clear this site's data in your browser.</p>
+
+    <h3>Counting plays</h3>
+    <p>The game tells the site, without your name, which community-made record or quest step you reached: only that record or step number is sent, once per session. To refuse floods of requests, the site keeps a scrambled (hashed) form of your network address together with the minute, for 60 seconds. The counts are kept for 100 days.</p>
+
+    <h3>Reporting a placed record</h3>
+    <p>If you report a record, we keep the text you typed (up to 240 characters) with the record's number, and the maintainers can read it. Each report stops being counted after 90 days and is deleted from our store at the latest 90 days after that (the 50 newest per record are kept). Reports sent before this change went live have no end date yet. Do not put your name or contact details in a report. A cleaned copy may also be shown to developers, as described under feedback below.</p>
+
+    <h3>Feedback and "report a problem" are public</h3>
+    <p><strong>What you send through the feedback box becomes a public issue</strong> in the project's repository on GitHub, for everyone to read, and it stays there until the maintainer deletes it. It holds what you typed (up to 1,200 characters), an optional star rating, the chips you ticked, and where you were in the game (the map, the tile, the open quest, the valley hour and the game's version). The site posts it with its own account, so GitHub does not see you or your address; the site holds your address in memory for about a minute only, to refuse more than five messages a minute.</p>
+    <p>A cleaned copy of a feedback message, a review or a report of a placed record may also be shown to developers who are signed in to the developers' area. The site takes out what it can recognise (links, e-mail addresses, @names, network addresses and long numbers) and a member of the team reads the copy before anyone else sees it. That does not make the words anonymous, so please do not write your name or anything about yourself. The copy has no link to the public issue or to you. It holds the words, a star rating and the chips you ticked, the map, the open quest, the game's version and the day (never the time). A copy the team approves is deleted 90 days after the approval, and one that nobody has handled is deleted after 180 days. If the waiting list is full, no copy is made; the public issue is not affected.</p>
+    <p>"Report a problem" opens a prefilled issue form in your own browser. It carries what you typed, your browser's name and version, your position and, if the box is ticked, your last 15 actions in the game. You send it from your own GitHub account, and it is public.</p>
+    <p>Please do not type your real name, address, phone number, school or age into these boxes.</p>
+
+    <h3>How the site is served</h3>
+    <p>The site is hosted by Vercel. Like any web host, Vercel sees your network address, the time, the page you asked for, your browser and the page you came from, and keeps request logs for a short time (on the plan we use, about an hour).</p>
+    <p>We count visits with Vercel Web Analytics. It records the page, where you came from, your browser, system and device type, and your country and city, and it tells one visitor from another for one day by a hash of the request. Vercel says it sets no cookie. Its report keeps one month. Vercel does not say what the hash is made of, so we treat your address as handled.</p>
+    <p>The site and the demo set no cookie. The only cookies are the sign-in cookies of the developers' area, described below, and they are needed to sign in.</p>
+    <p>One page, the skill tree under <code>/hub/tree/</code>, loads its data from GitHub, so GitHub sees your address and browser for that page.</p>
+
+    <h3>If you contribute to the project</h3>
+    <p>The project is open source and its history is public. If you send a pull request or sign the contributor agreement, your GitHub username and number, the date and the pull request are written on a public branch for good; your commit's author name and email are public in the history; and the creators' board shows your handle, the name and role you chose, and your points.</p>
+
+    <h3>What we do not do</h3>
+    <p>No adverts, no tag manager, no social-media pixels, no session replay, no fingerprinting, no precise location, no microphone or camera, and no payment data.</p>
+
+    <h2 id="developers-area">The developers' area</h2>
+    <p>The rest of this page is about the developers' area (the pages under <code>/developers/</code>): signing in, liking and commenting.</p>
+
+    <h2>What we keep about you</h2>
+    <p>When you sign in with Google or GitHub we keep:</p>
+    <ul>
+      <li>which one you used, and your account number there;</li>
+      <li>your display name (for GitHub, the name on your profile, or your GitHub username if you have not set a name), and the web address of your profile picture;</li>
+      <li>for GitHub, your GitHub username as GitHub gives it at each sign-in (it is how the team's own accounts are recognised);</li>
+      <li>the day your account here was made.</li>
+    </ul>
+    <p>We do not keep your email address and we never see your password. We ask Google only for your name and picture (the "openid profile" permission) and GitHub for nothing beyond your public profile.</p>
+    <p>If you like or comment, we also keep your likes and your comments (the words, the time, and the name shown with them).</p>
+    <p>If you take a task, we also keep which task, when you took it, and the name you chose to show. A claim lasts seven days from the later of when you took it and the newest change on its pull request. The record is removed when you give the task back or delete your account, and otherwise from our database within 30 days after its seven days run out.</p>
+    <p>We use this only to keep you signed in, to show your likes and comments, and to hold the tasks you take. Signing in is optional. Everything you can read here works without it; without an account you cannot like or comment.</p>
+
+    <h2>What other people see</h2>
+    <ul>
+      <li>Your comments are public, with your display name next to them. When you write one you can tick "Show me as a developer" and the name is not shown.</li>
+      <li>A like is only counted. Who liked is not shown on the site.</li>
+      <li>This site shows a task as taken, never by whom. When the task has a pull request on GitHub, a note naming you (your GitHub username, your Google display name, or "a developer" if you choose that when you confirm) is posted on that pull request. That note is public on GitHub.</li>
+    </ul>
+
+    <h2>Where it is kept</h2>
+    <p>The site runs on Vercel and keeps this in a Redis database from Upstash that is linked to it. It is not sold. When you sign in, Google or GitHub learns that you signed in here; that is part of how signing in works. Nobody else receives your details. The hourly job that posts the notes on pull requests runs on GitHub and reads the claims with read-only access.</p>
+
+    <h2>How long</h2>
+    <ul>
+      <li>Staying signed in uses one cookie, <code>__Host-dev_session</code>. It lasts 30 days and is renewed while you use the area. Signing out removes it. While you sign in, a second cookie holds a check value for 10 minutes.</li>
+      <li>Your account, likes and comments stay until you delete them.</li>
+      <li>To slow down abuse we count how often a network address or an account asks for something (for example how many comments in a day). We keep only a scrambled (hashed) form of the address or account number, for as long as the limit's window lasts: 10 minutes to one day.</li>
+    </ul>
+    <p>The developers' area is for people 13 or older, or older where the law of your country sets a higher age to agree to this yourself.</p>
+
+    <h2>Delete your account</h2>
+    <p>Sign in, then open Account (the link at the foot of the side menu, or the last tab of the bar at the bottom of a phone). On that page press "Delete my account" and confirm. That removes your account and every sign-in of it, your likes and your comments, including the ones you wrote as "a developer". It cannot be undone.</p>
+    <p>Deleting your account also ends every task you hold. A note already posted on GitHub stays there, because this site cannot change GitHub. To have one removed, open a privacy request (link in the last section) and say which pull request.</p>
+    <p>Two small things stay. A report you made on someone else's comment keeps your internal number until 90 days after the team handles it, or until the comment is removed, whichever comes first. If the team blocked an account, the block is kept (the provider and account number only), so the account cannot come back by deleting itself and signing up again.</p>
+
+    <h2>Who is responsible, and your rights</h2>
+    <p>Loomvale's maintainer, GitHub account <a href="https://github.com/Bobikobi">Bobikobi</a>, is responsible for what this page describes.</p>
+    <p>To see what we hold about you, to correct it, or to have it deleted, <a href="https://github.com/Bobikobi/loomvale/issues/new?template=privacy.yml">open a privacy request</a> on github.com/Bobikobi/loomvale. The form asks you to put no personal details in it, because issues are public, and the maintainer answers there. If you are signed in you can also delete your own account and every sign-in of it yourself, from Account. A contact form is planned.</p>
+    <p>The save in your browser is yours alone: you see and delete it in your browser's settings. A feedback message or a report is found only from what you tell us (roughly when, from where in the game, a few words of it), because the site does not know who sent it; do not paste it, a name or an address into the request. A comment on GitHub, a contribution or a commit is public and kept by GitHub as well, so we can remove only our own copy.</p>
+    <p>The <a href="/terms/">terms of use</a> are on their own page.</p>
+  </article>
+</Dev>

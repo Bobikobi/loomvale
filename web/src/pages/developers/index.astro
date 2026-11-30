@@ -3,16 +3,19 @@
 // shows what GitHub and the content files say and nothing else. Every number comes from the hub-data document.
 import Dev from '../../layouts/Dev.astro';
 import { dateTime, hub } from '../../data/site';
-import { feedView, meterView } from '../../data/dev';
+import Controls from '../../components/DevControls.astro';
+import { dayShort, feedChipWords, feedView, LANDING, meterView, prDay, VOICE_NOTICE } from '../../data/dev';
+import { gapItem, prItem } from '../../data/dev-items';
 
 const { world, feed, gaps, github } = { world: hub.world ?? null, feed: hub.feed ?? [], gaps: hub.gaps ?? [], github: hub.sources.github };
 const meter = world ? meterView(world) : null;
 const items = feed.map(feedView);
+const chipWords = JSON.stringify(feedChipWords());
 // the bar's width is the one number the page writes into a rule; a style block keeps the page free of style attributes
 const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
 ---
 
-<Dev title="Developers - Loomvale" description="What people and the development team are making for Loomvale right now, what the game still lacks, and the wide world's progress.">
+<Dev current="feed" title="Developers - Loomvale" description="What people and the development team are making for Loomvale right now, what the game still lacks, and the wide world's progress.">
   <Fragment slot="head"><style is:inline set:html={fill} /></Fragment>
   {
     meter && world && (
@@ -31,27 +34,44 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
 
   <section class="sec" aria-labelledby="feed-h">
     <h2 id="feed-h">Being made<span>{items.length} open</span></h2>
-    {
-      items.length === 0 ? (
-        <p class="empty">{github ? 'No open pull requests right now.' : 'GitHub could not be read when this page was built.'} <a href="https://github.com/Bobikobi/GAME/pulls">See them on GitHub</a>.</p>
-      ) : (
-        <ul>
-          {items.map((i) => (
-            <li class="item">
-              <div class="top">
-                <span class={`chip ${i.chip}`}>{i.stateLabel}</span>
-                <span class="ref">PR #{i.number}</span>
-              </div>
-              <h3><a href={i.url}>{i.title}</a></h3>
-              <p class="by">By <b>{i.maker}</b></p>
-              {i.missing.map((m) => (
-                <p class="miss"><b>Still missing:</b> <code>{m.id}</code> {m.line}</p>
-              ))}
-            </li>
+    <div class="filters" role="group" aria-label="Show in the feed" data-t="filters" hidden>
+      <button class="fchip" type="button" data-f="all" aria-pressed="true">All</button>
+      <button class="fchip" type="button" data-f="pr" aria-pressed="false">Pull requests</button>
+      <button class="fchip" type="button" data-f="voice" aria-pressed="false">Reports</button>
+    </div>
+    <p class="notice" data-t="voice-notice" hidden>{VOICE_NOTICE}</p>
+    <p class="empty" data-t="voice-signin" hidden>Sign in to read what players wrote. <a href={LANDING}>Sign in</a></p>
+    <p class="empty" data-t="voice-none" hidden>Nothing from players has been approved yet.</p>
+    <p class="notice" data-t="voice-cap" hidden>Showing the newest 100 copies.</p>
+    <p class="empty" data-t="voice-error" hidden>What players wrote cannot be read right now. Try again in a minute.</p>
+    {items.length === 0 && (
+      <p class="empty">{github ? 'No open pull requests right now.' : 'GitHub could not be read when this page was built.'} <a href="https://github.com/Bobikobi/GAME/pulls">See them on GitHub</a>.</p>
+    )}
+    <ul data-t="feed-list" data-chip-words={chipWords}>
+      {items.map((i) => (
+        <li class="item" data-item={prItem(i.number)} data-src="pr" data-day={prDay(i)}>
+          <div class="top">
+            <span class={`chip ${i.chip}`}>{i.stateLabel}</span>
+            <span class="ref">PR #{i.number}</span>
+            <span class="ref">Changed {dayShort(prDay(i))}</span>
+          </div>
+          <h3><a href={i.url}>{i.title}</a></h3>
+          <p class="by">By <b>{i.maker}</b></p>
+          {i.missing.map((m) => (
+            <p class="miss"><b>Still missing:</b> <code>{m.id}</code> {m.line}</p>
           ))}
-        </ul>
-      )
-    }
+          <Controls what={`pull request ${i.number}`} />
+          <div class="thread" data-thread hidden />
+          <div class="thread" data-task hidden />
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="sec" aria-labelledby="queue-h" data-t="queue" hidden>
+    <h2 id="queue-h">Waiting list<span data-t="queue-count"></span></h2>
+    <p class="notice">Held for a person to read. You can take words out before you approve a copy, never put words in. Delete is for good.</p>
+    <ul data-t="queue-list"></ul>
   </section>
 
   <section class="sec" aria-labelledby="gaps-h">
@@ -62,13 +82,92 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
       ) : (
         <ul>
           {gaps.map((g) => (
-            <li class="item gap">
+            <li class="item gap" data-item={gapItem(g)}>
               <p><code>{g.id}</code> {g.line}</p>
               <p><a href={g.url}>{g.file}</a></p>
+              <Controls what={`${g.id} in ${g.file}`} />
+              <div class="thread" data-thread hidden />
+              <div class="thread" data-task hidden />
             </li>
           ))}
         </ul>
       )
     }
   </section>
+
+  <p class="toast" role="status" data-t="toast" hidden></p>
+  <template id="dev-thread-t">
+    <div class="tbox">
+      <p class="muted" data-t="empty" hidden>No comments yet.</p>
+      <ul class="comments" data-t="list"></ul>
+      <form data-t="form">
+        <textarea rows="3" maxlength="500" aria-label="Your comment" placeholder="Write a comment"></textarea>
+        <p class="fine">A comment is public, with your name from Google or GitHub. <label><input type="checkbox" data-t="anon" /> Show me as "a developer" instead</label></p>
+        <button class="btn" type="submit">Post comment</button>
+      </form>
+    </div>
+  </template>
+  <template id="dev-voice-t">
+    <li class="voice" data-src="voice">
+      <div class="top">
+        <span class="chip" data-t="kind"></span>
+        <span class="ref" data-t="day"></span>
+        <span class="ref" data-t="rating"></span>
+      </div>
+      <p class="say" data-t="text"></p>
+      <p class="tags" data-t="liked"></p>
+      <p class="tags" data-t="confused"></p>
+      <p class="ref" data-t="where"></p>
+    </li>
+  </template>
+  <template id="dev-queue-t">
+    <li class="voice held">
+      <div class="top">
+        <span class="chip" data-t="kind"></span>
+        <span class="ref" data-t="day"></span>
+        <span class="ref" data-t="rating"></span>
+      </div>
+      <p class="marks" data-t="marks"></p>
+      <textarea rows="4" aria-label="The words, as they will show" data-t="edit"></textarea>
+      <p class="tags" data-t="liked"></p>
+      <p class="tags" data-t="confused"></p>
+      <p class="actions">
+        <button class="btn go" type="button" data-t="approve">Approve</button>
+        <button class="btn" type="button" data-t="delete">Delete</button>
+      </p>
+    </li>
+  </template>
+  <template id="dev-task-t">
+    <div class="tbox">
+      <div data-t="free">
+        <p data-t="what"></p>
+        <p class="fine" data-t="notice"></p>
+        <p class="fine" data-t="anonrow"><label><input type="checkbox" data-t="anon" /> Show me as "a developer" instead</label></p>
+        <p class="actions">
+          <button class="btn" type="button" data-t="take">Take it</button>
+          <button class="btn" type="button" data-t="cancel">Not now</button>
+        </p>
+      </div>
+      <div data-t="mine" hidden>
+        <p data-t="left"></p>
+        <p class="fine">It runs for seven days. Work on the pull request keeps it going. When it is merged it is done.</p>
+        <p class="actions">
+          <button class="btn" type="button" data-t="give">Give it back</button>
+          <a class="btn" href="/developers/me/">My work</a>
+        </p>
+      </div>
+    </div>
+  </template>
+  <template id="dev-comment-t">
+    <li>
+      <p class="cwho"><b data-t="name"></b> <span data-t="at"></span> <i data-t="flag" hidden></i></p>
+      <p class="say" data-t="text"></p>
+      <p class="tools">
+        <button class="link" type="button" data-t="report">Report</button>
+        <button class="link" type="button" data-t="delete">Delete</button>
+        <button class="link" type="button" data-t="hide">Hide</button>
+        <button class="link" type="button" data-t="block">Block the writer</button>
+      </p>
+    </li>
+  </template>
 </Dev>

@@ -3,6 +3,7 @@ import type { APIContext } from 'astro';
 import type { S1Endpoint } from '@game/schema/s1';
 import { handleS1, MAX_BODY } from './handler';
 import { upstashStore } from './store';
+import { reportSink } from '../dev/feed-intake';
 
 export const s1Route =
   (endpoint: S1Endpoint) =>
@@ -23,5 +24,5 @@ export const s1Route =
       origin: request.headers.get('origin'),
       self: new URL(request.url).origin,
       now: new Date(),
-    });
+    }, endpoint === 'report' ? reportSink(process.env) : undefined);
   };

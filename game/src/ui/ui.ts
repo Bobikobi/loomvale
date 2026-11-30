@@ -29,6 +29,7 @@ import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import type { GameSession } from '../session-surface';
 import {
   activeQuests,
+  visibleSteps,
   clock,
   digRiddleOpen,
   gold,
@@ -60,7 +61,6 @@ import {
   openSignCard,
   confirmBuild,
   confirmRestore,
-  openFeedback,
   openDaySummary,
   openOpeningReview,
   openSearch,
@@ -76,6 +76,10 @@ export interface Layer {
   /** a dialogue box: where it covers the toasts (a phone's low band) they wait while it is open */
   holdsToasts?: boolean;
 }
+
+const HEALTH_HOLD_MS = 3000;
+const TRACKER_HOLD_MS = 6000;
+const TRACKER_FADE_MS = 250;
 
 /** The HUD's live elements, built once; renderHud() patches their values. */
 interface HudParts {
@@ -104,6 +108,9 @@ export class UI {
   private hud: HTMLElement;
   private tracker: HTMLElement;
   private toasts: HTMLElement;
+  private levelUpNotice: HTMLButtonElement;
+  private levelUpText: Text;
+  private levelUpProfession: string | undefined;
   /** the toasts up and in line (two at most up); its one timer brings it to its next change */
   private band = new ToastBand<HTMLElement>();
   private bandTimer = 0;
@@ -124,13 +131,16 @@ export class UI {
   private hudTimer = 0;
   private hudParts: HudParts | undefined;
   private meterHitTimer: ReturnType<typeof setTimeout> | undefined;
+  private healthSeen: { hp: number; cap: number } | undefined;
+  private healthUntil = 0;
   private hudMap: HTMLButtonElement;
+  private mapButton: HTMLButtonElement | undefined;
   private hudMapChart: HTMLElement;
   private hudMapNote: HTMLElement;
   private hudMapKey = '';
   private trackerKey = '';
+  private trackerTimer = 0;
   private talkCount = new Map<string, number>();
-  private levelUpOpen = false;
   /** the morning a dawn brought, waiting to be told: the day that ended and the dawn event, kept until the player stands in a safe place (G16) */
   private morning: { day: DayLog & { n: number }; dawn: GameEvent } | undefined;
   private morningOpen = false;
@@ -145,23 +155,47 @@ export class UI {
   constructor(root: HTMLElement) {
     this.root = root;
     this.hud = h('div', { class: 'hud', hidden: true });
-    this.tracker = h('div', { class: 'tracker', hidden: true });
+    this.tracker = h('div', { id: 'hud-tracker', class: 'tracker', hidden: true });
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
+    this.levelUpText = document.createTextNode('');
+    this.levelUpNotice = h(
+      'button',
+      { class: 'chip levelup-notice', type: 'button', hidden: true, 'aria-keyshortcuts': 'P', 'aria-haspopup': 'dialog', onclick: () => this.openLevelUpNotice() },
+      this.levelUpText,
+      h('span', { class: 'levelup-key', 'aria-hidden': 'true' }, 'P'),
+    );
     this.promptEl = h('div', { class: 'prompt', hidden: true });
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
     this.hudMapNote = h('span', { class: 'hud-map-note' }, 'No stall placed');
     this.hudMap = h(
       'button',
-      { class: 'hud-map', type: 'button', title: 'The valley - open the map', hidden: true, onclick: () => this.panel(() => openMap(this)) },
+      { id: 'hud-minimap', class: 'hud-map', type: 'button', title: 'The valley - open the map', hidden: true, onclick: () => this.panel(() => openMap(this)) },
       h('span', { class: 'hud-map-head' }, h('span', null, 'THE VALLEY'), h('span', null, 'Map')),
       this.hudMapChart,
       this.hudMapNote,
     );
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
-    root.append(h('div', { class: 'top' }, this.hud, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl, this.hudMap);
+    root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
     mountTouch(root);
+    window.addEventListener('resize', () => this.clearTouchControls());
+    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code !== 'Escape' || this.hudMap.hidden || this.layers.length > 0) return;
+        e.stopImmediatePropagation();
+        this.closeMinimap();
+      },
+      true,
+    );
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+      if (this.openLevelUpNotice()) e.preventDefault();
+    });
   }
 
   /** A layer is open, or the player is aboard: the boat is the world then, and the walk waits for the landing. */
@@ -180,7 +214,7 @@ export class UI {
   push(layer: Layer): void {
     this.layers.push(layer);
     this.root.append(layer.el);
-    this.hudMap.hidden = true;
+    this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
     // the hold starts as the box opens: a toast already up keeps the rest of its time for after it
@@ -192,7 +226,6 @@ export class UI {
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
-    if (this.layers.length === 0 && app.session?.started) this.hudMap.hidden = false;
     app.session?.resume();
     layer.onClose?.();
     this.renderHud();
@@ -246,13 +279,13 @@ export class UI {
    * The title goes up. The pixel door opens it at once, before the engine is even fetched (main.ts), since it draws from the
    * bundle alone; the 3D door opens it when its world is ready (`worldReady`). The loading bar waits behind it as a strip.
    */
-  openTitle(): void {
+  openTitle(kitFeet = false): void {
     if (this.titleShown) return;
     this.titleShown = true;
     this.titleOpen = true;
     document.body.classList.add('at-title');
     this.loadingEl?.classList.add('behind');
-    void showTitle(this).then(() => {
+    void showTitle(this, kitFeet).then(() => {
       this.titleOpen = false;
       document.body.classList.remove('at-title');
     });
@@ -278,6 +311,14 @@ export class UI {
       return;
     }
     app.session = session;
+    this.levelUpProfession = undefined;
+    this.healthSeen = undefined;
+    this.healthUntil = 0;
+    this.trackerKey = '';
+    this.hudMapKey = '';
+    this.closeMinimap();
+    clearTimeout(this.meterHitTimer);
+    if (this.hudParts) delete this.hudParts.meter.dataset.hit;
     app.world?.bind(session);
     this.xpSeen = { ...session.state.player.xp };
     session.on('events', (events) => {
@@ -300,8 +341,6 @@ export class UI {
     session.on('change', () => this.renderHud());
     session.on('updated', () => this.toast('The valley was updated.', 'info'));
     this.hud.hidden = false;
-    this.tracker.hidden = false;
-    this.hudMap.hidden = false;
     this.renderHud();
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
@@ -325,9 +364,19 @@ export class UI {
     const sat = st.player.hp;
     const pct = Math.round((sat / cap) * 100);
     const points = skillPoints(b, st);
+    const level = characterLevel(b, st);
     const night = isNight(b, s.tick);
     const unlocked = hudUnlocks(st, points);
-    setClass(p.meter, sat === 0 ? 'meter empty' : pct < 25 ? 'meter low' : 'meter');
+    const low = sat * 100 <= cap * b.params.hp_low_pct;
+    const now = performance.now();
+    if (!this.healthSeen || this.healthSeen.hp !== sat || this.healthSeen.cap !== cap) {
+      if (this.healthSeen) this.healthUntil = Math.max(this.healthUntil, now + HEALTH_HOLD_MS);
+      this.healthSeen = { hp: sat, cap };
+    }
+    // a box or a panel on top holds the meter's time: it hides 3 s after the player can see it again
+    if (this.blocking && now < this.healthUntil) this.healthUntil = now + HEALTH_HOLD_MS;
+    p.meter.hidden = !low && now >= this.healthUntil;
+    setClass(p.meter, sat === 0 ? 'meter empty' : low ? 'meter low' : 'meter');
     p.bar.style.width = `${pct}%`;
     setText(p.num, String(Math.ceil(sat / 1000)));
     setText(p.goldText, gold(st.player.gold));
@@ -348,7 +397,8 @@ export class UI {
     this.renderSea(s);
     setClass(p.level, points > 0 ? 'chip glow' : 'chip');
     setTitle(p.level, points > 0 ? 'A skill point to spend: open the journal' : 'Character level');
-    setText(p.level, `Lv ${characterLevel(b, st)}${points > 0 ? ' +' : ''}`);
+    setText(p.level, `Lv ${level}${points > 0 ? ' +' : ''}`);
+    this.renderLevelUpNotice(level, points);
     p.bag.hidden = !unlocked.bag;
     const load = loadView(b, st);
     paintLoad(p.load, load);
@@ -359,13 +409,41 @@ export class UI {
     this.placeToasts(s);
   }
 
-  /** The desktop's pocket chart: redrawn only when the walk, the map or the stall changed. */
+  private closeMinimap(): void {
+    this.hudMap.hidden = true;
+    this.mapButton?.setAttribute('aria-expanded', 'false');
+  }
+
+  private toggleMinimap(): void {
+    const s = app.session;
+    if (!s?.started || this.blocking) return;
+    if (!this.hudMap.hidden) return this.closeMinimap();
+    if (!localMapState(s)) return this.panel(() => openMap(this));
+    this.hudMap.hidden = false;
+    this.mapButton?.setAttribute('aria-expanded', 'true');
+    this.renderHudMap(s);
+    this.clearTouchControls();
+  }
+
+  /** On a phone the open chart ends 8 px above the Sneak button when it would reach it: only its height shrinks, never its width. */
+  private clearTouchControls(): void {
+    if (this.hudMap.hidden) return;
+    this.hudMap.style.removeProperty('--map-chart-h');
+    const sneak = document.querySelector<HTMLElement>('.touch-on.landscape .tbtn.sneak');
+    if (!sneak) return;
+    const box = this.hudMap.getBoundingClientRect();
+    const hit = sneak.getBoundingClientRect();
+    if (box.right <= hit.left || box.left >= hit.right || box.bottom <= hit.top - 8) return;
+    const chart = this.hudMapChart.offsetHeight;
+    const room = hit.top - 8 - box.top - (box.height - chart);
+    this.hudMap.style.setProperty('--map-chart-h', `${Math.max(24, Math.floor(room))}px`);
+  }
+
+  /** The open pocket chart updates as the player walks or moves a stall. */
   private renderHudMap(s: GameSession): void {
+    if (this.hudMap.hidden) return;
     const local = localMapState(s);
-    if (!local) {
-      this.hudMap.hidden = true;
-      return;
-    }
+    if (!local || this.blocking) return this.closeMinimap();
     const key = `${s.pos[0]},${s.pos[1]}|${local.seen.size}|${local.seenChunks.size}|${local.stall ?? ''}`;
     if (key === this.hudMapKey) return;
     this.hudMapKey = key;
@@ -407,7 +485,10 @@ export class UI {
     const load = loadChip();
     const bag = button([h('span', { class: 'load-label' }, 'Bag'), load], () => this.panel(() => openBag(this)), 'small hud-bag');
     const log = button('Journal', () => this.panel(() => openJournal(this)), 'small hud-journal');
-    const feedbackBtn = button('Feedback', () => openFeedback(this), 'small');
+    const mapButton = button('Map', () => this.toggleMinimap(), 'small');
+    mapButton.setAttribute('aria-controls', this.hudMap.id);
+    mapButton.setAttribute('aria-expanded', 'false');
+    this.mapButton = mapButton;
     this.hud.replaceChildren(
       h(
         'div',
@@ -416,15 +497,18 @@ export class UI {
         h(
           'div',
           { class: 'hud-row' },
-          h('span', { class: 'chip gold', title: 'Gold' }, h('i', { class: 'coin' }), goldText),
+          h('button', {
+            class: 'chip gold hud-quest', type: 'button', title: 'Gold · Show current quest',
+            'aria-controls': this.tracker.id, 'aria-expanded': 'false', onclick: () => this.showTracker(),
+          }, h('i', { class: 'coin' }), goldText),
           boundChip,
           clockChip,
           dark,
           level,
-          h('button', { class: 'chip demo', type: 'button', onclick: () => this.aboutDemo() }, 'Demo'),
         ),
       ),
-      h('div', { class: 'hud-right' }, feedbackBtn, bag, log, button('Menu', () => this.panel(() => openMenu(this)), 'small hud-menu')),
+      h('div', { class: 'hud-right' }, bag, log, button('Menu', () => this.panel(() => openMenu(this)), 'small hud-menu'),
+        h('div', { class: 'hud-map-anchor' }, mapButton, this.hudMap)),
     );
     return { meter, bar, num, goldText, boundChip, boundText, clockChip, clockIcon, clockText, dark, darkText, level, bag, load, log };
   }
@@ -498,19 +582,41 @@ export class UI {
       lines =
         readyToHandIn(b, s.state, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : questSteps(b, s.state, main, s.tick)
+          : visibleSteps(b, s.state, main, s.tick)
               .filter((st) => !st.done)
               .slice(0, 2)
               .map((st) => st.short ?? st.text);
     }
     // rebuilt only when its words change, not on every tick
-    const key = JSON.stringify([title, more, lines]);
+    const key = JSON.stringify([ids, title, lines]);
     if (key === this.trackerKey) return;
     this.trackerKey = key;
     this.tracker.replaceChildren(
       h('div', { class: 'tracker-title' }, title, more > 0 ? h('span', { class: 'more' }, ` +${more}`) : null),
       ...lines.map((text) => h('div', { class: 'tracker-step' }, text)),
     );
+    this.showTracker();
+  }
+
+  private showTracker(): void {
+    const toggle = this.hud.querySelector('.hud-quest');
+    window.clearTimeout(this.trackerTimer);
+    this.tracker.hidden = false;
+    this.tracker.classList.remove('fading');
+    toggle?.setAttribute('aria-expanded', 'true');
+    const fade = (): void => {
+      // a box or a panel on top holds the line: its 6 s run while the player can see it
+      if (this.blocking) {
+        this.trackerTimer = window.setTimeout(fade, 500);
+        return;
+      }
+      this.tracker.classList.add('fading');
+      this.trackerTimer = window.setTimeout(() => {
+        this.tracker.hidden = true;
+        toggle?.setAttribute('aria-expanded', 'false');
+      }, TRACKER_FADE_MS);
+    };
+    this.trackerTimer = window.setTimeout(fade, TRACKER_HOLD_MS);
   }
 
   /**
@@ -520,6 +626,8 @@ export class UI {
   meterHit(ms: number): void {
     const meter = this.hudParts?.meter;
     if (!meter) return;
+    this.healthUntil = Math.max(this.healthUntil, performance.now() + Math.max(HEALTH_HOLD_MS, ms));
+    meter.hidden = false;
     meter.dataset.hit = '';
     clearTimeout(this.meterHitTimer);
     this.meterHitTimer = setTimeout(() => delete meter.dataset.hit, ms);
@@ -596,18 +704,33 @@ export class UI {
 
   // ------------------------------------------------------------ the story
 
-  /** The story beats of a batch first, then the level-up choice if a level brought a point. */
-  private async afterEvents(events: readonly GameEvent[]): Promise<void> {
-    await this.storyBeats(events);
-    const level = events.find((e) => e.e === 'level');
+  /** Show the latest level in the HUD while the world and any story beats carry on. */
+  private afterEvents(events: readonly GameEvent[]): Promise<void> {
+    const level = events.findLast((e) => e.e === 'level');
     const s = app.session;
-    if (level && level.e === 'level' && s && skillPoints(app.bundle, s.state) > 0 && !this.levelUpOpen) {
-      this.levelUpOpen = true;
-      // let the jingle ring for a moment before the window opens
-      await new Promise((r) => window.setTimeout(r, 700));
-      await openLevelUp(this, level.profession);
-      this.levelUpOpen = false;
+    if (level && s) {
+      const b = app.bundle;
+      this.levelUpProfession = level.profession;
+      this.renderLevelUpNotice(characterLevel(b, s.state), skillPoints(b, s.state));
     }
+    return this.storyBeats(events);
+  }
+
+  private renderLevelUpNotice(level: number, points: number): void {
+    if (points <= 0) this.levelUpProfession = undefined;
+    this.levelUpNotice.hidden = this.levelUpProfession === undefined;
+    if (this.levelUpNotice.hidden) return;
+    setText(this.levelUpText, points === 1 ? `Level ${level}. 1 skill point available.` : `Level ${level}. ${points} skill points available.`);
+  }
+
+  private openLevelUpNotice(): boolean {
+    const s = app.session;
+    const profession = this.levelUpProfession;
+    if (profession === undefined || !s?.started || s.paused || this.blocking || this.root.querySelector('.orientation-card-layer')) return false;
+    this.levelUpProfession = undefined;
+    this.levelUpNotice.hidden = true;
+    this.panel(() => void openLevelUp(this, profession));
+    return true;
   }
 
   /** The content's words when a place is mended or a quest handed in (GRUNT S-2): the narrator, then the giver. */

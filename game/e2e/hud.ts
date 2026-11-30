@@ -2,7 +2,8 @@
  * Proves the HUD's toasts in a real browser, on a phone on its side and on a desktop: the bridge's
  * story box never has a toast on top of it, and the mend's toasts go up two at a time and none
  * dropped; a bad line goes up ahead of a pickup's calm lines; every toast goes up clear of the
- * player and of the action prompt; and on the phone the chips sit on one line in the top band.
+ * player and of the action prompt. It also checks that health and the quest tracker appear on cue,
+ * and that on the phone the chips sit on one line in the top band.
  * Every check waits on a condition, never on a fixed time.
  */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -160,12 +161,12 @@ async function start(page: Page): Promise<void> {
   await page.eval(TAKE_GROUND);
 }
 
-/** Reads every box on screen to its end, a line at a time once it is typed, and any level-up after them. */
+/** Reads every story box on screen to its end, a line at a time once it is typed. */
 async function readThrough(page: Page, what: string): Promise<void> {
   const now = `(() => {
     const d = __hud.dialog();
     if (d) return d.options.length > 0 ? 'options' : d.typed ? 'typed' : '';
-    return document.querySelector('.levelup-layer') ? 'level' : 'none';
+    return 'none';
   })()`;
   for (let presses = 0; presses < 40; presses++) {
     let open = await page.waitFor<string>(now, `${what}: a line to be typed`, 10_000);
@@ -208,6 +209,21 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
     const row = await page.eval<{ one: boolean; inside: boolean; chips: number }>('__hud.chipsRow()');
     if (!row.one || !row.inside) throw new Error(`the chips do not sit on one line inside the screen: ${JSON.stringify(row)}`);
   }
+
+  const meter = `document.querySelector('.hud .meter')`;
+  const tracker = `document.querySelector('.tracker')`;
+  if (!(await page.eval<boolean>(`${meter}.hidden`))) throw new Error('full health is visible at the wake');
+  await page.eval('__game.ui.meterHit(250)');
+  await page.waitFor(`!${meter}.hidden`, 'health to show on a hit');
+  await page.waitFor(`${meter}.hidden && ${tracker}.hidden`, 'the hit and the starting quest to fade', 10_000);
+  await page.tap('.hud-quest');
+  await page.waitFor(`!${tracker}.hidden && ${tracker}.querySelector('.tracker-title')?.textContent.trim().length > 0`, 'the gold counter to recall the quest');
+  const hp = await page.eval<number>('__game.session.state.player.hp');
+  await page.eval(`__game.session.state.player.hp = Math.floor(${hp} * __game.bundle.params.hp_low_pct / 100); __game.ui.renderHud()`);
+  await page.waitFor(`!${meter}.hidden && ${meter}.classList.contains('low')`, 'health to show at the low threshold');
+  await page.eval(`__game.session.state.player.hp = ${hp}; __game.ui.renderHud()`);
+  if (await page.eval<boolean>(`${meter}.hidden`)) throw new Error('health hid immediately on recovery');
+  await page.waitFor(`${meter}.hidden`, 'health to hide after recovery');
 
   // the bridge mended: one action, its story box, and the toasts it brings
   await page.eval(`__game.session.state.player.bag['core/keystone'] = 1`);

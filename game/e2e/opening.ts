@@ -668,9 +668,11 @@ class Player {
     await this.page.waitFor('!__e2e.working()', `${what} to run out`, 60_000);
   }
 
-  /** A level brought a point: the window opens about 0.7 s after the jingle. Handle it before doing anything else. */
+  /** Open the point choices from the HUD when no other window is up. */
   async settle(): Promise<void> {
-    if (!(await this.page.eval<boolean>('!!(__game.ui.levelUpOpen || document.querySelector(".levelup-layer"))'))) return;
+    if (!(await this.page.eval<boolean>('!__game.ui.blocking && !!document.querySelector(".levelup-notice:not([hidden])")'))) return;
+    if (!this.levelUpSeen) await this.snap('levelup-notice');
+    await this.page.tap('.levelup-notice:not([hidden])');
     await this.page.waitFor('!!document.querySelector(".levelup-layer")', 'the level-up window', 3000);
     await this.handleLevelUp();
     // the page is busy for a moment after the window closes; a step held through that lag
@@ -724,7 +726,6 @@ class Player {
 
   async idle(what: string, timeoutMs = 20_000): Promise<void> {
     await this.page.waitFor('(() => { const s = __e2e.state(); return !s.busy && !s.moving && !__e2e.working(); })()', what, timeoutMs);
-    await sleep(150); // the story beats run first, then the level-up flag goes up
     await this.settle();
     await this.page.waitFor('(() => { const s = __e2e.state(); return !s.busy && !s.blocking && !s.moving && !__e2e.working(); })()', what, timeoutMs);
   }
@@ -939,6 +940,17 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const atBridge = await me.bedWhen('stream', (l) => l > 0.3, 'the stream heard from the riverbank where the player wakes');
     await me.snap('wake');
     log('woke up by the river');
+
+    const menu = viewport.mobile ? '.tbtn.nav.menu' : '.hud-menu';
+    await page.tap(menu);
+    await page.tap('.panel.menu .menu-list button', 'Feedback');
+    await page.waitFor(`!!document.querySelector('.panel.report textarea')`, 'Feedback from the Menu');
+    await page.tap('.panel.report button', 'Close');
+    await page.tap(menu);
+    await page.tap('.panel.menu .menu-list button', 'Demo');
+    const demo = await me.talkThrough();
+    if (!demo.some((line) => line.includes('This is a demo'))) throw new Error('Demo in the Menu did not open the demo explanation');
+    log('Feedback and Demo both open from the Menu');
 
     // check audio state
     const audio = await page.eval<{ song: string | null; unlocked: boolean } | null>('__e2e.soundState()');

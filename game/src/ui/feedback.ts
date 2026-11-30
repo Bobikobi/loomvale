@@ -8,11 +8,51 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { planBatch, type Cue } from '../audio/heard';
 import { feedTooLate } from '../fires';
-import { gold } from '../text';
+import { describe, gold } from '../text';
 import { h } from './dom';
 
 /** Cues of one batch play one after another, never on top of each other. */
 const CUE_GAP_MS = 140;
+
+/** The default sound of each HUD event, shared with the cue coverage tests. */
+export const EVENT_SOUNDS = {
+  gain: { sfx: 'pickup' },
+  gold: { sfx: 'coin' },
+  bound: { sfx: 'coin' },
+  level: { jingle: 'level' },
+  attr: { sfx: 'perfect' },
+  quest: { sfx: 'ui' },
+  // A first-of-kind item opens a journal page (G24). The found jingle stays rare (G25).
+  discover: { sfx: 'journal' },
+  riddle: { jingle: 'found' },
+  learn: { sfx: 'perfect', detune: 200 },
+  restore: { jingle: 'quest' },
+  build: { jingle: 'quest' },
+  eat: { sfx: 'pluck', detune: -400 },
+  fire: { sfx: 'sizzle', detune: -200 },
+  fire_out: { sfx: 'douse' },
+  nothing: { sfx: 'miss' },
+  miss: { sfx: 'miss' },
+  tool_broke: { sfx: 'crack' },
+  hurt: { sfx: 'thud', detune: -300 },
+  fall: { sfx: 'bell', detune: -1200 },
+  seen: { sfx: 'growl' },
+  safe: { sfx: 'safe' },
+  bag_full: { sfx: 'back' },
+  unpack: { sfx: 'pickup' },
+  drop: { sfx: 'thud', gain: 0.4 },
+  spoil: { sfx: 'miss', detune: -300, gain: 0.65 },
+  take_prey: { sfx: 'pluck', detune: -200 },
+  wear: { sfx: 'good', gain: 0.65 },
+  unwear: { sfx: 'good', detune: -500, gain: 0.65 },
+  dawn: { sfx: 'wings', gain: 0.45 },
+  visit: { sfx: 'step' },
+  board: { sfx: 'step', gain: 0.8 },
+  sea: { sfx: 'plop', gain: 0.65 },
+  land: { sfx: 'step' },
+} as const satisfies Partial<Record<GameEvent['e'], Cue>>;
+
+const eventSounds: Partial<Record<GameEvent['e'], Cue>> = EVENT_SOUNDS;
 
 export function feedback(root: HTMLElement, events: readonly GameEvent[]): void {
   const cues: Cue[] = [];
@@ -24,77 +64,38 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
   let goldIn = 0;
   let goldOut = 0;
   for (const e of events) {
+    let cue = Object.hasOwn(eventSounds, e.e) ? eventSounds[e.e] : undefined;
     switch (e.e) {
-      case 'gain':
-        add({ sfx: 'pickup' });
-        break;
       case 'gold':
         if (e.delta > 0) goldIn += e.delta;
         else goldOut -= e.delta;
-        add({ sfx: 'coin', detune: e.delta > 0 ? 0 : -300 });
+        cue = { ...EVENT_SOUNDS.gold, detune: e.delta > 0 ? 0 : -300 };
         break;
       case 'bound':
-        add({ sfx: 'coin', detune: e.delta > 0 ? 0 : -300 });
+        cue = { ...EVENT_SOUNDS.bound, detune: e.delta > 0 ? 0 : -300 };
         break;
       case 'level':
-        add({ jingle: 'level' });
         banner(root, `${app.bundle.professions[e.profession]?.name ?? 'Level'} ${e.level}!`, 'level');
         break;
-      case 'attr':
-        add({ sfx: 'perfect' });
-        break;
       case 'quest':
-        add(e.state === 'done' ? { jingle: 'quest' } : { sfx: 'ui' });
-        break;
-      case 'discover':
-        // a first-of-kind item is a page of the journal, not a rare find (G24, G25): the found jingle stays rare
-        add({ sfx: 'journal' });
-        break;
-      case 'riddle':
-        add({ jingle: 'found' });
-        break;
-      case 'learn':
-        add({ sfx: 'perfect', detune: 200 });
-        break;
-      case 'restore':
-      case 'build':
-        add({ jingle: 'quest' });
-        break;
-      case 'eat':
-        add({ sfx: 'pluck', detune: -400 });
+        if (e.state === 'done') cue = { jingle: 'quest' };
         break;
       case 'fire': {
         // lit after its night was lost: no cheer, the line says it plainly
         const s = app.session;
-        if (!s || !feedTooLate(app.bundle, s.state, e.id, s.state.tick)) add({ sfx: 'sizzle', detune: -200 });
+        if (s && feedTooLate(app.bundle, s.state, e.id, s.state.tick)) cue = undefined;
         break;
       }
-      case 'fire_out':
-        add({ sfx: 'douse' });
-        break;
-      case 'nothing':
-      case 'miss':
-        add({ sfx: 'miss' });
-        break;
-      case 'tool_broke':
-        add({ sfx: 'crack' });
-        break;
-      case 'hurt':
-        add({ sfx: 'thud', detune: -300 });
-        break;
-      case 'fall':
-        add({ sfx: 'bell', detune: -1200 });
-        break;
       case 'seen':
         // heard from where the predator stands: whole beside the player, fainter and dulled when it is far or off-screen
-        add({ sfx: 'growl', heard: app.world?.hazardHeard?.(e.id) });
+        cue = { ...EVENT_SOUNDS.seen, heard: app.world?.hazardHeard?.(e.id) };
         break;
-      case 'safe':
-        add({ sfx: 'safe' });
+      case 'visit': {
+        // The night threshold has a story box. Other visits sound only when they have their own toast.
+        const s = app.session;
+        if (s && e.slot !== 'core/night-threshold' && !describe(app.bundle, s.state, e)) cue = undefined;
         break;
-      case 'bag_full':
-        add({ sfx: 'back' });
-        break;
+      }
       case 'place': {
         // a place names itself once, on its first entry (G63): a plaque of frame D, quiet, and no cheer
         const name = placeName(app.bundle.map, e.id);
@@ -102,6 +103,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
         break;
       }
     }
+    if (cue) add(cue);
   }
   // one gold, one coin: when coins fly to the purse, their landing is the batch's coin
   const batch = goldIn > 0 && purse() ? cues.filter((c) => !('sfx' in c && c.sfx === 'coin')) : cues;

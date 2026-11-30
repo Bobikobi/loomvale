@@ -98,6 +98,7 @@ body {
 
 #ui > *,
 #ui > .top > .hud,
+#ui > .top > .levelup-notice,
 #ui > .top > .tracker {
   pointer-events: auto;
 }
@@ -417,7 +418,7 @@ textarea {
 
 /* ------------------------------------------------------------ HUD */
 
-/* HUD, quest tracker and toasts stack in one column, so they never overlap (a phone puts the toasts low: see its rules at the end) */
+/* HUD, notices, quest tracker and toasts stack in one column (a phone puts the toasts low: see its rules at the end) */
 .top {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
@@ -536,11 +537,6 @@ textarea {
   color: var(--ui-black);
 }
 
-.chip.demo {
-  color: var(--ui-rarity-rare);
-  cursor: pointer;
-}
-
 .coin,
 .sun,
 .moon {
@@ -567,6 +563,12 @@ textarea {
   padding: 5px 9px;
   font-size: 16px;
   cursor: pointer;
+  transition: opacity 250ms ease;
+}
+
+.tracker.fading {
+  opacity: 0;
+  pointer-events: none !important;
 }
 
 .tracker-title {
@@ -693,11 +695,31 @@ textarea {
   color: var(--ui-gold-6);
 }
 
-/* picked or pointed at, a HUD button (and the Demo chip, a button too) fills with gold and its word turns black,
-   as a window's does */
+.chip.levelup-notice {
+  min-height: 44px;
+  max-width: 100%;
+  gap: 8px;
+  font-size: var(--ui-text);
+  text-align: left;
+  color: var(--ui-gold-6);
+  cursor: pointer;
+}
+
+.levelup-key {
+  padding-inline: 4px;
+  border: 1px solid currentColor;
+}
+
+.touch-on .levelup-key {
+  display: none;
+}
+
+/* picked or pointed at, a HUD button fills with gold and its word turns black, as a window's does */
 .hud .btn:hover:not(:disabled),
 .hud .btn:focus-visible,
-.chip.demo:focus-visible {
+.chip.levelup-notice:hover,
+.chip.levelup-notice:focus-visible,
+.chip.hud-quest:focus-visible {
   --hud-ground: var(--ui-gold-5);
   --hud-grain: none;
   color: var(--ui-black);
@@ -707,12 +729,10 @@ textarea {
   box-shadow: none;
 }
 
-/* a thumb's reach: a HUD button or the Demo chip takes a tap 44 px tall, though it is drawn smaller. A top-row
-   button reaches up into the screen's edge and down to the gap, so it never covers a chip; the Demo chip reaches
-   down over the gap and the tracker's top edge (the tracker is not positioned, so the chip's reach lies over it,
-   and a tracker with a step stays more than 44 px under it). No z-index: a window opened over the HUD takes every tap. */
+/* A top-row button reaches into the screen's edge and down to the gap. The HUD corner can also be tapped
+   over the gap. A window opened over the HUD takes every tap. */
 .hud .btn::after,
-.chip.demo::after {
+.chip.hud-quest::after {
   content: '';
   position: absolute;
   left: 0;
@@ -722,14 +742,16 @@ textarea {
   bottom: -7px;
 }
 
-.chip.demo {
+.chip.hud-quest {
   position: relative;
+  cursor: pointer;
 }
 
-.chip.demo::after {
-  top: -3px;
+.chip.hud-quest::after {
+  top: 50%;
   bottom: auto;
   height: 44px;
+  transform: translateY(-50%);
 }
 
 
@@ -1176,8 +1198,7 @@ body {
 /* the bag, the journal and the menu are under the right thumb: the band keeps the bag's load as a readout */
 .touch-on.landscape .hud-journal,
 .touch-on.landscape .hud-menu,
-.touch-on.landscape .hud-bag .load-label,
-.touch-on.landscape .hud-map {
+.touch-on.landscape .hud-bag .load-label {
   display: none !important;
 }
 
@@ -2601,7 +2622,8 @@ body {
     filter: none;
   }
 
-  .toast {
+  .toast,
+  .tracker {
     transition: none;
   }
 }

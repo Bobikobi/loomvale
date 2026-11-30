@@ -1,0 +1,69 @@
+{
+"rule": "figure-moves-skeleton",
+"label": "figure-moves-skeleton",
+"note": "The skeleton's Gemini grids and the frames cut from them, by the lane's folder name (mkmaps_skeleton.py).",
+"tags": {
+"skeleton|die|front": [
+"5087797b48446ca4",
+"829b4916f3239cfd",
+"934605adbeba21b6",
+"adc5402903b7ab03",
+"b1dbba0418a2e355",
+"baac3229dd4f6740",
+"cc60370cfaa186b1",
+"ccc45480c0eec04f"
+],
+"skeleton|dig|side": [
+"0069075b55681bc8",
+"28e7f442161854a7",
+"4b4fc8b78c5d45e0",
+"7236bff89afe0e79",
+"8c24e8a48a912cd4",
+"cbae9e6681a9848c",
+"cc70ad9d73c9a110",
+"cff7f64fd3552432",
+"f6c19ee8bade78a2"
+],
+"skeleton|idle|front": [
+"041eefa11c29c328",
+"48d92b7adb6c822d",
+"55a482d8448302cd",
+"79af78040c043c77",
+"a6c4f079426c7dfe",
+"bd2dea288f1a2371",
+"d205e1bb8f0e5563",
+"df92495c995eeee1"
+],
+"skeleton|jump|side": [
+"0c6fcf582f61ee62",
+"102468b1aac7a39a",
+"24f4d8d45254fe7d",
+"41413e42daad42c4",
+"4665454b4404d8c0",
+"5f5b77e16093fab9",
+"8e1d2e70ac0a1246",
+"ec4e2789fd007f80",
+"ed867114f6f1e2b7"
+],
+"skeleton|sneak|side": [
+"047022c5d51aaad4",
+"07b4537c091b69ed",
+"0c690b2a88e13ec4",
+"3b3d3894707477b8",
+"42b700e012f3bf81",
+"4e117d88114c835f",
+"57ab4d24b4e31d58",
+"5a9015183fc943ac",
+"65b56af32074975d",
+"71d42b9bbd340a54",
+"7f4e8c7ef373feb4",
+"99e2dd1b89ec170f",
+"9b51fdc72726b918",
+"b1304daacfbf437b",
+"b2c65b1ddf41aeaa",
+"f961a87ac94b742b",
+"fb93879d5a044d79",
+"fc8b56be14fad06a"
+]
+}
+}
