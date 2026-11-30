@@ -12,6 +12,8 @@ import { MAX_LAMPS, MAX_WINDOWS, type TownLightData, haloGain, lampFall, lampGai
 const DATA = townLight as unknown as TownLightData;
 const FLAT_NIGHT = [0.1725, 0.195, 0.396];
 const toUv = (x: number, y: number): [number, number] => [x / 1920, 1 - y / 1080];
+/** a frame that holds the whole land picture */
+const WHOLE = (x: number, y: number): [number, number] => [x / 2483, 1 - y / 1792];
 
 describe('the hours', () => {
   test('lamps and windows: none by day, half at 17:00, full by 19:00, on all night, mirrored toward the morning', () => {
@@ -40,10 +42,10 @@ describe('the hours', () => {
 
 describe('one rule for every lamp', () => {
   test('every lamp of the town is one `lamp` row: the frame holds one radius and one gain for all of them', () => {
-    const f = townFrame(DATA, 'valley-blk2x3', 1290, FLAT_NIGHT, toUv, 360, 16 / 9);
+    const f = townFrame(DATA, 'valley-blk2x3', 1290, FLAT_NIGHT, WHOLE, 1792, 2483 / 1792);
     expect(f.lamps.length).toBe(DATA.scenes['valley-blk2x3']!.lamps.length);
     expect(new Set(f.lamps.map((l) => l[3])).size).toBe(1);
-    expect(f.lamps[0]![3]).toBeCloseTo(DATA.lamp.radius / 360, 9);
+    expect(f.lamps[0]![3]).toBeCloseTo(DATA.lamp.radius / 1792, 9);
     for (const l of f.lamps) expect(l[2]).toBeGreaterThan(0);
     const g = lampGain(FLAT_NIGHT, 1, { scale: ringAt(DATA.lamp.scale, 1290), floor: DATA.lamp.floor });
     for (let c = 0; c < 3; c++) expect(g[c]).toBeCloseTo(Math.min(8, (PAINTED_LIGHTS.lamp.lamp[c]! * PAINTED_LIGHTS.lamp.strength * ringAt(DATA.lamp.scale, 1290)) / Math.max(DATA.lamp.floor, FLAT_NIGHT[c]!)), 9);
@@ -87,6 +89,24 @@ describe('one rule for every lamp', () => {
   });
 });
 
+describe('only the lights that can touch the frame are sent', () => {
+  test('a frame looking away from the town holds none; one that holds the whole land holds them all; a light just outside keeps its halo in', () => {
+    const away = (x: number, y: number): [number, number] => [(x - 5000) / 1920, 1 - y / 1080];
+    const none = townFrame(DATA, 'valley-blk2x3', 1290, FLAT_NIGHT, away, 360, 16 / 9);
+    expect(none.lamps.length + none.windows.length).toBe(0);
+    expect(townDraws(none)).toBe(true);   // the mist still draws
+    const all = townFrame(DATA, 'valley-blk2x3', 1290, FLAT_NIGHT, WHOLE, 1792, 2483 / 1792);
+    expect(all.windows.length).toBe(Math.min(MAX_WINDOWS, DATA.scenes['valley-blk2x3']!.windows.length));
+    // the first window put at x frame heights (left of the frame), the camera's other lights lie far off: its halo reaches in from just outside and not from further
+    const w = DATA.scenes['valley-blk2x3']!.windows[0]!;
+    const haloR = DATA.window.halo.radius / 360;
+    const at = (X: number) => (x: number, y: number): [number, number] => [(x - w[0]! - w[2]! / 2) / 640 + X / (16 / 9), 0.5 - (y - w[1]! - w[3]! / 2) / 360];
+    const has = (X: number) => townFrame(DATA, 'valley-blk2x3', 1290, FLAT_NIGHT, at(X), 360, 16 / 9).windows.some((q) => Math.abs(q[0] - X) < 1e-6);
+    expect(has(-haloR * 0.9)).toBe(true);
+    expect(has(-haloR * 1.1)).toBe(false);
+  });
+});
+
 describe('the mist', () => {
   const m = DATA.mist;
   test('clear inside the clear radius, thickening without a step to the edge, the same at the same distance', () => {
@@ -112,7 +132,7 @@ describe('the mist', () => {
 
 describe('the table and the shader', () => {
   test('the shader names every uniform the pass sets, one lamp and one window each', () => {
-    for (const u of ['uTown', 'uLampGain', 'uHaloGain', 'uGlass', 'uWinCol', 'uMist', 'uMistCol', 'uLamp0', `uLamp${MAX_LAMPS - 1}`, 'uWin0', `uWin${MAX_WINDOWS - 1}`]) {
+    for (const u of ['uTown', 'uLampGain', 'uHaloGain', 'uGlass', 'uWinCol', 'uMist', 'uMistCol', 'uLampA', 'uWinA', 'uCount']) {
       expect(GRADE_FS).toContain('uniform');
       expect(GRADE_FS).toContain(u);
     }
@@ -121,6 +141,8 @@ describe('the table and the shader', () => {
     const s = DATA.scenes['valley-blk2x3']!;
     for (const [x, y, foot] of s.lamps) expect(x > 0 && x < 2483 && y > 0 && foot > y && foot < 1792).toBe(true);
     for (const [x, y, w, h] of s.windows) expect(x > 0 && x + w < 2483 && y >= 0 && y + h < 1792).toBe(true);
+    // the shader tests a lamp's glass only inside its pool (the glass stands above the pool's centre by less than the pool's radius less the glass's own)
+    for (const [, y, foot] of s.lamps) expect(foot - y + DATA.glass.radius).toBeLessThan(DATA.lamp.radius);
     const prop = (map as { map: { props: { id?: string; x: number; y: number }[] } }).map.props.find((p) => p.id === 'core/town-lantern')!;
     expect(s.drawnIn).toEqual(['core/town-lantern']);
     // the map is the painting's tiles shifted by the base's ring of one tile; a lamp's foot is about 64 art px under its glass

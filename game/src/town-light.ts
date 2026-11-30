@@ -159,13 +159,22 @@ export function townFrame(
   const lamps: TownFrame['lamps'] = [];
   const windows: TownFrame['windows'] = [];
   if (level > 0) {
+    // only what can touch the frame is sent: a light whose pool, glass or halo lies wholly outside it costs every pixel its slot's work, and the slots are few (frame heights: x 0..aspect, y 0..1)
+    const reach = (x: number, y: number, r: number): boolean => x + r >= 0 && x - r <= aspect && y + r >= 0 && y - r <= 1;
+    const glassR = data.glass.radius * artH;
     const R = data.lamp.radius * artH;
-    for (const [x, y, foot] of scene.lamps.slice(0, MAX_LAMPS)) {
+    for (const [x, y, foot] of scene.lamps) {
+      if (lamps.length >= MAX_LAMPS) break;
       const [u, v] = toUv(x, y);
-      lamps.push([u * aspect, v, (foot - y) * artH, R]);
+      const down = (foot - y) * artH;
+      if (!reach(u * aspect, v, glassR) && !reach(u * aspect, v - down, R)) continue;
+      lamps.push([u * aspect, v, down, R]);
     }
-    for (const [x, y, w, h] of scene.windows.slice(0, MAX_WINDOWS)) {
+    const haloR = data.window.halo.radius * artH;
+    for (const [x, y, w, h] of scene.windows) {
+      if (windows.length >= MAX_WINDOWS) break;
       const [u, v] = toUv(x + w / 2, y + h / 2);
+      if (!reach(u * aspect, v, haloR)) continue;
       windows.push([u * aspect, v, w / 2, h / 2]);
     }
   }

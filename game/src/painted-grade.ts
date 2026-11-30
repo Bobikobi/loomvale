@@ -72,8 +72,32 @@ export function installGrade(game: Phaser.Game): boolean {
           p.setUniform('uWinCol', [...t.windowColour, t.bars]);
           p.setUniform('uMist', [t.mist, t.mistClear, t.mistFull, t.mistDrift]);
           p.setUniform('uMistCol', [...t.mistColour, c.time]);
-          for (let i = 0; i < MAX_LAMPS; i++) p.setUniform(`uLamp${i}`, t.lamps[i] ?? [0, 0, 0, 0]);
-          for (let i = 0; i < MAX_WINDOWS; i++) p.setUniform(`uWin${i}`, t.windows[i] ?? [0, 0, 0, 0]);
+          // the lamps and windows as the shader reads them: only the ones that reach the frame, packed first, and how many (the shader loops over that many and no more)
+          p.setUniform('uInv', 1 / Math.max(1e-9, (t.haloRadius * t.artH) ** 2));
+          const lampA = new Array<number>(MAX_LAMPS * 4).fill(0);
+          const nL = Math.min(MAX_LAMPS, t.lamps.length);
+          for (let i = 0; i < nL; i++) {
+            const l = t.lamps[i]!;
+            // the pool's centre, one over its radius squared, and how far the glass stands above the pool's centre
+            lampA.splice(i * 4, 4, l[0], l[1] - l[2], 1 / (l[3] * l[3]), l[2]);
+          }
+          const winA = new Array<number>(MAX_WINDOWS * 4).fill(0);
+          const nW = Math.min(MAX_WINDOWS, t.windows.length);
+          for (let i = 0; i < nW; i++) winA.splice(i * 4, 4, ...t.windows[i]!);
+          p.setUniform('uLampA[0]', lampA);
+          p.setUniform('uWinA[0]', winA);
+          // one box round all of each kind (what the shader tests first: a pixel outside it has no lamp and no window to loop over)
+          const box = (list: readonly (readonly number[])[], r: (l: readonly number[]) => [number, number, number]): number[] => {
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (const l of list) {
+              const [x, y, rad] = r(l);
+              x0 = Math.min(x0, x - rad); y0 = Math.min(y0, y - rad); x1 = Math.max(x1, x + rad); y1 = Math.max(y1, y + rad);
+            }
+            return list.length ? [x0, y0, x1, y1] : [1, 1, 0, 0];
+          };
+          p.setUniform('uLampBox', box(t.lamps.slice(0, nL), (l) => [l[0]!, l[1]! - l[2]!, Math.max(l[3]!, l[2]! + t.glassR)]));
+          p.setUniform('uWinBox', box(t.windows.slice(0, nW), (w) => [w[0]!, w[1]!, t.haloRadius * t.artH]));
+          p.setUniform('uCount', [t.lampLevel > 0 ? nL : 0, t.windowLevel > 0 ? nW : 0]);
         }
       } as unknown as typeof Phaser.Renderer.WebGL.RenderNodes.RenderNode,
     );

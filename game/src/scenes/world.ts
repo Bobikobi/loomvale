@@ -2449,7 +2449,7 @@ export class WorldScene extends Phaser.Scene {
       aspect,
     );
     if (m.hold.has('nolights')) frame.lampLevel = frame.windowLevel = 0;
-    if (m.hold.has('nomist')) frame.mist = 0;
+    if (m.hold.has('nomist') || !RICH.motion) frame.mist = 0;   // the mist is a drifting thing: the low tier (no motion) draws none
     const clock = m.hold.has('fog') || m.hold.has('clock') ? 0 : this.time.now / 1000;
     const fig = [(this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height] as const;
     if (!row) return g.set({ ...g.grade, k: 0 }, fig[0], fig[1], aspect, frame, clock);
