@@ -1884,6 +1884,13 @@ export class PaintedMount {
     this.fogLit = this.fogLitQuad({ x: 0, y: 0, w: width, h: height }, ['painted:fog-noise', 'painted:fog-mask', 'painted:fog-wall', 'painted:ground']);
   }
 
+  /** Calls `visit` with each fog quad the mount holds now (the whole land's, or a streamed land's units): the layer counter's members (B16). */
+  fogQuads(visit: (o: Phaser.GameObjects.Shader) => void): void {
+    if (this.fog) visit(this.fog);
+    if (this.fogLit) visit(this.fogLit);
+    for (const u of this.fogUnits.values()) if (u.quad) visit(u.quad);
+  }
+
   /** The lit fog over one rectangle of the scene (scene px): the whole land, or a streamed land's unit with its own mask and ground. */
   private fogLitQuad(r: { x: number; y: number; w: number; h: number }, keys: string[]): Phaser.GameObjects.Shader {
     const w = this.world;
