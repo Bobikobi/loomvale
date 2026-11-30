@@ -27,6 +27,8 @@ export interface InventoryRow { id: string; kind: string; state: string; frames:
 const BASE_VIEWS = ['front', 'back', 'side'] as const;
 const KIT_VIEW: Record<string, string> = { left: 'side', right: 'side', front: 'front', back: 'back' };
 
+const CONTACT_RULE = 'figure-moves-contacts';
+
 export const takeOf = (d: Draft): string => `${d.sources[0]?.label ?? '?'}|${d.sources[0]?.run ?? ''}`;
 
 const known = (v: string | undefined): v is string => v !== undefined && v !== UNKNOWN;
@@ -144,6 +146,8 @@ export function buildAnimIndex(drafts: readonly Draft[], rows: readonly Inventor
   let counted = 0;
   for (const d of drafts) {
     if (!known(d.subject) || !known(d.verb) || !known(d.view) || !kindOf.has(d.subject)) continue;
+    // a contact sheet pictures frames of a job whose own frames are already counted: it is tagged, but it is not a take
+    if (d.tag_rule === CONTACT_RULE) continue;
     const k = `${d.subject}|${d.verb}|${d.view}`;
     cellDrafts.set(k, [...(cellDrafts.get(k) ?? []), d]);
     counted += 1;
