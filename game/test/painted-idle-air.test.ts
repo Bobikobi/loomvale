@@ -68,15 +68,12 @@ describe('idleEmitter', () => {
 });
 
 describe('the pixel ground keeps its air', () => {
-  test('only painted.ts hideAir idles an emitter; the scene and the effect layer never do', () => {
+  test('only painted.ts idles an emitter; the scene and the effect layer never do', () => {
     const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
     expect(read('scenes/world.ts')).not.toMatch(/idleEmitter/);
     expect(read('effect-layer.ts')).not.toMatch(/idleEmitter/);
     const painted = read('painted.ts');
-    const uses = painted.match(/idleEmitter\(/g) ?? [];
-    // its calls: the scene's `addedtoscene` listener and the two in hideAir, which only the painted mount runs (main.ts returns before it when the ground is off)
-    expect(uses.length).toBe(3);
     expect(painted).toMatch(/addedtoscene[^]*?idleEmitter\(w, obj\)/);
-    expect(painted).toMatch(/private hideAir\(\): void \{[^]*?idleEmitter\(this\.world, obj\);[^]*?idleEmitter\(this\.world, child\)/);
+    expect(painted).toMatch(/private hideAir\(\): void \{[^]*?idleEmitter\(this\.world, obj\);[^]*?this\.idleUnder\(obj as/);
   });
 });

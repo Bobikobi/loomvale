@@ -22,4 +22,3 @@ interface EmitterShape {
   killAll(): unknown;
   emitParticle(count?: number, x?: number, y?: number): unknown;
 }
-

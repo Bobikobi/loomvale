@@ -1163,8 +1163,10 @@ export class PaintedMount {
     this.world = world as WorldShape;
     const w = this.world;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
+    // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
     w.events.on('addedtoscene', (obj: unknown) => {
-      if (idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
+      const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
+      if ((key.startsWith('fx-') || key.startsWith('senses-')) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
     });
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
@@ -4013,6 +4015,14 @@ export class PaintedMount {
    * The painted page draws no air (16 px air shows as 8-pixel squares at this camera, and the veil is off by the owner's light rules), so an
    * emitter that is hidden here, or sits under the hidden veil, is not stepped: `idleEmitter`. Called every frame; an emitter is made idle once.
    */
+  /** every emitter below a hidden container, however deep */
+  private idleUnder(box: Phaser.GameObjects.Container): void {
+    for (const child of box.list) {
+      idleEmitter(this.world, child);
+      if ((child as Phaser.GameObjects.Container).list) this.idleUnder(child as Phaser.GameObjects.Container);
+    }
+  }
+
   private hideAir(): void {
     for (const obj of this.world.children.list) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
@@ -4022,7 +4032,7 @@ export class PaintedMount {
       }
       if (obj === this.world.veil) {
         (obj as Phaser.GameObjects.Container).setVisible(false);
-        for (const child of (obj as Phaser.GameObjects.Container).list) idleEmitter(this.world, child);
+        this.idleUnder(obj as Phaser.GameObjects.Container);
       }
     }
   }
