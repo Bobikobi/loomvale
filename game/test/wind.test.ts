@@ -110,3 +110,38 @@ describe('the classic door does not flicker in the shared front', () => {
     expect(worst).toBeLessThanOrEqual(2);
   });
 });
+
+describe('the perspective lean (F6 trial)', () => {
+  test('a tall piece leans outward by its distance from the centre, none at the centre, none for low growth', async () => {
+    const { perspectiveLean } = await import('../src/painted-wind');
+    expect(perspectiveLean(0, 320, 3)).toBe(0);
+    expect(perspectiveLean(320, 320, 3)).toBe(3);
+    expect(perspectiveLean(-320, 320, 3)).toBe(-3);
+    expect(perspectiveLean(900, 320, 2)).toBe(2);
+    expect(perspectiveLean(160, 320, 2)).toBe(1);
+    expect(perspectiveLean(300, 320, 1)).toBe(0);
+    expect(perspectiveLean(300, 0, 3)).toBe(0);
+  });
+});
+
+describe('the lean holds the foot (F6 bar: feet move 0 px)', () => {
+  test('the held share of a sheared copy is the same pixels at every lean, the foot row first', async () => {
+    const { leanCopy, HOLD_SHARE } = await import('../src/painted-wind');
+    const w = 8;
+    const h = 40;
+    const lean = 3;
+    const srcC = new Uint8ClampedArray(w * h * 4);
+    const srcN = new Uint8ClampedArray(w * h * 4);
+    for (let r = 0; r < h; r++) for (let c = 2; c < 6; c++) srcC.set([30 + r, 90, 40, 255], (r * w + c) * 4);
+    const frames = [-lean, 0, lean].map((k) => {
+      const outW = w + 2 * lean;
+      const outC = new Uint8ClampedArray(outW * h * 4);
+      leanCopy(srcC, srcN, w, 0, 0, w, h, lean, k, outC, new Uint8ClampedArray(outW * h * 4), outW, 0, 0);
+      return outC;
+    });
+    const held = Math.floor(h * HOLD_SHARE) - 1;
+    for (let r = h - held; r < h; r++) for (const f of frames) expect(Buffer.from(f.slice(r * (w + 2 * lean) * 4, (r + 1) * (w + 2 * lean) * 4)).equals(Buffer.from(frames[1]!.slice(r * (w + 2 * lean) * 4, (r + 1) * (w + 2 * lean) * 4)))).toBe(true);
+    const top = (f: Uint8ClampedArray): number => { for (let c = 0; c < w + 2 * lean; c++) if (f[c * 4 + 3]) return c; return -1; };
+    expect(top(frames[2]!) - top(frames[0]!)).toBe(2 * lean);
+  });
+});

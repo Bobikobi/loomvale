@@ -43,6 +43,16 @@ export function leanOf(kind: string, h: number): number {
   return 1;
 }
 
+/**
+ * The perspective lean (F6 trial, valley final cut #1028): a tall piece off the camera's centre leans outward at the top, as a standing thing does under a wide lens looking down at it,
+ * the foot held. `dx` is the piece's foot minus the camera centre and `half` half the view's width, both in world px. The answer is a frame number of the piece's own sheet (-lean to lean):
+ * the sheared copies the wind uses, so the foot moves 0 px and no new art is baked. Only the tall kinds (a lean of 2 art px and up); low growth is left to the wind.
+ */
+export function perspectiveLean(dx: number, half: number, lean: number): number {
+  if (lean < 2 || half <= 0) return 0;
+  return Math.round(lean * Math.max(-1, Math.min(1, dx / half)));
+}
+
 /** what of a piece the lean reads: its size and kind, and whether it is a part of the wood's mass (which never leans) */
 export interface LeanPiece {
   i: number;

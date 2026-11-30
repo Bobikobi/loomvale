@@ -16,6 +16,7 @@
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import * as Phaser from 'phaser';
+import { RICH } from './config';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -35,7 +36,7 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout } from './painted-wind';
+import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, perspectiveLean, pieceLean, risesOutOfFog, windLayout } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -3424,16 +3425,26 @@ export class PaintedMount {
   }
 
   private stepWind(time: number): void {
-    if (this.hold.has('wind')) return;
+    const windHeld = this.hold.has('wind');
+    // F6 trial: the perspective lean by the piece's distance from the camera's centre, on high and medium, off on low and with `hold=nolean`
+    const persp = RICH.detail && !this.hold.has('nolean');
+    if (windHeld && !persp && !this.perspShown) return;
     const t = time / 1000;
+    const cam = this.world.cameras.main;
+    const cx = cam.midPoint.x;
+    const half = cam.worldView.width / 2;
     for (const l of this.leaners) {
       if (l.cover) continue;
-      const k = leanNow(l.o, l.lean, t, this.wind);
+      let k = windHeld ? 0 : leanNow(l.o, l.lean, t, this.wind);
+      if (persp) k = Math.max(-l.lean, Math.min(l.lean, k + perspectiveLean(l.spr.x - cx, half, l.lean)));
       if (k === l.shown) continue;
       l.shown = k;
       l.spr.setFrame(`${l.o.i}:${k}`);
     }
+    this.perspShown = persp;
   }
+  /** whether the last stepWind drew the perspective lean (so a switch turned off puts the frames back even with the wind held) */
+  private perspShown = false;
 
   /**
    * Ground cover: the gust's lean (less in a shadow, none on a wall or in water) plus the bend away from the figure, which goes over quickly and comes
