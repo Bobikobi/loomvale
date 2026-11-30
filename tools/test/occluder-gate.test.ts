@@ -57,3 +57,14 @@ describe('the valley\'s solid props', () => {
     for (const r of rows) expect(r.uncovered, r.name).toBeLessThanOrEqual(KNOWN[r.name] ?? 0);
   });
 });
+
+describe('the valley\'s two town-wall gates are open (tiles 27,1 and 27,3: tools/art/objlib/gates.py)', () => {
+  // the passage's rows above the post and beside the cut ends, in art px, across the wall's columns: a wall brought back by a re-export of the land has strips there
+  const land = readLand('valley-blk2x3');
+  for (const [name, y0, y1] of [['gate (27, 1)', 0, 61], ['gate (27, 3)', 128, 172]] as const) {
+    test(`no strip starts inside the passage of ${name}`, () => {
+      const inside = land.strips.filter((r) => r[0] < 1792 && r[0] + r[2] > 1600 && r[1] >= y0 && r[1] <= y1);
+      expect(inside, 'run tools/art/objlib/gates.py after the land is exported, then `gates.py prune` on the occluders').toEqual([]);
+    });
+  }
+});
