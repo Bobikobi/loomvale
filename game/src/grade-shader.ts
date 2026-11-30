@@ -120,7 +120,7 @@ export function secondary(v: readonly number[], hue: readonly number[], chroma: 
     rot += w * ((hue[k]! * Math.PI) / 180);
     gain += w * (chroma[k]! - 1);
   }
-  const gate = smooth(0.015, 0.06, ch);
+  const gate = smooth(0.000225, 0.0036, ch * ch);   // the shader's gate, on the chroma squared (no square root)
   rot *= gate;
   gain = 1 + gain * gate;
   const a2 = gain * (Math.cos(rot) * a - Math.sin(rot) * b);
@@ -178,15 +178,15 @@ void main () {
   if (uSecA.w > 0.0) {
     float sl = dot(v, LUMA);
     vec2 ab = vec2(v.r - sl, sl - v.b) * ${(1 / 0.587).toFixed(6)};
-    float sc = length(ab);
-    vec2 sd = ab / max(sc, 0.00001);
+    float sc2 = dot(ab, ab);
+    vec2 sd = ab * inversesqrt(max(sc2, 0.0000001));
     vec3 sw = smoothstep(SEC_COSW, 1.0, vec3(dot(sd, SEC0), dot(sd, SEC1), dot(sd, SEC2)));
-    float gate = smoothstep(0.015, 0.06, sc);
+    float gate = smoothstep(0.000225, 0.0036, sc2);
     float rot = dot(sw, uSecA.xyz) * gate;
     float gn = 1.0 + dot(sw, uSecB) * gate;
-    float cs = cos(rot);
-    float sn = sin(rot);
-    vec2 ab2 = gn * vec2(cs * ab.x - sn * ab.y, sn * ab.x + cs * ab.y);
+    float rr = rot * rot;
+    vec2 cs = vec2(1.0 - 0.5 * rr, rot * (1.0 - rr * 0.16666667));
+    vec2 ab2 = gn * vec2(cs.x * ab.x - cs.y * ab.y, cs.y * ab.x + cs.x * ab.y);
     float r2 = sl + 0.587 * ab2.x;
     float b2 = sl - 0.587 * ab2.y;
     v = clamp(vec3(r2, (sl - LUMA.r * r2 - LUMA.b * b2) / LUMA.g, b2), 0.0, 1.0);

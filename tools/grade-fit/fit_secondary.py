@@ -26,7 +26,7 @@ def secondary(v, hue_deg, gain):
         cen = np.array([np.cos(np.radians(CENTRES_DEG[k])), np.sin(np.radians(CENTRES_DEG[k]))])
         w = smoothstep(cosw, 1.0, d @ cen)
         rot += w * np.radians(hue_deg[k]); gn += w * (gain[k] - 1.0)
-    gate = smoothstep(0.015, 0.06, ch)
+    gate = smoothstep(0.000225, 0.0036, ch * ch)
     rot *= gate; gn = 1 + (gn - 1) * gate
     cs, sn = np.cos(rot), np.sin(rot)
     a2 = gn * (cs * a - sn * b); b2 = gn * (sn * a + cs * b)
