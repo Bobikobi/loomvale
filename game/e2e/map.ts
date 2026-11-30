@@ -1,7 +1,6 @@
 /**
- * Proves the map in a real browser, on a phone and on a desktop: the window opens from the menu and
- * draws only the ground walked and the places stood in, the desktop keeps a pocket chart that opens
- * the same window, and the stall is placed and lifted at the town's free corner only from there and
+ * Proves the map in a real browser, on a phone and on a desktop: Map opens the pocket chart on demand.
+ * The full window draws the ground walked and the places stood in. The stall is placed and lifted at the town's free corner only from there and
  * stays in the save across a reload. Every check waits on a condition, never on a fixed time.
  */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -55,10 +54,16 @@ const text = (page: Page, selector: string) => page.eval<string>(`(document.quer
 const rows = (page: Page) => page.eval<string[]>(`[...document.querySelectorAll('.panel.map .map-row')].map((e) => e.textContent.replace(/\\s+/g, ' '))`);
 
 async function openMap(page: Page): Promise<void> {
-  await page.eval(`window.__game.ui.closeAll(); window.__game.ui.handle('menu')`);
-  await page.waitFor(`!!document.querySelector('.panel .menu-list')`, 'the menu');
-  await tap(page, '.panel .menu-list button', 'Map');
+  await openMinimap(page);
+  await tap(page, '.hud-map', 'THE VALLEY');
   await page.waitFor(`!!document.querySelector('.panel.map .map-chart svg')`, 'the chart');
+}
+
+async function openMinimap(page: Page): Promise<void> {
+  await page.eval(`window.__game.ui.closeAll()`);
+  if (await page.eval<boolean>(`!document.querySelector('.hud-map').hidden`)) throw new Error('the pocket chart is already open');
+  await tap(page, '.hud-map-anchor .btn', 'Map');
+  await page.waitFor(`!!document.querySelector('.hud-map:not([hidden]) svg')`, 'the pocket chart from Map');
 }
 
 async function continueGame(page: Page, url: string): Promise<void> {
@@ -116,21 +121,12 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   if (!orders.some((row) => row.includes('Heart of the tangle'))) throw new Error(`a place entered is not in the list: ${JSON.stringify(orders)}`);
   log('a place entered joins the chart and the list');
 
-  // the pocket chart belongs to a desktop, and a phone does not carry one
-  await page.eval(`window.__game.ui.closeAll()`);
-  await sleep(200);
-  const pocket = await page.eval<number>(`document.querySelector('.hud-map')?.getBoundingClientRect().width ?? 0`);
-  if (viewport.mobile) {
-    if (pocket !== 0) throw new Error('a phone carries a pocket chart');
-    log('no pocket chart on a phone');
-  } else {
-    if (pocket === 0) throw new Error('a desktop has no pocket chart');
-    const note = await text(page, '.hud-map-note');
-    if (!note.includes('No stall placed')) throw new Error(`the pocket chart reads "${note}"`);
-    await tap(page, '.hud-map', 'THE VALLEY');
-    await page.waitFor(`!!document.querySelector('.panel.map .map-chart svg')`, 'the map from the pocket chart');
-    log('the pocket chart opens the same window');
-  }
+  await openMinimap(page);
+  const note = await text(page, '.hud-map-note');
+  if (!note.includes('No stall placed')) throw new Error(`the pocket chart reads "${note}"`);
+  await tap(page, '.hud-map-anchor .btn', 'Map');
+  await page.waitFor(`document.querySelector('.hud-map').hidden`, 'the pocket chart to close from Map');
+  log('Map opens and closes the pocket chart');
 
   // stand at the corner: it joins the map, and the stall can be placed there
   await page.eval(`(() => {
@@ -157,11 +153,11 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   await continueGame(page, url);
   const kept = await page.eval<string | undefined>(`window.__game.session.stall`);
   if (kept !== CORNER) throw new Error(`the reload lost the stall: ${String(kept)}`);
-  if (!viewport.mobile) {
-    const note = await text(page, '.hud-map-note');
-    if (!note.includes('Your stall')) throw new Error(`the pocket chart reads "${note}" after a reload`);
-  }
-  await openMap(page);
+  await openMinimap(page);
+  const keptNote = await text(page, '.hud-map-note');
+  if (!keptNote.includes('Your stall')) throw new Error(`the pocket chart reads "${keptNote}" after a reload`);
+  await tap(page, '.hud-map', 'THE VALLEY');
+  await page.waitFor(`!!document.querySelector('.panel.map .map-chart svg')`, 'the chart');
   orders = await rows(page);
   if (!orders.some((row) => row.includes('Your stall'))) throw new Error('the map lost the stall after a reload');
   log('the stall is still standing after a reload');

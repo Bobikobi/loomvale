@@ -11,6 +11,8 @@ import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, Walker, pushOutOfDiscs, trunkD
 const FRAME = 16;
 const REACH = (ART_PX * FRAME) / STEP_MS;
 const open = () => true;
+/** The frame counts below were tuned at the old walk of 190 ms a tile; the same distance takes this many frames at the pace of STEP_MS. */
+const frames190 = (n: number) => Math.ceil((n * STEP_MS) / 190);
 const R = 9;
 
 /** The distance from the body box to a disc's centre: under r means the box is inside the disc. */
@@ -126,7 +128,7 @@ describe('trunk discs', () => {
     const w = new Walker();
     w.x = d.x + offset;
     w.y = d.y + R + BODY_BOX.h / 2;
-    walk(w, [0, -1], 10 * FRAME, [d], () => {
+    walk(w, [0, -1], frames190(10) * FRAME, [d], () => {
       expect(Math.sign(w.x - d.x)).toBe(Math.sign(offset));
       expect(gap(w, d)).toBeGreaterThanOrEqual(R - 1e-6);
     });
@@ -194,7 +196,7 @@ describe('trunk discs', () => {
     w.x = d.x - dx * (R + BODY_BOX.w / 2);
     w.y = d.y - dy * (R + BODY_BOX.h / 2);
     let last = w.tile();
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < frames190(13); i++) {
       for (const tile of w.frame([dx, dy], FRAME, STEP_MS, open, [d])) {
         expect(Math.abs(tile[0] - last[0]) + Math.abs(tile[1] - last[1])).toBe(1);
         last = tile;

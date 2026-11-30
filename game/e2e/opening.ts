@@ -941,6 +941,17 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('wake');
     log('woke up by the river');
 
+    const menu = viewport.mobile ? '.tbtn.nav.menu' : '.hud-menu';
+    await page.tap(menu);
+    await page.tap('.panel.menu .menu-list button', 'Feedback');
+    await page.waitFor(`!!document.querySelector('.panel.report textarea')`, 'Feedback from the Menu');
+    await page.tap('.panel.report button', 'Close');
+    await page.tap(menu);
+    await page.tap('.panel.menu .menu-list button', 'Demo');
+    const demo = await me.talkThrough();
+    if (!demo.some((line) => line.includes('This is a demo'))) throw new Error('Demo in the Menu did not open the demo explanation');
+    log('Feedback and Demo both open from the Menu');
+
     // check audio state
     const audio = await page.eval<{ song: string | null; unlocked: boolean } | null>('__e2e.soundState()');
     if (!audio) throw new Error('no audio state');
