@@ -9,7 +9,7 @@
  */
 import * as Phaser from 'phaser';
 
-import { DEPTH_BAND, DEPTH_SCALE, depthTint, touchesBand } from './depth-blur';
+import { DEPTH_BAND, DEPTH_SCALE, depthTint, nextView, touchesBand, type View } from './depth-blur';
 
 /** One standing thing for the buffer: its image, the world y of its foot, and whether it is the figure. */
 export interface DepthItem {
@@ -19,35 +19,7 @@ export interface DepthItem {
   readonly cls?: number;
 }
 
-/** The part of a camera's view the buffer needs. */
-export interface View {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/**
- * Where the camera's view will be when this frame is drawn. The world's update runs before the camera takes its follow step (its `preRender`), so `worldView` is the last frame's: read as it is, the buffer
- * would sit one step of the walk behind the picture (about 3 px at the figure's pace). The same follow step is taken here on a copy: the follow target, its lerp and the bounds, as Camera.preRender
- * does. A camera that follows nothing, has a deadzone or is panning keeps its own view.
- */
-export function nextView(cam: Phaser.Cameras.Scene2D.Camera): View {
-  const follow = (cam as unknown as { _follow?: { x: number; y: number } | null })._follow;
-  const v = cam.worldView;
-  if (!follow || cam.deadzone || cam.panEffect.isRunning) return v;
-  const lerp = cam.lerp;
-  const step = (from: number, to: number, t: number): number => (to - from) * t + from;
-  let sx = step(cam.scrollX, follow.x - cam.followOffset.x - cam.width * cam.originX, lerp.x);
-  let sy = step(cam.scrollY, follow.y - cam.followOffset.y - cam.height * cam.originY, lerp.y);
-  if (cam.useBounds) {
-    sx = cam.clampX(sx);
-    sy = cam.clampY(sy);
-  }
-  const w = cam.width / cam.zoomX;
-  const h = cam.height / cam.zoomY;
-  return { x: sx + cam.width * 0.5 - w * 0.5, y: sy + cam.height * 0.5 - h * 0.5, width: w, height: h };
-}
+const FIGURE_RIM: [number, number][] = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [0, 0]];
 
 export class DepthBlur {
   readonly rt: Phaser.Textures.DynamicTexture;
@@ -129,8 +101,8 @@ export class DepthBlur {
     for (const it of list) {
       const o = it.img;
       const tint = it.figure ? 0 : depthTint((it.foot - v.y) / v.height, it.cls);
-      // the figure is drawn a half-resolution pixel wider each way (four copies), so the ground's rule never reaches her rim
-      const offsets: [number, number][] = it.figure ? [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]] : [[0, 0]];
+      // the figure is drawn a half-resolution pixel wider each way, corners too (nine copies), so the ground's rule never reaches her rim
+      const offsets: [number, number][] = it.figure ? FIGURE_RIM : [[0, 0]];
       for (const [dx, dy] of offsets) {
         const p = this.proxy();
         p.setTexture(o.texture.key, o.frame.name)

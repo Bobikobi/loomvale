@@ -69,3 +69,54 @@ vec4 depthBlurSample (vec2 uv) {
   return c * 0.0625;
 }
 `;
+
+/** What nextView reads of a Phaser camera (a real camera fits; `_follow` is Phaser's own, private field for the follow target). */
+export interface CameraLike {
+  width: number;
+  height: number;
+  zoomX: number;
+  zoomY: number;
+  originX: number;
+  originY: number;
+  scrollX: number;
+  scrollY: number;
+  lerp: { x: number; y: number };
+  followOffset: { x: number; y: number };
+  deadzone?: unknown;
+  useBounds?: boolean;
+  panEffect?: { isRunning: boolean };
+  worldView: View;
+  _follow?: { x: number; y: number } | null;
+  clampX?(x: number): number;
+  clampY?(y: number): number;
+}
+
+/** The part of a camera's view the buffer needs. */
+export interface View {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where the camera's view will be when this frame is drawn. The world's update runs before the camera takes its follow step (its `preRender`), so `worldView` is the last frame's: read as it is, the buffer
+ * would sit one step of the walk behind the picture (about 3 px at the figure's pace). The same follow step is taken here on a copy: the follow target, its lerp and the bounds, as Camera.preRender
+ * does. A camera that follows nothing, has a deadzone or is panning keeps its own view.
+ */
+export function nextView(cam: CameraLike): View {
+  const follow = cam._follow;
+  const v = cam.worldView;
+  if (!follow || cam.deadzone || cam.panEffect?.isRunning) return v;
+  const lerp = cam.lerp;
+  const step = (from: number, to: number, t: number): number => (to - from) * t + from;
+  let sx = step(cam.scrollX, follow.x - cam.followOffset.x - cam.width * cam.originX, lerp.x);
+  let sy = step(cam.scrollY, follow.y - cam.followOffset.y - cam.height * cam.originY, lerp.y);
+  if (cam.useBounds && cam.clampX && cam.clampY) {
+    sx = cam.clampX(sx);
+    sy = cam.clampY(sy);
+  }
+  const w = cam.width / cam.zoomX;
+  const h = cam.height / cam.zoomY;
+  return { x: sx + cam.width * 0.5 - w * 0.5, y: sy + cam.height * 0.5 - h * 0.5, width: w, height: h };
+}

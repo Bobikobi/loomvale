@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { DEPTH_BAND, DEPTH_BLUR_GLSL, DEPTH_CLASS, DEPTH_EDGE_PX, depthMix, depthPx, depthShare, depthTint, touchesBand } from '../src/depth-blur.js';
+import { DEPTH_BAND, DEPTH_BLUR_GLSL, DEPTH_CLASS, DEPTH_EDGE_PX, depthMix, depthPx, depthShare, depthTint, nextView, touchesBand, type CameraLike } from '../src/depth-blur.js';
 
 /** The foot blur's numbers (public #1030, the owner's depth ruling): the curve, the pieces' flat colour, and the way a sample of the side buffer becomes a radius. */
 describe('the curve', () => {
@@ -55,5 +55,34 @@ describe('the shader text', () => {
   test('names the buffer and the strength, and reads the frame only through its own samples', () => {
     for (const u of ['uDepth', 'uDepthOn', 'depthBlurSample', 'uMainSampler']) expect(DEPTH_BLUR_GLSL).toContain(u);
     expect(DEPTH_BLUR_GLSL).toContain(String(DEPTH_BAND.toFixed(2)));
+  });
+});
+
+/** The buffer is drawn in the world's update, before the camera's follow step; nextView takes that step on a copy (a real camera's preRender, written out). */
+describe('the view the frame will be drawn with', () => {
+  const cam = (over: Partial<CameraLike> = {}): CameraLike => ({
+    width: 1920, height: 1080, zoomX: 1, zoomY: 1, originX: 0.5, originY: 0.5, scrollX: 100, scrollY: 50, lerp: { x: 1, y: 1 }, followOffset: { x: 0, y: 0 },
+    worldView: { x: 100, y: 50, width: 1920, height: 1080 }, _follow: { x: 1000, y: 700 }, ...over,
+  });
+  test('a camera that follows with lerp 1 is already where the figure is', () => {
+    const v = nextView(cam());
+    expect(v.x).toBeCloseTo(1000 - 960, 9);
+    expect(v.y).toBeCloseTo(700 - 540, 9);
+    expect(v.width).toBe(1920);
+  });
+  test('a lerp takes the fraction of the step', () => {
+    const v = nextView(cam({ lerp: { x: 0.5, y: 0.25 } }));
+    expect(v.x).toBeCloseTo(100 + (40 - 100) * 0.5, 9);
+    expect(v.y).toBeCloseTo(50 + (160 - 50) * 0.25, 9);
+  });
+  test('the bounds clamp the step', () => {
+    const v = nextView(cam({ useBounds: true, clampX: (x) => Math.max(0, Math.min(30, x)), clampY: (y) => y }));
+    expect(v.x).toBe(30);
+  });
+  test('nothing followed, a deadzone or a pan keeps the view it has', () => {
+    const view = { x: 5, y: 6, width: 1920, height: 1080 };
+    expect(nextView(cam({ _follow: null, worldView: view }))).toBe(view);
+    expect(nextView(cam({ deadzone: {}, worldView: view }))).toBe(view);
+    expect(nextView(cam({ panEffect: { isRunning: true }, worldView: view }))).toBe(view);
   });
 });
