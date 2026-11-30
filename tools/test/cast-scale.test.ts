@@ -1,11 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
 import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H } from '../../game/src/contact.js';
 import { readPng } from '../src/pngcache.js';
-import { CAST_SCALE, carryPoint, castUrl, cutHeightOf, inCast, opaqueHeight, originOf, overlayOf, paletteOf, ratioOf, reduceCell, reduceSheet, shrinks, shrinkSheet, shrunkSize, type CastSprite, type Rgba } from '../src/kit/cast-scale.js';
+import { buildCast, CAST_SCALE, carryPoint, castUrl, cutHeightOf, inCast, opaqueHeight, originOf, overlayOf, paletteOf, ratioOf, reduceCell, reduceSheet, shrinks, shrinkSheet, shrunkSize, type CastSprite, type Rgba } from '../src/kit/cast-scale.js';
 
 const INK = [20, 20, 30] as const;
 const SKIN = [200, 150, 120] as const;
@@ -97,6 +99,25 @@ describe('the rubble heap keeps the height it had before the table (DECISIONS 20
   test('no row of the table sets it, so it follows the figure\'s factor: its 54 px sheet is reduced to 40', () => {
     expect(CAST_OBJECT_ART_H['props/rubble']).toBeUndefined();
     expect(Math.round((54 * FIGURE_ART_H) / FIGURE_DRAWN_ART_H)).toBe(40);
+  });
+});
+
+describe('the camp fires keep their opaque heights from before the table', () => {
+  test.each([['campfire_lit', 43], ['campfire_unlit', 38]])('%s is reduced to %i art px', (name, height) => {
+    const publicDir = mkdtempSync(join(tmpdir(), 'cast-campfire-'));
+    try {
+      const ref = `core/base-kit:props/${name}`;
+      const url = `kit/core/props/${name}.png`;
+      mkdirSync(join(publicDir, 'kit/core/props'), { recursive: true });
+      copyFileSync(new URL(`../../content/${url}`, import.meta.url), join(publicDir, url));
+      const { overlay } = buildCast({ [ref]: { url, w: 64, h: 64, frames: 1, density: 4 } }, publicDir);
+      const cast = overlay[ref]!;
+      const png = readPng(join(publicDir, cast.url));
+      expect(opaqueHeight(png, cast.w!, cast.h!, 1, 1)).toBe(height);
+      expect(cutHeightOf(ref)).toBeUndefined();
+    } finally {
+      rmSync(publicDir, { recursive: true, force: true });
+    }
   });
 });
 
