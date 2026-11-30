@@ -18,6 +18,10 @@ export class GradePass extends Phaser.Filters.Controller {
   grade: GradeRow = IDENTITY_GRADE;
   fig: [number, number] = [0.5, 0.5];
   aspect = 16 / 9;
+  /** the foot blur's side buffer (painted-depth-blur.ts) and how much of it the pass takes, 0 to 1; 0 leaves the frame as drawn */
+  depth: { glTexture: unknown } | undefined;
+  depthOn = 0;
+  screen: [number, number] = [1920, 1080];
   constructor(camera: Phaser.Cameras.Scene2D.Camera) {
     super(camera, 'FilterGrade');
     this.active = false;
@@ -46,9 +50,14 @@ export function installGrade(game: Phaser.Game): boolean {
         constructor(manager: Manager) {
           super('FilterGrade', manager, undefined, GRADE_FS);
         }
+        override setupTextures(c: GradePass, textures: unknown[]): void {
+          textures[1] = c.depth?.glTexture;
+        }
         override setupUniforms(c: GradePass): void {
           const p = this.programManager;
           const g = c.grade;
+          p.setUniform('uDepth', 1);
+          p.setUniform('uDepthOn', [c.depth && c.depthOn > 0 ? c.depthOn : 0, c.screen[1], 1 / c.screen[0], 1 / c.screen[1]]);
           // GLSL's mat3 is column by column: the row-major matrix is sent transposed
           const m = g.mat;
           p.setUniform('uMat', [m[0]!, m[3]!, m[6]!, m[1]!, m[4]!, m[7]!, m[2]!, m[5]!, m[8]!]);
