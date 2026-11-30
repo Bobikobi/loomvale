@@ -168,6 +168,16 @@ export class PaintedPool {
     }
   }
 
+  /** How many lights the pool laid in the last frame (the counters, B14): none while its passes are hidden. */
+  get litCount(): number {
+    return this.images[0]?.visible ? this.lastLights.length : 0;
+  }
+
+  /** The passes laid over the scene (B16: each is a blend over the whole frame while it is visible). */
+  get passes(): readonly Phaser.GameObjects.Image[] {
+    return this.images;
+  }
+
   /** The number of passes laid over the scene, and the map's size in texels (for the cost report). */
   report(): { passes: number; map: [number, number]; blend: BlendPair | null; boxes: number; box: number } {
     return { passes: this.images.length, map: [this.w, this.h], blend: this.blends, boxes: this.boxes.length, box: this.size };

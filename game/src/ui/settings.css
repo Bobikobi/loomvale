@@ -137,7 +137,8 @@
   filter: none;
 }
 
-:root[data-motion='reduced'] .toast {
+:root[data-motion='reduced'] .toast,
+:root[data-motion='reduced'] .tracker {
   transition: none;
 }
 
