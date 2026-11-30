@@ -42,16 +42,16 @@ function fourConnected(from: Tile, tiles: Tile[]): boolean {
 }
 
 describe('the walk on open ground (measurable 1)', () => {
-  test('holding right for 1.9 s moves the feet 10 tiles', () => {
+  test('holding right for ten steps of the walk (4.06 s) moves the feet 10 tiles', () => {
     const w = new Walker();
     w.place([0, 0]);
     const x0 = w.x;
-    hold(w, [1, 0], 1900);
+    hold(w, [1, 0], 10 * STEP_MS);
     expect(Math.abs((w.x - x0) / ART_PX - 10)).toBeLessThanOrEqual(0.3);
     expect(w.y).toBe(ART_PX / 2);
   });
 
-  test('right and down for 1.9 s move the feet 10 tiles in a straight line, 7.07 on each axis', () => {
+  test('right and down for ten steps of the walk move the feet 10 tiles in a straight line, 7.07 on each axis', () => {
     const controls = keyboard();
     controls.down('ArrowRight');
     controls.down('ArrowDown');
@@ -60,8 +60,8 @@ describe('the walk on open ground (measurable 1)', () => {
     const w = new Walker();
     w.place([0, 0]);
     const [x0, y0] = [w.x, w.y];
-    for (let t = 0; t < 1900; t += FRAME) {
-      w.frame(input, Math.min(FRAME, 1900 - t), STEP_MS, open);
+    for (let t = 0; t < 10 * STEP_MS; t += FRAME) {
+      w.frame(input, Math.min(FRAME, 10 * STEP_MS - t), STEP_MS, open);
       expect(Math.abs(w.x - x0 - (w.y - y0))).toBeLessThan(1e-6);
     }
     expect(Math.abs((w.x - x0) / ART_PX - 7.07)).toBeLessThanOrEqual(0.3);

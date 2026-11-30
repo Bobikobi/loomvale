@@ -9,7 +9,7 @@
  * figure and the animal walk on the walk map.
  *
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
- * clock, shadow (off), fog (the fog's own clock); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
+ * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
@@ -22,6 +22,7 @@ import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
+import { CloudShade } from './painted-cloud-shade';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { edgeTintsFromHour } from './painted-sun-edge';
@@ -840,6 +841,8 @@ export class PaintedMount {
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
   private lit?: Lit;
+  /** the cloud shade over the ground by day (painted-cloud-shade.ts); `hold=cloud` leaves it off */
+  private cloudShade?: CloudShade;
   /** the wind at the hour now (the table's field, wind.ts): the leaning pieces, the ground cover, the meadow's pass and the water's streaks read it */
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
@@ -1173,6 +1176,7 @@ export class PaintedMount {
     const x = this.x0 * T;
     const y = this.y0 * T;
     const textures = w.textures;
+    if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
       this.buildStream(x, y);
       return;
@@ -3411,6 +3415,7 @@ export class PaintedMount {
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
+    this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);

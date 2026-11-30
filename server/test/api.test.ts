@@ -482,6 +482,8 @@ function openSquare(state: State, side: number): Tile {
 }
 
 describe('the free walk on the server (NEXT 22 c)', () => {
+  // 20 s at the walk's old 190 ms a tile; the same distance at today's pace (DECISIONS 2026-11-29, the owner's pace pick c)
+  const walkMs = () => Math.round((20_000 * bundle.params.walk_step_ms) / 190);
   /**
    * A free walk at full speed on a diagonal, as the client reports it: the feet cross a corner every
    * `walk_step_ms * sqrt 2`, and the side tile goes first, at the same tick, so the reports stay four-way.
@@ -504,14 +506,14 @@ describe('the free walk on the server (NEXT 22 c)', () => {
     return reports;
   }
 
-  test('a 20 s diagonal walk at full speed passes from a fresh record, and a jump of 3 tiles is still refused', async () => {
+  test('a 43 s diagonal walk at full speed passes from a fresh record, and a jump of 3 tiles is still refused', async () => {
     const state = started();
     const corner = openSquare(state, 6);
     state.player.at = corner;
     const { base, store, clock } = await api(state);
-    const reports = diagonalWalk(corner, 5, 20_000);
+    const reports = diagonalWalk(corner, 5, walkMs());
     expect(reports.length).toBeGreaterThan(140);
-    clock.now += 20_000;
+    clock.now += walkMs();
     for (let i = 0; i < reports.length; i += 256) {
       const response = await post(base, '/moves', { version: store.record.version, moves: reports.slice(i, i + 256) });
       expect(response.status, await response.clone().text()).toBe(200);
@@ -529,9 +531,9 @@ describe('the free walk on the server (NEXT 22 c)', () => {
   test('the same walk charged by its four-way length would run dry', () => {
     // what the octile charge fixes: four-way steps cost 1.41 walk_step_ms per walk_step_ms on a diagonal
     const stepMs = bundle.params.walk_step_ms;
-    const reports = diagonalWalk([0, 0], 5, 20_000);
+    const reports = diagonalWalk([0, 0], 5, walkMs());
     const fourWay = reports.length * stepMs;
-    const refill = 20_000 + 2 * stepMs;
+    const refill = walkMs() + 2 * stepMs;
     expect(fourWay).toBeGreaterThan(refill + bundle.params.move_reach_max * stepMs);
   });
 });
