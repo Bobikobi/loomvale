@@ -72,7 +72,7 @@ export function installGrade(game: Phaser.Game): boolean {
           p.setUniform('uWinCol', [...t.windowColour, t.bars]);
           p.setUniform('uMist', [t.mist, t.mistClear, t.mistFull, t.mistDrift]);
           p.setUniform('uMistCol', [...t.mistColour, c.time]);
-          for (let i = 0; i < MAX_LAMPS; i++) p.setUniform(`uLamp${i}`, t.lamps[i] ?? [0, 0, 0, 1]);
+          for (let i = 0; i < MAX_LAMPS; i++) p.setUniform(`uLamp${i}`, t.lamps[i] ?? [0, 0, 0, 0]);
           for (let i = 0; i < MAX_WINDOWS; i++) p.setUniform(`uWin${i}`, t.windows[i] ?? [0, 0, 0, 0]);
         }
       } as unknown as typeof Phaser.Renderer.WebGL.RenderNodes.RenderNode,

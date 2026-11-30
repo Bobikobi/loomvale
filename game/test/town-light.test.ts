@@ -42,7 +42,7 @@ describe('one rule for every lamp', () => {
   test('every lamp of the town is one `lamp` row: the frame holds one radius and one gain for all of them', () => {
     const f = townFrame(DATA, 'valley-blk2x3', 1290, FLAT_NIGHT, toUv, 360, 16 / 9);
     expect(f.lamps.length).toBe(DATA.scenes['valley-blk2x3']!.lamps.length);
-        expect(new Set(f.lamps.map((l) => l[3])).size).toBe(1);
+    expect(new Set(f.lamps.map((l) => l[3])).size).toBe(1);
     expect(f.lamps[0]![3]).toBeCloseTo(DATA.lamp.radius / 360, 9);
     for (const l of f.lamps) expect(l[2]).toBeGreaterThan(0);
     const g = lampGain(FLAT_NIGHT, 1, { scale: ringAt(DATA.lamp.scale, 1290), floor: DATA.lamp.floor });

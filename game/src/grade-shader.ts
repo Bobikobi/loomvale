@@ -139,7 +139,7 @@ void main () {
   vec3 winC = vec3(0.0);
   if (uTown.x > 0.0) {
     float pool = 0.0;
-${unrolled(MAX_LAMPS, (i) => `    { vec4 L = uLamp${i}; if (L.w > 0.0) { vec2 dd = (p - (L.xy - vec2(0.0, L.z))) / L.w; float r2 = dot(dd, dd); if (r2 < 1.0) { float b = 1.0 - r2; pool = max(pool, b * b * b); } glass = max(glass, 1.0 - smoothstep(0.5, 1.0, length(p - L.xy) / uGlass.w)); } }`)}
+${unrolled(MAX_LAMPS, (i) => `    { vec4 L = uLamp${i}; if (L.w > 0.0) { vec2 dd = (p - (L.xy - vec2(0.0, L.z))) / L.w; float r2 = dot(dd, dd); if (r2 < 1.0) { float b = 1.0 - r2; pool = max(pool, b * b * b); } vec2 gd = p - L.xy; if (dot(gd, gd) < uGlass.w * uGlass.w) glass = max(glass, 1.0 - smoothstep(0.5, 1.0, length(gd) / uGlass.w)); } }`)}
     c = c * (1.0 + uLampGain * pool);
   }
   if (uTown.y > 0.0) {
@@ -148,11 +148,13 @@ ${unrolled(MAX_WINDOWS, (i) => `    { vec4 W = uWin${i}; if (W.w > 0.0) {
       vec2 dw = p - W.xy;
       vec2 hd = dw / (uTown.w * uTown.z);
       float hr2 = dot(hd, hd);
-      if (hr2 < 1.0) { float b = 1.0 - hr2; halo = max(halo, b * b * b); }
-      vec2 qa = abs(dw) / uTown.z;
-      float inside = (1.0 - smoothstep(W.z - 0.7, W.z, qa.x)) * (1.0 - smoothstep(W.w - 0.7, W.w, qa.y));
-      float bar = max(1.0 - smoothstep(0.4, 1.0, qa.x), 1.0 - smoothstep(0.4, 1.0, qa.y));
-      if (inside > winA) { winA = inside; winC = uWinCol.rgb * (1.0 - uWinCol.w * bar); }
+      if (hr2 < 1.0) {
+        float b = 1.0 - hr2; halo = max(halo, b * b * b);
+        vec2 qa = abs(dw) / uTown.z;
+        float inside = (1.0 - smoothstep(W.z - 0.7, W.z, qa.x)) * (1.0 - smoothstep(W.w - 0.7, W.w, qa.y));
+        float bar = max(1.0 - smoothstep(0.4, 1.0, qa.x), 1.0 - smoothstep(0.4, 1.0, qa.y));
+        if (inside > winA) { winA = inside; winC = uWinCol.rgb * (1.0 - uWinCol.w * bar); }
+      }
     } }`)}
     c = c * (1.0 + uHaloGain * halo);
   }

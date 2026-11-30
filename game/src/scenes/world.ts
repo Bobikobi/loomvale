@@ -2440,7 +2440,7 @@ export class WorldScene extends Phaser.Scene {
     // the town's lamps, windows and the evening's mist (town-light.ts): by the hour and the camera; `hold=nolights` and `hold=nomist` take them off for a still of the grade alone
     const base = m.groundLight();
     const frame = townFrame(
-      ((window as unknown as { __townLight?: TownLightData }).__townLight ?? townLight) as unknown as TownLightData,
+      townLight as unknown as TownLightData,
       m.scene.id,
       minute,
       base,

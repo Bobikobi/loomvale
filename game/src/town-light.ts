@@ -85,7 +85,6 @@ export function mistShare(d: number, m: Pick<TownLightData['mist'], 'clear' | 'f
   return m.max * t * t * (3 - 2 * t);
 }
 
-
 /** What the pass needs for a frame, in screen-height units (x scaled by the frame's width over its height, y up from the bottom) so a circle stays a circle. */
 export interface TownFrame {
   /** lamps: the glass's x and y, how far the lamp's foot lies below it, the pool's radius (height units); the unused ones have radius 0. The pool lies at the foot, the lit glass at the head. */
@@ -154,7 +153,8 @@ export function townFrame(
   const scene = data.scenes[sceneId];
   const level = ringAt(data.on, minute);
   const mist = ringAt(data.mist.on, minute) * data.mist.max;
-  if (!scene || level <= 0) return { ...NO_TOWN, mist, mistClear: data.mist.clear, mistFull: data.mist.full, mistDrift: data.mist.drift, mistColour: data.mist.colour };
+  if (!scene) return NO_TOWN;
+  if (level <= 0) return { ...NO_TOWN, mist, mistClear: data.mist.clear, mistFull: data.mist.full, mistDrift: data.mist.drift, mistColour: data.mist.colour };
   const artH = 1 / heightArt;
   const lamps: TownFrame['lamps'] = [];
   const windows: TownFrame['windows'] = [];
