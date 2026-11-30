@@ -324,7 +324,7 @@ describe('the packed kit', () => {
       expect(own.length, race).toBeGreaterThanOrEqual(23);
       all += own.length;
     }
-    expect(all).toBe(160);
+    expect(all).toBe(165);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 
