@@ -1105,12 +1105,17 @@
   flex: none;
 }
 
-/* a pocket chart on a desktop, where there is room beside the world */
+/* The pocket chart opens below the HUD's Map button. */
+.hud-map-anchor {
+  position: relative;
+}
+
 .hud-map {
-  position: fixed;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1;
+  display: flex;
   flex-direction: column;
   width: 176px;
   padding: 0;
@@ -1125,6 +1130,15 @@
   font-family: var(--font-body);
   text-align: left;
   cursor: pointer;
+}
+
+/* Keep the open chart clear of the touch navigation column. */
+.touch-on.landscape .hud-map {
+  right: var(--column-clear, 56px);
+}
+
+:root[data-stick-side='right'] .touch-on.landscape .hud-map {
+  right: 0;
 }
 
 /* the chart is the button's face, so the keyboard's focus rings it in the brightest gold rather than filling it */
@@ -1147,7 +1161,7 @@
 
 .hud-map-chart {
   display: block;
-  height: 148px;
+  height: var(--map-chart-h, 148px);
   margin: 4px;
   border: 2px solid var(--ui-well);
   border-image: var(--ui-hud-hair) 3 / var(--hud-edge);
@@ -1184,10 +1198,6 @@
 }
 
 @media (min-width: 900px) {
-  .hud-map {
-    display: flex;
-  }
-
   .panel.map {
     max-width: 1040px;
     max-height: 780px;

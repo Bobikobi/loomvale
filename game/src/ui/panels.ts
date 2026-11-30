@@ -47,7 +47,7 @@ import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
 import type { GameSession } from '../session-surface';
 import type { ActResult } from '../session-surface';
-import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, itemBenefit, itemName, journalGroups, questSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../text';
+import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
@@ -676,7 +676,7 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
           h('b', null, q.title),
           q.giver ? h('div', { class: 'muted' }, `For ${b.npcs[q.giver]?.name ?? q.giver}`) : null,
           h('p', null, q.summary),
-          h('ul', { class: 'steps' }, questSteps(b, s.state, id, s.tick).map((st) => h('li', { class: st.done ? 'done' : '' }, st.text))),
+          h('ul', { class: 'steps' }, visibleSteps(b, s.state, id, s.tick).map((st) => h('li', { class: st.done ? 'done' : '' }, st.text))),
         );
       }),
       done.length ? h('h3', null, 'Done') : null,
@@ -1133,9 +1133,9 @@ export function openMenu(ui: UI): void {
         button('Controls', go(() => openControls(ui))),
         button('Creators', go(() => openCreators(ui))),
         button('Credits', go(() => openCredits(ui))),
-        button('Send feedback', go(() => openFeedback(ui))),
+        button('Feedback', go(() => openFeedback(ui))),
         button('Report a problem', go(() => openReport(ui))),
-        button('About this demo', go(() => ui.aboutDemo())),
+        button('Demo', go(() => ui.aboutDemo())),
         button('Start over', go(() => startOver(ui)), 'danger'),
       ),
       h('p', { class: 'muted version' }, `${GAME_TITLE} demo - content ${app.bundle.tag.slice(0, 8)} - kernel ${KERNEL_VERSION}`),
@@ -1363,6 +1363,7 @@ function openControls(ui: UI): void {
         ['Back (B)', 'Esc or X - the B button'],
         ['Bag', 'I'],
         ['Journal', 'J'],
+        ['Show current quest', 'Select the gold counter in the top left'],
         ['Menu', 'M'],
       ].map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
