@@ -157,7 +157,7 @@ describe('the kit theme', () => {
     expect(svg('line-bevel')).toContain("fill='%232a2114' fill-rule='evenodd' d='M1 1H99V99H1Z M2 2V98H98V2Z'");
     expect(svg('line-good')).toContain("fill='%2384c450'");
     expect(svg('line-warn')).toContain("fill='%23f6a07f'");
-    // the pocket chart on a desktop wears the same ground and edge
+    // the pocket chart (opened from the HUD's Map button) wears the same ground and edge
     const map = /\n\.hud-map \{([^}]*)\}/.exec(kit)?.[1] ?? '';
     expect(map).toMatch(/background:\s*var\(--ui-black\) var\(--ui-grain\) repeat;/);
     expect(map).toMatch(/border-image:\s*var\(--ui-hud-line-bevel\) 3 \/ var\(--hud-edge\);/);
