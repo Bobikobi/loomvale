@@ -16,6 +16,7 @@ import {
   tagAt,
   walkableFor,
   wildKindOf,
+  wildNoise,
   wildReach,
   wildShown,
   wildStep,
@@ -44,6 +45,24 @@ function run(world: WildWorld, s: State, from: number, to: number, sense = STILL
 const spotOf = (i: number) => bundle.map.creatures!.spots[i]!;
 const d2 = (a: readonly number[], b: readonly number[]) => (a[0]! - b[0]!) ** 2 + (a[1]! - b[1]!) ** 2;
 
+function drinkingRoe(start: number) {
+  const s = started();
+  s.player.at = [4, 7];
+  const w = wildWorld(bundle);
+  const roe = w.animals.find((a) => a.spot === 15)!;
+  const path: number[][] = [];
+  const asleep = { ...STILL, asleep: true };
+  for (let ms = start; ms < start + 16_000; ms += bundle.params.wild.tick_ms) {
+    wildStep(bundle, w, s, asleep, ms);
+    if (roe.last !== ms || roe.c.state !== 'DRINK') continue;
+    path.push(...roe.path);
+    if (!roe.path.length && tagAt(bundle.map, roe.c.at[0] + roe.c.face[0], roe.c.at[1] + roe.c.face[1]) === 'water') {
+      return { s, w, roe, ms, path, asleep };
+    }
+  }
+  throw new Error('the roe did not stop at the water');
+}
+
 describe('the valley animals', () => {
   test('one animal stands at each spot whose kind has a behaviour, none is stepped before a pulse', () => {
     const w = wildWorld(bundle);
@@ -62,6 +81,48 @@ describe('the valley animals', () => {
     expect(wildKindOf(bundle, 'core/trout')).toMatchObject({ flight: 'swim', hours: [5, 22] });
     expect(wildKindOf(bundle, 'core/crow')).toMatchObject({ flight: 'fly', looksBack: true });
     expect(wildKindOf(bundle, 'core/roe')).toMatchObject({ tier: 'flee', small: false, alarm: 4 });
+  });
+
+  test.each([5, 17])('at %i:00 the roe walks to the bank, faces water and returns once in the window', (hour) => {
+    const start = ((hour + 12) % 24) * HOUR;
+    const { s, w, roe, ms, path, asleep } = drinkingRoe(start);
+    expect(hourOf(bundle, ms)).toBe(hour);
+    expect(path).toEqual([[5, 7], [6, 7], [7, 7]]);
+    expect(roe.c).toMatchObject({ at: [7, 7], face: [1, 0] });
+    const bank = [...roe.c.at];
+    run(w, s, ms + 100, ms + 1_600, asleep, 100);
+    expect(roe.c).toMatchObject({ at: bank, state: 'DRINK' });
+    let returned = false;
+    for (let tick = ms + 1_700; tick <= ms + 24_000; tick += 100) {
+      wildStep(bundle, w, s, asleep, tick);
+      if (returned) expect(roe.c.state).not.toBe('DRINK');
+      const spot = spotOf(roe.spot);
+      if (roe.c.state === 'IDLE' && roe.c.at[0] === spot.x && roe.c.at[1] === spot.y) returned = true;
+    }
+    expect(returned).toBe(true);
+  });
+
+  test('a noticed player interrupts DRINK with ALERT and the animal holds its tile facing the player', () => {
+    const { s, w, roe, ms } = drinkingRoe(5 * HOUR);
+    s.player.at = [6, 7];
+    run(w, s, ms + 100, ms + 800, STILL, 100);
+    expect(roe.c).toMatchObject({ state: 'ALERT', at: [7, 7], src: [6, 7], face: [-1, 0] });
+    expect(roe.path).toEqual([]);
+  });
+
+  test('a loud landing stone interrupts DRINK with FLEE from the landing tile', () => {
+    const { s, w, roe, ms, asleep } = drinkingRoe(5 * HOUR);
+    wildNoise(w, [6, 7], ms + 100);
+    run(w, s, ms + 100, ms + 800, asleep, 100);
+    expect(roe.c).toMatchObject({ state: 'FLEE', src: [6, 7], from: [7, 7] });
+  });
+
+  test('two runs with the same seed give the same drinking path', () => {
+    const a = drinkingRoe(5 * HOUR);
+    const b = drinkingRoe(5 * HOUR);
+    expect(a.path.length).toBeGreaterThan(0);
+    expect(a.path).toEqual(b.path);
+    expect(a.roe).toEqual(b.roe);
   });
 
   test('only the nearest awake_max within wake_tiles are stepped, nearest first', () => {

@@ -219,6 +219,21 @@ export function restoreHint(b: Bundle, s: PublicState, restoreId: string, tick =
   return next ? `It does not open by hand. ${next.text}` : 'It does not open by hand.';
 }
 
+/** G3: no more than this many steps of a quest are in view at once; the next is revealed by the one before. */
+export const MAX_VISIBLE_STEPS = 3;
+
+/**
+ * The steps of a quest that may be shown (G3): all of them when it has no more than three, otherwise a window of
+ * three that starts at the first open step, so finished ones scroll away and the next one appears as the last closes.
+ */
+export function visibleSteps(b: Bundle, s: PublicState, questId: string, tick = s.tick): ReturnType<typeof questSteps> {
+  const steps = questSteps(b, s, questId, tick);
+  if (steps.length <= MAX_VISIBLE_STEPS) return steps;
+  const first = steps.findIndex((st) => !st.done);
+  const start = first < 0 ? steps.length - MAX_VISIBLE_STEPS : Math.min(first, steps.length - MAX_VISIBLE_STEPS);
+  return steps.slice(start, start + MAX_VISIBLE_STEPS);
+}
+
 export function activeQuests(b: Bundle, s: PublicState): string[] {
   return Object.keys(s.player.quests)
     .filter((id) => s.player.quests[id] === 'active' && b.quests[id])
