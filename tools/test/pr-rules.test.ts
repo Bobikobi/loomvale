@@ -262,6 +262,8 @@ describe('the privacy review notice (public #995)', () => {
   });
   it('holds a path list that stays narrow', () => {
     expect(PRIVACY_PATHS.test('web/src/pages/api/feedback.ts')).toBe(true);
+    expect(PRIVACY_PATHS.test('tools/src/loop/claims.ts')).toBe(true);
+    expect(PRIVACY_PATHS.test('tools/src/hub/claims.ts')).toBe(true);
     expect(PRIVACY_PATHS.test('web/src/dev')).toBe(false);
     expect(PRIVACY_PATHS.test('xweb/src/dev/auth.ts')).toBe(false);
     expect(PRIVACY_PATHS.test('game/src/session.ts')).toBe(false);
