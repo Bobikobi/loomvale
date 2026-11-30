@@ -26,6 +26,6 @@ export * from './world';
 export * from './wild/den';
 export * from './wild/seat';
 export * from './wild/valley';
-export { THINK_MS, awake, type Creature, type WildEvent, type WildKind, type WildState } from './wild/types';
+export { THINK_MS, awake, wildHeadDown, type Creature, type WildEvent, type WildKind, type WildState } from './wild/types';
 export * from './fight';
 export * from './events';
