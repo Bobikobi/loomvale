@@ -7,7 +7,7 @@
  *
  * Idempotent: a row id comes from the source (`hub:<answer file>:<pick key>`), so a rerun adds nothing. The mapping from his pick words to a verdict is
  * an explicit table; a pick word it does not hold stops the backfill and prints itself. Only what he said becomes a row: an option he did not pick has none,
- * a free-text answer with no choice has none (counted as skipped), and a recipe is joined only where the shown picture IS a draft by hash.
+ * free text and picks explicitly ruled to have no verdict are counted as skipped, and a recipe is joined only where the shown picture IS a draft by hash.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -62,8 +62,14 @@ export const CARD_RULES: readonly CardRule[] = [
 
 const LIKED = new Set([
   'like', 'Keep this grade', 'I like it: derive clothing kinds from it', 'Yes, aim for this', 'A place as it is',
+  'Clear language - go on with this way', 'Good - this is how woods should look',
+  'Ground is right - go on to the things and shadows on it', 'Right - go on (light and the game next)',
+  'Right direction', 'This is the direction - build the whole valley this way',
 ]);
-const REJECTED = new Set(['no', 'No', 'none of these', 'Needs work', 'Better, but something is still off', 'Keep as was']);
+const REJECTED = new Set([
+  'no', 'No', 'none of these', 'Needs work', 'Better, but something is still off', 'Keep as was',
+  'Lines still bother me (write where)', 'Off direction',
+]);
 /** one option picked among alternatives of a picture, a size or a look */
 const BEST = new Set([
   '1 Side rails', "2 - 51 on today's land", '51 - the size written on 11.11', 'A', 'A - fitted to our tree', 'A, the valley at dusk', 'B',
@@ -75,6 +81,22 @@ const ACCEPTED = new Set([
   'Yes, 45 frames (right)', "Yes, D is the skeleton's", 'Yes, cut them', 'Yes: split every outfit this way', 'yes', 'Yes, keep exploring this direction',
   'Yes, put it in the game', 'Its objects only', 'Partly: I will write what',
 ]);
+type PickDecision = Verdict | { verdict: null; why: string };
+
+// These rulings apply only on the named card.
+const CARD_PICK_VERDICTS = new Map<string, PickDecision>([
+  ['ground-library-1130:Keep only the codes I write below', { verdict: null, why: 'a filter by the note, no verdict' }],
+  ['ground-library-1130:Bring back the codes I write below', { verdict: null, why: 'a filter by the note, no verdict' }],
+  ['ground-only-1130:Reviewed, notes below', { verdict: null, why: 'notes carry the verdict' }],
+  ['ground-trials-1130-2:Off', 'rejected'],
+  ['ground-trials-1130-ai:Close - worth another round (write what)', 'rejected'],
+  ['ground-whole-1130:Not now', { verdict: null, why: 'deferred' }],
+  ['valley-build-block-1201:Close - worth another round (write what)', 'rejected'],
+  ['valley-depth-foot:OLD row gradient', 'best'],
+  ['valley-finished-1130:Off', 'rejected'],
+  ['valley-things-shadows-1201:Keep the sand path', 'best'],
+  ['valley-v1-grain-1201-2:A - as drawn (fine detail kept)', 'liked'],
+]);
 
 export class UnmappedPick extends Error {
   constructor(readonly card: string, readonly key: string, readonly pick: string) {
@@ -82,15 +104,22 @@ export class UnmappedPick extends Error {
   }
 }
 
-/** The verdict of one pick, or null for an answer that is no verdict (free text). A policy card's choice is `accepted` whatever its words. */
-export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean): Verdict | null {
-  if (pick === undefined) return null;
+function decidePick(pick: string | undefined, card: string, key: string, policy: boolean): PickDecision {
+  if (pick === undefined) return { verdict: null, why: 'free text, no choice' };
+  const cardVerdict = CARD_PICK_VERDICTS.get(`${card}:${pick}`);
+  if (cardVerdict !== undefined) return cardVerdict;
   if (LIKED.has(pick)) return 'liked';
   if (REJECTED.has(pick)) return 'rejected';
   if (BEST.has(pick)) return 'best';
   if (ACCEPTED.has(pick)) return 'accepted';
   if (policy) return 'accepted';
   throw new UnmappedPick(card, key, pick);
+}
+
+/** The verdict of one pick, or null for a skipped answer. */
+export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean): Verdict | null {
+  const decision = decidePick(pick, card, key, policy);
+  return typeof decision === 'string' ? decision : decision.verdict;
 }
 
 /* ---- the hub ---- */
@@ -141,10 +170,10 @@ export interface Options {
   drafts?: DraftLookup;
 }
 
-export function defaultOptions(): Options {
+export function defaultOptions(hubDir = join(homedir(), 'Projects/GAME/.scratch/hub')): Options {
   return {
-    answersDir: join(REPO_ROOT, '.scratch/verdict-sources/answers'),
-    hubDir: join(homedir(), 'Projects/GAME/.scratch/hub'),
+    answersDir: join(hubDir, 'answers'),
+    hubDir,
     landsFile: join(REPO_ROOT, '.scratch/verdict-sources/PICKS-final-0911.history.jsonl'),
     landsTable: join(REPO_ROOT, 'tools/standards/lands-verdicts.json'),
     chatFile: join(REPO_ROOT, 'tools/standards/chat-verdicts.json'),
@@ -172,14 +201,15 @@ export function hubRows(o: Options, report: Report['hub']): VerdictRow[] {
       const card = spec?.cards.find((c) => c.id === key);
       const text = p.pick ?? p.text;
       const policy = rule?.policy === true || (rule === undefined && cardImages(card).length === 0);
-      let verdict: Verdict | null;
+      let decision: PickDecision;
       try {
-        verdict = pickVerdict(p.pick, answer.id, key, policy);
+        decision = decidePick(p.pick, answer.id, key, policy);
       } catch (e) {
         if (e instanceof UnmappedPick) { report.unmapped.push(e.message); continue; }
         throw e;
       }
-      if (verdict === null) { report.skipped.push({ id: `hub:${stem}:${key}`, why: 'free text, no choice' }); continue; }
+      if (typeof decision !== 'string') { report.skipped.push({ id: `hub:${stem}:${key}`, why: decision.why }); continue; }
+      const verdict = decision;
       const shown: ShownRef[] = cardImages(card).map((path) => shownRef(path, o.drafts));
       report.shown += shown.length;
       report.shownFound += shown.filter((s) => s.sha256 !== undefined).length;
