@@ -188,6 +188,11 @@ export class CastLayer {
     return caster;
   }
 
+  /** Every registered caster, read-only: the foot blur's side buffer draws the standing ones (painted-depth-blur.ts). */
+  get entries(): readonly Caster[] {
+    return this.casters;
+  }
+
   /** The caster an image was registered as, for a node that is ready or taken. */
   of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Caster | undefined {
     return this.casters.find((c) => c.image === image);

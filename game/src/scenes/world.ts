@@ -117,6 +117,7 @@ import { nodeLook } from '../growth';
 import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
+import { DepthBlur, type DepthItem } from '../painted-depth-blur';
 import { gradeAt } from '../grade-shader';
 import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
@@ -445,6 +446,8 @@ export class WorldScene extends Phaser.Scene {
   /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
   private grade: GradePass | undefined;
   private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
+  /** the foot blur's half-resolution side buffer (painted-depth-blur.ts), read by the grade's pass */
+  private depthBlur: DepthBlur | undefined;
   private frameLook = { strength: 0.3, radius: 0.8 };
   private frameKey = '';
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
@@ -2412,6 +2415,8 @@ export class WorldScene extends Phaser.Scene {
       try {
         if (installGrade(this.game)) {
           this.grade = new GradePass(cam);
+          this.depthBlur = new DepthBlur(this, 'painted:depth-blur', this.scale.width, this.scale.height);
+          this.grade.depth = this.depthBlur;
           cam.filters.external.add(this.grade);
         }
       } catch {
@@ -2437,9 +2442,33 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const rows = (this.gradeRows ??= lightRowsOf(m.scene));
     const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
-    if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    if (!row) {
+      g.depthOn = 0;
+      return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    }
     const v = cam.worldView;
     g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
+    this.stepDepth(g, row.k, m.hold.has('noblur'));
+  }
+
+  /**
+   * The foot blur (depth-blur.ts): the side buffer of this frame's standing things and how much of it the pass takes. It comes in with the grade (the grade's `k` carries it in and out over the
+   * same hours, so it does not pop where the pass is taken off) and is off under `hold=noblur`. The buffer follows the canvas; nothing is drawn while the blur is off.
+   */
+  private stepDepth(g: GradePass, k: number, off: boolean): void {
+    const d = this.depthBlur;
+    const on = off ? 0 : Math.min(1, Math.max(0, k / 0.35));
+    g.depthOn = d ? on : 0;
+    if (!d || on <= 0) return;
+    const cam = this.cameras.main;
+    g.screen = [cam.width, cam.height];
+    d.fit(cam.width, cam.height);
+    const items: DepthItem[] = [];
+    for (const c of this.cast?.entries ?? []) {
+      if (c.layer !== 'standing' || !c.enabled) continue;
+      items.push({ img: c.image, foot: c.image.depth, figure: c.image === this.player });
+    }
+    d.update(cam, items);
   }
 
   /** The stencil's copy of the player takes the player's frame, place, flip and crop, every frame. */

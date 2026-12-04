@@ -10,6 +10,8 @@
  * `k` 0 is the frame exactly as the engine drew it: the pass is then taken off, not run with nothing to do (painted-grade.ts `active`).
  */
 
+import { DEPTH_BLUR_GLSL } from './depth-blur';
+
 /** A row's grade. Missing fields are the engine's own (the matrix the identity, the curve flat, the tints none). */
 export interface GradeRow {
   /** how much of the graded colour is taken, 0 to 1; 0 is the engine's colour and takes the pass off */
@@ -160,12 +162,13 @@ uniform vec4 uSecA;
 uniform vec3 uSecB;
 varying vec2 outTexCoord;
 const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
+${DEPTH_BLUR_GLSL}
 const vec2 SEC0 = vec2(${Math.cos((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[0] * Math.PI) / 180).toFixed(6)});
 const vec2 SEC1 = vec2(${Math.cos((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFixed(6)});
 const vec2 SEC2 = vec2(${Math.cos((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)});
 const float SEC_COSW = ${Math.cos((SECOND_HALF_DEG * Math.PI) / 180).toFixed(6)};
 void main () {
-  vec4 src = texture2D(uMainSampler, outTexCoord);
+  vec4 src = depthBlurSample(outTexCoord);
   if (uCurve.w <= 0.0) { gl_FragColor = src; return; }
   vec3 c = src.a > 0.0 ? src.rgb / src.a : src.rgb;
   vec3 v = clamp(uMat * c, 0.0, 1.0);
