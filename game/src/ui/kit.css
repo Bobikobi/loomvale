@@ -1,108 +1,10 @@
-/* The kit: one window with five pages, in the Field Kit's materials
-   (DECISIONS 2026-10-20), worn in the theme "B, canvas" (DECISIONS 2026-10-23,
-   game/src/ui/theme.css): the oiled-wood frame, a canvas inset, dark plates
-   for the tabs and the buttons, a paper card. Bag carries what you carry,
-   Outfit what you wear, Skills what you can do, Shop the stall's draft, and
-   Journal opens the ledger. The character belongs to Outfit alone. The mobile
-   layout is one column; from 900px the bag and the card stand side by side.
-   The Field Kit's rules here use the theme's tokens only, no colour of their
-   own (tools/test/ui-theme.test.ts). */
+/* Gear and trading use two cells in one warm frame. */
 
-.panel.bag {
-  width: 100%;
-  max-width: 560px;
-  height: 100%;
-  overflow: hidden;
-}
-
-.panel.bag .panel-body {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  background: transparent;
-  padding: 0 14px 16px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-/* A sideways phone spends its height on the skill map; the right column holds its details. */
-@media (max-width: 899px) {
-  .panel.bag.tree-open {
-    max-width: calc(100vw - 16px);
-  }
-
-  .panel.bag.tree-open > header {
-    min-height: 44px;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
-  .panel.bag.tree-open .panel-body {
-    padding-bottom: 8px;
-  }
-
-  .panel.bag.tree-open .kit-tabs {
-    margin-bottom: 0;
-  }
-
-  .panel.bag.tree-open .kit-caption {
-    display: none;
-  }
-
-  .panel.bag.tree-open .kit-body {
-    padding-top: 0;
-  }
-
-  .panel.bag.tree-open .tree-main {
-    gap: 4px;
-  }
-}
-
-/* the pages' tabs: the gold words on one line, the open one underlined */
-.panel.bag .kit-tabs {
-  margin: 0 0 6px;
-  gap: 0;
-  flex-wrap: nowrap;
-}
-
-.panel.bag .kit-tabs .btn.tab {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 4px;
-}
-
-/* the page under the tabs: a line that says what it is, then the page on the window's own black */
 .kit-caption {
   margin: 0;
   padding: 2px 0 6px;
   font: 400 var(--kit-text) / 1.15 var(--font);
   color: var(--kit-ink-soft);
-}
-
-.kit-body,
-.panel.bag .kit-worn,
-.panel.bag .shop {
-  flex: 1;
-  min-height: 0;
-  padding: 4px 0 0;
-  background: transparent;
-}
-
-.kit-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 200px minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-.kit-body.bag-only {
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-
-.kit-body.skills-only {
-  grid-template-rows: minmax(0, 1fr);
 }
 
 /* ------------------------------------------------------------ the worn strip */
@@ -115,8 +17,10 @@
 
 .kit-slot {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: clamp(44px, 3vw, 56px);
+  height: clamp(44px, 3vw, 56px);
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -156,15 +60,6 @@
   outline: none;
 }
 
-.kit-slot.big {
-  width: 54px;
-  height: 54px;
-}
-
-.kit-slot.big .sprite {
-  transform: none;
-}
-
 .kit-toggle {
   position: static;
   margin: 2px auto 0;
@@ -182,11 +77,14 @@
   border: 0;
   background: transparent;
   color: var(--kit-plate-ink);
+  box-shadow: var(--ui-metal-bevel);
+  text-shadow: var(--ui-metal-lettering);
 }
 
 .kit-toggle button.on {
   background: var(--kit-brass);
   color: var(--kit-on-gold);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 .kit-effects {
@@ -239,13 +137,16 @@
   font: 400 var(--kit-text) / 1 var(--font);
   padding: 4px 12px;
   border: 1px solid var(--kit-brass-dark);
-  background: transparent;
+  background: var(--ui-gold-2);
   color: var(--kit-ink);
+  box-shadow: var(--ui-metal-bevel);
+  text-shadow: var(--ui-metal-lettering);
 }
 
 .kit-filter.on {
   background: var(--kit-brass);
   color: var(--kit-on-gold);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 .kit-cap {
@@ -254,25 +155,16 @@
   white-space: nowrap;
 }
 
-.kit-grid,
-.kit-card-body,
-.kit-skills,
-.kit-worn {
+.kit-grid {
   scrollbar-width: thin;
   scrollbar-color: var(--kit-wood-light) transparent;
 }
 
-.kit-grid::-webkit-scrollbar,
-.kit-card-body::-webkit-scrollbar,
-.kit-skills::-webkit-scrollbar,
-.kit-worn::-webkit-scrollbar {
+.kit-grid::-webkit-scrollbar {
   width: 6px;
 }
 
-.kit-grid::-webkit-scrollbar-thumb,
-.kit-card-body::-webkit-scrollbar-thumb,
-.kit-skills::-webkit-scrollbar-thumb,
-.kit-worn::-webkit-scrollbar-thumb {
+.kit-grid::-webkit-scrollbar-thumb {
   background: var(--kit-wood-light);
 }
 
@@ -281,15 +173,15 @@
   min-height: 0;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(56px, 1fr);
   gap: 6px;
-  align-content: start;
   padding: 2px 0;
 }
 
 .kit-cell {
   position: relative;
-  height: 56px;
+  min-height: 56px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -298,7 +190,7 @@
 }
 
 .kit-cell .sprite {
-  transform: scale(0.85);
+  transform: scale(1.5);
 }
 
 .kit-cell .count {
@@ -306,7 +198,7 @@
   right: 2px;
   bottom: 2px;
   padding: 0 3px;
-  background: var(--kit-paper);
+  background: var(--ui-gold-2);
   color: var(--kit-ink);
   font: 400 var(--kit-text-s) / 1 var(--font);
 }
@@ -317,9 +209,16 @@
   outline: none;
 }
 
-.kit-cell.on {
+.kit-cell.on,
+.kit-cell[aria-expanded='true'],
+.kit-slot[aria-expanded='true'] {
   border-color: var(--kit-brass);
   box-shadow: inset 0 0 0 1px var(--kit-brass);
+}
+
+.kit-cell[draggable='true'],
+.kit-slot[draggable='true'] {
+  cursor: grab;
 }
 
 .kit-cell.empty {
@@ -344,6 +243,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-inline-start: 8px; /* clear the bottom-left casting */
   font: 400 var(--kit-text) / 1 var(--font);
   color: var(--kit-ink);
 }
@@ -363,91 +263,6 @@
 
 /* ------------------------------------------------------------ the card */
 
-.kit-detail {
-  min-height: 0;
-}
-
-.panel.bag .detail.kit-card.empty {
-  height: auto;
-  max-height: none;
-  display: grid;
-  place-items: center;
-}
-
-.panel.bag .detail.kit-card {
-  height: 230px;
-  max-height: 230px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 12px;
-  background: var(--kit-paper);
-  color: var(--kit-ink);
-  border: 1px solid var(--kit-paper-line);
-}
-
-.panel.bag .detail .detail-head b {
-  font: 400 var(--kit-text-l) / 1 var(--font);
-}
-
-.panel.bag .detail .detail-head .sprite {
-  flex: none;
-  background-color: var(--kit-socket);
-  border: 1px solid var(--kit-edge);
-}
-
-.panel.bag .detail .detail-head .muted {
-  color: var(--kit-ink-soft);
-}
-
-.panel.bag .detail p {
-  margin: 4px 0;
-  font: 400 var(--kit-text) / 1.2 var(--font);
-}
-
-.panel.bag .detail .kit-desc {
-  color: var(--kit-ink);
-}
-
-.panel.bag .detail .muted {
-  color: var(--kit-ink-soft);
-}
-
-.panel.bag .detail .credit {
-  color: var(--kit-ink-soft);
-}
-
-.panel.bag .detail .actions {
-  flex: none;
-  margin-top: 8px;
-}
-
-.kit-card-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.panel.bag .btn:not(.tab):not(.close) {
-  min-height: 44px;
-  font: 400 var(--kit-text) / 1 var(--font);
-  background: transparent;
-  color: var(--kit-plate-ink);
-  border: 1px solid var(--kit-brass-dark);
-  box-shadow: none;
-}
-
-.panel.bag .btn:not(.tab):not(.close):hover:not(:disabled),
-.panel.bag .btn:not(.tab):not(.close):focus-visible {
-  background: var(--kit-brass);
-  color: var(--kit-on-gold);
-}
-
-.panel.bag .btn:not(.tab):not(.close):disabled {
-  color: var(--kit-ink-soft);
-  border-color: var(--kit-edge);
-}
-
 .kit-hint {
   margin: 0;
   padding: 8px;
@@ -461,183 +276,7 @@
 
 /* ------------------------------------------------------------ the skills page */
 
-.kit-skills {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 10px 12px;
-  background: var(--kit-paper);
-  color: var(--kit-ink);
-  border: 1px solid var(--kit-paper-line);
-  font: 400 var(--kit-text) / 1.2 var(--font);
-}
-
-.kit-skills .attr,
-.kit-skills .attr-name,
-.kit-skills .attr > .muted {
-  font-size: var(--kit-text);
-}
-
-.kit-skills .muted {
-  color: var(--kit-ink-soft);
-}
-
-.kit-skills .pips i {
-  width: 10px;
-  height: 10px;
-}
-
-.kit-skills .card {
-  margin-top: 6px;
-  background: var(--kit-canvas);
-  color: var(--kit-ink);
-  border: 1px solid var(--kit-edge);
-}
-
-/* ------------------------------------------------------------ the worn page */
-
-.kit-worn {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-}
-
-/* the stage keeps its own height in the scrolling column: shrunk, the five slots of a side ran over the row below */
-.worn-stage {
-  position: relative;
-  flex: none;
-  min-height: 320px;
-  padding: 10px 10px 48px;
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 64px;
-  align-items: center;
-  justify-items: center;
-  background: var(--kit-socket);
-  border: 1px solid var(--kit-edge);
-}
-
-.worn-stage .worn-slots {
-  gap: 20px;
-}
-
-.worn-stage .kit-toggle {
-  position: absolute;
-  left: 50%;
-  bottom: 6px;
-  transform: translateX(-50%);
-  margin: 0;
-}
-
-.worn-figure {
-  display: grid;
-  place-items: center;
-}
-
-.worn-figure .sprite {
-  transform: scale(2);
-}
-
-.worn-side {
-  padding: 10px 12px;
-  background: transparent;
-  color: var(--kit-ink);
-  border: 1px solid var(--kit-edge);
-}
-
-.worn-list {
-  display: grid;
-  gap: 4px;
-  margin-top: 8px;
-}
-
-.worn-row {
-  min-height: 44px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border: 0;
-  border-bottom: 1px solid var(--kit-paper-line);
-  background: transparent;
-  font: 400 var(--kit-text) / 1.1 var(--font);
-  color: var(--kit-ink);
-  text-align: left;
-}
-
-.worn-row:hover:not(:disabled),
-.worn-row:focus-visible {
-  border-color: var(--kit-brass-dark);
-  outline: none;
-}
-
-.worn-row:disabled {
-  color: var(--kit-ink-soft);
-}
-
-.worn-slot {
-  color: var(--kit-ink-soft);
-}
-
-.worn-name {
-  text-align: right;
-}
-
 /* ------------------------------------------------------------ the player's stall */
-
-.shop {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 8px;
-}
-
-.shop-bag,
-.shop-stall {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 8px 10px;
-  background: transparent;
-  color: var(--kit-ink);
-  border: 1px solid var(--kit-edge);
-}
-
-.panel .shop h3 {
-  margin: 0 0 6px;
-}
-
-.shop-item {
-  width: 100%;
-  min-height: 44px;
-  margin-bottom: 4px;
-  padding: 3px 6px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--kit-paper-line);
-  background: var(--kit-paper);
-  color: var(--kit-ink);
-  font: 400 var(--kit-text) / 1.1 var(--font);
-  text-align: left;
-  cursor: grab;
-}
-
-.shop-item:hover,
-.shop-item:focus-visible {
-  border-color: var(--kit-brass-dark);
-  outline: none;
-}
-
-.shop-item.on {
-  border-color: var(--kit-brass);
-  box-shadow: inset 0 0 0 1px var(--kit-brass);
-}
 
 .shop-name {
   flex: 1;
@@ -698,7 +337,7 @@
 .shop-note {
   margin: 6px 0 0;
   font: 400 var(--kit-text) / 1.2 var(--font);
-  color: var(--kit-ink-soft);
+  color: var(--ui-paper);
 }
 
 /* the price card stands over the stall on a solid ink ground: no scrim */
@@ -786,92 +425,257 @@
     font-size: 16px;
   }
 
-  .panel.bag {
+}
+
+/* The approved right dock has a single molding, with a thin metal divider. */
+.panel.dock-window {
+  position: fixed;
+  top: var(--window-bar);
+  right: 0;
+  bottom: 0;
+  width: 26vw;
+  height: calc(100dvh - var(--window-bar));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  box-shadow: none;
+  animation-name: window-fade;
+}
+
+.panel.split-window {
+  --kit-socket: color-mix(in srgb, var(--ui-gold-3) 30%, transparent);
+  --kit-socket-line: var(--ui-gold-3);
+  --kit-paper: var(--ui-gold-2);
+  --kit-wood-dark: var(--ui-gold-2);
+  --kit-canvas: var(--ui-gold-2);
+  --kit-plate: var(--ui-gold-2);
+  --paper: var(--ui-gold-2);
+  --cream: var(--ui-gold-2);
+  --wood: var(--ui-gold-2);
+  --top-cell: 46vh;
+}
+
+.panel.split-window.bag {
+  --top-cell: 58vh;
+}
+
+.panel.split-window > .panel-body {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, var(--top-cell)) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  padding: 0 10px;
+  overflow: hidden;
+}
+
+.window-cell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 4px;
+}
+
+.window-top {
+  border-bottom: 3px double var(--ui-gold-5);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.window-bottom {
+  gap: 6px;
+}
+
+.cell-title {
+  align-self: center;
+  margin: 0 auto 4px;
+}
+
+.window-bottom > .kit-bag {
+  flex: 1;
+}
+
+.kit-worn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.worn-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(48px, 4vw, 70px) minmax(0, 1fr) clamp(48px, 4vw, 70px);
+  align-items: center;
+  justify-items: center;
+  padding: 8px 4px 22px;
+  background: color-mix(in srgb, var(--ui-gold-2) 42%, transparent);
+  border: 1px solid var(--kit-edge);
+}
+
+.worn-stage .worn-slots {
+  gap: 16px;
+}
+
+.worn-stage .kit-toggle {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+}
+
+.worn-figure {
+  display: grid;
+  place-items: center;
+}
+
+.worn-figure .sprite {
+  transform: scale(3.2);
+  pointer-events: none;
+}
+
+.worn-side {
+  padding: 6px 8px 0;
+}
+
+.trader-stock,
+.shop-stall {
+  display: flex;
+  flex-direction: column;
+}
+
+.panel.dock-window .btn.tab {
+  color: var(--ui-gold-6);
+}
+
+.panel.shop .shop-jump,
+.panel.shop .row > .sprite {
+  background-color: var(--ui-gold-2);
+}
+
+.panel.shop .shop-jump {
+  background-image: none;
+}
+
+.shop-stall > .kit-caption {
+  margin-bottom: 6px;
+}
+
+.panel.item-plaque {
+  position: fixed;
+  z-index: 5;
+  width: min(270px, 46vw);
+  max-height: calc(100dvh - var(--window-bar) - 16px);
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--ui-gold-2);
+  border: 1px solid var(--ui-gold-4);
+  box-shadow: var(--ui-metal-bevel), 0 6px 18px color-mix(in srgb, var(--ui-gold-1) 40%, transparent);
+}
+
+.item-plaque p {
+  margin: 5px 0;
+}
+
+.item-plaque .actions {
+  margin-top: 8px;
+}
+
+@media (max-width: 899px) {
+  .panel.dock-window {
+    width: 54vw;
+  }
+
+  .panel.dock-window::after {
+    background-size: auto, 28px 28px, 28px 28px, 28px 28px, 28px 28px, auto 6px, auto 6px, 6px auto, 6px auto;
+  }
+
+  .panel.split-window.bag {
+    --top-cell: min(192px, 57%);
+  }
+
+  .panel.split-window .cell-title,
+  .panel.split-window .kit-caption,
+  .worn-side,
+  .kit-bag-head,
+  .worn-stage .kit-toggle {
+    display: none;
+  }
+
+  .window-cell {
+    padding-block: 6px;
+  }
+
+  .window-top:has(.kit-worn) {
+    padding-block: 4px 1px;
+  }
+
+  .worn-stage {
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr) minmax(0, 110px);
+    padding: 2px 4px;
+  }
+
+  .worn-stage .worn-slots {
     width: 100%;
-    max-width: 960px;
-    max-height: 780px;
+    gap: 2px;
   }
 
-  .panel.bag .kit-body.bag-only {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-rows: minmax(0, 1fr);
+  .worn-stage .kit-slot {
+    width: 100%;
+    height: 34px;
+    min-height: 34px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
   }
 
-  .panel.bag .kit-body.bag-only .kit-bag {
-    grid-area: 1 / 1 / 2 / 2;
+  .worn-stage .kit-slot .sprite {
+    transform: scale(0.55);
+    margin: -20px -6px;
+    flex: none;
   }
 
-  .panel.bag .kit-body.bag-only .kit-detail {
-    grid-area: 1 / 2 / 2 / 3;
-  }
-
-  .panel.bag .kit-body.bag-only .kit-detail .detail.kit-card {
-    height: 100%;
-    max-height: none;
-  }
-
-  .panel.bag .kit-body.bag-only .kit-detail .detail.kit-card.empty {
-    height: 100%;
-  }
-
-  .panel.bag .kit-body.skills-only {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-
-  .shop {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-
-  .kit-slot {
-    width: 54px;
-    height: 54px;
-  }
-
-  .kit-slot .sprite {
+  .worn-stage .kit-slot .lab {
+    position: static;
     transform: none;
+    order: 1;
+    padding: 0;
+    background: none;
   }
 
-
+  .worn-figure .sprite {
+    transform: scale(1.7);
+  }
 
   .kit-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .kit-cell {
-    height: 64px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 56px;
+    gap: 4px;
+    padding-block: 1px;
   }
 
   .kit-cell .sprite {
     transform: none;
   }
 
-  .panel.bag .detail.kit-card {
-    height: 210px;
-    max-height: 210px;
+  .kit-foot {
+    font-size: var(--kit-text-s);
   }
 
-  .kit-worn {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-rows: minmax(0, 1fr);
-    height: 100%;
-    overflow: hidden;
+  .panel.item-plaque {
+    width: min(230px, 75vw);
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .panel.dock-window {
+    width: 100vw;
   }
 
-  .worn-stage {
-    min-height: 0;
-    height: 100%;
-  }
-
-  .worn-figure .sprite {
-    transform: scale(3.2);
-  }
-
-  .worn-side {
-    height: 100%;
-    overflow-y: auto;
+  .worn-stage .kit-slot {
+    height: 44px;
+    min-height: 44px;
   }
 }
 
@@ -949,7 +753,7 @@
   flex: none;
   aspect-ratio: 48 / 49;
   border: var(--ui-line);
-  background: var(--ui-well);
+  background: var(--ui-gold-2);
   overflow: hidden;
 }
 
@@ -1023,7 +827,7 @@
 }
 
 .map-row.on {
-  background: var(--ui-well);
+  background: var(--ui-gold-2);
   box-shadow: inset 2px 0 0 var(--ui-gold-4);
 }
 
@@ -1261,4 +1065,3 @@
 .map-row.corner .map-ico {
   background: #eda83a;
 }
-

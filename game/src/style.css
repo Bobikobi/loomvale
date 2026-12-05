@@ -123,7 +123,7 @@ body {
 
 /* ------------------------------------------------------------ frames */
 
-/* the paper frames left; a window wears frame D (theme.css .ui-window) and so does the HUD (its rules below) */
+/* Windows use the shared theme. The HUD's frame is styled below. */
 .frame,
 .prompt {
   background: var(--paper);
@@ -1369,7 +1369,6 @@ body {
 .panel-layer {
   place-items: center;
   padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--ui-well) 82%, transparent);
 }
 
 .panel {
@@ -1412,6 +1411,32 @@ body {
   margin: 0;
 }
 
+/* The sign-up title spans the frame above the scrolling form. */
+.panel.signup {
+  padding-block: 9px;
+}
+
+.signup > .ui-plaque {
+  flex: none;
+}
+
+.panel .signup-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px;
+}
+
+.signup select,
+.signup input:not([type='checkbox']) {
+  color: var(--ui-paper);
+  background: var(--ui-well);
+}
+
+.signup input::placeholder {
+  color: var(--ui-paper-soft);
+  opacity: 1;
+}
+
 .panel header .btn.close {
   position: absolute;
   z-index: 4;
@@ -1423,10 +1448,10 @@ body {
   min-height: 44px;
   padding: 0;
   font-size: 0;
-  color: var(--ui-gold-5);
-  background: var(--ui-black);
+  color: var(--ui-gold-6);
+  background: var(--ui-well);
   border: 1px solid var(--ui-gold-3);
-  box-shadow: none;
+  box-shadow: var(--ui-metal-bevel);
 }
 
 /* the word stays "Close" for a screen reader and a test; the eye reads the cross */
@@ -1438,7 +1463,8 @@ body {
 .panel header .btn.close:hover,
 .panel header .btn.close:focus-visible {
   background: var(--ui-gold-5);
-  color: var(--ui-black);
+  color: var(--ui-well);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 .panel h3 {
@@ -1483,6 +1509,11 @@ body {
   background: transparent;
   border: 0;
   box-shadow: none;
+}
+
+.ui-window .btn.tab,
+.dialog .btn.option {
+  text-shadow: var(--ui-metal-lettering);
 }
 
 .btn.tab:hover:not(:disabled),
@@ -2693,35 +2724,36 @@ body {
 
 /* ------------------------------------------------------------ frame D: a button in a window */
 
-/* (DECISIONS 2026-10-28, theme.css) inside a window a button is the thin gold line round the
-   brightest gold word, 44 px at the least; picked or pointed at, it fills with gold and the word
-   turns black. The HUD's buttons keep their own look. */
+/* F1's metal on the controls, with a gold face on hover and keyboard focus. */
 :is(.panel, .dialog, .title-box) .btn:not(.tab, .option) {
   min-height: 44px;
   min-width: 44px;
   padding: 4px 14px;
   font: 400 var(--ui-text) / 1 var(--font);
   color: var(--ui-gold-6);
-  background: transparent;
+  background: var(--ui-well);
   border: var(--ui-line);
-  box-shadow: none;
+  box-shadow: var(--ui-metal-bevel);
+  text-shadow: var(--ui-metal-lettering);
 }
 
 :is(.panel, .dialog, .title-box) .btn:not(.tab, .option):hover:not(:disabled),
 :is(.panel, .dialog, .title-box) .btn:not(.tab, .option):focus-visible {
-  color: var(--ui-black);
+  color: var(--ui-well);
   background: var(--ui-gold-5);
+  text-shadow: var(--ui-cast-lettering);
   outline: none;
 }
 
 :is(.panel, .dialog, .title-box) .btn:not(.tab, .option):active:not(:disabled) {
-  box-shadow: none;
+  box-shadow: inset 1px 1px 0 var(--ui-gold-1), inset -1px -1px 0 var(--ui-gold-5);
 }
 
 :is(.panel, .dialog, .title-box) .btn:not(.tab, .option):disabled {
   opacity: 1;
   color: var(--ui-paper-soft);
   border-color: var(--ui-gold-2);
+  box-shadow: inset 1px 1px 0 var(--ui-gold-3), inset -1px -1px 0 var(--ui-gold-1);
 }
 
 :is(.panel, .dialog, .title-box) .btn.big:not(.tab, .option) {
@@ -2740,6 +2772,7 @@ body {
 :is(.panel, .dialog, .title-box) .btn.danger:not(.tab, .option):focus-visible {
   color: var(--ui-black);
   background: var(--ui-warn);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 /* a desktop: the window keeps the phone's frame and proportions, centred, never edge to edge */

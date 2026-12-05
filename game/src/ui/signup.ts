@@ -71,17 +71,23 @@ export function offerSignup(ui: UI): void {
   const server = gameServer();
   if (server === undefined) return;
   const layer: Layer = { el: h('div', { class: 'layer panel-layer' }) };
-  const box = h('div', { class: 'panel signup ui-window', role: 'dialog', 'aria-label': 'Make an account' });
+  const plaque = h('h2', { class: 'ui-plaque', hidden: true });
+  const content = h('div', { class: 'panel-body signup-body' });
+  const box = h('div', { class: 'panel signup ui-window', role: 'dialog', 'aria-label': 'Make an account' }, plaque, content);
   layer.el.append(box);
   ui.push(layer);
   const close = () => ui.pop(layer);
-  const say = (...children: (Node | string)[]) => box.replaceChildren(...children);
+  const say = (title: string | null, ...children: HTMLElement[]) => {
+    plaque.hidden = title === null;
+    plaque.textContent = title;
+    content.replaceChildren(...children);
+  };
   const note = h('p', { class: 'error', role: 'status' });
 
   const providers = () => {
     const email = h('input', { type: 'email', placeholder: 'Your email', autocomplete: 'email', class: 'name' });
     say(
-      h('h2', { class: 'ui-plaque' }, 'Keep this game with an account'),
+      'Keep this game with an account',
       h('p', null, 'Make an account and your valley comes with you.'),
       button('Continue with Google', () => (window.location.href = `${server}/auth/google/start`), 'big'),
       button('Continue with Discord', () => (window.location.href = `${server}/auth/discord/start`), 'big'),
@@ -112,12 +118,12 @@ export function offerSignup(ui: UI): void {
       void post(server, '/auth/signup', body)
         .then((reply) => {
           if (reply.status === 201) {
-            say(h('h2', { class: 'ui-plaque' }, `Welcome, ${reply.body.name ?? ''}`), h('p', { role: 'status' }, reply.body.opening === 'kept' ? KEPT_NOTICE : FRESH_NOTICE), button('Continue', () => window.location.assign('/'), 'big'));
+            say(`Welcome, ${reply.body.name ?? ''}`, h('p', { role: 'status' }, reply.body.opening === 'kept' ? KEPT_NOTICE : FRESH_NOTICE), button('Continue', () => window.location.assign('/'), 'big'));
             return;
           }
           if (reply.body.reason === 'under-age') {
             // the demo stays open: the one place this box sends a player
-            say(h('p', null, reply.body.error ?? 'You cannot make an Loomvale account.'), h('a', { class: 'btn big', href: reply.body.demo ?? '/' }, 'Back to the demo'));
+            say(null, h('p', null, reply.body.error ?? 'You cannot make an Loomvale account.'), h('a', { class: 'btn big', href: reply.body.demo ?? '/' }, 'Back to the demo'));
             return;
           }
           note.textContent = reply.body.error ?? 'The account could not be made.';
@@ -129,7 +135,7 @@ export function offerSignup(ui: UI): void {
         });
     });
     say(
-      h('h2', { class: 'ui-plaque' }, 'One more step'),
+      'One more step',
       h('label', { class: 'name-row' }, 'Name ', name),
       h('fieldset', null, h('legend', null, 'Date of birth'), day, month, year),
       h('label', null, agree, ' One person, one account in a world.'),
