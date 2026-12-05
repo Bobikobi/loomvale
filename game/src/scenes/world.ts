@@ -85,6 +85,7 @@ import { groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type M
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
+import { BASE_FRAME, standSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -2657,12 +2658,39 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     if (frame === undefined && pose === undefined && this.carryFigure(false)) return;
+    if (frame === undefined && pose === undefined && this.standOnBase(s)) return;
     const { key: k, flip } = this.playerFrame(s.facing, 'walk', this.lookOf(s));
     const info = this.b.sprites[k];
     const frames = info?.frames ?? 1;
     if (info?.stride) this.showPlayer(k, pose ?? frames - 1, flip);
     else if (frames === 1) this.showPlayer(k, undefined, flip);
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
+  }
+
+  /**
+   * On the painted page the figure at rest is the race's base body B (figure-base.ts), not the last pose of the old walk sheet: its sheet and
+   * whether it is flipped, or none on the pixel ground, for another look or a worn set, and while the base sheet is still on its way.
+   */
+  private baseStand(s: GameSession): { key: string; flip: boolean } | undefined {
+    if (!app.painted || !this.figureIsClipFigure(s)) return undefined;
+    const race = this.b.races[s.state.player.race];
+    const base = race ? standSheet(race.sprite, s.facing) : undefined;
+    return base && base.key in this.b.sprites && this.textures.exists(base.key) ? base : undefined;
+  }
+
+  /** At rest on the painted page: the base body's sheet is fetched after the figure first stands (its clips load in the background), so the stand is taken up once the sheet is here. */
+  private takeUpBaseStand(s: GameSession): void {
+    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || s.busy || this.auto || this.figure.active || this.blinkUntil > 0 || this.holdsLarge()) return;
+    const base = this.baseStand(s);
+    if (base && (this.player.texture.key !== base.key || this.player.flipX !== base.flip || String(this.player.frame.name) !== String(BASE_FRAME))) this.faceFrame();
+  }
+
+  /** The stand on the base body, drawn; false when there is none (the walk sheet's stand shows). */
+  private standOnBase(s: GameSession): boolean {
+    const base = this.baseStand(s);
+    if (!base) return false;
+    this.showPlayer(base.key, BASE_FRAME, base.flip);
+    return true;
   }
 
   /** The frame of the walk: the pose for the distance walked on a stride sheet, the leg of the step on the others. */
@@ -2965,6 +2993,7 @@ export class WorldScene extends Phaser.Scene {
     this.playSong(s);
     this.placeLantern(s);
     if (RICH.motion && !app.painted) this.idle(s, time);
+    if (app.painted) this.takeUpBaseStand(s);
     this.workTick(s);
     this.drawFishing(s, time);
     this.drawBusy(s);
