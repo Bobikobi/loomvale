@@ -200,6 +200,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown) */
+  falling?: boolean;
   veil?: Phaser.GameObjects.Container;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
@@ -1640,13 +1642,13 @@ export class PaintedMount {
   /**
    * The figure behind a wall's ragged base (painted-occlude.ts, footings): where she stands on a footing's columns, behind its row and under the wall's strips, her frame and its eight edge
    * copies are drawn only above that row, and her contact patch is not drawn (it lies below the row). A crop of the sprite, so nothing of the land is painted over; run after the strips,
-   * which are asked for the whole frame. Her fall in the death clip crops her too, so a figure cut by someone else is left as it is.
+   * which are asked for the whole frame. A fall crops her itself, so the footing lets go on the fall's first frame (before the fall's own crop starts) and a figure cut by someone else is left as it is.
    */
   private stepFooting(): void {
     const p = this.world.player;
     const [ox, oy] = this.origin;
     const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
-    const row = this.footings && under && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
+    const row = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
     if (row === undefined) {
       if (this.footed) {
         p.setCrop();
