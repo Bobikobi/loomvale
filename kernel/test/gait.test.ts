@@ -40,8 +40,13 @@ describe('the gaits', () => {
   });
 
   test('an old move without a gait reads walk, and the reach follows the gait', () => {
-    const far: [number, number] = [state.player.at[0] + 4, state.player.at[1]];
     const walkMs = walkStepMs(bundle, state);
+    // four tiles in a straight line that the map lets the player walk (the spawn's east side is not open on every map)
+    const lines: [number, number][] = [[4, 0], [-4, 0], [0, 4], [0, -4]];
+    const far = lines
+      .map(([dx, dy]): [number, number] => [state.player.at[0] + dx, state.player.at[1] + dy])
+      .find((at) => step(bundle, state, { t: 'move', at, gait: 'walk' }, state.player.movedAt + 2 * walkMs).ok);
+    if (!far) throw new Error('no straight four-tile walk from the spawn');
     const plain = step(bundle, state, { t: 'move', at: far }, state.player.movedAt + 2 * walkMs);
     const walked = step(bundle, state, { t: 'move', at: far, gait: 'walk' }, state.player.movedAt + 2 * walkMs);
     expect(plain).toEqual(walked);
