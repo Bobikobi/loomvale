@@ -77,7 +77,13 @@ export const GUST_WAVES = [[0.55, 5.3, 0], [0.3, 2.9, 1.1], [0.15, 1.7, 4.2]] as
 
 /** A gust that passes: a slow swell with quicker shivers on it, -1 to 1, the same for the whole scene at its own moment. */
 export function gust(t: number): number {
-  return GUST_WAVES.reduce((sum, [share, period, shift]) => sum + share * Math.sin((2 * Math.PI * t) / period + shift), 0);
+  let sum = 0;
+  const angle = 2 * Math.PI * t;
+  for (let i = 0; i < GUST_WAVES.length; i += 1) {
+    const wave = GUST_WAVES[i]!;
+    sum += wave[0] * Math.sin(angle / wave[1] + wave[2]);
+  }
+  return sum;
 }
 
 /** The shore's foam: its outer edge in scene px from the bank and how it breathes. One constant set for every land. */
