@@ -2,11 +2,12 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
-## v0.1.17 - 2026-12-05
+## v0.1.17 - 2026-12-06
 
 What players notice
 - The painted valley from the V1 painting is now the game's valley. The walk map was worked out again from the painting's own cells and levels, so the figure walks where the picture says it can, and ledges and stairs are marked without a patch over the painting (#1109). The trader's stall moves to the nook of the square, and some of the opening's legs are shorter (a coin for Maru 81 to 57 steps, three fruits 37 to 17, north meadow 17 to 7). The figure also takes one step closer to the town wall: the blocked row behind the wall is open.
 - The figure's normal pace is now a light run at 364 ms a tile, with a slower walk beside it at 0.70 of that pace, 520 ms a tile. Press T to toggle the slow walk. On a phone a small tilt of the stick is the slow walk, a middle tilt the normal pace and a full tilt the run. A "Slow walk" chip shows in the left row while it is on, also through a pause, and keys are ignored while paused (#1102, #1120).
+- The game's windows take the layout picked on 5 December. Gear and trading share one narrow window on the right, top to bottom: the outfit around the figure in body order, or the trader's goods, above the bag; an item's words show in a small panel beside it on hover or tap. Skills is its own screen, the tree over the painted landscape with each node's details on a plaque beside it. The labelled menu shows only while a window is open; at rest play keeps the HUD and hotkeys. On a phone the right window takes about half the width and the bag scrolls in two rows. The 3D door uses the same windows (#1113).
 - Roe now graze, drink and stand on guard from their own drawn frames. From the side the head lowers in three frames before the graze instead of snapping down. A front-facing roe no longer jumps sideways when it starts to graze or drink (#1103, #1105, #1111).
 - A fleeing roe no longer stands frozen in a dead end: it bolts past the threat or turns to look at once. A startled hare now runs 6 to 9 tiles before it drops flat, where it used to vanish where it sat (#1124).
 - Rain and wind have sound. Rain follows the sky, is quieter and muffled inside a shop, and the wind follows the gusts you see on the grass and trees. The old fixed wind loop is gone (#1101).
