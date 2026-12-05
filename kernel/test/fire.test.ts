@@ -33,7 +33,8 @@ const QUEST = 'test/vigil';
 const WOOD = 'core/log';
 const STONE = 'core/stone';
 const KINDLING = 'test/kindling';
-const AT: Tile = [7, 8];
+// the player stands one tile west of the fire; on the painted valley (V1) the river runs one column further west than before, so the hearth stands in the west meadow
+const AT: Tile = [3, 8];
 const DUSK = 400_000;
 const DAWN = 850_000;
 
@@ -48,7 +49,7 @@ function world(): Bundle {
   const fire: Prop = {
     id: FIRE,
     sprite: 'core/base-kit:props/standing_stone',
-    x: 8,
+    x: 4,
     y: 8,
     w: 1,
     h: 1,
@@ -184,8 +185,8 @@ describe('feeding a fire', () => {
     });
 
     const far = structuredClone(ready);
-    far.player.at = [5, 8];
-    expect(step(b, far, { t: 'feed', fire: FIRE, item: WOOD, at: [5, 8] }, 0)).toEqual({
+    far.player.at = [1, 8];
+    expect(step(b, far, { t: 'feed', fire: FIRE, item: WOOD, at: [1, 8] }, 0)).toEqual({
       ok: false,
       error: 'That is too far away.',
     });
