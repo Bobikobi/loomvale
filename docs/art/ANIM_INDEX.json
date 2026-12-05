@@ -1,12 +1,12 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 459,
+  "cells": 478,
   "in game": 222,
   "draft only": 62,
-  "missing": 175,
-  "asked": 326,
-  "askedMissing": 86
+  "missing": 194,
+  "asked": 344,
+  "askedMissing": 104
  },
  "tagged_drafts": 12329,
  "required": [
@@ -204,6 +204,30 @@
   },
   {
    "gap": "B7",
+   "body": "hare",
+   "verb": "run",
+   "views": 3,
+   "inGame": 0,
+   "draftOnly": 0
+  },
+  {
+   "gap": "B7",
+   "body": "roe",
+   "verb": "run",
+   "views": 3,
+   "inGame": 0,
+   "draftOnly": 0
+  },
+  {
+   "gap": "B7",
+   "body": "wolf",
+   "verb": "run",
+   "views": 3,
+   "inGame": 0,
+   "draftOnly": 0
+  },
+  {
+   "gap": "B7",
    "body": "crow",
    "verb": "flee",
    "views": 3,
@@ -212,31 +236,7 @@
   },
   {
    "gap": "B7",
-   "body": "hare",
-   "verb": "flee",
-   "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
-  },
-  {
-   "gap": "B7",
-   "body": "roe",
-   "verb": "flee",
-   "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
-  },
-  {
-   "gap": "B7",
    "body": "sparrow",
-   "verb": "flee",
-   "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
-  },
-  {
-   "gap": "B7",
-   "body": "wolf",
    "verb": "flee",
    "views": 3,
    "inGame": 0,
@@ -7630,6 +7630,39 @@
     },
     {
      "body": "crow",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "run",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
      "verb": "idle",
      "view": "front",
      "state": "in game",
@@ -7832,6 +7865,39 @@
     },
     {
      "body": "hare",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "run",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
      "verb": "idle",
      "view": "front",
      "state": "in game",
@@ -8025,6 +8091,39 @@
       "89d52ed58edbff6b",
       "9a8ed33b3b25ffbd"
      ]
+    },
+    {
+     "body": "roe",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "run",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     },
     {
      "body": "roe",
@@ -8224,6 +8323,39 @@
       "c1a52e40696bde1f",
       "c72cc42ada690f30"
      ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "run",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     },
     {
      "body": "sparrow",
@@ -8500,6 +8632,39 @@
       "b1a32cc6b0b887b8",
       "d6bdedacaf3881e6"
      ]
+    },
+    {
+     "body": "trout",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "run",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     },
     {
      "body": "trout",
@@ -8932,6 +9097,50 @@
     {
      "body": "wolf",
      "verb": "land",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "run",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "run",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "run",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "run",
      "view": "three-quarter",
      "state": "missing",
      "asked": false,

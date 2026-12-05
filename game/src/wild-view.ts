@@ -13,7 +13,7 @@ export interface WildDrawn {
   at: [number, number];
   /** the unit step it is walking along now, or the way it faces when it stands */
   heading: [number, number];
-  /** tiles it covers in this think: 0 standing, about 4 at a walk, 8 at a run */
+  /** tiles it covers in this think: 0 standing, 1 or 2 at a walk and 3 or 4 at a run at the shipped paces */
   tiles: number;
 }
 
@@ -82,20 +82,30 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
 
 export type WildVerb = CreatureClipInfo['verb'];
 
-/** The verb a pose asks for: a lowered head is drinking when the animal is at the water, grazing otherwise. */
-export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creature['state']): WildVerb {
+/** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
+export function wildRuns(tiles: number, walkStepMs: number): boolean {
+  return tiles > Math.ceil(THINK_MS / walkStepMs);
+}
+
+/**
+ * The verb a pose asks for. A moving animal runs when it flees, or when it covers more tiles in a think than a walk does (`fast`:
+ * the last think of a flight can end in another state). A lowered head is drinking when the animal is at the water, grazing otherwise.
+ */
+export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], fast = false): WildVerb {
+  if (pose === 'walk') return fast || state === 'FLEE' ? 'run' : 'walk';
   if (pose !== 'lowered') return pose;
   return state === 'DRINK' ? 'drink' : 'graze';
 }
 
 /**
- * The sheet a posed animal shows facing `dir`, and whether the code lowers its head. A pose with no sheet of its own for this kind
- * and view shows the idle sheet, held still when it is not idle, and a head that should be down is then lowered by code (`dip`).
+ * The sheet a posed animal shows facing `dir`, and whether the code lowers its head. A running animal with no run sheet for this
+ * kind and view shows its walk sheet. Any other pose with no sheet of its own shows the idle sheet, held still when it is not
+ * idle, and a head that should be down is then lowered by code (`dip`).
  */
-export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
-  const asked = wildVerb(pose, state);
+export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir, fast = false): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
+  const asked = wildVerb(pose, state, fast);
   const own = creatureClipFor(sprites, kind, asked, dir);
   if (own) return { verb: asked, found: own, dip: false };
-  const verb: WildVerb = asked === 'walk' ? 'walk' : 'idle';
+  const verb: WildVerb = asked === 'walk' || asked === 'run' ? 'walk' : 'idle';
   return { verb, found: creatureClipFor(sprites, kind, verb, dir), dip: pose === 'lowered' };
 }

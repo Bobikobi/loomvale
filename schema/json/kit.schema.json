@@ -1261,7 +1261,7 @@
                       ]
                     },
                     "verb": {
-                      "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).",
+                      "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) or run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster).",
                       "anyOf": [
                         {
                           "const": "walk",
@@ -1281,6 +1281,10 @@
                         },
                         {
                           "const": "alert",
+                          "type": "string"
+                        },
+                        {
+                          "const": "run",
                           "type": "string"
                         }
                       ]
