@@ -33,6 +33,19 @@ ANCH = {"left": (64, 104), "front": (74, 122), "back": (59, 109)}
 FLECK_BAND, FLECK_MAX = 16, 12
 PLACE_BAR = 2
 
+# Gate f, the head-down table, per view. "cells" holds what the shipped head-down loops read (graze, drink), accepted by the manager's eye
+# and standing where their idle stands; the bar is a two-sided band HEAD_MARGIN outside them. Measures, against the shipped idle of the view:
+#   drop    side view only: how far the head's top (the front 35% of the width) comes down, in back-line heights, in every frame;
+#   differ  the pixels in the figure or the idle's first frame but not both, mean over the frames, over the idle's mean area.
+# What does not lower must fall below: side idle, walk, alert read differ 0.05, 0.34, 0.30; front 0.06, 0.16, 0.06 (walk frames up to 0.21).
+# "differ" also grows when a figure is merely moved sideways (the front idle moved 9 px reads 0.87), so it means a lowered head only where
+# gate h passes; the band's upper end fails that too. The earlier front bar, 0.50, was met only through such an offset (DECISIONS 2026-12-05).
+# The band says that the head is down and not more: legs, shape and reading stay with gate g and the eye.
+HEAD_MARGIN = 0.25
+HEAD_CELLS = {"left": {"drop": (0.351, 0.351), "differ": (0.695, 0.711)}, "front": {"differ": (0.306, 0.320)}}
+# From behind no head-down cell is accepted (both parked): the old one-sided bar stays until one is, uncalibrated.
+HEAD_BACK_FLOOR = 0.50
+
 
 def strip_flecks(c, ground, ramps):
     """One kit frame (RGBA, 128) without the world's flecks that touch the figure at the ground. A fleck is a cluster (8-neighbour) of
@@ -195,6 +208,37 @@ def place_gate(frames, view):
     ref = sheet_frames(K / f"roe_idle_{view}.png")
     mid, got = (float(np.median([stands_at(f[..., 3] > 0, view) for f in fr])) for fr in (ref, frames))
     return ("PASS" if abs(got - mid) <= PLACE_BAR else "FAIL", f"{'hind feet' if view == 'left' else 'box middle'} x {got:.1f} vs idle {mid:.1f}: {got - mid:+.1f} px (bar {PLACE_BAR})")
+
+
+def head_band(view, measure):
+    lo, hi = HEAD_CELLS[view][measure]
+    return round(lo * (1 - HEAD_MARGIN), 2), round(hi * (1 + HEAD_MARGIN), 2)
+
+
+def head_measures(frames, view):
+    """Gate f's two measures of a graze or drink loop (the table above): {"differ": x} and, in the side view, "drop"."""
+    ref = ref_stats(view)
+    idle = [f[..., 3] > 0 for f in ref["frames"]]
+    ms = [f[..., 3] > 0 for f in frames]
+    out = {"differ": float(np.mean([(m ^ idle[0]).sum() for m in ms]) / np.mean([m.sum() for m in idle]))}
+    if view == "left":
+        def head_top(m):
+            ys, xs = np.nonzero(m)
+            return ref["row"] - np.nonzero(m[:, xs.min():xs.min() + int(0.35 * (xs.max() - xs.min() + 1))].any(1))[0].min()
+        out["drop"] = float((np.median([head_top(m) for m in idle]) - max(head_top(m) for m in ms)) / ref["bl"])
+    return out
+
+
+def head_gate(frames, view):
+    got = head_measures(frames, view)
+    if view == "back":
+        return ("PASS" if got["differ"] >= HEAD_BACK_FLOOR else "FAIL", f"differs from the idle's first frame by {got['differ']:.2f} (bar at least {HEAD_BACK_FLOOR:.2f}, uncalibrated: no accepted cell from behind)")
+    ok, text = True, []
+    for name, value in got.items():
+        lo, hi = head_band(view, name)
+        ok = ok and lo <= round(value, 2) <= hi
+        text.append(f"{name} {value:.2f} (band {lo:.2f}-{hi:.2f})")
+    return ("PASS" if ok else "FAIL", "head down: " + "; ".join(text))
 
 
 def ref_stats(view):
@@ -453,27 +497,7 @@ def gate(out, view, verb=None):
     seam = step(fr[-1], fr[0])
     res["e_seam"] = ("PASS" if seam <= max(steps) else "FAIL", f"last->first {seam} px changed vs largest step inside {max(steps)} (steps {steps})")
     # f: motion (graze, drink): the head must be lowered, not wobbling (public #1066: an accepted clip passes its tool, a rejected one fails it).
-    # Side view: the head's top (the front 35% of the width) at least 20% of the back-line height below the idle's, in EVERY frame.
-    # Front/back views: the head hangs in front of / behind the body and the silhouette top hardly moves, so the measure is the pose's difference
-    # from the idle's first frame: the mean share of the idle's area that differs (mask XOR) at least 0.50.
-    # Calibrated on the cells: accepted graze/drink left (head drop 0.35; xor 0.70, 0.71) and graze front (xor 0.88) pass; rejected graze back (xor 0.24) and drink front (xor 0.33) fail.
-    if clip not in ("graze", "drink"):
-        res["f_motion"] = ("N/A", f"no lowered head is asked of {clip}")
-    else:
-        im_ = [f[..., 3] > 0 for f in ref["frames"]]
-        g_ = ref["row"]
-
-        def head_top(m):
-            ys, xs = np.nonzero(m)
-            sub = m[:, xs.min():xs.min() + int(0.35 * (xs.max() - xs.min() + 1))] if view == "left" else m
-            return g_ - np.nonzero(sub.any(1))[0].min()
-        m_ = [f[..., 3] > 0 for f in fr]
-        xor = float(np.mean([(m ^ im_[0]).sum() for m in m_]) / np.mean([m.sum() for m in im_]))
-        if view == "left":
-            drop = (float(np.median([head_top(m) for m in im_])) - max(head_top(m) for m in m_)) / ref["bl"]
-            res["f_motion"] = ("PASS" if drop >= 0.20 and xor >= 0.50 else "FAIL", f"head top lowered by {drop:.2f} of the back-line height in every frame (bar 0.20); pose differs from the idle's by {xor:.2f} of its area (bar 0.50)")
-        else:
-            res["f_motion"] = ("PASS" if xor >= 0.50 else "FAIL", f"pose differs from the idle's first frame by {xor:.2f} of its area (bar 0.50; the silhouette top cannot show a head hung in front of or behind the body)")
+    res["f_motion"] = head_gate(fr, view) if clip in ("graze", "drink") else ("N/A", f"no lowered head is asked of {clip}")
     for k, (v, t) in res.items():
         print(k, v, t)
     (out / "gates.json").write_text(json.dumps(res, indent=1))
