@@ -42,6 +42,8 @@ export const CARD_RULES: readonly CardRule[] = [
   { match: /^anim-trial-1114$/, subject: 'clip', tool: null, perKey: { P: 'pixellab', G: 'gpt' } },
   { match: /^human-moves-|^creature-clips-|^wolf-.*-2211$|^valley-animals-board$/, subject: 'clip', tool: null },
   { match: /^bridge-|^block-in-game-|^valley-ground-after-fix$/, subject: 'land-mend-join', tool: 'land-seam' },
+  // 05.12 (manager ruling, public #1066): the two join cards judged the repaired joins of the valley (Gemini repaint of the join bands, the code seam check): card specs valley-ground-joins-1201 and valley-full-joins-town-1201.
+  { match: /^valley-ground-joins-|^valley-full-joins-/, subject: 'land-mend-join', tool: 'land-seam' },
   { match: /^valley-grade-result$|^valley-grade-probe$/, subject: 'grade-light', tool: 'grade' },
   { match: /^valley-grade-target$|^look-v11d-|^water-1116$|^valley-rain-wash$|^valley-lake-marks$|^valley-depth-blur$/, subject: 'grade-light', tool: null },
   { match: /^ring-lands-o3-|^lands-originals-|^lands-pieces-|^repaint-trial-1116$/, subject: 'land-draw', tool: 'gemini-land' },
