@@ -109,7 +109,7 @@ Each one sentence, three options, A the recommendation, and the default this pag
 
 ## Sources
 
-- [BESTIARY.md](BESTIARY.md) sections 1, 2, 4 and 5 (the twelve, the rules, the open questions); [FIRST_MAP.md](FIRST_MAP.md) (the regions, their climate and danger, the passes and the descent); [TONE.md](TONE.md) (the rating line, the gore line); [GAME_RULES.md](GAME_RULES.md) G30, G34, G35, G45, G46, G64; [MATERIALS.md](MATERIALS.md) sections 1, 2 and 6; [GAP_RDR2.md](GAP_RDR2.md) sections 2 and 8.
+- [BESTIARY.md](BESTIARY.md) sections 1, 2, 4 and 5 (the twelve, the rules, the open questions); [FIRST_MAP.md](FIRST_MAP.md) (the regions, their climate and danger, the passes and the descent); [TONE.md](TONE.md) (the rating line, the gore line); [GAME_RULES.md](GAME_RULES.md) G30, G34, G35, G45, G46, G64; [MATERIALS.md](MATERIALS.md) sections 1, 2 and 6; a comparison study (kept private) sections 2 and 8.
 - [HUNTING.md](HUNTING.md) sections 5, 6, 8, 9, 10 and 11 (the tools, the goods and the carcass, the kinds by danger tier, the pay and its cap, the rating's rules, the open questions).
 - DECISIONS.md: 2026-10-25 (the ambient creatures wait for the redraw), 2026-10-29 (movement: four poses a loop), 2026-10-30 (the hunt foundations: the fields this page is written in).
 - Code: `schema/src/index.ts` (`CreatureKind`, `Hunt`, `HUNT_WAYS`, `GOODS`); `content/core/map.json` (`creatures`); `content/core/params.json` (`hunt`, `open_tiers`); `kernel/src/hunt.ts`; `tools/src/check.ts` (`checkHunt`).

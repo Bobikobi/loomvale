@@ -2875,7 +2875,7 @@ export const MapBody = Type.Object(
       Type.Integer({
         minimum: 1,
         maximum: 99,
-        description: 'The frame of the map\'s tiles: 1 until a change moves the authored ground inside a larger map (docs/design/EXPERIENCE_AUDIT.md, gap M5). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.',
+        description: 'The frame of the map\'s tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.',
       }),
     ),
     moved: Type.Optional(

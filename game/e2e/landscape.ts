@@ -1,8 +1,8 @@
 /**
- * Proves the phone's landscape layout in a real browser (the owner, 30.10: landscape play with a floating stick and
- * buttons in the Wild Rift grammar). A phone on its side, 800 by 360 CSS px: the body wears `landscape`, the portrait
+ * Proves the phone's landscape layout in a real browser (the owner, 30.10: play with
+ * a floating-stick landscape layout). A phone on its side, 800 by 360 CSS px: the body wears `landscape`, the portrait
  * pad is gone, the HUD stands in one band along the top and clear of every button, every button keeps its floor
- * (A 60 px, B and Sneak 48, the column 44: Wild Rift's size and density, the owner through the manager, 30.10)
+ * (A 60 px, B and Sneak 48, the column 44: sizes approved by the owner through the manager, 30.10)
  * and in the right half, no two overlap, nothing reads under 12 px; a thumb landing in the left half raises the
  * stick at that point (a ring of 96 px or more), its push walks the player, its lift lets the stick fade and the
  * walk stop; the column's Menu opens the menu (a window covers the buttons, as in portrait, so B arrives as the controls' press). Every check waits on a condition, never on a fixed time.

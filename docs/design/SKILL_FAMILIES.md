@@ -165,7 +165,7 @@ Six rows for `pnpm check` (proposed). Each row reads the content and the bundle'
 | F1 | One shape | every craft family has 2 small family nodes (`craft_speed_pct` 5, then `craft_chance_pct` 5, the first hanging from the school's first major, the second from the first) and then no major node while they wait, or 2 that are techniques in a chain (the first from the second small, the second from the first); a lone major is an error. Designed as 2 smalls and 2 majors; built so while the majors wait for `quality_pct` and #784 | content/core/schools/*.json; tools/src/schools.ts |
 | F2 | One curve | every craft profession has the same `xp_levels` (a coded row); `tier_min_level` is one param, one table by construction, with no coded row | professions/*.json; params.json |
 | F3 | Work per tier | a family's median work per piece at a tier is at most 2 times the median of the pooled pieces of the school's other families at that tier; equality passes (built: only when another family holds a piece at that tier) | recipes: `active_ms` down the inputs, per unit |
-| F4 | Steps | a family's pieces at a tier have at most 3 recipe steps from gathered goods (the games' band is 2 to 4, CLOTHING_BALANCE 2) | recipes |
+| F4 | Steps | a family's pieces at a tier have at most 3 recipe steps from gathered goods (a comparison study (kept private) measured a band of 2 to 4) | recipes |
 | F5 | Pieces per tier | an open tier a family holds has at least 2 recipes (below that it is a visible `!` warning, `families.pieces`, until the tier holds two), and no family holds more than 3 times the smallest family that holds a recipe at that tier (a family with none at a tier is skipped) | recipes, `open_tiers` |
 | F6 | The edge stays home | a family node's effect reaches only recipes of its own family (built as a kernel test, #776), and its effect is one of the allowed kinds | tools/src/schools.ts; kernel/test/recipe-gate.test.ts |
 
@@ -221,7 +221,7 @@ A is built so that growing into B is mostly an addition: the names, the nodes an
 
 ## 4. Set B: the clean kit, unchanged
 
-The clean kit was written from the survey alone, as the owner asked, knowing only that the game is an open world to explore. It is in docs/design/SKILL_FAMILIES_CLEAN.md exactly as written (172 lines, sections 1 to 12), with the survey it rests on in docs/design/SKILL_FAMILIES_SURVEY.md (10 games, 31 sources). Every "(unchecked)" mark there is carried as written; the Path of Exile 2 notes are mostly unchecked. Where the clean kit says "SURVEY.md (same folder)", it means docs/design/SKILL_FAMILIES_SURVEY.md.
+The clean kit was written from the survey alone, as the owner asked, knowing only that the game is an open world to explore. It is in docs/design/SKILL_FAMILIES_CLEAN.md exactly as written (172 lines, sections 1 to 12), with the survey it rests on in a comparison study (kept private) (10 games, 31 sources). The clean kit keeps the original unchecked marks. Its survey references point to a comparison study (kept private).
 
 Its one-screen summary, as written there:
 
@@ -260,5 +260,5 @@ Its one-screen summary, as written there:
 
 ## 6. Sources
 
-- Ours: the school files, profession files and params cited above; kernel/src/state.ts:610-618; content/core/params.json:94-98 and 687-722; schema/src/index.ts:1262-1275; PROGRESSION 4.2 and 4.3; CLOTHING 6, 6.1, 6.2 and the appendix; docs/design/CLOTHING_BALANCE.md sections 6 and 7; #776.
-- The survey: docs/design/SKILL_FAMILIES_SURVEY.md, 31 sources (S1 to S31), read 21.11.2026; the clean kit: docs/design/SKILL_FAMILIES_CLEAN.md. Both are copied unchanged from the manager's working folder.
+- Ours: the school files, profession files and params cited above; kernel/src/state.ts:610-618; content/core/params.json:94-98 and 687-722; schema/src/index.ts:1262-1275; PROGRESSION 4.2 and 4.3; CLOTHING 6, 6.1, 6.2 and the appendix; docs/design/CLOTHING_BALANCE.md section 7; #776.
+- The survey: a comparison study (kept private), 31 sources (S1 to S31), read 21.11.2026; the clean kit: docs/design/SKILL_FAMILIES_CLEAN.md. Both are copied unchanged from the manager's working folder.

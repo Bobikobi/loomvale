@@ -42,7 +42,7 @@ These were the walls. None of them was asked again. Where a round of 20.10 moved
 | Free movement comes first (eight directions, the kernel on tiles, an action on the faced tile) | DECISIONS 2026-10-19 "G35 is the demo's rule", proposed; GAP section 5 | The inputs act on the faced tile and the held direction |
 | The growth frame: schools, a limited number of active slots, a build a player equips and changes, techniques that combine; its content waits | DECISIONS 2026-10-19 "Six open ends", answer 5; GROWTH.md (its own pull request) | Round 5 fixes what a fight reads from it |
 
-What the page took from the gap study (GAP_DIMRAETH_DRAKANTOS section 3): stamina as a stance for both sides, so a stagger cuts both ways; foes that chain moves; a boss with one weakness; and what not to take: telegraphs so slow that hard is easy, repeated foes, and a wall of invulnerable frames. Its first line stands: "The first step needs no weapon."
+What the page took from the gap study (a comparison study (kept private) section 3): stamina as a stance for both sides, so a stagger cuts both ways; foes that chain moves; a boss with one weakness; and what not to take: telegraphs so slow that hard is easy, repeated foes, and a wall of invulnerable frames. Its first line stands: "The first step needs no weapon."
 
 ## 3. The five questions, and the owner's answers
 
@@ -246,7 +246,7 @@ A strike or a technique whose effect is `fire` or `break` may break a thing mark
 
 ### 4.9 Parameters and caps: the numbers in one table (revised 29.10)
 
-A `combat` group in `content/core/params.json`, each number with a range and a step as every number has. The table reconciles the frame of 20.10 with the recommendations of the combat memo ([research-combat.md](../research/research-combat.md), its recommendation steps 0 to 13, cited "memo n"). Every duration is written in game milliseconds. The kernel derives its pulse count in one place by `ceil(ms / tick_ms)` (memo 0); `pnpm check` refuses a duration that is not a whole number of pulses at the `tick_ms` in the file, naming that duration. Where the frame and the memo disagreed, the source column says which won and why, in one line. The group is built but inert while `combat.enabled` is 0 (G35).
+A `combat` group in `content/core/params.json`, each number with a range and a step as every number has. The table reconciles the frame of 20.10 with the recommendations of the combat memo (a comparison study (kept private), its recommendation steps 0 to 13, cited "memo n"). Every duration is written in game milliseconds. The kernel derives its pulse count in one place by `ceil(ms / tick_ms)` (memo 0); `pnpm check` refuses a duration that is not a whole number of pulses at the `tick_ms` in the file, naming that duration. Where the frame and the memo disagreed, the source column says which won and why, in one line. The group is built but inert while `combat.enabled` is 0 (G35).
 
 | Name | Value | Range | Step | Source |
 |---|---|---|---|---|
