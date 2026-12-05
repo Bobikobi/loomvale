@@ -2,8 +2,8 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 439,
-  "in game": 209,
-  "draft only": 69,
+  "in game": 216,
+  "draft only": 62,
   "missing": 161,
   "asked": 308,
   "askedMissing": 74
@@ -175,8 +175,8 @@
    "body": "roe",
    "verb": "alert",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 3
+   "inGame": 3,
+   "draftOnly": 0
   },
   {
    "gap": "B7",
@@ -263,8 +263,8 @@
    "body": "roe",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 3
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -319,8 +319,8 @@
    "body": "roe",
    "verb": "drink",
    "views": 1,
-   "inGame": 0,
-   "draftOnly": 3
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -7851,10 +7851,10 @@
      "body": "roe",
      "verb": "alert",
      "view": "front",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_alert_front.png",
      "takes": 3,
      "groups": []
     },
@@ -7862,10 +7862,10 @@
      "body": "roe",
      "verb": "alert",
      "view": "back",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_alert_back.png",
      "takes": 2,
      "groups": []
     },
@@ -7873,10 +7873,10 @@
      "body": "roe",
      "verb": "alert",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_alert_left.png",
      "takes": 2,
      "groups": []
     },
@@ -7884,10 +7884,10 @@
      "body": "roe",
      "verb": "drink",
      "view": "front",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_drink_front.png",
      "takes": 4,
      "groups": []
     },
@@ -7906,10 +7906,10 @@
      "body": "roe",
      "verb": "drink",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_drink_left.png",
      "takes": 2,
      "groups": []
     },
@@ -7917,10 +7917,10 @@
      "body": "roe",
      "verb": "graze",
      "view": "front",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_graze_front.png",
      "takes": 2,
      "groups": []
     },
@@ -7939,10 +7939,10 @@
      "body": "roe",
      "verb": "graze",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 7,
+     "file": "content/kit/core/creatures/roe_graze_left.png",
      "takes": 4,
      "groups": []
     }
