@@ -172,9 +172,33 @@ class HeadDownTest(unittest.TestCase):
                 self.assertEqual(verdict, "FAIL", f"{verb} {view}: {text}")
 
     def test_a_standing_figure_moved_aside_does_not_pass_for_a_lowered_head(self):
-        moved = [np.roll(f, -9, axis=1) for f in self.loop("idle", "front")]
-        verdict, text = rc.head_gate(moved, "front")
-        self.assertEqual(verdict, "FAIL", text)
+        """Two px aside is inside gate h's bar, and read 0.25-0.27 on the front measure as the pixels lay."""
+        for view in rc.HEAD_CELLS:
+            for verb in ("idle", "walk", "alert"):
+                for dx in (-9, -3, -2, -1, 1, 2, 3, 9):
+                    verdict, text = rc.head_gate([aside(f, dx) for f in self.loop(verb, view)], view)
+                    self.assertEqual(verdict, "FAIL", f"{verb} {view} moved {dx}: {text}")
+
+    def test_a_front_graze_and_drink_still_pass_a_little_off_their_place(self):
+        for verb in ("graze", "drink"):
+            for dx in (-2, 2):
+                verdict, text = rc.head_gate([aside(f, dx) for f in self.loop(verb, "front")], "front")
+                self.assertEqual(verdict, "PASS", f"{verb} moved {dx}: {text}")
+
+    def test_from_behind_a_head_that_is_up_fails_the_floor(self):
+        for verb in ("idle", "walk", "alert"):
+            verdict, text = rc.head_gate(self.loop(verb, "back"), "back")
+            self.assertEqual(verdict, "FAIL", f"{verb}: {text}")
+
+
+def aside(frame, dx):
+    """The frame moved dx px sideways, with nothing wrapping round."""
+    out = np.zeros_like(frame)
+    if dx >= 0:
+        out[:, dx:] = frame[:, :frame.shape[1] - dx]
+    else:
+        out[:, :dx] = frame[:, -dx:]
+    return out
 
 
 class RefusalTest(unittest.TestCase):

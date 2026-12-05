@@ -36,13 +36,16 @@ PLACE_BAR = 2
 # Gate f, the head-down table, per view. "cells" holds what the shipped head-down loops read (graze, drink), accepted by the manager's eye
 # and standing where their idle stands; the bar is a two-sided band HEAD_MARGIN outside them. Measures, against the shipped idle of the view:
 #   drop    side view only: how far the head's top (the front 35% of the width) comes down, in back-line heights, in every frame;
-#   differ  the pixels in the figure or the idle's first frame but not both, mean over the frames, over the idle's mean area.
-# What does not lower must fall below: side idle, walk, alert read differ 0.05, 0.34, 0.30; front 0.06, 0.16, 0.06 (walk frames up to 0.21).
-# "differ" also grows when a figure is merely moved sideways (the front idle moved 9 px reads 0.87), so it means a lowered head only where
-# gate h passes; the band's upper end fails that too. The earlier front bar, 0.50, was met only through such an offset (DECISIONS 2026-12-05).
+#   differ  the pixels in the figure or the idle's first frame but not both, mean over the frames, over the idle's mean area. In the front
+#           view after sliding the clip sideways to where it reads least (one shift for the clip, up to HEAD_SLIDE px): as the pixels lay,
+#           a standing roe 2 px aside read 0.26, inside the band, and 2 px passes gate h. The side view is guarded by "drop" instead.
+# What does not lower must fall outside: side idle, walk, alert read differ 0.05, 0.34, 0.30 (no drop); front 0.06, 0.16, 0.06. The front
+# walk sits only 0.04 under the band (its single frames reach 0.20; the gate reads the clip's mean).
+# The earlier front bar, 0.50, was met only through a sideways offset (DECISIONS 2026-12-05).
 # The band says that the head is down and not more: legs, shape and reading stay with gate g and the eye.
 HEAD_MARGIN = 0.25
-HEAD_CELLS = {"left": {"drop": (0.351, 0.351), "differ": (0.695, 0.711)}, "front": {"differ": (0.306, 0.320)}}
+HEAD_SLIDE = 16
+HEAD_CELLS = {"left": {"drop": (0.351, 0.351), "differ": (0.695, 0.711)}, "front": {"differ": (0.273, 0.320)}}
 # From behind no head-down cell is accepted (both parked): the old one-sided bar stays until one is, uncalibrated.
 HEAD_BACK_FLOOR = 0.50
 
@@ -204,6 +207,8 @@ def stands_at(m, view):
 
 def place_gate(frames, view):
     """Gate h, place: the clip's median stands within PLACE_BAR px of the idle's, else the animal jumps sideways as it starts the clip.
+    In the front and back views it reads the box's middle while the cutter aligns the torso's: a head or ear reaching far to one side
+    would fail it with the body in place.
     tools/test/creature-placement.test.ts holds the packed sheets to the same bar in CI. A walk's stride moves both measures: N/A."""
     ref = sheet_frames(K / f"roe_idle_{view}.png")
     mid, got = (float(np.median([stands_at(f[..., 3] > 0, view) for f in fr])) for fr in (ref, frames))
@@ -220,7 +225,12 @@ def head_measures(frames, view):
     ref = ref_stats(view)
     idle = [f[..., 3] > 0 for f in ref["frames"]]
     ms = [f[..., 3] > 0 for f in frames]
-    out = {"differ": float(np.mean([(m ^ idle[0]).sum() for m in ms]) / np.mean([m.sum() for m in idle]))}
+    area = np.mean([m.sum() for m in idle])
+    wide = ((0, 0), (HEAD_SLIDE, HEAD_SLIDE))
+    still, padded = np.pad(idle[0], wide), [np.pad(m, wide) for m in ms]
+    slides = range(-HEAD_SLIDE, HEAD_SLIDE + 1) if view == "front" else (0,)
+    # the padding is as wide as the slide, so np.roll carries no pixel round the edge
+    out = {"differ": float(min(np.mean([(np.roll(m, dx, 1) ^ still).sum() for m in padded]) for dx in slides) / area)}
     if view == "left":
         def head_top(m):
             ys, xs = np.nonzero(m)
