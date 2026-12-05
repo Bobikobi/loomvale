@@ -23,7 +23,7 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
-import { FreeWalk, OPPOSITE, VEC, type Dir } from './walk';
+import { FreeWalk, OPPOSITE, VEC, legsFault, type Dir } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -627,34 +627,27 @@ class Player {
     throw new Error(`the dialogue never ended: ${seen.join(' / ')}`);
   }
 
-  /** One step in a direction while writing down the sprite at every frame: the sheet must be that direction's, mirrored for right, and the legs must change. */
-  async walkLook(dir: Dir): Promise<string> {
+  /** One step in a direction while writing down the sprite at every frame: the sheet must be that direction's, mirrored for right. `poses` collects its frames (`legsFault`). */
+  async walkLook(dir: Dir, poses: { dir: Dir; poses: number[] }[]): Promise<string> {
     const stem = dir === 'right' ? 'left' : dir;
-    const back = ({ up: 'down', down: 'up', left: 'right', right: 'left' } as Record<Dir, Dir>)[dir];
-    // A slow runner draws a 190 ms step in one or two frames, and the one it draws can be the landing (frame 1):
-    // too few samples say nothing about the legs. Step back and try again before calling it a failure.
-    for (let attempt = 1; ; attempt++) {
-      // the step before may still be drawing its last moving frames (its own facing): record from rest, so every
-      // moving frame written down is this step's
-      await this.page.waitFor('!__game.world.body.moving', `the body at rest before stepping ${dir}`, 5000, false);
-      await this.page.eval('__e2e.watchLook(true)');
-      const moved = await this.step(dir);
-      const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean }[]>('__e2e.watchLook(false)');
-      if (!moved) return `${dir}: blocked`;
-      const striding = looks.filter((l) => l.moving);
-      if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
-      for (const l of striding) {
-        // the old walk sheets end in the direction's stem; the normal gait's verb-view clips (human_jog_back/front/left) in its view name
-        const view = ({ up: 'back', down: 'front', left: 'left', right: 'left' } as Record<Dir, string>)[dir];
-        if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
-        if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
-      }
-      const frames = new Set(striding.map((l) => l.frame));
-      // a leg frame (0 or 2) shows during the step; the feet-together frame (1) is where it lands
-      if ([...frames].some((f) => f !== 1)) return `${dir}: ${striding[0]!.key.split('/').pop()}${dir === 'right' ? ' mirrored' : ''}, frames ${[...frames].sort().join('/')}`;
-      if (striding.length >= 4 || attempt >= 4) throw new Error(`stepping ${dir} never lifted a leg: frames ${[...frames].join(',')} in ${striding.length} drawn`);
-      await this.step(back);
+    // the step before may still be drawing its last moving frames (its own facing): record from rest, so every
+    // moving frame written down is this step's
+    await this.page.waitFor('!__game.world.body.moving', `the body at rest before stepping ${dir}`, 5000, false);
+    await this.page.eval('__e2e.watchLook(true)');
+    const moved = await this.step(dir);
+    const looks = await this.page.eval<{ key: string; frame: number; flip: boolean; moving: boolean }[]>('__e2e.watchLook(false)');
+    if (!moved) return `${dir}: blocked`;
+    const striding = looks.filter((l) => l.moving);
+    if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
+    for (const l of striding) {
+      // the old walk sheets end in the direction's stem; the normal gait's verb-view clips (human_jog_back/front/left) in its view name
+      const view = ({ up: 'back', down: 'front', left: 'left', right: 'left' } as Record<Dir, string>)[dir];
+      if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
+      if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
     }
+    poses.push({ dir, poses: striding.map((l) => l.frame) });
+    const frames = [...new Set(striding.map((l) => l.frame))].sort();
+    return `${dir}: ${striding[0]!.key.split('/').pop()}${dir === 'right' ? ' mirrored' : ''}, frames ${frames.join('/')}`;
   }
 
   /** The work started by one press: no pop-up, no bar, the hands busy, and the node still standing. */
@@ -1111,12 +1104,15 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.step((await me.state()).facing); // the walk stops beside it, one step more stands on it
     const stood = (await me.state()).pos;
     if (stood.join(',') !== clear.join(',')) throw new Error(`wanted to stand on ${clear.join(',')} for the walks, stand on ${stood.join(',')}`);
+    const poses: { dir: Dir; poses: number[] }[] = [];
     for (const d of ['left', 'right', 'up', 'down'] as Dir[]) {
-      walks.push(await me.walkLook(d));
+      walks.push(await me.walkLook(d, poses));
       await me.snap(`walk-${d}`);
     }
     log(`walk cycles: ${walks.join(' | ')}`);
     if (walks.some((w) => w.endsWith('blocked'))) throw new Error(`not all four walks could be drawn from ${room.pos.join(',')}: ${walks.join(' | ')}`);
+    const legs = legsFault(poses);
+    if (legs) throw new Error(legs);
     await me.snap('walk');
     // CI's fixed point (PIXEL_GROUND_END): on the pixel ground the phone's opening stops here, after the bridge and the four walks.
     // Past it, a body pushed into a closed tile slides round it where the planner reads the tile open (the oak's felling, the town

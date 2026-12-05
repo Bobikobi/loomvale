@@ -1,11 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { STILL, STILL_FS, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { STILL, STILL_CELL, STILL_FS, stillFs, type StillNumbers } from '../src/waterstill.js';
 import { StillWater } from '../src/waterstill-layers.js';
 
 vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 1, ADD: 2 } }));
 
-test('both streamed painted water passes quantise to 3 px cells', () => {
+test('both streamed painted water passes draw one effect cell on each pixel of the plate', () => {
   type ShaderConfig = { setupUniforms: (set: (name: string, value: unknown) => void) => void };
   const quad = { setOrigin: () => quad, setDepth: () => quad, setBlendMode: () => quad, setVisible: () => quad };
   const shader = vi.fn((_config: ShaderConfig, _x: number, _y: number, _w: number, _h: number) => quad);
@@ -20,12 +20,14 @@ test('both streamed painted water passes quantise to 3 px cells', () => {
     const uniforms = new Map<string, unknown>();
     config.setupUniforms((name, value) => uniforms.set(name, value));
     const cell = Number(uniforms.get('uArt'));
-    const [ux, , uw] = uniforms.get('uUnit') as number[];
-    // Compute a row of cell indices using the shader's fragment centres and scene-wide grid.
-    const row = Array.from({ length: 12 }, (_, px) =>
-      Math.floor(((ux! + ((px + 0.5) / 12) * uw!) * scene.width + STILL.grid.x) / cell));
-    const firstWholeCell = row[0]! + 1;
-    expect(row.filter((index) => index === firstWholeCell)).toHaveLength(3);
+    const [ux, uy, uw, uh] = uniforms.get('uUnit') as number[];
+    // The shader's cell index near both edges and in the middle of each of the 12 plate pixels (1 scene px each) the unit covers, in x and in y.
+    const cells = (from: number, span: number, size: number, offset: number) =>
+      Array.from({ length: 12 }, (_, px) => [0.05, 0.5, 0.95].map((at) => Math.floor(((from + ((px + at) / 12) * span) * size + offset) / cell)));
+    for (const row of [cells(ux!, uw!, scene.width, STILL.grid.x), cells(uy!, uh!, scene.height, STILL.grid.y)]) {
+      expect(row.map((pixel) => new Set(pixel).size)).toEqual(Array(12).fill(1)); // no cell edge runs through a pixel of the painting
+      expect(new Set(row.map((pixel) => pixel[0])).size).toBe(12); // and no two pixels share a cell
+    }
     expect(uniforms.get('uFieldCell')).toBe(4);
     expect(uniforms.get('uGrid')).toEqual([6, 3]);
   }
@@ -64,11 +66,9 @@ describe('the still water numbers (v10)', () => {
     expect(STILL.foam.cut).toBeLessThan(1);
   });
 
-  test('the effects start within the first cell of the painting\'s 3 px grid', () => {
-    for (const v of [STILL.grid.x, STILL.grid.y]) {
-      expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThan(3);
-    }
+  test('the effect cell is one pixel of the plate and the cells start at its corner', () => {
+    expect(STILL_CELL).toBe(1);
+    expect(STILL.grid).toEqual({ x: 0, y: 0 });
   });
 });
 
@@ -79,10 +79,10 @@ describe('the shader source', () => {
   });
 
   test('takes its numbers from the object it is built from', () => {
-    const other: StillNumbers = { ...STILL, foam: { ...STILL.foam, cut: 0.31 }, grid: { x: 0, y: 0 } };
+    const other: StillNumbers = { ...STILL, foam: { ...STILL.foam, cut: 0.31 }, grid: { x: 0.5, y: 0.25 } };
     const fs = stillFs(other);
     expect(fs).toContain('nf > 0.31 -');
-    expect(fs).toContain('vec2(0.000, 0.000)');
+    expect(fs).toContain('vec2(0.500, 0.250)');
     expect(STILL_FS).toContain(`nf > ${STILL.foam.cut.toFixed(2)} -`);
     expect(fs).not.toBe(STILL_FS);
   });
