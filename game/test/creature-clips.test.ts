@@ -138,9 +138,10 @@ describe('the roe in the shipped kit grazes, drinks and stands on guard', () => 
     expect(wildSheet(sprites, 'core/roe', 'lowered', 'DRINK', 'up')).toMatchObject({ verb: 'idle', dip: true, found: { view: 'back' } });
   });
 
-  test('the side graze opens with its three walk-to-graze frames and loops the seven after them; no other sheet has a lead', () => {
-    expect(creatureClipFor(sprites, 'core/roe', 'graze', 'left')).toMatchObject({ frames: 10, lead: 3 });
+  test('the rear graze opens with three frames lowering from standing and loops the four low ones; no other sheet has a lead', () => {
+    expect(creatureClipFor(sprites, 'core/roe', 'graze', 'up')).toMatchObject({ frames: 7, lead: 3 });
+    expect(creatureClipFor(sprites, 'core/roe', 'graze', 'left')).toMatchObject({ frames: 7, lead: 0 });
     const leads = creatureSheets(sprites, 'core/roe').map((k) => sprites[k]!.creature_clip!).filter((c) => c.lead !== undefined);
-    expect(leads.map((c) => `${c.verb} ${c.view}`)).toEqual(['graze left']);
+    expect(leads.map((c) => `${c.verb} ${c.view}`)).toEqual(['graze back']);
   });
 });

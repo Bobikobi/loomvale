@@ -7680,7 +7680,7 @@
         "file": "creatures/roe_graze_left.png",
         "w": 128,
         "h": 128,
-        "frames": 10,
+        "frames": 7,
         "density": 4,
         "ramps": [
           "roe-fur-1",
@@ -7693,7 +7693,6 @@
           "view": "left",
           "verb": "graze",
           "frame_ms": 150,
-          "lead": 3,
           "anchor": [
             64,
             104
@@ -7704,7 +7703,7 @@
             50
           ]
         },
-        "scale": 0.88
+        "scale": 0.82
       },
       "creatures/roe_drink_left": {
         "file": "creatures/roe_drink_left.png",
@@ -7855,7 +7854,7 @@
         "file": "creatures/roe_graze_back.png",
         "w": 128,
         "h": 128,
-        "frames": 8,
+        "frames": 7,
         "density": 4,
         "ramps": [
           "roe-fur-1",
@@ -7868,6 +7867,7 @@
           "view": "back",
           "verb": "graze",
           "frame_ms": 150,
+          "lead": 3,
           "anchor": [
             59,
             109
