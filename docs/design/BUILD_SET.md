@@ -2,11 +2,11 @@
 
 Status: Proposed 31.10 by an outside developer. Nothing here is built except row 1, the jackpot's experience (#592, merged 01.11); this page merges the build lists of [CLOTHING.md](CLOTHING.md), [WEAPONS.md](WEAPONS.md) and [QUARRYING.md](QUARRYING.md) into the pull requests that build them, each on the owner's merge.
 
-**What it does not change.** This page adds no row, number, rule, check or owner question. Every row below is its page's, with that page's numbers, inputs, test and source; the page wins over this list, and a change to a row is made on its page first. The order is GAP_RS_GEAR 11's: the docs pull request (its row 1) builds no row, so the four groups here are its rows 2 to 5.
+**What it does not change.** This page adds no row, number, rule, check or owner question. Every row below is its page's, with that page's numbers, inputs, test and source; the page wins over this list, and a change to a row is made on its page first. The order is a comparison study (kept private) 11's: the docs pull request (its row 1) builds no row, so the four groups here are its rows 2 to 5.
 
 ## 1. How to read it
 
-- Four groups, in the order they merge: the kernel fix (1 row, built: #592, merged 01.11), the equipment foundations (5 rows), the stone chain (44 rows), the clothing chain (17 rows): **67 rows**. A later group may open while an earlier one waits, but it merges after it (GAP_RS_GEAR 11).
+- Four groups, in the order they merge: the kernel fix (1 row, built: #592, merged 01.11), the equipment foundations (5 rows), the stone chain (44 rows), the clothing chain (17 rows): **67 rows**. A later group may open while an earlier one waits, but it merges after it (a comparison study (kept private) 11).
 - Each row: its number here, its kind and id as its page writes them, the page and section that design it, and the step it lands in. Inputs, numbers and the test that proves a row are in its page's appendix, under the same id.
 - What waits past the wave (the take verb, combat, the first shot, metal, the mend) is section 7, counted but not listed, except rows 68 to 81 (section 7.1): WEAPONS' check rows and matrix report from the 01.11 direction, numbered after the 67 so a later pull request can cite them. They are not in the 67.
 
@@ -19,12 +19,12 @@ Checked on the merged list against the repo copy (develop ea7fc12, which holds E
 - **Every found recipe has a teacher in the set.** The flint pick, the greenstone pick and dressed stone by the three scraps of `core/ruins-yard` (QUARRYING 6); the reed coat by `core/reed-coat-scrap` at the deep ruins (CLOTHING 6). Row 6's check proves it.
 - **Every tier-3 thing is gated.** Greenstone: level 6, respawn 300000, hours 6 to 18 and a required pick (QUARRYING 2.1, 2.3). Garnet: finds at chance 3 on the seam and in the glint pocket, level 6 (QUARRYING 4.1, 4.2). The glint pocket: level 6, respawn 300000. The greenstone pick and the reed coat: found recipes in the band from level 6 (G41; QUARRYING 6; CLOTHING 6).
 - **One tier up at most.** Flint (1) makes the flint pick (2); slate (2) dressed stone (2); greenstone (3) the greenstone pick (3); the woven mat and dyed cord (2) the reed coat (3). Scraps are tier-1 relics. The check row is built (tools/src/check.ts:419-421).
-- **The rarity budget.** Today's world uses 87697 of 100000 ppm (measured on develop ea7fc12, unchanged at 4405cf379, where no node, spot or resource changed; the 34 wild creature spots add nothing). The stone chain takes it to 97531 (proposed, QUARRYING 2.4); the clothing chain adds nothing, since its scrap is rare at a spot whose bonus is already rare's (QUARRYING 2.4); the take verb's hunters' cache adds 2000 at respawn 300000, to 99531 (WEAPONS 5.4; GAP_RS_GEAR question 1, default A).
+- **The rarity budget.** Today's world uses 87697 of 100000 ppm (measured on develop ea7fc12, unchanged at 4405cf379, where no node, spot or resource changed; the 34 wild creature spots add nothing). The stone chain takes it to 97531 (proposed, QUARRYING 2.4); the clothing chain adds nothing, since its scrap is rare at a spot whose bonus is already rare's (QUARRYING 2.4); the take verb's hunters' cache adds 2000 at respawn 300000, to 99531 (WEAPONS 5.4; a comparison study (kept private) question 1, default A).
 - **The value lock.** The kernel fix moved no value (#592), and the foundations move none. The stone chain moves no locked value: stone keeps 1000, and a new spot changes no existing find table (QUARRYING 2.1, 6). The clothing chain moves none now: the deep ruins' re-split keeps the idol at 36800 and leaves the coin and the shard priced by the gate (CLOTHING 6). A new id passes without a lock entry (tools/src/check.ts:671), and the lock stays a core maintainer's (AGENTS.md:45; CONTRIBUTING.md:35).
 
 ## 3. The kernel fix (1 row)
 
-Built: #592, merged 01.11 (kernel 0.23.0). It waited on nothing and landed first, because the stone chain's pull request 2 also touches kernel/test/grades.test.ts (GAP_RS_GEAR 11).
+Built: #592, merged 01.11 (kernel 0.23.0). It waited on nothing and landed first, because the stone chain's pull request 2 also touches kernel/test/grades.test.ts (a comparison study (kept private) 11).
 
 | # | Kind | Id | Page and section | Lands |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ The same pull request builds the fields the pages name as the foundations' and d
 
 ## 5. The stone chain (44 rows)
 
-Waits on the kernel fix (GAP_RS_GEAR 11), merged 01.11 (#592), and for its content on QUARRYING questions 4 and 5 (default A each). Three pull requests, in this order (QUARRYING appendix, Order).
+Waits on the kernel fix (a comparison study (kept private) 11), merged 01.11 (#592), and for its content on QUARRYING questions 4 and 5 (default A each). Three pull requests, in this order (QUARRYING appendix, Order).
 
 | # | Kind | Id | Page and section | Lands |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ Pull request 2 holds 11 rows, pull request 3 holds 7 and pull request 4 holds 26
 
 ## 6. The clothing chain (17 rows)
 
-Waits on the equipment foundations for row 62's `req` and row 67 (GAP_RS_GEAR 11); the rest waits on nothing but the docs pull request. These are CLOTHING's rows before the take verb (CLOTHING 6, "Before the take verb"; GAP_RS_GEAR question 2, default A).
+Waits on the equipment foundations for row 62's `req` and row 67 (a comparison study (kept private) 11); the rest waits on nothing but the docs pull request. These are CLOTHING's rows before the take verb (CLOTHING 6, "Before the take verb"; a comparison study (kept private) question 2, default A).
 
 | # | Kind | Id | Page and section | Lands |
 |---|---|---|---|---|
@@ -134,7 +134,7 @@ Counted, not listed, except the numbered rows of section 7.1; each page's Waits 
 | The first weapon content | rows 80 and 81 (section 7.1) | WEAPONS 5.5 and Waits "For the first weapon content" |
 | The first mend recipe | the `mend` mark, for tools only (no hand is mended), `mend_below_permille`, `core/whetstone`, the mend recipes of the picks, trowels, axe and snare; row 69 (section 7.1) if it lands after combat | WEAPONS 7 and Waits; QUARRYING 6 and Waits |
 | Metal and the city (G45; decision 51) | tiers 4 and 5 on all three pages | CLOTHING 5; WEAPONS 5.1; QUARRYING 13 |
-| The owners' answers | each page's questions | CLOTHING 18; WEAPONS 17; QUARRYING 17; GAP_RS_GEAR 12 |
+| The owners' answers | each page's questions | CLOTHING 18; WEAPONS 17; QUARRYING 17; a comparison study (kept private) 12 |
 
 ### 7.1 Rows 68 to 81: WEAPONS' rows from the 01.11 direction, past the wave
 
@@ -161,7 +161,7 @@ Rows 68 and 70 to 75 land together, in the pull request that lifts row 3 (WEAPON
 
 ## 8. New against existing rules
 
-None from this page. The conflicts are the pages' own: CLOTHING 16, WEAPONS 15, QUARRYING 15 and GAP_RS_GEAR 9.
+None from this page. The conflicts are the pages' own: CLOTHING 16, WEAPONS 15, QUARRYING 15 and a comparison study (kept private) 9.
 
 ## 9. Check rows
 
@@ -169,17 +169,17 @@ None from this page. Rows 3, 5, 6, 10 to 13, 23, 24 and 54 to 59 build 16 messag
 
 ## 10. Owner questions
 
-None here. Each page asks its own, and none repeats on another of the four: CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 17 (6), GAP_RS_GEAR 12 (2, the two that cross pages). WEAPONS Q1 has since been closed by #598, which built its default A on develop (01.11).
+None here. Each page asks its own, and none repeats on another of the four: CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 17 (6), a comparison study (kept private) 12 (2, the two that cross pages). WEAPONS Q1 has since been closed by #598, which built its default A on develop (01.11).
 
 ## 11. Not here
 
-The designs, numbers, inputs and tests of each row (the three domain pages); the measure against an outside game (GAP_RS_GEAR); the docs pull request, which builds no row (GAP_RS_GEAR 11, row 1); the take verb, combat and metal themselves.
+The designs, numbers, inputs and tests of each row (the three domain pages); the measure against an outside game (a comparison study (kept private)); the docs pull request, which builds no row (a comparison study (kept private) 11, row 1); the take verb, combat and metal themselves.
 
 ## Sources
 
 Ours, from the repo:
 
-- This wave's pages: CLOTHING 3, 4.1, 4.2, 5, 6, 7.4-7.7, 8, 10, 11, 14, 16-18 and the appendix; WEAPONS 3, 4, 5, 5.4, 5.5, 6, 6.1, 6.2, 7, 8.1, 9.1, 13, 15-17 and the appendix; QUARRYING 2.1-2.4, 3, 4.1, 4.2, 6-10, 12, 13, 15-17 and the appendix; GAP_RS_GEAR 9, 11, 12 and the appendix.
+- This wave's pages: CLOTHING 3, 4.1, 4.2, 5, 6, 7.4-7.7, 8, 10, 11, 14, 16-18 and the appendix; WEAPONS 3, 4, 5, 5.4, 5.5, 6, 6.1, 6.2, 7, 8.1, 9.1, 13, 15-17 and the appendix; QUARRYING 2.1-2.4, 3, 4.1, 4.2, 6-10, 12, 13, 15-17 and the appendix; a comparison study (kept private) 9, 11, 12 and the appendix.
 - EQUIPMENT 3.1, 3.3, 3.6 (#492); PROGRESSION 5.6, 7; docs/design/HUNTING.md:9.
 - GAME_RULES G35, G41, G44, G45; kernel rules R11 (the drift budget) and the rarity budget (8.2).
 - DECISIONS 2026-10-25 "Balance prover finding 3: the grade-4 jackpot pays 3x experience in the kernel (proposed: pay in goods, experience x1)", and its Built note (#592, 01.11).

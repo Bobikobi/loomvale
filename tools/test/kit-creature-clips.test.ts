@@ -56,6 +56,12 @@ describe('the schema refuses a creature clip that cannot be played, naming the f
     expect(refuse('head', [30, 40])).toEqual([]);
   });
 
+  test('the standing verbs of an animal, and a lead that is a whole number of frames', () => {
+    for (const verb of ['graze', 'drink', 'alert']) expect(refuse('verb', verb), verb).toEqual([]);
+    for (const bad of [0, 64, 1.5, '3', null]) expect(refuse('lead', bad).some((i) => i.path.endsWith('/creature_clip/lead')), JSON.stringify(bad)).toBe(true);
+    expect(refuse('lead', 3)).toEqual([]);
+  });
+
   test('a still names its creature with an id', () => {
     const data = fixture();
     (data.kit.sprites[STILL] as Record<string, unknown>).still_of = 'wolf';
@@ -111,6 +117,16 @@ describe('the assembler carries creature clips and refuses what cannot be found'
       (d.kit.sprites[STILL] as Record<string, unknown>).still_of = 'core/dragon';
     });
     expect(errors(a).map((e) => e.where).sort()).toEqual([`kit.sprites.${STILL}.still_of`, `kit.sprites.${WALK}.creature_clip.creature`]);
+  });
+
+  test('a lead reaches the bundle, and one that is not less than the frame count is refused', () => {
+    const kept = run((d) => { d.kit.sprites[WALK]!.creature_clip.lead = 7; });
+    expect(errors(kept)).toEqual([]);
+    expect((kept.bundle!.sprites[`core/creature-clip-fixture:${WALK}`] as unknown as { creature_clip: { lead?: number } }).creature_clip.lead).toBe(7);
+    for (const lead of [8, 9]) {
+      const a = run((d) => { d.kit.sprites[WALK]!.creature_clip.lead = lead; });
+      expect(errors(a).map((e) => e.where), String(lead)).toEqual([`kit.sprites.${WALK}.creature_clip.lead`]);
+    }
   });
 
   test('two sheets for one verb, creature and view are an error that names the second', () => {

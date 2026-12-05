@@ -7685,6 +7685,209 @@
         },
         "scale": 1.37
       },
+      "creatures/roe_graze_left": {
+        "file": "creatures/roe_graze_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 7,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "left",
+          "verb": "graze",
+          "frame_ms": 150,
+          "anchor": [
+            64,
+            104
+          ],
+          "fit_permille": 1000,
+          "head": [
+            64,
+            50
+          ]
+        },
+        "scale": 0.82
+      },
+      "creatures/roe_drink_left": {
+        "file": "creatures/roe_drink_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "left",
+          "verb": "drink",
+          "frame_ms": 150,
+          "anchor": [
+            64,
+            104
+          ],
+          "fit_permille": 1000,
+          "head": [
+            64,
+            50
+          ]
+        },
+        "scale": 0.75
+      },
+      "creatures/roe_alert_left": {
+        "file": "creatures/roe_alert_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "left",
+          "verb": "alert",
+          "frame_ms": 150,
+          "anchor": [
+            64,
+            104
+          ],
+          "fit_permille": 1000,
+          "head": [
+            64,
+            50
+          ]
+        },
+        "scale": 0.97
+      },
+      "creatures/roe_graze_front": {
+        "file": "creatures/roe_graze_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "front",
+          "verb": "graze",
+          "frame_ms": 150,
+          "anchor": [
+            74,
+            122
+          ],
+          "fit_permille": 1123,
+          "head": [
+            74,
+            63
+          ]
+        },
+        "scale": 1.02
+      },
+      "creatures/roe_drink_front": {
+        "file": "creatures/roe_drink_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "front",
+          "verb": "drink",
+          "frame_ms": 150,
+          "anchor": [
+            74,
+            122
+          ],
+          "fit_permille": 1123,
+          "head": [
+            74,
+            63
+          ]
+        },
+        "scale": 1.24
+      },
+      "creatures/roe_alert_front": {
+        "file": "creatures/roe_alert_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "front",
+          "verb": "alert",
+          "frame_ms": 150,
+          "anchor": [
+            74,
+            122
+          ],
+          "fit_permille": 1123,
+          "head": [
+            74,
+            63
+          ]
+        },
+        "scale": 1.16
+      },
+      "creatures/roe_alert_back": {
+        "file": "creatures/roe_alert_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "back",
+          "verb": "alert",
+          "frame_ms": 150,
+          "anchor": [
+            59,
+            109
+          ],
+          "fit_permille": 1045,
+          "head": [
+            59,
+            34
+          ]
+        },
+        "scale": 1.36
+      },
       "creatures/trout_walk_left": {
         "file": "creatures/trout_walk_left.png",
         "w": 128,
@@ -8878,6 +9081,156 @@
           "bob": false
         },
         "scale": 0.82
+      },
+      "chars/human_jog_left": {
+        "file": "chars/human_jog_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "left",
+          "verb": "jog",
+          "frame_ms": 120,
+          "travel_mpx": 19750,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_jog_front": {
+        "file": "chars/human_jog_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "front",
+          "verb": "jog",
+          "frame_ms": 120,
+          "travel_mpx": 12344,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_jog_back": {
+        "file": "chars/human_jog_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "back",
+          "verb": "jog",
+          "frame_ms": 120,
+          "travel_mpx": 12344,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1.02
+      },
+      "chars/human_slow_walk_left": {
+        "file": "chars/human_slow_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "left",
+          "verb": "slow_walk",
+          "frame_ms": 120,
+          "travel_mpx": 12500,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_slow_walk_front": {
+        "file": "chars/human_slow_walk_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "front",
+          "verb": "slow_walk",
+          "frame_ms": 120,
+          "travel_mpx": 6250,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_slow_walk_back": {
+        "file": "chars/human_slow_walk_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "back",
+          "verb": "slow_walk",
+          "frame_ms": 120,
+          "travel_mpx": 6250,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
       }
     },
     "ramps": [

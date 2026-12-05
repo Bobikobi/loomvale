@@ -586,7 +586,7 @@ R1.n is review 1 (rules), item n; R2.n is review 2 (feasibility), item n. Line n
   - the far-bank promise stated as a new rule;
   - isTownTile and townAt kept apart;
   - leg lengths named as new work;
-  - GAP_WOW_RS dropped.
+  - A citation to a comparison study (kept private) was dropped.
 - R2.1 applied with two corrections: there is no interim, and void gets a tag, a kit sprite and a 3D kind. TILE_TAGS is at s:66, not 65. The sprite goes to content/kit/core under the code owner's review, because CRAFTING_AUDIT.md:270 binds only the built crafting waves.
 - R2.2 applied with one refinement: the frame is snapped to the chunk grid, and parity and hashes use grid-fixed coordinates counted from the valley's origin, so shipping that origin changes no look.
 - R2.3 applied:

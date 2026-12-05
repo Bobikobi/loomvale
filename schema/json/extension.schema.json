@@ -19753,6 +19753,7 @@
                 "light_permille",
                 "max_permille",
                 "light_step_ms",
+                "slow_walk_step_ms",
                 "heavy_step_ms",
                 "heavy_breath_permille"
               ],
@@ -19865,6 +19866,33 @@
                   },
                   "description": "Milliseconds a tile at the light pace. The steady pace is `walk_step_ms`."
                 },
+                "slow_walk_step_ms": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Milliseconds a tile at a slow walk under light load. Other loads keep the same ratio to their normal pace."
+                },
                 "heavy_step_ms": {
                   "additionalProperties": false,
                   "type": "object",
@@ -19923,13 +19951,14 @@
             },
             "gait": {
               "additionalProperties": false,
-              "description": "The three gaits (docs/design/ANIMATION.md, section 2): walk is the pace the load allows, run is faster and sneak slower, and each is heard at its own radius. The noise table is shared with the hunting rules; the radii only grow from still to run.",
+              "description": "Walk is the normal pace the load allows, run is faster, and slow_walk and sneak are slower. The hunting rules share the gait noise table, from still to run.",
               "type": "object",
               "required": [
                 "run_div",
                 "sneak_mul",
                 "noise_still",
                 "noise_sneak",
+                "noise_slow_walk",
                 "noise_walk",
                 "noise_run"
               ],
@@ -20042,6 +20071,33 @@
                   },
                   "description": "The same, at a sneak."
                 },
+                "noise_slow_walk": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "The same, at a slow walk."
+                },
                 "noise_walk": {
                   "additionalProperties": false,
                   "type": "object",
@@ -20067,7 +20123,7 @@
                       "type": "integer"
                     }
                   },
-                  "description": "The same, at a walk."
+                  "description": "The same, at the normal pace."
                 },
                 "noise_run": {
                   "additionalProperties": false,
@@ -24900,6 +24956,14 @@
                             {
                               "const": "down",
                               "type": "string"
+                            },
+                            {
+                              "const": "jog",
+                              "type": "string"
+                            },
+                            {
+                              "const": "slow_walk",
+                              "type": "string"
                             }
                           ]
                         },
@@ -24913,6 +24977,12 @@
                           "minimum": 1,
                           "maximum": 5000,
                           "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                          "type": "integer"
+                        },
+                        "travel_mpx": {
+                          "minimum": 1,
+                          "maximum": 384000,
+                          "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                           "type": "integer"
                         },
                         "anchor": {
@@ -25001,7 +25071,7 @@
                           ]
                         },
                         "verb": {
-                          "description": "What the clip plays: walk (a loop while the creature moves) or idle (a loop while it stands).",
+                          "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).",
                           "anyOf": [
                             {
                               "const": "walk",
@@ -25010,6 +25080,18 @@
                             {
                               "const": "idle",
                               "type": "string"
+                            },
+                            {
+                              "const": "graze",
+                              "type": "string"
+                            },
+                            {
+                              "const": "drink",
+                              "type": "string"
+                            },
+                            {
+                              "const": "alert",
+                              "type": "string"
                             }
                           ]
                         },
@@ -25017,6 +25099,12 @@
                           "minimum": 1,
                           "maximum": 5000,
                           "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                          "type": "integer"
+                        },
+                        "lead": {
+                          "minimum": 1,
+                          "maximum": 63,
+                          "description": "How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet's `frames`. Left out, the whole sheet loops.",
                           "type": "integer"
                         },
                         "anchor": {
@@ -25041,7 +25129,7 @@
                         "fit_permille": {
                           "minimum": 100,
                           "maximum": 4000,
-                          "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: the walk and the idle of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
+                          "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
                           "type": "integer"
                         },
                         "head": {
@@ -27788,7 +27876,7 @@
             "frame": {
               "minimum": 1,
               "maximum": 99,
-              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (docs/design/EXPERIENCE_AUDIT.md, gap M5). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.",
+              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.",
               "type": "integer"
             },
             "moved": {

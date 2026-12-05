@@ -1,8 +1,7 @@
 /**
- * The floating stick of the landscape layout (the owner, 30.10: a phone in landscape plays with a stick and buttons
- * in the Wild Rift grammar). The stick is not drawn anywhere until the left thumb lands in its zone; its center is
- * where the thumb landed, and the finger's offset from that center drives the walk exactly as the portrait pad does
- * (`stickFrom`: the same dead zone and full-speed share, of the ring's own width). Lifting the finger lets it go.
+ * The owner approved a floating-stick landscape layout on 30.10. The stick appears when the left thumb lands in
+ * its zone. The stick centers on that point. The finger's offset drives the walk with the same dead zone and
+ * full-speed share as the portrait pad (`stickFrom`). Lifting the finger releases the stick.
  * Pure: no page, no app, so the math is tested on its own (game/test/touch.test.ts).
  */
 import { STICK_FULL, stickFrom } from '../input';
@@ -102,15 +101,14 @@ export interface ControlsLayout {
   cluster: number;
 }
 
-/** The gap between two buttons that stand side by side: a fifth of the smaller one's diameter, as Wild Rift's. */
+/** The gap between two buttons that stand side by side: a fifth of the smaller one's diameter. */
 export const GAP = 0.2;
 
 /** No action button goes under this across, in CSS px, whatever size the player chooses. */
 export const MIN_TAP = 44;
 
 /**
- * The landscape controls for a screen `H` CSS px tall, in Wild Rift's size and density (the owner, 30.10, through
- * the manager's measure of a Wild Rift screen): every size a share of H with a floor for the thumb.
+ * A floating-stick landscape layout for a screen `H` CSS px tall. Each size is a share of H with a floor for the thumb.
  * - A, the attack: 0.19 H across (60 at the least), its center 0.19 H from the right and the bottom edge.
  * - B and Sneak, the ability arc: 0.13 H (48 at the least), on one arc round A at A's radius, their own and a gap;
  *   B straight left, Sneak up-left at the angle that leaves one gap between B's edge and its own. The rest of the

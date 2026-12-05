@@ -30,6 +30,7 @@
     "kit:gen": "tsx tools/src/kit/gen.ts",
     "verdict": "tsx tools/src/standards/verdict-cli.ts",
     "verdict:backfill": "tsx tools/src/standards/backfill-cli.ts",
+    "verdict:pick-check": "tsx tools/src/standards/pick-check-cli.ts",
     "standards:recompute": "tsx tools/src/standards/recompute-cli.ts",
     "art:drafts": "tsx tools/src/art/drafts.ts",
     "art:pixellab": "tsx tools/src/art/pixellab-cli.ts",

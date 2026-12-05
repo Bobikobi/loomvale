@@ -39,9 +39,19 @@ describe('the clip gates keep the Python files\' own limits', () => {
   });
 
   test('the paces and the poses a second', () => {
-    const m = /^PACE_WALK, PACE_RUN, PACE_SNEAK = ([\d.]+), ([\d.]+), ([\d.]+)/m.exec(foot);
-    expect(m, 'footspeed.py names its three paces on one line').not.toBeNull();
-    expect([Number(m?.[1]), Number(m?.[2]), Number(m?.[3])]).toEqual([CLIP_LIMITS.PACE_WALK, CLIP_LIMITS.PACE_RUN, CLIP_LIMITS.PACE_SNEAK]);
+    // footspeed.py computes its paces from content/core/params.json: its own lines are run here, on the standard library alone (the module imports numpy)
+    const own = [
+      'import ast, json, sys', 'from pathlib import Path', 'f = sys.argv[1]',
+      'names = lambda n: [x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)] if isinstance(n, ast.Assign) else [getattr(n, "name", "")]',
+      'keep = [n for n in ast.parse(open(f).read()).body if set(names(n)) & {"PARAMS", "TILE_ART_PX", "paces_from_params", "PACE_WALK"}]',
+      'ns = {"Path": Path, "__file__": f}', 'exec(compile(ast.Module(keep, []), f, "exec"), ns)',
+      'print(json.dumps([ns["PACE_WALK"], ns["PACE_RUN"], ns["PACE_SNEAK"], ns["PACE_SLOW_WALK"]]))',
+    ].join('\n');
+    const r = spawnSync('python3', ['-I', '-c', own, join(root, 'tools/anim/prod/footspeed.py')], { encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    const paces = [CLIP_LIMITS.PACE_WALK, CLIP_LIMITS.PACE_RUN, CLIP_LIMITS.PACE_SNEAK, CLIP_LIMITS.PACE_SLOW_WALK];
+    expect(JSON.parse(r.stdout)).toEqual(paces);
+    expect(paces.map((v) => v.toFixed(1))).toEqual(['175.8', '351.6', '87.9', '123.1']);
     expect(Number(/^POSES_PER_S_MAX = (\d+)/m.exec(foot)?.[1])).toBe(CLIP_LIMITS.POSES_PER_S_MAX);
   });
 });

@@ -805,7 +805,7 @@ rewritten".
 ### P-4. The day summary and the morning change
 
 Goal: a session ends on a mark and the next one opens on a change (G16, the
-last two rungs of the ladder, FTUE_RESEARCH.md gap 6). The change is the
+last two rungs of the ladder, a comparison study (kept private) gap 6). The change is the
 valley's: the morning after a night slept or played through, on the game hour.
 A return after time away opens at the hour the valley was left (G28). The day
 ends when the player sleeps, or at 05:00 when the night is played through; the

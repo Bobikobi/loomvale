@@ -31,8 +31,8 @@ export interface SoundState {
   /** how many asks were silent by rule (SOUND.md 1.3, 1.4): another player's own cue, too far, or inside its gap */
   silenced: Record<string, number>;
   counts: Record<string, number>;
-  /** each position bed's level, 0 to 1, as the player's place asks for it */
-  beds: Record<BedId, number>;
+  /** Requested place and weather bed levels, 0 to 1. */
+  beds: Record<BedId | 'rain' | 'wind', number>;
   /** the crackle of the burning fire the player stands near, 0 to 1 */
   crackle: number;
 }
@@ -59,6 +59,8 @@ export interface SoundApi {
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
+  /** Sets the local rain and wind levels, 0..1. Shelter muffles the rain. */
+  weather(rain: number, wind: number, sheltered: boolean): void;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
@@ -92,6 +94,9 @@ const bedRequests: Record<BedId, { level: number; pan: number }> = {
   dread: { level: 0, pan: 0 },
   prowl: { level: 0, pan: 0 },
 };
+let rainRequest = 0;
+let windRequest = 0;
+let shelterRequest = false;
 let crackleRequest = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
 const unlockTargets = new WeakSet<EventTarget>();
@@ -181,6 +186,7 @@ function syncRequests(): void {
     appliedAmbience = requestedAmbience;
   }
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
+  audio.beds.setWeather(rainRequest, windRequest, shelterRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
 }
 
@@ -254,6 +260,13 @@ function bed(id: BedId, level: number, pan = 0): void {
   if (graph && context?.state === 'running') graph.beds.set(id, bedRequests[id].level, pan);
 }
 
+function weather(rain: number, wind: number, sheltered: boolean): void {
+  rainRequest = Math.max(0, Math.min(1, rain));
+  windRequest = Math.max(0, Math.min(1, wind));
+  shelterRequest = sheltered;
+  if (graph && context?.state === 'running') graph.beds.setWeather(rainRequest, windRequest, sheltered);
+}
+
 function crackle(level: number, pan = 0): void {
   loadPreference();
   crackleRequest = { level: Math.max(0, Math.min(1, level)), pan };
@@ -299,7 +312,7 @@ function state(): SoundState {
     asked: { ...asked },
     silenced: { ...silenced },
     counts: { ...played },
-    beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level },
+    beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
     crackle: crackleRequest.level,
   };
 }
@@ -342,6 +355,7 @@ export const sound: SoundApi = {
   sfx,
   ambience,
   bed,
+  weather,
   crackle,
   level,
   get muted() {

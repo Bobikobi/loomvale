@@ -28,7 +28,7 @@ const json = args.includes('--json');
 
 function check(): ReturnType<typeof runCheck> {
   const result = runRepoCheck();
-  if (json) console.log(JSON.stringify({ files: result.files, issues: result.issues }, null, 2));
+  if (json) console.log(JSON.stringify({ files: result.files, issues: result.issues, otherGamesSummary: result.otherGamesSummary }, null, 2));
   else {
     console.log(formatIssues(result));
     // one info line, never a failure: how many things a player meets in the valley are in each art state (docs/design/VALLEY_INVENTORY.md)

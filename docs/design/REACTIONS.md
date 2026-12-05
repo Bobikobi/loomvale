@@ -241,4 +241,4 @@ The rule this page proposed under these, that a player's act may open things for
 - Dwarf Fortress Wiki, "Reaction" (raw files): reactions as moddable plain-text data.
 - Paul Bettner and Mark Terrano, "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond", Gamasutra, 2001: deterministic lockstep.
 - Minecraft Wiki, "Game rule": `doFireTick` turns fire spread off.
-- In this repository: kernel/src/state.ts, kernel/src/danger.ts, kernel/src/world.ts and kernel/src/values.ts at 2932f334; docs/kernel-review-v1.md (R1-R12); docs/design/GAME_RULES.md (G15, G28, G29, G35, G42, G47, G48, G62); docs/design/OPEN_WORLD.md (G51, G67); docs/design/GAP_DIMRAETH_DRAKANTOS.md (sections 3 and 4).
+- In this repository: kernel/src/state.ts, kernel/src/danger.ts, kernel/src/world.ts and kernel/src/values.ts at 2932f334; docs/kernel-review-v1.md (R1-R12); docs/design/GAME_RULES.md (G15, G28, G29, G35, G42, G47, G48, G62); docs/design/OPEN_WORLD.md (G51, G67); a comparison study (kept private) (sections 3 and 4).

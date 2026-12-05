@@ -1,0 +1,111 @@
+{
+  "LIKED": [
+    "like",
+    "Keep this grade",
+    "I like it: derive clothing kinds from it",
+    "Yes, aim for this",
+    "A place as it is",
+    "Clear language - go on with this way",
+    "Good - this is how woods should look",
+    "Ground is right - go on to the things and shadows on it",
+    "Right - go on (light and the game next)",
+    "Right direction",
+    "This is the direction - build the whole valley this way",
+    "This one"
+  ],
+  "REJECTED": [
+    "no",
+    "No",
+    "none of these",
+    "Needs work",
+    "Better, but something is still off",
+    "Keep as was",
+    "Lines still bother me (write where)",
+    "Off direction",
+    "None of these",
+    "Close - note what to change",
+    "Not enough - something else is wrong (write what)",
+    "Still wrong (write where)",
+    "Still wrong (write which and where)"
+  ],
+  "BEST": [
+    "1 Side rails",
+    "2 - 51 on today's land",
+    "51 - the size written on 11.11",
+    "A",
+    "A - fitted to our tree",
+    "A, the valley at dusk",
+    "B",
+    "B - Painted new world",
+    "B snapped land",
+    "B, the newer figure (clothes go on it)",
+    "B, the weaver's hall",
+    "Bright clear day",
+    "C - The shared goal on top",
+    "Candidate 2",
+    "Candidate 4",
+    "Candidate 7",
+    "D",
+    "E4 red eye + diagonal stroke",
+    "Keep rain as it is (30% darker)",
+    "Right - whole figure, about 19 percent",
+    "Smaller: Gemini's 50",
+    "Soft",
+    "c",
+    "ב - אפור כהה"
+  ],
+  "ACCEPTED": [
+    "Yes, 45 frames (right)",
+    "Yes, D is the skeleton's",
+    "Yes, cut them",
+    "Yes: split every outfit this way",
+    "yes",
+    "Yes, keep exploring this direction",
+    "Yes, put it in the game",
+    "Its objects only",
+    "Partly: I will write what",
+    "Right - it is one wall now",
+    "Right - swap the 96 lifted trees into the index",
+    "Right - use the new cut, and make it a step of drawing every land",
+    "Good - they belong on the map"
+  ],
+  "CARD_PICK_VERDICTS": {
+    "ground-library-1130:Bring back the codes I write below": {
+      "verdict": null,
+      "why": "a filter by the note, no verdict"
+    },
+    "ground-library-1130:Keep only the codes I write below": {
+      "verdict": null,
+      "why": "a filter by the note, no verdict"
+    },
+    "ground-only-1130:Reviewed, notes below": {
+      "verdict": null,
+      "why": "notes carry the verdict"
+    },
+    "ground-trials-1130-2:Off": "rejected",
+    "ground-trials-1130-ai:Close - worth another round (write what)": "rejected",
+    "ground-whole-1130:Not now": {
+      "verdict": null,
+      "why": "deferred"
+    },
+    "ui-wear-0512-r2:A2": "best",
+    "ui-wear-0512-r2:A2 + D": "best",
+    "ui-wear-0512-r3:A2 + D45": "best",
+    "ui-wear-0512-r3:A2 + D45 warm": "best",
+    "ui-wear-0512-r3:D45": "best",
+    "ui-wear-0512-r4:F1": "best",
+    "ui-wear-0512-r4:F2": "best",
+    "ui-wear-0512-r4:F3": "best",
+    "ui-wear-0512-r5:None of these": "rejected",
+    "ui-wear-0512-r5:P1": "best",
+    "ui-wear-0512-r5:P2": "best",
+    "ui-wear-0512:A + C": "best",
+    "ui-wear-0512:C": "best",
+    "valley-build-block-1201:Close - worth another round (write what)": "rejected",
+    "valley-depth-foot:OLD row gradient": "best",
+    "valley-finished-1130:Off": "rejected",
+    "valley-things-shadows-1201:Keep the sand path": "best",
+    "valley-v1-grain-1201-2:A - as drawn (fine detail kept)": "liked",
+    "walk-pace-0512:A as the normal movement (a light run at your pace), and C as a slower walk beside it": "best"
+  }
+}

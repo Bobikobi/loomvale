@@ -350,7 +350,7 @@ export class RemoteSession implements GameSession {
   }
 
   /** Report the tile the player stands on. Reports batch, and go out with the next action or on their own. */
-  // a run or a sneak names its gait, so the server hears the step as the phone took it; a walk leaves it out, as the save does
+  // The normal pace leaves the gait out. Other gaits name it so the server hears the step as taken.
   report(at: readonly [number, number], again = false, gait: Gait = 'walk'): void {
     if (!this.started || !this.open) return;
     const p = this.state.player;

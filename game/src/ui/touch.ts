@@ -5,7 +5,7 @@
  * direction at any angle, and its length the speed, from nothing inside the dead zone to full speed (`stickFrom`)
  * (NEXT 22 b).
  *
- * Landscape (the owner, 30.10, in the Wild Rift grammar): a floating stick that rises where the left thumb lands in
+ * Landscape (the owner, 30.10, a floating-stick landscape layout): a floating stick that rises where the left thumb lands in
  * the left half below the HUD's band and fades when it lifts (`FloatingStick`), and on the right the big A, B left of
  * it, Sneak above-left, and the bag, journal and menu in a small arc above A. The body's `landscape` class comes from
  * the orientation query, never from the user agent; the stylesheet shows one layout or the other.
