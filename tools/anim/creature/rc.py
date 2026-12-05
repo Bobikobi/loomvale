@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rc.py cut GRID VIEW OUT [--flip|--noflip] [--n 8] [--keep-gaps] : GRID -> OUT/raw (cut, one scale, unaligned) and OUT/f00..f07.png (128x128 kit frames)
+"""rc.py cut GRID VIEW OUT [--flip|--noflip] [--n 8] [--keep-gaps] [--flecks] : GRID -> OUT/raw (cut, one scale, unaligned) and OUT/f00..f07.png (128x128 kit frames)
    rc.py gate OUT VIEW                                : gates on OUT/raw numbers (+ aligned extras) against the shipped idle of the view
    rc.py selftest VIEW                                : fake grid from the shipped idle strip, cut it, gate it (the cutter recovers it; idle passes)
 Cuts a drawn grid of a roe clip into kit frames (public #1027). Run with python3 -I. Reference = content/kit/core/creatures/roe_idle_VIEW.png
@@ -10,6 +10,10 @@ The scale of a clip (one for all its frames):
   front, back the hoof width and the torso width against the idle's, read on the raw grid, geometric mean of the two. In these views the
               top of the figure is the head, so a back line scale blew up a clip with the head down (drink back 1.64 times too wide) and
               shrank one with the head up (DECISIONS 2026-12-05).
+With --flecks, drawn flecks of the world (grass, water drops) that touch the figure at the ground are stripped too: a cluster of at
+most FLECK_MAX kit pixels in the bottom FLECK_BAND rows, on the figure's edge, holding a green or blue colour the animal's ramps do not
+(gate d counts loose pieces only and cannot see an attached one). Stripped means made clear; no pixel is painted.
+
 Test: python3 -I tools/anim/creature/test_rc.py"""
 import json, sys, tempfile
 from pathlib import Path
@@ -23,6 +27,40 @@ sys.path.insert(0, str(R / "tools/anim/prod"))
 import packclips as pc  # noqa: E402
 
 ANCH = {"left": (64, 104), "front": (74, 122), "back": (59, 109)}
+
+
+FLECK_BAND, FLECK_MAX = 16, 12
+
+
+def strip_flecks(c, ground, ramps):
+    """One kit frame (RGBA, 128) without the world's flecks that touch the figure at the ground. A fleck is a cluster (8-neighbour) of
+    pixels the animal's `ramps` (RGB triples) do not hold that are green, blue or pale, holding at least one green or blue one, of at
+    most FLECK_MAX pixels, all in the FLECK_BAND rows above and on `ground`, and on the figure's edge. Such pixels are made clear."""
+    c = c.copy()
+    own = {tuple(int(v) for v in p) for p in ramps}
+    solid = c[..., 3] > 0
+    rgb = c[..., :3].astype(int)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    foreign = np.array([[bool(solid[y, x]) and tuple(rgb[y, x]) not in own for x in range(c.shape[1])] for y in range(c.shape[0])])
+    world = foreign & ((g > r) | (b > r))
+    pale = foreign & (0.2126 * r + 0.7152 * g + 0.0722 * b > 150)
+    lab, k = label(world | pale)
+    pad = np.pad(solid, 1)
+    for j in range(1, k + 1):
+        m = lab == j
+        ys, xs = np.nonzero(m)
+        if len(ys) > FLECK_MAX or ys.min() <= ground - FLECK_BAND or not world[m].any():
+            continue
+        if any(not pad[y:y + 3, x:x + 3].all() for y, x in zip(ys, xs)):
+            c[m] = 0
+    # what a stripped fleck leaves hanging loose from the figure goes with it
+    lab, k = label(c[..., 3] > 0)
+    if k > 1:
+        sizes = np.bincount(lab.ravel(), minlength=k + 1)[1:]
+        for j in range(1, k + 1):
+            if j != int(np.argmax(sizes)) + 1 and sizes[j - 1] <= FLECK_MAX and np.nonzero(lab == j)[0].min() > ground - FLECK_BAND:
+                c[lab == j] = 0
+    return c
 
 
 def sheet_frames(path):
@@ -154,7 +192,7 @@ AUTO = True
 META = []
 
 
-def cut(grid, view, out, flip=None, n=8, keep_gaps=False):
+def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
     global VIEW
     VIEW = view
     out = Path(out)
@@ -323,6 +361,10 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False):
         mm = c[..., 3] == 255
         px = pc.lab(c[..., :3][mm])
         c[..., :3][mm] = pal[((px[:, None] - pc.lab(pal)[None]) ** 2).sum(-1).argmin(1)]
+        if flecks:
+            was = int((c[..., 3] > 0).sum())
+            c = strip_flecks(c, ref["row"], rp)
+            print(f"frame {i + 1}: flecks stripped {was - int((c[..., 3] > 0).sum())} px")
         Image.fromarray(c, "RGBA").save(out / f"f{i:02d}.png")
         Image.fromarray(a, "RGBA").save(out / "raw" / f"r{i:02d}.png")
     contact(out)
@@ -438,7 +480,7 @@ if __name__ == "__main__":
     if a[0] == "cut":
         fl = True if "--flip" in a else (False if "--noflip" in a else None)
         count = int(a[a.index("--n") + 1]) if "--n" in a else 8
-        cut(a[1], a[2], a[3], fl, count, keep_gaps="--keep-gaps" in a)
+        cut(a[1], a[2], a[3], fl, count, keep_gaps="--keep-gaps" in a, flecks="--flecks" in a)
     elif a[0] == "gate":
         gate(a[1], a[2])
     elif a[0] == "selftest":

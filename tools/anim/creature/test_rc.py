@@ -3,6 +3,7 @@
 outside a temp folder. Run: python3 -I tools/anim/creature/test_rc.py"""
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,52 @@ class WidthGateTest(unittest.TestCase):
         self.assertEqual(verdict, "FAIL", text)
         self.assertGreater(ratios["torso"], 1.4)
         self.assertGreater(ratios["hoof"], 1.4)
+
+
+class FleckTest(unittest.TestCase):
+    RAMPS = [(29, 18, 18), (181, 117, 68)]
+    BROWN, DARK = RAMPS[1], RAMPS[0]
+    GREEN, WATER, CREAM = (31, 61, 43), (143, 148, 168), (235, 211, 162)
+
+    def frame(self):
+        a = np.zeros((128, 128, 4), np.uint8)
+        a[60:121, 50:80] = (*self.BROWN, 255)
+        return a
+
+    def put(self, a, y, x, rgb):
+        a[y, x] = (*rgb, 255)
+
+    def test_a_fleck_that_touches_the_figure_at_the_ground_is_made_clear(self):
+        a = self.frame()
+        for x, rgb in ((60, self.GREEN), (61, self.GREEN), (62, self.WATER), (63, self.CREAM)):
+            self.put(a, 121, x, rgb)
+        out = rc.strip_flecks(a, 122, self.RAMPS)
+        self.assertEqual(int(out[121, 60:64, 3].sum()), 0)
+        self.assertTrue((out[:121] == a[:121]).all())
+
+    def test_what_a_fleck_leaves_hanging_loose_goes_with_it(self):
+        a = self.frame()
+        self.put(a, 121, 60, self.WATER)
+        self.put(a, 122, 61, self.BROWN)  # joined to the figure only through the fleck
+        out = rc.strip_flecks(a, 122, self.RAMPS)
+        self.assertEqual((int(out[121, 60, 3]), int(out[122, 61, 3])), (0, 0))
+
+    def test_what_is_the_animals_or_not_a_fleck_stays(self):
+        a = self.frame()
+        self.put(a, 110, 65, self.WATER)  # inside the figure, not on its edge
+        self.put(a, 70, 50, self.WATER)  # on the edge, far above the ground
+        self.put(a, 121, 55, self.DARK)  # a ramp colour (and b > r would not matter)
+        self.put(a, 121, 70, self.CREAM)  # pale alone: no green and no blue beside it
+        for x in range(50, 70):
+            self.put(a, 120, x, self.GREEN)  # 20 px: too big to be a fleck
+        self.assertTrue((rc.strip_flecks(a, 122, self.RAMPS) == a).all())
+
+    def test_the_shipped_idle_is_untouched(self):
+        ramps = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for r in json.loads((HERE / "roe-pack.json").read_text())["ramps"] for h in r["steps"]]
+        for view in ("left", "front", "back"):
+            row = rc.ref_stats(view)["row"]
+            for a in rc.sheet_frames(rc.K / f"roe_idle_{view}.png"):
+                self.assertTrue((rc.strip_flecks(a, row, ramps) == a).all(), view)
 
 
 class ScaleTest(unittest.TestCase):
