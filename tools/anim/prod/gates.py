@@ -11,7 +11,7 @@ Gates, as the brief of 14.11 words them:
                declares a bend, crouch, recoil or reach (`bend`) are the motion; the lowest height is written.
  (e) loop:     mean absolute difference last -> first <= the largest mean absolute difference between neighbours.
  (g) foot speed: a walk, run or sneak clip (`gait`, side view) holds its planted foot: the foot's median step per pose, in art px, is at least
-               the game's pace / 30 poses a second (walk 11.2, run 22.5, sneak 5.6). `footspeed.py`; "n/a" for any other clip.
+               the game's pace / 30 poses a second (walk 5.9, run 11.7, sneak 2.9: paces from content/core/params.json, the walk is the light step), at the figure's painted size, every step and an even spread. `footspeed.py`; "n/a" for any other clip.
  (f) aid:      components and area per frame, so a detached swoosh or line, or an area spike, is flagged for the eye.
 Gate (d), the eye, is a human reading and lives in the manifest, not here."""
 from __future__ import annotations

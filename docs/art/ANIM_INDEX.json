@@ -1,12 +1,12 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 391,
+  "cells": 439,
   "in game": 209,
   "draft only": 69,
-  "missing": 113,
-  "asked": 254,
-  "askedMissing": 29
+  "missing": 161,
+  "asked": 308,
+  "askedMissing": 74
  },
  "tagged_drafts": 12278,
  "required": [
@@ -7450,6 +7450,105 @@
       "0acbe762058e84d2",
       "186ef0c7dd390fef"
      ]
+    },
+    {
+     "body": "crow",
+     "verb": "alert",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "alert",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "alert",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "drink",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "drink",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "drink",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "graze",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "graze",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "graze",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     }
    ]
   },
@@ -7552,6 +7651,105 @@
       "0c983d3b5439ef64",
       "177cb322038bc5b7"
      ]
+    },
+    {
+     "body": "hare",
+     "verb": "alert",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "alert",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "alert",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "drink",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "drink",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "drink",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "graze",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "graze",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "graze",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     }
    ]
   },
@@ -7654,7 +7852,7 @@
      "verb": "alert",
      "view": "front",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 3,
@@ -7665,7 +7863,7 @@
      "verb": "alert",
      "view": "back",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 2,
@@ -7676,7 +7874,7 @@
      "verb": "alert",
      "view": "side",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 2,
@@ -7687,7 +7885,7 @@
      "verb": "drink",
      "view": "front",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 4,
@@ -7698,7 +7896,7 @@
      "verb": "drink",
      "view": "back",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 3,
@@ -7709,7 +7907,7 @@
      "verb": "drink",
      "view": "side",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 2,
@@ -7720,7 +7918,7 @@
      "verb": "graze",
      "view": "front",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 2,
@@ -7731,7 +7929,7 @@
      "verb": "graze",
      "view": "back",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 4,
@@ -7742,7 +7940,7 @@
      "verb": "graze",
      "view": "side",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 4,
@@ -7859,6 +8057,105 @@
       "7e2321fa830ecf72",
       "b37b706b5a33232f"
      ]
+    },
+    {
+     "body": "sparrow",
+     "verb": "alert",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "alert",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "alert",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "drink",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "drink",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "drink",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "graze",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "graze",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "graze",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     }
    ]
   },
@@ -8102,6 +8399,105 @@
       "e0f7f14de94b1b9c",
       "f8b4829a82cbe167"
      ]
+    },
+    {
+     "body": "trout",
+     "verb": "alert",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "alert",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "alert",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "drink",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "drink",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "drink",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "graze",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "graze",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "graze",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     },
     {
      "body": "trout",
@@ -8398,6 +8794,50 @@
     },
     {
      "body": "wolf",
+     "verb": "alert",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "alert",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "alert",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "alert",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
      "verb": "bite",
      "view": "front",
      "state": "draft only",
@@ -8537,6 +8977,94 @@
       "f5e85fa67b868b35",
       "f887745da65140ac"
      ]
+    },
+    {
+     "body": "wolf",
+     "verb": "drink",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "drink",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "drink",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "drink",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "graze",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "graze",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "graze",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "wolf",
+     "verb": "graze",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     },
     {
      "body": "wolf",
