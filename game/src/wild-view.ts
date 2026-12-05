@@ -4,6 +4,9 @@
  * water or a wall. The drawing runs one think behind the kernel, the usual interpolation delay. Display only, pure.
  */
 import { THINK_MS, type Creature, type WildAnimal, wildHeadDown } from '@game/kernel';
+import type { CreatureClipInfo } from '@game/schema';
+import { type CreatureSprites, type FoundCreature, creatureClipFor } from './clips';
+import type { Dir } from './input';
 
 export interface WildDrawn {
   /** tiles, fractional while it walks */
@@ -69,4 +72,24 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
     tiles: 0,
     pose: shuffle > 0 ? 'walk' : 'idle',
   };
+}
+
+export type WildVerb = CreatureClipInfo['verb'];
+
+/** The verb a pose asks for: a lowered head is drinking when the animal is at the water, grazing otherwise. */
+export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creature['state']): WildVerb {
+  if (pose !== 'lowered') return pose;
+  return state === 'DRINK' ? 'drink' : 'graze';
+}
+
+/**
+ * The sheet a posed animal shows facing `dir`, and whether the code lowers its head. A pose with no sheet of its own for this kind
+ * and view shows the idle sheet, held still when it is not idle, and a head that should be down is then lowered by code (`dip`).
+ */
+export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
+  const asked = wildVerb(pose, state);
+  const own = creatureClipFor(sprites, kind, asked, dir);
+  if (own) return { verb: asked, found: own, dip: false };
+  const verb: WildVerb = asked === 'walk' ? 'walk' : 'idle';
+  return { verb, found: creatureClipFor(sprites, kind, verb, dir), dip: pose === 'lowered' };
 }

@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
 import { WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, viewOfHeading, type CreatureSprites } from '../src/clips';
 import type { Dir } from '../src/input';
+import { wildSheet } from '../src/wild-view';
 import { glowPixels, WOLF_EYES } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -124,5 +125,22 @@ describe('the glow on the drawn eye', () => {
     expect(new Set(one.px.map((p) => p.a))).toEqual(new Set(WOLF_EYES.halo));
     // the eye itself is left clear
     expect(one.px.some((p) => p.x >= WOLF_EYES.halo.length && p.x < WOLF_EYES.halo.length + WOLF_EYES.size && p.y >= WOLF_EYES.halo.length && p.y < WOLF_EYES.halo.length + WOLF_EYES.size)).toBe(false);
+  });
+});
+
+describe('the roe in the shipped kit grazes, drinks and stands on guard', () => {
+  test('graze and alert in every view, drink from the side and the front; from behind the drink keeps the code dip', () => {
+    for (const dir of ['left', 'right', 'down', 'up'] as const) {
+      expect(wildSheet(sprites, 'core/roe', 'lowered', 'GRAZE', dir), dir).toMatchObject({ verb: 'graze', dip: false });
+      expect(wildSheet(sprites, 'core/roe', 'alert', 'ALERT', dir), dir).toMatchObject({ verb: 'alert', dip: false });
+    }
+    for (const dir of ['left', 'right', 'down'] as const) expect(wildSheet(sprites, 'core/roe', 'lowered', 'DRINK', dir), dir).toMatchObject({ verb: 'drink', dip: false });
+    expect(wildSheet(sprites, 'core/roe', 'lowered', 'DRINK', 'up')).toMatchObject({ verb: 'idle', dip: true, found: { view: 'back' } });
+  });
+
+  test('the side graze opens with its three walk-to-graze frames and loops the seven after them; no other sheet has a lead', () => {
+    expect(creatureClipFor(sprites, 'core/roe', 'graze', 'left')).toMatchObject({ frames: 10, lead: 3 });
+    const leads = creatureSheets(sprites, 'core/roe').map((k) => sprites[k]!.creature_clip!).filter((c) => c.lead !== undefined);
+    expect(leads.map((c) => `${c.verb} ${c.view}`)).toEqual(['graze left']);
   });
 });

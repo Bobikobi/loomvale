@@ -1,5 +1,5 @@
 {
-  "about": "The drawn roe (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id.",
+  "about": "The drawn roe (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The graze, drink and alert clips (05.12, public #1027) are drawn grids from Gemini (the left views and the front graze) and Codex image generation (the rest), cut to frames by tools/anim/creature/rc.py (the front graze with --flecks); the left graze starts with its three walk-to-graze in-betweens as a lead. The rear drink has no passing clip: that view keeps the code dip.",
   "creature": "core/roe",
   "name": "roe",
   "fit_permille": {
@@ -147,6 +147,129 @@
         "819b771bafc831ea",
         "bb98ed9432913a69",
         "4e8bf4c6a26bbb60"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "graze",
+      "frame_ms": 150,
+      "lead": 3,
+      "frames": [
+        "6400e91d44857c0b",
+        "e7b10e4eda59845d",
+        "b4825870e5361a6d",
+        "a1391cdfcc6dd433",
+        "fadd2938dff34a89",
+        "2b200b603fd3a6b3",
+        "786f9664e9135934",
+        "e0f6b9aba9adbcee",
+        "77af7b05d9ceeb36",
+        "5155e850f810534f"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "drink",
+      "frame_ms": 150,
+      "frames": [
+        "4f91c983041aaabf",
+        "3a54a973545c89e8",
+        "cab4887365f6aa6e",
+        "009e3493ffbc6d52",
+        "c5a0582a88808775",
+        "e16bbc6881347e5a",
+        "ef44cb6a6e03d3b1",
+        "c22502411740e4f6"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "ffdf943b6ac26fb4",
+        "869f05d6b5b77f44",
+        "5d304f501e877a72",
+        "ad2c677181e73d2a",
+        "12151c2f000f52f5",
+        "60a2f408a1fd158f",
+        "a0715fb450763a9f",
+        "381f57764ebe2862"
+      ]
+    },
+    {
+      "view": "front",
+      "verb": "graze",
+      "frame_ms": 150,
+      "frames": [
+        "a69e8c33b35dc50a",
+        "243fe17a017812de",
+        "09c9cd2170a33cac",
+        "120086cdb1c3cdd0",
+        "c907a3339bf5d15c",
+        "f1d8627c0353e49a",
+        "4cae5c9c31b42363",
+        "75efb13cd5b26d9a"
+      ]
+    },
+    {
+      "view": "front",
+      "verb": "drink",
+      "frame_ms": 150,
+      "frames": [
+        "27437e09ee54f429",
+        "9c084af6aa131eb2",
+        "5ede64d8b7a76615",
+        "fe3a854ad70068bb",
+        "46ddb32674e119a1",
+        "220a5df95cfa2ea4",
+        "90063aa61e1ca5d8",
+        "5174a7d6faefdcce"
+      ]
+    },
+    {
+      "view": "front",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "03c148ef6a699992",
+        "7f92e957f46b0590",
+        "982f9e3ceac90896",
+        "3f734b2b85da225f",
+        "0919a38f50fed166",
+        "3ed3582f8473cc36",
+        "b9b0d4f684164c95",
+        "67fb4a0bd6acb1e8"
+      ]
+    },
+    {
+      "view": "back",
+      "verb": "graze",
+      "frame_ms": 150,
+      "frames": [
+        "632547636c5a9046",
+        "775f175e2f00a233",
+        "1c2c689311235cd5",
+        "70c0c8ef7e976d69",
+        "de04e16a23b70fb3",
+        "9eb5fc452efb64e2",
+        "1c2c689311235cd5",
+        "775f175e2f00a233"
+      ]
+    },
+    {
+      "view": "back",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "ac5a57a0ed7d1d9f",
+        "094151081ef1cbbe",
+        "189d52ccc2aea8f7",
+        "49f77733eb126f33",
+        "49f77733eb126f33",
+        "7568698c8eae14e9",
+        "27df06503415ee7a",
+        "27df06503415ee7a"
       ]
     }
   ]

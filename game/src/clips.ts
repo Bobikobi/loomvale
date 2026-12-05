@@ -281,6 +281,8 @@ export interface FoundCreature {
   flip: boolean;
   frames: number;
   frame_ms: number;
+  /** how many first frames play once, as the creature enters the verb, before the loop (kit `creature_clip.lead`); 0 without one */
+  lead: number;
   /** the sheet pixel the feet stand on, and the frame's size */
   anchor: readonly [number, number];
   w: number;
@@ -305,7 +307,13 @@ export function creatureClipFor(sprites: CreatureSprites, creature: string, verb
   const info = key === undefined ? undefined : sprites[key];
   const c = info?.creature_clip;
   if (key === undefined || !info || !c) return undefined;
-  return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, ...(c.head ? { head: c.head } : {}) };
+  return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, ...(c.head ? { head: c.head } : {}) };
+}
+
+/** The frame of a creature's sheet `elapsed` ms after it entered the verb: the lead's frames once, then a loop of the frames after them. */
+export function creatureFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
+  const n = Math.max(0, Math.floor(elapsed / c.frame_ms));
+  return n < c.frames ? n : c.lead + ((n - c.lead) % (c.frames - c.lead));
 }
 
 /**
