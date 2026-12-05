@@ -1,132 +1,645 @@
-# Loomvale against five reference games: the atmosphere, item by item
+# Loomvale against five references - atmosphere layer by layer
 
-Written 2026-12-05 for the owner. The ask: what makes the atmosphere of four or five reference games, set against our
-valley, item by item: light and shadow, fog and air, weather, living motion, sound, day and night with the colour grade.
-Each cell of the table says what the other game does and whether we have it, with its evidence.
+Prepared for the owner on 2026-12-05. Loomvale evidence comes from this branch at `c6927145`.
+Practice and warnings come from the 05.12 research (Run 1). The source numbers link to the supplied research's URLs.
+`(unsourced)` means Run 1 did not supply support for that point.
 
-Facts about Loomvale are read from `develop` @ 3c4b543 (05.12), from the code named in each cell and from the DECISIONS
-entry named by its date. Facts about the other games come from memory and are marked `(unchecked)`: no page was open and
-none of the games was played here, so a feel is quoted and never claimed. The first draft of the table came from a model
-read of the three valley pages and our decisions; every "ours" claim in it was then checked against the code, and section 6
-lists what that check changed. Costs are rough days of one builder and are proposed, not measured.
+The target is the owner's **bright painted valley** (22.11), drawn at **64 art px per tile**. The figure and kit keep their
+3 px grid. V1 ground and pieces keep their painted pixels (DECISIONS 2026-12-01). A volumetric 3D effect counts as a gap
+only where Run 1 gives a 2D equivalent that would help this top-down view. A dark grade from a reference is no reason to
+dim our day.
 
-One caveat stands over every row. Our look is a painted bright valley (the owner's 22.11 pick) drawn at 64 art pixels a
-tile with a 3 px grid for the figure and the kit. A reference's volumetric 3D light or a dark low-key grade is not a gap
-against us; section 3 lists the differences that are on purpose.
+## 1. The references
 
-## 1. The games, one line each
+- **Path of Exile 2** is the owner's reference for fight feel and animation.
+- **The owner's closest-game clip** is available as the owner's 23.11 stills. The draft's observations are kept in section 3.
+- **Stardew Valley** is here for clock, weather and ambience.
+- **Eastward** is here for light and air over pixel art.
+- **Hyper Light Drifter** is here for palette and air.
 
-- **Path of Exile 2** (Grinding Gear Games, 2024): the owner's standard for the feel of a fight and for animation
-  (19.11, PLAN_REVIEW.md); here it stands for what a dark action game does with light, particles and sound. No picture of
-  it is attached to this page.
-- **The owner's closest-game clip** (stills of 23.11, in the owner's reference folder, not named on this page). The
-  stills show a dense wood at day in muted olive, a dark swamp edge and torch-lit nights. The owner's word on it is that
-  its dark shots are night and are not our light, so our bright day is judged only against its day stills.
-- **Stardew Valley** (ConcernedApe, 2016), a top-down pixel game with a full day clock, seasons and weather: chosen for
-  how much atmosphere a small pixel game gets from a day cycle, weather and ambience beds. `(unchecked)`
-- **Eastward** (Pixpil, 2021), a pixel game lit by dynamic lights over flat art: chosen for what a lit pixel scene does
-  with bloom, haze and coloured light without leaving the pixel look. `(unchecked)`
-- **Hyper Light Drifter** (Heart Machine, 2016): chosen for colour grade and air, saturated fields, drifting
-  particles and mist layers over simple shapes. `(unchecked)`
+## 2. The checklist
 
-## 2. The table
+**Have** means the cited path runs in the code. **Partial** means coverage is limited or one of the renderers lacks the effect.
+**Missing** means the code search found no implementation for the named layer. **Documented, not built** flags a written
+direction without a runtime path. A status records implementation. The owner's visual verdict is separate. Unless a row
+names another renderer, read it against the painted valley. Classic is the other 2D renderer.
 
-"Ours" is has, partial or missing, with its evidence. Every cell for the other games is `(unchecked)` unless it is a
-description of the stills.
+### 1. Light and shadow
 
-| Item | Path of Exile 2 | Closest-game stills | Stardew Valley | Eastward | Hyper Light Drifter | Loomvale |
-|---|---|---|---|---|---|---|
-| 1 Light and shadow | Real-time lights from torches and spells cast moving shadows | Day: no hard sun shadow, the dark comes from canopy mass and the ground under the trees. Night: one warm torch pool, the rest near black | Flat day light, lit windows and lamps at night | Dynamic point lights with bloom over flat pixel art | Flat colour fields, soft gradient light, few cast shadows | **has / partial.** An hour table of 16 rows (`game/src/painted-light.json`), cast shadows falling away from the viewer (2026-10-20, 2026-10-21), lamps from 17:00 (2026-10-30), light pools (`painted-pool.ts`). Missing: the pieces' own shine and a shadow matched to the hour (the owner, 30.11, in the 2026-11-30 grade entries), and dappled shade under tall trees (charter G3 is not yet measured). |
-| 2 Fog and air | Volumetric fog and drifting particles by zone | Day: air clear but muted. Swamp: low dark air over black water | Little fog, drifting leaves and specks in some seasons | Haze and light shafts in some scenes | Drifting particles and mist layers | **partial.** Classic: cloud shade by day and fog banks at dawn and dusk (`sky.ts`, 2026-10-20). Painted: three drifting fog layers on every preset (`look.ts` `FOG_LAYERS`, `painted.ts`, no `RICH` flag). Missing: all air particles on the painted page are idled (`painted.ts`, 2026-11-30 "does not step the air it hides"), and the sun shaft shows only from 15:30 to 16:30 on a cloudy day (`light.ts` `SHAFT`). |
-| 3 Weather | Weather by area, rain and storms | Not shown in the stills | Rain, storm, snow and wind debris tied to seasons | Little | Rain in some areas | **partial.** Three skies: clear, rain, fog (`schema/src/index.ts` `WEATHERS`), one sky per region and day from the seed (2026-10-19, 2026-11-01). Rain streaks with a mark where each lands and a wash (`rain.ts`, 2026-10-21), 0.6 of the drops on medium. Missing: no rain sound, no snow, the fog day's own look. Unsettled: whether the painted page draws the streaks (see section 5). |
-| 4 Living motion | Foliage moves, many particles | A bear and wolves, dense tufts and flowers, lily pads, glowing marks on the wolves | Grass and trees sway, critters, falling leaves | Many animated idle props | Grass sways, birds scatter | **has / partial.** Motion is on from medium up (2026-11-28 "The valley moves on medium"): motes, fireflies, butterflies, leaves, dust, embers, smoke and glints by three levels (`ambient.ts`). Painted wind and water layers on every preset (`painted-wind.ts`, `waterlayers.ts`). Creature clips are walk and idle only (`schema/src/index.ts` `CREATURE_CLIP_VERBS`) though behaviour has alert and drink (2026-11-30). Birds are 3 x 2 px silhouettes (VALLEY_GAPS A7). |
-| 5 Sound | Dense positional ambience and a score | Not available from stills | Music by season and weather, ambience beds | Score plus scene ambience | Sparse synth score, wind | **partial.** Procedural day and night beds, and four spatial beds: fire, stream, dread, prowl (`audio/ambience.ts`, `audio/beds.ts`, 2026-10-11). 29 effect sounds (`audio/sfx.ts`). Music is the chip synth only (`audio/songs.ts`). Missing: rain and wind beds. Conflict: 2026-10-30 decided sampled instruments as the default music, and no sampler exists in `game/src`. |
-| 6 Day, night and grade | Heavy dark desaturated grade | Day: olive, low contrast. Night: near black outside the torch pool | Full day cycle, evening tint, dark night | Strong grade per scene | Strong saturated palette per area | **partial.** One grade pass over the frame (`grade-shader.ts`, `painted-grade.ts`, 2026-11-29): day 08:30 to 17:30, sunset 18:30 and 19:30, evening 20:30 and 21:30 (k 0.85 and 0.6); night rows carry none. The owner's 30.11 word: day and sunset "needs work", evening "none of these" (2026-11-30 ledger entry). 6 of the 16 light rows are marked untuned in the file. |
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Light and shadow | **partial**. Hourly sun, fill and cast shadows run. General material shine is still open (`game/src/painted.ts:3259`, DECISIONS 2026-11-30). | Set the sun and fill before adding local lights. [R5] | Too many small lights cost more and flatten the hierarchy. [R5] |
+| Direct light | **have**. Painted ground and pieces take a directional sun over their relief (`game/src/painted.ts:3259`). | Let one key set the main direction. [R2] | Avoid a pure white, overstrong key. [R57] |
+| Ambient light | **have**. The hour sets ambient RGB and the shadow floor (`game/src/look.ts:193`, `game/src/painted.ts:3270`). | Set the shade floor with sky fill. [R7] | Avoid turning up the whole sky to light one window. [R8] |
+| Cast shadows | **have**. Painted shadow keys come from the sun-up rows. The open question is how well the result reads at each hour (`game/src/painted.ts:3103`, `game/src/scenes/world.ts:2961`). | Use cast silhouettes to anchor pieces. [R5] | Dropping cast shadows sacrifices depth cues. [R5] |
+| Contact shadows | **partial**. Painted gives the figure a ground-sensitive 13 x 3 px foot patch. Classic casters get a contact line (`game/src/painted.ts:235`, `game/src/painted.ts:3882`, `game/src/cast-layer.ts:479`). | Ground objects with local shadow. Exact contact-shadow settings are (unsourced). [R5] | Keep baked darks from crushing detail. Specific contact-shadow pitfalls are (unsourced). [R17] |
+| Light pools | **partial**. The shared light layer draws fire pools, plus lamp and window pools from 17:00. Painted also has its own held lantern pool and test lamps. Its town evening still needs a pool fit (`game/src/light.ts:329`, `game/src/scenes/world.ts:4148`, DECISIONS 2026-11-29). | Place small bright pools on doors or useful objects. [R7] [R43] | Avoid filling a scene with competing lights. [R5] |
+| Dappled shade | **have**. Painted cover projects broken canopy shade along the hour's sun. Classic has grove specks (`game/src/painted-cover.ts:203`, `game/src/painted.ts:1993`, `game/src/scenes/world.ts:2353`). | Break up the sun under dense foliage. Gobo settings are (unsourced). [R2] | Leave detail readable in shadow. Dapple-specific limits are (unsourced). [R17] |
+| Bounce light | **partial**. Painted shifts some sun into ambient fill at the hour. This gives a fill effect without sampling light reflected from nearby surfaces (`game/src/painted.ts:3267`). | Use faint fill for a low-cost bounce look. [R13] | Excess bounce multipliers and light leaks flatten or spoil the result. [R5] [R12] |
+| Rim light | **have**. Painted sun-facing figure edges take the sun tint (`game/src/painted-sun-edge.ts:153`, `game/src/painted.ts:3718`). | Put a rim on a figure that blends into its backdrop. [R7] | Unmotivated character lights flatten the face. [R5] |
+| Wayfinding light | **partial**. Classic uses a light mote along the route to a hidden find. Painted hides that cue (`game/src/scenes/world.ts:3657`, `game/src/painted.ts:4176`). | Give main routes a clear brightness rank. [R7] | More lights can compete with the route cue. [R5] [R7] |
+| Gameplay light | **partial**. The shaft and local lights offer focal accents. Dedicated encounter flank lighting was not found (`game/src/scenes/world.ts:2327`, `game/src/light-layer.ts:119`). | Light approaches and flanks so the player reads the encounter. [R7] | Reserve detail lights until the main route and encounter read. [R7] |
+| Sprite relief and normal maps | **have**. Painted places ground and pieces with normal maps under the hourly sun (`game/src/painted.ts:1219`, `game/src/painted.ts:4356`). | Use normal maps to light flat sprites. [R14] | Auto-generated maps lack a shared quality measure. [R14] |
+| Material gloss and shine | **partial**. Water has moving sun glints. General shine on painted pieces is documented, not built (`game/src/painted.ts:575`, DECISIONS 2026-11-30, sunset grade). | Give glossy surfaces their own highlight layer. [R45] | Full-frame correction can hide errors in the base light. [R5] |
 
-### Notes by row
+### 2. Fog and air depth
 
-**1. Light and shadow.** The stills' day reads dark under the canopy and quiet in the open, with no sun shadow. Ours is
-the opposite on purpose: a bright day with the shadow falling away from the viewer. The two things the owner has asked for
-and the engine lacks are the shine on reflective pieces and a shadow that matches the hour. The 2026-11-30 sunset entry
-says that when the colour is right and the day still reads flat, the missing part is the pieces' own shine.
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Fog and air | **partial**. Classic has banks. Painted has its own three-bank fog and hides the classic air particles (`game/src/look.ts:119`, `game/src/scenes/world.ts:3739`, `game/src/painted.ts:3557`). | Use fog to soften edges and separate planes. [R5] | Set exposure and light contrast before adding fog. [R5] |
+| Distance haze | **have**. Painted fog is thicker farther up the frame and thinner near the player (`game/src/painted.ts:644`, `game/src/look.ts:187`). | Fade far forms with a painted colour ramp. [R1] | Check base contrast before letting haze cover it. [R5] |
+| Height fog | **have**. Painted low ground holds more fog. Tall pieces rise through it (`game/src/painted.ts:644`, `game/src/painted.ts:1796`). | Use height falloff to separate foreground and background. [R17] | Too much gray fill washes out shadow. [R8] |
+| Local fog and fog cards | **have**. Classic uses local banks and slot fog. Painted uses masked fog quads over the land (`game/src/scenes/world.ts:739`, `game/src/painted.ts:1894`). | Place soft fog planes between overlapping shapes. [R17] [R20] | A single flat plane of visible objects hides the focal point. [R17] |
+| Volumetric light in fog | **partial**. Painted fog takes the hour's sky colour and thins under high sun. Local lamps do not scatter into that fog (`game/src/painted.ts:1919`, `game/src/painted.ts:3305`). | Light fog with the same sources used by the scene. Painted haze is the 2D option. [R3] [R20] | Fog grids can alias. Gray fill can flatten darks. [R58] [R8] |
+| God rays | **partial**. A flat shaft runs in the cloudy late-afternoon window. Painted hides its dust (`game/src/light.ts:525`, `game/src/scenes/world.ts:2327`, `game/src/painted.ts:4176`). | Use a posed translucent beam for a cheap shaft. [R17] | Avoid using shafts to cover weak exposure. [R5] |
+| Aerial perspective | **partial**. Fog separates painted values and masks out tall tops. No per-distance painted silhouette ramp was found (`game/src/painted.ts:644`, `game/src/painted.ts:1796`). | Shift the hue and flatten shapes with distance. [R1] | Keep near and far focal shapes distinct. [R17] |
 
-**2. Fog and air.** Two systems run side by side: the classic scene's cloud shade and banks, and the painted engine's
-own fog. The painted page draws no air: 16 px air shows as 8 pixel squares at its camera and the veil is off by the owner's
-light rules (`painted.ts`, the comment above `idleUnder`), so motes, fireflies and leaves are idle there. That is a gap
-in content: the air needs art at the rich scale.
+### 3. Weather
 
-**3. Weather.** The kernel draws one sky per region and day; the client reads it into a look (`rain.ts`). A fog day only
-keeps the existing banks longer. The owner's answer of 19.10 stands: weather never touches a fire.
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Weather | **partial**. A seeded region and day choose clear, rain or fog. Painted has the rain wash and hides the drops (`kernel/src/reactions.ts:200`, `game/src/scenes/world.ts:3744`, `game/src/painted.ts:4176`). | Make one weather state drive the senses together. [R3] [R23] | Baking every hour and weather pair grows fast. [R12] |
+| Rain streaks | **partial**. Classic has slanted drops. Medium uses 60% of the high count. Painted idles the emitter (`game/src/scenes/world.ts:3134`, `game/src/ambient.ts:55`, `game/src/painted.ts:4176`). | Slant rain and vary its size or layer. [R3] [R11] | Avoid vertical streaks and repeating sheets. [R11] |
+| Rain landings and splashes | **partial**. Classic picks marks by ground kind. Painted hides these marks. Roof and prop collision was not found (`game/src/rain.ts:46`, `game/src/scenes/world.ts:3150`, `game/src/painted.ts:4176`). | Let shelter mask rain and place splashes on exposed surfaces. [R11] | A repeatable rain sheet exposes the effect. [R11] |
+| Storms | **missing**. No storm sky or lightning reader was found. The sky enum has three entries (`schema/src/index.ts:1212`, `kernel/src/reactions.ts:157`). | Change cloud density over time for a storm. [R21] | Give weather enough time to read. [R12] |
+| Snow | **missing**. The sky enum and renderer lack a snow state (`schema/src/index.ts:1212`, `game/src/rain.ts:68`). | Give snowy regions their own look. Accumulation shader settings are (unsourced). [R24] | Avoid baking every climate and hour pair. Snow-specific warnings are (unsourced). [R12] |
+| Wetness | **missing**. Rain sets a wash and emits marks. No per-material wet shading was found (`game/src/rain.ts:34`, `game/src/scenes/world.ts:3744`). | Darken the base and raise gloss when the material gets wet. [R25] | Match how different surfaces hold water. [R25] |
+| Material porosity | **missing**. Rain marks use ground type. No surface parameter controls how water soaks in (`game/src/rain.ts:46`, `game/src/scenes/world.ts:3150`). | Give each material its own water retention. [R22] [R25] | A uniform response makes distinct materials feel alike. [R25] |
+| Puddles | **missing**. Landing marks expire. No surface puddle formation was found (`game/src/rain.ts:27`, `game/src/scenes/world.ts:3150`). | Show water collecting in low areas and cracks. [R25] | Avoid keeping shallow cracks and deep puddles wet for the same time. [R25] |
+| Drying | **missing**. The wash and ground marks do not track a drying state (`game/src/rain.ts:27`, `game/src/scenes/world.ts:3744`). | Let cracks dry before deeper puddles. [R25] | Gloss and diffuse darkening should fade at different rates. [R25] |
+| Runoff and roof drips | **missing**. The rain system picks ground marks. No roof or wall runoff was found (`game/src/scenes/world.ts:3150`). | Use surface curvature to guide drips down walls. [R11] | Rain needs shelter and surface context. [R11] |
+| Cloud movement and shadows | **have**. Classic drifts cloud patches and painted has a separate moving cloud shade (`game/src/scenes/world.ts:2307`, `game/src/painted-cloud-shade.ts:101`). | Vary cloud cover and density as the sky changes. [R21] | Avoid letting a cloud or fog pass mask a bad light balance. [R5] |
+| Overcast | **partial**. Classic uses an even cloud state for rain or fog. Painted cloud shade reads clock wind and sun height (`game/src/scenes/world.ts:3722`, `game/src/painted.ts:3571`). | Make the clouded sky dimmer than direct sun. [R8] | Check the exposure before adjusting the weather tint. [R5] |
+| Weather changes light | **partial**. Rain adds a cool wash on both views by day. Classic fog days lengthen the bank look. Painted fog reads the hour table (`game/src/scenes/world.ts:3725`, `game/src/scenes/world.ts:3744`, `game/src/painted.ts:3305`). | Let heavy rain soften light and give edges a light haze. [R11] | Match the light response to the weather state before piling on effects. [R5] [R11] |
+| Weather changes sound | **missing**. The region selects a bed by day or night. The bed list has no rain or wind (`game/src/scenes/world.ts:3770`, `game/src/audio/beds.ts:10`). | Fade in weather bed layers with the state. [R23] | Leave room in the mix for near cues such as steps. [R32] |
+| Seasonal and regional climates | **partial**. Region cards choose odds and look. The wind table has a season slot, currently using the default (`kernel/src/reactions.ts:190`, `game/src/wind.ts:4`). | Give a region its own weather and ground look. [R12] [R24] | Avoid a bake for every weather and hour combination. [R12] |
+| Weather transitions | **partial**. The weather state is picked per day. Clock effects fade, but no gradual weather-state blend was found (`kernel/src/reactions.ts:171`, `game/src/scenes/world.ts:3744`). | Move cloud cover and weather weight gradually. [R12] [R21] | Fast changes leave weather little time to register. [R12] |
 
-**4. Living motion.** `ambientOf` gives three levels: full on high, lite on medium (the same life at lower counts, rain at
-0.6), still when motion is off. The painted page's grass, wind and water read no preset flag. A perspective lean on the
-trees was tried and refused: a 2 px shear reads as no depth (2026-11-30).
+### 4. Wind
 
-**5. Sound.** Sound is code: no audio file ships (none is in the repository, and `audio/` is synth, noise and
-scheduling). The score is 4 chip voices (pulse, wave, noise). The 2026-10-30 entry that made sampled FluidR3 instruments
-the default has no counterpart in `game/src`; SOUND.md is where the rest of the sound plan lives.
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Wind field and gusts | **have**. The painted hour supplies a shared wind to trees, grass and mist (`game/src/painted.ts:3264`, `game/src/painted.ts:3556`, `game/src/painted.ts:625`). | Use a strong common direction with local swirls. [R6] | Favor clear gusts over costly exact simulation. [R6] |
+| Vegetation sway | **have**. Painted uses baked lean frames and grass bend. Classic can use a palette sway pass (`game/src/painted.ts:3579`, `game/src/scenes/world.ts:776`). | Change grass height and sway with exposure. [R27] | Static grass can leave detailed pixel maps flat. [R27] |
+| Wind-carried particles | **partial**. Painted banks drift with the gust. Classic smoke and embers drift. Painted hides those particles (`game/src/painted.ts:625`, `game/src/scenes/world.ts:3049`, `game/src/painted.ts:4176`). | Carry leaves over terrain with a simple height lookahead. [R6] | Full collision can cost more than the motion needs. [R6] |
+| Cloth response | **missing**. Clothing draws as layers, with no wind input found. The built sway targets vegetation and flagged props (DECISIONS 2026-11-20, 2026-11-02, `game/src/scenes/world.ts:1750`). | Use cheap spring or Verlet motion for cloth. [R6] | Full matrix inversion can spend the frame budget. [R6] |
+| Water response to wind | **partial**. Classic sways water dashes with the gust. Painted has its own wave and foam motion. A wind input to those painted waves was not found (`game/src/scenes/world.ts:409`, `game/src/waterstill.ts:201`). | Rain can perturb the water surface. Wind-wave settings are (unsourced). [R3] | Wind-specific water warnings are (unsourced). |
 
-**6. Day, night and grade.** The grade is fitted per row to three picked looks, and the owner has since rejected the
-evening and asked more of the day. What a colour pass cannot take, by the 2026-11-29 entry, is the engine's grey mist
-and the lamp pools: the evening row waits for a fog row and a lamp pool in the engine, then a refit.
+### 5. Living motion
 
-## 3. What we differ on on purpose
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Living motion | **partial**. Painted wind and water run. Classic has lite counts on medium. Painted hides classic air effects (`game/src/painted.ts:3557`, `game/src/settings.ts:138`, `game/src/ambient.ts:55`). | Stage motion across depth planes. [R17] | A flat field of equally busy motion obscures the player. [R17] |
+| Idle props | **have**. Shared prop frames cycle and fires flicker when motion is enabled (`game/src/scenes/world.ts:2999`, `game/src/scenes/world.ts:3036`). | Give a place small recurring motion, such as a pulsing plant. [R17] | Stage secondary prop motion out of the way of the main subject. [R17] |
+| Reactive vegetation | **have**. Painted cover bends away from the figure and eases back (`game/src/painted.ts:3592`). | Let plants react as the player brushes past. [R10] | Keep secondary motion from obscuring the action. [R17] |
+| Water flow | **have**. Painted river flow and moving water highlights read from the water layers (`game/src/painted.ts:50`, `game/src/painted.ts:575`). | Give streams movement that shows their direction. [R11] | Avoid expensive reflection and refraction passes where simple 2D effects work. [R45] |
+| Water surface ripples | **have**. Painted water animates bands and swells at the surface (`game/src/painted.ts:575`, `game/src/waterstill.ts:201`). | Add localized ripples and moving surface detail. [R3] | Avoid visible repeats in moving surface textures. [R11] |
+| Shore foam | **have**. Painted shoreline foam changes width along the moving swell (`game/src/waterstill.ts:201`). | Separate a bank-edge effect from the rest of the water. Foam-specific practice is (unsourced). [R45] | Avoid regular repeats. A foam-specific warning is (unsourced). [R11] |
+| Water depth | **have**. Painted still water draws from a depth field and its own ramp (`game/src/waterstill-layers.ts:137`). | Give base water and surface light their own passes. [R45] | Budget refraction before using it to sell depth. [R45] |
+| Water reflections | **have**. Painted computes a reflection tint from the hour and draws from the river reflection layer (`game/src/look.ts:205`, `game/src/painted.ts:50`). | Put reflection and gloss in their own controlled layer. [R45] | Reflection and blur have a cost even in 2D. [R45] |
+| Waterfall motion | **missing**. The painted water layers run on the river and still water. No waterfall renderer was found (`game/src/painted.ts:1263`, `game/src/waterlayers.ts:7`). | Make flowing water show its direction. Waterfall motion settings are (unsourced). [R11] | Budget costly water effects such as reflection and refraction. [R45] |
+| Underwater caustics | **missing**. Painted water uses depth colour, foam and surface highlights. No caustic light pattern on submerged ground was found (`game/src/waterstill.ts:138`, `game/src/waterlayers.ts:7`). | Cast moving light patterns onto shallow bottoms. [R29] | Budget reflection and refraction effects early in 2D. [R45] |
+| Dust and motes | **partial**. Classic has day motes, shaft dust and ground-colour steps. Painted hides the classic particles (`game/src/scenes/world.ts:2194`, `game/src/scenes/world.ts:3503`, `game/src/painted.ts:4176`). | Use soft dust motion to give a quiet scene depth. [R27] [R72] | Keep the foreground clear of competing motion. [R17] |
+| Pollen | **missing**. The air list has generic motes. No pollen source or timing was found (`game/src/ambient.ts:23`). | Pollen-specific practice is (unsourced). | Pollen-specific warnings are (unsourced). |
+| Leaves | **partial**. Classic has drifting leaves in groves. Painted idles the emitter (`game/src/scenes/world.ts:3197`, `game/src/painted.ts:4176`). | Let loose leaves show wind direction. [R6] | Keep the particle path clear without a full solver. [R6] |
+| Fireflies | **partial**. Classic changes to fireflies at night. Painted hides them (`game/src/scenes/world.ts:3758`, `game/src/painted.ts:4176`). | Use a few lights near a night focal point. [R72] [R74] | Keep moving accents behind the main focus. [R17] |
+| Embers | **partial**. Classic caps and drifts fire embers. Painted idles the particles (`game/src/ambient.ts:49`, `game/src/scenes/world.ts:3049`, `game/src/painted.ts:4176`). | Ember-specific budgets are (unsourced). | Ember-specific warnings are (unsourced). |
+| Smoke | **partial**. Classic has local smoke and a chimney cue. Painted hides those effects (`game/src/scenes/world.ts:3049`, `game/src/scenes/world.ts:3689`, `game/src/painted.ts:4176`). | Let haze or smoke divide depth planes. [R3] [R17] | Keep the main silhouette legible through it. [R17] |
+| Sparkle and glints | **partial**. Painted has water glints. Classic find glints are hidden there (`game/src/painted.ts:575`, `game/src/ambient.ts:37`, `game/src/painted.ts:4176`). | Use small specular glints on the surface that owns them. [R1] [R45] | Read the base lighting before applying broad glow. [R5] |
+| Birds | **partial**. Classic shows flyovers and startled flocks. Painted hides those sprites. Synth bird calls remain (`game/src/scenes/world.ts:3211`, `game/src/scenes/world.ts:3263`, `game/src/audio/ambience.ts:73`, `game/src/painted.ts:4176`). | Pair bird movement with occasional calls. [R4] [R75] | Stage background creatures away from the main read. [R17] |
+| Insects | **partial**. Classic shows meadow butterflies and plays night insects. Painted hides the butterfly emitter (`game/src/scenes/world.ts:3194`, `game/src/audio/ambience.ts:116`, `game/src/painted.ts:4176`). | Use small insect sounds as part of a place bed. [R35] | Avoid a conspicuously repeated bed. [R4] |
+| Creature idle and locomotion | **have**. The scene draws animals from the kernel's local world, with walk and idle clips (`game/src/scenes/world.ts:734`, `kernel/src/wild/valley.ts:148`, `schema/src/index.ts:2094`). | Give background creatures time and room to be watched. [R30] | Keep secondary creatures from competing with the focal plane. [R17] |
+| Creature reactions | **partial**. The animal step responds to what is nearby. The clip format has walk and idle only (`kernel/src/wild/valley.ts:148`, `schema/src/index.ts:2094`). | Let the world startle nearby animals. [R6] | Stage visible reaction motion around the player's focus. [R17] |
+| Ambient NPCs and idle life | **partial**. Placed NPCs blink, breathe and speak. No ambient crowd bed was found (`game/src/scenes/world.ts:1890`, `game/src/scenes/world.ts:3013`, `game/src/audio/beds.ts:10`). | Place faint camp sounds to suggest life beyond the frame. Visual idle schedules are (unsourced). [R31] | Leave space for the focal action. Crowd-specific limits are (unsourced). [R17] |
 
-- **The bright day of 22.11.** The painted valley's day is the owner's pick ("Bright clear day", 2026-11-29). The closest
-  game's olive low-contrast day is not a target, and its dark shots are night, so the day is not darkened toward them.
-- **Pixel art and the 3 px grid.** Effects are drawn by code at the game's pixel scale; volumetric 3D fog and real-time
-  3D light, as in the dark action game or the lit pixel game, are out of the style and out of the budget.
-- **Weather never touches a fire** (2026-10-19), and the night is dark in the wild and lit in town by its own lights
-  (2026-10-18).
-- **Air hidden on the painted page** is a ruling until air art exists at the rich scale (2026-11-30).
-- **No perspective lean on trees** (2026-11-30, refused).
-- **The look is judged on the preset Auto picks** for the named mid phone, which is medium (charter section 6).
+### 6. Sound beds and spot sounds
 
-## 4. The close order
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Sound | **partial**. The game runs procedural beds and one-shots. Weather audio and room acoustics are gaps (`game/src/audio/index.ts:52`, `game/src/audio/beds.ts:10`, `game/src/audio/heard.ts:95`). | Mix beds and one-shots together from the first sound. [R9] | Leaving the whole mix until the end costs time and clarity. [R9] |
+| Environmental ambience beds | **have**. Day birds and night insects sit over world beds with soft transitions (`game/src/audio/ambience.ts:14`, `game/src/audio/ambience.ts:73`, `game/src/audio/ambience.ts:116`). | Start with a place's quiet floor, then add characteristic sounds. [R4] | Keep a quiet bed under the gaps. [R35] |
+| Abstract ambience beds | **have**. Dread near the ruins and prowl near a threat sit on the ambience bus (`game/src/soundscape.ts:86`, `game/src/scenes/world.ts:3610`, `game/src/audio/beds.ts:10`). | Use an abstract layer to carry emotion under the place sound. [R4] | Keep the mix clear enough for a sound to have a purpose. [R9] |
+| Regional beds and transitions | **partial**. Place cards choose from two hour beds. Nearby fire and river get their own layers (`game/src/scenes/world.ts:3557`, `game/src/scenes/world.ts:3770`). | Crossfade beds across regional boundaries. [R23] [R38] | Hard cuts expose the seam. [R34] |
+| Spatial sound and attenuation | **have**. Spot gain drops with distance, with stereo pan and an offscreen low-pass (`game/src/audio/spatial.ts:4`, `game/src/audio/heard.ts:77`, `game/src/audio/sfx.ts:33`). | Let sound lose level and detail as the listener moves away. [R31] | Protect key dialogue from excessive filtering. [R9] |
+| Spot sounds | **have**. The game has short cues and a local fire crackle (`game/src/audio/sfx.ts:4`, `game/src/soundscape.ts:96`). | Scatter occasional spot sounds over a steady bed. [R4] | Avoid cues that repeat so often they dominate the mix. [R4] [R9] |
+| Footsteps by surface | **partial**. A generic step cue plays on events such as a hop. Walking picks dust by ground tag, with no audio selector (`game/src/audio/sfx.ts:74`, `game/src/scenes/world.ts:3404`, `game/src/scenes/world.ts:4619`). | Play brief foley keyed to the material underfoot. [R38] [R33] [R34] | Keep the step short and leave it room in the mix. [R34] [R32] |
+| Weather beds and spot sounds | **missing**. The four local beds and one-shot list have no rain, wind or thunder (`game/src/audio/beds.ts:10`, `game/src/audio/sfx.ts:4`). | Blend rain and wind with the region and its current weather. [R23] | Avoid swallowing nearby footsteps with the weather bed. [R32] |
+| Reverb by space | **missing**. Runtime sound uses gain, pan and filters. No reverb zone or room response was found (`game/src/audio/index.ts:52`, `game/src/audio/sfx.ts:33`). | Give tight rooms and open spaces distinct tails. [R31] [R53] | Set priorities when zones overlap and fade the tails. [R31] [R34] |
+| Obstruction | **missing**. The one-shot filter reads offscreen state. It does not check an intervening object (`game/src/audio/heard.ts:95`). | Muffle direct sound behind an object while keeping its tail. [R4] | Keep important dialogue intelligible. [R9] |
+| Acoustic occlusion | **missing**. Attenuation reads distance or offscreen state. No wall check for sound was found (`game/src/audio/heard.ts:95`, `game/src/soundscape.ts:62`). | Filter both the signal and tail across a wall. [R4] | Avoid physically exact muting that loses a useful cue. [R9] |
+| Acoustic rooms and portals | **missing**. Place beds use distance and zone hints. No doors or windows route sound (`game/src/soundscape.ts:62`). | Connect rooms so sound comes through the nearest opening. [R4] | Make room priorities explicit where listening zones overlap. [R31] |
+| Listener perspective | **have**. Positions are mixed from the player's location (`game/src/scenes/world.ts:3557`, `game/src/soundscape.ts:62`). | Set ambience balance from where the listener stands. [R4] | Avoid snapping the microphone perspective on every visual cut. [R9] |
 
-| # | Gap | Why here | Cost (days of one builder) | Touches |
-|---|---|---|---|---|
-| 1 | The pieces' own shine and a shadow matched to the hour | The one open note on the day the owner picked (30.11); the colour is already fitted | medium, 3 to 5 | the shine proposal, the shadows layer, the grade scorer terms |
-| 2 | The evening: a fog row and a lamp pool in the engine, then a grade refit | The owner rejected the evening; the numbers say a colour pass cannot take the rest | medium, 3 to 4 | `painted-light.json`, `painted-pool.ts`, `tools/src/light/grade-fit.ts` |
-| 3 | Shade under tall trees: dark pools and dappled shadow | What the closest game's day stills lean on; in the charter's G3 | medium, 3 to 5 | the light block, the painted light layers |
-| 4 | Air art at the rich scale for the painted page: motes, leaves, fireflies, birds larger than 3 x 2 px | The painted page's air is empty on every preset | medium to large, 4 to 8, with pictures | `painted.ts` `idleUnder`, `ambient.ts`, VALLEY_GAPS A7 |
-| 5 | Rain completed: a rain bed and wind bed, landing by prop kind, and a fog day's own look | Weather is half built and silent | medium, 3 to 4 | `rain.ts`, `audio/beds.ts`, NATURE section 4 |
-| 6 | Settle the music source: sampled by default (2026-10-30) or synth only | A decision with no code | small to rule, build unknown | `audio/`, SOUND.md |
-| 7 | Animal states: alert and flee clips | Living creatures react; behaviour has them, the clips do not | large, 5 to 10, mostly generation | `CREATURE_CLIP_VERBS`, `scenes/wildlife.ts` |
-| 8 | The night: a valley night reference, then its grade rows | Night rows carry no grade; no night picture exists to fit to | medium | `painted-light.json` rows 20:30 to 05:30, the owner's pick card |
+### 7. Music
 
-## 5. Open
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Adaptive music | **partial**. Valley, night and chase tracks crossfade. Live stem changes were not found (`game/src/scenes/world.ts:4120`, `game/src/audio/player.ts:46`). | Change tracks or add stems as tension changes. [R36] [R38] | Check that layered stems share a compatible harmony. [R38] |
+| In-world music | **missing**. The track selector follows hour and chase. No positioned performer or in-world music handoff was found (`game/src/scenes/world.ts:4120`, `game/src/audio/beds.ts:10`). | Hand off between an audible world source and the score. [R36] | Keep continuity across the handoff. [R35] |
+| Silence | **documented, not built**. G26 allows quiet. The runtime song selector always picks a track in play (`docs/design/GAME_RULES.md:275`, `game/src/scenes/world.ts:4120`). | Leave stretches without score while the place stays audible. [R39] [R40] | Avoid taking the entire soundscape to dead silence. [R35] |
+| Dynamic range and ducking | **partial**. Music ducks under a jingle. Authored quiet sections with scene-specific mix dynamics were not found (`game/src/audio/player.ts:83`, `game/src/scenes/world.ts:4120`). | Keep quiet detail and loud beats far enough apart to feel distinct. [R9] [R39] | Continuous loud music dulls the effect of peaks. [R38] [R41] |
+| Stingers | **have**. Level, quest and found jingles play over a ducked score (`game/src/audio/songs.ts:117`, `game/src/audio/player.ts:83`). | Use brief musical accents for moments that deserve them. [R37] | Overuse and poor levels make accents intrusive. [R86] |
+| Score instrumentation | **documented, not built**. The sampled default is decided. Runtime voices are pulse, wave and noise (DECISIONS 2026-10-30, `game/src/audio/songs.ts:5`, `game/src/audio/synth.ts:129`). | Use orchestration and instrumental changes to support scene state. [R36] | Keep the resulting music from filling every quiet space. [R39] |
 
-- **Rain on the painted page.** `rain.ts` and the weather read live in `scenes/world.ts`; `painted.ts` names neither and idles
-  every `fx-` emitter. Whether a painted-page frame on a rain day shows streaks is not settled here: take a forced rain
-  frame with the grade off and look.
-- **Six untuned light rows** (`painted-light.json`: 05:30, 08:30, 09:30, 10:30, 11:30, 20:30) are drawn from the rule, not
-  tuned; whether the owner sees a difference is the owner's eye.
-- **Whether sampled music is wanted at all today** is the owner's to confirm; the 2026-10-30 word is nearly five weeks old.
+### 8. Time of day and night
 
-## 6. How the draft was checked
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Day, night and grade | **partial**. Day, sunset and evening have fitted grades. Late night takes the engine's light. The latest owner verdicts leave the fits open (`game/src/painted-light.json:1324`, `game/src/painted-light.json:1656`, DECISIONS 2026-11-30). | Use distinct lighting states for the same space. [R20] [R24] | Lock the light before relying on the grade. [R5] |
+| Day clock | **have**. A 20-minute configured cycle maps to the in-world clock (`content/core/params.json:171`, `kernel/src/state.ts:1046`). | Give the hours time to register. [R12] | A fast clock can rush dawn, dusk and rain. [R67] |
+| Lighting by hour | **have**. Painted interpolates its hourly rows and updates sun and fill from the minute (`game/src/painted-table.ts:45`, `game/src/painted.ts:3260`). | Change scene light over the cycle and key it to the sky. [R20] [R87] | Unlocked auto exposure can make the same effect vary wildly across hours. [R5] |
+| Colour temperature by hour | **have**. Hour rows change sun, ambient and shadow colour in RGB (`game/src/painted-light.json:1354`, `game/src/painted.ts:3270`). | Use warm shelter and cooler exterior night tones. [R2] | Avoid a cold gray wash that removes the contrast. [R8] |
+| Exposure and adaptation | **have**. The 2D equivalent is explicit sun and ambient levels keyed to the clock. The grade reads the same hour (`game/src/painted.ts:3261`, `game/src/scenes/world.ts:2433`). | Anchor the scene's exposure before fine tuning. [R5] | Unclamped adaptation can make night read as daylight. [R8] |
+| Emissive readability across hours | **partial**. Lit windows and lamps are gated by hour. No general emissive compensation for bright and dark hours was found (`game/src/light.ts:319`, `game/src/light-layer.ts:119`). | Keep a flame or magical light legible over both day and night. [R42] | Unlocked exposure can make one effect disappear by day and blow out at night. [R5] [R42] |
+| Night readability | **partial**. Classic has a local readability floor and lit pools. Painted has hour darkness and a held pool. Evening and night still need an owner eye (`game/src/light-layer.ts:113`, `game/src/scenes/world.ts:4153`, DECISIONS 2026-11-29). | Keep useful foreground pools visible on a dark backdrop. [R43] | Avoid lifting the whole map to recover one dark detail. [R8] |
 
-The draft table came from one model read of VALLEY_GAPS.md, VALLEY_EFFECTS.md, VALLEY_CHARTER.md and the DECISIONS
-entries on light, fog, weather, wind, sound, day and night. Every "ours" claim was then read against the code. Changes the
-check made:
+### 9. Colour grade and post processing
 
-- **Medium has motion.** The draft, and VALLEY_GAPS section 0 which it read, say medium has no motion group
-  (`motion: high && !reducedMotion`). `richOf` today gives `motion: !low && !reducedMotion` and `motionFull` to high only
-  (`game/src/settings.ts`, 2026-11-28 "The valley moves on medium", #982). The draft's first-priority gap, "medium is
-  nearly still", does not exist and its rain claim (no drops on medium) was wrong: medium draws 0.6 of the drops. VALLEY_GAPS
-  section 0 and 1.2 are stale on this point.
-- **The music conflict was real in one half only.** The draft read the charter's "no audio file" and the 2026-10-30 sampled
-  default as a conflict to be settled in `game/src/audio/`. That folder was read: synth only, no sampler, no file. The
-  decision has no code.
-- **Cited lines that do not exist.** The draft cited `world.ts:2267` and similar; the file is `game/src/scenes/world.ts`
-  and no line was kept on this page: the claims name files and DECISIONS dates instead.
-- **Kept after checking:** three weather kinds (`WEATHERS`), no rain sound (`BED_IDS` and the 29 `SfxId`s name none), the
-  painted engine's air idled, creature clips walk and idle only, night grade rows k 0, the shaft only 15:30 to 16:30, no
-  waterfall in `game/src` or `content/core`.
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Frame colour grade | **have**. Painted applies a matrix, gamma, contrast, saturation and hue bands. The latest result still needs owner review (`game/src/grade-shader.ts:135`, `game/src/scenes/world.ts:2411`, DECISIONS 2026-11-30). | Set the grade after lighting to unify a scene. [R5] | An early colour pass can mask exposure problems. [R5] |
+| Look-up tables (LUTs) | **partial**. Fitted grade parameters blend by hour. No colour LUT is applied (`game/src/grade-shader.ts:85`, `tools/src/light/grade-fit.ts:1`). | Keep one coherent grade workflow across displays. [R44] [R92] | Avoid letting a look correction stand in for exposure. [R5] |
+| Tone mapping | **partial**. Painted shapes values with gamma and an S-curve. The 3D door uses ACES. A 2D HDR display transform was not found (`game/src/grade-shader.ts:135`, `game/src/play3d/world3d.ts:296`). | Tune the dark end of the curve before grading a dark room. [R8] [R93] | Watch for lifted shadows or crushed dark detail. [R8] [R17] |
+| Bloom | **partial**. Painted has local pools and edge or halo glow. A bright-pass bloom filter was not found (`game/src/painted.ts:3922`, `game/src/painted-pool.ts:141`, `game/src/scenes/world.ts:2397`). | Reserve a soft glow for bright focal areas. [R1] [R5] | Wide blur and bloom can be expensive in 2D. [R45] |
+| Vignette | **have**. A dark frame favours the edges by day and closes in at night (`game/src/light.ts:264`, `game/src/scenes/world.ts:2453`). | Use a soft edge to support a focused view. [R1] | Heavy post work can mask a weak base light. [R5] |
+| Depth of field | **missing**. Foreground concealment is handled by a local see-through mask. No live near or far blur was found (`game/src/painted.ts:3983`, `game/src/scenes/world.ts:2397`). | Use restrained near and far blur for a staged miniature look. [R1] | Blur is expensive in 2D. [R45] |
+| Film grain | **missing**. No film grain pass was found in the camera filter stack (`game/src/scenes/world.ts:2397`). | Use a controlled grain when the look calls for it. [R5] | Screen-fixed patterns can swim against moving art. [R1] |
+| Lens flare | **missing**. No lens flare is wired in the camera filter stack (`game/src/scenes/world.ts:2397`). | Use flare for a deliberate, stylized light event. [R5] | Get exposure right before adding a lens effect. [R5] |
+| Chromatic aberration | **missing**. No channel offset is wired in the camera filter stack (`game/src/scenes/world.ts:2397`). | Treat colour fringing as an authored lens effect. [R5] | Do post work after the basic lighting is set. [R5] |
+| Dither | **have**. Classic fog has a dithered edge and local light pools use ordered steps (`game/src/scenes/world.ts:2031`, `game/src/light.ts:310`). | Anchor a pattern so it moves with the intended frame or surface. [R1] | Screen-space dithering can swim as the view moves. [R1] |
+| Local post effects and halftones | **partial**. A soft grade lift follows the player. No zone halftone pass was found (`game/src/grade-shader.ts:50`, `game/src/scenes/world.ts:2433`). | Let a local volume change the effect for a particular area. [R15] | Check pattern stability with a moving camera. [R1] |
+| Colour script | **partial**. The painted hour targets form a short palette sequence. No multi-act colour script was found (DECISIONS 2026-11-29, `game/src/painted-light.json:1281`). | Change the palette with the emotional arc. Formal production steps are (unsourced). [R56] [R98] | Choose colours for the scene's mood. A formal script-specific warning is (unsourced). [R56] |
 
-## Sources
+### 10. Camera feel
 
-Loomvale: `game/src/` (`ambient.ts`, `settings.ts`, `rain.ts`, `sky.ts`, `light.ts`, `look.ts`, `painted.ts`,
-`painted-light.json`, `grade-shader.ts`, `audio/`), `schema/src/index.ts`, `docs/design/VALLEY_GAPS.md`,
-`VALLEY_EFFECTS.md`, `VALLEY_CHARTER.md`, `SOUND.md`, DECISIONS.md by date as cited. The closest-game stills are the owner's
-reference folder of 23.11 and stay out of git. The other games: from memory, `(unchecked)`.
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Framing | **have**. The camera follows the figure, stays inside the map and picks a painted zoom for the screen (`game/src/scenes/world.ts:770`, `game/src/scenes/world.ts:2564`, `game/src/scenes/world.ts:5183`). | Frame a visible destination on one screen where it helps orientation. [R24] | Avoid showing every focal object at once. [R17] |
+| Follow and transitions | **have**. Standard play follows the figure. Special framing can lerp and restores normal follow (`game/src/scenes/world.ts:2564`, `game/src/scenes/world.ts:5257`, `game/src/scenes/world.ts:5293`). | Stage the frame for the subject and destination. [R24] [R46] | Keep audio perspective steady at cuts. [R9] |
+| Camera shake | **have**. Short jolts accent actions such as splitting stone (`game/src/scenes/world.ts:4476`, `game/src/scenes/world.ts:4542`). | Put small action-driven shake on its own layer. [R46] | Shake decay limits for a top-down pixel camera are (unsourced). |
+| Field of view and 2D crop | **have**. 2D uses framed zoom and a clamped map. The 3D door sets perspective FOV by orientation (`game/src/scenes/world.ts:772`, `game/src/scenes/world.ts:5183`, `game/src/play3d/world3d.ts:262`). | Match the visible area to the motion and what the player needs to read. [R24] [R47] | A wide moving VR view can hurt comfort. A 2D angle limit is (unsourced). [R47] |
+| Depth cues | **have**. Foot-based sorting, shadow, height and a local see-through mask separate objects from the figure (`game/src/painted-depth.ts:36`, `game/src/painted.ts:3882`, `game/src/painted.ts:3983`). | Stage near, middle and far objects with distinct values and silhouettes. [R17] | Avoid mixing all focal props on one visual plane. [R17] |
+| Parallax staging | **partial**. Painted uses layered occlusion and fog. No scenery parallax was found in the top-down view (`game/src/painted.ts:54`, `game/src/painted.ts:644`). | Use separate planes where their motion helps read depth. [R16] | A composition with competing planes can lose its main subject. [R17] |
+
+### 11. UI restraint
+
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| HUD restraint | **have**. Health and quest hints are conditional, and the map starts closed (`game/src/ui/ui.ts:81`, `game/src/ui/ui.ts:370`, DECISIONS 2026-11-29). | Let in-world cues carry some of the HUD's work. [R6] [R7] | Keep a usable readout when the world cue is unclear. [R48] |
+| Diegetic UI | **partial**. The classic view uses signs and find light. The HUD still supplies health, quests and map access (`game/src/scenes/world.ts:3657`, `game/src/ui/ui.ts:370`). | Put information in the world when the player can read it there. [R48] | A hard-to-read world widget also breaks immersion. [R48] |
+| Environmental wayfinding | **partial**. Paths, signs and a maze landmark peek exist. Some classic glow cues are hidden on painted (`content/core/map.json:656`, `game/src/peek.ts:65`, `game/src/painted.ts:4176`). | Let gaps, landmarks and bright routes guide the eye. [R110] [R7] | Keep the route cue distinct from secondary detail. [R7] [R17] |
+| Spatial feedback | **have**. Classic bird lifts and other spot cues attach to a tile. Painted retains world-space aim and foe feedback (`game/src/scenes/world.ts:3258`, `game/src/scenes/world.ts:4734`, `game/src/scenes/world.ts:765`). | Give feedback a world source where it makes sense. [R52] | Preserve a readable signal when a diegetic cue is faint. [R48] |
+| UI sound restraint | **have**. Player-only cues and gain and batching rules limit small sounds (`game/src/audio/sfx.ts:22`, `game/src/audio/heard.ts:30`, `game/src/audio/heard.ts:74`). | Keep world sound and head-locked UI cues distinct. [R52] | Avoid loud or frequent musical UI accents. [R52] |
+
+### 12. Space, shape and palette
+
+| Layer | Loomvale | Practice | Warning |
+| --- | --- | --- | --- |
+| Spatial architecture | **have**. The map defines town, paths, banks and gates. The plan check measures winding paths (`content/core/map.json:154`, `content/core/map.json:656`, `tools/src/mapplan.ts:77`). | Make the layout clear before polishing it with light. [R13] | Early finish work is wasted if the geometry changes. [R13] |
+| Scale | **have**. The kit checks drawn scale and painted figures use calibrated camera zoom (`tools/src/kit/scale.ts:1`, `game/src/contact.ts:82`). | Use emptiness and a clear focal object to convey scale. [R54] | Avoid crowding the foreground with equally prominent shapes. [R17] |
+| Silhouette | **have**. The painted figure gets a sun-side edge and local see-through against tall scenery (`game/src/painted.ts:3718`, `game/src/painted.ts:3983`). | Lock a character's silhouette early and separate it from its backdrop. [R99] [R13] | A busy backdrop can swallow the silhouette. [R17] |
+| Readable shapes | **have**. Foot lines put the right part of a prop in front, and the figure is locally revealed behind it (`game/src/painted-depth.ts:36`, `game/src/painted.ts:3983`). | Keep a readable main contour and group secondary forms. [R99] [R17] | Avoid overlaying several large shapes on the same focal plane. [R17] |
+| Negative space | **partial**. The map sets open meadow, water and town spaces. The approved grove and things layer supply composition evidence. The final camera view has no clear-space check found (`content/core/map.json:246`, `content/core/map.json:306`, DECISIONS 2026-12-01). | Put empty space where it helps pace attention. [R54] | Foreground clutter can bury the focal silhouette. [R17] |
+| Density of detail | **partial**. The painted things layer sets place-specific detail. The map distinguishes built town and open land. The player's view still needs a read (DECISIONS 2026-12-01, `content/core/map.json:306`, `content/core/map.json:328`). | Make domestic and exposed places differ in prop density. [R53] | Excess foreground detail competes with the main subject. [R17] |
+| Spatial contrast | **have**. The plan puts the bridge, town shelf and descent on different kinds of space (`content/core/map.json:328`, `content/core/map.json:546`, `content/core/map.json:656`). | Sequence tight and open spaces for a change in mood. [R53] | Plan the route before adding fine detail. [R13] |
+| Tonal contrast | **have**. Painted sets different daylight and night values. Pools keep warmth local (`game/src/painted-light.json:1212`, `game/src/painted-light.json:1656`, `game/src/painted-pool.ts:141`). | Put warm refuge and cool outside space near enough to feel the change. [R53] | Keep shadow detail and protect the bright focal spot. [R17] [R5] |
+| Acoustic contrast | **partial**. River and ruin beds differ. No contrasting room treatments were found (`game/src/soundscape.ts:74`, `game/src/soundscape.ts:86`). | Change tails and bed character as the space changes. [R53] | Let the previous bed tail off at transitions. [R34] |
+| Landmarks | **have**. The map places the bridge and gates. The maze has a landmark reader (`content/core/map.json:2893`, `content/core/map.json:2969`, `game/src/peek.ts:65`). | Put distinct shapes at route decisions and in distant views. [R110] [R55] | Keep competing focal shapes out of the same view. [R17] |
+| Environmental storytelling and clue order | **have**. Finds and the bridge glint are placed in specific map slots (`content/core/map.json:2637`, `content/core/quests/glint-by-the-bridge.json:1`). | Reveal character clues, event clues and payoffs along the route. [R53] | Giving all clues at once flattens their effect. [R53] |
+| Signature palette | **have**. The kit uses checked shared ramps. The painted valley follows its approved material colours and day targets (`tools/src/kit/palette.ts:1`, DECISIONS 2026-11-29, 2026-12-01). | Draw a palette from concept art and restrict its ramps. [R56] [R99] | Highly saturated base colours can starve bounce or bury a focal hue. [R2] [R56] |
+| Albedo and material consistency | **partial**. Painted has colour and relief inputs. No calibrated physical albedo limits were found for its painted pieces (`game/src/painted.ts:4356`, DECISIONS 2026-12-01). | Keep base colour consistent and gloss separate. [R2] [R45] | Very dark diffuse colours mute reflected light. [R2] |
+
+## 3. Reference comparisons awaiting Run 2
+
+The first table keeps the original claims for the four games. The owner's closest-game clip column keeps the 23.11 draft
+observations. The detail rows below show where Run 2 will fill cells. The marker (unchecked, waits research 2) means a source check is pending.
+
+| Layer | Path of Exile 2 | The owner's closest-game clip | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- | --- |
+| Light and shadow | Real-time lights from torches and spells cast moving shadows (unchecked, waits research 2) | Day: no hard sun shadow, the dark comes from canopy mass and the ground under the trees. Night: one warm torch pool, the rest near black | Flat day light, lit windows and lamps at night (unchecked, waits research 2) | Dynamic point lights with bloom over flat pixel art (unchecked, waits research 2) | Flat colour fields, soft gradient light, few cast shadows (unchecked, waits research 2) |
+| Fog and air | Volumetric fog and drifting particles by zone (unchecked, waits research 2) | Day: air clear but muted. Swamp: low dark air over black water | Little fog, drifting leaves and specks in some seasons (unchecked, waits research 2) | Haze and light shafts in some scenes (unchecked, waits research 2) | Drifting particles and mist layers (unchecked, waits research 2) |
+| Weather | Weather by area, rain and storms (unchecked, waits research 2) | Not shown in the stills | Rain, storm, snow and wind debris tied to seasons (unchecked, waits research 2) | Little (unchecked, waits research 2) | Rain in some areas (unchecked, waits research 2) |
+| Living motion | Foliage moves, many particles (unchecked, waits research 2) | A bear and wolves, dense tufts and flowers, lily pads, glowing marks on the wolves | Grass and trees sway, critters, falling leaves (unchecked, waits research 2) | Many animated idle props (unchecked, waits research 2) | Grass sways, birds scatter (unchecked, waits research 2) |
+| Sound | Dense positional ambience and a score (unchecked, waits research 2) | Not available from stills | Music by season and weather, ambience beds (unchecked, waits research 2) | Score plus scene ambience (unchecked, waits research 2) | Sparse synth score, wind (unchecked, waits research 2) |
+| Day, night and grade | Heavy dark desaturated grade (unchecked, waits research 2) | Day: olive, low contrast. Night: near black outside the torch pool | Full day cycle, evening tint, dark night (unchecked, waits research 2) | Strong grade per scene (unchecked, waits research 2) | Strong saturated palette per area (unchecked, waits research 2) |
+
+### 1. Light and shadow
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Direct light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Ambient light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Cast shadows | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Contact shadows | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Light pools | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Dappled shade | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Bounce light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Rim light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Wayfinding light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Gameplay light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Sprite relief and normal maps | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Material gloss and shine | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 2. Fog and air depth
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Distance haze | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Height fog | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Local fog and fog cards | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Volumetric light in fog | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| God rays | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Aerial perspective | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 3. Weather
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Rain streaks | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Rain landings and splashes | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Storms | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Snow | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Wetness | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Material porosity | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Puddles | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Drying | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Runoff and roof drips | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Cloud movement and shadows | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Overcast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Weather changes light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Weather changes sound | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Seasonal and regional climates | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Weather transitions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 4. Wind
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Wind field and gusts | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Vegetation sway | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Wind-carried particles | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Cloth response | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Water response to wind | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 5. Living motion
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Idle props | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Reactive vegetation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Water flow | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Water surface ripples | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Shore foam | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Water depth | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Water reflections | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Waterfall motion | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Underwater caustics | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Dust and motes | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Pollen | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Leaves | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Fireflies | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Embers | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Smoke | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Sparkle and glints | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Birds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Insects | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Creature idle and locomotion | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Creature reactions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Ambient NPCs and idle life | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 6. Sound beds and spot sounds
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Environmental ambience beds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Abstract ambience beds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Regional beds and transitions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Spatial sound and attenuation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Spot sounds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Footsteps by surface | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Weather beds and spot sounds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Reverb by space | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Obstruction | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Acoustic occlusion | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Acoustic rooms and portals | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Listener perspective | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 7. Music
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Adaptive music | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| In-world music | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Silence | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Dynamic range and ducking | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Stingers | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Score instrumentation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 8. Time of day and night
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Day clock | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Lighting by hour | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Colour temperature by hour | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Exposure and adaptation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Emissive readability across hours | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Night readability | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 9. Colour grade and post processing
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Frame colour grade | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Look-up tables (LUTs) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Tone mapping | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Bloom | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Vignette | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Depth of field | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Film grain | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Lens flare | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Chromatic aberration | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Dither | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Local post effects and halftones | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Colour script | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 10. Camera feel
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Framing | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Follow and transitions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Camera shake | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Field of view and 2D crop | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Depth cues | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Parallax staging | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 11. UI restraint
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| HUD restraint | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Diegetic UI | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Environmental wayfinding | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Spatial feedback | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| UI sound restraint | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+### 12. Space, shape and palette
+
+| Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
+| --- | --- | --- | --- | --- |
+| Spatial architecture | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Scale | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Silhouette | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Readable shapes | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Negative space | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Density of detail | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Spatial contrast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Tonal contrast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Acoustic contrast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Landmarks | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Environmental storytelling and clue order | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Signature palette | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Albedo and material consistency | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+
+## 4. Proposed close order
+
+| Order | Proposal | Why a player would notice | State |
+|---|---|---|---|
+| 1 | Tune ground contact and daylight contrast. Check the figure, tree bases, walls and canopy gaps at noon and golden hour. Keep the existing hourly shadows and judge their shape and strength. | Grounding and clear silhouettes show in every step, even under a clear sky. | OPEN |
+| 2 | Give selected painted materials their own shine. Compare the roof, stone and river edge against the daylight and golden-hour targets. | A few material highlights can make those surfaces read distinctly without lifting the whole frame. | OPEN |
+| 3 | Walk the approach to the bridge and town at the normal zoom. Check that landmarks, open space and the path still read through the canopy and haze. | A player sees where to go before they study the individual effects. | OPEN |
+| 4 | Tune evening fog density and the town pools, then refit the evening grade. Review the wild night with its held light as its own frame. | The first walk home at dusk needs readable shelter and a clear figure. | OPEN |
+| 5 | Restore a small set of painted air accents at 64 px scale. Try leaves and dust in daytime, birds above the route and a few fireflies after dark. | A little motion at different depths is visible on a normal walk. | OPEN |
+| 6 | Give walks surface sounds and test a quiet music stretch over the river or grove bed. | A change of ground and a change of place are heard on the first walk. | OPEN |
+| 7 | Pair occasional painted rain streaks and ground marks with a soft weather bed. Keep the owner's rain wash and the fire rule. | The first rainy visit should feel distinct by eye and ear. | OPEN |
+| 8 | Check creature alert and flee poses, then try small idle cues near town. | A nearby reaction makes the place feel alive when the player approaches. | OPEN |
+| 9 | Compare the decided sampled score with the running synth and check the handoff into dusk and chase. | Instrument colour matters once the beds, transitions and quiet stretches can be heard. | OPEN |
+
+## 5. Decisions and open checks
+
+- Keep the bright clear day (2026-11-22 and 2026-11-29). The 2026-11-30 verdict leaves day and sunset as "needs work" and
+  rejects the evening samples. Six river light rows are still marked as untuned. Their visible impact is OPEN.
+- Keep the wild dark and light the town locally (2026-10-18). The night can use the hour table while its colour grade stays
+  off. The owner review of a complete night frame is OPEN.
+- Weather never changes a fire's burn (2026-10-19). Keep the chosen rain wash (2026-11-29). The code leaves the wash visible
+  by day and hides the painted streaks and landing emitters. A forced-rain frame on the target phone preset is OPEN.
+- The painted air cut stays in effect until air art exists at the rich scale (2026-11-30). The perspective lean trial for
+  trees was refused on the same date. The existing wind sway is a separate effect.
+- Judge the painted look at the medium preset selected by Auto on the charter's mid phone. Medium runs classic motion at
+  lite counts. Painted wind and water have their own path. The 3D door uses its own fog, perspective and tone mapper when
+  relevant (`game/src/play3d/scenery.ts:739`, `game/src/play3d/world3d.ts:262`, `game/src/play3d/world3d.ts:296`).
+
+## 6. Links by layer
+
+### Light and shadow
+
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R2] scribd.com Crysis 3 Lighting Techniques Explained - PDF - Texture Mapping
+- [R57] gamedeveloper.com Simple Lighting Techniques Used in HyperFast - Game Developer
+- [R7] book.leveldesignbook.com Lighting - The Level Design Book
+- [R8] skills-hub.ai Scenario Unreal Lighting Rendering - Skills Hub
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R43] gamedeveloper.com Where Colour meets Design - Colour Palettes and Game Design
+- [R13] scribd.com Lighting Techniques for Game Levels - PDF - Scribd
+- [R12] media.gdcvault.com Scalable Real-time Global Illumination for Large Scenes - GDC Vault
+- [R14] gamedeveloper.com Insights from a Year-Long Study on 2D-Normal Map Generators
+- [R45] media.gdcvault.com Advanced Visual Effects in 2D Games - GDC Vault
+
+### Fog and air depth
+
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R1] csarko.sh Stylized shader looks: how games build a visual identity
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R8] skills-hub.ai Scenario Unreal Lighting Rendering - Skills Hub
+- [R20] media.gdcvault.com Tech Art Daniel van Leeuwen - GDC Vault
+- [R3] bartwronski.com Assassin's Creed 4: Black Flag - Bart Wronski
+- [R58] naughtydog.com Naughty Dog at SIGGRAPH 2020
+
+### Weather
+
+- [R3] bartwronski.com Assassin's Creed 4: Black Flag - Bart Wronski
+- [R23] gdcvault.com Designing a Scalable Ambience System for 'Ghost of Tsushima'
+- [R12] media.gdcvault.com Scalable Real-time Global Illumination for Large Scenes - GDC Vault
+- [R11] fxguide.com Game environments - Part B: rain - fxguide
+- [R21] gdcvault.com Realistic Real-Time Sky Dome Rendering in 'Gran Turismo 7'
+- [R24] unrealengine.com Octopath Traveler II builds a bigger, bolder world in its stunning HD
+- [R25] seblagarde.wordpress.com Water drop 1 - Observe rainy world - Sébastien Lagarde
+- [R22] scribd.com Dynamic Weather System in Far Cry 6 - PDF - Scribd
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R8] skills-hub.ai Scenario Unreal Lighting Rendering - Skills Hub
+- [R32] github.com Sound design for first-person AI walks - where to source ... - GitHub
+
+### Wind
+
+- [R6] gamedeveloper.com Using vorticles to simulate wind in Ghost of Tsushima
+- [R27] apartment507.com Untold Stories of Octopath Traveler Development - Apartment 507
+- [R3] bartwronski.com Assassin's Creed 4: Black Flag - Bart Wronski
+
+### Living motion
+
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R10] media.gdcvault.com simulating wind in ghost of tsushima - GDC Vault
+- [R11] fxguide.com Game environments - Part B: rain - fxguide
+- [R45] media.gdcvault.com Advanced Visual Effects in 2D Games - GDC Vault
+- [R3] bartwronski.com Assassin's Creed 4: Black Flag - Bart Wronski
+- [R29] 80.lv How to Build Atmospheric Lighthouse Scene with Custom Modular Set
+- [R27] apartment507.com Untold Stories of Octopath Traveler Development - Apartment 507
+- [R72] gamedeveloper.com Creating a sense of magical realism through in-game lighting
+- [R6] gamedeveloper.com Using vorticles to simulate wind in Ghost of Tsushima
+- [R74] 80.lv The Tree of Life: Creating an Organic Scene in UE4 & SpeedTree
+- [R1] csarko.sh Stylized shader looks: how games build a visual identity
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R4] gameaudiolearning.com How To Make Ambiences For Games - Game Audio Learning Portal
+- [R75] uploadvr.com The 6 Most Important VR Experiences At GDC - UploadVR
+- [R35] dokumen.pub The Game Audio Strategy Guide: A Practical Course 1138498335
+- [R30] gamedeveloper.com Take It All In: Imbuing Video Games With a Potent Atmosphere
+- [R31] gamedeveloper.com The Next Big Steps In Game Sound Design - Game Developer
+
+### Sound beds and spot sounds
+
+- [R9] audiogang.org The Mix in The Last of Us - Game Audio Network Guild
+- [R4] gameaudiolearning.com How To Make Ambiences For Games - Game Audio Learning Portal
+- [R35] dokumen.pub The Game Audio Strategy Guide: A Practical Course 1138498335
+- [R23] gdcvault.com Designing a Scalable Ambience System for 'Ghost of Tsushima'
+- [R38] diva-portal.org Adaptive Mood Audio - DiVA portal
+- [R34] gameanalytics.com Our 9 Sound Design Tips to Improve your Game's Audio
+- [R31] gamedeveloper.com The Next Big Steps In Game Sound Design - Game Developer
+- [R33] asoundeffect.com Crafting Captivating Game Audio for 'Ghost of Yōtei' - A Sound Effect
+- [R32] github.com Sound design for first-person AI walks - where to source ... - GitHub
+- [R53] altheragames.com Environmental Storytelling in Horror Game Design - Althera Games
+
+### Music
+
+- [R36] media.gdcvault.com Season 1' 4 games in 4 years Audio Systems for Narrative Horror
+- [R38] diva-portal.org Adaptive Mood Audio - DiVA portal
+- [R35] dokumen.pub The Game Audio Strategy Guide: A Practical Course 1138498335
+- [R39] scribd.com Game Music Toolbox: Composition Techniques - PDF - Scribd
+- [R40] pitchbends.webflow.io INSIDE Sound Design: Game Audio Deep Dive - Pitchbends
+- [R9] audiogang.org The Mix in The Last of Us - Game Audio Network Guild
+- [R41] reddit.com What were the moments in gaming where a games Audio design
+- [R37] asoundeffect.com Game Audio Explained: How Sound For Games Is Made
+- [R86] api.pageplace.de The Game Audio Tutorial
+
+### Time of day and night
+
+- [R20] media.gdcvault.com Tech Art Daniel van Leeuwen - GDC Vault
+- [R24] unrealengine.com Octopath Traveler II builds a bigger, bolder world in its stunning HD
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R12] media.gdcvault.com Scalable Real-time Global Illumination for Large Scenes - GDC Vault
+- [R67] reddit.com Dynamic Weather Systems are one of the coolest things in game
+- [R87] slideshare.net Lighting the City of Glass - PPTX - Slideshare
+- [R2] scribd.com Crysis 3 Lighting Techniques Explained - PDF - Texture Mapping
+- [R8] skills-hub.ai Scenario Unreal Lighting Rendering - Skills Hub
+- [R42] dev.to Balancing Physically Accurate Lighting and Symbolic VFX in Unreal
+- [R43] gamedeveloper.com Where Colour meets Design - Colour Palettes and Game Design
+
+### Colour grade and post processing
+
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R44] media.gdcvault.com Not-So-Little Light: Bringing Destiny 2 to HDR Displays - GDC Vault
+- [R92] gdcvault.com High Dynamic Range Color Grading and Display in Frostbite
+- [R8] skills-hub.ai Scenario Unreal Lighting Rendering - Skills Hub
+- [R93] youtube.com Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R1] csarko.sh Stylized shader looks: how games build a visual identity
+- [R45] media.gdcvault.com Advanced Visual Effects in 2D Games - GDC Vault
+- [R15] media.gdcvault.com Toon Rendering in Hi-Fi RUSH - GDC Vault
+- [R56] media.gdcvault.com Building an Environment to tell a Story - Robert Briscoe - GDC Vault
+- [R98] media.gdcvault.com Game Narrative Review - GDC Vault
+
+### Camera feel
+
+- [R24] unrealengine.com Octopath Traveler II builds a bigger, bolder world in its stunning HD
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R46] gdcvault.com The Cameras of Uncharted 3 - GDC Vault
+- [R9] audiogang.org The Mix in The Last of Us - Game Audio Network Guild
+- [R47] media.gdcvault.com Rob Jagnow, Software Engineer Google Daydream ... - GDC Vault
+- [R16] reddit.com What's your actual pipeline for an Octopath/Triangle Strategy-style
+
+### UI restraint
+
+- [R6] gamedeveloper.com Using vorticles to simulate wind in Ghost of Tsushima
+- [R7] book.leveldesignbook.com Lighting - The Level Design Book
+- [R48] gdcvault.com Cutting Apart The Diegetic Interface of 'Hardspace: Shipbreaker'
+- [R110] scribd.com 【GDC分享】如何用关卡布局自然地引导玩家DShaver GDC - Scribd
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R52] scribd.com Leading with Sound Practices in Video Game Development - Scribd
+
+### Space, shape and palette
+
+- [R13] scribd.com Lighting Techniques for Game Levels - PDF - Scribd
+- [R54] gdcvault.com The Importance of Nothing: Using Negative Space in Level Design
+- [R17] 80.lv Lighting, Mood & Composition in Environments - 80 Level
+- [R99] media.gdcvault.com Hi everyone, welcome to the Technical Artists Boot Camp at
+- [R53] altheragames.com Environmental Storytelling in Horror Game Design - Althera Games
+- [R5] media.gdcvault.com Recalibrating our Limits - Lighting on Ratchet and Clank: Rift Apart
+- [R34] gameanalytics.com Our 9 Sound Design Tips to Improve your Game's Audio
+- [R110] scribd.com 【GDC分享】如何用关卡布局自然地引导玩家DShaver GDC - Scribd
+- [R55] medium.com Finding The Look of Open Game Environments - by 80Level - Medium
+- [R56] media.gdcvault.com Building an Environment to tell a Story - Robert Briscoe - GDC Vault
+- [R2] scribd.com Crysis 3 Lighting Techniques Explained - PDF - Texture Mapping
+- [R45] media.gdcvault.com Advanced Visual Effects in 2D Games - GDC Vault
+
+[R1]: https://csarko.sh/research/stylized-shader-looks
+[R2]: https://www.scribd.com/document/178086497/GDCE-2013-Shining-the-Light-on-Crysis-3
+[R3]: https://bartwronski.com/wp-content/uploads/2014/05/assassin_s-creed-4-digital-dragons-2014-no_notes.pdf
+[R4]: https://www.gameaudiolearning.com/knowledgebase/how-to-make-ambiences-for-games
+[R5]: https://media.gdcvault.com/GDC+2022/Speaker+Slides/RecalibratingOurLimits_Mullen_Brian.pdf
+[R6]: https://www.gamedeveloper.com/design/using-vorticles-to-simulate-wind-in-i-ghost-of-tsushima-i-
+[R7]: https://book.leveldesignbook.com/process/lighting
+[R8]: https://skills-hub.ai/skills/scenario-labs-skills-scenario-unreal-lighting-rendering
+[R9]: https://www.audiogang.org/the-mix-in-the-last-of-us/
+[R10]: https://media.gdcvault.com/GDC+2021/Rockenbeck-Bill-Blowing+from+the+West.pdf
+[R11]: https://www.fxguide.com/fxfeatured/game-environments-partb/
+[R12]: https://media.gdcvault.com/gdc2019/presentations/Yudintsev_Anton_Scalable_Realtime_Global.pdf
+[R13]: https://www.scribd.com/document/655730114/GDC-2018-Level-Design-Workshop-How-To-Light-A-Level-speaker-notes
+[R14]: https://www.gamedeveloper.com/art/inefficient-or-unexplored-insights-from-a-year-long-study-on-2d-normal-map-generators
+[R15]: https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Tanaka_Kosuke_3D_Toon_Rendering.pdf
+[R16]: https://www.reddit.com/r/aigamedev/comments/1xgxrw0/whats_your_actual_pipeline_for_an/
+[R17]: https://80.lv/articles/lighting-mood-composition-in-environments
+[R20]: https://media.gdcvault.com/GDC+2021/GDC_Presentation.pdf
+[R21]: https://www.gdcvault.com/play/1029434/Advanced-Graphics-Summit-Realistic-Real
+[R22]: https://www.scribd.com/document/579302694/Gdc22-Farcry6-SimulatingTropicalWeather-Weick-Colin-Zhou-Emily
+[R23]: https://www.gdcvault.com/play/1026976/Big-World-Small-Team-Designing
+[R24]: https://www.unrealengine.com/developer-interviews/octopath-traveler-ii-builds-a-bigger-bolder-world-in-its-stunning-hd-2d-style
+[R25]: https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/
+[R27]: https://www.apartment507.com/blogs/japan-gaming/untold-stories-of-octopath-traveler-development-surpassing-the-deified-pixel-art
+[R29]: https://80.lv/articles/how-to-build-an-atmospheric-stylized-lighthouse-scene-with-a-custom-modular-set
+[R30]: https://www.gamedeveloper.com/design/take-it-all-in-imbuing-video-games-with-a-potent-atmosphere
+[R31]: https://www.gamedeveloper.com/audio/the-next-big-steps-in-game-sound-design
+[R32]: https://github.com/orgs/community/discussions/214276
+[R33]: https://www.asoundeffect.com/ghost-of-yotei-game-audio/
+[R34]: https://www.gameanalytics.com/blog/9-sound-design-tips-to-improve-your-games-audio
+[R35]: https://dokumen.pub/the-game-audio-strategy-guide-a-practical-course-1138498335-9781138498334.html
+[R36]: https://media.gdcvault.com/gdc2023/Slides/Dark+Pictures+Season+1+4+games+in+4+years+Audio+Systems+for+Narrative+Horror.pdf
+[R37]: https://www.asoundeffect.com/gameaudioexplained/
+[R38]: https://www.diva-portal.org/smash/get/diva2:830164/FULLTEXT01.pdf
+[R39]: https://www.scribd.com/document/787324182/The-Game-Music-Toolbox
+[R40]: https://pitchbends.webflow.io/posts/inside-game-sound-design
+[R41]: https://www.reddit.com/r/gaming/comments/1dvaqbq/what_were_the_moments_in_gaming_where_a_games/
+[R42]: https://dev.to/taku25/balancing-physically-accurate-lighting-and-symbolic-vfx-in-unreal-engine-3fn3
+[R43]: https://www.gamedeveloper.com/design/where-colour-meets-design-colour-palettes-and-game-design
+[R44]: https://media.gdcvault.com/gdc2019/presentations/Todisco_Kevin_Not-So-Little.pdf
+[R45]: https://media.gdcvault.com/gdc2015/presentations/ViktorLidholt_Advanced_Visual_Effects_in_2D_Games.pdf
+[R46]: https://gdcvault.com/play/1015933/The-Cameras-of-Uncharted
+[R47]: https://media.gdcvault.com/vrdc2016/Jagnow_Rob_50_Lessons_Learned.pdf
+[R48]: https://gdcvault.com/play/1027036/Cutting-Apart-The-Diegetic-Interface
+[R52]: https://www.scribd.com/document/616500927/Leading-with-Sound-Proactive-Sound-Practices-in-Video-Game-Development-Rob-Bridgett
+[R53]: https://altheragames.com/en/blog/environmental-storytelling-horror-games
+[R54]: https://gdcvault.com/play/1020169/The-Importance-of-Nothing-Using
+[R55]: https://medium.com/@EightyLevel/finding-the-look-of-open-game-environments-5567d80325c2
+[R56]: https://media.gdcvault.com/gdc2012/slides/Missing%20Presentations/Added%20March%2026/RobertBriscoe_VisualArts_EnvArtStory.pdf
+[R57]: https://www.gamedeveloper.com/design/simple-lighting-techniques-used-in-hyperfast
+[R58]: https://www.naughtydog.com/blog/naughty_dog_at_siggraph_2020
+[R67]: https://www.reddit.com/r/patientgamers/comments/ojzfry/dynamic_weather_systems_are_one_of_the_coolest/
+[R72]: https://www.gamedeveloper.com/art/creating-a-sense-of-magical-realism-through-in-game-lighting
+[R74]: https://80.lv/articles/the-tree-of-life-creating-an-organic-scene-in-ue4-speedtree
+[R75]: https://www.uploadvr.com/the-6-most-important-vr-experiences-at-gdc/
+[R86]: https://api.pageplace.de/preview/DT0400.9781136127021_A23812740/preview-9781136127021_A23812740.pdf
+[R87]: https://www.slideshare.net/slideshow/lighting-the-city-of-glass/60383382
+[R92]: https://gdcvault.com/play/1024466/High-Dynamic-Range-Color-Grading
+[R93]: https://www.youtube.com/watch?v=GOee6lcEbWg
+[R98]: https://media.gdcvault.com/gdc2013/GameNarrativeReview/Glenn%20Winters_JourneyNarrativeReviewFinal_GJW.pdf
+[R99]: https://media.gdcvault.com/gdc2012/slides/1_Visual%20Arts%20Track/Pletcher_Adam_Technical_Artist_Bootcamp.pdf
+[R110]: https://www.scribd.com/document/1008000659/GDC%E5%88%86%E4%BA%AB-%E5%A6%82%E4%BD%95%E7%94%A8%E5%85%B3%E5%8D%A1%E5%B8%83%E5%B1%80%E8%87%AA%E7%84%B6%E5%9C%B0%E5%BC%95%E5%AF%BC%E7%8E%A9%E5%AE%B6-DShaver-GDC-1
