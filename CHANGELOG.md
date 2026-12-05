@@ -2,6 +2,33 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
+## v0.1.17 - 2026-12-06
+
+What players notice
+- The painted valley from the V1 painting is now the game's valley. The walk map was worked out again from the painting's own cells and levels, so the figure walks where the picture says it can, and ledges and stairs are marked without a patch over the painting (#1109). The trader's stall moves to the nook of the square, and some of the opening's legs are shorter (a coin for Maru 81 to 57 steps, three fruits 37 to 17, north meadow 17 to 7). The figure also takes one step closer to the town wall: the blocked row behind the wall is open.
+- The figure's normal pace is now a light run at 364 ms a tile, with a slower walk beside it at 0.70 of that pace, 520 ms a tile. Press T to toggle the slow walk. On a phone a small tilt of the stick is the slow walk, a middle tilt the normal pace and a full tilt the run. A "Slow walk" chip shows in the left row while it is on, also through a pause, and keys are ignored while paused (#1102, #1120).
+- The game's windows take the layout picked on 5 December. Gear and trading share one narrow window on the right, top to bottom: the outfit around the figure in body order, or the trader's goods, above the bag; an item's words show in a small panel beside it on hover or tap. Skills is its own screen, the tree over the painted landscape with each node's details on a plaque beside it. The labelled menu shows only while a window is open; at rest play keeps the HUD and hotkeys. On a phone the right window takes about half the width and the bag scrolls in two rows. The 3D door uses the same windows (#1113).
+- Roe now graze, drink and stand on guard from their own drawn frames. From the side the head lowers in three frames before the graze instead of snapping down. A front-facing roe no longer jumps sideways when it starts to graze or drink (#1103, #1105, #1111).
+- A fleeing roe no longer stands frozen in a dead end: it bolts past the threat or turns to look at once. A startled hare now runs 6 to 9 tiles before it drops flat, where it used to vanish where it sat (#1124).
+- Rain and wind have sound. Rain follows the sky, is quieter and muffled inside a shop, and the wind follows the gusts you see on the grass and trees. The old fixed wind loop is gone (#1101).
+- The pool of light under a standing lantern falls off smoothly, with no rings or checker. At night the largest step between neighbouring rings was 27 to 43 L* and is now 2.85 (#1121).
+- The cloud shade over the painted valley has soft edges, with a rim of about 19 units where it was 1.3, and no longer repeats like wallpaper (#1108).
+- The marks on still water are drawn one pixel of the painting at a time, a third of their old size and drifting a third as fast, so the pale blocks along the shores are gone (#1126).
+- Once, at the dawn after the long night, one far shape shows on the horizon above the mist, with no name. Every other view past the valley's edge stays mist. What the shape looks like is still open, so the design is recorded and nothing is drawn yet (#1114).
+
+What creators notice
+- The story turns from mending the world to sight. The mist shows each returner blurred silhouettes of other ages, their own kind clearest, and the valley is each player's own. STORY.md and chapter 1 (the first hour) are rewritten and the rules page follows (#1110).
+- The developers' area night button names the mode a press switches to and keeps the choice after a reload. Sign-in no longer answers a bodyless 500 on the live site, and a malformed store address now closes sign-in ("opens soon") instead of failing (#1116).
+- Every valley animal has a natural-life card, and the cards speak about the valley and its animals only (#1100, #1119). Creature clips gain graze, drink and alert verbs and a lead that plays once before the loop (#1097).
+- Research and comparisons with other games now live only in a private repo. Fourteen studies left the public repo, three design pages keep only their design part, and a check keeps such text out (#1104).
+- The verdict ledger gains 41 rows from the hub's answers, a hook keeps it current, and new pick wordings are mapped so the backfill runs again, and a pick that names another card of its set counts as the best (#1093, #1098, #1107, #1115, #1123). The grade scorer reads chroma, contrast and clarity against the target (#1089). The valley build of 30 November to 4 December is logged in DECISIONS.md (#1091).
+
+What changed underneath
+- kernel 0.1.17 takes the simulation from 0.47.0 to 0.48.0 (#1124): a fleeing animal never waits in a dead end, and a startled burrower dashes before it hides. Over 272 approaches on the shipped map every alert tick is the same as before and 271 flee ticks are. Slow walk (#1102) is a new gait whose step time is a value in the core params. The save format is unchanged.
+- CI now checks that every package a site route imports is carried into its deployed function (`pnpm site:check-functions`), after oauth4webapi was missed in production as @upstash/redis had been before (#1117). Gate (g) counts the planted foot at the figure's painted size on every step and the spread (#1096).
+- The painted tools can say whether a defect is in the painting or added by the engine (#1084). Painted water effects draw on the plate's 3 px grid (#1083), camp fires keep their height (#1081), and a restore's before-art is hidden slot by slot, with a bundle check keeping every restore inside the painted block (#1082). The art-scale tests remove their temp folders (#1079).
+- Sessions of the team's own tooling open lighter, with unused tools off and older decisions recalled by relevance (#1106).
+
 ## v0.1.16 - 2026-11-30
 
 What players notice
