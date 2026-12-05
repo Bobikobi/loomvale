@@ -173,7 +173,7 @@ class HeadDownTest(unittest.TestCase):
 
     def test_a_standing_figure_moved_aside_does_not_pass_for_a_lowered_head(self):
         """Two px aside is inside gate h's bar, and read 0.25-0.27 on the front measure as the pixels lay."""
-        for view in rc.HEAD_CELLS:
+        for view in (*rc.HEAD_CELLS, "back"):
             for verb in ("idle", "walk", "alert"):
                 for dx in (-9, -3, -2, -1, 1, 2, 3, 9):
                     verdict, text = rc.head_gate([aside(f, dx) for f in self.loop(verb, view)], view)

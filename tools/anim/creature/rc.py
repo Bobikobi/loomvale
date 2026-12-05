@@ -37,7 +37,7 @@ PLACE_BAR = 2
 # and standing where their idle stands; the bar is a two-sided band HEAD_MARGIN outside them. Measures, against the shipped idle of the view:
 #   drop    side view only: how far the head's top (the front 35% of the width) comes down, in back-line heights, in every frame;
 #   differ  the pixels in the figure or the idle's first frame but not both, mean over the frames, over the idle's mean area. In the front
-#           view after sliding the clip sideways to where it reads least (one shift for the clip, up to HEAD_SLIDE px): as the pixels lay,
+#           and back views after sliding the clip sideways to where it reads least (one shift for the clip, up to HEAD_SLIDE px): as the pixels lay,
 #           a standing roe 2 px aside read 0.26, inside the band, and 2 px passes gate h. The side view is guarded by "drop" instead.
 # What does not lower must fall outside: side idle, walk, alert read differ 0.05, 0.34, 0.30 (no drop); front 0.06, 0.16, 0.06. The front
 # walk sits only 0.04 under the band (its single frames reach 0.20; the gate reads the clip's mean).
@@ -228,7 +228,7 @@ def head_measures(frames, view):
     area = np.mean([m.sum() for m in idle])
     wide = ((0, 0), (HEAD_SLIDE, HEAD_SLIDE))
     still, padded = np.pad(idle[0], wide), [np.pad(m, wide) for m in ms]
-    slides = range(-HEAD_SLIDE, HEAD_SLIDE + 1) if view == "front" else (0,)
+    slides = (0,) if view == "left" else range(-HEAD_SLIDE, HEAD_SLIDE + 1)
     # the padding is as wide as the slide, so np.roll carries no pixel round the edge
     out = {"differ": float(min(np.mean([(np.roll(m, dx, 1) ^ still).sum() for m in padded]) for dx in slides) / area)}
     if view == "left":
@@ -506,7 +506,8 @@ def gate(out, view, verb=None):
     steps = [step(fr[i], fr[i + 1]) for i in range(len(fr) - 1)]
     seam = step(fr[-1], fr[0])
     res["e_seam"] = ("PASS" if seam <= max(steps) else "FAIL", f"last->first {seam} px changed vs largest step inside {max(steps)} (steps {steps})")
-    # f: motion (graze, drink): the head must be lowered, not wobbling (public #1066: an accepted clip passes its tool, a rejected one fails it).
+    # f: motion (graze, drink): the head must be lowered, not wobbling (public #1066). It tells a lowered head from a raised one and no more:
+    # a drawing the eye rejected can pass it (codex/drink-front-1.png reads 0.26), so a pass is not an acceptance.
     res["f_motion"] = head_gate(fr, view) if clip in ("graze", "drink") else ("N/A", f"no lowered head is asked of {clip}")
     for k, (v, t) in res.items():
         print(k, v, t)

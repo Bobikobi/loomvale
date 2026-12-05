@@ -10,7 +10,8 @@ import { readPng } from '../src/pngcache.js';
  * and drink shipped 9 art pixels to the left (#1103): the cutter had aligned them by their bottom rows, which hold one hoof of a
  * standing roe and two of a head-down one.
  *
- * Measured against the idle sheet of the same creature and view, as the median over a sheet's frames:
+ * Measured as the client places a sheet (`creatureX`: from its own ground point, at its own fit), against the idle sheet of the same
+ * creature and view, as the median over a sheet's frames:
  *   front, back  the middle of the figure's box;
  *   left         the hind feet (the rear 55% of the box, bottom 6 rows): a lowered head moves the box, not the feet.
  * Walk is left out: a stride moves both.
@@ -23,7 +24,7 @@ interface Sheet {
   w: number;
   h: number;
   frames: number;
-  creature_clip?: { creature: string; view: 'left' | 'front' | 'back'; verb: string };
+  creature_clip?: { creature: string; view: 'left' | 'front' | 'back'; verb: string; anchor: [number, number]; fit_permille?: number };
 }
 
 function sheets(): { dir: string; key: string; s: Sheet }[] {
@@ -64,7 +65,8 @@ function place(dir: string, s: Sheet): number {
     const feet = solid.filter(([x, y]) => y >= ground - 5 && x >= right - 0.55 * (right - left)).map(([x]) => x);
     at.push(feet.reduce((sum, x) => sum + x, 0) / feet.length);
   }
-  return median(at);
+  const { anchor, fit_permille = 1000 } = s.creature_clip!;
+  return ((median(at) - anchor[0]) * fit_permille) / 1000;
 }
 
 describe('a creature that stops to eat or look up stays where it stood', () => {
@@ -73,6 +75,13 @@ describe('a creature that stops to eat or look up stays where it stood', () => {
 
   test('there are such sheets to measure', () => {
     expect(standing.length).toBeGreaterThan(0);
+  });
+
+  test('a ground point moved under unchanged pixels moves the measure with it', () => {
+    const { dir, s } = standing[0]!;
+    const clip = s.creature_clip!;
+    const moved: Sheet = { ...s, creature_clip: { ...clip, anchor: [clip.anchor[0] - 9, clip.anchor[1]] } };
+    expect(place(dir, moved) - place(dir, s)).toBeCloseTo((9 * (clip.fit_permille ?? 1000)) / 1000, 6);
   });
 
   test.each(standing.map((x) => [x.key, x] as const))('%s sits where its idle sheet sits', (_key, { dir, s }) => {
