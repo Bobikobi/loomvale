@@ -166,6 +166,10 @@ async function main(): Promise<void> {
       const at = await page.eval<HareRead>(readHare(spot));
       const dist = Math.hypot(at.at[0] - from[0], at.at[1] - from[1]);
       if (dist > reach) throw new Error(`${pocket}: the hare stands ${dist.toFixed(1)} tiles from ${from.join(',')}, past the reach ${reach}`);
+      const standing = await page.eval<[number, number][]>(`(() => {
+        const spots = window.__game.bundle.map.creatures.spots;
+        return window.__game.world.wild.state.animals.filter((a) => spots[a.spot]?.kind === 'core/hare' && Math.hypot(a.c.at[0] - ${from[0]}, a.c.at[1] - ${from[1]}) <= ${reach}).map((a) => [...a.c.at]);
+      })()`);
       const mark = await page.eval<number>(`window.__game.world.effects.played.length`);
       await page.holdTap('.tbtn.b', held + 120);
       await page
@@ -175,7 +179,9 @@ async function main(): Promise<void> {
         });
       const carcass = await page.eval<{ kind: string; at: [number, number] }>(`${player}.carcasses[0]`);
       if (carcass.kind !== 'core/hare') throw new Error(`${pocket}: the stone took a ${carcass.kind}, not a hare`);
-      if (Math.hypot(carcass.at[0] - at.at[0], carcass.at[1] - at.at[1]) > 1.5) throw new Error(`${pocket}: the carcass lies at ${carcass.at.join(',')}, the hare stood at ${at.at.join(',')}`);
+      // the aim goes to the nearest hare a stone can take from where the figure stands (the kernel's own pick, throw-charge.ts assistAim): on the painted valley that is not always
+      // the hare nearest the wake tile (from the slid bank's the nearer one has trees between), so the carcass may lie at any hare that stood within the reach
+      if (!standing.some((h) => Math.hypot(carcass.at[0] - h[0], carcass.at[1] - h[1]) <= 1.5)) throw new Error(`${pocket}: the carcass lies at ${carcass.at.join(',')}, the hares within reach stood at ${standing.map((h) => h.join(',')).join(' and ')} (the one aimed at: spot ${spot} at ${at.at.join(',')}), the figure at ${from.join(',')}`);
       if ((await page.eval<number>(bag)) !== stones - 1) throw new Error(`${pocket}: the hit spent ${stones - (await page.eval<number>(bag))} stones, not one`);
       await page.waitFor(`window.__game.world.effects.played.slice(${mark}).some((m) => m.id === 'game-hit')`, 'the hit\'s moment', 5000);
       // the carcass is drawn on its tile (public #930, a stand-in: the hare's own still on its side)

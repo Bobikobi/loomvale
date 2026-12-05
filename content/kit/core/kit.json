@@ -819,6 +819,15 @@
         },
         "scale": 0.96
       },
+      "props/crossing_mark": {
+        "file": "props/crossing_mark.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "grey"
+        ]
+      },
       "props/pebbles": {
         "file": "props/pebbles.png",
         "w": 64,
