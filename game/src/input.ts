@@ -80,6 +80,7 @@ export class Controls {
   /** the sneak button, a toggle */
   private sneaking = false;
   private slowWalking = false;
+  private slowWalkHandlers = new Set<(on: boolean) => void>();
   private handlers = new Set<(b: Button) => boolean | void>();
   private upHandlers = new Set<(b: Button) => void>();
 
@@ -179,6 +180,11 @@ export class Controls {
     return this.sneaking;
   }
 
+  onSlowWalkChange(fn: (on: boolean) => void): void {
+    this.slowWalkHandlers.add(fn);
+    fn(this.slowWalking);
+  }
+
   private keyGait(): Gait {
     if (this.sneaking) return 'sneak';
     if (this.shift) return 'run';
@@ -222,10 +228,14 @@ export class Controls {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = true;
     if (this.typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === `Key${WALK_TOGGLE_KEY}`) {
-      if (!this.paused && !e.repeat) this.slowWalking = !this.slowWalking;
+      if (!e.repeat) {
+        this.slowWalking = !this.slowWalking;
+        for (const fn of this.slowWalkHandlers) fn(this.slowWalking);
+      }
       e.preventDefault();
       return;
     }
@@ -250,6 +260,7 @@ export class Controls {
   }
 
   private keyUp(e: KeyboardEvent): void {
+    if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = false;
     const dir = KEY_DIR[e.code];
     if (dir) {
