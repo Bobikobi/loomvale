@@ -9,7 +9,7 @@ import { RICH } from './config';
 import { applyCap, type Perf } from './perf';
 import {
   AUTO_SETTINGS, autoCapLabel, autoQualityLabel, clearSettings, motionReduced, phoneAsksReducedMotion, resolve, richOf, writeSettings,
-  type Settings, type SettingsStorage,
+  type Effective, type Settings, type SettingsStorage,
 } from './settings';
 
 /** The page's root, as far as settings touch it. */
@@ -27,7 +27,8 @@ export function applyDisplay(root: Root, s: Settings, phoneAsks = phoneAsksReduc
 
 export interface Host {
   perf: Perf;
-  game: Parameters<typeof applyCap>[0];
+  game?: Parameters<typeof applyCap>[0];
+  applyGraphics?: (effective: Effective) => void;
   storage: SettingsStorage | null;
   root: Root;
   /** the page named its ?rich= groups: the preset does not override them */
@@ -64,10 +65,14 @@ export class SettingsApplier {
   }
 
   private take(next: Settings, keep: boolean): Settings {
-    const { perf, game, storage, root, richFromUrl } = this.host;
+    const { perf, game, applyGraphics, storage, root, richFromUrl } = this.host;
     perf.settings = next;
     if (keep) writeSettings(storage, next);
-    applyCap(game, perf);
+    if (game) applyCap(game, perf);
+    else {
+      perf.effective = resolve(next, perf.device);
+      applyGraphics?.(perf.effective);
+    }
     if (!richFromUrl) Object.assign(RICH, richOf(perf.effective.quality, motionReduced(next, phoneAsksReducedMotion())));
     applyDisplay(root, next);
     return next;

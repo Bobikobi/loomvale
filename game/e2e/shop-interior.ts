@@ -163,7 +163,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
     await sleep(200);
   }
   await page.waitFor(`!!document.querySelector('.panel.shop .row')`, 'the shop panel', 10_000);
-  const title = await page.eval<string>(`document.querySelector('.panel.shop header')?.textContent ?? ''`);
+  const title = await page.eval<string>(`document.querySelector('.panel.shop[role="dialog"]')?.getAttribute('aria-label') ?? ''`);
   if (!title.includes(facts.title)) throw new Error(`the counter is titled "${title}", not "${facts.title}"`);
   log('the dialogue opened the trade');
 
@@ -186,7 +186,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   if (paid !== facts.price) throw new Error(`the basket took ${paid} mg, the content says ${facts.price} mg`);
   await shot('bought');
   log(`bought a basket inside for ${paid} mg, the price in the content`);
-  await page.tap('.panel header button', 'Close');
+  await page.tapAt(16, Math.floor(viewport.height / 2));
   await page.waitFor(`!document.querySelector('.panel.shop') && !document.querySelector('.dialog')`, 'the shop to close', 5000);
 
   // down the runner and out through the door: the valley is back, the player on the step, facing out
