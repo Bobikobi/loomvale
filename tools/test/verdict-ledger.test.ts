@@ -264,6 +264,27 @@ describe('the backfill', () => {
     expect(readFileSync(o.ledger, 'utf8')).toBe(before);
   });
 
+  function cardsAnswer(o: Options, pick: string): void {
+    const specDir = join(o.hubDir, 'history', 'wear-example-0101');
+    mkdirSync(specDir, { recursive: true });
+    writeFileSync(join(specDir, 'spec.json'), JSON.stringify({ cards: [{ id: 'O1', kind: 'choice' }, { id: 'O3', kind: 'choice' }, { id: 'direction', kind: 'choice', img: ['/nowhere/d.png'] }] }));
+    writeFileSync(join(o.answersDir, 'wear-example-0101.json'), JSON.stringify({ id: 'wear-example-0101', picks: { direction: { pick } }, received: '2026-12-05T17:50:58' }));
+  }
+
+  test('a pick that names another card of the same spec counts as best', () => {
+    const o = sources();
+    cardsAnswer(o, 'O3');
+    const r = backfill(o);
+    expect(r.hub.unmapped).toEqual([]);
+    expect(readLedger(o.ledger).find((x) => x.id === 'hub:wear-example-0101:direction')).toMatchObject({ verdict: 'best' });
+  });
+
+  test.each(['O9', 'direction'])('a pick "%s", which names no other card of its spec, is still refused', (pick) => {
+    const o = sources();
+    cardsAnswer(o, pick);
+    expect(backfill(o).hub.unmapped).toHaveLength(1);
+  });
+
   test('a word in no table stops it before it writes anything', () => {
     const o = sources();
     writeFileSync(join(o.answersDir, 'bridge-pick-1122.json'), JSON.stringify({ id: 'bridge-pick-1122', picks: { pick: { pick: 'Maybe tomorrow' } }, received: '2026-11-22T18:44:34' }));
@@ -346,6 +367,15 @@ describe('pick-check CLI', () => {
       closeSync(stderr);
     }
   }
+
+  test('passes an option that names another card of the spec', () => {
+    const result = runPickCheck({
+      id: 'fixture-card',
+      cards: [{ id: 'O1', kind: 'choice', options: ['This one'] }, { id: 'direction', kind: 'choice', options: ['O1', 'None of these'] }],
+    });
+    expect(result.stdout).toContain('3 options, all mapped');
+    expect(result.status).toBe(0);
+  });
 
   test('counts mapped string and object labels and skips non-choice items', () => {
     const result = runPickCheck({
