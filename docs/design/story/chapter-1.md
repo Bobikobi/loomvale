@@ -63,7 +63,11 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
   kind's own land: the elf's north, toward the elf wood; the human's west over
   the bay, toward the city; the skeleton's south, down the slope under the
   bells. In the valley they reach its edge and fade into the mist there.
-  Nothing past the edge is drawn or named (G55; the manager's ruling, 05.12).
+  Nothing past the edge is drawn or named (G55; the manager's ruling, 05.12),
+  with one exception, the owner's yes of 05.12 ("כן"): ONE far shape on the
+  horizon above the mist, once only, at the dawn after the long night (below).
+  It has no name and no line explains it. What it looks like is OPEN, for the
+  owner's stills.
 - **The torch.** The player carries a torch, lit when dark comes outside a
   safe place. Its light keeps nothing off (G34); it shows which eyes are real.
   The standing lanterns (the hill lantern, the one by the town) stay props.
@@ -90,7 +94,7 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
 | ~26-34 | Night 2. The player sees farther (a node). The pattern shows: every silhouette of your kind walks the same way and fades at the same edge. At the stone, in the mist, more names than six, too worn to read. The moonreed past the wolf on the south bank (built), with the flare to tell the real one. | `stealth` (`core/the-south-bank`) | Q2 deepened. Opens Q6 where are they going; paid in part by the pattern |
 | 34-45 | Day 3. The threshold by day and the top of the stair. Pell's three tellings (built), now about what people see. A whole one and something warm (built). | `gamble`, `mastery` | Q5 deepened, never paid (S4) |
 | ~45-54 | **The long night,** the player's own third night. The bells ring before dusk; the mist comes early, from the hills and up the stair. The vigil fits it (`core/the-long-night`). At the darkest hour the bell below rings, and from the threshold the view goes down the broken stair. On the steps a silhouette of your kind stops, turns and holds up a tool: the same tool that lay in the grass at the player's waking. Then it goes down. | `tending` | **The hook:** whose tool, and where are they going (Q1, Q6) |
-| ~54 | Dawn: "Seen: 11. Someone went down the stair." | - | Next session: follow |
+| ~54 | Dawn: for a few breaths the mist thins at the valley's edge in your kind's direction, and one far shape stands above it on the horizon, where the silhouettes were going. Then the mist closes. Once per player, never again in the valley; no name, no line (the owner's yes, 05.12). Then: "Seen: 11. Someone went down the stair." | - | Q6 deepened, not paid. Next session: follow |
 
 Open questions at minutes 10 / 30 / 60: 4 / 6 (1 paid in part) / 6 (2 paid
 in part; the strongest deepened at minute ~50).
