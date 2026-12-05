@@ -2107,11 +2107,11 @@ export const CreatureClipBody = Type.Object(
     verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).' }),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
     lead: Type.Optional(
-      Int(1, 63, 'How many first frames play once, as the creature enters the verb (the walking head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet\'s `frames`. Left out, the whole sheet loops.'),
+      Int(1, 63, 'How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet\'s `frames`. Left out, the whole sheet loops.'),
     ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the creature\'s feet.' }),
     fit_permille: Type.Optional(
-      Int(100, 4000, 'The factor the clip shows at on top of its density\'s base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: the walk and the idle of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.'),
+      Int(100, 4000, 'The factor the clip shows at on top of its density\'s base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.'),
     ),
     head: Type.Optional(
       Type.Tuple([Int(0, 384), Int(0, 384)], {

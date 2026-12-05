@@ -1280,7 +1280,7 @@
                     "lead": {
                       "minimum": 1,
                       "maximum": 63,
-                      "description": "How many first frames play once, as the creature enters the verb (the walking head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet's `frames`. Left out, the whole sheet loops.",
+                      "description": "How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet's `frames`. Left out, the whole sheet loops.",
                       "type": "integer"
                     },
                     "anchor": {
@@ -1305,7 +1305,7 @@
                     "fit_permille": {
                       "minimum": 100,
                       "maximum": 4000,
-                      "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: the walk and the idle of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
+                      "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
                       "type": "integer"
                     },
                     "head": {
