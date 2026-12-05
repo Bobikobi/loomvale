@@ -25,7 +25,7 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(packcreature.places(more)["left"], packcreature.places(walk)["left"])
 
     def test_a_view_with_neither_walk_nor_idle_reads_what_it_has(self):
-        anchor, _ = packcreature.places({("back", "graze"): [frame(40, 104, 30, 90)]})["back"]
+        anchor, _ = packcreature.places({("back", "graze"): [frame(40, 104, 30, 90)] * 8})["back"]
         self.assertEqual(anchor, [60, 104])
 
 
