@@ -18,12 +18,12 @@ import { REPO_ROOT } from '../load';
 /** Art pixels a tile: a pace is this times 1000 over the milliseconds a tile. */
 const TILE_ART_PX = 64;
 
-/** The walk, run and sneak in art px a second: the walk is the light step, the run divides it by `gait.run_div` (whole division), the sneak multiplies it by `gait.sneak_mul` (footspeed.py `paces_from_params`). */
-function pacesFromParams(path: string = join(REPO_ROOT, 'content', 'core', 'params.json')): { walk: number; run: number; sneak: number } {
-  const { params } = JSON.parse(readFileSync(path, 'utf8')) as { params: { load: { light_step_ms: { value: number } }; gait: { run_div: { value: number }; sneak_mul: { value: number } } } };
+/** The gaits in art px a second: the walk is the light step, the run divides it by `gait.run_div` (whole division), the sneak multiplies it by `gait.sneak_mul` (footspeed.py `paces_from_params`). */
+function pacesFromParams(path: string = join(REPO_ROOT, 'content', 'core', 'params.json')): { walk: number; run: number; sneak: number; slow_walk: number } {
+  const { params } = JSON.parse(readFileSync(path, 'utf8')) as { params: { load: { light_step_ms: { value: number }; slow_walk_step_ms: { value: number } }; gait: { run_div: { value: number }; sneak_mul: { value: number } } } };
   const walkMs = params.load.light_step_ms.value;
   const pace = (ms: number) => (TILE_ART_PX * 1000) / ms;
-  return { walk: pace(walkMs), run: pace(Math.floor(walkMs / params.gait.run_div.value)), sneak: pace(walkMs * params.gait.sneak_mul.value) };
+  return { walk: pace(walkMs), run: pace(Math.floor(walkMs / params.gait.run_div.value)), sneak: pace(walkMs * params.gait.sneak_mul.value), slow_walk: pace(params.load.slow_walk_step_ms.value) };
 }
 
 const PACES = pacesFromParams();
@@ -37,6 +37,7 @@ export const CLIP_LIMITS = {
   PACE_WALK: PACES.walk,
   PACE_RUN: PACES.run,
   PACE_SNEAK: PACES.sneak,
+  PACE_SLOW_WALK: PACES.slow_walk,
 } as const;
 
 export const CLIP_SCORER = 'worst-gate-share';

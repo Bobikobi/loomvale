@@ -128,17 +128,19 @@ class FootSpeedTest(unittest.TestCase):
         self.assertAlmostEqual(footspeed.PACE_RUN, 64000 / (light // run_div), places=6)
         self.assertAlmostEqual(footspeed.PACE_SNEAK, 64000 / (light * sneak_mul), places=6)
         self.assertNotAlmostEqual(footspeed.PACE_WALK, 64000 / steady, places=1)
-        self.assertEqual(footspeed.PACES, {"walk": footspeed.PACE_WALK, "run": footspeed.PACE_RUN, "sneak": footspeed.PACE_SNEAK})
+        slow = raw["load"]["slow_walk_step_ms"]["value"]
+        self.assertAlmostEqual(footspeed.PACES["slow_walk"], 64000 / slow, places=6)
         self.assertAlmostEqual(footspeed.PACE_WALK / footspeed.POSES_PER_S_MAX, 5.86, places=2)   # figure-b-walk's 5.86 art px a pose
 
     def test_paces_from_params_follow_a_changed_file(self):
         import tempfile
         raw = json.loads(footspeed.PARAMS.read_text())
         raw["params"]["load"]["light_step_ms"]["value"] = 320
+        raw["params"]["load"]["slow_walk_step_ms"]["value"] = 500
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "params.json"
             f.write_text(json.dumps(raw))
-            self.assertEqual(footspeed.paces_from_params(f), (200.0, 400.0, 100.0))
+            self.assertEqual(footspeed.paces_from_params(f), (200.0, 400.0, 100.0, 128.0))
 
     def test_the_pose_ceiling_is_the_games(self):
         game = (Path(__file__).resolve().parents[3] / "game" / "src" / "work.ts").read_text()

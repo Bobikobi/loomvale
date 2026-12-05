@@ -1146,6 +1146,14 @@
                         {
                           "const": "down",
                           "type": "string"
+                        },
+                        {
+                          "const": "jog",
+                          "type": "string"
+                        },
+                        {
+                          "const": "slow_walk",
+                          "type": "string"
                         }
                       ]
                     },
@@ -1159,6 +1167,12 @@
                       "minimum": 1,
                       "maximum": 5000,
                       "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                      "type": "integer"
+                    },
+                    "travel_mpx": {
+                      "minimum": 1,
+                      "maximum": 384000,
+                      "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                       "type": "integer"
                     },
                     "anchor": {

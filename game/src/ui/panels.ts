@@ -26,6 +26,7 @@ import {
   type WearSlot,
 } from '@game/kernel';
 import { app } from '../app';
+import { WALK_TOGGLE_KEY } from '../input';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
 import { settingsBody } from './settings-window';
@@ -1358,7 +1359,9 @@ function openControls(ui: UI): void {
       'table',
       { class: 'keys' },
       [
-        ['Walk', 'Arrows or WASD - the pad on a phone'],
+        ['Move', 'Arrows or WASD - the pad on a phone'],
+        ['Slow walk', `${WALK_TOGGLE_KEY} to toggle - tilt the pad gently on a phone`],
+        ['Run', 'Hold Shift - push the pad fully on a phone'],
         ['Act (A)', 'Space, E, Z or Enter - the A button'],
         ['Back (B)', 'Esc or X - the B button'],
         ['Bag', 'I'],

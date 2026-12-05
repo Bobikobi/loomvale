@@ -35,7 +35,7 @@ TILE_ART_PX = 64                                           # art px a tile: the 
 
 
 def paces_from_params(path=PARAMS):
-    """(walk, run, sneak) in art px a second from the game's params, the way the kernel takes them (kernel/src/load.ts `gaitStepMs`): the walk is the
+    """(walk, run, sneak, slow_walk) in art px a second from the game's params, the way the kernel takes them (kernel/src/load.ts `gaitStepMs`): the walk is the
     LIGHT step (`load.light_step_ms`, 364 ms: the empty-handed pace pick of 2026-11-29, game/src/config.ts), not `walk_step_ms` (406, the steady load);
     the run takes that step divided by `gait.run_div` (whole division), the sneak times `gait.sneak_mul`."""
     import json
@@ -43,11 +43,12 @@ def paces_from_params(path=PARAMS):
     walk_ms = p["load"]["light_step_ms"]["value"]
     run_ms = walk_ms // p["gait"]["run_div"]["value"]
     sneak_ms = walk_ms * p["gait"]["sneak_mul"]["value"]
-    return tuple(TILE_ART_PX * 1000.0 / ms for ms in (walk_ms, run_ms, sneak_ms))
+    slow_ms = p["load"]["slow_walk_step_ms"]["value"]
+    return tuple(TILE_ART_PX * 1000.0 / ms for ms in (walk_ms, run_ms, sneak_ms, slow_ms))
 
 
-PACE_WALK, PACE_RUN, PACE_SNEAK = paces_from_params()
-PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK}
+PACE_WALK, PACE_RUN, PACE_SNEAK, PACE_SLOW_WALK = paces_from_params()
+PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK, "slow_walk": PACE_SLOW_WALK}
 POSES_PER_S_MAX = 30
 FIT = 0.719
 FIGURE_ART_H, FIGURE_DRAWN_ART_H = 50, 67      # game/src/contact.ts: the figure's painted height over the height the kit draws the adult at (a test reads both)
@@ -139,7 +140,9 @@ if __name__ == "__main__":
     ap.add_argument("dirs", nargs="+", help="folders of the clip's frames (p*.png or f*.png, 128 x 128)")
     ap.add_argument("--fit", type=float, default=FIT, help="the clip's fit_permille / 1000")
     ap.add_argument("--run", action="store_true", help="also hold the clip to the run pace (351.6 art px/s, params.json)")
+    ap.add_argument("--gait", choices=PACES, default="walk", help="the base pace to check")
     a = ap.parse_args()
     for d in a.dirs:
-        verdict, info = gate_g(load(d), a.fit, (PACE_WALK, PACE_RUN) if a.run else (PACE_WALK,))
+        paces = (PACES[a.gait], PACE_RUN) if a.run else (PACES[a.gait],)
+        verdict, info = gate_g(load(d), a.fit, paces)
         print(d, verdict, info)

@@ -445,8 +445,12 @@ function checkCrafting(b: Bundle, origin: Record<string, string>): Issue[] {
   for (const pace of [p.load.light_step_ms, p.walk_step_ms, p.load.heavy_step_ms]) {
     if (pace % p.gait.run_div !== 0) err(PARAMS_FILE, 'params.gait.run_div', `a run is a whole number of milliseconds a tile: ${pace} does not divide by ${p.gait.run_div}`);
   }
-  if (!(p.gait.noise_still <= p.gait.noise_sneak && p.gait.noise_sneak <= p.gait.noise_walk && p.gait.noise_walk <= p.gait.noise_run)) {
-    err(PARAMS_FILE, 'params.gait', 'the noise grows with the pace: noise_still <= noise_sneak <= noise_walk <= noise_run');
+  if (!(p.load.light_step_ms <= p.load.slow_walk_step_ms && p.load.slow_walk_step_ms <= p.load.light_step_ms * p.gait.sneak_mul)) {
+    err(PARAMS_FILE, 'params.load.slow_walk_step_ms', 'the slow walk takes a step time between the normal pace and a sneak');
+  }
+  if (!(p.gait.noise_still <= p.gait.noise_sneak && p.gait.noise_sneak <= p.gait.noise_slow_walk &&
+    p.gait.noise_slow_walk <= p.gait.noise_walk && p.gait.noise_walk <= p.gait.noise_run)) {
+    err(PARAMS_FILE, 'params.gait', 'the noise grows with the pace: still, sneak, slow walk, normal pace, run');
   }
   // the jump and the fall (DECISIONS.md, 2026-11-22): the fall hurts more with height and a death comes after the last hurt
   if (!(0 < p.jump.fall_two_bp && p.jump.fall_two_bp < p.jump.fall_three_bp && p.jump.fall_three_bp < 10_000)) {

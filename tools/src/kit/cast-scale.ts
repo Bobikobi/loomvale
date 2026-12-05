@@ -227,7 +227,7 @@ export interface CastSprite {
   cols?: number;
   density: number;
   stride?: { travel_mpx: number; anchor: [number, number] };
-  clip?: { anchor: [number, number]; fit_permille?: number; hand?: [number, number][] };
+  clip?: { anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; travel_mpx?: number };
   creature_clip?: { anchor: [number, number]; fit_permille?: number; head?: [number, number] };
 }
 
@@ -284,8 +284,12 @@ export function overlayOf(s: CastSprite, url: string, ratio = ratioOf(s), frame?
   }
   if (s.stride) out.stride = { ...s.stride, travel_mpx: Math.round(s.stride.travel_mpx * ratio) };
   if (s.clip) {
-    const { fit_permille: _fit, hand, ...rest } = s.clip;
-    out.clip = { ...rest, ...(s.clip.fit_permille === undefined ? {} : { fit_permille: 1000 }), ...(hand ? { hand: hand.map((h) => carryPoint(h, origin, ratio)) } : {}) };
+    const { fit_permille: fit, hand, travel_mpx, ...rest } = s.clip;
+    out.clip = { ...rest,
+      ...(fit === undefined ? {} : { fit_permille: 1000 }),
+      ...(hand ? { hand: hand.map((h) => carryPoint(h, origin, ratio)) } : {}),
+      ...(travel_mpx === undefined ? {} : { travel_mpx: Math.max(1, Math.round(travel_mpx * ratio)) }),
+    };
   }
   if (s.creature_clip) {
     const { fit_permille: _fit, head, ...rest } = s.creature_clip;
