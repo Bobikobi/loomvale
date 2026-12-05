@@ -190,7 +190,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/roe:drink:left | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/roe_drink_left | content/core/map.json |
 | core/roe:graze:back | creature clip | - | code-drawn | no sheet: the creature keeps its idle sheet or still, a lowered head by code | content/core/map.json |
 | core/roe:graze:front | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/roe_graze_front | content/core/map.json |
-| core/roe:graze:left | creature clip | - | drawn clip, 7 frames | core/base-kit:creatures/roe_graze_left | content/core/map.json |
+| core/roe:graze:left | creature clip | - | drawn clip, 10 frames | core/base-kit:creatures/roe_graze_left | content/core/map.json |
 | core/roe:idle:back | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/roe_idle_back | content/core/map.json |
 | core/roe:idle:front | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/roe_idle_front | content/core/map.json |
 | core/roe:idle:left | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/roe_idle_left | content/core/map.json |

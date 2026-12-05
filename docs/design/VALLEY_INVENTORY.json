@@ -1574,7 +1574,7 @@
       "kind": "creature clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 7,
+      "frames": 10,
       "note": "core/base-kit:creatures/roe_graze_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/roe_graze_left.png"
