@@ -247,6 +247,33 @@ class LeadTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "5 figures"):
             rc.cut(str(Path(tmp) / "none.png"), "left", tmp, n=8, as_lead=True)
 
+    def cut_lead(self, figures, tmp):
+        grid_of(figures, Path(tmp) / "grid.png")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc.cut(str(Path(tmp) / "grid.png"), "left", tmp, flip=False, n=5, as_lead=True)
+
+    def test_a_lead_grid_of_four_figures_is_refused(self):
+        s = rc.sheet_frames(rc.K / "roe_idle_left.png")[0]
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "4 figures found"):
+            self.cut_lead([s, *leads()["left"]], tmp)
+
+    def test_a_lead_figure_whose_rear_hoof_is_off_the_ground_is_refused(self):
+        """The cutter would read a front hoof for the rear one and carry the whole figure over to it."""
+        s, g = rc.sheet_frames(rc.K / "roe_idle_left.png")[0], rc.loop_frames("left", "graze")[0]
+        lifted = leads()["left"][1].copy()
+        ground = rc.bbox(lifted[..., 3] > 0)[3]
+        lifted[ground - 5:ground + 1, 64:] = 0
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "figure 3 would move .* to its rear hoof"):
+            self.cut_lead([s, leads()["left"][0], lifted, leads()["left"][2], g], tmp)
+
+    def test_lead_bars_refuse_a_folder_that_is_not_a_lead_cut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, f in enumerate(rc.loop_frames("left", "graze")):
+                Image.fromarray(f, "RGBA").save(Path(tmp) / f"f{i:02d}.png")
+            (Path(tmp) / "raw.json").write_text(json.dumps({"frames": [{"row": 0}] * 8}))
+            with self.assertRaisesRegex(SystemExit, "8 figures"):
+                rc.lead(tmp, "left")
+
 
 class RefusalTest(unittest.TestCase):
     def test_a_job_folder_that_names_no_verb_is_refused_and_a_given_verb_wins(self):

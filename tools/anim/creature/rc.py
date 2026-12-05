@@ -72,6 +72,7 @@ LEAD_HOOF = 2
 LEAD_MUZZLE = 5
 LEAD_STEPS = {"left": (0.10, 0.41), "front": (0.06, 0.13)}
 LEAD_LEGS = 0.45
+LEAD_SHIFT = 12  # px a side lead cut may move a figure to its rear hoof; the six drawn grids needed 2-6, more means the wrong thing was read as the hoof
 
 
 def strip_flecks(c, ground, ramps):
@@ -363,6 +364,8 @@ def lead(out, view):
     out = Path(out)
     frames = [np.array(Image.open(out / f"f{i:02d}.png").convert("RGBA")) for i in range(1, 1 + LEAD_FRAMES)]
     raw = json.loads((out / "raw.json").read_text())["frames"]
+    if len(raw) != LEAD_FRAMES + 2:
+        raise SystemExit(f"lead: {out} holds a cut of {len(raw)} figures, a lead cut holds {LEAD_FRAMES + 2}")
     res = lead_bars(frames, view, rows=[r["row"] for r in raw[1:1 + LEAD_FRAMES]])
     for k, (v, t) in res.items():
         print(k, v, t)
@@ -416,6 +419,8 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False, as_lead=
             sz = np.bincount(lc.ravel(), minlength=kc + 1)
             sz[0] = 0
             big = [c for c in range(1, kc + 1) if sz[c] >= 0.4 * sz.max()]
+            if as_lead and len(big) != n:  # the seam split below would slice whatever is there into n
+                raise SystemExit(f"cut: {len(big)} figures found, a lead's grid holds {n}")
             if 6 <= len(big) <= 9:
                 if len(big) != n:
                     raise SystemExit(f"cut: {len(big)} figures found, {n} asked. Two merged into one piece or one split in two: fix the grid, or pass --n {len(big)} if it holds that many")
@@ -564,7 +569,10 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False, as_lead=
             # last (the grid's own grazing figure) where the grazing loop's first frame has it
             to = loop_frames(view, "graze")[0] if i == n - 1 else sheet_frames(K / f"roe_idle_{view}.png")[0]
             dx = int(np.floor(rear_hoof(to[..., 3] > 0) - rear_hoof(c[..., 3] > 0) + 0.5))
-            c = moved_aside(c, dx)
+            moved = moved_aside(c, dx)
+            if abs(dx) > LEAD_SHIFT or (moved[..., 3] > 0).sum() != (c[..., 3] > 0).sum():
+                raise SystemExit(f"cut: figure {i + 1} would move {dx:+d} px to its rear hoof (at most {LEAD_SHIFT}, nothing off the frame): look at the grid")
+            c = moved
             print(f"frame {i + 1}: rear hoof moved {dx:+d} px")
         Image.fromarray(c, "RGBA").save(out / f"f{i:02d}.png")
         Image.fromarray(a, "RGBA").save(out / "raw" / f"r{i:02d}.png")
