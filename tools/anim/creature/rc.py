@@ -31,6 +31,7 @@ ANCH = {"left": (64, 104), "front": (74, 122), "back": (59, 109)}
 
 
 FLECK_BAND, FLECK_MAX = 16, 12
+PLACE_BAR = 2
 
 
 def strip_flecks(c, ground, ramps):
@@ -177,6 +178,23 @@ def width_gate(frames, view):
         ok = ok and abs(med - mid) <= tol
         parts.append(f"{name} {med:g} px vs idle {mid:g} = {med / mid:.2f}x (bar {1 - tol / mid:.2f}-{1 + tol / mid:.2f}; frames {min(got) / mid:.2f}-{max(got) / mid:.2f})")
     return ("PASS" if ok else "FAIL", "; ".join(parts), ratios)
+
+
+def stands_at(m, view):
+    """Where a standing figure is, across: the side view its hind feet (a lowered head moves the box, not the feet), front and back
+    the middle of its box."""
+    if view == "left":
+        return feet(m, view)[1]
+    x0, x1 = bbox(m)[:2]
+    return (x0 + x1) / 2
+
+
+def place_gate(frames, view):
+    """Gate h, place: the clip's median stands within PLACE_BAR px of the idle's, else the animal jumps sideways as it starts the clip.
+    tools/test/creature-placement.test.ts holds the packed sheets to the same bar in CI. A walk's stride moves both measures: N/A."""
+    ref = sheet_frames(K / f"roe_idle_{view}.png")
+    mid, got = (float(np.median([stands_at(f[..., 3] > 0, view) for f in fr])) for fr in (ref, frames))
+    return ("PASS" if abs(got - mid) <= PLACE_BAR else "FAIL", f"{'hind feet' if view == 'left' else 'box middle'} x {got:.1f} vs idle {mid:.1f}: {got - mid:+.1f} px (bar {PLACE_BAR})")
 
 
 def ref_stats(view):
@@ -344,7 +362,10 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
     ramps = json.loads((R / "tools/anim/creature/roe-pack.json").read_text())["ramps"]
     rp = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for r in ramps for h in r["steps"]], dtype=np.uint8)
     pal = np.concatenate([pal, rp])
-    g = int(round(ref["foot"] - float(np.median([feet(place(a, ref["foot"])[..., 3] > 0, view)[1] for a in fr]))))  # one clip-wide shift: the median feet where the idle's are
+    # one clip-wide shift. Side view: the median hind feet where the idle's are. Front and back: none, each frame already stands with its
+    # body's middle on the idle's; their bottom rows hold one hoof of a standing roe and two of a head-down one, so they cannot be
+    # compared (the front graze and drink sat 9 px left of the standing roe, DECISIONS 2026-12-05).
+    g = int(round(ref["foot"] - float(np.median([feet(place(a, ref["foot"])[..., 3] > 0, view)[1] for a in fr])))) if view == "left" else 0
     print("clip-wide shift", g)
     for i, a in enumerate(fr):
         c = place(a, ref["foot"], g)
@@ -410,7 +431,7 @@ def gate(out, view, verb=None):
     fdev = round(max(abs(x - float(np.median(fxs))) for x in fxs), 1)
     ifx = [feet(f[..., 3] > 0, view)[1] for f in ref["frames"]]
     ifdev = round(max(abs(x - float(np.median(ifx))) for x in ifx), 1)
-    res["b_feet"] = ("PASS" if rspread <= 1 and fdev <= max(1.5, 1.5 * ifdev) else "FAIL", f"ground-row spread in the grid {rspread}; hind-feet x drift from the clip's median, torso held still {fdev} (the shipped idle's own {ifdev}; bar max(1.5, 1.5 x that)); extra: median feet x vs idle {abs(float(np.median(fxs)) - ref['foot']):.1f}")
+    res["b_feet"] = ("PASS" if rspread <= 1 and fdev <= max(1.5, 1.5 * ifdev) else "FAIL", f"ground-row spread in the grid {rspread}; hind-feet x drift from the clip's median, torso held still {fdev} (the shipped idle's own {ifdev}; bar max(1.5, 1.5 x that)); where the clip stands against the idle is gate h")
     # c: body height (back line) within 10% of the idle, the head drop excluded
     bl = [r["bl"] for r in raw]
     dev = max(abs(b - ref["bl"]) / ref["bl"] for b in bl)
@@ -419,6 +440,7 @@ def gate(out, view, verb=None):
     else:
         res["c_height"] = ("N/A", f"the top of the figure is the head in this view (bbox height {min(r['h'] for r in raw)}-{max(r['h'] for r in raw)} vs idle {ref['h']:.0f}); size is gate g")
     res["g_width"] = width_gate(fr, view)[:2]
+    res["h_place"] = place_gate(fr, view) if clip != "walk" else ("N/A", "a stride moves the feet and the box")
     # d: specks (raw before the cleanup, and the kit frame after)
     rs = sum(r["specks"] for r in raw)
     fs = 0
