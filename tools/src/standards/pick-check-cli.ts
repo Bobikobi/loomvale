@@ -34,7 +34,7 @@ function check(path: string | undefined): number {
       if (typeof label !== 'string') throw new Error(`expected an option label in card ${id}, key ${item.id}`);
       options += 1;
       try {
-        pickVerdict(label, id, item.id, false);
+        pickVerdict(label, id, item.id, false, items.map((i) => i.id));
       } catch (error) {
         if (!(error instanceof UnmappedPick)) throw error;
         console.log(`UNMAPPED ${JSON.stringify(error.pick)} (card ${error.card}, key ${error.key})`);
