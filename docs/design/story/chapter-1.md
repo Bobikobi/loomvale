@@ -48,7 +48,9 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
   about 26-34, the third about 45-54. The valley is the player's own, so it
   waits at the hour it was left (G28).
 - **The mist.** Thin at the valley's edge by day; at dusk it comes down off
-  the hills over everything; at dawn it lifts. Every third night of the
+  the hills over everything; at dawn it lifts. The thin day mist carries no
+  hazard window: the mist that hunts is the dusk's (G30; the manager's
+  ruling, 05.12). How the day haze looks stays open for the owner's stills. Every third night of the
   player's own is the **long night**: the bells ring an hour before dusk, the
   mist comes early, from the hills and up the broken stair, and the night ends
   on the view down the stair.
@@ -61,7 +63,7 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
   kind's own land: the elf's north, toward the elf wood; the human's west over
   the bay, toward the city; the skeleton's south, down the slope under the
   bells. In the valley they reach its edge and fade into the mist there.
-  Nothing past the edge is drawn or named.
+  Nothing past the edge is drawn or named (G55; the manager's ruling, 05.12).
 - **The torch.** The player carries a torch, lit when dark comes outside a
   safe place. Its light keeps nothing off (G34); it shows which eyes are real.
   The standing lanterns (the hill lantern, the one by the town) stay props.
@@ -75,7 +77,7 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
 
 | Min | What the player sees, hears, does | Type | Questions (open / paid) |
 |---|---|---|---|
-| 0-0:15 | Wakes in a clear pocket and does its own first task (built); the tool lies in the grass. | the pocket's own (`investigation` or `discovery`) | Opens Q1 whose tool |
+| 0-0:15 | Wakes in a clear pocket and does its own first task (built), and its tool lies in the grass ("A walking staff lies in the grass.", the north meadow). Nobody says whose it is. | the pocket's own (`investigation` or `discovery`) | Opens Q1 whose tool |
 | 0:15-1 | A bell, "Follow the sound." The stone by the bridge: six worn names and an empty line; the player chooses a name, and nothing is cut. The first work: the keystone in the shallows (built): level 1, the jingle, the first point. | `skill` (`core/fix-the-bridge`) | Opens Q2 who were the six |
 | 1-4 | The bridge mends. An oak felled with the pocket's axe, the fire built. A hare near the wake: the thrown stone, for whoever tries (built). | `mastery` (`core/first-fire`) | - |
 | 4-6 | The town. Maru: "The mist comes down off the hills at dusk. Do not look too long into it." Whom to help first (built). | `discovery`, then `investigation` or `fetch_twist` | - |
@@ -83,11 +85,11 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
 | 7-10 | Night 1. More silhouettes. The coin riddle (built): once the coin is dug at the hill lantern, a silhouette kneels at the same spot and digs too; the riddle keeps its three clues (G7). At the camp's edge three silhouettes of your kind, each showing a way to hunt (the first hand, below). Wolf eyes beyond the fire: some flare in the torch light, some do not. A real one chases: run to the fire (G34). | `riddle` (`core/a-coin-for-maru`) | Q3 deepened. Opens Q4 which shapes are real |
 | 10-13 | After dark the arch shows its way (built). At the threshold: "Far below, a bell rings once." A silhouette goes in ahead of the player and is gone. | `discovery` (`core/the-night-arch`) | Q3 deepened |
 | ~14 | Dawn: the mist lifts. The day summary (G16): "Seen: 4." and the door, "The mist comes back at dusk." Where the three silhouettes stood, three things lie in the grass. The player takes one. | the choice (G12) | Q4 paid in part: the flare, learned by watching |
-| 15-21 | **The first hunt.** In the thin mist at the valley's edge, a faint silhouette of your kind stalks something low and slow: it moves only while the animal's head is down, freezes when it lifts, and makes no sound. The quest window says only "Follow the shape." The roe grazes, drinks and looks round at a noise (built). With the chosen hand: the first catch, dressed and cooked at the fire. | `skill` (proposed: `core/the-first-hunt`) | - |
+| 15-21 | **The first hunt.** In the thin mist at the valley's edge, a faint silhouette of your kind stalks something low and slow: it moves only while the animal's head is down, freezes when it lifts, and takes quiet steps (downwind comes when wind does: HUNTING.md question 6). The quest window says only "Follow the shape." The roe grazes, drinks and looks round at a noise (built). With the chosen hand: the first catch, dressed and cooked at the fire. | `skill` (proposed: `core/the-first-hunt`) | - |
 | 21-26 | Pell: "Travellers say the mist shows you your own. I see only fog. Lucky me." The tangle (built): a silhouette of your kind walks the right way in. | `maze` (`core/the-tangle`) | Opens Q5 why does Pell see nothing |
 | ~26-34 | Night 2. The player sees farther (a node). The pattern shows: every silhouette of your kind walks the same way and fades at the same edge. At the stone, in the mist, more names than six, too worn to read. The moonreed past the wolf on the south bank (built), with the flare to tell the real one. | `stealth` (`core/the-south-bank`) | Q2 deepened. Opens Q6 where are they going; paid in part by the pattern |
 | 34-45 | Day 3. The threshold by day and the top of the stair. Pell's three tellings (built), now about what people see. A whole one and something warm (built). | `gamble`, `mastery` | Q5 deepened, never paid (S4) |
-| ~45-54 | **The long night,** the player's own third night. The bells ring before dusk; the mist comes early, from the hills and up the stair. The vigil fits it (`core/the-long-night`). At the darkest hour the bell below rings, and from the threshold the view goes down the broken stair. On the steps a silhouette of your kind stops, turns and holds up the tool the player woke with. Then it goes down. | `tending` | **The hook:** whose tool, and where are they going (Q1, Q6) |
+| ~45-54 | **The long night,** the player's own third night. The bells ring before dusk; the mist comes early, from the hills and up the stair. The vigil fits it (`core/the-long-night`). At the darkest hour the bell below rings, and from the threshold the view goes down the broken stair. On the steps a silhouette of your kind stops, turns and holds up a tool: the same tool that lay in the grass at the player's waking. Then it goes down. | `tending` | **The hook:** whose tool, and where are they going (Q1, Q6) |
 | ~54 | Dawn: "Seen: 11. Someone went down the stair." | - | Next session: follow |
 
 Open questions at minutes 10 / 30 / 60: 4 / 6 (1 paid in part) / 6 (2 paid
@@ -107,12 +109,12 @@ closed (G28, G70).
 | Hand | The way | Takes | The silhouette shows | Item |
 |---|---|---|---|---|
 | Sling | From afar | A hare or a ground bird (small) | Whirls it at something far off | `core/sling`, proposed in [WEAPONS.md](../WEAPONS.md) 5.4 |
-| Short spear | Close, unseen | A roe, unaware | Crouches low and still beside it | `core/spear`, proposed in WEAPONS.md 5.4 |
+| Short spear | Close, unseen | A roe, unaware, by a stalk (the manager's ruling, 05.12) | Crouches low and still beside it | `core/spear`, proposed in WEAPONS.md 5.4 |
 | Knife | The trap | A snare (`core/snare`, built) on a hare's or a roe's trail, checked at the next dawn; the knife cuts the cord and dresses the catch | Ties a cord low across a trail | A knife of the class `core/blade`, proposed in WEAPONS.md 2; no item yet |
 
 No hand carries a price (AGENTS.md); the value solver prices them. Each is a
 take tool with a `tool` block only, and fights only once combat opens (G35,
-G44). The thrown stone stays for everyone. A take follows HUNTING.md
+G44; the manager's ruling, 05.12). The thrown stone stays for everyone. A take follows HUNTING.md
 section 10: a fade and a drop of goods, no blood, no young animal.
 
 ## The first tree
@@ -219,7 +221,7 @@ The silhouettes never speak. The whispers near the ruins stay as built.
 | Your kind always walks the same way | Home, to what they had to leave untended. | Toward something that calls them. | Away from what is below. |
 | A bell rings with nobody there | A warning before the mist. | It calls the sleepers. | It warns us off. |
 | More names in the mist than on the stone | Many came back, and the mist keeps their names. | They woke something, and it took them. | They dug too deep, and the mist took them back. |
-| One holds up the tool you woke with | It was theirs, left for you to keep. | They are waiting for you below. | They went down with it and did not come back. |
+| One holds up the tool that lay by you at waking | It was theirs, left for you to keep. | They are waiting for you below. | They went down with it and did not come back. |
 
 ## The three races here
 
@@ -233,16 +235,16 @@ The race card already says where each comes from (the fold that looks like
 magic, the present age, the fold under the bells); the silhouettes show it
 without a word. A race changes how a beat is seen, never whether (G70).
 
-## The waking lines (approved, 2026-10-10)
+## The waking lines (as built, 17.10)
 
-One object, one plain fact. The hook at the stair leans on them ("It isn't
-yours"); the game shows the plain lines of 17.10 today, and bringing these
-back is the owner's call.
-
-- Forager: "You wake with a basket on your arm. It isn't yours. It fits you perfectly."
-- Digger: "Your trowel hits something. An axe, buried. Its handle fits your hand."
-- Explorer: "You walk straight to a hidden axe. You knew it was there. You don't know how."
-- All three, after it: "The mist stands close all around. Only around you is it clear."
+The game keeps the plain waking lines of 17.10, one per pocket (the
+manager's ruling, 05.12): "You wake in a clear patch of mist. A walking
+staff lies in the grass." (north meadow), "... A trowel lies in the grass."
+(slid bank), "... A basket and an axe lie by the path." (west bank). The
+hook at the stair stands on them alone: a tool lay in the grass, nobody said
+whose, and on the long night a silhouette of your kind holds up the same
+one. The stranger lines approved on 2026-10-10 ("It isn't yours. It fits you
+perfectly.") stay unused.
 
 ## What it needs
 
@@ -250,14 +252,16 @@ back is the owner's call.
   `mist.ts`; the long night every third night (bells, early mist, the stair).
 - **Silhouettes as content:** fold, race, place, hour, path, a clip in a
   blurred tint, and what each opens. Twelve to start, four a race; scripted.
-- **Seen wolves and the flare rule;** the torch in G31's place (for the owner).
+- **Seen wolves and the flare rule;** the torch in G31's place (GAME_RULES,
+  the owner's word of 05.12).
 - **The three hands** as take tools (WEAPONS.md 5.4), the sling's and the
   spear's take, and the snare's daily check (DECISIONS 2026-11-22).
 - **The first hunt** as a quest, `skill`, after `core/the-night-arch`.
 - **The two node groups** above, and a node that names what opens it.
 - **The stair view:** a camera glide like the stone's, and the silhouette.
 - **The review form** moves from the threshold to a dawn.
-- **The stone** takes a chosen name with nothing cut (for the owner).
+- **The stone** takes a chosen name with nothing cut (the manager's ruling,
+  05.12).
 - **Art:** the silhouettes' tint and blur, the flare, the three hands and the
   stair view change what the player sees everywhere, so they are a direction:
   stills at the full frame go to the owner before any code.
@@ -268,10 +272,11 @@ back is the owner's call.
 
 ## What this page keeps and drops from 2026-10-10
 
-- **Kept:** the waking lines; the bell and the stone; the six worn names; the
+- **Kept:** the bell and the stone; the six worn names; the
   bridge mend, now the first work and not the story; whom to help first; the
   coin and the hill lantern; the night arch and the threshold; Pell's three
-  tellings; Maru's "They did not stay"; the three beliefs.
+  tellings; Maru's "They did not stay"; the three beliefs. The waking lines
+  are the plain ones built on 17.10.
 - **Dropped:** the answer "the bells ring when someone mends"; the mist
   drawing back from mended places; a name cut on the stone; the lantern kept
   lit for the path (the lanterns stay props); "the mist hides the gap"
