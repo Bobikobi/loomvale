@@ -3,6 +3,7 @@
  * both over the ground plate that carries the picture's own water. Built by the mount for a land whose scene has water and no river course.
  */
 import * as Phaser from 'phaser';
+import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { type WaterField } from './waterfield';
 import { DEFAULT_WIND } from './wind';
 import { STILL_FS, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
@@ -46,7 +47,7 @@ export class StillWater {
   private readonly world: Phaser.Scene;
   private readonly at: [number, number];
   private readonly scene: StillScene;
-  private readonly art: number;
+  private readonly scenePxPerWorld: number;
   private readonly depth: number;
   private readonly keys: { field: string; base: string; ramp: string };
   private readonly grid: { w: number; h: number };
@@ -61,9 +62,9 @@ export class StillWater {
 
   /**
    * @param world the scene the mount lives in
-   * @param x where the picture's corner lies in the world, `y` likewise (the quad is the picture's size over `art`)
+   * @param x where the picture's corner lies in the world, `y` likewise
    * @param scene the mount's scene data
-   * @param art scene pixels to the side of one art pixel
+   * @param scenePxPerWorld the plate's world scale divisor, also the cell size of the existing field bake
    * @param clock the water's own clock in seconds (the mount's, which a measure can hold and seek)
    * @param shadeKey the texture holding the shadows on the water (scene pixels, the shadow in alpha)
    * @param lane whether the dashes crowd into the sun's lane at a low sun (round 12 proof, `sunlane`); read every frame, off by default
@@ -71,11 +72,11 @@ export class StillWater {
    * @param speck whether the old water specks come back (hold `snow`: bright marks everywhere, glints one px, the road as shipped); read every frame
    * @param ramp whether the depth ramp (round 11 proof, waterfield.ts rampPixels) draws the depth; read every frame, off by default
    */
-  constructor(world: Phaser.Scene, x: number, y: number, scene: StillScene, art: number, clock: () => number, shadeKey: string, depth: number, ramp: () => boolean = () => false, lane: () => boolean = () => false, dark: () => boolean = () => false, speck: () => boolean = () => false, baked?: StillBaked) {
+  constructor(world: Phaser.Scene, x: number, y: number, scene: StillScene, scenePxPerWorld: number, clock: () => number, shadeKey: string, depth: number, ramp: () => boolean = () => false, lane: () => boolean = () => false, dark: () => boolean = () => false, speck: () => boolean = () => false, baked?: StillBaked) {
     this.world = world;
     this.at = [x, y];
     this.scene = scene;
-    this.art = art;
+    this.scenePxPerWorld = scenePxPerWorld;
     this.depth = depth;
     this.clock = clock;
     this.ramp = ramp;
@@ -102,7 +103,7 @@ export class StillWater {
       return ctx.getImageData(0, 0, w, h).data;
     };
     const plate = read('painted:ground', scene.width, scene.height);
-    const bake = stillBake(scene, read('painted:water-bed', scene.width, scene.height), sheetAlphaOf(scene, read('painted:objects', scene.sheet.w, scene.sheet.h)), plate, art);
+    const bake = stillBake(scene, read('painted:water-bed', scene.width, scene.height), sheetAlphaOf(scene, read('painted:objects', scene.sheet.w, scene.sheet.h)), plate, scenePxPerWorld);
     this.field = bake.field;
     const f = bake.field;
     this.grid = { w: f.w, h: f.h };
@@ -127,7 +128,7 @@ export class StillWater {
 
   /** The two passes over one rectangle of the scene: the darks by MULTIPLY, the lights by ADD. */
   private quads(u: StillUnit): Phaser.GameObjects.Shader[] {
-    const { scene, art, grid: f } = this;
+    const { scene, scenePxPerWorld, grid: f } = this;
     const [x, y] = this.at;
     // the quad's texture coordinate runs up from its bottom edge (as the textures, uploaded flipped), so a unit's share is counted from the scene's bottom: (0, 0, 1, 1) for the whole land
     const unit = [u.x / scene.width, (scene.height - u.y - u.h) / scene.height, u.w / scene.width, u.h / scene.height];
@@ -147,7 +148,8 @@ export class StillWater {
               set('uRamp', this.ramp() ? 1 : 0);
               set('uSize', [scene.width, scene.height]);
               set('uGrid', [f.w, f.h]);
-              set('uArt', art);
+              set('uFieldCell', scenePxPerWorld);
+              set('uArt', PAINTED_SCREEN_PX_PER_ART_PX);
               set('uTime', this.clock());
               set('uPass', pass);
               set('uWind', this.light.wind);
@@ -165,10 +167,10 @@ export class StillWater {
               set('uUnit', unit);
             },
           } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
-          x + u.x / art,
-          y + u.y / art,
-          u.w / art,
-          u.h / art,
+          x + u.x / scenePxPerWorld,
+          y + u.y / scenePxPerWorld,
+          u.w / scenePxPerWorld,
+          u.h / scenePxPerWorld,
           [this.keys.field, u.shadeKey, this.keys.base, this.keys.ramp, u.plateKey, u.toneKey],
         )
         .setOrigin(0)

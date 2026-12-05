@@ -7,7 +7,7 @@ import { blur, deltaE, fit, lab, resize, rowOf } from '../src/light/grade-fit.js
  * The grade's fit (valley step F3, stage b): a known row is applied to a spread of colours and the fit must give the same colours back. The numbers it finds need not be the known ones (a matrix, a gamma and a
  * saturation overlap); the pictures it makes must be.
  */
-const KNOWN: GradeRow = { k: 1, mat: [1.06, 0.02, -0.02, 0, 1.0, 0.01, -0.03, 0, 0.9], gamma: 1.2, contrast: 0.2, sat: 0.9, shadow: [-0.01, 0, 0.03], light: [0.03, 0.015, -0.02], pool: 0 };
+const KNOWN: GradeRow = { k: 1, mat: [1.06, 0.02, -0.02, 0, 1.0, 0.01, -0.03, 0, 0.9], gamma: 1.2, contrast: 0.2, sat: 0.9, shadow: [-0.01, 0, 0.03], light: [0.03, 0.015, -0.02], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1] };
 
 /** a fixed spread of colours (no random numbers: the same run every time) */
 const spread = (n: number): [number, number, number][] => {

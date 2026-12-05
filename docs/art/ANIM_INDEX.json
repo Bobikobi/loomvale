@@ -2,13 +2,13 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 382,
-  "in game": 204,
-  "draft only": 64,
-  "missing": 114,
+  "in game": 209,
+  "draft only": 60,
+  "missing": 113,
   "asked": 254,
-  "askedMissing": 30
+  "askedMissing": 29
  },
- "tagged_drafts": 12137,
+ "tagged_drafts": 12189,
  "required": [
   {
    "gap": "B4",
@@ -4341,7 +4341,8 @@
      "file": "content/kit/core/chars/elf_dig_front.png",
      "takes": 2,
      "groups": [
-      "52d0fb9a96d6e35d"
+      "52d0fb9a96d6e35d",
+      "f4fe29e2525bb17a"
      ]
     },
     {
@@ -4353,7 +4354,9 @@
      "frames": 8,
      "file": "content/kit/core/chars/elf_dig_back.png",
      "takes": 1,
-     "groups": []
+     "groups": [
+      "8c77810c0eb8d4e7"
+     ]
     },
     {
      "body": "elf",
@@ -4365,6 +4368,7 @@
      "file": "content/kit/core/chars/elf_dig_left.png",
      "takes": 2,
      "groups": [
+      "034aa159a0d2cf06",
       "d4bdabc91e5302ef"
      ]
     },
@@ -5106,6 +5110,7 @@
       "12493fd3a65c9cf1",
       "172a1d432488bf92",
       "1b74562984b30126",
+      "1faec4a1c745d10a",
       "24f57e9f4a30da21",
       "3b5b49e2bcd09499",
       "408b3542de3293cf",
@@ -5126,6 +5131,7 @@
       "17340c1cffb80409",
       "206c8dc6d6abbe88",
       "6aef0ee75d73aea1",
+      "7569fc7922b89c16",
       "7de2b519af3e6f84"
      ]
     },
@@ -5150,7 +5156,9 @@
       "6a396914fba82a9e",
       "6e2cbcfbc704a95b",
       "6fa364cd28ae1d14",
+      "7b305f901b6c5de3",
       "96a837b05392144e",
+      "a2174eee63cbf397",
       "d36fe0e0646721b1",
       "de8a2dfd60e172e6"
      ]
@@ -6537,11 +6545,11 @@
      "body": "skeleton",
      "verb": "dig",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 2,
+     "frames": 8,
+     "file": "content/kit/core/chars/skeleton_dig_left.png",
+     "takes": 4,
      "groups": [
       "15b7e8f09faec820",
       "ac64e97e4bf55d0a"
@@ -6800,11 +6808,11 @@
      "body": "skeleton",
      "verb": "jump",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 3,
+     "frames": 8,
+     "file": "content/kit/core/chars/skeleton_jump_left.png",
+     "takes": 5,
      "groups": [
       "04fb54aab4c613c9",
       "2399a85a2fac39cb",
@@ -6887,11 +6895,11 @@
      "body": "skeleton",
      "verb": "die",
      "view": "front",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 7,
+     "file": "content/kit/core/chars/skeleton_die_front.png",
+     "takes": 2,
      "groups": []
     },
     {
@@ -6997,11 +7005,11 @@
      "body": "skeleton",
      "verb": "sneak",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 1,
+     "frames": 8,
+     "file": "content/kit/core/chars/skeleton_sneak_left.png",
+     "takes": 3,
      "groups": [
       "d04c8c10375c3436"
      ]
@@ -7010,11 +7018,11 @@
      "body": "skeleton",
      "verb": "idle",
      "view": "front",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 3,
+     "frames": 7,
+     "file": "content/kit/core/chars/skeleton_idle_front.png",
+     "takes": 5,
      "groups": [
       "2761381a6742b022",
       "9dad458ec2dea937",

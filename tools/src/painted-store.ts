@@ -148,15 +148,46 @@ function writeWhole(path: string, buf: Uint8Array): void {
   renameSync(tmp, path);
 }
 
-function bytesMatch(path: string, f: ManifestFile): boolean {
-  if (!existsSync(path) || statSync(path).size !== f.bytes) return false;
-  return sha256(readFileSync(path)) === f.sha256;
+function verifiedBytes(path: string, f: ManifestFile): Buffer | undefined {
+  if (!existsSync(path) || statSync(path).size !== f.bytes) return undefined;
+  const bytes = readFileSync(path);
+  return sha256(bytes) === f.sha256 ? bytes : undefined;
 }
 
 function check(buf: Uint8Array, f: ManifestFile, where: string): void {
   if (buf.length !== f.bytes || sha256(buf) !== f.sha256) {
     throw new Error(`${f.path}: the ${where} gave ${buf.length} bytes with sha256 ${sha256(buf).slice(0, 12)}..., the manifest says ${f.bytes} bytes and ${f.sha256.slice(0, 12)}...`);
   }
+}
+
+async function fromCacheOrStore(f: ManifestFile, cache: string, source: BlobSource): Promise<{ bytes: Uint8Array; cached: boolean }> {
+  const path = join(cache, f.sha256);
+  const cached = verifiedBytes(path, f);
+  if (cached) return { bytes: cached, cached: true };
+  const bytes = await source(f.sha256);
+  check(bytes, f, 'store');
+  writeWhole(path, bytes);
+  return { bytes, cached: false };
+}
+
+export type PaintedReader = (path: string) => Promise<Uint8Array>;
+
+/** Reads the named files of one shipped scene, in place or through the same verified cache and store as the bundle. */
+export function openPaintedScene(scene: string, opts: { manifests: string; cache: string; out: string; store?: string } = {
+  manifests: PAINTED_MANIFESTS, cache: PAINTED_CACHE, out: PAINTED_OUT, store: process.env.PAINTED_STORE,
+}): PaintedReader {
+  const manifest = readManifests(opts.manifests).find((m) => m.scene === scene);
+  if (!manifest) throw new Error(`no painted manifest for ${scene}`);
+  const problems = manifestProblems(manifest);
+  if (problems.length) throw new Error(`manifest ${scene}: ${problems.join('; ')}`);
+  const files = new Map(manifest.files.map((f) => [f.path, f]));
+  const store = opts.store || manifest.store;
+  const source = store ? storeSource(store) : () => { throw new Error(`no painted store for ${scene}`); };
+  return async (path) => {
+    const file = files.get(path);
+    if (!file) throw new Error(`${scene}: ${path} is missing from the painted manifest`);
+    return verifiedBytes(join(opts.out, scene, path), file) ?? (await fromCacheOrStore(file, opts.cache, source)).bytes;
+  };
 }
 
 /**
@@ -173,22 +204,14 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
   const one = async (f: ManifestFile): Promise<void> => {
     report.bytes += f.bytes;
     const dest = join(root, ...f.path.split('/'));
-    if (bytesMatch(dest, f)) {
+    if (verifiedBytes(dest, f)) {
       report.kept++;
       return;
     }
-    const cached = join(opts.cache, f.sha256);
-    if (bytesMatch(cached, f)) {
-      mkdirSync(dirname(dest), { recursive: true });
-      copyFileSync(cached, dest);
-      report.cached++;
-      return;
-    }
-    const buf = await opts.source(f.sha256);
-    check(buf, f, 'store');
-    writeWhole(cached, buf);
-    writeWhole(dest, buf);
-    report.fetched++;
+    const { bytes, cached } = await fromCacheOrStore(f, opts.cache, opts.source);
+    writeWhole(dest, bytes);
+    if (cached) report.cached++;
+    else report.fetched++;
   };
   const queue = [...m.files];
   const workers = Array.from({ length: Math.max(1, opts.atOnce ?? 6) }, async () => {
@@ -216,7 +239,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json'))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -243,6 +266,12 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       continue;
     }
     lines.push(reportLine(await fetchPainted(m, { source: storeSource(store), cache: opts.cache, out: opts.out })));
+    // the land's occluders (game/painted/<scene>.occluders.json, committed: 60 KB of rectangles, generated from its walls plate) go beside the pictures
+    const occ = join(opts.manifestDir, `${m.scene}.occluders.json`);
+    if (existsSync(occ)) {
+      copyFileSync(occ, join(opts.out, m.scene, 'occluders.json'));
+      lines.push(`painted ${m.scene}: occluders.json placed (${statSync(occ).size} bytes)`);
+    }
   }
   return lines;
 }

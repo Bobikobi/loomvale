@@ -1,6 +1,35 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { STILL, STILL_FS, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { StillWater } from '../src/waterstill-layers.js';
+
+vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 1, ADD: 2 } }));
+
+test('both streamed painted water passes quantise to 3 px cells', () => {
+  type ShaderConfig = { setupUniforms: (set: (name: string, value: unknown) => void) => void };
+  const quad = { setOrigin: () => quad, setDepth: () => quad, setBlendMode: () => quad, setVisible: () => quad };
+  const shader = vi.fn((_config: ShaderConfig, _x: number, _y: number, _w: number, _h: number) => quad);
+  const scene = { width: 24, height: 12, objects: [], sheet: { w: 1, h: 1 } };
+  const baked = { grid: { w: 6, h: 3 }, seam: 0, fieldKey: 'field', baseKey: 'base', rampKey: 'ramp' };
+  const water = new StillWater({ add: { shader } } as never, 0, 0, scene, 4, () => 0, '', 2.6, undefined, undefined, undefined, undefined, baked);
+  water.addUnit('1,0', { x: 12, y: 0, w: 12, h: 12, plateKey: 'plate', toneKey: 'tone', shadeKey: 'shade' });
+
+  expect(shader).toHaveBeenCalledTimes(2);
+  for (const [config, x, y, w, h] of shader.mock.calls) {
+    expect([x, y, w, h]).toEqual([3, 0, 3, 3]);
+    const uniforms = new Map<string, unknown>();
+    config.setupUniforms((name, value) => uniforms.set(name, value));
+    const cell = Number(uniforms.get('uArt'));
+    const [ux, , uw] = uniforms.get('uUnit') as number[];
+    // Compute a row of cell indices using the shader's fragment centres and scene-wide grid.
+    const row = Array.from({ length: 12 }, (_, px) =>
+      Math.floor(((ux! + ((px + 0.5) / 12) * uw!) * scene.width + STILL.grid.x) / cell));
+    const firstWholeCell = row[0]! + 1;
+    expect(row.filter((index) => index === firstWholeCell)).toHaveLength(3);
+    expect(uniforms.get('uFieldCell')).toBe(4);
+    expect(uniforms.get('uGrid')).toEqual([6, 3]);
+  }
+});
 
 describe('the still water numbers (v10)', () => {
   test('the darks can only take light off, and never more than a fixed share: no black middle', () => {
@@ -35,10 +64,10 @@ describe('the still water numbers (v10)', () => {
     expect(STILL.foam.cut).toBeLessThan(1);
   });
 
-  test('the cells of the effects start where the painting\'s art grid starts: a fraction of an art pixel of 4 scene px', () => {
+  test('the effects start within the first cell of the painting\'s 3 px grid', () => {
     for (const v of [STILL.grid.x, STILL.grid.y]) {
       expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThan(4);
+      expect(v).toBeLessThan(3);
     }
   });
 });
