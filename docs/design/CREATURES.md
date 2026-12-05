@@ -430,7 +430,7 @@ STEP 8 The order, once the owner calls this layer up after the core (his focus o
 - A foe id that reads "skeleton" collides with the race's id `core/skeleton` in every list and board; the names of STEP 3 avoid the word.
 - A child-shaped or a sleeping foe breaks G46 (no violence against someone who cannot act): the small size is a crawler on all fours, never a child; the bone heap by day cannot be struck.
 - Three skins over one stat line is the thing the owner refused; without STEP 2's check row a third land's content will copy a second's numbers under deadline. Write the row with the schema, not after.
-- Weapon drops that are vendor trash (GAP_DIMRAETH 9's leave list) come from a fresh weapon that drops often: `worn_permille` at 600 or more, weights of 10 to 30, and the sale at the share of uses left keep the sale from being the loop's pay.
+- Weapon drops that are vendor trash (the private source's leave list) come from a fresh weapon that drops often: `worn_permille` at 600 or more, weights of 10 to 30, and the sale at the share of uses left keep the sale from being the loop's pay.
 - The cost gate's unit (#600) is open; every weapon drop will warn until the owner names it. The tables of STEP 4 are priced in value units per active second on the assumption HUNT_LADDER 134 is accepted; if mg with a factor wins instead, the same tables are re-priced, not redrawn.
 - Zelda's break-and-vanish is the pattern the sources call "most frustrating"; copying it would undo EQUIPMENT 4 (wear and mend) and PROGRESSION's `salvage`. Take the night-and-bones and the weapon-from-the-fallen, leave the breaking.
 - Stardew's eradication goals are counters to a thousand kills; a journal of kinds seen (G17 `collection`) gives the same pull without the grind (G28).

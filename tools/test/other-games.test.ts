@@ -35,7 +35,7 @@ describe('the public repository name check', () => {
     const line = `Credit for ${title}`;
     const allow = [{ file, lineHash: hash('sha256', line), reason: 'Asset credit' }];
     expect(scan(line, {}, allow).issues).toEqual([]);
-    expect(scan(`${line} revised`, {}, allow).issues).toHaveLength(1);
+    expect(scan(`${line} revised`, {}, allow).issues).toHaveLength(2);
     expect(scan(line, {}, [{ ...allow[0]!, reason: '' }]).issues).toHaveLength(2);
   });
 
@@ -43,16 +43,51 @@ describe('the public repository name check', () => {
     expect(scan('The valley opens at dawn.').issues).toEqual([]);
   });
 
-  test('accepts a baseline count that stays level or falls and rejects an increase', () => {
+  test('accepts a baseline count that stays level and rejects an increase or a fall', () => {
     const baseline = { [file]: 2 };
-    expect(scan(title, baseline).issues).toEqual([]);
     expect(scan(`${title}\n${title}`, baseline).issues).toEqual([]);
     expect(scan(`${title}\n${title} and ${title}`, baseline).issues).toHaveLength(2);
+    expect(scan(title, baseline).issues.map(formatOtherGameIssue))
+      .toEqual([`! other-game baseline: ${file} is 1, lower the baseline to 1`]);
+    expect(scan('Clean', baseline).issues.map(formatOtherGameIssue))
+      .toEqual([`! other-game baseline: ${file} is 0, lower the baseline to 0`]);
+  });
+
+  test('a one-word common name fails only when capitalised away from a sentence start', () => {
+    const commonNames = { ci: [], cs: [], common: [hash('sha256', 'gadwall')], firstWord: [hash('sha256', 'gadwall')] };
+    const hits = (source: string) => inspectOtherGames([[file, source]], commonNames, [], {}).issues.length;
+    expect(hits('The pond holds a gadwall.')).toBe(0);
+    expect(hits('We saw the Gadwall there.')).toBe(1);
+    expect(hits('We saw the GADWALL there.')).toBe(1);
+    expect(hits('Gadwall is the first word.')).toBe(0);
+    expect(hits('It ended. Gadwall begins here.')).toBe(0);
+    expect(hits('It ended, Gadwall follows.')).toBe(1);
+    expect(hits('Gadwall\nwraps and then a Gadwall')).toBe(1);
+  });
+
+  test('finds a name split by a line break and reports the line where it starts', () => {
+    expect(scan('Opening line\nthe Example\nQuest Online is here\n').issues.map(formatOtherGameIssue))
+      .toEqual([`! other-game name: ${file}:2`]);
+    expect(scan('> the Example\n> Quest Online\n').issues).toHaveLength(1);
+    expect(scan('- the Example\n- Quest Online\n').issues).toEqual([]);
+    expect(scan('Example\n\nQuest Online').issues).toEqual([]);
+    expect(scan('<b>Example</b>&nbsp;Quest Online').issues).toHaveLength(1);
+    expect(inspectOtherGames([['tools/a.ts', '// Example\n// Quest Online']], names, [], {}).issues).toHaveLength(1);
+  });
+
+  test('rejects an allow-list entry whose file or line no longer exists', () => {
+    const line = `Credit for ${title}`;
+    const entry = { file, lineHash: hash('sha256', line), reason: 'Asset credit' };
+    expect(scan(line, {}, [entry]).issues).toEqual([]);
+    expect(scan('Clean', {}, [entry]).issues.map(formatOtherGameIssue))
+      .toEqual([`! stale allow-list entry: no line of ${file} matches ${entry.lineHash.slice(0, 12)}`]);
+    expect(scan('Clean', {}, [{ ...entry, file: 'docs/gone.md' }]).issues.map(formatOtherGameIssue))
+      .toEqual(['! stale allow-list entry: docs/gone.md is not scanned']);
   });
 
   test('rejects a forbidden path even when its text is clean', () => {
     const paths = ['docs/design/GAP_EXAMPLE.md', 'docs/research/example.txt'];
-    const { issues } = inspectOtherGames(paths.map((path) => [path, 'Clean']), names, [], { [paths[0]!]: 1 });
+    const { issues } = inspectOtherGames(paths.map((path) => [path, 'Clean']), names, [], {});
     expect(issues.map(formatOtherGameIssue)).toEqual(paths.map((path) => `! private research path: ${path}`));
   });
 });

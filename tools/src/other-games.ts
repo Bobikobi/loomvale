@@ -7,6 +7,8 @@ import { trackedFiles } from './private-strings';
 export interface NameHashes {
   ci: readonly string[];
   cs: readonly string[];
+  /** Ordinary words that are also names: a hit only when capitalised away from a sentence start. */
+  common?: readonly string[];
   titleCase?: readonly string[];
   firstWord?: readonly string[];
 }
@@ -19,8 +21,11 @@ interface AllowEntry {
 
 type Baseline = Readonly<Record<string, number>>;
 
-const roots = /^(?:(?:docs|content|game|kernel|tools|\.github)\/|schema\/src\/)/;
-const extensions = new Set(['.md', '.html', '.txt', '.yml', '.yaml', '.json', '.ts', '.tsx', '.py', '.css']);
+const roots = /^(?:(?:docs|content|game|kernel|tools|web|\.github)\/|schema\/src\/)/;
+const extensions = new Set(['.md', '.html', '.txt', '.yml', '.yaml', '.json', '.jsonl', '.ts', '.tsx', '.py', '.css',
+  '.astro', '.js', '.mjs', '.mts', '.sh', '.svg', '.toml']);
+const prose = new Set(['.md', '.html', '.txt']);
+const markup = new Set(['.md', '.html', '.txt', '.svg', '.astro']);
 const word = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
 
 function digest(text: string): string {
@@ -37,6 +42,61 @@ function inScope(file: string): boolean {
   return forbidden(file) || (roots.test(file) && extensions.has(extname(file))) || /^[^/]+\.md$/.test(file);
 }
 
+interface Joined {
+  text: string;
+  /** Text offset where each source line's fragment starts, with that line's number. */
+  starts: { offset: number; line: number }[];
+}
+
+const listMarker = /^(?:[-*+] |\d+[.)] )/;
+
+/** Joins the lines of one paragraph (or one run of line comments) into a single string. */
+function joinParagraphs(lines: readonly string[], ext: string): Joined[] {
+  const out: Joined[] = [];
+  let current: Joined | undefined;
+  let previousComment = false;
+  const wrapsProse = prose.has(ext);
+  lines.forEach((raw, index) => {
+    let line = raw.trim();
+    const comment = line.startsWith('//');
+    let breaks = !line;
+    if (wrapsProse) {
+      breaks ||= /^#{1,6}\s/.test(line) || listMarker.test(line.replace(/^(?:>\s?)+/, '').trim()) ||
+        line.startsWith('|') || /^(?:```|~~~|---|===)/.test(line);
+    } else {
+      breaks ||= !(comment && previousComment);
+    }
+    previousComment = comment;
+    line = line.replace(/^(?:>\s?)+/, '').replace(/^(?:[-*+] |\/\/+ ?|\|)/, '').trim();
+    if (markup.has(ext)) line = line.replace(/<[^>\n]*>/g, ' ').replace(/&#?\w+;/g, ' ');
+    if (breaks || !current) {
+      current = { text: '', starts: [] };
+      out.push(current);
+    } else {
+      current.text += ' ';
+    }
+    current.starts.push({ offset: current.text.length, line: index + 1 });
+    current.text += line;
+  });
+  return out;
+}
+
+function lineAt(joined: Joined, offset: number): number {
+  let low = 0;
+  let high = joined.starts.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (joined.starts[mid]!.offset <= offset) low = mid;
+    else high = mid - 1;
+  }
+  return joined.starts[low]!.line;
+}
+
+function atSentenceStart(text: string, offset: number): boolean {
+  const before = text.slice(0, offset);
+  return /^[\s"'“‘([*_#>-]*$/.test(before) || /[.!?…:][\s"'”’)\]*_]*$/.test(before);
+}
+
 export function inspectOtherGames(
   files: Iterable<readonly [string, string]>,
   names: NameHashes,
@@ -45,12 +105,14 @@ export function inspectOtherGames(
 ): { issues: Issue[]; counts: Map<string, number>; summary: string } {
   const ci = new Set(names.ci);
   const cs = new Set(names.cs);
+  const common = new Set(names.common);
   const titleCase = new Set(names.titleCase);
   const firstWord = new Set(names.firstWord);
   const testedFirstWords = new Map<string, boolean>();
   const issues: Issue[] = [];
   const counts = new Map<string, number>();
   const allowed = new Set<string>();
+  const allowEntries: AllowEntry[] = [];
   for (const { file, lineHash, reason } of allow) {
     if (!reason?.trim() || !/^[a-f0-9]{64}$/.test(lineHash)) {
       issues.push({ file: 'tools/src/other-games-allow.json', where: '', level: 'error',
@@ -58,7 +120,11 @@ export function inspectOtherGames(
       continue;
     }
     allowed.add(`${file}\0${lineHash}`);
+    allowEntries.push({ file, lineHash, reason });
   }
+  const scanned = new Set<string>();
+  const seenLines = new Set<string>();
+  const allowFiles = new Set(allowEntries.map((entry) => entry.file));
 
   const cache = new Map<string, boolean>();
   function matches(text: string, singleWord: boolean): boolean {
@@ -73,6 +139,11 @@ export function inspectOtherGames(
     return hit;
   }
 
+  function isCommonName(text: string, paragraph: string, offset: number): boolean {
+    return common.size > 0 && /^\p{Lu}/u.test(text) && common.has(digest(text.toLowerCase())) &&
+      !atSentenceStart(paragraph, offset);
+  }
+
   for (const [file, source] of files) {
     if (!inScope(file)) continue;
     if (forbidden(file)) {
@@ -81,9 +152,12 @@ export function inspectOtherGames(
     }
 
     const hitLines: number[] = [];
-    source.split(/\r?\n/).forEach((line, index) => {
-      const words = Array.from(line.matchAll(word));
-      let hits = 0;
+    scanned.add(file);
+    const lines = source.split(/\r?\n/);
+    if (allowFiles.has(file)) for (const line of lines) seenLines.add(`${file}\0${digest(line)}`);
+    for (const joined of joinParagraphs(lines, extname(file))) {
+      const text = joined.text;
+      const words = Array.from(text.matchAll(word));
       for (let start = 0; start < words.length; start++) {
         const first = words[start]!;
         const firstToken = first[0].replace(/['’]s$/i, '');
@@ -96,25 +170,41 @@ export function inspectOtherGames(
           }
           if (!startsName) continue;
         }
+        const line = lineAt(joined, first.index);
+        if (allowed.has(`${file}\0${digest(lines[line - 1]!)}`)) continue;
         let window = '';
         for (let end = start; end < words.length && end < start + 4; end++) {
           const last = words[end]!;
           window += end === start ? last[0] : ` ${last[0]}`;
           const normalized = window.replace(/['’]s$/i, '');
-          const raw = line.slice(first.index, last.index + last[0].length).replace(/\s+/g, ' ').replace(/['’]s$/i, '');
-          if (matches(normalized, start === end) || (raw !== normalized && matches(raw, false))) hits++;
+          const raw = text.slice(first.index, last.index + last[0].length).replace(/\s+/g, ' ').replace(/['’]s$/i, '');
+          if (matches(normalized, start === end) || (raw !== normalized && matches(raw, false)) ||
+              (start === end && isCommonName(normalized, text, first.index))) hitLines.push(line);
         }
       }
-      if (hits && !allowed.has(`${file}\0${digest(line)}`)) {
-        for (let i = 0; i < hits; i++) hitLines.push(index + 1);
-      }
-    });
+    }
 
     if (hitLines.length) counts.set(file, hitLines.length);
     if (hitLines.length > (Object.hasOwn(baseline, file) ? baseline[file]! : 0)) {
       for (const line of new Set(hitLines)) {
         issues.push({ file, where: String(line), level: 'error', message: 'Other-game name.' });
       }
+    }
+  }
+
+  for (const [file, expected] of Object.entries(baseline)) {
+    const actual = counts.get(file) ?? 0;
+    if (actual < expected) {
+      issues.push({ file, where: '', level: 'error',
+        message: `other-game baseline: ${file} is ${actual}, lower the baseline to ${actual}` });
+    }
+  }
+  for (const { file, lineHash } of allowEntries) {
+    if (!scanned.has(file)) {
+      issues.push({ file, where: '', level: 'error', message: `stale allow-list entry: ${file} is not scanned` });
+    } else if (!seenLines.has(`${file}\0${lineHash}`)) {
+      issues.push({ file, where: '', level: 'error',
+        message: `stale allow-list entry: no line of ${file} matches ${lineHash.slice(0, 12)}` });
     }
   }
 
@@ -155,5 +245,6 @@ export function checkOtherGames(
 export function formatOtherGameIssue(issue: Issue): string | undefined {
   if (issue.message === 'Other-game name.') return `! other-game name: ${issue.file}:${issue.where}`;
   if (issue.message === 'Private research path.') return `! private research path: ${issue.file}`;
+  if (/^(?:other-game baseline|stale allow-list entry):/.test(issue.message)) return `! ${issue.message}`;
   return undefined;
 }
