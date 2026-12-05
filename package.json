@@ -83,7 +83,8 @@
     "mcp": "tsx mcp/src/server.ts",
     "private": "tsx tools/src/private-strings-cli.ts",
     "verify": "pnpm schemas --verify && pnpm check && pnpm verify:remaining",
-    "verify:remaining": "pnpm private && pnpm standards:recompute --check && pnpm bundle && pnpm lint && pnpm typecheck && pnpm test --silent=false && pnpm --filter game build && pnpm site && pnpm --filter web test",
+    "verify:remaining": "pnpm private && pnpm standards:recompute --check && pnpm bundle && pnpm lint && pnpm typecheck && pnpm test --silent=false && pnpm --filter game build && pnpm site && pnpm site:check-functions && pnpm --filter web test",
+    "site:check-functions": "node --experimental-import-meta-resolve tools/src/site/check-function-bundle.ts",
     "site": "tsx tools/src/site/build-3d.ts && tsx tools/src/site/scene.ts && tsx tools/src/hub/cli.ts && pnpm --filter web build && tsx tools/src/site/copy-play.ts"
   },
   "devDependencies": {

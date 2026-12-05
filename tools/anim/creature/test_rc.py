@@ -122,7 +122,7 @@ class PlaceTest(unittest.TestCase):
             for verb in ("graze", "drink", "alert"):
                 p = rc.K / f"roe_{verb}_{view}.png"
                 if p.exists():
-                    verdict, text = rc.place_gate(rc.sheet_frames(p), view)
+                    verdict, text = rc.place_gate(rc.loop_frames(view, verb), view)
                     self.assertEqual(verdict, "PASS", f"{verb} {view}: {text}")
 
     def test_a_front_figure_whose_second_hoof_reaches_the_ground_is_not_pushed_aside(self):
@@ -149,8 +149,7 @@ class HeadDownTest(unittest.TestCase):
     correctly, the same pixels read 0.31 and 0.32 (public #1027, DECISIONS 2026-12-05)."""
 
     def loop(self, verb, view):
-        kit = json.loads((rc.K.parent / "kit.json").read_text())["kit"]["sprites"][f"creatures/roe_{verb}_{view}"]
-        return rc.sheet_frames(rc.K / f"roe_{verb}_{view}.png")[kit["creature_clip"].get("lead", 0):]
+        return rc.loop_frames(view, verb)
 
     def test_the_table_is_what_the_shipped_head_down_loops_read(self):
         for view, cells in rc.HEAD_CELLS.items():
@@ -191,14 +190,89 @@ class HeadDownTest(unittest.TestCase):
             self.assertEqual(verdict, "FAIL", f"{verb}: {text}")
 
 
-def aside(frame, dx):
-    """The frame moved dx px sideways, with nothing wrapping round."""
-    out = np.zeros_like(frame)
-    if dx >= 0:
-        out[:, dx:] = frame[:, :frame.shape[1] - dx]
-    else:
-        out[:, :dx] = frame[:, -dx:]
+aside = rc.moved_aside
+
+
+def leads():
+    """view -> the lead of the shipped graze sheet, for every view that has one."""
+    sprites = json.loads((rc.K.parent / "kit.json").read_text())["kit"]["sprites"]
+    out = {}
+    for view in ("left", "front", "back"):
+        n = sprites.get(f"creatures/roe_graze_{view}", {}).get("creature_clip", {}).get("lead", 0)
+        if n:
+            out[view] = rc.sheet_frames(rc.K / f"roe_graze_{view}.png")[:n]
     return out
+
+
+class LeadTest(unittest.TestCase):
+    def verdicts(self, frames, view):
+        return {k: v for k, (v, _) in rc.lead_bars(frames, view).items()}
+
+    def test_every_shipped_lead_passes_all_its_bars(self):
+        self.assertIn("left", leads())
+        for view, frames in leads().items():
+            bars = rc.lead_bars(frames, view)
+            self.assertEqual({k: v for k, (v, _) in bars.items()}, dict.fromkeys(bars, "PASS"), f"{view}: {bars}")
+
+    def test_a_lead_that_never_leaves_the_standing_frame_fails_order_and_steps(self):
+        """The known bad case of the side view's muzzle clause (the manager's ruling, 2026-12-05)."""
+        for view in rc.LEAD_STEPS:
+            got = self.verdicts([rc.sheet_frames(rc.K / f"roe_idle_{view}.png")[0]] * 3, view)
+            self.assertEqual((got["order"], got["steps"]), ("FAIL", "FAIL"), view)
+
+    def test_a_front_lead_standing_aside_fails_place(self):
+        standing = rc.sheet_frames(rc.K / "roe_idle_front.png")[:3]
+        for dx in (-3, 3):
+            self.assertEqual(self.verdicts([aside(f, dx) for f in standing], "front")["place"], "FAIL", dx)
+
+    def test_a_side_lead_standing_aside_fails_place(self):
+        """The known bad case of the rear-hoof clause: the cutter's own loop placement put a lead 3-4 px toward the rump."""
+        for dx in (-5, 3, 4):
+            got = self.verdicts([aside(f, dx) for f in leads()["left"]], "left")
+            self.assertEqual(got["place"], "FAIL", dx)
+
+    def test_a_lead_cut_stands_its_figures_by_the_rear_hoof_of_the_sheets_it_joins(self):
+        s, g = rc.sheet_frames(rc.K / "roe_idle_left.png")[0], rc.loop_frames("left", "graze")[0]
+        figures = [s, *leads()["left"], g]
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_of([aside(f, dx) for f, dx in zip(figures, (0, 3, -2, 2, 0))], Path(tmp) / "grid.png")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc.cut(str(Path(tmp) / "grid.png"), "left", tmp, flip=False, n=5, as_lead=True)
+            got = [rc.rear_hoof(np.array(Image.open(Path(tmp) / f"f{i:02d}.png"))[..., 3] > 0) for i in range(5)]
+        for i, x in enumerate(got):
+            to = g if i == 4 else s
+            self.assertLessEqual(abs(x - rc.rear_hoof(to[..., 3] > 0)), 0.5, f"figure {i + 1}: {got}")
+
+    def test_a_lead_cut_of_another_number_of_figures_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "5 figures"):
+            rc.cut(str(Path(tmp) / "none.png"), "left", tmp, n=8, as_lead=True)
+
+    def cut_lead(self, figures, tmp):
+        grid_of(figures, Path(tmp) / "grid.png")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc.cut(str(Path(tmp) / "grid.png"), "left", tmp, flip=False, n=5, as_lead=True)
+
+    def test_a_lead_grid_of_four_figures_is_refused(self):
+        s = rc.sheet_frames(rc.K / "roe_idle_left.png")[0]
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "4 figures found"):
+            self.cut_lead([s, *leads()["left"]], tmp)
+
+    def test_a_lead_figure_whose_rear_hoof_is_off_the_ground_is_refused(self):
+        """The cutter would read a front hoof for the rear one and carry the whole figure over to it."""
+        s, g = rc.sheet_frames(rc.K / "roe_idle_left.png")[0], rc.loop_frames("left", "graze")[0]
+        lifted = leads()["left"][1].copy()
+        ground = rc.bbox(lifted[..., 3] > 0)[3]
+        lifted[ground - 5:ground + 1, 64:] = 0
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "figure 3 would move .* to its rear hoof"):
+            self.cut_lead([s, leads()["left"][0], lifted, leads()["left"][2], g], tmp)
+
+    def test_lead_bars_refuse_a_folder_that_is_not_a_lead_cut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, f in enumerate(rc.loop_frames("left", "graze")):
+                Image.fromarray(f, "RGBA").save(Path(tmp) / f"f{i:02d}.png")
+            (Path(tmp) / "raw.json").write_text(json.dumps({"frames": [{"row": 0}] * 8}))
+            with self.assertRaisesRegex(SystemExit, "8 figures"):
+                rc.lead(tmp, "left")
 
 
 class RefusalTest(unittest.TestCase):

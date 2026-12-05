@@ -348,17 +348,22 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   around it) and inside the mist; by day they show and can be walked around: the
   trap is visible, the pit is lit, and the wolf is away until dusk while its
   den and its tracks along its round mark where it hunts (the owner, 18.10).
-  What the player picks or
+  The thin mist at the valley's edge by day carries no hazard window: the
+  mist that hunts is the one that comes down at dusk (the manager's ruling,
+  2026-12-05; DECISIONS 2026-12-05). What the player picks or
   eats can hurt at any hour: a bad fruit takes health in daylight too, and a
   player can fall at noon from it.
 - **G31 Nobody falls unwarned.** A countdown to nightfall or to the mist's
   coming, whichever is first, sits at the screen's edge while the player is
   outside a safe area (in the first levels, with a banner too). Entering the
   mist, the mist arriving, leaving a safe area after dark, or dark arriving
-  outside one lights the player's lantern and opens one warning box (G14),
+  outside one lights the player's torch and opens one warning box (G14),
   once per night. A burning camp warns before its fire goes out.
-  The lantern is the sign that the night has begun, not a shield: its light
-  keeps nothing off, and only a safe place does (G30, G34).
+  The torch is the sign that the night has begun, not a shield: its light
+  keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
+  its light, which tells a real wolf from one the mist shows. The player
+  carries a torch, never a lantern; the standing lanterns stay props (the
+  owner, 2026-12-05; DECISIONS 2026-12-05).
 - **G32 Health is the one bar.** Hazards take health. Food, a first-aid kit
   and a night's sleep in town, at one's own burning camp or at another's as a
   guest with a deal give it back. Low health slows work. A hunt outrun to a
@@ -656,7 +661,7 @@ a rule, moves a rung of the ladder, or sits in a grey zone:
 2. Do everything else in the task that does not depend on it.
 3. Write to the owner, in plain words, six lines at most, in this shape:
 
-```
+```bash
 To the product owner, a product question in the game:
 Asked: <the request in one line, who asked>
 Breaks: <rule number and its name in plain words, no jargon>

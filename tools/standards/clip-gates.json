@@ -746,6 +746,153 @@
    "score": 4.333
   },
   {
+   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-1",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-composite-left-1 fails gate g",
+   "score": 1.173
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-3",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-composite-left-3 fails gate g",
+   "score": 1.026
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-6",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-composite-left-6 fails gate g",
+   "score": 1.565
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-7",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-composite-left-7 fails gate g",
+   "score": 1.173
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-9",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-composite-left-9 fails gate e",
+   "score": 1.083
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-front-1",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-front-1 fails gate c",
+   "score": 1.667
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-front-2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-front-2 fails gate e",
+   "score": 1.052
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-front-2trim",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-front-2trim fails gate e",
+   "score": 1.129
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-10",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-10 fails gate e and gate g",
+   "score": 1.059
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-1c",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-1c fails gate g",
+   "score": 2.049
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-2r",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-2r fails gate g",
+   "score": 1.494
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-3",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-3 fails gate g",
+   "score": 1.173
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-4",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-4 fails gate g",
+   "score": 1.263
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-5",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-5 fails gate g",
+   "score": 1.026
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-7",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-7 fails gate e and gate g",
+   "score": 1.132
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-8",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-gemini-left-8 fails gate g",
+   "score": 1.429
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-left-2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-left-2 fails gate g",
+   "score": 5.463
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-left-2recut",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-left-2recut fails gate e",
+   "score": 1.019
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-left-4",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-left-4 fails gate g",
+   "score": 1.494
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-left-5",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-left-5 fails gate g",
+   "score": 1.132
+  },
+  {
+   "id": "gate:feat-figure-b-walk/set/human/walk-left-6",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-b-walk/set/human/walk-left-6 fails gate g",
+   "score": 1.095
+  },
+  {
    "id": "gate:feat-figure-moves/figure-moves/set-b/elf/die-back",
    "row": null,
    "by": "gate",
@@ -1549,9 +1696,9 @@
  "known_misses": [],
  "separation": {
   "worst_liked": 1,
-  "best_rejected": 1.046,
-  "margin": 0.046,
+  "best_rejected": 1.019,
+  "margin": 0.019,
   "separates": true
  },
- "finding": "separates: every liked result scores at most 1, every rejected one at least 1.046 (margin 0.046). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
+ "finding": "separates: every liked result scores at most 1, every rejected one at least 1.019 (margin 0.019). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
 }
