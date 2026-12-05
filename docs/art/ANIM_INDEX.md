@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 459; in game 222, draft only 62, missing 175. Cells the game asks for: 326, of which missing 86. Tagged drafts counted: 12301.
+Cells: 459; in game 222, draft only 62, missing 175. Cells the game asks for: 326, of which missing 86. Tagged drafts counted: 12317.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 6 in game, 4 draft only, 100 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
