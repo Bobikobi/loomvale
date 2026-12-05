@@ -11,8 +11,10 @@ import { ART_PX, Walker } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 // the kernel's step times at the light load, the player's band while the bag is near empty: the walk and the run (gaitStepMs)
-const { light_step_ms: WALK_MS, slow_walk_step_ms: SLOW_MS } = loadBundle().params.load;
-const RUN_MS = Math.floor(WALK_MS / loadBundle().params.gait.run_div);
+const { load, gait: gaitParams } = loadBundle().params;
+const { light_step_ms: WALK_MS, slow_walk_step_ms: SLOW_MS } = load;
+const RUN_MS = Math.floor(WALK_MS / gaitParams.run_div);
+const SNEAK_MS = WALK_MS * gaitParams.sneak_mul;
 
 /** Tiles a second at a step time in ms a tile. */
 const tilesPerS = (stepMs: number) => 1000 / stepMs;
@@ -67,13 +69,26 @@ describe('the gait follows the push', () => {
   test('a step retains a faster gait while the body slows to a walk', () => {
     const unit = (ART_PX * 1000) / WALK_MS;
     const slow = (ART_PX * 1000) / SLOW_MS;
-    expect(reportedGait('walk', unit * 1.5, unit, slow)).toBe('run');
-    expect(reportedGait('walk', unit, unit, slow)).toBe('walk');
-    expect(reportedGait('run', unit * 0.2, unit, slow)).toBe('run');
-    expect(reportedGait('sneak', unit * 0.2, unit, slow)).toBe('sneak');
-    expect(reportedGait('slow_walk', unit * 1.5, unit, slow)).toBe('run');
-    expect(reportedGait('slow_walk', unit, unit, slow)).toBe('walk');
-    expect(reportedGait('slow_walk', slow, unit, slow)).toBe('slow_walk');
+    const sneak = (ART_PX * 1000) / SNEAK_MS;
+    expect(reportedGait('walk', unit * 1.5, unit, slow, sneak)).toBe('run');
+    expect(reportedGait('walk', unit, unit, slow, sneak)).toBe('walk');
+    expect(reportedGait('run', unit * 0.2, unit, slow, sneak)).toBe('run');
+    expect(reportedGait('slow_walk', unit * 1.5, unit, slow, sneak)).toBe('run');
+    expect(reportedGait('slow_walk', unit, unit, slow, sneak)).toBe('walk');
+    expect(reportedGait('slow_walk', slow, unit, slow, sneak)).toBe('slow_walk');
+  });
+  test('switching from a run to sneak reports the faster gaits until the ramp reaches sneak pace', () => {
+    const unit = (ART_PX * 1000) / WALK_MS;
+    const slow = (ART_PX * 1000) / SLOW_MS;
+    const sneak = (ART_PX * 1000) / SNEAK_MS;
+    const ramp = new SpeedRamp();
+    ramp.speed = (ART_PX * 1000) / RUN_MS;
+    const gaits = new Set();
+    while (ramp.speed > sneak) {
+      const speed = ramp.step([1, 0], sneak, 1, unit);
+      gaits.add(reportedGait('sneak', speed, unit, slow, sneak));
+    }
+    expect([...gaits]).toEqual(['run', 'walk', 'slow_walk', 'sneak']);
   });
 });
 
@@ -142,7 +157,7 @@ describe('the speed ramps', () => {
       running = gait === 'run';
       const paceMs = gait === 'run' ? RUN_MS : gait === 'slow_walk' ? SLOW_MS : WALK_MS;
       const speed = ramp.step([1, 0], share * ((ART_PX * 1000) / paceMs), FRAME, unitSpeed);
-      gaits.push(reportedGait(gait, speed, unitSpeed, (ART_PX * 1000) / SLOW_MS));
+      gaits.push(reportedGait(gait, speed, unitSpeed, (ART_PX * 1000) / SLOW_MS, (ART_PX * 1000) / SNEAK_MS));
       walker.frame(ramp.dir, FRAME, speed > 0 ? (ART_PX * 1000) / speed : paceMs, () => true);
       if (t === 400) {
         x0 = walker.x;
@@ -297,5 +312,33 @@ describe('the old walk (?walk=old)', () => {
     expect(c.ask().gait).toBe('slow_walk');
     on.get('keydown')!(toggle);
     expect(c.ask().gait).toBe('walk');
+  });
+});
+
+describe('paused keyboard controls', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('leaves keys uncanceled and does not carry paused input into play', () => {
+    const win = new EventTarget();
+    vi.stubGlobal('window', win);
+    const controls = new Controls('standard');
+    const press = vi.fn();
+    const release = vi.fn();
+    controls.onButton(press);
+    controls.onButtonUp(release);
+    const key = (type: string, code: string) => win.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code }));
+
+    key('keydown', 'KeyT');
+    controls.setPaused(true);
+    expect(key('keydown', 'KeyT')).toBe(true);
+    expect(key('keydown', 'ArrowRight')).toBe(true);
+    expect(key('keydown', 'ShiftLeft')).toBe(true);
+    expect(key('keydown', 'KeyE')).toBe(true);
+    expect(key('keyup', 'KeyE')).toBe(true);
+    expect(press).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+    controls.setPaused(false);
+    expect(controls.vector()).toEqual([0, 0]);
+    expect(controls.gait(0)).toBe('slow_walk');
   });
 });
