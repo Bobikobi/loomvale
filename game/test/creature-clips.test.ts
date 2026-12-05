@@ -129,19 +129,12 @@ describe('the glow on the drawn eye', () => {
 });
 
 describe('the roe in the shipped kit grazes, drinks and stands on guard', () => {
-  test('graze and alert in every view, drink from the side and the front; from behind the drink keeps the code dip', () => {
-    for (const dir of ['left', 'right', 'down', 'up'] as const) {
+  test('graze and drink from the side and the front, alert in every view; from behind graze and drink keep the code dip', () => {
+    for (const dir of ['left', 'right', 'down', 'up'] as const) expect(wildSheet(sprites, 'core/roe', 'alert', 'ALERT', dir), dir).toMatchObject({ verb: 'alert', dip: false });
+    for (const dir of ['left', 'right', 'down'] as const) {
       expect(wildSheet(sprites, 'core/roe', 'lowered', 'GRAZE', dir), dir).toMatchObject({ verb: 'graze', dip: false });
-      expect(wildSheet(sprites, 'core/roe', 'alert', 'ALERT', dir), dir).toMatchObject({ verb: 'alert', dip: false });
+      expect(wildSheet(sprites, 'core/roe', 'lowered', 'DRINK', dir), dir).toMatchObject({ verb: 'drink', dip: false });
     }
-    for (const dir of ['left', 'right', 'down'] as const) expect(wildSheet(sprites, 'core/roe', 'lowered', 'DRINK', dir), dir).toMatchObject({ verb: 'drink', dip: false });
-    expect(wildSheet(sprites, 'core/roe', 'lowered', 'DRINK', 'up')).toMatchObject({ verb: 'idle', dip: true, found: { view: 'back' } });
-  });
-
-  test('the rear graze opens with three frames lowering from standing and loops the four low ones; no other sheet has a lead', () => {
-    expect(creatureClipFor(sprites, 'core/roe', 'graze', 'up')).toMatchObject({ frames: 7, lead: 3 });
-    expect(creatureClipFor(sprites, 'core/roe', 'graze', 'left')).toMatchObject({ frames: 7, lead: 0 });
-    const leads = creatureSheets(sprites, 'core/roe').map((k) => sprites[k]!.creature_clip!).filter((c) => c.lead !== undefined);
-    expect(leads.map((c) => `${c.verb} ${c.view}`)).toEqual(['graze back']);
+    for (const state of ['GRAZE', 'DRINK'] as const) expect(wildSheet(sprites, 'core/roe', 'lowered', state, 'up'), state).toMatchObject({ verb: 'idle', dip: true, found: { view: 'back' } });
   });
 });

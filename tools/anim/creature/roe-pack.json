@@ -1,5 +1,5 @@
 {
-  "about": "The drawn roe (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The graze, drink and alert clips (05.12, public #1027) are drawn grids from Gemini (the left views and the front graze) and Codex image generation (the rest), cut to frames by tools/anim/creature/rc.py (the front graze with --flecks); the rear graze opens with a lead of three frames lowering from standing (frames 8, 2 and 3 of its grid) and loops its low frames 4, 5, 6, 5. The rear drink has no passing clip: that view keeps the code dip.",
+  "about": "The drawn roe (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The graze, drink and alert clips (05.12, public #1027) are drawn grids from Gemini (the left views and the front graze) and Codex image generation (the rest), cut to frames by tools/anim/creature/rc.py (the front graze with --flecks). The rear graze and the rear drink have no passing clip: that view keeps the code dip for both.",
   "creature": "core/roe",
   "name": "roe",
   "fit_permille": {
@@ -236,21 +236,6 @@
         "3ed3582f8473cc36",
         "b9b0d4f684164c95",
         "67fb4a0bd6acb1e8"
-      ]
-    },
-    {
-      "view": "back",
-      "verb": "graze",
-      "frame_ms": 150,
-      "lead": 3,
-      "frames": [
-        "632547636c5a9046",
-        "775f175e2f00a233",
-        "1c2c689311235cd5",
-        "70c0c8ef7e976d69",
-        "de04e16a23b70fb3",
-        "9eb5fc452efb64e2",
-        "de04e16a23b70fb3"
       ]
     },
     {

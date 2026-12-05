@@ -7850,36 +7850,6 @@
         },
         "scale": 1.16
       },
-      "creatures/roe_graze_back": {
-        "file": "creatures/roe_graze_back.png",
-        "w": 128,
-        "h": 128,
-        "frames": 7,
-        "density": 4,
-        "ramps": [
-          "roe-fur-1",
-          "roe-fur-2",
-          "roe-fur-3",
-          "roe-fur-4"
-        ],
-        "creature_clip": {
-          "creature": "core/roe",
-          "view": "back",
-          "verb": "graze",
-          "frame_ms": 150,
-          "lead": 3,
-          "anchor": [
-            59,
-            109
-          ],
-          "fit_permille": 1045,
-          "head": [
-            59,
-            34
-          ]
-        },
-        "scale": 1.12
-      },
       "creatures/roe_alert_back": {
         "file": "creatures/roe_alert_back.png",
         "w": 128,
