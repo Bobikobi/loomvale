@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   DUSK, HEAD_GLOW, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
-  litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
+  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
   paintedPoolTexel,
   paintedPoolStep,
@@ -15,9 +15,10 @@ import {
   poolRadiusArt,
   poolTexelValue,
 } from '../src/light.js';
-import { FIGURE_ART_H } from '../src/contact.js';
+import { FIGURE_ART_H, lstar } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
 import lightTables from '../src/painted-light.json';
+import params from '../../content/core/params.json';
 
 /**
  * ART_SYSTEM section 2: one module holds the light, and its numbers are today's numbers. Every
@@ -245,6 +246,60 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(s.alpha).toBe(0.3);
     expect(poolSun(0, 30, 24, 0.3, 1)).toBeUndefined();
     expect(poolSun(0, 5, 24, 0.3, 0)).toBeUndefined();
+  });
+});
+
+describe('the standing lamp pool', () => {
+  const table = tableOf(params.params.light.keys);
+  const artPerTile = 64;
+  const radius = POOL_RADIUS.lamp[0] * artPerTile;
+
+  test.each([17 * 60, 17 * 60 + 30, 19 * 60, 21 * 60])('radial jumps stay below 3 L* at minute %i', (minute) => {
+    const wash = washAt(table, minute);
+    const gate = Math.round(50 * poolAt(minute, 'lamp')) / 50;
+    const rgb = (packed: number) => [16, 8, 0].map((shift) => (packed >> shift) & 255);
+    const shade = rgb(wash.tint).map((ink) => Math.round(255 * (1 - wash.alpha) + ink * wash.alpha));
+    const warm = POOL_STEPS.map((step) => rgb(poolColour(step, gate)));
+
+    // Composite the two RGBA8 layers on an opaque swatch, including the mask and framebuffer rounding.
+    for (const surface of [READ.ground, 0xffffff]) {
+      const ground = rgb(surface);
+      const colour = (cut: number, add: readonly number[], weight: number) => ground.map((channel, c) => {
+        const keep = 1 - Math.round(255 * cut) / 255 * gate;
+        const factor = (Math.round(shade[c]! * keep) + 255 - Math.round(255 * keep)) / 255;
+        const shaded = Math.round(channel * factor);
+        return Math.min(255, shaded + Math.round(add[c]! * weight));
+      }) as [number, number, number];
+      const unlit = colour(0, [0, 0, 0], 0);
+      let before = 0;
+      let after = 0;
+      for (let ray = 0; ray < 32; ray++) {
+        const angle = ray * Math.PI / 16;
+        let prevOld = lstar(...colour(1, warm[0]!, 1));
+        let prevNew = prevOld;
+        for (let r = 0; r <= radius + 4; r++) {
+          const x = Math.round(r * Math.cos(angle));
+          const y = Math.round(r * Math.sin(angle));
+          const d = Math.hypot(x, y) / radius;
+          const odd = (x + y) % 2 !== 0;
+          const step = Math.abs(x) > radius || Math.abs(y) > radius ? -1 : poolStep(d, odd);
+          const old = lstar(...(step < 0 ? unlit : colour(1 - cutAt(d, odd), warm[step]!, 1)));
+          const weight = Math.round(255 * lampPoolWeight(d)) / 255;
+          const next = colour(weight, warm[0]!, weight);
+          const value = lstar(...next);
+          before = Math.max(before, Math.abs(old - prevOld));
+          after = Math.max(after, Math.abs(value - prevNew));
+          prevOld = old;
+          prevNew = value;
+          if (r === 0) expect(next).toEqual(colour(1, warm[0]!, 1));
+          if (d >= 1) expect(next).toEqual(unlit);
+        }
+      }
+      expect(after).toBeLessThanOrEqual(3);
+      expect(after).toBeLessThan(before);
+    }
+    expect(radius / artPerTile).toBe(1.5);
+    expect(lampPoolWeight(1)).toBe(0);
   });
 });
 

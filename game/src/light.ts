@@ -298,7 +298,7 @@ export interface PoolStep {
   pct: number;
 }
 
-/** A pool's four steps from the centre out, added light (LIGHTING section 3 B). Where pools meet, the brightest step wins. */
+/** The added-light steps for windows and fires (LIGHTING section 3 B). Standing lamps keep the first step's centre colour. */
 export const POOL_STEPS: readonly PoolStep[] = [
   { edge: 0.25, tint: 0xf8de62, pct: 24 },
   { edge: 0.5, tint: 0xeda83a, pct: 18 },
@@ -314,6 +314,13 @@ export type LightKind = 'lamp' | 'window' | 'fire';
 
 /** A pool's radii in tiles, across and down: a lamp 1.5, a fire 2, a lit window an ellipse on the ground in front of its wall. */
 export const POOL_RADIUS: Readonly<Record<LightKind, readonly [number, number]>> = { lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.625] };
+
+/** The standing lamp's warm light and shade relief share one falloff. `d` is a fraction of the pool radius. */
+export function lampPoolWeight(d: number): number {
+  const core = 0.125;
+  const t = Math.max(0, Math.min(1, (1 - d) / (1 - core)));
+  return t * t * (3 - 2 * t);
+}
 
 /** A lamp's head: two steps of `#f8de62` added, in art px from the head: 50% within 6, 25% within 12. */
 export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 50 }, { r: 12, pct: 25 }] } as const;
@@ -379,7 +386,7 @@ export function poolColour(step: PoolStep, gate: number): number {
 }
 
 /**
- * STYLE 5: every light cuts its pool out of the night's shade in two hard steps, no tint inside and half the tint
+ * STYLE 5: windows and fires cut their pools out of the night's shade in two hard steps, no tint inside and half the tint
  * in a ring around it. `inner` is the share of the radius cut clean; to the rim the shade is kept at `ring`.
  */
 export const CUT = { inner: 0.5, ring: 0.5 } as const;

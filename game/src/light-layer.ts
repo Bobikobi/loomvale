@@ -3,12 +3,12 @@
  * the way cast-layer.ts draws the shadows: the numbers are light.ts's, this file only lays them.
  *
  * - **The shade.** One render texture over the view holds the hour's shade (params `light.keys`: the dusk's gold and
- *   red and the night's ink, one colour per minute), multiplied over everything under it. Every light cuts its pool
- *   out of it in STYLE 5's two hard steps (clean inside, half in a ring), and the ring around the player holds only
+ *   red and the night's ink, one colour per minute), multiplied over everything under it. Lamps cut their pools out
+ *   with a smooth falloff, windows and fires use STYLE 5's two hard steps, and the ring around the player holds only
  *   the shade that keeps the ground at the readable floor (`light.read`). A lit window's glass is drawn over it.
- * - **The pools.** A second render texture holds the added light of every pool: each step a disc, drawn from the
- *   outermost step of every light to the innermost, opaque, so a pixel ends at the brightest step that reaches it
- *   and two pools never sum. Then the lamps' heads. It is added over the shade.
+ * - **The pools.** A second render texture holds the added light: the stepped discs of windows and fires, followed
+ *   by the lamps using the same falloff as their shade cut. In WebGL the brighter channel wins where a lamp overlaps
+ *   another pool. The lamps' heads draw last. It is added over the shade.
  *
  * Both textures are at art pixels (4 a world unit), so every step is whole art pixels, and are only as large as the
  * view. Nothing is drawn while no light paints and the shade is clear (the day).
@@ -22,6 +22,7 @@ import {
   READ,
   WINDOW,
   cutAt,
+  lampPoolWeight,
   lumaOf,
   poolAt,
   poolColour,
@@ -44,6 +45,21 @@ const SNAP = 32;
 const ART = 4;
 /** World units a tile. */
 const TILE = 16;
+const LAMP_MASK = 'light-lamp-falloff';
+const LAMP_BLENDS = new WeakMap<Phaser.Renderer.WebGL.WebGLRenderer, number>();
+
+function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
+  const gl = renderer?.gl;
+  if (!gl) return Phaser.BlendModes.NORMAL;
+  const existing = LAMP_BLENDS.get(renderer);
+  if (existing !== undefined) return existing;
+  const max = gl.getExtension('EXT_blend_minmax')?.MAX_EXT;
+  if (max === undefined) return Phaser.BlendModes.NORMAL;
+  renderer.addBlendMode([gl.ONE, gl.ONE], max);
+  const blend = renderer.blendModes.length - 1;
+  LAMP_BLENDS.set(renderer, blend);
+  return blend;
+}
 
 /** One thing that gives light. The scene moves it and switches it; the layer reads it every frame. */
 export interface Light {
@@ -70,6 +86,7 @@ export class LightLayer {
   private readonly read: { floor: number };
   private readonly shade: Phaser.GameObjects.RenderTexture;
   private readonly pools: Phaser.GameObjects.RenderTexture;
+  private readonly lampBlend: number;
   private readonly lights: Light[] = [];
   private w = 0;
   private h = 0;
@@ -93,6 +110,7 @@ export class LightLayer {
     this.scene = scene;
     this.table = table;
     this.read = read;
+    this.lampBlend = lampBlend(scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer);
     this.makeTextures();
     this.shade = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.shade).setBlendMode(Phaser.BlendModes.MULTIPLY).setScale(1 / ART).setVisible(false);
     this.pools = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.pools).setBlendMode(Phaser.BlendModes.ADD).setScale(1 / ART).setVisible(false);
@@ -209,7 +227,7 @@ export class LightLayer {
       if (ring) this.shade.stamp('light-ring', undefined, rx, ry, { tint: shadeFactor(this.wash.tint, keep) });
       for (const { l, gate, flick } of lit) {
         const p = at(l.x, l.y);
-        this.shade.stamp(`light-cut-${l.kind}`, undefined, p.x, p.y, { alpha: gate, scale: flick, blendMode: Phaser.BlendModes.ERASE });
+        this.shade.stamp(l.kind === 'lamp' ? LAMP_MASK : `light-cut-${l.kind}`, undefined, p.x, p.y, { alpha: gate, scale: flick, blendMode: Phaser.BlendModes.ERASE });
       }
       this.shade.render();
     }
@@ -219,9 +237,15 @@ export class LightLayer {
     for (let i = POOL_STEPS.length - 1; i >= 0; i -= 1) {
       const step = POOL_STEPS[i]!;
       for (const { l, gate, flick } of lit) {
+        if (l.kind === 'lamp') continue;
         const p = at(l.x, l.y);
         this.pools.stamp(`light-pool-${l.kind}-${i}`, undefined, p.x, p.y, { tint: poolColour(step, gate), scale: flick });
       }
+    }
+    for (const { l, gate } of lit) {
+      if (l.kind !== 'lamp') continue;
+      const p = at(l.x, l.y);
+      this.pools.stamp(LAMP_MASK, undefined, p.x, p.y, { tint: poolColour(POOL_STEPS[0]!, gate), blendMode: this.lampBlend });
     }
     for (const { l, gate } of lit) {
       if (!l.head) continue;
@@ -284,14 +308,19 @@ export class LightLayer {
     };
     for (const kind of Object.keys(POOL_RADIUS) as LightKind[]) {
       const [rx, ry] = POOL_RADIUS[kind].map((r) => r * TILE * ART) as [number, number];
+      const w = 2 * Math.ceil(rx) + 1;
+      const h = 2 * Math.ceil(ry) + 1;
+      const distance = (x: number, y: number) => Math.hypot((x - (w - 1) / 2) / rx, (y - (h - 1) / 2) / ry);
+      if (kind === 'lamp') {
+        make(LAMP_MASK, w, h, (x, y) => lampPoolWeight(distance(x, y)));
+        continue;
+      }
       for (let i = 0; i < POOL_STEPS.length; i += 1) {
         const d = poolDisc(rx, ry, i);
         make(`light-pool-${kind}-${i}`, d.w, d.h, (x, y) => d.mask[y * d.w + x]!);
       }
-      const w = 2 * Math.ceil(rx) + 1;
-      const h = 2 * Math.ceil(ry) + 1;
       // the cut is the share of the shade a pixel loses: all of it inside, half in the ring (STYLE 5)
-      make(`light-cut-${kind}`, w, h, (x, y) => 1 - cutAt(Math.hypot((x - (w - 1) / 2) / rx, (y - (h - 1) / 2) / ry), (x + y) % 2 === 1));
+      make(`light-cut-${kind}`, w, h, (x, y) => 1 - cutAt(distance(x, y), (x + y) % 2 === 1));
     }
     HEAD_GLOW.steps.forEach((s, j) => {
       const n = 2 * s.r + 1;
