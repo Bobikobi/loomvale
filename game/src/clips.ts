@@ -10,7 +10,7 @@
  *  - an action with no length of its own (a fight outcome) plays the clip once.
  * With no clip for a verb, race and view the figure keeps today's walk sheet or code-drawn motion.
  */
-import type { SpriteInfo, WorkKind } from '@game/kernel';
+import type { Gait, SpriteInfo, WorkKind } from '@game/kernel';
 import type { ClipInfo, CreatureClipInfo } from '@game/schema';
 import type { Dir } from './input';
 
@@ -44,6 +44,8 @@ export interface Found {
   anchor: readonly [number, number];
   /** The clip's fit as a share (its `fit_permille` over 1000, 1 when it has none). */
   fit: number;
+  /** Art pixels walked per pose at the clip's display fit. */
+  poseTravel?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
 }
@@ -100,7 +102,10 @@ export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir:
   const key = keys[Math.min(keys.length - 1, Math.max(0, Math.floor(roll * keys.length)))]!;
   const info = sprites[key];
   if (!info?.clip) return undefined;
-  return { key, flip, frames: info.frames, frame_ms: info.clip.frame_ms, anchor: info.clip.anchor, fit: (info.clip.fit_permille ?? 1000) / 1000, ...(info.clip.hand ? { hand: info.clip.hand } : {}) };
+  const fit = (info.clip.fit_permille ?? 1000) / 1000;
+  const { travel_mpx, hand, frame_ms, anchor } = info.clip;
+  return { key, flip, frames: info.frames, frame_ms, anchor, fit,
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}) };
 }
 
 /**
@@ -167,6 +172,20 @@ export const RUN_CYCLE_OVER_WALK = 1.7;
 export const RUN_CYCLE_FALLBACK_PX = 320;
 /** The sneak clip is the same kind of loop (6 poses of a low creep): a cycle shorter than the walk's, read off the picture by eye. */
 export const SNEAK_CYCLE_OVER_WALK = 0.7;
+
+const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
+
+/** The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. */
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number): (Found & { frame: number }) | undefined {
+  const found = clipFor(sprites, GAIT_VERB[gait], race, dir);
+  if (!found) return undefined;
+  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(walked, found.poseTravel * found.frames, found.frames) };
+  if (gait !== 'run' && gait !== 'sneak') return undefined;
+  const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
+  const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
+  return { ...found, frame: runFrame(walked, cycle, found.frames) };
+}
+
 export function runFrame(walked: number, cycle: number, frames: number): number {
   if (!(cycle > 0) || !(frames > 0)) return 0;
   return Math.floor(Math.max(0, walked) / (cycle / frames)) % frames;

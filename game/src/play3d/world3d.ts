@@ -13,9 +13,12 @@ import {
   type Action,
   type Bundle,
   type FightOutcome,
+  type Gait,
   type Slot,
   campTile,
+  carriedKind,
   findSlot,
+  gaitStepMs,
   hourOf,
   inRect,
   isNight,
@@ -26,7 +29,6 @@ import {
   riddleSlots,
   spotOpen,
   treasureKind,
-  walkStepMs,
   type WorkKind,
 } from '@game/kernel';
 import { pileAt } from '../scenes/piles';
@@ -74,6 +76,7 @@ interface Hero {
   mixer: THREE.AnimationMixer;
   idle: THREE.AnimationAction | null;
   walk: THREE.AnimationAction | null;
+  run: THREE.AnimationAction | null;
 }
 
 /**
@@ -201,7 +204,9 @@ export class World3D implements WorldView {
 
   private hero?: Hero;
   private heroKey = '';
-  private walking = false;
+  private heroAction: THREE.AnimationAction | null = null;
+  private gait: Gait = 'walk';
+  private moveRate = 0;
   private yaw = Math.PI;
   /** the player's drawn place */
   private readonly pos = new THREE.Vector3();
@@ -518,12 +523,13 @@ export class World3D implements WorldView {
     const clip = (re: RegExp) => gltf.animations.find((a) => re.test(a.name));
     const idleClip = clip(/^idle$/i) ?? clip(/idle/i);
     const walkClip = clip(/^walk$/i) ?? clip(/walk/i);
+    const runClip = clip(/^(run|sprint)$/i) ?? clip(/run|sprint/i);
     const idle = idleClip ? mixer.clipAction(idleClip) : null;
     const walk = walkClip ? mixer.clipAction(walkClip) : null;
-    if (walk) walk.timeScale = 1.3;
+    const run = runClip ? mixer.clipAction(runClip) : null;
     idle?.play();
     this.mixers.push(mixer);
-    return { holder, mixer, idle, walk };
+    return { holder, mixer, idle, walk, run };
   }
 
   private readonly mixers: THREE.AnimationMixer[] = [];
@@ -611,7 +617,7 @@ export class World3D implements WorldView {
     this.scene.add(hero.holder);
     this.hero = hero;
     this.heroKey = wanted;
-    this.walking = false;
+    this.heroAction = hero.idle;
   }
 
   /** Redraws what depends on the state: mended places, built camps, the stage of every node. */
@@ -907,13 +913,19 @@ export class World3D implements WorldView {
   /** The free walk, by the 2D scene's rules (NEXT 22 a); the hero turns to the motion itself, at any angle. */
   private walk(s: GameSession, delta: number): void {
     this.body.follow(s.pos);
-    const input: [number, number] = this.canControl(s) ? app.controls.vector() : [0, 0];
+    const ask = this.canControl(s) ? app.controls.ask() : { dir: [0, 0] as const, share: 0, gait: 'walk' as const };
+    const input = [ask.dir[0] * ask.share, ask.dir[1] * ask.share] as const;
+    const gait = ask.gait === 'run' && carriedKind(this.b, s.state) !== undefined ? 'walk' : ask.gait;
+    this.gait = gait;
     s.facing = facingFor(input, s.facing);
     if (input[0] !== 0 || input[1] !== 0) this.yaw = Math.atan2(input[0], input[1]);
     this.fell = false;
-    for (const tile of this.body.frame(input, delta, walkStepMs(this.b, s.state), (x, y, from) => this.canWalk(s, x, y, from))) {
+    const walked = this.body.walked;
+    const tiles = this.body.frame(input, delta, gaitStepMs(this.b, s.state, gait), (x, y, from) => this.canWalk(s, x, y, from));
+    this.moveRate = delta > 0 ? ((this.body.walked - walked) * this.b.params.load.light_step_ms) / (ART_PX * delta) : 0;
+    for (const tile of tiles) {
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
-      landStep(s, tile);
+      landStep(s, tile, gait);
       if (this.fell) return;
       this.arrive(s);
     }
@@ -1009,15 +1021,19 @@ export class World3D implements WorldView {
     this.pos.y = walkY(this.pos.x, this.pos.z);
     hero.holder.position.copy(this.pos);
     hero.holder.rotation.y = lerpAngle(hero.holder.rotation.y, this.yaw, 1 - Math.exp(-dt * 14));
-    const moving = this.body.moving;
-    if (moving !== this.walking) {
-      this.walking = moving;
-      const from = moving ? hero.idle : hero.walk;
-      const to = moving ? hero.walk : hero.idle;
-      if (to) {
-        to.reset().play();
-        if (from) from.crossFadeTo(to, 0.2, false);
-      }
+    const running = this.gait === 'walk' || this.gait === 'run';
+    const motion = (running ? hero.run : hero.walk) ?? hero.walk ?? hero.run;
+    const to = this.body.moving && motion ? motion : hero.idle;
+    if (to !== this.heroAction) {
+      const from = this.heroAction;
+      to?.reset().play();
+      if (from && to) from.crossFadeTo(to, 0.2, false);
+      else from?.fadeOut(0.2);
+      this.heroAction = to;
+    }
+    if (to && to === motion) {
+      const reference = to === hero.run ? this.b.params.gait.run_div : 1;
+      to.timeScale = (1.3 * this.moveRate) / reference;
     }
     this.scenery.followSun(this.pos.x, this.pos.y, this.pos.z);
   }

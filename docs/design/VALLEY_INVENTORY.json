@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "637 rows (578 with art, 59 n/a): 5 16px, 276 rich, 252 drawn clip, 45 code-drawn, 0 missing",
+  "summary": "709 rows (650 with art, 59 n/a): 5 16px, 276 rich, 258 drawn clip, 111 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 276,
-    "drawn clip": 252,
-    "code-drawn": 45,
+    "drawn clip": 258,
+    "code-drawn": 111,
     "missing": 0,
     "n/a": 59
   },
@@ -38,7 +38,7 @@
       "16px": 0,
       "rich": 0,
       "drawn clip": 36,
-      "code-drawn": 0,
+      "code-drawn": 54,
       "missing": 0,
       "n/a": 0
     },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 177,
-      "code-drawn": 45,
+      "drawn clip": 183,
+      "code-drawn": 57,
       "missing": 0,
       "n/a": 0
     },
@@ -1190,6 +1190,96 @@
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
     },
     {
+      "id": "core/crow:alert:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:alert:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:alert:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:drink:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:drink:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:drink:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:graze:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:graze:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:graze:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/crow:idle:back",
       "kind": "creature clip",
       "where": "-",
@@ -1248,6 +1338,96 @@
       "note": "core/base-kit:creatures/crow_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/crow_walk_left.png"
+    },
+    {
+      "id": "core/hare:alert:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:alert:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:alert:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:drink:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:drink:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:drink:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:graze:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:graze:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:graze:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/hare:idle:back",
@@ -1310,6 +1490,96 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
+      "id": "core/roe:alert:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:alert:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:alert:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:drink:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:drink:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:drink:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:graze:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:graze:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:graze:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/roe:idle:back",
       "kind": "creature clip",
       "where": "-",
@@ -1368,6 +1638,96 @@
       "note": "core/base-kit:creatures/roe_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/roe_walk_left.png"
+    },
+    {
+      "id": "core/sparrow:alert:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:alert:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:alert:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:drink:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:drink:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:drink:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:graze:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:graze:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:graze:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/sparrow:idle:back",
@@ -1430,6 +1790,96 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
+      "id": "core/trout:alert:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:alert:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:alert:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:drink:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:drink:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:drink:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:graze:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:graze:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:graze:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/trout:idle:back",
       "kind": "creature clip",
       "where": "-",
@@ -1488,6 +1938,96 @@
       "note": "core/base-kit:creatures/trout_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/trout_walk_left.png"
+    },
+    {
+      "id": "core/wolf:alert:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:alert:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:alert:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:drink:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:drink:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:drink:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:graze:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:graze:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:graze:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/wolf:idle:back",
@@ -2090,6 +2630,36 @@
       "sheet": null
     },
     {
+      "id": "core/elf:jog:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:jog:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:jog:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
       "id": "core/elf:jump:back",
       "kind": "figure clip",
       "where": "-",
@@ -2321,6 +2891,36 @@
     },
     {
       "id": "core/elf:run:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:slow_walk:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:slow_walk:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:slow_walk:left",
       "kind": "figure clip",
       "where": "-",
       "state": "code-drawn",
@@ -2840,6 +3440,36 @@
       "sheet": "content/kit/core/chars/human_idle_left.png"
     },
     {
+      "id": "core/human:jog:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_jog_back",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_jog_back.png"
+    },
+    {
+      "id": "core/human:jog:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_jog_front",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_jog_front.png"
+    },
+    {
+      "id": "core/human:jog:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:chars/human_jog_left",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_jog_left.png"
+    },
+    {
       "id": "core/human:jump:back",
       "kind": "figure clip",
       "where": "-",
@@ -3078,6 +3708,36 @@
       "note": "core/base-kit:chars/human_run_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_run_left.png"
+    },
+    {
+      "id": "core/human:slow_walk:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_slow_walk_back",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_slow_walk_back.png"
+    },
+    {
+      "id": "core/human:slow_walk:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_slow_walk_front",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_slow_walk_front.png"
+    },
+    {
+      "id": "core/human:slow_walk:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/human_slow_walk_left",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_slow_walk_left.png"
     },
     {
       "id": "core/human:sneak:back",
@@ -3590,6 +4250,36 @@
       "sheet": null
     },
     {
+      "id": "core/skeleton:jog:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:jog:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:jog:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
       "id": "core/skeleton:jump:back",
       "kind": "figure clip",
       "where": "-",
@@ -3821,6 +4511,36 @@
     },
     {
       "id": "core/skeleton:run:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:slow_walk:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:slow_walk:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:slow_walk:left",
       "kind": "figure clip",
       "where": "-",
       "state": "code-drawn",

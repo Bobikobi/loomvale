@@ -5,13 +5,13 @@
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { Controls, RUN_HOLD_MS, STICK_DEAD, STICK_FULL, stickFrom } from '../src/input';
-import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_ENTER, RUN_LEAVE, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
+import { Controls, RUN_HOLD_MS, STICK_DEAD, STICK_FULL, WALK_TOGGLE_KEY, stickFrom } from '../src/input';
+import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
 import { ART_PX, Walker } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 // the kernel's step times at the light load, the player's band while the bag is near empty: the walk and the run (gaitStepMs)
-const { light_step_ms: WALK_MS } = loadBundle().params.load;
+const { light_step_ms: WALK_MS, slow_walk_step_ms: SLOW_MS } = loadBundle().params.load;
 const RUN_MS = Math.floor(WALK_MS / loadBundle().params.gait.run_div);
 
 /** Tiles a second at a step time in ms a tile. */
@@ -27,16 +27,17 @@ describe('the mode', () => {
 });
 
 describe('the gait follows the push', () => {
-  test('a gentle push walks at a share of the walk pace, a firm one runs at the full run pace', () => {
-    expect(stickGait(0.3, false, false)).toEqual({ gait: 'walk', share: 0.3 / RUN_ENTER });
-    expect(stickGait(RUN_ENTER - 0.01, false, false).gait).toBe('walk');
+  test('three bands pick a slow walk, normal pace, and run', () => {
+    expect(stickGait(0.3, false, false)).toEqual({ gait: 'slow_walk', share: 0.3 / WALK_ENTER });
+    expect(stickGait(WALK_ENTER, false, false)).toEqual({ gait: 'walk', share: 1 });
+    expect(stickGait(RUN_ENTER - 0.01, false, false)).toEqual({ gait: 'walk', share: 1 });
     expect(stickGait(RUN_ENTER, false, false)).toEqual({ gait: 'run', share: 1 });
     expect(stickGait(1, false, false)).toEqual({ gait: 'run', share: 1 });
   });
 
-  test('the walk reaches the walk\'s full pace at the run\'s threshold, so the gaits meet without a gap in the push', () => {
-    const top = stickGait(RUN_ENTER - 1e-9, false, false);
-    expect(top.gait).toBe('walk');
+  test('the slow walk reaches full pace before the normal band', () => {
+    const top = stickGait(WALK_ENTER - 1e-9, false, false);
+    expect(top.gait).toBe('slow_walk');
     expect(top.share).toBeCloseTo(1, 6);
   });
 
@@ -63,12 +64,16 @@ describe('the gait follows the push', () => {
     expect(stickGait(0.2, false, false, true)).toEqual({ gait: 'run', share: 1 });
   });
 
-  test('a step is never reported as a walk above the walk pace, nor a run below one it is still rising to', () => {
+  test('a step retains a faster gait while the body slows to a walk', () => {
     const unit = (ART_PX * 1000) / WALK_MS;
-    expect(reportedGait('walk', unit * 1.5, unit)).toBe('run');
-    expect(reportedGait('walk', unit, unit)).toBe('walk');
-    expect(reportedGait('run', unit * 0.2, unit)).toBe('run');
-    expect(reportedGait('sneak', unit * 0.2, unit)).toBe('sneak');
+    const slow = (ART_PX * 1000) / SLOW_MS;
+    expect(reportedGait('walk', unit * 1.5, unit, slow)).toBe('run');
+    expect(reportedGait('walk', unit, unit, slow)).toBe('walk');
+    expect(reportedGait('run', unit * 0.2, unit, slow)).toBe('run');
+    expect(reportedGait('sneak', unit * 0.2, unit, slow)).toBe('sneak');
+    expect(reportedGait('slow_walk', unit * 1.5, unit, slow)).toBe('run');
+    expect(reportedGait('slow_walk', unit, unit, slow)).toBe('walk');
+    expect(reportedGait('slow_walk', slow, unit, slow)).toBe('slow_walk');
   });
 });
 
@@ -135,9 +140,9 @@ describe('the speed ramps', () => {
     for (let t = 0; t < holdMs; t += FRAME) {
       const { gait, share } = stickGait(length, running, false);
       running = gait === 'run';
-      const paceMs = gait === 'run' ? RUN_MS : WALK_MS;
+      const paceMs = gait === 'run' ? RUN_MS : gait === 'slow_walk' ? SLOW_MS : WALK_MS;
       const speed = ramp.step([1, 0], share * ((ART_PX * 1000) / paceMs), FRAME, unitSpeed);
-      gaits.push(reportedGait(gait, speed, unitSpeed));
+      gaits.push(reportedGait(gait, speed, unitSpeed, (ART_PX * 1000) / SLOW_MS));
       walker.frame(ramp.dir, FRAME, speed > 0 ? (ART_PX * 1000) / speed : paceMs, () => true);
       if (t === 400) {
         x0 = walker.x;
@@ -153,17 +158,17 @@ describe('the speed ramps', () => {
     return { settled, glide: (walker.x - at) / ART_PX, gaits };
   }
 
-  test('a stick at 0.3 walks and stays a walk (the old rule ran it at 3.5 tiles a second after 400 ms)', () => {
+  test('holding a gentle tilt stays at a share of the slow walk pace', () => {
     const r = play(0.3, 1500);
-    expect(new Set(r.gaits)).toEqual(new Set(['walk']));
-    expect(r.settled).toBeCloseTo((0.3 / RUN_ENTER) * tilesPerS(WALK_MS), 1);
+    expect(new Set(r.gaits)).toEqual(new Set(['slow_walk']));
+    expect(r.settled).toBeCloseTo((0.3 / WALK_ENTER) * tilesPerS(SLOW_MS), 1);
     expect(r.settled).toBeLessThan(3.5);
   });
 
-  test('a stick at 0.6 walks at the share of the walk pace and a full push runs at 11.76 tiles a second from the first moments', () => {
+  test('the middle band uses the normal pace and a full push runs', () => {
     const mid = play(0.6, 1500);
     expect(new Set(mid.gaits)).toEqual(new Set(['walk']));
-    expect(mid.settled).toBeCloseTo((0.6 / RUN_ENTER) * tilesPerS(WALK_MS), 1);
+    expect(mid.settled).toBeCloseTo(tilesPerS(WALK_MS), 1);
     const full = play(1, 1500);
     expect(full.gaits.at(-1)).toBe('run');
     expect(full.settled).toBeCloseTo(tilesPerS(RUN_MS), 1);
@@ -257,10 +262,10 @@ describe('the old walk (?walk=old)', () => {
   test('the standard asks by the push and has no timer', () => {
     const { c } = sticks('standard');
     c.setStick([0.3, 0]);
-    expect(c.ask()).toEqual({ dir: [1, 0], share: 0.3 / RUN_ENTER, gait: 'walk' });
-    // a long hold of the same push stays a walk
+    expect(c.ask()).toEqual({ dir: [1, 0], share: 0.3 / WALK_ENTER, gait: 'slow_walk' });
+    // A long hold keeps the slow walk.
     expect(c.gait(1000 + 10 * RUN_HOLD_MS)).toBe('run'); // the old rule's reading is still there for ?walk=old
-    expect(c.ask().gait).toBe('walk');
+    expect(c.ask().gait).toBe('slow_walk');
     c.setStick([0, -1]);
     expect(c.ask()).toEqual({ dir: [0, -1], share: 1, gait: 'run' });
     c.setStick([0, -0.75]);
@@ -271,17 +276,26 @@ describe('the old walk (?walk=old)', () => {
     expect(c.ask()).toEqual({ dir: [0, 0], share: 0, gait: 'walk' });
   });
 
-  test('held keys are a full walk, Shift a run, the sneak toggle a sneak', () => {
+  test('T toggles slow keyboard walking, with Shift and sneak taking priority', () => {
     const on = new Map<string, (e: unknown) => void>();
     vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
     const c = new Controls('standard');
     const ev = (code: string) => ({ code, target: null, ctrlKey: false, metaKey: false, altKey: false, repeat: false, preventDefault: () => undefined });
     on.get('keydown')!(ev('ArrowRight'));
     expect(c.ask()).toEqual({ dir: [1, 0], share: 1, gait: 'walk' });
+    const toggle = ev(`Key${WALK_TOGGLE_KEY}`);
+    on.get('keydown')!(toggle);
+    expect(c.ask()).toEqual({ dir: [1, 0], share: 1, gait: 'slow_walk' });
+    on.get('keydown')!({ ...toggle, repeat: true });
+    expect(c.gait(0)).toBe('slow_walk');
     on.get('keydown')!(ev('ShiftLeft'));
     expect(c.ask().gait).toBe('run');
     on.get('keyup')!(ev('ShiftLeft'));
     c.setSneak(true);
     expect(c.ask().gait).toBe('sneak');
+    c.setSneak(false);
+    expect(c.ask().gait).toBe('slow_walk');
+    on.get('keydown')!(toggle);
+    expect(c.ask().gait).toBe('walk');
   });
 });

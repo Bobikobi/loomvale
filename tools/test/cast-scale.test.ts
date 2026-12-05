@@ -194,6 +194,10 @@ describe('what a reduced sprite carries', () => {
     expect(o.stride?.anchor).toEqual([64, 90]);
     expect(o.stride?.travel_mpx).toBe(Math.round(14428 * CAST_SCALE));
   });
+  test('the painted cast scales the travel of a distance-driven clip by the same ratio as its pixels', () => {
+    const gait = { ...clip, clip: { ...clip.clip!, travel_mpx: 5750 } };
+    expect(overlayOf(gait, castUrl(gait.url)).clip?.travel_mpx).toBe(Math.round(5750 * 0.698 * CAST_SCALE));
+  });
   test('the origin is the anchor of a clip or stride, else the bottom middle', () => {
     expect(originOf(walk)).toEqual([64, 90]);
     expect(originOf({ url: '', w: 64, h: 160, frames: 1, density: 4 })).toEqual([32, 160]);

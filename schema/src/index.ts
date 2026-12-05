@@ -1824,6 +1824,7 @@ export const ParamsBody = Type.Object(
         light_permille: { ...Bounded, description: 'Up to this share of the limit the pace is light; up to the whole limit it is steady; above it, heavy.' },
         max_permille: { ...Bounded, description: 'Beyond this share of the limit nothing more is picked up.' },
         light_step_ms: { ...Bounded, description: 'Milliseconds a tile at the light pace. The steady pace is `walk_step_ms`.' },
+        slow_walk_step_ms: { ...Bounded, description: 'Milliseconds a tile at a slow walk under light load. Other loads keep the same ratio to their normal pace.' },
         heavy_step_ms: { ...Bounded, description: 'Milliseconds a tile at the heavy pace.' },
         heavy_breath_permille: { ...Bounded, description: 'How fast breath (stamina) refills in a fight while heavy, against 1000.' },
       },
@@ -1839,13 +1840,14 @@ export const ParamsBody = Type.Object(
         sneak_mul: { ...Bounded, description: 'A sneak takes the pace the load allows times this: 2 is twice the time a tile.' },
         noise_still: { ...Bounded, description: 'Tiles within which a creature that listens turns its head at a player standing still.' },
         noise_sneak: { ...Bounded, description: 'The same, at a sneak.' },
-        noise_walk: { ...Bounded, description: 'The same, at a walk.' },
+        noise_slow_walk: { ...Bounded, description: 'The same, at a slow walk.' },
+        noise_walk: { ...Bounded, description: 'The same, at the normal pace.' },
         noise_run: { ...Bounded, description: 'The same, at a run.' },
       },
       {
         additionalProperties: false,
         description:
-          'The three gaits (docs/design/ANIMATION.md, section 2): walk is the pace the load allows, run is faster and sneak slower, and each is heard at its own radius. The noise table is shared with the hunting rules; the radii only grow from still to run.',
+          'Walk is the normal pace the load allows, run is faster, and slow_walk and sneak are slower. The hunting rules share the gait noise table, from still to run.',
       },
     ),
     jump: Type.Object(
@@ -2049,7 +2051,7 @@ export const RampBody = Type.Object(
 /** The views of a character clip: the right side is the left one flipped, as the walk's is (the front faces the viewer, the back faces away). */
 export const CLIP_VIEWS = ['left', 'front', 'back'] as const;
 /** The verbs a character clip plays: the fight's outcome kinds (kernel/src/events.ts, #726) and the work actions. Display only. */
-export const CLIP_VERBS = ['strike', 'guard', 'dodge', 'hit', 'fell', 'quarry', 'fish', 'pickup', 'dig', 'carry', 'throw', 'push', 'lift', 'jump', 'land', 'land_hard', 'die', 'run', 'sneak', 'idle', 'hit_heavy', 'hit_behind', 'down'] as const;
+export const CLIP_VERBS = ['strike', 'guard', 'dodge', 'hit', 'fell', 'quarry', 'fish', 'pickup', 'dig', 'carry', 'throw', 'push', 'lift', 'jump', 'land', 'land_hard', 'die', 'run', 'sneak', 'idle', 'hit_heavy', 'hit_behind', 'down', 'jog', 'slow_walk'] as const;
 
 /**
  * A named character clip (#742): one sheet that plays one verb for one race in one view. The sheet's `frames` is the clip's
@@ -2070,6 +2072,7 @@ export const ClipBody = Type.Object(
       ),
     ),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
+    travel_mpx: Type.Optional(Int(1, 384000, 'Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.')),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(
       Int(
@@ -2090,8 +2093,8 @@ export const ClipBody = Type.Object(
   { additionalProperties: false },
 );
 
-/** The verbs a creature clip plays: a creature is seen moving or standing. Display only; a bite, a flight and the like join the list when their sheets are drawn. */
-export const CREATURE_CLIP_VERBS = ['walk', 'idle'] as const;
+/** The verbs a creature clip plays: a creature is seen moving, standing, grazing, drinking or on alert. Display only; a bite, a flight and the like join the list when their sheets are drawn. */
+export const CREATURE_CLIP_VERBS = ['walk', 'idle', 'graze', 'drink', 'alert'] as const;
 
 /**
  * A creature's drawn clip (#847): one sheet that plays one verb of one creature in one view. A character clip is keyed by race
@@ -2104,11 +2107,14 @@ export const CreatureClipBody = Type.Object(
   {
     creature: Type.String({ pattern: ID_PATTERN, maxLength: 80, description: 'The id of the creature kind the clip is drawn for, a key of `map.creatures.kinds`, for example "core/wolf".' }),
     view: Type.Union(CLIP_VIEWS.map((v) => Type.Literal(v)), { description: 'left, front or back; the right side is the left one flipped.' }),
-    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves) or idle (a loop while it stands).' }),
+    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).' }),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
+    lead: Type.Optional(
+      Int(1, 63, 'How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet\'s `frames`. Left out, the whole sheet loops.'),
+    ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the creature\'s feet.' }),
     fit_permille: Type.Optional(
-      Int(100, 4000, 'The factor the clip shows at on top of its density\'s base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: the walk and the idle of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.'),
+      Int(100, 4000, 'The factor the clip shows at on top of its density\'s base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.'),
     ),
     head: Type.Optional(
       Type.Tuple([Int(0, 384), Int(0, 384)], {

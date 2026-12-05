@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 382; in game 209, draft only 60, missing 113. Cells the game asks for: 254, of which missing 29. Tagged drafts counted: 12212.
+Cells: 459; in game 215, draft only 60, missing 184. Cells the game asks for: 326, of which missing 95. Tagged drafts counted: 12212.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 0 in game, 2 draft only, 108 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -56,6 +56,8 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `hit_heavy` | in game (17 frames, core/chars/human_hit_heavy_front.png); 3 draft takes | in game (17 frames, core/chars/human_hit_heavy_back.png); 3 draft takes | in game (17 frames, core/chars/human_hit_heavy_left.png); 3 draft takes | missing |
 | `hit_behind` | in game (12 frames, core/chars/human_hit_behind_front.png); 1 draft takes | in game (12 frames, core/chars/human_hit_behind_back.png); 1 draft takes | in game (12 frames, core/chars/human_hit_behind_left.png); 1 draft takes | missing |
 | `down` | in game (23 frames, core/chars/human_down_front.png); 1 draft takes | in game (25 frames, core/chars/human_down_back.png); 1 draft takes | in game (25 frames, core/chars/human_down_left.png); 1 draft takes | missing |
+| `jog` | in game (8 frames, core/chars/human_jog_front.png) | in game (8 frames, core/chars/human_jog_back.png) | in game (5 frames, core/chars/human_jog_left.png) | missing |
+| `slow_walk` | in game (8 frames, core/chars/human_slow_walk_front.png) | in game (8 frames, core/chars/human_slow_walk_back.png) | in game (4 frames, core/chars/human_slow_walk_left.png) | missing |
 | `bow` | missing | missing | draft only (1 take, groups 7d1956c3f2a62f30) | missing |
 | `chop` | draft only (2 takes, groups 200c0681d309baf1 3087d542d05fa0d8 8da6dd9a1d3a3348 +2) | missing | draft only (2 takes, groups 65977d691b678c22 7ae669fc46ed26b9 ee56cdc7dcdfdabd) | missing |
 | `crouch` | draft only (1 take, groups 36927e729b3161c0 8fd6a56e5683c92e d23b2ff87fdcb770) | missing | missing | missing |
@@ -94,6 +96,8 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `hit_heavy` | **missing** | **missing** | **missing** |
 | `hit_behind` | **missing** | **missing** | **missing** |
 | `down` | **missing** | **missing** | **missing** |
+| `jog` | **missing** | **missing** | **missing** |
+| `slow_walk` | **missing** | **missing** | **missing** |
 | `bow` | missing | missing | draft only (1 take, groups b0a833fe4661e75e) |
 | `chop` | draft only (1 take, groups 0aace2f2fbe36242 36095cefa340653f c5d299d503850879) | missing | draft only (2 takes, groups 043b266aef0fc361 1b718f3641d7cf03 79cb9825909e8ed2 +1) |
 | `crouch` | draft only (1 take, groups 87c220094480d41f a0e3c7d4b6906384 c4b3247b445063eb +1) | missing | missing |
@@ -131,6 +135,8 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `hit_heavy` | **missing** | **missing** | **missing** |
 | `hit_behind` | **missing** | **missing** | **missing** |
 | `down` | **missing** | **missing** | **missing** |
+| `jog` | **missing** | **missing** | **missing** |
+| `slow_walk` | **missing** | **missing** | **missing** |
 | `chop` | draft only (1 take, groups d6d2006d0606b23c) | missing | draft only (4 takes, groups 1dd0009813529151 272ef15ddb6336cf 476d5f242a2d0661 +3) |
 | `claw` | draft only (1 take, groups 587a417728f2b1fe 59936832041f9379 9f6cc289d24cdb01 +1) | missing | draft only (1 take, groups 0a4d4d811d43ec47 23686b0fb5c4b126 6584ea8eef166e41 +1) |
 | `forage` | draft only (2 takes, groups 4271bdbf29d59138 5dee54f8b2da2b2e) | missing | missing |
@@ -143,6 +149,9 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | --- | --- | --- | --- |
 | `walk` | in game (8 frames, core/creatures/crow_walk_front.png); 2 draft takes | in game (8 frames, core/creatures/crow_walk_back.png); 2 draft takes | in game (8 frames, core/creatures/crow_walk_left.png); 2 draft takes |
 | `idle` | in game (8 frames, core/creatures/crow_idle_front.png); 2 draft takes | in game (8 frames, core/creatures/crow_idle_back.png); 2 draft takes | in game (8 frames, core/creatures/crow_idle_left.png); 2 draft takes |
+| `alert` | **missing** | **missing** | **missing** |
+| `drink` | **missing** | **missing** | **missing** |
+| `graze` | **missing** | **missing** | **missing** |
 
 ## hare (creature)
 
@@ -150,6 +159,9 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | --- | --- | --- | --- |
 | `walk` | in game (8 frames, core/creatures/hare_walk_front.png); 2 draft takes | in game (8 frames, core/creatures/hare_walk_back.png); 2 draft takes | in game (8 frames, core/creatures/hare_walk_left.png); 2 draft takes |
 | `idle` | in game (8 frames, core/creatures/hare_idle_front.png); 2 draft takes | in game (8 frames, core/creatures/hare_idle_back.png); 2 draft takes | in game (8 frames, core/creatures/hare_idle_left.png); 2 draft takes |
+| `alert` | **missing** | **missing** | **missing** |
+| `drink` | **missing** | **missing** | **missing** |
+| `graze` | **missing** | **missing** | **missing** |
 
 ## roe (creature)
 
@@ -157,6 +169,9 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | --- | --- | --- | --- |
 | `walk` | in game (8 frames, core/creatures/roe_walk_front.png); 4 draft takes | in game (8 frames, core/creatures/roe_walk_back.png); 4 draft takes | in game (8 frames, core/creatures/roe_walk_left.png); 3 draft takes |
 | `idle` | in game (8 frames, core/creatures/roe_idle_front.png); 4 draft takes | in game (8 frames, core/creatures/roe_idle_back.png); 4 draft takes | in game (8 frames, core/creatures/roe_idle_left.png); 2 draft takes |
+| `alert` | **missing** | **missing** | **missing** |
+| `drink` | **missing** | **missing** | **missing** |
+| `graze` | **missing** | **missing** | **missing** |
 
 ## sparrow (creature)
 
@@ -164,6 +179,9 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | --- | --- | --- | --- |
 | `walk` | in game (8 frames, core/creatures/sparrow_walk_front.png); 2 draft takes | in game (8 frames, core/creatures/sparrow_walk_back.png); 2 draft takes | in game (8 frames, core/creatures/sparrow_walk_left.png); 2 draft takes |
 | `idle` | in game (8 frames, core/creatures/sparrow_idle_front.png); 2 draft takes | in game (8 frames, core/creatures/sparrow_idle_back.png); 2 draft takes | in game (8 frames, core/creatures/sparrow_idle_left.png); 2 draft takes |
+| `alert` | **missing** | **missing** | **missing** |
+| `drink` | **missing** | **missing** | **missing** |
+| `graze` | **missing** | **missing** | **missing** |
 
 ## trout (creature)
 
@@ -171,6 +189,9 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | --- | --- | --- | --- |
 | `walk` | in game (8 frames, core/creatures/trout_walk_front.png); 4 draft takes | in game (8 frames, core/creatures/trout_walk_back.png); 4 draft takes | in game (8 frames, core/creatures/trout_walk_left.png); 2 draft takes |
 | `idle` | in game (8 frames, core/creatures/trout_idle_front.png); 4 draft takes | in game (8 frames, core/creatures/trout_idle_back.png); 4 draft takes | in game (8 frames, core/creatures/trout_idle_left.png); 2 draft takes |
+| `alert` | **missing** | **missing** | **missing** |
+| `drink` | **missing** | **missing** | **missing** |
+| `graze` | **missing** | **missing** | **missing** |
 | `still` | missing | draft only (1 take, groups 59b1e425d9a162cd) | missing |
 
 ## wolf (creature)
@@ -181,7 +202,10 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `push` | missing | draft only (1 take, groups 89a84bfba58a9713) | missing | missing |
 | `land` | missing | missing | draft only (1 take, groups 4193bf85ad83cc48 4bcda2e96b37ff19 6c86190397664754 +1) | missing |
 | `idle` | in game (8 frames, core/creatures/wolf_idle_front.png); 2 draft takes | in game (8 frames, core/creatures/wolf_idle_back.png); 3 draft takes | in game (8 frames, core/creatures/wolf_idle_left.png); 4 draft takes | draft only (1 take, groups 060b765ac70a0687 0e07d353a0d19c6d 9fc2b97eeba2aa9c +4) |
+| `alert` | **missing** | **missing** | **missing** | missing |
 | `bite` | draft only (1 take, groups 0080e7ab935985ba 19803e9acd124c7c) | draft only (1 take, groups 04ab105a40ac3fc6 1da0bc4158d880c3 209d63af99baec48 +1) | draft only (20 takes, groups 0027938e972a6cf1 01a95e97b87d6f8a 034599697b91b52f +52) | draft only (1 take, groups 0c79b04313fd3b0e 0e4274727cfa9bc5 0f8efe5691ae8b2a +30) |
+| `drink` | **missing** | **missing** | **missing** | missing |
+| `graze` | **missing** | **missing** | **missing** | missing |
 | `still` | draft only (1 take, groups 7837bdb37703f168) | draft only (1 take, groups 82a437caf6ad36f6) | draft only (1 take, groups 9b66a4df9dc66ee3) | missing |
 | `threat` | missing | missing | draft only (2 takes, groups 0005295ab7da7a18) | missing |
 
