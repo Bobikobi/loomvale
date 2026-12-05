@@ -31,6 +31,23 @@ ANCH = {"left": (64, 104), "front": (74, 122), "back": (59, 109)}
 
 
 FLECK_BAND, FLECK_MAX = 16, 12
+PLACE_BAR = 2
+
+# Gate f, the head-down table, per view. "cells" holds what the shipped head-down loops read (graze, drink), accepted by the manager's eye
+# and standing where their idle stands; the bar is a two-sided band HEAD_MARGIN outside them. Measures, against the shipped idle of the view:
+#   drop    side view only: how far the head's top (the front 35% of the width) comes down, in back-line heights, in every frame;
+#   differ  the pixels in the figure or the idle's first frame but not both, mean over the frames, over the idle's mean area. In the front
+#           and back views after sliding the clip sideways to where it reads least (one shift for the clip, up to HEAD_SLIDE px): as the pixels lay,
+#           a standing roe 2 px aside read 0.26, inside the band, and 2 px passes gate h. The side view is guarded by "drop" instead.
+# What does not lower must fall outside: side idle, walk, alert read differ 0.05, 0.34, 0.30 (no drop); front 0.06, 0.16, 0.06. The front
+# walk sits only 0.04 under the band (its single frames reach 0.20; the gate reads the clip's mean).
+# The earlier front bar, 0.50, was met only through a sideways offset (DECISIONS 2026-12-05).
+# The band says that the head is down and not more: legs, shape and reading stay with gate g and the eye.
+HEAD_MARGIN = 0.25
+HEAD_SLIDE = 16
+HEAD_CELLS = {"left": {"drop": (0.351, 0.351), "differ": (0.695, 0.711)}, "front": {"differ": (0.273, 0.320)}}
+# From behind no head-down cell is accepted (both parked): the old one-sided bar stays until one is, uncalibrated.
+HEAD_BACK_FLOOR = 0.50
 
 
 def strip_flecks(c, ground, ramps):
@@ -177,6 +194,61 @@ def width_gate(frames, view):
         ok = ok and abs(med - mid) <= tol
         parts.append(f"{name} {med:g} px vs idle {mid:g} = {med / mid:.2f}x (bar {1 - tol / mid:.2f}-{1 + tol / mid:.2f}; frames {min(got) / mid:.2f}-{max(got) / mid:.2f})")
     return ("PASS" if ok else "FAIL", "; ".join(parts), ratios)
+
+
+def stands_at(m, view):
+    """Where a standing figure is, across: the side view its hind feet (a lowered head moves the box, not the feet), front and back
+    the middle of its box."""
+    if view == "left":
+        return feet(m, view)[1]
+    x0, x1 = bbox(m)[:2]
+    return (x0 + x1) / 2
+
+
+def place_gate(frames, view):
+    """Gate h, place: the clip's median stands within PLACE_BAR px of the idle's, else the animal jumps sideways as it starts the clip.
+    In the front and back views it reads the box's middle while the cutter aligns the torso's: a head or ear reaching far to one side
+    would fail it with the body in place.
+    tools/test/creature-placement.test.ts holds the packed sheets to the same bar in CI. A walk's stride moves both measures: N/A."""
+    ref = sheet_frames(K / f"roe_idle_{view}.png")
+    mid, got = (float(np.median([stands_at(f[..., 3] > 0, view) for f in fr])) for fr in (ref, frames))
+    return ("PASS" if abs(got - mid) <= PLACE_BAR else "FAIL", f"{'hind feet' if view == 'left' else 'box middle'} x {got:.1f} vs idle {mid:.1f}: {got - mid:+.1f} px (bar {PLACE_BAR})")
+
+
+def head_band(view, measure):
+    lo, hi = HEAD_CELLS[view][measure]
+    return round(lo * (1 - HEAD_MARGIN), 2), round(hi * (1 + HEAD_MARGIN), 2)
+
+
+def head_measures(frames, view):
+    """Gate f's two measures of a graze or drink loop (the table above): {"differ": x} and, in the side view, "drop"."""
+    ref = ref_stats(view)
+    idle = [f[..., 3] > 0 for f in ref["frames"]]
+    ms = [f[..., 3] > 0 for f in frames]
+    area = np.mean([m.sum() for m in idle])
+    wide = ((0, 0), (HEAD_SLIDE, HEAD_SLIDE))
+    still, padded = np.pad(idle[0], wide), [np.pad(m, wide) for m in ms]
+    slides = (0,) if view == "left" else range(-HEAD_SLIDE, HEAD_SLIDE + 1)
+    # the padding is as wide as the slide, so np.roll carries no pixel round the edge
+    out = {"differ": float(min(np.mean([(np.roll(m, dx, 1) ^ still).sum() for m in padded]) for dx in slides) / area)}
+    if view == "left":
+        def head_top(m):
+            ys, xs = np.nonzero(m)
+            return ref["row"] - np.nonzero(m[:, xs.min():xs.min() + int(0.35 * (xs.max() - xs.min() + 1))].any(1))[0].min()
+        out["drop"] = float((np.median([head_top(m) for m in idle]) - max(head_top(m) for m in ms)) / ref["bl"])
+    return out
+
+
+def head_gate(frames, view):
+    got = head_measures(frames, view)
+    if view == "back":
+        return ("PASS" if got["differ"] >= HEAD_BACK_FLOOR else "FAIL", f"differs from the idle's first frame by {got['differ']:.2f} (bar at least {HEAD_BACK_FLOOR:.2f}, uncalibrated: no accepted cell from behind)")
+    ok, text = True, []
+    for name, value in got.items():
+        lo, hi = head_band(view, name)
+        ok = ok and lo <= round(value, 2) <= hi
+        text.append(f"{name} {value:.2f} (band {lo:.2f}-{hi:.2f})")
+    return ("PASS" if ok else "FAIL", "head down: " + "; ".join(text))
 
 
 def ref_stats(view):
@@ -344,7 +416,10 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
     ramps = json.loads((R / "tools/anim/creature/roe-pack.json").read_text())["ramps"]
     rp = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for r in ramps for h in r["steps"]], dtype=np.uint8)
     pal = np.concatenate([pal, rp])
-    g = int(round(ref["foot"] - float(np.median([feet(place(a, ref["foot"])[..., 3] > 0, view)[1] for a in fr]))))  # one clip-wide shift: the median feet where the idle's are
+    # one clip-wide shift. Side view: the median hind feet where the idle's are. Front and back: none, each frame already stands with its
+    # body's middle on the idle's; their bottom rows hold one hoof of a standing roe and two of a head-down one, so they cannot be
+    # compared (the front graze and drink sat 9 px left of the standing roe, DECISIONS 2026-12-05).
+    g = int(round(ref["foot"] - float(np.median([feet(place(a, ref["foot"])[..., 3] > 0, view)[1] for a in fr])))) if view == "left" else 0
     print("clip-wide shift", g)
     for i, a in enumerate(fr):
         c = place(a, ref["foot"], g)
@@ -410,7 +485,7 @@ def gate(out, view, verb=None):
     fdev = round(max(abs(x - float(np.median(fxs))) for x in fxs), 1)
     ifx = [feet(f[..., 3] > 0, view)[1] for f in ref["frames"]]
     ifdev = round(max(abs(x - float(np.median(ifx))) for x in ifx), 1)
-    res["b_feet"] = ("PASS" if rspread <= 1 and fdev <= max(1.5, 1.5 * ifdev) else "FAIL", f"ground-row spread in the grid {rspread}; hind-feet x drift from the clip's median, torso held still {fdev} (the shipped idle's own {ifdev}; bar max(1.5, 1.5 x that)); extra: median feet x vs idle {abs(float(np.median(fxs)) - ref['foot']):.1f}")
+    res["b_feet"] = ("PASS" if rspread <= 1 and fdev <= max(1.5, 1.5 * ifdev) else "FAIL", f"ground-row spread in the grid {rspread}; hind-feet x drift from the clip's median, torso held still {fdev} (the shipped idle's own {ifdev}; bar max(1.5, 1.5 x that)); where the clip stands against the idle is gate h")
     # c: body height (back line) within 10% of the idle, the head drop excluded
     bl = [r["bl"] for r in raw]
     dev = max(abs(b - ref["bl"]) / ref["bl"] for b in bl)
@@ -419,6 +494,7 @@ def gate(out, view, verb=None):
     else:
         res["c_height"] = ("N/A", f"the top of the figure is the head in this view (bbox height {min(r['h'] for r in raw)}-{max(r['h'] for r in raw)} vs idle {ref['h']:.0f}); size is gate g")
     res["g_width"] = width_gate(fr, view)[:2]
+    res["h_place"] = place_gate(fr, view) if clip != "walk" else ("N/A", "a stride moves the feet and the box")
     # d: specks (raw before the cleanup, and the kit frame after)
     rs = sum(r["specks"] for r in raw)
     fs = 0
@@ -430,28 +506,9 @@ def gate(out, view, verb=None):
     steps = [step(fr[i], fr[i + 1]) for i in range(len(fr) - 1)]
     seam = step(fr[-1], fr[0])
     res["e_seam"] = ("PASS" if seam <= max(steps) else "FAIL", f"last->first {seam} px changed vs largest step inside {max(steps)} (steps {steps})")
-    # f: motion (graze, drink): the head must be lowered, not wobbling (public #1066: an accepted clip passes its tool, a rejected one fails it).
-    # Side view: the head's top (the front 35% of the width) at least 20% of the back-line height below the idle's, in EVERY frame.
-    # Front/back views: the head hangs in front of / behind the body and the silhouette top hardly moves, so the measure is the pose's difference
-    # from the idle's first frame: the mean share of the idle's area that differs (mask XOR) at least 0.50.
-    # Calibrated on the cells: accepted graze/drink left (head drop 0.35; xor 0.70, 0.71) and graze front (xor 0.88) pass; rejected graze back (xor 0.24) and drink front (xor 0.33) fail.
-    if clip not in ("graze", "drink"):
-        res["f_motion"] = ("N/A", f"no lowered head is asked of {clip}")
-    else:
-        im_ = [f[..., 3] > 0 for f in ref["frames"]]
-        g_ = ref["row"]
-
-        def head_top(m):
-            ys, xs = np.nonzero(m)
-            sub = m[:, xs.min():xs.min() + int(0.35 * (xs.max() - xs.min() + 1))] if view == "left" else m
-            return g_ - np.nonzero(sub.any(1))[0].min()
-        m_ = [f[..., 3] > 0 for f in fr]
-        xor = float(np.mean([(m ^ im_[0]).sum() for m in m_]) / np.mean([m.sum() for m in im_]))
-        if view == "left":
-            drop = (float(np.median([head_top(m) for m in im_])) - max(head_top(m) for m in m_)) / ref["bl"]
-            res["f_motion"] = ("PASS" if drop >= 0.20 and xor >= 0.50 else "FAIL", f"head top lowered by {drop:.2f} of the back-line height in every frame (bar 0.20); pose differs from the idle's by {xor:.2f} of its area (bar 0.50)")
-        else:
-            res["f_motion"] = ("PASS" if xor >= 0.50 else "FAIL", f"pose differs from the idle's first frame by {xor:.2f} of its area (bar 0.50; the silhouette top cannot show a head hung in front of or behind the body)")
+    # f: motion (graze, drink): the head must be lowered, not wobbling (public #1066). It tells a lowered head from a raised one and no more:
+    # a drawing the eye rejected can pass it (codex/drink-front-1.png reads 0.26), so a pass is not an acceptance.
+    res["f_motion"] = head_gate(fr, view) if clip in ("graze", "drink") else ("N/A", f"no lowered head is asked of {clip}")
     for k, (v, t) in res.items():
         print(k, v, t)
     (out / "gates.json").write_text(json.dumps(res, indent=1))

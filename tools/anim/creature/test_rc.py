@@ -116,6 +116,91 @@ class ScaleTest(unittest.TestCase):
         self.assertAlmostEqual(height, idle_height - 20, delta=2)
 
 
+class PlaceTest(unittest.TestCase):
+    def test_every_shipped_standing_clip_stands_where_its_idle_stands(self):
+        for view in ("left", "front", "back"):
+            for verb in ("graze", "drink", "alert"):
+                p = rc.K / f"roe_{verb}_{view}.png"
+                if p.exists():
+                    verdict, text = rc.place_gate(rc.sheet_frames(p), view)
+                    self.assertEqual(verdict, "PASS", f"{verb} {view}: {text}")
+
+    def test_a_front_figure_whose_second_hoof_reaches_the_ground_is_not_pushed_aside(self):
+        idle = rc.sheet_frames(rc.K / "roe_idle_front.png")
+        both = []
+        for a in idle:
+            b = a.copy()
+            m = b[..., 3] > 0
+            x0, x1, y0, y1 = rc.bbox(m)
+            right = int((x0 + x1) / 2) + 6
+            b[y1 - 11:y1 + 1, right:right + 7] = b[y1 - 11:y1 + 1, int(rc.feet(m, "front")[1]) - 3:int(rc.feet(m, "front")[1]) + 4]
+            both.append(b)
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_of(both, Path(tmp) / "grid.png")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc.cut(str(Path(tmp) / "grid.png"), "front", tmp, flip=False)
+            cut = [np.array(Image.open(Path(tmp) / f"f{i:02d}.png")) for i in range(8)]
+        verdict, text = rc.place_gate(cut, "front")
+        self.assertEqual(verdict, "PASS", text)
+
+
+class HeadDownTest(unittest.TestCase):
+    """Gate f's bar is read off placed, accepted cells. The front bar before it, 0.50, was met only by sheets drawn 9 px aside: placed
+    correctly, the same pixels read 0.31 and 0.32 (public #1027, DECISIONS 2026-12-05)."""
+
+    def loop(self, verb, view):
+        kit = json.loads((rc.K.parent / "kit.json").read_text())["kit"]["sprites"][f"creatures/roe_{verb}_{view}"]
+        return rc.sheet_frames(rc.K / f"roe_{verb}_{view}.png")[kit["creature_clip"].get("lead", 0):]
+
+    def test_the_table_is_what_the_shipped_head_down_loops_read(self):
+        for view, cells in rc.HEAD_CELLS.items():
+            got = [rc.head_measures(self.loop(verb, view), view) for verb in ("graze", "drink")]
+            for name, (lo, hi) in cells.items():
+                self.assertAlmostEqual(min(g[name] for g in got), lo, delta=0.002, msg=f"{view} {name}")
+                self.assertAlmostEqual(max(g[name] for g in got), hi, delta=0.002, msg=f"{view} {name}")
+
+    def test_every_shipped_graze_and_drink_passes(self):
+        for view in rc.HEAD_CELLS:
+            for verb in ("graze", "drink"):
+                verdict, text = rc.head_gate(self.loop(verb, view), view)
+                self.assertEqual(verdict, "PASS", f"{verb} {view}: {text}")
+
+    def test_a_head_that_is_up_fails(self):
+        for view in rc.HEAD_CELLS:
+            for verb in ("idle", "walk", "alert"):
+                verdict, text = rc.head_gate(self.loop(verb, view), view)
+                self.assertEqual(verdict, "FAIL", f"{verb} {view}: {text}")
+
+    def test_a_standing_figure_moved_aside_does_not_pass_for_a_lowered_head(self):
+        """Two px aside is inside gate h's bar, and read 0.25-0.27 on the front measure as the pixels lay."""
+        for view in (*rc.HEAD_CELLS, "back"):
+            for verb in ("idle", "walk", "alert"):
+                for dx in (-9, -3, -2, -1, 1, 2, 3, 9):
+                    verdict, text = rc.head_gate([aside(f, dx) for f in self.loop(verb, view)], view)
+                    self.assertEqual(verdict, "FAIL", f"{verb} {view} moved {dx}: {text}")
+
+    def test_a_front_graze_and_drink_still_pass_a_little_off_their_place(self):
+        for verb in ("graze", "drink"):
+            for dx in (-2, 2):
+                verdict, text = rc.head_gate([aside(f, dx) for f in self.loop(verb, "front")], "front")
+                self.assertEqual(verdict, "PASS", f"{verb} moved {dx}: {text}")
+
+    def test_from_behind_a_head_that_is_up_fails_the_floor(self):
+        for verb in ("idle", "walk", "alert"):
+            verdict, text = rc.head_gate(self.loop(verb, "back"), "back")
+            self.assertEqual(verdict, "FAIL", f"{verb}: {text}")
+
+
+def aside(frame, dx):
+    """The frame moved dx px sideways, with nothing wrapping round."""
+    out = np.zeros_like(frame)
+    if dx >= 0:
+        out[:, dx:] = frame[:, :frame.shape[1] - dx]
+    else:
+        out[:, :dx] = frame[:, -dx:]
+    return out
+
+
 class RefusalTest(unittest.TestCase):
     def test_a_job_folder_that_names_no_verb_is_refused_and_a_given_verb_wins(self):
         for out in ("jobs/graze_back", "jobs/r3-graze-back"):
