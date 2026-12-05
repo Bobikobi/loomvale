@@ -8,7 +8,7 @@
   "asked": 254,
   "askedMissing": 29
  },
- "tagged_drafts": 12189,
+ "tagged_drafts": 12208,
  "required": [
   {
    "gap": "B4",
@@ -344,7 +344,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_down.png",
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "04405f78a665cf12",
       "060adc44c91911e7",
@@ -396,7 +396,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_up.png",
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "057f01f0c9f346a0",
       "05d881b75da6cfd7",
@@ -433,7 +433,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_left.png",
-     "takes": 6,
+     "takes": 9,
      "groups": [
       "009822197fcbbe79",
       "00b9de463da7ef5a",
@@ -2369,7 +2369,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_run_front.png",
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "0028018e5547f755",
       "05fb1540c8503da9",
@@ -2424,7 +2424,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_run_back.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "00b0661b6cc95f88",
       "049a28e12f38c14e",
@@ -2479,7 +2479,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_run_left.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0059943c966fdb89",
       "036fdec4b5a2d6ef",

@@ -5587,3 +5587,17 @@ Codex (gpt-6.2-sol, high). [Public #1066](https://github.com/Bobikobi/loomvale/i
 **What:** the owner's note on hub card `valley-full-joins-town-1201` (01.12 21:30): it is better; the wall has holes; its east side is meant to wrap the town; there is a breach in the wall between the two stair flights; one sharp cut remains left of the river. The fixer closed the wall's gap, ran a narrow one-stone wrap along the east side and redrew the west seam on the things layer (accepted 1:1 on 01.12 21:58). The levels of the land then enclose the plaza, with the two stairs as its only ways in.
 **Result:** the full layer, wall and seam, accepted by eye on 04.12 and posted as hub card `valley-wall-seam-1204`; the re-cut town walls accepted.
 **Why:** the owner's note and the manager's ruling. **Retry when:** the owner wants another gate in the town wall, or the walk check finds the plaza shut. **Model:** the manager's ruling; built by Claude; recorded by Claude Opus 5.5. **Link:** private #40, private #50.
+
+## 2026-12-05 ❌ The B walk's left view by image generation: the near leg leads both halves
+
+**What:** 7 left-view 8-pose walk grids of the human B body by Codex's image_gen from the B stance, over two rounds; round 2's four prompts spelled out which leg leads in which half.
+**Result:** all 7 fail the eye the same way in outcome (planted foot no, weight transfer no, B identity yes): in most the near leg leads or bears both halves; 2 skips the second transfer and 5 switches legs just after the first contact. Gate (g), art px a pose against 5.86: take 1 6.47, 2 (grey baseline cut away) 7.91, 3 6.47, 4 3.95, 5 5.21, 6 5.39, 7 6.65. Gate (g) passes on a cycle that repeats one half, so only the eye catches it.
+**Why (hypothesis):** the model draws a side walk as one repeated half; longer pose wording did not change it. **Retry when:** a model draws the far leg forward and taking the weight.
+**Model:** Codex gpt-6.2-sol, effort high. **Link:** public #1095.
+
+## 2026-12-05 ❌ The B walk's left view by Gemini frame grid: no single grid alternates, and cut composites slide
+
+**What:** 6 asks on one account (5 pictures, the 6th hit the image limit): 8-pose rows, two rows of four, the 28.11 jog strip as a leg-order picture, the 28.11 jog prompt reworded as a walk, a far-leg half of four poses.
+**Result:** gate (g) of the five against 5.86: 2.88, 3.95, 5.03, 4.67, 5.75; none passes by eye. Poses cut across draws give the first left cycles where both legs take the weight, passing gates a, b, c, e, g (6 poses 6.47, 4 poses 6.83), but the planted foot's travel alternates about 6 and 20 raw px and the player-eye skill fails both (Q3, the build changes between poses). Gate (g) is a median, so it passes such a cycle.
+**Why (hypothesis):** wording does not hold the far leg in front; attaching a picture that already shows it forward did, once (the far-half draw). **Retry when:** a pose guide for all eight poses is attached to the draw, or a model draws both halves in one grid.
+**Model:** Claude Sonnet 5.5. **Link:** public #1095.

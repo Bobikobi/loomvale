@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 382; in game 209, draft only 60, missing 113. Cells the game asks for: 254, of which missing 29. Tagged drafts counted: 12189.
+Cells: 382; in game 209, draft only 60, missing 113. Cells the game asks for: 254, of which missing 29. Tagged drafts counted: 12208.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 0 in game, 2 draft only, 108 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -32,7 +32,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 
 | verb | front | back | side | three-quarter |
 | --- | --- | --- | --- | --- |
-| `walk` | in game (11 frames, core/chars/human_down.png); 6 draft takes | in game (11 frames, core/chars/human_up.png); 6 draft takes | in game (11 frames, core/chars/human_left.png); 6 draft takes | draft only (1 take, groups 02eb0cdc26eeb630 0421a8508557f985 0da6ce87be03b199 +14) |
+| `walk` | in game (11 frames, core/chars/human_down.png); 7 draft takes | in game (11 frames, core/chars/human_up.png); 7 draft takes | in game (11 frames, core/chars/human_left.png); 9 draft takes | draft only (1 take, groups 02eb0cdc26eeb630 0421a8508557f985 0da6ce87be03b199 +14) |
 | `strike` | in game (45 frames, core/chars/human_strike_front.png); 2 draft takes | in game (45 frames, core/chars/human_strike_back.png); 2 draft takes | in game (45 frames, core/chars/human_strike_left.png); 6 draft takes | missing |
 | `guard` | in game (9 frames, core/chars/human_guard_front.png); 2 draft takes | in game (45 frames, core/chars/human_guard_back.png); 2 draft takes | in game (55 frames, core/chars/human_guard_left.png); 2 draft takes | missing |
 | `dodge` | in game (45 frames, core/chars/human_dodge_front.png); 2 draft takes | in game (45 frames, core/chars/human_dodge_back.png); 2 draft takes | in game (45 frames, core/chars/human_dodge_left.png); 2 draft takes | missing |
@@ -50,7 +50,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `land` | in game (10 frames, core/chars/human_land_front.png); 1 draft takes | in game (10 frames, core/chars/human_land_back.png); 1 draft takes | in game (10 frames, core/chars/human_land_left.png); 1 draft takes | missing |
 | `land_hard` | in game (14 frames, core/chars/human_land_hard_front.png); 1 draft takes | in game (17 frames, core/chars/human_land_hard_back.png); 2 draft takes | in game (14 frames, core/chars/human_land_hard_left.png); 1 draft takes | missing |
 | `die` | in game (19 frames, core/chars/human_die_front.png); 4 draft takes | in game (15 frames, core/chars/human_die_back.png); 4 draft takes | in game (15 frames, core/chars/human_die_left.png); 5 draft takes | missing |
-| `run` | in game (8 frames, core/chars/human_run_front.png); 6 draft takes | in game (8 frames, core/chars/human_run_back.png); 5 draft takes | in game (8 frames, core/chars/human_run_left.png); 5 draft takes | missing |
+| `run` | in game (8 frames, core/chars/human_run_front.png); 7 draft takes | in game (8 frames, core/chars/human_run_back.png); 6 draft takes | in game (8 frames, core/chars/human_run_left.png); 6 draft takes | missing |
 | `sneak` | in game (12 frames, core/chars/human_sneak_front.png); 3 draft takes | in game (6 frames, core/chars/human_sneak_back.png); 3 draft takes | in game (6 frames, core/chars/human_sneak_left.png); 4 draft takes | missing |
 | `idle` | in game (17 frames, core/chars/human_idle_front.png); 6 draft takes | in game (17 frames, core/chars/human_idle_back.png); 7 draft takes | in game (17 frames, core/chars/human_idle_left.png); 8 draft takes | missing |
 | `hit_heavy` | in game (17 frames, core/chars/human_hit_heavy_front.png); 3 draft takes | in game (17 frames, core/chars/human_hit_heavy_back.png); 3 draft takes | in game (17 frames, core/chars/human_hit_heavy_left.png); 3 draft takes | missing |
