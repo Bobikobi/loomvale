@@ -6,6 +6,9 @@ import type { Bundle } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { Controls } from '../input';
+import { startPerf } from '../perf';
+import { applyDisplay } from '../settings-apply';
+import { settingsStorage } from '../settings';
 import { UI } from '../ui/ui';
 import raw from '../generated/bundle.json';
 import '../style.css';
@@ -16,6 +19,9 @@ app.controls = new Controls();
 app.ui = new UI(document.getElementById('ui')!);
 app.sound = sound;
 app.controls.onButton((b) => app.ui.handle(b));
+const perf = startPerf(location.search, settingsStorage());
+app.perf = perf;
+applyDisplay(document.documentElement, perf.settings);
 
 const canvas = document.getElementById('valley') as HTMLCanvasElement | null;
 if (!canvas) throw new Error('no canvas');
@@ -23,6 +29,7 @@ if (!canvas) throw new Error('no canvas');
 World3D.create(app.bundle, canvas)
   .then((world) => {
     app.world = world;
+    world.applyGraphics(perf.effective);
     world.start();
     app.ui.worldReady();
     // test and support hook: ?debug exposes the running game to the console

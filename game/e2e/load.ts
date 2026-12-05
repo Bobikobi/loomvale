@@ -146,11 +146,15 @@ async function walkMs(page: Page): Promise<number> {
   const dir = await page.eval<{ key: string; run: number; from: [number, number] }>(`(() => {
     const s = window.__game.session, w = window.__game.world;
     const dirs = [['ArrowRight', 1, 0], ['ArrowLeft', -1, 0], ['ArrowDown', 0, 1], ['ArrowUp', 0, -1]];
+    // each step is asked with the tile it leaves: a level face between two walkable tiles stops the body (the V1 valley has them)
+    // the painted valley's trunks and kit feet are discs the pixel walker goes round: a line whose centre passes one is no straight walk
+    const discs = w.kitFeet?.(s, window.__painted?.trunkDiscs) ?? [];
+    const onDisc = (tx, ty) => discs.some((d) => Math.abs(d.x - (tx + 0.5) * 64) < d.r + 16 && Math.abs(d.y - (ty + 0.5) * 64) < 32 + d.r);
     const lineFrom = (x, y) => {
       let best = { key: '', run: 0 };
       for (const [key, dx, dy] of dirs) {
         let run = 0;
-        while (run < 12 && w.canWalk(s, x + dx * (run + 1), y + dy * (run + 1))) run++;
+        while (run < 12 && w.canWalk(s, x + dx * (run + 1), y + dy * (run + 1), [x + dx * run, y + dy * run]) && !onDisc(x + dx * (run + 1), y + dy * (run + 1))) run++;
         if (run > best.run) best = { key, run };
       }
       return best;
@@ -166,7 +170,7 @@ async function walkMs(page: Page): Promise<number> {
       if (line.run >= 7) return { ...line, from: [x, y] };
       for (const [, dx, dy] of dirs) {
         const n = (x + dx) + ',' + (y + dy);
-        if (!seen.has(n) && w.canWalk(s, x + dx, y + dy)) { seen.add(n); queue.push([x + dx, y + dy]); }
+        if (!seen.has(n) && w.canWalk(s, x + dx, y + dy, [x, y])) { seen.add(n); queue.push([x + dx, y + dy]); }
       }
     }
     // a pocket with no such line (the painted north meadow's longest is 5): the nearest walkable tile anywhere on the map

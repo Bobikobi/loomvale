@@ -62,7 +62,7 @@ Carrion crows forage alone or in pairs and may gather at food. They perch above 
 - **Hours.** 05:00-08:00 leave the roost, fly and feed. 08:00-11:00 forage and make short flights. 11:00-15:00 perch, drink, bathe and preen. 15:00-19:00 feed and cross between trees. 19:00-20:00 collect in crowns and settle. 20:00-05:00 sleep in a high roost.
 - **Quiet actions.** Perch 18-60 ticks at 80%, walk 10-32 at 60%, peck or probe food 9-28 at 80%, branch hop 3-9 at 55%, and scan 6-18 at 45%. Drink 5-14 at 60%, bathe in shallow water 10-28 at 30%, then preen 14-45 at 75% when wet. A caw lasts 4-9 at 22%. Ordinary flight lasts 10-36 at 65%. Use a few deep strokes, a glide and a broad bank to the next perch. Choose a single broad approach circle on 25% of ordinary flights with room for it.
 - **Flight and rest.** Use a 4-9 tick alert. The nearest bird gives an alarm caw. It lifts in 3-6 ticks. A flock mate within the alarm radius starts after its own 1-3 tick lag. Fly clear for 16-40 ticks on separate arcs. Land feet first in 3-7 ticks. Wait 300-600 ticks in a crown or on a roof before revisiting the flush point. A midday rest holds for 80-180 ticks at 85%. A night roost holds for 80-180 ticks per beat at 100%.
-- **Game reference.** In *Red Dead Redemption 2*, a distant bird can read first as a silhouette and wingbeat (from general knowledge). Give the crow time to be read in the same way.
+- **Reading it.** A distant bird often reads first as a silhouette and a wingbeat (common practice in field guides). Give the crow time to be read that way.
 
 ### Sparrow
 
@@ -73,7 +73,7 @@ House sparrows often feed in small groups. They hop on the ground, take seeds, f
 - **Hours.** 05:00-09:00 feed on the ground and call from cover. 09:00-12:00 feed and shuttle along the hedge. 12:00-15:00 rest, drink, bathe and preen. 15:00-19:00 feed in loose groups. 19:00-20:00 gather in hedge and eave roosts. 20:00-05:00 sleep.
 - **Quiet actions.** Perch 10-40 ticks at 65%, hop 3-10 at 80%, peck seed or an insect 5-16 at 85%, scratch or dust bathe 8-24 at 25%, drink 4-11 at 65%, splash bathe 8-19 at 35%, preen 10-28 at 60%, and chirp 3-9 at 35%. Short flight lasts 7-22 at 75%. Use rapid bursts and short dips to a hedge or eave. Give it a quick fold of the wings before it lands.
 - **Flight and rest.** Alert for 2-6 ticks when there is time. Lift in 2-4 ticks. Nearby flock mates lift after 1-3 ticks each. Scatter into nearby hedges or branches over 10-24 ticks. Land in 2-5 ticks. Wait 150-350 ticks under cover before the flock reforms in twos and threes. Sleep and long rests use 55-150 tick beats.
-- **Game reference.** *Breath of the Wild* uses a sudden cluster of small birds giving way to the player to make a field feel occupied (from general knowledge). Carry those same birds to visible cover.
+- **Reading it.** A sudden cluster of small birds lifting off ahead of a walker makes a field feel lived in (common practice in nature documentaries). Carry those same birds to visible cover.
 
 ### Roe deer
 
@@ -84,7 +84,7 @@ Roe deer browse shoots, leaves and herbs. They are often active at dawn and dusk
 - **Hours.** 05:00-08:00 browse and walk to a drink. 08:00-11:00 feed and move along the edge. 11:00-16:00 bed, chew and groom. 16:00-17:00 rise and browse. 17:00-20:00 browse and take the evening drink. 20:00-22:00 feed less and return to cover. 22:00-05:00 sleep.
 - **Quiet actions.** Stand 16-48 ticks at 70%, walk 16-50 at 70%, browse 24-64 at 90%, chew 12-40 at 75%, bed down 60-180 at 85% and groom 9-30 at 40%. Try one drink per water window if there is a reachable edge. Start after a personal offset of 40-420 ticks, with a 100% chance at that slot. Walk up to 24-96 ticks to the bank. Drink for 40-72 ticks, then leave the water edge.
 - **Flight and rest.** Alert for 8-24 ticks and face the source. Hold the alert pose, with a bark on 35% of alerts. Bound into brush over 24-64 ticks. Nearby herd members can follow after 2-8 ticks each. Look back for 12-24 ticks at 100% once clear. Wait 380-620 ticks before using the same feeding patch again. Return through cover in 20-92 ticks. Use 80-220 tick sleep beats.
-- **Game reference.** In *Red Dead Redemption 2* deer can lift their heads from feeding and bolt (from general knowledge). Hold the raised head long enough to read before a quiet approach becomes a chase.
+- **Reading it.** A feeding deer lifts its head before it bolts (common practice in field guides). Hold the raised head long enough to read before a quiet approach becomes a chase.
 
 ### Hare
 
@@ -95,7 +95,7 @@ A European hare often beds in a shallow form above ground. It feeds mainly from 
 - **Hours.** 04:00-07:00 feed at dawn. 07:00-09:00 graze a little and find cover. 09:00-16:00 doze in the form and groom on waking. 16:00-19:00 sit up and feed. 19:00-23:00 feed and move most. 23:00-04:00 rest in cover with short feeding trips. Check the longer twilight window against the current 05:00-20:00 opening schedule in play.
 - **Quiet actions.** Crouch 12-48 ticks at 75%, turn ears or sit up 6-22 at 55%, hop 7-20 at 75%, nibble grass 10-36 at 85%, scratch and wash 10-32 at 55%, and drink at a calm edge 5-15 at 20%. Rest in the form 75-210 at 90%. On close, clear evenings in spring, a pair can briefly chase in a loop for 10-34 at 15%.
 - **Flight and rest.** Freeze for 4-16 ticks on a weak disturbance. Bolt for 18-58 ticks on a loud or close one. Use one or two wide changes of angle before dropping low in a reachable second patch. Start from the old hidden refuge when the current map gives only that safe destination. Wait 210-450 ticks before returning to the flushed patch. Return over 16-66 ticks. Use 100-260 tick sleep beats within the rest band.
-- **Game reference.** *Red Dead Redemption 2* shows a small animal dart out of grass and vanish into it again (from general knowledge). Give the crouched hare a short moment to read before the dash.
+- **Reading it.** A small animal darts out of grass and vanishes into it again (common practice in nature documentaries). Give the crouched hare a short moment to read before the dash.
 
 ### Trout
 
@@ -106,7 +106,7 @@ Stream trout can hold facing the current and dart out to take passing insects. T
 - **Hours.** 05:00-08:00 hold and feed. 08:00-16:00 alternate holding and short feeding darts. Rest deeper at the brightest hour. 16:00-18:00 feed on the current seam. 18:00-21:00 rise for insects more often. 21:00-22:00 sink to cover. 22:00-05:00 hold deep at low activity.
 - **Quiet actions.** Hold in current 18-65 ticks at 85%, swim upstream or fall back 10-35 at 65%, dart to intercept an insect 4-11 at 70%, rise and break the surface 4-12 at 35% in the dusk window, and hold deep 50-170 at 75%. Show one ring on a real surface break.
 - **Escape and rest.** Turn or freeze for 3-8 ticks on a small splash. Dive and dart toward the bank or a deeper tile for 8-24 ticks. Nearby fish may follow after 2-6 ticks. Wait 100-260 ticks before resuming a visible station. Return over 12-44 ticks. Let low-activity holds run for 70-220 ticks overnight.
-- **Game reference.** In *Animal Crossing: New Horizons* a fish's shadow makes its heading and short dart readable through the surface (from general knowledge). Use a readable turn and a fading shadow at depth.
+- **Reading it.** A fish seen from the bank is often a shadow whose turn and short dart show through the surface (common practice in nature documentaries). Use a readable turn and a fading shadow at depth.
 
 ### Wolf
 
@@ -117,7 +117,7 @@ Wolves commonly live in family packs, and lone dispersers travel alone. They res
 - **Hours.** 05:00-19:00 rest in the day refuge. 19:00-20:00 stir under cover. 20:00-23:00 patrol or watch. 23:00-02:00 patrol with more sniffing, quiet stops and the occasional howl. 02:00-05:00 patrol with brief grooming or a drink in a quiet beat. The night hazard window takes priority.
 - **Quiet actions.** Walk or watch on the existing beat, using a 12-40 tick animation beat at 100%. Show a sniff for 6-18 ticks at 55%, scent mark for 7-15 at 25%, groom for 8-24 at 30%, drink for 8-20 at 40% and howl for 10-22 at 12%. Sleep or rest in a 90-240 tick beat. Queue a low-priority pose only where it can finish without hiding a danger tell. A 240-620 tick call cooldown keeps howls from answering each other in a loop.
 - **Disturbance.** A surprise sound outside a hunt can turn its head for 5-15 ticks at 100%, followed by 30-75 ticks before the same quiet pose returns. It holds outside safe ground, then returns along its existing round. Use the hazard's existing chase, recovery and safety timing. A quiet pose ends at once if the hazard needs the body to watch or chase.
-- **Game reference.** In *Red Dead Redemption 2*, a howl can place a wolf before it can be seen (from general knowledge). Keep the valley's current danger tell legible even with sound muted.
+- **Reading it.** A howl can place a wolf before it is seen (common practice in field guides). Keep the valley's current danger tell legible even with sound muted.
 
 ## Proposed data
 

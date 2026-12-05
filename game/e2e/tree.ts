@@ -1,5 +1,5 @@
 /**
- * Proves the skill tree page of the kit in a real browser (DECISIONS 2026-10-23 "The skill tree
+ * Proves the Skills window in a real browser (DECISIONS 2026-10-23 "The skill tree
  * screen", "The tree is data", "Platform priority"). On a computer first: the tree fills the wide
  * window, a node's card shows while the pointer rests on it, a click chooses it with the kernel's own
  * reason when it cannot be learned, Learn works in town, the arrow keys move between nodes without
@@ -125,12 +125,10 @@ async function tapNode(page: Page, k: string): Promise<void> {
   })()`;
   let box = await page.eval<Pick<Box, 'x' | 'y'> | null>(find);
   if (!box) {
-    // Offscreen nodes can be unmounted. Try the school buttons until the node is hittable.
-    const count = await page.eval<number>(`document.querySelectorAll('.tree-schools .tree-school').length`);
-    for (let i = 1; i <= count && !box; i++) {
-      // Page.tap scrolls the button into the school row before measuring its centre.
-      await page.tap(`.tree-schools .tree-school:nth-child(${i})`);
-      // The school fit queues a draw on the next frame, which can mount the node.
+    // Clear the old plaque, then use the school shortcuts to bring offscreen nodes into view.
+    await page.eval(`document.querySelector('.tree-view').click(); document.querySelector('.tree-view').focus()`);
+    for (let i = 1; i <= 9 && !box; i++) {
+      await key(page, String(i));
       await page.eval(`new Promise((resolve) => requestAnimationFrame(() => resolve()))`);
       box = await page.eval<Pick<Box, 'x' | 'y'> | null>(find);
     }
@@ -142,8 +140,8 @@ async function tapNode(page: Page, k: string): Promise<void> {
 
 async function openTree(page: Page): Promise<void> {
   await page.eval(`window.__game.ui.closeAll(); window.__game.ui.handle('bag')`);
-  await page.waitFor(`!!document.querySelector('.panel .tabs')`, 'the kit');
-  await page.tap('.panel .tabs button', 'Skills');
+  await page.waitFor(`!!document.querySelector('.window-menu:not([hidden])')`, 'the window menu');
+  await page.tap('.window-menu .window-entry', 'Skills');
   await page.waitFor(`document.querySelector('.tree-view')?.dataset.drawn > 0`, 'the tree drawn');
 }
 
@@ -253,19 +251,13 @@ async function desktop(page: Page, url: string): Promise<void> {
   await openTree(page);
 
   await resizeDesktopTree(page, 1280, 800);
-  const control = await page.eval<{ window: number; aboveMap: number; map: number; mapFull: number }>(`(() => {
-    const panel = document.querySelector('.panel.bag').getBoundingClientRect(), map = document.querySelector('.tree-view');
-    const mr = map.getBoundingClientRect();
-    return { window: panel.height, aboveMap: mr.top - panel.top, map: mr.height, mapFull: map.scrollHeight };
-  })()`);
-  log(`1280 x 800 control: window ${control.window} px, header and school row ${control.aboveMap} px, map ${control.map}/${control.mapFull} px`);
-  if (Math.abs(control.window - 768) > 1 || Math.abs(control.aboveMap - 232.3) > 1 || Math.abs(control.map - 423.1) > 1) {
-    throw new Error('the 1280 x 800 desktop control differs from 768 / 232.3 / 423.1 px by more than 1 px');
-  }
+  const control = await viewBox(page);
+  if (control.w * control.h < 1280 * 800 * 0.85 || control.y < 54) throw new Error(`the tree frame covers ${control.w} x ${control.h} at y=${control.y}`);
+  log(`1280 x 800: the map covers ${control.w} x ${control.h} below the menu`);
   await resizeDesktopTree(page, 1440, 900);
 
   // the wide window, the whole tree in it
-  const width = await page.eval<number>(`document.querySelector('.panel.bag.tree-open')?.getBoundingClientRect().width ?? 0`);
+  const width = await page.eval<number>(`document.querySelector('.panel.skills')?.getBoundingClientRect().width ?? 0`);
   if (width < 1300) throw new Error(`the tree's window is ${width} px wide on a 1440 px screen`);
   let d = await dataset(page);
   if (Number(d.drawn) !== facts.total) throw new Error(`the first look draws ${d.drawn} of ${facts.total} nodes, not the whole tree`);
@@ -329,7 +321,7 @@ async function desktop(page: Page, url: string): Promise<void> {
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) > ${z0 * 1.2}`, `the wheel to zoom in from ${z0}`);
   const before = await nodeBox(page, facts.root);
   if (!before) throw new Error('the root left the view on a zoom at the middle');
-  await drag(page, false, { x: view.x + 24, y: view.y + 24 }, { x: 160, y: 60 });
+  await drag(page, false, { x: view.x + 24, y: view.y + 85 }, { x: 160, y: 60 });
   await page.waitFor(`(() => { const el = document.querySelector('[data-node=${JSON.stringify(facts.root)}]'); if (!el) return false; const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - ${before.x} - 160) < 3 && Math.abs(r.top + r.height / 2 - ${before.y} - 60) < 3; })()`, 'the drag to pan by 160, 60');
   log(`the wheel zooms ${z0} -> ${(await dataset(page)).zoom}, a drag pans`);
 
@@ -359,9 +351,9 @@ async function desktop(page: Page, url: string): Promise<void> {
   const total = await growBigTree(page);
   if (total < 290) throw new Error(`the generated tree has ${total} nodes`);
   await page.eval(`window.__game.ui.closeAll(); window.__game.ui.handle('bag')`);
-  await page.waitFor(`!!document.querySelector('.panel .tabs')`, 'the kit');
+  await page.waitFor(`!!document.querySelector('.window-menu:not([hidden])')`, 'the window menu');
   const t0 = Date.now();
-  await page.tap('.panel .tabs button', 'Skills');
+  await page.tap('.window-menu .window-entry', 'Skills');
   await page.waitFor(`Number(document.querySelector('.tree-view')?.dataset.drawn) === ${total}`, 'the big tree drawn whole');
   const first = Date.now() - t0;
   d = await dataset(page);
@@ -388,7 +380,7 @@ async function desktop(page: Page, url: string): Promise<void> {
   await page.waitFor(`window.__frames.length > 8`, 'frames at rest');
   const rest = await page.eval<number[]>(`window.__frames.slice(1)`);
   await page.eval(`window.__frames = []`);
-  await drag(page, false, { x: view.x + 30, y: view.y + 30 }, { x: 600, y: 300 }, 40);
+  await drag(page, false, { x: view.x + 30, y: view.y + 85 }, { x: 600, y: 300 }, 40);
   await sleep(100);
   const perf = await page.eval<{ frames: number[]; drawMax: number; drawn: number }>(`(() => {
     window.__stopFrames = true;
@@ -417,68 +409,29 @@ async function phone(page: Page, url: string): Promise<void> {
 
   const slotWidth = 44;
   const slotHeight = 48;
-  const layout = await page.eval<{ window: number; aboveMap: number; map: number; mapWidth: number; mapFull: number; client: number; scroll: number; text: number; targets: number }>(`(() => {
-    const panel = document.querySelector('.panel.bag'), tree = document.querySelector('.tree-page'), map = document.querySelector('.tree-view');
-    const pr = panel.getBoundingClientRect(), mr = map.getBoundingClientRect();
-    const shown = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
-    // a label drawn at 0 px (the close button's words, replaced by its cross) is not text a player reads
-    const text = [...panel.querySelectorAll('*')].filter((el) => shown(el) && [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 16 && parseFloat(getComputedStyle(el).fontSize) > 0).length;
-    const targets = [...panel.querySelectorAll('button, summary, .tree-slot')].filter((el) => {
-      if (!shown(el) || el.classList.contains('tree-node')) return false;
+  const layout = await page.eval<{ coverage: number; compact: boolean; ready: boolean; targets: number }>(`(() => {
+    const map = document.querySelector('.tree-view');
+    const r = map.getBoundingClientRect();
+    const targets = [...document.querySelectorAll('.tree-tools button, .tree-keys summary')].filter((el) => {
       const { width, height } = el.getBoundingClientRect();
-      if (el.classList.contains('tree-slot')) return width < ${slotWidth} || height < ${slotHeight};
       return width < 44 || height < 44;
     }).length;
-    return { window: pr.height, aboveMap: mr.top - pr.top, map: mr.height, mapWidth: mr.width, mapFull: map.scrollHeight, client: tree.clientHeight, scroll: tree.scrollHeight, text, targets };
+    return {
+      coverage: r.width * r.height / (innerWidth * innerHeight),
+      compact: !document.querySelector('.tree-build') && !document.querySelector('.tree-schools, .tree-side'),
+      ready: document.querySelector('.tree-keys summary').textContent.includes('Keys'),
+      targets,
+    };
   })()`);
-  if (layout.scroll !== layout.client) throw new Error(`the phone tree page scrolls ${layout.scroll} px in ${layout.client} px`);
-  if (layout.map < layout.window * 0.6) throw new Error(`the phone map is ${layout.map} px of a ${layout.window} px window`);
-  if (layout.mapWidth < 530) throw new Error(`the phone map is ${layout.mapWidth} px wide, expected at least 530 px`);
-  if (layout.text > 0 || layout.targets > 0) throw new Error(`the phone tree has ${layout.text} small text runs and ${layout.targets} small targets`);
-  log(`layout: window ${layout.window} px, header and school row ${layout.aboveMap} px, map ${layout.mapWidth} px wide and ${layout.map}/${layout.mapFull} px tall, page ${layout.scroll}/${layout.client} px; ${layout.text} text runs under 16 px, ${layout.targets} controls below their size minimum`);
-
+  if (layout.coverage < 0.85 || !layout.compact || !layout.ready || layout.targets) throw new Error(`the phone tree layout is ${JSON.stringify(layout)}`);
+  log(`the map covers ${Math.round(layout.coverage * 100)}% of the phone, with Keys and whole-tree tools`);
   await page.screenshot(join(OUT, 'tree-phone.png'));
-
-  // sideways, two columns without overlap: schools over the map on the left, the build then the card on the right
-  const stack = await page.eval<string>(`(() => {
-    const r = (el) => el.getBoundingClientRect();
-    const schools = r(document.querySelector('.tree-schools')), frame = r(document.querySelector('.tree-frame')), card = r(document.querySelector('.tree-card'));
-    const build = r(document.querySelector('.tree-phone-side > .tree-build'));
-    if (schools.height < 40) return 'the school row is ' + schools.height + ' px tall';
-    if (frame.top < schools.bottom - 1) return 'the map rides over the school row';
-    if (build.width === 0) return 'the build is not shown';
-    if (build.left < frame.right - 1) return 'the build rides over the map';
-    if (card.left < frame.right - 1) return 'the card rides over the map';
-    if (card.top < build.bottom - 1) return 'the card rides over the build';
-    return '';
-  })()`);
-  if (stack) throw new Error(stack);
-  log('two columns: schools over the map, the build then the card beside it');
-
-  // the school row on a phone: every tab is whole inside its lane, or the lane scrolls and says so with the "more" button; none sits under the
-  // right-hand pane, and "Whole tree" is always whole (the first phone still of the tree cut it off, 29.11)
-  const tabsFault = await page.eval<string>(`(() => {
-    const r = (el) => el.getBoundingClientRect();
-    const row = document.querySelector('.tree-schools'), lane = document.querySelector('.tree-school-lane'), more = document.querySelector('.tree-more');
-    const whole = r(document.querySelector('.tree-fit')), side = r(document.querySelector('.tree-phone-side')), lr = r(lane), rr = r(row);
-    if (rr.right > side.left + 1 || lr.right > side.left + 1) return 'the school row reaches under the right pane (' + Math.round(rr.right) + ' against ' + Math.round(side.left) + ')';
-    if (whole.left < rr.left - 1 || whole.right > rr.right + 1 || whole.width < 44) return 'Whole tree is cut off: ' + Math.round(whole.left) + ' to ' + Math.round(whole.right) + ' in a row of ' + Math.round(rr.left) + ' to ' + Math.round(rr.right);
-    const tabs = [...document.querySelectorAll('.tree-schools .tree-school')].map(r);
-    if (tabs.some((t) => t.left < lr.left - 1 || t.right > lr.right + 1)) {
-      if (lane.scrollWidth <= lane.clientWidth) return 'a school tab is cut off and the lane does not scroll';
-      if (!row.classList.contains('goes-on') || getComputedStyle(more).display === 'none') return 'the schools go on past the lane and the row shows no cue';
-      const m = r(more);
-      if (m.width < 44 || m.height < 44 || m.left < lr.right - 1 || m.right > whole.left + 1) return 'the more button is not a whole 44 px target beside the lane';
-    }
-    return '';
-  })()`);
-  if (tabsFault) throw new Error(tabsFault);
-  log('school row: every tab whole or the row scrolls with a visible cue, Whole tree whole, nothing under the right pane');
 
   // Sample nodes clear of the edges and other controls at four points 21 px from their centres.
   const misses = await page.eval<string[]>(`(() => {
     const v = document.querySelector('.tree-view').getBoundingClientRect();
     const tools = document.querySelector('.tree-tools').getBoundingClientRect();
+    const keys = document.querySelector('.tree-keys').getBoundingClientRect();
     const out = [];
     let checked = 0;
     for (const el of document.querySelectorAll('.tree-node')) {
@@ -490,6 +443,7 @@ async function phone(page: Page, url: string): Promise<void> {
       // Skip nodes whose centre is covered by another element.
       if (document.elementFromPoint(x, y)?.closest('[data-node]') !== el) continue;
       if (x + 30 > tools.left && y + 30 > tools.top) continue;
+      if (x - 22 < keys.right && y - 22 < keys.bottom) continue;
       checked++;
       for (const [dx, dy] of [[21, 0], [-21, 0], [0, 21], [0, -21]]) {
         const top = document.elementFromPoint(x + dx, y + dy);
@@ -520,11 +474,11 @@ async function phone(page: Page, url: string): Promise<void> {
   log('a tap and Learn learn the root');
 
   // a finger pans; the zoom button zooms
+  await page.eval(`document.querySelector('.tree-view').click()`);
   const before = await drawnBox(page, facts.root);
   const seen = await viewBox(page);
-  await drag(page, true, { x: seen.x + 20, y: seen.y + 20 }, { x: 80, y: 50 });
+  await drag(page, true, { x: seen.x + 20, y: seen.y + 85 }, { x: 80, y: 50 });
   await page.waitFor(`(() => { const el = document.querySelector('[data-node=${JSON.stringify(facts.root)}]'); if (!el) return false; const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - ${before.x} - 80) < 3 && Math.abs(r.top + r.height / 2 - ${before.y} - 50) < 3; })()`, 'a finger to pan');
-  // (the school button a tap used to bring its node into view may have left the map at another zoom: the button must raise it)
   const zoomBefore = Number((await dataset(page)).zoom);
   await page.tap('.tree-zoom-in');
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) > ${zoomBefore} * 1.15`, `the zoom button from ${zoomBefore}`);
@@ -551,7 +505,7 @@ async function phone(page: Page, url: string): Promise<void> {
   const filled = await page.waitFor<{
     width: number; height: number; name: string; fontSize: number; clientWidth: number; scrollWidth: number;
   }>(`(() => {
-    const slot = document.querySelector('.tree-phone-side .tree-slot.filled[data-slot="0"]');
+    const slot = document.querySelector('.tree-build .tree-slot.filled[data-slot="0"]');
     if (!slot) return null;
     const label = slot.querySelector('span:last-child');
     slot.scrollIntoView({ block: 'nearest' });

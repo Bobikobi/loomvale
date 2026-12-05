@@ -14,7 +14,7 @@ import { readPng } from '../src/pngcache.js';
  * creature and view, as the median over a sheet's frames:
  *   front, back  the middle of the figure's box;
  *   left         the hind feet (the rear 55% of the box, bottom 6 rows): a lowered head moves the box, not the feet.
- * Walk is left out: a stride moves both.
+ * Walk and run are left out: a stride moves both.
  *
  * A sheet's lead (`creature_clip.lead`, frames played once from standing into the loop) is not part of that median: it joins two
  * sheets, and its legs may stagger. Seen from the side each lead frame keeps its rear hoof between where the idle's first frame has

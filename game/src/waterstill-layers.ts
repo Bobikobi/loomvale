@@ -3,10 +3,9 @@
  * both over the ground plate that carries the picture's own water. Built by the mount for a land whose scene has water and no river course.
  */
 import * as Phaser from 'phaser';
-import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { type WaterField } from './waterfield';
 import { DEFAULT_WIND } from './wind';
-import { STILL_FS, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { STILL_CELL, STILL_FS, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -149,7 +148,7 @@ export class StillWater {
               set('uSize', [scene.width, scene.height]);
               set('uGrid', [f.w, f.h]);
               set('uFieldCell', scenePxPerWorld);
-              set('uArt', PAINTED_SCREEN_PX_PER_ART_PX);
+              set('uArt', STILL_CELL);
               set('uTime', this.clock());
               set('uPass', pass);
               set('uWind', this.light.wind);
