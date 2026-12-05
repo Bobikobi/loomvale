@@ -4,7 +4,7 @@ Written 2026-10-08 for the owner, after the asset question of that day: which
 tools draw and animate the valley, and how the art survives the game's growth.
 The direction recorded here, which the merge of this page makes the owner's
 word: the animation may change shape as the game grows; the aspiration is a
-3D world of the World of Warcraft kind, on new engines; for now the concept is
+wide 3D world on new engines; for now the concept is
 built in pixel art.
 
 Sizes are by code complexity and the hardware a step needs, never by hours.
@@ -87,7 +87,7 @@ whole sheet from one prompt comes out uneven. Judge the result in the game at
 |---|---|---|---|
 | 1. The concept (now) | Pixel art by the kit rules; idles from `um sprite frames`; walks from `um fal edit` frames through the importer; sounds from `um fal sfx` and `music` (rules G24-G27 want every beat to have a sound) | Section 2 | P-3 content is in and the first creators ship kits |
 | 2. Growth: 3D sources, a 2D game | Every character and prop from a 3D model (`model3d`, `rig`), rendered to sprites in the `topdown` preset with `render3d`; walk, idle, work and die from the rig, the same across the cast; the game stays Phaser 2D and `content/` does not change | Blender on one machine; the GLB files kept as the sources | The cast outgrows what one hand keeps consistent, or the kit check starts failing on consistency; the owner's call, with the hub's usage numbers |
-| 3. The aspiration: a 3D valley of the World of Warcraft kind, on new engines | A 3D valley on the same kernel and content | A browser 3D engine (section 4); the GLB sources of stage 2 are the models | A community and play data that carry it. A decision of the kind of ownership, conquest and towns (6.10): not in the spec now |
+| 3. The aspiration: a wide 3D valley on new engines | A 3D valley on the same kernel and content | A browser 3D engine (section 4); the GLB sources of stage 2 are the models | A community and play data that carry it. A decision of the kind of ownership, conquest and towns (6.10): not in the spec now |
 
 The size of stage 3 in plain words: a persistent 3D world with many players is
 a different order of code (netcode, servers per region, a 3D art pipeline, a

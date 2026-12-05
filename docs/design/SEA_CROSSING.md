@@ -117,7 +117,7 @@ Five events, each one a different type (G17):
 |---|---|---|---|---|
 | A drifting crate | Something knocks the hull | `find`: hook it before it drifts past (2 segments) | It drifts off; the crossing goes on | A find from the bay's treasure table |
 | A passenger | A traveller sits with a bundle | `bring`: they ask for something you carry | They say nothing more | Standing, a line, sometimes a recipe |
-| Gulls over a shoal | Gulls circle low ahead | `tend`: hold the line while the boat drifts over the fish | The shoal is passed | Sea fish (the first sea fishing, gap N5) |
+| Gulls over a shoal | Gulls circle low ahead | `tend`: hold the line while the boat drifts over the fish | The shoal is passed | Sea fish (later sea fishing) |
 | A squall warning | The sky darkens in the west | `tend`: bail and trim through 3 segments | The boat turns back, with what it found | The crossing's normal pay, and the sight of the far bank in rain |
 | A bell in the fog | A bell, left then right | `riddle`: steer by the sound | The boat circles and turns back | A rare find on the far jetty |
 

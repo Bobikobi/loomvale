@@ -15,7 +15,7 @@ and the files beside it are those foundations. A creator who has never met the
 team, a developer in a hurry and an AI with a free hand must all be able to
 tell right from wrong here without asking, and must get the same answer.
 
-Read with it: [FTUE_RESEARCH.md](../FTUE_RESEARCH.md) for the first five
+Read with it: a comparison study (kept private) for the first five
 minutes (its five principles are assumed here, not repeated) and
 [TOOLKIT.md](TOOLKIT.md) for the free tools that help keep these rules.
 
@@ -608,7 +608,7 @@ Added 2026-10-18 on the owner's word (DECISIONS.md, "Height crossings and windin
 
 | Topic | Where | State |
 |---|---|---|
-| The opening and onboarding | [FTUE_RESEARCH.md](../FTUE_RESEARCH.md) | Written; roadmap phases 2 and 3 open. |
+| The opening and onboarding | a comparison study (kept private) | Written; roadmap phases 2 and 3 open. |
 | Loop and hook, quests, riddles, reading, builds, choices, feel, session, variety, dialogue, sound, fairness, access, danger, expeditions, crafting, menace, combat | This page | Rules G1-G49, G68-G71, and G78, G81, G83, G84, G86 and G102. |
 | Economy and balance | The kernel rules R1-R12, `content/core/params.json`, `pnpm values` | Enforced by code. |
 | Art and sprites | [docs/creators/README.md](../creators/README.md) | Enforced by the kit check. |
@@ -750,8 +750,7 @@ the e2e run prints the audio state line on every pull request.
 
 ## 9. Sources
 
-- [FTUE_RESEARCH.md](../FTUE_RESEARCH.md): the first five minutes, already in
-  this repository.
+- a comparison study (kept private): the opening five minutes.
 - Daniel Cook, "Loops and Arcs", Lost Garden (2012): the loop in section 2.
 - Nir Eyal, "Hooked" (2014): trigger, action, variable reward, investment.
 - Mark Brown, Game Maker's Toolkit, "What Makes a Good Puzzle?": the catch and

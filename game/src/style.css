@@ -1007,7 +1007,7 @@ body {
 
 /* ------------------------------------------------------------ touch, landscape */
 
-/* A phone on its side plays in the Wild Rift grammar (the owner, 30.10): a floating stick in the left half, the
+/* A phone on its side uses a floating-stick landscape layout (the owner, 30.10): a floating stick in the left half, the
    buttons under the right thumb, the HUD in one band along the top edge. The skin is the owner's pick B (1.11): the
    stick an open gold ring, the knob and the buttons gold-rimmed lacquer coins with an inset ring, the glyph cut in gold. */
 .touch-on.landscape {
