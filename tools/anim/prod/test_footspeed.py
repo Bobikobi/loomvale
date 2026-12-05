@@ -26,7 +26,7 @@ def frames(step, n=None, x0=4, width=6):
 
 
 def frames_steps(steps, x0=10, width=6):
-    """The same body with one planted foot whose x moves by each of `steps` (raw px) from one pose to the next; the pose after the last wraps back."""
+    """The same body with one planted foot whose x moves by each of `steps` (raw px) from one pose to the next, a final pose after the last; keep every x inside the 128 px frame."""
     out, x = [], x0
     for st in list(steps) + [0]:
         a = np.zeros((128, 128, 4), np.uint8)
@@ -82,10 +82,22 @@ class FootSpeedTest(unittest.TestCase):
         self.assertAlmostEqual(info["spread"], 14 / 12, places=2)
 
     def test_a_planted_foot_that_slides_further_on_some_steps_fails_on_spread_alone(self):
-        verdict, info = footspeed.gate_g(frames_steps([12, 30, 12, 30, 12, 30, 12]), fit=1.0, scale=1.0)   # every step is over the need of 11.2
+        verdict, info = footspeed.gate_g(frames_steps([12, 26, 12, 26, 12, 26], x0=4), fit=1.0, scale=1.0)   # every step is over the need of 11.2
         self.assertEqual(verdict, "FAIL")
         self.assertEqual(info["why"], ["spread"])
         self.assertGreater(info["spread"], footspeed.SPREAD_MAX)
+
+    def test_a_foot_that_stalls_on_every_other_pose_fails_as_a_stall(self):
+        """The stalled poses are shorter than MIN_STEP, which the median ignores (a plant): a cycle that is all plants and strides is poses the player sees as a freeze."""
+        verdict, info = footspeed.gate_g(frames_steps([16, 0, 16, 0, 16, 0, 16], x0=4), fit=1.0, scale=1.0)
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("stall", info["why"])
+        self.assertGreater(info["stalled"], 0)
+
+    def test_one_held_plant_in_a_steady_walk_is_not_a_stall(self):
+        verdict, info = footspeed.gate_g(frames_steps([16, 16, 16, 0, 16, 16, 16], x0=4), fit=1.0, scale=1.0)
+        self.assertEqual(info["stalled"], 1)
+        self.assertNotIn("stall", info["why"])
 
     def test_the_median_still_fails_a_short_cycle_and_names_it(self):
         verdict, info = footspeed.gate_g(frames(6), fit=1.0, scale=1.0)

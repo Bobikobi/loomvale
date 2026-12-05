@@ -15,11 +15,12 @@ the run 4.5) holds its feet only up to 4.5 x 30 = 140 px/s; the game's walk pace
   gate (g)       PASS when, at every pace the clip is meant for (walk 11.2, run 22.5 by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
                  (step) EVERY art step is >= it, and (spread) the longest step is at most SPREAD_MAX times the shortest. The median alone passed a cycle of
                  alternating short and long steps (5.12, the figure-walk lane): the short steps are poses the engine drops at 30 a second, and the long ones are
-                 the planted foot sliding. `why` names the checks that failed.
+                 the planted foot sliding; (stall) at most a third of the steps may be a plant (a foot held on two poses). `why` names the checks that failed.
+                 The 50/67 factor is the adult human's (the figure on the painted lands); a clip of another body gets the same factor until its own is given.
 
 A foot is a blob of the frame's lowest rows (`SOLE_ROWS`): the foot on the ground in that pose (give it frames that stand on one ground row, the
-processed set, not a raw job). The same foot is followed to the next pose as the nearest blob within `MAX_STEP` raw px. The measure is the median of the steps at least `MIN_STEP` raw px (a foot standing still on
-two poses is a plant, not a stride). Front and back views give no usable x travel (the feet travel toward the camera, which the
+processed set, not a raw job). The same foot is followed to the next pose as the nearest blob within `MAX_STEP` raw px. The median is taken over the steps at least `MIN_STEP` raw px (a foot standing still on
+two poses is a plant, not a stride; the plants are counted as `stalled`, and too many of them fail the gate). Front and back views give no usable x travel (the feet travel toward the camera, which the
 ground row flattens): the gate is for the side view."""
 from __future__ import annotations
 import glob
@@ -36,6 +37,7 @@ FIGURE_ART_H, FIGURE_DRAWN_ART_H = 50, 67      # game/src/contact.ts: the figure
 GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
 SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
+STALL_MAX_SHARE = 1 / 3                        # the share of a foot's steps shorter than MIN_STEP (a plant held) a cycle may have: one held pose in a walk is a plant, every other pose is a freeze
 
 
 def blobs(a):
@@ -69,26 +71,32 @@ def steps(frames):
 
 
 def measure(frames, fit=FIT, scale=GAME_SCALE):
-    """{poses, raw, art, walk_poses_s, run_poses_s, steps, min, max, spread}: the median planted-foot step and the poses a second that hold it at each pace;
-    `min`, `max` and `spread` (max / min) are the shortest and longest art step."""
-    st = [abs(d) for d in steps(frames) if abs(d) >= MIN_STEP]
+    """{poses, raw, art, walk_poses_s, run_poses_s, steps, art_steps, min, max, spread, stalled, total}: the median planted-foot step and the poses a second that hold it
+    at each pace. `steps` are raw px, `art_steps` the same at the clip's fit and the game's scale; `min`, `max` (art px) and `spread` (max / min) are over the steps
+    of at least MIN_STEP raw px; `stalled` counts the steps under it (a foot held on two poses) of `total`."""
+    every = [abs(d) for d in steps(frames)]
+    st = [d for d in every if d >= MIN_STEP]
+    stalled = len(every) - len(st)
     if not st:
-        return {"poses": len(frames), "raw": 0.0, "art": 0.0, "walk_poses_s": None, "run_poses_s": None, "steps": [], "min": 0.0, "max": 0.0, "spread": None}
+        return {"poses": len(frames), "raw": 0.0, "art": 0.0, "walk_poses_s": None, "run_poses_s": None, "steps": [], "art_steps": [], "min": 0.0, "max": 0.0,
+                "spread": None, "stalled": stalled, "total": len(every)}
     raw = float(np.median(st))
     k = fit * scale
     art = raw * k
+    art_steps = sorted(float(d * k) for d in st)
     return {"poses": len(frames), "raw": round(raw, 2), "art": round(art, 2), "walk_poses_s": round(PACE_WALK / art, 1),
-            "run_poses_s": round(PACE_RUN / art, 1), "steps": sorted(round(d, 1) for d in st),
-            "min": round(min(st) * k, 2), "max": round(max(st) * k, 2), "spread": round(max(st) / min(st), 2)}
+            "run_poses_s": round(PACE_RUN / art, 1), "steps": sorted(float(round(d, 1)) for d in st), "art_steps": [round(d, 2) for d in art_steps],
+            "min": round(art_steps[0], 2), "max": round(art_steps[-1], 2), "spread": round(float(max(st) / min(st)), 2),
+            "stalled": stalled, "total": len(every)}
 
 
 def gate_g(frames, fit=FIT, paces=(PACE_WALK,), scale=GAME_SCALE):
     """'PASS' when the median step, every step and the spread of the steps all hold at every pace named, else 'FAIL'; with the measure, the needs and `why`
-    (the failed checks: "median", "step", "spread"; "no-steps" when no foot was found to follow)."""
+    (the failed checks: "median", "step", "spread", "stall"; "no-steps" when no foot was found to follow)."""
     m = measure(frames, fit, scale)
     need = {p: p / POSES_PER_S_MAX for p in paces}
     top = max(need.values())
-    short = sum(1 for d in m["steps"] if d * fit * scale < top)
+    short = sum(1 for d in m["art_steps"] if d < top)
     why = []
     if m["art"] <= 0:
         why.append("no-steps")
@@ -99,6 +107,8 @@ def gate_g(frames, fit=FIT, paces=(PACE_WALK,), scale=GAME_SCALE):
             why.append("step")
         if m["spread"] > SPREAD_MAX:
             why.append("spread")
+        if m["stalled"] > STALL_MAX_SHARE * m["total"]:
+            why.append("stall")
     return ("FAIL" if why else "PASS"), {**m, "needs": {str(int(p)): round(n, 1) for p, n in need.items()}, "short": short, "why": why}
 
 
