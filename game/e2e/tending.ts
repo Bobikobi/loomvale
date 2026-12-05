@@ -29,9 +29,9 @@ const TYPES: Record<string, string> = {
 const QUEST = 'core/the-long-night';
 const HEARTH = 'core/elder-hearth';
 const LOG = 'core/log';
-/** The painted valley's east meadow: BUILD stands 14 tiles out of the town square, its fire's ring watched by no wolf; STAND is east of it. */
-const BUILD = [32, 9];
-const STAND = [33, 9];
+/** The painted valley's east meadow: BUILD stands 15 tiles out of the town square, open wild ground on level 0 with its fire's ring watched by no wolf; STAND is east of it. (32,9) of the older map is a solid bank on the V1 valley, and row 9 climbs to level 1 at x 36. */
+const BUILD = [33, 11];
+const STAND = [34, 11];
 /**
  * Tiles to stand on, each facing a tile inside the bank wolf's watch that holds a fire (open, wild, in no slot, no node on it: the
  * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,18). Build a fire comes after every other thing within
@@ -47,7 +47,7 @@ const WOLF_STANDS: { at: [number, number]; facing: string }[] = [
   { at: [13, 23], facing: 'right' },
 ];
 /** Out of the fire's light, east along the same row. */
-const OUTSIDE = [35, 9];
+const OUTSIDE = [35, 11];
 const WARNING = 'is burning low';
 
 function serve(): Promise<{ server: Server; url: string }> {
@@ -152,7 +152,9 @@ window.__tend = (() => {
       const s = g().session, w = g().world, b = g().bundle;
       const p = b.map.props.find((x) => x.id === HEARTH);
       for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
-        if (w.canWalk(s, p.x + dx, p.y + dy)) return [p.x + dx, p.y + dy];
+        const x = p.x + dx, y = p.y + dy;
+        // the kernel's feed asks the strict rule: a solid prop's tile (the V1 valley's sign beside the hearth) is no place to stand though the painted walk lets the body by
+        if (w.canWalk(s, x, y) && !b.map.props.some((q) => q.solid && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)) return [x, y];
       }
       throw new Error('no tile beside the hearth');
     },
@@ -234,10 +236,13 @@ window.__tend = (() => {
       s.pos = this.hearthSpot();
       s.state.player.at = s.pos;
       this.setHour(19);
+      const said = [];
       for (let i = 0; i < 12 && ((s.state.player.fires[HEARTH] || {}).until || 0) < dawn; i++) {
-        if (this.feed(HEARTH) !== 'fed') this.setHour(this.hour() + 1);
+        const r = this.feed(HEARTH);
+        if (r !== 'fed') { said.push(r); this.setHour(this.hour() + 1); }
       }
       g().world.bind(s);
+      window.__hearthSaid = said.join(' / ') + ' (at ' + s.pos.join(',') + ', until ' + ((s.state.player.fires[HEARTH] || {}).until || 0) + ')';
       return ((s.state.player.fires[HEARTH] || {}).until || 0) >= dawn;
     },
   };
@@ -478,7 +483,7 @@ async function run(page: Page, url: string): Promise<void> {
 
   // the hearth by Maru's door keeps the whole first night: the task is not met by it
   const dawn = await page.eval<boolean>('__tend.keepHearthToDawn(850000)');
-  if (!dawn) throw new Error('the hearth did not burn the first night');
+  if (!dawn) throw new Error(`the hearth did not burn the first night: ${await page.eval<string>('window.__hearthSaid')}`);
   await me.setHour(5.5);
   await page.waitFor(`!__tend.tracker().includes('Bring it to')`, 'the long night to stay unmet after the hearth', 5000);
   await me.snap('hearth-night-unmet');

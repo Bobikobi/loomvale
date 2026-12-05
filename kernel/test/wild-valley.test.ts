@@ -166,8 +166,8 @@ describe('the valley animals', () => {
     const roe = w.animals.find((a) => a.kind === 'core/roe' && a.spot === 15)!;
     const sp = spotOf(roe.spot);
     const start = 2 * HOUR;
-    // the player waits out of sight 14 tiles east, so the roe is stepped and calm
-    s.player.at = [sp.x + 14, sp.y];
+    // the player waits out of sight 18 tiles east (past the sparrows of the village, whose flight would alarm the roe), so the roe is stepped and calm
+    s.player.at = [sp.x + 18, sp.y];
     run(w, s, start, start + 4_000);
     expect(['IDLE', 'GRAZE', 'WANDER']).toContain(roe.c.state);
     // then walks west at it, a tile every walk step, until two tiles from its anchor
@@ -175,7 +175,7 @@ describe('the valley animals', () => {
     let ms = start + 4_000;
     let fled = false;
     const walk = walkableFor(bundle);
-    for (let x = sp.x + 13; x >= sp.x + 2; x--) {
+    for (let x = sp.x + 17; x >= sp.x + 2; x--) {
       if (walk(x, sp.y, s.player)) s.player.at = [x, sp.y];
       ms += bundle.params.walk_step_ms;
       wildStep(bundle, w, s, sense, ms);

@@ -1,8 +1,8 @@
 /**
  * pnpm valley:deadmap [--dir <scene folder>]
  *
- * The valley's dead screens (public #1028, F8), offline, on public data only: the painted scene `game/painted/valley-blk2x3.json` names, which `pnpm bundle`
- * places at `game/public/painted/valley-blk2x3/` (`--dir` points elsewhere). The numbers and the formula are in dead-screens.ts. This file reads the pictures and
+ * The valley's dead screens (public #1028, F8), offline, on public data only: the painted scene `game/painted/valley-v1.json` names, which `pnpm bundle`
+ * places at `game/public/painted/valley-v1/` (`--dir` points elsewhere). The numbers and the formula are in dead-screens.ts. This file reads the pictures and
  * the scene, composes the valley's day picture from the unit layers (ground, then the walls' alpha, then every placed object from its unit's sheet, by foot row),
  * and writes to `.scratch/f8/` (never git): `heat.png` (emptiness over the valley, the route and the ten picks), `windows.csv` (every window), `table.md` (the
  * ten emptiest screens on the route) and `crops/NN-<x>-<y>.png` (each of the ten, 640 x 360). Python's Pillow decodes the WebP layers.
@@ -162,7 +162,7 @@ interface Row {
 }
 
 function main(): void {
-  const manifest = JSON.parse(readFileSync(join(PAINTED_MANIFESTS, 'valley-blk2x3.json'), 'utf8')) as Manifest;
+  const manifest = JSON.parse(readFileSync(join(PAINTED_MANIFESTS, 'valley-v1.json'), 'utf8')) as Manifest;
   const dir = resolve(arg('dir', join(PAINTED_OUT, manifest.scene)));
   const out = join(REPO_ROOT, '.scratch', 'f8');
   const listed = new Map(manifest.files.map((f) => [f.path, f]));
