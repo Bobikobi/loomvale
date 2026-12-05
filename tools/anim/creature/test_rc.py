@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Tests of rc.py, the roe clip cutter: its width gate and its scale for the front and back views. No network, no files written
+outside a temp folder. Run: python3 -I tools/anim/creature/test_rc.py"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import rc  # noqa: E402
+
+# The rear drink as it was cut on 2026-12-05 with the scale taken from the top of the figure: it passed gates a-f, and the animal
+# is 1.64 times as wide as the shipped one.
+OLD_DRINK_BACK = HERE / "fixtures" / "roe_drink_back_head_scale.png"
+
+
+def grid_of(frames, path, scale=5):
+    """A drawn grid made from kit frames: eight figures on flat grey in one row, `scale` times their size."""
+    cells = []
+    for a in frames:
+        x0, x1, y0, y1 = rc.bbox(a[..., 3] > 0)
+        cells.append(Image.fromarray(a[y0:y1 + 1, x0:x1 + 1]).resize(((x1 - x0 + 1) * scale, (y1 - y0 + 1) * scale), Image.NEAREST))
+    step = max(c.width for c in cells) + 120
+    high = max(c.height for c in cells) + 100
+    grid = Image.new("RGBA", (step * len(cells), high), (200, 200, 200, 255))
+    for i, c in enumerate(cells):
+        grid.alpha_composite(c, (i * step + (step - c.width) // 2, high - 50 - c.height))
+    grid.convert("RGB").save(path)
+
+
+class WidthGateTest(unittest.TestCase):
+    def test_the_shipped_idle_and_walk_pass_in_every_view(self):
+        for view in ("left", "front", "back"):
+            for verb in ("idle", "walk"):
+                verdict, text, _ = rc.width_gate(rc.sheet_frames(rc.K / f"roe_{verb}_{view}.png"), view)
+                self.assertEqual(verdict, "PASS", f"{verb} {view}: {text}")
+
+    def test_the_rear_drink_scaled_by_its_hump_fails(self):
+        verdict, text, ratios = rc.width_gate(rc.sheet_frames(OLD_DRINK_BACK), "back")
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertGreater(ratios["torso"], 1.4)
+        self.assertGreater(ratios["hoof"], 1.4)
+
+
+class FleckTest(unittest.TestCase):
+    RAMPS = [(29, 18, 18), (181, 117, 68)]
+    BROWN, DARK = RAMPS[1], RAMPS[0]
+    GREEN, WATER, CREAM = (31, 61, 43), (143, 148, 168), (235, 211, 162)
+
+    def frame(self):
+        a = np.zeros((128, 128, 4), np.uint8)
+        a[60:121, 50:80] = (*self.BROWN, 255)
+        return a
+
+    def put(self, a, y, x, rgb):
+        a[y, x] = (*rgb, 255)
+
+    def test_a_fleck_that_touches_the_figure_at_the_ground_is_made_clear(self):
+        a = self.frame()
+        for x, rgb in ((60, self.GREEN), (61, self.GREEN), (62, self.WATER), (63, self.CREAM)):
+            self.put(a, 121, x, rgb)
+        out = rc.strip_flecks(a, 122, self.RAMPS)
+        self.assertEqual(int(out[121, 60:64, 3].sum()), 0)
+        self.assertTrue((out[:121] == a[:121]).all())
+
+    def test_what_a_fleck_leaves_hanging_loose_goes_with_it(self):
+        a = self.frame()
+        self.put(a, 121, 60, self.WATER)
+        self.put(a, 122, 61, self.BROWN)  # joined to the figure only through the fleck
+        out = rc.strip_flecks(a, 122, self.RAMPS)
+        self.assertEqual((int(out[121, 60, 3]), int(out[122, 61, 3])), (0, 0))
+
+    def test_what_is_the_animals_or_not_a_fleck_stays(self):
+        a = self.frame()
+        self.put(a, 110, 65, self.WATER)  # inside the figure, not on its edge
+        self.put(a, 70, 50, self.WATER)  # on the edge, far above the ground
+        self.put(a, 121, 55, self.DARK)  # a ramp colour (and b > r would not matter)
+        self.put(a, 121, 70, self.CREAM)  # pale alone: no green and no blue beside it
+        for x in range(50, 70):
+            self.put(a, 120, x, self.GREEN)  # 20 px: too big to be a fleck
+        self.assertTrue((rc.strip_flecks(a, 122, self.RAMPS) == a).all())
+
+    def test_the_shipped_idle_is_untouched(self):
+        ramps = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for r in json.loads((HERE / "roe-pack.json").read_text())["ramps"] for h in r["steps"]]
+        for view in ("left", "front", "back"):
+            row = rc.ref_stats(view)["row"]
+            for a in rc.sheet_frames(rc.K / f"roe_idle_{view}.png"):
+                self.assertTrue((rc.strip_flecks(a, row, ramps) == a).all(), view)
+
+
+class ScaleTest(unittest.TestCase):
+    def test_a_rear_figure_without_its_head_keeps_the_idle_size(self):
+        idle = rc.sheet_frames(rc.K / "roe_idle_back.png")
+        low = []
+        for a in idle:
+            b = a.copy()
+            top = rc.bbox(b[..., 3] > 0)[2]
+            b[: top + 20] = 0  # the head and neck gone: the figure is 20 px lower, the animal is the same size
+            low.append(b)
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_of(low, Path(tmp) / "grid.png")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc.cut(str(Path(tmp) / "grid.png"), "back", tmp, flip=False)
+            cut = [np.array(Image.open(Path(tmp) / f"f{i:02d}.png")) for i in range(8)]
+        verdict, text, _ = rc.width_gate(cut, "back")
+        self.assertEqual(verdict, "PASS", text)
+        height = float(np.median([np.ptp(np.nonzero(f[..., 3])[0]) + 1 for f in cut]))
+        idle_height = float(np.median([np.ptp(np.nonzero(f[..., 3])[0]) + 1 for f in idle]))
+        self.assertAlmostEqual(height, idle_height - 20, delta=2)
+
+
+class RefusalTest(unittest.TestCase):
+    def test_a_job_folder_that_names_no_verb_is_refused_and_a_given_verb_wins(self):
+        for out in ("jobs/graze_back", "jobs/r3-graze-back"):
+            with self.assertRaises(SystemExit):
+                rc.clip_verb(out)
+        self.assertEqual(rc.clip_verb("jobs/graze-back-2"), "graze")
+        self.assertEqual(rc.clip_verb("jobs/r3-graze-back", "drink"), "drink")
+
+    def test_a_grid_holding_fewer_figures_than_asked_fails_the_cut(self):
+        idle = rc.sheet_frames(rc.K / "roe_idle_left.png")
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_of(idle[:7], Path(tmp) / "grid.png")
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "7 figures found, 8 asked"):
+                rc.cut(str(Path(tmp) / "grid.png"), "left", tmp, flip=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "709 rows (650 with art, 59 n/a): 5 16px, 276 rich, 258 drawn clip, 111 code-drawn, 0 missing",
+  "summary": "709 rows (650 with art, 59 n/a): 5 16px, 276 rich, 265 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 276,
-    "drawn clip": 258,
-    "code-drawn": 111,
+    "drawn clip": 265,
+    "code-drawn": 104,
     "missing": 0,
     "n/a": 59
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 36,
-      "code-drawn": 54,
+      "drawn clip": 43,
+      "code-drawn": 47,
       "missing": 0,
       "n/a": 0
     },
@@ -1493,31 +1493,31 @@
       "id": "core/roe:alert:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_alert_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_alert_back.png"
     },
     {
       "id": "core/roe:alert:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_alert_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_alert_front.png"
     },
     {
       "id": "core/roe:alert:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_alert_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_alert_left.png"
     },
     {
       "id": "core/roe:drink:back",
@@ -1533,21 +1533,21 @@
       "id": "core/roe:drink:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_drink_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_drink_front.png"
     },
     {
       "id": "core/roe:drink:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_drink_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_drink_left.png"
     },
     {
       "id": "core/roe:graze:back",
@@ -1563,21 +1563,21 @@
       "id": "core/roe:graze:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_graze_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_graze_front.png"
     },
     {
       "id": "core/roe:graze:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 7,
+      "note": "core/base-kit:creatures/roe_graze_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_graze_left.png"
     },
     {
       "id": "core/roe:idle:back",

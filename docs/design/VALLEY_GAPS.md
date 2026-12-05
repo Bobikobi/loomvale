@@ -221,11 +221,11 @@ What the numbers hide (DECISIONS 2026-11-28, #929):
 pose of the walk sheet, `game/src/work.ts` `POSES`), kindle and feed (fire), craft, eat, restore (the mend), set_snare, dress,
 accept and turn-in (talk). With no clip the figure keeps the walk sheet or a code-drawn motion (`game/src/clips.ts` header).
 
-**Creatures.** 6 kinds in the valley (sparrow, crow, trout, hare, roe, wolf; `map.creatures.kinds`) on 41 spots. The kit holds 36 sheets:
-walk and idle, 3 views, 6 kinds (+ the roe's still). `CREATURE_CLIP_VERBS` is `walk`, `idle`, `graze`, `drink` and `alert` (`schema/src/index.ts`;
-the last three since 05.12, public #1027), the kit draws walk and idle, and the client draws exactly those two (`game/src/scenes/wildlife.ts` `dress`). The kernel steps 10 states (SLEEP, IDLE, GRAZE,
+**Creatures.** 6 kinds in the valley (sparrow, crow, trout, hare, roe, wolf; `map.creatures.kinds`) on 41 spots. The kit holds 43 sheets:
+walk and idle, 3 views, 6 kinds, and since 05.12 the roe's graze and drink (side, front) and alert (3 views) (+ the roe's still). `CREATURE_CLIP_VERBS` is `walk`, `idle`, `graze`, `drink` and `alert` (`schema/src/index.ts`;
+the last three since 05.12, public #1027), and the client plays each sheet the kit has for a pose (`game/src/wild-view.ts` `wildSheet`). The kernel steps 10 states (SLEEP, IDLE, GRAZE,
 WANDER, ALERT, FLEE, DEFEND, STALK, CHASE, RETURN; `kernel/src/wild/types.ts:11`) and the client shows every one as a walk or an
-idle. The carcass has a stand-in (the animal's front pose turned a quarter, shrinking in quarter steps, #959).
+idle, but for the roe's grazing, drinking and standing on guard (its graze and drink from behind keep the code dip). The carcass has a stand-in (the animal's front pose turned a quarter, shrinking in quarter steps, #959).
 
 **Townspeople.** Two, both still on `SIXTEEN_PX_LEFT`: the elder (Maru) and the trader (Pell), each with a 16 px blink clip. They walk
 rounds (`core/maru-round-east`, `core/maru-round-west`, `core/pell-ferry` in `map.json`) with no walk clip. How they are drawn on
