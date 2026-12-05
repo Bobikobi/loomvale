@@ -113,7 +113,7 @@ export function readRequired(gapsMd: string, races: readonly string[], creatures
   const cols = b7 === undefined ? undefined : b7.split('|')[3];
   if (cols !== undefined) {
     for (const seg of cols.split(/;(?![^()]*\))/)) {
-      const m = /^\s*(alert|flee|graze|sleep|drink)\b(.*?)(\d+)(?: kinds?)?(?: \(([^)]*)\))?\s*x\s*(\d+)/i.exec(seg);
+      const m = /^\s*(alert|flee|run|graze|sleep|drink)\b(.*?)(\d+)(?: kinds?)?(?: \(([^)]*)\))?\s*x\s*(\d+)/i.exec(seg);
       if (m === null) continue;
       const named = creatures.filter((c) => new RegExp(`\\b${c}\\b`).test(`${m[2]!} ${m[4] ?? ''}`));
       for (const body of named.length > 0 ? named : creatures) out.push({ gap: 'B7', body, verb: m[1]!.toLowerCase(), views: Number(m[5]) });

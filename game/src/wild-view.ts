@@ -13,7 +13,7 @@ export interface WildDrawn {
   at: [number, number];
   /** the unit step it is walking along now, or the way it faces when it stands */
   heading: [number, number];
-  /** tiles it covers in this think: 0 standing, about 4 at a walk, 8 at a run */
+  /** tiles it covers in this think: 0 standing, 1 or 2 at a walk and 3 or 4 at a run at the shipped paces */
   tiles: number;
 }
 
@@ -81,6 +81,11 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
 }
 
 export type WildVerb = CreatureClipInfo['verb'];
+
+/** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
+export function wildRuns(tiles: number, walkStepMs: number): boolean {
+  return tiles > Math.ceil(THINK_MS / walkStepMs);
+}
 
 /**
  * The verb a pose asks for. A moving animal runs when it flees, or when it covers more tiles in a think than a walk does (`fast`:

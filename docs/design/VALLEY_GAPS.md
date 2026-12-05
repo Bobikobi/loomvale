@@ -260,7 +260,7 @@ The gap, one line per thing a player would see missing. A sheet is one kit PNG (
 | B4 | Figure verbs the route needs and no clip exists for: kindle (and feed), craft, eat, restore (the mend), set_snare, talk | 6 verbs x 3 views = 18 human sheets; 54 with elf and skeleton |
 | B5 | Gather (crouch to pick) and rest | Named candidates in #929 |
 | B6 | Dress a carcass; an animal hit, dying, lying and shrinking | #930 |
-| B7 | An animal that grazes, looks up (alert), runs or flies, sleeps, drinks: shown today as a walk or an idle | Alert 6 kinds x 3 views = 18; flee (run for hare, roe, wolf; fly for sparrow, crow) 5 kinds x 3 = 15; graze 6 x 3 = 18; sleep 3 kinds (wolf, hare, roe) x 1 view = 3; drink 2 kinds (roe, wolf) x 1 view = 2. 56 sheets |
+| B7 | An animal that grazes, looks up (alert), runs or flies, sleeps, drinks: shown today as a walk or an idle | Alert 6 kinds x 3 views = 18; run 3 kinds (hare, roe, wolf) x 3 = 9; flee 2 kinds (sparrow, crow: they fly) x 3 = 6; graze 6 x 3 = 18; sleep 3 kinds (wolf, hare, roe) x 1 view = 3; drink 2 kinds (roe, wolf) x 1 view = 2. 56 sheets |
 | B8 | The two townspeople have no walk, talk or idle, and their bodies are 16 px | 2 stills and 18 sheets (2 bodies x idle, walk, talk x 3 views), after the owner's ruling |
 | B9 | No list of moving things and no CI step that checks each has a clip or a waiver | The list above as data, with a check |
 | B10 | The wolf's bite, leap and threat exist only in the drafts store | 3 takes to review, 0 new pictures |

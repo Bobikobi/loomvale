@@ -204,6 +204,30 @@
   },
   {
    "gap": "B7",
+   "body": "hare",
+   "verb": "run",
+   "views": 3,
+   "inGame": 0,
+   "draftOnly": 0
+  },
+  {
+   "gap": "B7",
+   "body": "roe",
+   "verb": "run",
+   "views": 3,
+   "inGame": 0,
+   "draftOnly": 0
+  },
+  {
+   "gap": "B7",
+   "body": "wolf",
+   "verb": "run",
+   "views": 3,
+   "inGame": 0,
+   "draftOnly": 0
+  },
+  {
+   "gap": "B7",
    "body": "crow",
    "verb": "flee",
    "views": 3,
@@ -212,31 +236,7 @@
   },
   {
    "gap": "B7",
-   "body": "hare",
-   "verb": "flee",
-   "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
-  },
-  {
-   "gap": "B7",
-   "body": "roe",
-   "verb": "flee",
-   "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
-  },
-  {
-   "gap": "B7",
    "body": "sparrow",
-   "verb": "flee",
-   "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
-  },
-  {
-   "gap": "B7",
-   "body": "wolf",
    "verb": "flee",
    "views": 3,
    "inGame": 0,

@@ -11,7 +11,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 
 Cells: 478; in game 222, draft only 62, missing 194. Cells the game asks for: 344, of which missing 104. Tagged drafts counted: 12329.
 
-Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 6 in game, 4 draft only, 100 with neither. A view counts once; the three-quarter and top views are not counted toward these.
+Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 6 in game, 4 draft only, 100 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
 | gap | verb | bodies | views asked | in game | draft only | neither |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,8 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | B4 | `set_snare` | human, elf, skeleton | 9 | 0 | 0 | 9 |
 | B4 | `talk` | human, elf, skeleton | 9 | 0 | 2 | 7 |
 | B7 | `alert` | crow, hare, roe, sparrow, trout, wolf | 18 | 3 | 0 | 15 |
-| B7 | `flee` | crow, hare, roe, sparrow, wolf | 15 | 0 | 0 | 15 |
+| B7 | `run` | hare, roe, wolf | 9 | 0 | 0 | 9 |
+| B7 | `flee` | crow, sparrow | 6 | 0 | 0 | 6 |
 | B7 | `graze` | crow, hare, roe, sparrow, trout, wolf | 18 | 2 | 1 | 15 |
 | B7 | `sleep` | hare, roe, wolf | 3 | 0 | 0 | 3 |
 | B7 | `drink` | roe, wolf | 2 | 1 | 1 | 0 |

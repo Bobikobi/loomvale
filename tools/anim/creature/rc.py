@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rc.py cut GRID VIEW OUT [--flip|--noflip] [--n 8] [--keep-gaps] [--flecks] : GRID -> OUT/raw (cut, one scale, unaligned) and OUT/f00..f07.png (128x128 kit frames)
    rc.py gate OUT VIEW [VERB]                         : gates on OUT/raw numbers (+ aligned extras) against the shipped idle of the view; VERB (walk, idle,
-                                                       graze, drink, alert, run) is the first word of OUT's folder name when left out, and gate refuses to run without one
+                                                       graze, drink, alert) is the first word of OUT's folder name when left out, and gate refuses to run without one
    rc.py cut GRID VIEW OUT --lead [--noflip] [--flecks] : a lead's grid of five figures (standing, three lowering, grazing); side view
                                                        also stands each figure by its rear hoof (see the lead's bars below)
    rc.py lead OUT VIEW                                : the five bars of a lead on OUT/f01..f03 of such a cut (view left or front)
@@ -234,7 +234,7 @@ def place_gate(frames, view):
     """Gate h, place: the clip's median stands within PLACE_BAR px of the idle's, else the animal jumps sideways as it starts the clip.
     In the front and back views it reads the box's middle while the cutter aligns the torso's: a head or ear reaching far to one side
     would fail it with the body in place.
-    tools/test/creature-placement.test.ts holds the packed sheets to the same bar in CI. A walk's or a run's stride moves both measures: N/A."""
+    tools/test/creature-placement.test.ts holds the packed sheets to the same bar in CI. A walk's stride moves both measures: N/A."""
     ref = sheet_frames(K / f"roe_idle_{view}.png")
     mid, got = (float(np.median([stands_at(f[..., 3] > 0, view) for f in fr])) for fr in (ref, frames))
     return ("PASS" if abs(got - mid) <= PLACE_BAR else "FAIL", f"{'hind feet' if view == 'left' else 'box middle'} x {got:.1f} vs idle {mid:.1f}: {got - mid:+.1f} px (bar {PLACE_BAR})")
@@ -593,7 +593,7 @@ def step(a, b):
     return int(d.sum())
 
 
-VERBS = ("walk", "idle", "graze", "drink", "alert", "run")  # CREATURE_CLIP_VERBS, schema/src/index.ts
+VERBS = ("walk", "idle", "graze", "drink", "alert")  # CREATURE_CLIP_VERBS, schema/src/index.ts
 
 
 def clip_verb(out, verb=None):
@@ -630,7 +630,7 @@ def gate(out, view, verb=None):
     else:
         res["c_height"] = ("N/A", f"the top of the figure is the head in this view (bbox height {min(r['h'] for r in raw)}-{max(r['h'] for r in raw)} vs idle {ref['h']:.0f}); size is gate g")
     res["g_width"] = width_gate(fr, view)[:2]
-    res["h_place"] = place_gate(fr, view) if clip not in ("walk", "run") else ("N/A", "a stride moves the feet and the box")
+    res["h_place"] = place_gate(fr, view) if clip != "walk" else ("N/A", "a stride moves the feet and the box")
     # d: specks (raw before the cleanup, and the kit frame after)
     rs = sum(r["specks"] for r in raw)
     fs = 0

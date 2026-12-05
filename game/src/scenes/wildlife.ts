@@ -11,7 +11,7 @@ import { type CreatureSprites, creatureFrame, creatureSheets, creatureX, viewOfH
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
-import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet } from '../wild-view';
+import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet, wildRuns } from '../wild-view';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -142,7 +142,7 @@ export class WildLife {
     const face = viewOfHeading(drawn.heading, d.dir);
     if (face) d.dir = face.dir;
     const walkTiles = THINK_MS / this.b.params.walk_step_ms;
-    const { verb, found, dip } = wildSheet(this.b.sprites as CreatureSprites, kind, drawn.pose, c.state, d.dir, drawn.tiles > walkTiles);
+    const { verb, found, dip } = wildSheet(this.b.sprites as CreatureSprites, kind, drawn.pose, c.state, d.dir, wildRuns(drawn.tiles, this.b.params.walk_step_ms));
     if (!found) return dip;
     if (verb !== d.verb) {
       d.verb = verb;
