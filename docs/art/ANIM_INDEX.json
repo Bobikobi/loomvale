@@ -1,14 +1,14 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 382,
+  "cells": 388,
   "in game": 209,
-  "draft only": 60,
-  "missing": 113,
+  "draft only": 63,
+  "missing": 116,
   "asked": 254,
   "askedMissing": 29
  },
- "tagged_drafts": 12189,
+ "tagged_drafts": 12196,
  "required": [
   {
    "gap": "B4",
@@ -264,7 +264,7 @@
    "verb": "graze",
    "views": 3,
    "inGame": 0,
-   "draftOnly": 0
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -7610,6 +7610,39 @@
     },
     {
      "body": "roe",
+     "verb": "push",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "push",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "push",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "roe",
      "verb": "idle",
      "view": "front",
      "state": "in game",
@@ -7648,6 +7681,39 @@
      "groups": [
       "03e8a3624eece5f6"
      ]
+    },
+    {
+     "body": "roe",
+     "verb": "graze",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "graze",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "graze",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
     }
    ]
   },
