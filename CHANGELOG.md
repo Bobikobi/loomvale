@@ -13,6 +13,7 @@ What players notice
 - Rain and wind have sound. Rain follows the sky, is quieter and muffled inside a shop, and the wind follows the gusts you see on the grass and trees. The old fixed wind loop is gone (#1101).
 - The pool of light under a standing lantern falls off smoothly, with no rings or checker. At night the largest step between neighbouring rings was 27 to 43 L* and is now 2.85 (#1121).
 - The cloud shade over the painted valley has soft edges, with a rim of about 19 units where it was 1.3, and no longer repeats like wallpaper (#1108).
+- The marks on still water are drawn one pixel of the painting at a time, a third of their old size and drifting a third as fast, so the pale blocks along the shores are gone (#1126).
 - Once, at the dawn after the long night, one far shape shows on the horizon above the mist, with no name. Every other view past the valley's edge stays mist. What the shape looks like is still open, so the design is recorded and nothing is drawn yet (#1114).
 
 What creators notice
