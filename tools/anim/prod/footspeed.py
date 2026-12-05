@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Gate (g), the foot speed of a walking clip: how far the planted foot travels under the body from one pose to the next. Library plus CLI.
-numpy + Pillow only, no paths of its own.
+numpy + Pillow only; the one file it reads of its own is the game's params (`PARAMS`).
 
 A walk or run sheet is played distance-locked (game/src/work.ts `poseFrame`): the pose shown is the one for the art pixels walked, so
 the cycle must be as long as the strides the game covers. Poses come at most `POSES_PER_S_MAX` (30) a second (two 60 Hz frames a pose),
 so a pose must cover at least pace / 30 art px of ground. A drawn clip that bounces in place (PixelLab, 28.11: the walk 4.7 art px a pose,
-the run 4.5) holds its feet only up to 4.5 x 30 = 140 px/s; the game's walk pace is 337 px/s, its run 674 px/s at every second pose.
+the run 4.5) holds its feet only up to 4.5 x 30 = 140 px/s; the game's empty-handed walk is 64000 / 364 = 175.8 art px/s, its run 351.6, its sneak 87.9 (read from `content/core/params.json`, see `paces_from_params`).
+A walk drawn for the game's pace holds the foot at 175.8 / 30 = 5.9 art px a pose; the 28.11 bounce-in-place clips (4.5-4.7) sit under it.
 
   foot step      the planted foot's travel along the ground (x) between two poses it is on the ground in both, in raw px
   art step       raw step x fit (`fit_permille`/1000 of the clip's kit row; default 0.719, the human left clips) x GAME_SCALE: the sheet is
                  shown at the kit's 67 px figure, the painted lands reduce it to the figure's 50 (game/src/contact.ts, DECISIONS 2026-11-29), so a
                  step on screen is 50/67 of the sheet's (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
   poses/s        the poses a second the game would have to show to hold the foot at a pace: pace / art step
-  gate (g)       PASS when, at every pace the clip is meant for (walk 11.2, run 22.5 by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
+  gate (g)       PASS when, at every pace the clip is meant for (walk 5.9, run 11.7 at the figure's art px, the walk by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
                  (step) EVERY art step is >= it, and (spread) the longest step is at most SPREAD_MAX times the shortest. The median alone passed a cycle of
                  alternating short and long steps (5.12, the figure-walk lane): the short steps are poses the engine drops at 30 a second, and the long ones are
                  the planted foot sliding; (stall) at most a third of the steps may be a plant (a foot held on two poses). `why` names the checks that failed.
@@ -29,7 +30,23 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-PACE_WALK, PACE_RUN, PACE_SNEAK = 337.0, 674.0, 168.0      # art px a second: 64 px / walk_step_ms 190, run_div 2, sneak_mul 2
+PARAMS = Path(__file__).resolve().parents[3] / "content" / "core" / "params.json"
+TILE_ART_PX = 64                                           # art px a tile: the pace is TILE_ART_PX * 1000 / ms a tile
+
+
+def paces_from_params(path=PARAMS):
+    """(walk, run, sneak) in art px a second from the game's params, the way the kernel takes them (kernel/src/load.ts `gaitStepMs`): the walk is the
+    LIGHT step (`load.light_step_ms`, 364 ms: the empty-handed pace pick of 2026-11-29, game/src/config.ts), not `walk_step_ms` (406, the steady load);
+    the run takes that step divided by `gait.run_div` (whole division), the sneak times `gait.sneak_mul`."""
+    import json
+    p = json.loads(Path(path).read_text())["params"]
+    walk_ms = p["load"]["light_step_ms"]["value"]
+    run_ms = walk_ms // p["gait"]["run_div"]["value"]
+    sneak_ms = walk_ms * p["gait"]["sneak_mul"]["value"]
+    return tuple(TILE_ART_PX * 1000.0 / ms for ms in (walk_ms, run_ms, sneak_ms))
+
+
+PACE_WALK, PACE_RUN, PACE_SNEAK = paces_from_params()
 PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK}
 POSES_PER_S_MAX = 30
 FIT = 0.719
@@ -121,7 +138,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="gate (g): the planted foot's travel per pose of a side-view clip")
     ap.add_argument("dirs", nargs="+", help="folders of the clip's frames (p*.png or f*.png, 128 x 128)")
     ap.add_argument("--fit", type=float, default=FIT, help="the clip's fit_permille / 1000")
-    ap.add_argument("--run", action="store_true", help="also hold the clip to the run pace (674 px/s at every second pose)")
+    ap.add_argument("--run", action="store_true", help="also hold the clip to the run pace (351.6 art px/s, params.json)")
     a = ap.parse_args()
     for d in a.dirs:
         verdict, info = gate_g(load(d), a.fit, (PACE_WALK, PACE_RUN) if a.run else (PACE_WALK,))
