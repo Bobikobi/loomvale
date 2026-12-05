@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "739 rows (680 with art, 59 n/a): 5 16px, 306 rich, 265 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 265 drawn clip, 122 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 306,
     "drawn clip": 265,
-    "code-drawn": 104,
+    "code-drawn": 122,
     "missing": 0,
     "n/a": 59
   },
@@ -38,7 +38,7 @@
       "16px": 0,
       "rich": 0,
       "drawn clip": 43,
-      "code-drawn": 47,
+      "code-drawn": 65,
       "missing": 0,
       "n/a": 0
     },
@@ -1310,6 +1310,36 @@
       "sheet": "content/kit/core/creatures/crow_idle_left.png"
     },
     {
+      "id": "core/crow:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/crow:walk:back",
       "kind": "creature clip",
       "where": "-",
@@ -1458,6 +1488,36 @@
       "note": "core/base-kit:creatures/hare_idle_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/hare_idle_left.png"
+    },
+    {
+      "id": "core/hare:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/hare:walk:back",
@@ -1610,6 +1670,36 @@
       "sheet": "content/kit/core/creatures/roe_idle_left.png"
     },
     {
+      "id": "core/roe:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/roe:walk:back",
       "kind": "creature clip",
       "where": "-",
@@ -1758,6 +1848,36 @@
       "note": "core/base-kit:creatures/sparrow_idle_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/sparrow_idle_left.png"
+    },
+    {
+      "id": "core/sparrow:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/sparrow:walk:back",
@@ -1910,6 +2030,36 @@
       "sheet": "content/kit/core/creatures/trout_idle_left.png"
     },
     {
+      "id": "core/trout:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/trout:walk:back",
       "kind": "creature clip",
       "where": "-",
@@ -2058,6 +2208,36 @@
       "note": "core/base-kit:creatures/wolf_idle_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/wolf_idle_left.png"
+    },
+    {
+      "id": "core/wolf:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/wolf:walk:back",
