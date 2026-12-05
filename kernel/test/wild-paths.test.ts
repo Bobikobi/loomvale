@@ -88,10 +88,17 @@ describe('the run home', () => {
     const run = path(threat, [20, 18]);
     expect(run[run.length - 1]).toEqual(DEN);
     for (const t of run) expect(d2(t, threat)).toBeGreaterThan(2);
-    // the whole run in think: home in one think at the run (8 tiles), then under
+    // in thinks: home at the run, and under at the next think, so the last tiles are seen before it is hidden
     const c = creature({ at: [20, 18], anchor: 'core/hare@20,10', left: 100 });
-    const out = think(HARE, c, view(OPEN, { anchorAt: DEN, player: player(threat, NOISE.run) }));
-    expect(out.events.map((e) => e.e)).toEqual(['flee', 'home']);
+    const watched = view(OPEN, { anchorAt: DEN, player: player(threat, NOISE.run) });
+    const events: string[] = [];
+    const moved: number[] = [];
+    for (let i = 0; i < 6 && !c.under; i++) {
+      events.push(...think(HARE, c, watched).events.map((e) => e.e));
+      moved.push(c.trail?.length ?? 0);
+    }
+    expect(events).toEqual(['flee', 'home']);
+    expect(moved.at(-1)).toBe(0);
     expect(c).toMatchObject({ at: DEN, under: true, left: 8 });
   });
 

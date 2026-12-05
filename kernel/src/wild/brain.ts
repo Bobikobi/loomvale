@@ -72,6 +72,8 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.back;
   delete c.runLeft;
   delete c.bolt;
+  delete c.dash;
+  delete c.turn;
   delete c.drink;
 }
 
@@ -117,7 +119,7 @@ function enterAlert(kind: WildKind, c: Creature, src: Tile, view: WildView, out:
   out.events.push({ e: 'alert', id: c.id });
 }
 
-function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut): void {
+function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, flushed = false): void {
   enter(c, 'FLEE', view);
   c.count = 0;
   c.left = WILD.fleeLost;
@@ -126,6 +128,9 @@ function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: 
   c.src = [src[0], src[1]];
   c.from = [c.at[0], c.at[1]];
   delete c.target;
+  // A burrower startled this close to its den would be gone before it moved, so it dashes first: some tiles away from
+  // the threat with one wide turn, then flat in the grass where the dash ends. One flushed out of its den runs on.
+  if (kind.flight === 'burrow' && !flushed && d2(c.at, view.anchorAt) < WILD.dash * WILD.dash) c.dash = WILD.dash + roll(c, view, WILD.dashMore);
   out.fledFrom = c.from;
   out.events.push({ e: 'flee', id: c.id });
   flee(kind, c, view, out);
@@ -221,62 +226,114 @@ function awayStep(c: Creature, src: Tile, view: WildView): Tile | undefined {
 }
 
 /**
- * One think of FLEE's run at the run's pace (HUNTING 2; BEHAVIOUR 1, flight): a burrower down its home
- * map while the threat is not between, else down the flee map. `home`: it stands at its den; `homing`:
- * it ran toward the den this step, so the distance end does not cut the run home short.
+ * The wide turn of a dash: for two of its tiles a step across the way it was running, never one that brings the threat
+ * nearer. The side is drawn when the turn starts.
  */
-function run(kind: WildKind, c: Creature, view: WildView): { home: boolean; homing: boolean; blocked: boolean } {
+function turnStep(c: Creature, src: Tile, view: WildView): Tile | undefined {
+  if (c.dash! <= WILD.turnLeft || c.dash! > WILD.turnLeft + WILD.turnTiles) return undefined;
+  if (!c.turn) c.turn = roll(c, view, 2) ? [c.face[1], c.face[0]] : [0 - c.face[1], 0 - c.face[0]];
+  const other: Tile = [0 - c.turn[0], 0 - c.turn[1]];
+  for (const way of [c.turn, other]) {
+    const t: Tile = [c.at[0] + way[0], c.at[1] + way[1]];
+    if (view.open(t[0], t[1]) && d2(t, src) >= d2(c.at, src)) {
+      // the second tile of the turn keeps the side of the first
+      c.turn = [way[0], way[1]];
+      return t;
+    }
+  }
+  return undefined;
+}
+
+/** Enters a tile of a flight and counts it off a dash. */
+function flightStep(c: Creature, t: Tile): void {
+  moveTo(c, t);
+  if (c.dash !== undefined) c.dash -= 1;
+}
+
+/**
+ * One think of FLEE's run at the run's pace (HUNTING 2; BEHAVIOUR 1, flight): a burrower down its home
+ * map while the threat is not between, else down the flee map, which is also where a dash runs. `home`:
+ * it stands at its den; `homing`: it ran toward the den this step, so the distance end does not cut the
+ * run home short; `spare`: no tile led on, with this many steps of the think's pace unused.
+ */
+function run(kind: WildKind, c: Creature, view: WildView): { home: boolean; homing: boolean; spare?: number } {
   const src = c.src ?? view.anchorAt;
   const map: Field = fleeMap(view.open, src, c.at, kind.sight + 6);
-  const home = kind.flight === 'burrow' ? homeMap(view.open, view.anchorAt, c.at, kind.roam + 4) : undefined;
+  const home = kind.flight === 'burrow' && c.dash === undefined ? homeMap(view.open, view.anchorAt, c.at, kind.roam + 4) : undefined;
   let went = false;
   const n = stepsToMove(c, view.pace.run);
   // At the cap also check the next tile in case the last stride landed at a dead end.
   const checks = n + (c.runLeft === 0 ? 1 : 0);
   for (let i = 0; i < checks; i++) {
-    if (home && same(c.at, view.anchorAt)) break;
+    if (c.dash === 0 || (home && same(c.at, view.anchorAt))) break;
     const denStep = home ? homeStep(home, c.at, src, view.open) : undefined;
-    const t = denStep ?? (valueAt(map, src[0], src[1]) === map.none ? awayStep(c, src, view) : nextTile(map, c.at, view.open));
-    if (!t) return { home: false, homing: went, blocked: true };
+    // a map that does not reach the animal (the threat cut off from its ground, or past the box) leaves a straight step away
+    const t = denStep
+      ?? (c.dash === undefined ? undefined : turnStep(c, src, view))
+      ?? (valueAt(map, c.at[0], c.at[1]) === map.none ? awayStep(c, src, view) : nextTile(map, c.at, view.open));
+    if (!t) return { home: false, homing: went, spare: n - i };
     if (i === n) break;
     if (denStep) went = true;
-    moveTo(c, t);
+    flightStep(c, t);
   }
-  return { home: !!home && same(c.at, view.anchorAt), homing: went, blocked: false };
+  return { home: !!home && same(c.at, view.anchorAt), homing: went };
 }
 
 function boltOpen(view: WildView, src: Tile, t: Tile): boolean {
   return d2(t, src) >= WILD.boltClearance * WILD.boltClearance && view.open(t[0], t[1]);
 }
 
-function runBolt(kind: WildKind, c: Creature, view: WildView, path: Tile[]): void {
+/** Runs up to `n` tiles of a bolt. It ends the flight where the bolt ends or is shut, or uses up the dash of a dashing animal. */
+function runBolt(kind: WildKind, c: Creature, view: WildView, path: Tile[], n: number): void {
   const src = c.src ?? view.anchorAt;
-  const n = stepsToMove(c, view.pace.run);
-  for (let i = 0; i < n && path.length; i++) {
+  let shut = false;
+  for (let i = 0; i < n && path.length && c.dash !== 0; i++) {
     const t = path.pop()!;
-    if (!boltOpen(view, src, t)) return endFlee(kind, c, view, true);
-    moveTo(c, t);
+    shut = !boltOpen(view, src, t);
+    if (shut) break;
+    flightStep(c, t);
   }
-  if (!path.length) endFlee(kind, c, view, true);
+  if (!shut && path.length) return;
+  if (c.dash === undefined) return endFlee(kind, c, view, true);
+  c.dash = 0;
 }
 
+/** Gone to ground: into its den, or flat in the grass where a dash ended. `thinkUnder` brings it out at the den. */
+function toGround(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): void {
+  rest(kind, c, view);
+  c.left = WILD.denStay;
+  c.avoidUntil = view.tick + WILD.avoidSteps * THINK_MS;
+  out.events.push({ e: 'home', id: c.id });
+}
+
+/**
+ * One think of FLEE. An animal caught where no tile leads on bolts out past the threat in the same think, or ends the
+ * flight when there is no way out; it never waits in place. One that goes to ground does so in a think in which it has
+ * not moved, since it is hidden at once and its last tiles are seen first.
+ */
 function flee(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): void {
-  if (c.bolt) return runBolt(kind, c, view, c.bolt);
-  const went = run(kind, c, view);
-  if (went.home) {
-    rest(kind, c, view);
-    c.left = WILD.denStay;
-    c.avoidUntil = view.tick + WILD.avoidSteps * THINK_MS;
-    out.events.push({ e: 'home', id: c.id });
-    return;
-  }
+  if (c.dash === 0) return toGround(kind, c, view, out);
   const src = c.src ?? view.anchorAt;
   const reach = kind.sight + WILD.fleeExtra;
-  if (!went.homing && (d2(c.at, src) >= reach * reach || c.left <= 0)) return endFlee(kind, c, view);
-  if (c.runLeft !== 0) return;
-  const path = went.blocked && c.src && boltPath((x, y) => boltOpen(view, src, [x, y]), c.at, src, reach);
-  if (path) c.bolt = path;
-  else endFlee(kind, c, view, true);
+  if (c.bolt) return runBolt(kind, c, view, c.bolt, stepsToMove(c, view.pace.run));
+  const went = run(kind, c, view);
+  if (went.home) {
+    if (!c.trail?.length) toGround(kind, c, view, out);
+    return;
+  }
+  if (c.dash === undefined) {
+    if (!went.homing && (d2(c.at, src) >= reach * reach || c.left <= 0)) return endFlee(kind, c, view);
+    if (went.spare === undefined && c.runLeft !== 0) return;
+  } else if (went.spare === undefined) return;
+  const path = went.spare !== undefined && c.src ? boltPath((x, y) => boltOpen(view, src, [x, y]), c.at, src, reach) : undefined;
+  if (path) {
+    c.bolt = path;
+    return runBolt(kind, c, view, path, went.spare!);
+  }
+  if (c.dash === undefined) return endFlee(kind, c, view, true);
+  // cornered in its dash: it drops flat where it is
+  c.dash = 0;
+  if (!c.trail?.length) toGround(kind, c, view, out);
 }
 
 function endFlee(kind: WildKind, c: Creature, view: WildView, capped = false): void {
@@ -322,7 +379,7 @@ function thinkUnder(kind: WildKind, c: Creature, view: WildView, out: ThinkOut):
     delete c.flushed;
     c.under = false;
     c.at = [at[0], at[1]];
-    return enterFlee(kind, c, view.player?.at ?? view.anchorAt, view, out);
+    return enterFlee(kind, c, view.player?.at ?? view.anchorAt, view, out, true);
   }
   if (!awake(kind, view.hour)) return;
   const p = view.player;
