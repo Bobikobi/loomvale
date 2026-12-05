@@ -185,9 +185,15 @@ def places(snapped):
     return out
 
 
-def keep_foreign(old, row):
-    """The new row with every key of the old one that this tool does not write (`scale`, say) kept."""
-    return {**row, **{k: v for k, v in (old or {}).items() if k not in row}}
+def keep_foreign(old, row, redrawn=False):
+    """The new row with every key of the old one that this tool does not write (`scale`, say) kept. A `scale` was measured off the
+    old pixels: of a redrawn sheet it goes, and `pnpm art:scale --declare` measures it again."""
+    return {**row, **{k: v for k, v in (old or {}).items() if k not in row and not (redrawn and k == "scale")}}
+
+
+def differs(strip, path):
+    """Whether the sheet on disk is missing or shows other pixels than `strip` (RGBA)."""
+    return not path.exists() or not np.array_equal(np.array(Image.open(path).convert("RGBA")), np.asarray(strip))
 
 
 def main():
@@ -223,7 +229,7 @@ def main():
     place = places(snapped)
     moved = [float(np.sqrt(((pc.lab(f[..., :3][f[..., 3] > 0]) - pc.lab(g[..., :3][g[..., 3] > 0])) ** 2).sum(1)).mean())
              for k in raw for f, g in zip(raw[k], snapped[k]) if (f[..., 3] >= 128).sum() == (g[..., 3] > 0).sum()]
-    rows = {}
+    rows, redrawn = {}, set()
     for c in man["clips"]:
         key = (c["view"], c["verb"])
         sheet = f"creatures/{man['name']}_{c['verb']}_{c['view']}"
@@ -234,8 +240,11 @@ def main():
             "creature_clip": {"creature": man["creature"], "view": c["view"], "verb": c["verb"], "frame_ms": c["frame_ms"], **({"lead": c["lead"]} if "lead" in c else {}), "anchor": anchor,
                               "fit_permille": fit_of(man, c["view"]), "head": head},
         }
+        strip, path = pc.strip(snapped[key]), Path(a.kit) / f"{sheet}.png"
+        if differs(strip, path):
+            redrawn.add(sheet)
         if a.write:
-            pc.save(pc.strip(snapped[key]), Path(a.kit) / f"{sheet}.png")
+            pc.save(strip, path)
     print(f"{len(rows)} sheets; mean colour distance moved by the import {np.mean(moved):.2f} (max of a frame {max(moved):.2f}) over {len(moved)} frames")
     for k, v in rows.items():
         print(json.dumps({k: v["creature_clip"]}))
@@ -244,7 +253,7 @@ def main():
         data = json.loads(path.read_text())
         kit = data["kit"]
         kit["ramps"] = [r for r in kit.get("ramps", []) if not r["id"].startswith(f"{man['name']}-fur-")] + [{"id": r["id"], "steps": r["steps"]} for r in ramps]
-        rows = {k: keep_foreign(kit["sprites"].get(k), v) for k, v in rows.items()}
+        rows = {k: keep_foreign(kit["sprites"].get(k), v, k in redrawn) for k, v in rows.items()}
         sprites = {k: v for k, v in kit["sprites"].items() if not (k.startswith(f"creatures/{man['name']}_") and "creature_clip" in v)}
         if man.get("still") in sprites:
             sprites[man["still"]]["still_of"] = man["creature"]

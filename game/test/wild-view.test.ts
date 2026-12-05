@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildIdleTime, wildPose, wildSheet, wildVerb } from '../src/wild-view';
+import { wildDrawnAt, wildIdleElapsed, wildIdleTime, wildPose, wildSheet, wildVerb } from '../src/wild-view';
 
 type Sample = Parameters<typeof wildDrawnAt>[0];
 function animal({ c, ...over }: Partial<Omit<Sample, 'c'>> & { c?: Partial<Creature> } = {}): Sample & { kind: string } {
@@ -121,6 +121,13 @@ describe('the frame of a sheet with a lead', () => {
   test('starts at the first frame, plays the lead once and loops the frames after it', () => {
     expect(Array.from({ length: 19 }, (_, i) => at(100 * i, 3))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 4, 5, 6, 7, 8, 9, 3, 4]);
     expect(at(99, 3)).toBe(0);
+  });
+
+  test('a standing animal with a lead on its idle sheet never shows the lead again', () => {
+    const c = { frames: 8, frame_ms: 150, lead: 3 };
+    const shown = new Set(Array.from({ length: 200 }, (_, i) => creatureFrame(wildIdleElapsed(7, 50 * i, c), c)));
+    expect([...shown].sort()).toEqual([3, 4, 5, 6, 7]);
+    expect(wildIdleElapsed(7, 1000, { ...c, lead: 0 })).toBe(wildIdleTime(7, 1000, 8 * 150));
   });
 
   test('with no lead the whole sheet loops', () => {

@@ -11,7 +11,7 @@ import { type CreatureSprites, creatureFrame, creatureSheets, creatureX, viewOfH
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
-import { type WildVerb, wildDrawnAt, wildIdleTime, wildPose, wildSheet } from '../wild-view';
+import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet } from '../wild-view';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -154,7 +154,7 @@ export class WildLife {
     const walkTiles = THINK_MS / this.b.params.walk_step_ms;
     const quick = verb === 'walk' && drawn.tiles > walkTiles ? walkTiles / drawn.tiles : 1;
     // an idle sheet standing in for a pose it does not draw is held on its first frame
-    const elapsed = verb === 'idle' ? (drawn.pose === 'idle' ? wildIdleTime(c.id, now, found.frames * found.frame_ms) : 0) : now - d.start;
+    const elapsed = verb === 'idle' ? (drawn.pose === 'idle' ? wildIdleElapsed(c.id, now, found) : 0) : now - d.start;
     d.spr.setFrame(creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick })).setFlipX(found.flip);
     // a quarter of a world unit is one art pixel: the image is placed on that grid
     const at4 = (v: number) => Math.round(v * 4) / 4;

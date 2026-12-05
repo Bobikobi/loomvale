@@ -2,10 +2,12 @@
 """Tests of tools/anim/prod/packcreature.py: what a run keeps when a creature gains a clip. No network, no files.
 Run: python3 -I tools/anim/creature/test_pack.py"""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "prod"))
@@ -35,6 +37,19 @@ class KeepTest(unittest.TestCase):
         new = {"file": "a.png", "frames": 10}
         self.assertEqual(packcreature.keep_foreign(old, new), {"file": "a.png", "frames": 10, "scale": 0.96})
         self.assertEqual(packcreature.keep_foreign(None, new), new)
+
+    def test_the_scale_of_a_redrawn_sheet_is_not_carried_over(self):
+        old = {"file": "a.png", "frames": 8, "scale": 0.96, "still_of": "core/roe"}
+        self.assertEqual(packcreature.keep_foreign(old, {"file": "a.png", "frames": 8}, redrawn=True), {"file": "a.png", "frames": 8, "still_of": "core/roe"})
+
+    def test_a_sheet_is_redrawn_when_its_pixels_differ_from_the_file(self):
+        a = frame(40, 104, 30, 98)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.png"
+            self.assertTrue(packcreature.differs(a, path))
+            Image.fromarray(a, "RGBA").save(path)
+            self.assertFalse(packcreature.differs(a, path))
+            self.assertTrue(packcreature.differs(frame(40, 104, 31, 98), path))
 
 
 if __name__ == "__main__":

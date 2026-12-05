@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """rc.py cut GRID VIEW OUT [--flip|--noflip] [--n 8] [--keep-gaps] [--flecks] : GRID -> OUT/raw (cut, one scale, unaligned) and OUT/f00..f07.png (128x128 kit frames)
-   rc.py gate OUT VIEW                                : gates on OUT/raw numbers (+ aligned extras) against the shipped idle of the view
+   rc.py gate OUT VIEW [VERB]                         : gates on OUT/raw numbers (+ aligned extras) against the shipped idle of the view; VERB (walk, idle,
+                                                       graze, drink, alert) is the first word of OUT's folder name when left out, and gate refuses to run without one
    rc.py selftest VIEW                                : fake grid from the shipped idle strip, cut it, gate it (the cutter recovers it; idle passes)
 Cuts a drawn grid of a roe clip into kit frames (public #1027). Run with python3 -I. Reference = content/kit/core/creatures/roe_idle_VIEW.png
 (8 frames of 128). Cutting, aligning, scaling and stripping the background only: no pixel is drawn here.
@@ -105,27 +106,24 @@ def backline(m):
     return int(y1 - np.nonzero(col)[0].min() + 1)
 
 
-VIEW = "left"
-
-
-def feet(m):
+def feet(m, view):
     """(lowest row, foot x): the bottom 6 rows; side view = the centroid of the rear 55% (the muzzle of a grazing head sits in the band too),
     front and back = the middle of the band's extremes (a head between the front legs does not move them)."""
     x0, x1, y0, y1 = bbox(m)
     band = m[y1 - 5:y1 + 1]
     xs = np.nonzero(band)[1]
-    if VIEW == "left":  # the rear 55% of the body's width (hind hooves; the muzzle of a grazing head is outside it)
+    if view == "left":  # the rear 55% of the body's width (hind hooves; the muzzle of a grazing head is outside it)
         xs = xs[xs >= x1 - 0.55 * (x1 - x0)]
-    return int(y1), float(xs.mean() if VIEW == "left" else (xs.min() + xs.max()) / 2)
+    return int(y1), float(xs.mean() if view == "left" else (xs.min() + xs.max()) / 2)
 
 
-def bodyx(m):
+def bodyx(m, view):
     """x of the torso at mid height (rows between 35% and 55% of the back line above the ground): side view = its rear edge (the rump), front/back = its middle."""
     x0, x1, y0, y1 = bbox(m)
     bl = backline(m)
     sub = m[y1 - int(0.55 * bl):y1 - int(0.35 * bl) + 1]
     xs = np.nonzero(sub)[1]
-    return float(xs.max() if VIEW == "left" else (xs.min() + xs.max()) / 2)
+    return float(xs.max() if view == "left" else (xs.min() + xs.max()) / 2)
 
 
 def runs(row):
@@ -184,8 +182,8 @@ def width_gate(frames, view):
 def ref_stats(view):
     fr = sheet_frames(K / f"roe_idle_{view}.png")
     ms = [f[..., 3] > 0 for f in fr]
-    return {"bl": float(np.median([backline(m) for m in ms])), "foot": float(np.median([feet(m)[1] for m in ms])), "body": float(np.median([bodyx(m) for m in ms])),
-            "row": int(np.median([feet(m)[0] for m in ms])), "h": float(np.median([bbox(m)[3] - bbox(m)[2] + 1 for m in ms])), "frames": fr}
+    return {"bl": float(np.median([backline(m) for m in ms])), "foot": float(np.median([feet(m, view)[1] for m in ms])), "body": float(np.median([bodyx(m, view) for m in ms])),
+            "row": int(np.median([feet(m, view)[0] for m in ms])), "h": float(np.median([bbox(m)[3] - bbox(m)[2] + 1 for m in ms])), "frames": fr}
 
 
 AUTO = True
@@ -193,8 +191,6 @@ META = []
 
 
 def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
-    global VIEW
-    VIEW = view
     out = Path(out)
     (out / "raw").mkdir(parents=True, exist_ok=True)
     for old in list(out.glob("f*.png")) + list((out / "raw").glob("r*.png")):
@@ -228,6 +224,8 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
             sz[0] = 0
             big = [c for c in range(1, kc + 1) if sz[c] >= 0.4 * sz.max()]
             if 6 <= len(big) <= 9:
+                if len(big) != n:
+                    raise SystemExit(f"cut: {len(big)} figures found, {n} asked. Two merged into one piece or one split in two: fix the grid, or pass --n {len(big)} if it holds that many")
                 cys = {c: np.nonzero(lc == c)[0].mean() for c in big}
                 hs_ = float(np.median([np.ptp(np.nonzero(lc == c)[0]) + 1 for c in big]))
                 order = sorted(big, key=lambda c: cys[c])
@@ -258,7 +256,7 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
                     ys, xs = np.nonzero(msk)
                     sub = np.dstack([im.astype(np.uint8), (msk * 255).astype(np.uint8)])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
                     crops.append(sub)
-                    META.append((int(ys.max()), xs.min() + feet(sub[..., 3] > 0)[1], rowof[big[i]], idx_in_row[i]))
+                    META.append((int(ys.max()), xs.min() + feet(sub[..., 3] > 0, view)[1], rowof[big[i]], idx_in_row[i]))
                 print("components:", len(big), "frames")
                 return crops, [int(x) for x in cxs]
         per = alpha.sum(0)
@@ -276,7 +274,7 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
             xs = np.nonzero(sub[..., 3].any(0))[0]
             cr = sub[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
             crops.append(cr)
-            META.append((int(ys.max()), seams[i] + int(xs.min()) + feet(cr[..., 3] > 0)[1], 0, i))
+            META.append((int(ys.max()), seams[i] + int(xs.min()) + feet(cr[..., 3] > 0, view)[1], 0, i))
         return crops, seams
 
     def scaled(crops):
@@ -302,9 +300,9 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
 
     def place(a, dx, g=0):  # raw: feet band x centroid at ref foot; ground row at the ref's lowest row (the unaligned jitter is measured before this)
         m = a[..., 3] > 0
-        row, fx = feet(m)
+        row, fx = feet(m, view)
         canvas = np.zeros((128, 128, 4), np.uint8)
-        dy, dxx = ref["row"] - row, int(round(ref["body"] - bodyx(m))) + g
+        dy, dxx = ref["row"] - row, int(round(ref["body"] - bodyx(m, view))) + g
         ys, xs = np.nonzero(m)
         for y, x in zip(ys, xs):
             ny, nx = y + dy, x + dxx
@@ -332,7 +330,7 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
     raw = []
     for i, a in enumerate(fr):
         m = a[..., 3] > 0
-        row, fx = feet(m)
+        row, fx = feet(m, view)
         lab, k = label(m)
         szs = np.bincount(lab.ravel(), minlength=k + 1)[1:]
         rr = [q for q in meta if q[2] == meta[i][2]]
@@ -346,7 +344,7 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
     ramps = json.loads((R / "tools/anim/creature/roe-pack.json").read_text())["ramps"]
     rp = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for r in ramps for h in r["steps"]], dtype=np.uint8)
     pal = np.concatenate([pal, rp])
-    g = int(round(ref["foot"] - float(np.median([feet(place(a, ref["foot"])[..., 3] > 0)[1] for a in fr]))))  # one clip-wide shift: the median feet where the idle's are
+    g = int(round(ref["foot"] - float(np.median([feet(place(a, ref["foot"])[..., 3] > 0, view)[1] for a in fr]))))  # one clip-wide shift: the median feet where the idle's are
     print("clip-wide shift", g)
     for i, a in enumerate(fr):
         c = place(a, ref["foot"], g)
@@ -384,9 +382,19 @@ def step(a, b):
     return int(d.sum())
 
 
-def gate(out, view, load=None):
-    global VIEW
-    VIEW = view
+VERBS = ("walk", "idle", "graze", "drink", "alert")  # CREATURE_CLIP_VERBS, schema/src/index.ts
+
+
+def clip_verb(out, verb=None):
+    """The verb the gates judge: the one given, else the first word of the job folder's name. Unknown: refused, so gate f cannot be skipped unseen."""
+    v = verb or Path(out).resolve().name.split("-")[0]
+    if v not in VERBS:
+        raise SystemExit(f"gate: {v!r} is not a clip verb ({', '.join(VERBS)}): pass it as `rc.py gate OUT VIEW VERB`, or name the folder VERB-...")
+    return v
+
+
+def gate(out, view, verb=None):
+    clip = clip_verb(out, verb)
     out = Path(out)
     ref = ref_stats(view)
     raw = json.loads((out / "raw.json").read_text())["frames"]
@@ -396,11 +404,11 @@ def gate(out, view, load=None):
     # b: feet. raw jitter (before alignment): lowest-row spread and foot-x spread, in px at the common scale
     rows = [r["row"] for r in raw]; fx = [r["fx"] for r in raw]
     rspread, xspread = max(rows) - min(rows), round(max(abs(x - float(np.median(fx))) for x in fx), 1)
-    al = [feet(f[..., 3] > 0) for f in fr]
+    al = [feet(f[..., 3] > 0, view) for f in fr]
     drift = max(max(abs(r - ref["row"]), abs(x - ref["foot"])) for r, x in al)
     fxs = [a[1] for a in al]
     fdev = round(max(abs(x - float(np.median(fxs))) for x in fxs), 1)
-    ifx = [feet(f[..., 3] > 0)[1] for f in ref["frames"]]
+    ifx = [feet(f[..., 3] > 0, view)[1] for f in ref["frames"]]
     ifdev = round(max(abs(x - float(np.median(ifx))) for x in ifx), 1)
     res["b_feet"] = ("PASS" if rspread <= 1 and fdev <= max(1.5, 1.5 * ifdev) else "FAIL", f"ground-row spread in the grid {rspread}; hind-feet x drift from the clip's median, torso held still {fdev} (the shipped idle's own {ifdev}; bar max(1.5, 1.5 x that)); extra: median feet x vs idle {abs(float(np.median(fxs)) - ref['foot']):.1f}")
     # c: body height (back line) within 10% of the idle, the head drop excluded
@@ -427,8 +435,9 @@ def gate(out, view, load=None):
     # Front/back views: the head hangs in front of / behind the body and the silhouette top hardly moves, so the measure is the pose's difference
     # from the idle's first frame: the mean share of the idle's area that differs (mask XOR) at least 0.50.
     # Calibrated on the cells: accepted graze/drink left (head drop 0.35; xor 0.70, 0.71) and graze front (xor 0.88) pass; rejected graze back (xor 0.24) and drink front (xor 0.33) fail.
-    clip = Path(out).name.split("-")[0]
-    if clip in ("graze", "drink"):
+    if clip not in ("graze", "drink"):
+        res["f_motion"] = ("N/A", f"no lowered head is asked of {clip}")
+    else:
         im_ = [f[..., 3] > 0 for f in ref["frames"]]
         g_ = ref["row"]
 
@@ -450,8 +459,6 @@ def gate(out, view, load=None):
 
 
 def selftest(view):
-    global VIEW
-    VIEW = view
     ref = ref_stats(view)
     fr = ref["frames"]
     s = 5
@@ -470,7 +477,7 @@ def selftest(view):
     p.mkdir(parents=True, exist_ok=True)
     g.convert("RGB").save(p / "grid.png")
     cut(str(p / "grid.png"), view, str(p), flip=False)
-    gate(str(p), view)
+    gate(str(p), view, "idle")
     print("compare to shipped idle: mean changed px per frame",
           np.mean([step(np.array(Image.open(p / f"f{i:02d}.png")), fr[i]) for i in range(8)]))
 
@@ -482,6 +489,6 @@ if __name__ == "__main__":
         count = int(a[a.index("--n") + 1]) if "--n" in a else 8
         cut(a[1], a[2], a[3], fl, count, keep_gaps="--keep-gaps" in a, flecks="--flecks" in a)
     elif a[0] == "gate":
-        gate(a[1], a[2])
+        gate(a[1], a[2], a[3] if len(a) > 3 else None)
     elif a[0] == "selftest":
         selftest(a[1])

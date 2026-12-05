@@ -44,6 +44,12 @@ export function wildIdleTime(id: number, now: number, loopMs: number): number {
   return (phase * loopMs + now * pace) % loopMs;
 }
 
+/** How far into its idle sheet a standing animal is: at its own phase inside the loop. A sheet's lead plays once, on entering a
+ *  verb, and a standing animal's phase starts anywhere, so an idle lead is behind it and only the frames after it repeat. */
+export function wildIdleElapsed(id: number, now: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
+  return c.lead * c.frame_ms + wildIdleTime(id, now, (c.frames - c.lead) * c.frame_ms);
+}
+
 /** A turn during an idle beat, with a small shuffle of the feet in tile units. */
 function wildIdleBeat(c: Pick<Creature, 'state' | 'id' | 'since' | 'face'>, tick: number): { heading: [number, number]; shuffle: number } | undefined {
   if (c.state !== 'IDLE') return;

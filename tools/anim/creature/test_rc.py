@@ -116,5 +116,21 @@ class ScaleTest(unittest.TestCase):
         self.assertAlmostEqual(height, idle_height - 20, delta=2)
 
 
+class RefusalTest(unittest.TestCase):
+    def test_a_job_folder_that_names_no_verb_is_refused_and_a_given_verb_wins(self):
+        for out in ("jobs/graze_back", "jobs/r3-graze-back"):
+            with self.assertRaises(SystemExit):
+                rc.clip_verb(out)
+        self.assertEqual(rc.clip_verb("jobs/graze-back-2"), "graze")
+        self.assertEqual(rc.clip_verb("jobs/r3-graze-back", "drink"), "drink")
+
+    def test_a_grid_holding_fewer_figures_than_asked_fails_the_cut(self):
+        idle = rc.sheet_frames(rc.K / "roe_idle_left.png")
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_of(idle[:7], Path(tmp) / "grid.png")
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "7 figures found, 8 asked"):
+                rc.cut(str(Path(tmp) / "grid.png"), "left", tmp, flip=False)
+
+
 if __name__ == "__main__":
     unittest.main()
