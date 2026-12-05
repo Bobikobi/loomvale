@@ -17,6 +17,7 @@ export default defineConfig({
   build: { format: 'directory', client: './', server: '../.vercel/server' },
   devToolbar: { enabled: false },
   // the pages read repository files at build time: the token sheet, the board, the points, the hub-data fixture
-  // @upstash/redis is bundled into the function: left external, its own dependency (uncrypto) is not traced into the deployment and the /api/s1/ routes fail with a 500
-  vite: { server: { fs: { allow: ['..'] } }, ssr: { noExternal: ['@upstash/redis'] } },
+  // @upstash/redis and oauth4webapi are bundled into the function: left external, a package is not traced into the deployment
+  // and its routes fail with a bodyless 500 (uncrypto for /api/s1/; oauth4webapi for /api/dev/, ERR_MODULE_NOT_FOUND in the live log 05.12)
+  vite: { server: { fs: { allow: ['..'] } }, ssr: { noExternal: ['@upstash/redis', 'oauth4webapi'] } },
 });
