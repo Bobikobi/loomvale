@@ -163,7 +163,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
     await sleep(200);
   }
   await page.waitFor(`!!document.querySelector('.panel.shop .row')`, 'the shop panel', 10_000);
-  const title = await page.eval<string>(`document.querySelector('.panel.shop .cell-title')?.textContent ?? ''`);
+  const title = await page.eval<string>(`document.querySelector('.panel.shop[role="dialog"]')?.getAttribute('aria-label') ?? ''`);
   if (!title.includes(facts.title)) throw new Error(`the counter is titled "${title}", not "${facts.title}"`);
   log('the dialogue opened the trade');
 

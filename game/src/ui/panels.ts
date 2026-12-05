@@ -817,7 +817,8 @@ export function openShop(ui: UI, npcId: string): void {
   const shop = npc?.shop ? b.shops[npc.shop] : undefined;
   if (!s || !npc || !shop) return;
   // the shop file names its counter ("Pell's stall", "The inn"), so a keeper added later needs no code
-  const p = panel(ui, shop.title || `${npc.name}'s stall`, 'shop dock-window split-window', { header: false });
+  const title = shop.title || `${npc.name}'s stall`;
+  const p = panel(ui, title, 'shop dock-window split-window', { header: false });
   let current: 'buy' | 'sell' = 'buy';
   const detail = itemPlaque(ui, p, s, () => render());
   const bag = bagFor(s, () => render(), {
@@ -886,7 +887,7 @@ export function openShop(ui: UI, npcId: string): void {
         : null;
     detail.clear();
     splitBody(p, h('section', { class: 'trader-stock' },
-      h('h2', { class: 'ui-plaque cell-title' }, shop.title || `${npc.name}'s stall`),
+      h('h2', { class: 'ui-plaque cell-title' }, title),
       tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => {
         if (n === current) return;
         current = n as 'buy' | 'sell';
