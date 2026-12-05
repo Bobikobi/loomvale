@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Tests of rc.py, the roe clip cutter: its width gate and its scale for the front and back views. No network, no files written
+outside a temp folder. Run: python3 -I tools/anim/creature/test_rc.py"""
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import rc  # noqa: E402
+
+# The rear drink as it was cut on 2026-12-05 with the scale taken from the top of the figure: it passed gates a-f, and the animal
+# is 1.64 times as wide as the shipped one.
+OLD_DRINK_BACK = HERE / "fixtures" / "roe_drink_back_head_scale.png"
+
+
+def grid_of(frames, path, scale=5):
+    """A drawn grid made from kit frames: eight figures on flat grey in one row, `scale` times their size."""
+    cells = []
+    for a in frames:
+        x0, x1, y0, y1 = rc.bbox(a[..., 3] > 0)
+        cells.append(Image.fromarray(a[y0:y1 + 1, x0:x1 + 1]).resize(((x1 - x0 + 1) * scale, (y1 - y0 + 1) * scale), Image.NEAREST))
+    step = max(c.width for c in cells) + 120
+    high = max(c.height for c in cells) + 100
+    grid = Image.new("RGBA", (step * len(cells), high), (200, 200, 200, 255))
+    for i, c in enumerate(cells):
+        grid.alpha_composite(c, (i * step + (step - c.width) // 2, high - 50 - c.height))
+    grid.convert("RGB").save(path)
+
+
+class WidthGateTest(unittest.TestCase):
+    def test_the_shipped_idle_and_walk_pass_in_every_view(self):
+        for view in ("left", "front", "back"):
+            for verb in ("idle", "walk"):
+                verdict, text, _ = rc.width_gate(rc.sheet_frames(rc.K / f"roe_{verb}_{view}.png"), view)
+                self.assertEqual(verdict, "PASS", f"{verb} {view}: {text}")
+
+    def test_the_rear_drink_scaled_by_its_hump_fails(self):
+        verdict, text, ratios = rc.width_gate(rc.sheet_frames(OLD_DRINK_BACK), "back")
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertGreater(ratios["torso"], 1.4)
+        self.assertGreater(ratios["hoof"], 1.4)
+
+
+class ScaleTest(unittest.TestCase):
+    def test_a_rear_figure_without_its_head_keeps_the_idle_size(self):
+        idle = rc.sheet_frames(rc.K / "roe_idle_back.png")
+        low = []
+        for a in idle:
+            b = a.copy()
+            top = rc.bbox(b[..., 3] > 0)[2]
+            b[: top + 20] = 0  # the head and neck gone: the figure is 20 px lower, the animal is the same size
+            low.append(b)
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_of(low, Path(tmp) / "grid.png")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc.cut(str(Path(tmp) / "grid.png"), "back", tmp, flip=False)
+            cut = [np.array(Image.open(Path(tmp) / f"f{i:02d}.png")) for i in range(8)]
+        verdict, text, _ = rc.width_gate(cut, "back")
+        self.assertEqual(verdict, "PASS", text)
+        height = float(np.median([np.ptp(np.nonzero(f[..., 3])[0]) + 1 for f in cut]))
+        idle_height = float(np.median([np.ptp(np.nonzero(f[..., 3])[0]) + 1 for f in idle]))
+        self.assertAlmostEqual(height, idle_height - 20, delta=2)
+
+
+if __name__ == "__main__":
+    unittest.main()
