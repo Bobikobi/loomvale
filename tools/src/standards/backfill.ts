@@ -80,7 +80,8 @@ export class UnmappedPick extends Error {
   }
 }
 
-function decidePick(pick: string | undefined, card: string, key: string, policy: boolean): PickDecision {
+/** `siblings` are the ids of the spec's cards: a pick that names another of them ("O3" on a `direction` card) is the owner's pick from several. */
+function decidePick(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): PickDecision {
   if (pick === undefined) return { verdict: null, why: 'free text, no choice' };
   const cardVerdict = CARD_PICK_VERDICTS.get(`${card}:${pick}`);
   if (cardVerdict !== undefined) return cardVerdict;
@@ -88,13 +89,14 @@ function decidePick(pick: string | undefined, card: string, key: string, policy:
   if (REJECTED.has(pick)) return 'rejected';
   if (BEST.has(pick)) return 'best';
   if (ACCEPTED.has(pick)) return 'accepted';
+  if (pick !== key && siblings.includes(pick)) return 'best';
   if (policy) return 'accepted';
   throw new UnmappedPick(card, key, pick);
 }
 
 /** The verdict of one pick, or null for a skipped answer. */
-export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean): Verdict | null {
-  const decision = decidePick(pick, card, key, policy);
+export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): Verdict | null {
+  const decision = decidePick(pick, card, key, policy, siblings);
   return typeof decision === 'string' ? decision : decision.verdict;
 }
 
@@ -179,7 +181,7 @@ export function hubRows(o: Options, report: Report['hub']): VerdictRow[] {
       const policy = rule?.policy === true || (rule === undefined && cardImages(card).length === 0);
       let decision: PickDecision;
       try {
-        decision = decidePick(p.pick, answer.id, key, policy);
+        decision = decidePick(p.pick, answer.id, key, policy, spec?.cards.map((c) => c.id));
       } catch (e) {
         if (e instanceof UnmappedPick) { report.unmapped.push(e.message); continue; }
         throw e;

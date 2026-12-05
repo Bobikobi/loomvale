@@ -2,6 +2,20 @@
 
 Design choices, and approaches that were tried and abandoned. Read this before proposing an approach. Status: ✅ chosen · ❌ failed · ⏸ superseded or postponed · 🔁 worth retrying.
 
+## 2026-12-05 ✅ The windows' layout: one narrow right window (outfit over bag, trader over bag), the skill tree full screen over the painted landscape, the menu only with a window open
+
+On hub card `ui-layout-0512` (05.12.2026 18:39), the owner kept the frame and asked for the earlier painted landscape behind the tree. On `ui-layout-0512-r2` (05.12.2026 19:12), the owner liked R1, R2 and R4, and asked for outfit and bag together in a narrower window running to the bottom edge, with trader reaching the same edge. On `ui-layout-0512-r3` (05.12.2026 19:39), the owner approved G1, G2 and G1-phone.
+
+Gear, Skills, Journal, Map and Settings are separate entries. The right dock has one frame, with a bag cell beneath the outfit or trader. Item words appear at the item. The Skills window keeps the painted landscape and uses a small plaque for node details. The checks draw on common practice in large games, recorded privately.
+
+**OPEN:** The six stat Keys sit behind a compact control at the tree's top left, pending the owner's placement decision. Model: Codex gpt-6.2-sol.
+
+## 2026-12-05 ✅ The windows' theme: warm worn surface A2+D45, metal frame F1, cast plaque P2 with one whiter gold step (owner picks on ui-wear-0512 r3-r5)
+
+The owner picked the A2+D45 warm surface, the 8 px F1hi metal molding and the cast P2 plaque ("מאשר, p2"). P2 adds `#f7ecc8`, taking the window palette from 40 to 41 tones.
+On P1 he wrote "משתפר אבל הפונטים עם הכפתורים צריך גם נפח כולל הX לסגירה". The buttons, their lettering, the title lettering and the close X take a bevel lit from the top left.
+This supersedes the 2026-10-28 and 2026-10-29 frame D decisions for the windows' surface and frame. Cinzel and Jersey 15, the four type sizes, rarity colours, item cards, pixel icons, dialogue choice lists, 44 px tap targets, and the existing opening fade and rise with reduced-motion support carry forward. The motion card is a separate decision.
+
 ## 2026-10-07 ✅ Phaser 4 for the client, without the two-engine trial
 
 The spec suggested building M1 in two engines and comparing. Phaser 4.2.1 was chosen directly: tile maps, crisp pixel scaling, WebGL with a Canvas fallback, and the largest community for 2D browser games. Evidence: the opening plays end to end in headless Chrome at 390 px (touch) and 1280 px (keyboard), `pnpm e2e`.
@@ -5703,6 +5717,9 @@ Codex (gpt-6.2-sol, high). [Public #1066](https://github.com/Bobikobi/loomvale/i
 **What:** `CREATURE_CLIP_VERBS` gains `run`. The client asks for it when a moving animal flees, or covers more tiles in a think than a walk can, rounded up for the carried credit (2 at 406 ms; the last think of a flight can end in another state), and plays the sheet at its own `frame_ms`. With no run sheet for that kind and view it shows the walk sheet sped by tiles, as before. No kit sheet of this verb exists in this change.
 **Why:** a walk sheet played faster is not a bound; a separate verb lets each kind get its run as its sheets are drawn, one view at a time. The inventory counts a missing run as `code-drawn`, with its own note, never `missing`.
 **Retry when:** a run sheet reads as sliding at the flight's pace: then scale its `frame_ms` by tiles, as the walk is. **Model:** Claude Sonnet 5.5. **Link:** public #1118.
+## 2026-12-05 ✅ A pick that names another card of its set counts as 'best'; ❌ the hub-answer wire had committed the standards without the clip numbers they were built from (public #1066)
+The answer "O3" on a `direction` card was in no verdict table, so the backfill refused the whole run. A pick that equals the id of another card in the same spec is now 'best' (`backfill.ts`, and `verdict:pick-check` agrees before a card is published); its own id, or an id the spec lacks, is still refused. The same day the ledger pull request was red on `standards:recompute --check`: the wire committed three standards files and not `clip-numbers.json`, which the run had rewritten and built `clip-gates.json` from. Proven: with that file added the check is green and `clip-gates.json` is unchanged; the wire now commits every standards file it changed and refuses to push while one is left.
+Retry when: a spec names its cards in a way that collides with a verdict word. Model: sonnet.
 ## 2026-12-05 ✅ A fleeing animal never waits in a dead end, and a hare startled at its form dashes before it goes to ground (public #1118, kernel 0.48.0)
 **Found:** headless on the shipped map, a stone 4 tiles off, four sides, three hours: 39 roe flights stood still in 63 of 184 flight thinks (34%: a dead-end pocket of the flee map, then a wait for the 8-think cap before the bolt past the threat); 74 of 76 hare flights hid the hare where it sat (its den is its anchor, where it stands).
 **Pick:** a caught animal bolts past the threat in the same think, or turns and looks when there is no way out. A burrower startled within 6 tiles of its anchor dashes at least 6 to 9 tiles with one wide turn, runs that last think out at full pace (7 or 11 tiles at the shipped pace), and drops flat there; any goes under only in a think in which it did not move, since the view hides it at once. Not chosen: the dash then a run home (it turns back past the threat); the dash ending in the open (the hare would no longer go to ground).

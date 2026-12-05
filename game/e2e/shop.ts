@@ -1,5 +1,5 @@
 /**
- * Proves the kit's Shop tab in a real browser, on a phone and on a desktop: an item goes into a
+ * Proves the player's Trader window in a real browser, on a phone and on a desktop: an item goes into a
  * place with how many of it and the price of one, the place says both, the save carries them, a
  * reload brings them back, tapping the place opens it on what it holds, and "Take it off" empties
  * it and leaves it empty after another reload. Every check waits on a condition, never a fixed time.
@@ -55,9 +55,8 @@ const places = (page: Page) => page.eval<string[]>(`[...document.querySelectorAl
 const saved = (page: Page) => page.eval<Record<string, unknown>>(`JSON.parse(localStorage.getItem(${JSON.stringify(SAVE_KEY)}) ?? '{}')`);
 
 async function openShop(page: Page): Promise<string[]> {
-  await page.eval(`window.__game.ui.closeAll(); window.__game.ui.handle('bag')`);
-  await page.waitFor(`!!document.querySelector('.panel .tabs')`, 'the kit');
-  await tap(page, '.panel .tabs button', 'Shop');
+  await page.eval(`window.__game.ui.closeAll(); window.__game.ui.handle('menu')`);
+  await tap(page, '.panel.menu .menu-list button', 'Your stall');
   await page.waitFor(`document.querySelectorAll('.shop-slot').length === 6`, 'the six places');
   return places(page);
 }
@@ -115,7 +114,7 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   if (!s.every((x) => x.includes('drop here'))) throw new Error(`a fresh stall is not empty: ${JSON.stringify(s)}`);
 
   // into the second place: how many, and the price of one
-  await tap(page, '.shop-item', label);
+  await tap(page, `.kit-grid [data-item=${JSON.stringify(item)}]`);
   await tap(page, '.shop-slot', 'Stall 2');
   await page.waitFor(`!!document.querySelector('.shop-qty-input')`, 'the window with a quantity');
   const max = await page.eval<string>(`document.querySelector('.shop-qty-input').max`);
@@ -169,7 +168,7 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
     s.save();
   })()`);
   await openShop(page);
-  await tap(page, '.shop-item', label);
+  await tap(page, `.kit-grid [data-item=${JSON.stringify(item)}]`);
   await tap(page, '.shop-slot', 'Stall 2');
   await page.waitFor(`!!document.querySelector('.shop-qty-input')`, 'the window');
   await page.eval(`(() => {
