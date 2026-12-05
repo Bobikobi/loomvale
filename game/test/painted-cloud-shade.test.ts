@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
-import { AIR_DENSITY, CLOUD_DRIFT, CLOUD_TILE } from '../src/sky.js';
+import { CLOUD_ALPHA, CLOUD_DRIFT } from '../src/sky.js';
 import { litAt, lightRowsOf } from '../src/painted-table.js';
-import { driftStep, shadeCells, shadeStrength } from '../src/painted-cloud-shade.js';
+import { SHADE_TEX, SHADE_TEXEL, SHADE_TILE, driftStep, shadeCells, shadePixels, shadeStrength } from '../src/painted-cloud-shade.js';
 import { WIND_NONE } from '../src/wind.js';
 
 const rows = lightRowsOf({ id: 'valley', hourset: 'river' });
@@ -45,7 +45,7 @@ describe('the shade drifts the way the wind goes', () => {
   };
 
   test('a wind to the right moves the shade right (and down for a wind that goes down), a wind to the left the other way', () => {
-    const SIDE = CLOUD_TILE;
+    const SIDE = SHADE_TILE;
     const r = step({ x: 1, y: 0, speed: 2.8 });
     expect(r[0]).toBeGreaterThan(0);
     expect(r[0]).toBeLessThan(SIDE / 2);
@@ -78,16 +78,18 @@ describe('the shade drifts the way the wind goes', () => {
     let at: [number, number] = [0, 0];
     for (let i = 0; i < 5000; i++) at = driftStep(at, def, 16);
     expect(at[0]).toBeGreaterThanOrEqual(0);
-    expect(at[0]).toBeLessThan(CLOUD_TILE);
+    expect(at[0]).toBeLessThan(SHADE_TILE);
     expect(driftStep([0, 0], def, 60_000)).toEqual(driftStep([0, 0], def, 100));
   });
 });
 
 describe('the cells cut the shade to the land and never overlap', () => {
   const rect = { x: 192 + 17.25, y: 64 + 3.5, w: 2483 / 4, h: 1792 / 4 };
-  const TEX = CLOUD_TILE * AIR_DENSITY;
+  const TEX = SHADE_TILE / SHADE_TEXEL;
+  // a land's edge falls inside a baked pixel: half of one, in world units
+  const HALF = SHADE_TEXEL / 2 + 0.01;
 
-  test.each([[0, 0], [10.3, 77.7], [191.9, 0.1], [95.5, 95.5]])('at the offset %f, %f they cover the land exactly once, within a baked pixel', (ox, oy) => {
+  test.each([[0, 0], [10.3, 77.7], [767.9, 0.1], [383.5, 383.5]])('at the offset %f, %f they cover the land exactly once, within a baked pixel', (ox, oy) => {
     const cells = shadeCells(rect, [ox, oy]);
     // every cell lies on the patch, inside the land
     for (const c of cells) {
@@ -95,16 +97,16 @@ describe('the cells cut the shade to the land and never overlap', () => {
       expect(c.cy).toBeGreaterThanOrEqual(0);
       expect(c.cx + c.cw).toBeLessThanOrEqual(TEX);
       expect(c.cy + c.ch).toBeLessThanOrEqual(TEX);
-      expect(c.px + c.cx / AIR_DENSITY).toBeGreaterThanOrEqual(rect.x - 0.13);
-      expect(c.px + (c.cx + c.cw) / AIR_DENSITY).toBeLessThanOrEqual(rect.x + rect.w + 0.13);
-      expect(c.py + c.cy / AIR_DENSITY).toBeGreaterThanOrEqual(rect.y - 0.13);
-      expect(c.py + (c.cy + c.ch) / AIR_DENSITY).toBeLessThanOrEqual(rect.y + rect.h + 0.13);
+      expect(c.px + c.cx * SHADE_TEXEL).toBeGreaterThanOrEqual(rect.x - HALF);
+      expect(c.px + (c.cx + c.cw) * SHADE_TEXEL).toBeLessThanOrEqual(rect.x + rect.w + HALF);
+      expect(c.py + c.cy * SHADE_TEXEL).toBeGreaterThanOrEqual(rect.y - HALF);
+      expect(c.py + (c.cy + c.ch) * SHADE_TEXEL).toBeLessThanOrEqual(rect.y + rect.h + HALF);
     }
-    const area = cells.reduce((a, c) => a + (c.cw / AIR_DENSITY) * (c.ch / AIR_DENSITY), 0);
-    expect(area).toBeGreaterThan(rect.w * rect.h * 0.998);
-    expect(area).toBeLessThan(rect.w * rect.h * 1.002);
+    const area = cells.reduce((a, c) => a + c.cw * SHADE_TEXEL * c.ch * SHADE_TEXEL, 0);
+    expect(area).toBeGreaterThan(rect.w * rect.h * 0.99);
+    expect(area).toBeLessThan(rect.w * rect.h * 1.01);
     // no two cells share ground: pairwise, their world rectangles do not intersect
-    const box = (c: (typeof cells)[number]) => ({ l: c.px + c.cx / 4, r: c.px + (c.cx + c.cw) / 4, t: c.py + c.cy / 4, b: c.py + (c.cy + c.ch) / 4 });
+    const box = (c: (typeof cells)[number]) => ({ l: c.px + c.cx * SHADE_TEXEL, r: c.px + (c.cx + c.cw) * SHADE_TEXEL, t: c.py + c.cy * SHADE_TEXEL, b: c.py + (c.cy + c.ch) * SHADE_TEXEL });
     for (let a = 0; a < cells.length; a++) {
       for (let b = a + 1; b < cells.length; b++) {
         const p = box(cells[a]!);
@@ -124,5 +126,70 @@ describe('the cells cut the shade to the land and never overlap', () => {
     // the patch corner each repeat stands at is the same set of world points whichever land cuts it
     const corners = (cs: typeof whole) => new Set(cs.map((c) => `${c.px},${c.py}`));
     for (const k of [...corners(left), ...corners(right)]) expect(corners(whole).has(k), k).toBe(true);
+  });
+});
+
+describe('the shade has soft edges and no lattice', () => {
+  // the baked patch as the texture takes it, without its one pixel of wrapped border: the shade's alpha, TEX x TEX, one patch
+  const TEX = SHADE_TILE / SHADE_TEXEL;
+  const bytes = shadePixels();
+  const at = (x: number, y: number): number => bytes[4 * ((((y % TEX) + TEX) % TEX) + 1) * SHADE_TEX + 4 * ((((x % TEX) + TEX) % TEX) + 1) + 3]!;
+
+  test('a rim from a tenth to nine tenths of the shade is 12 to 40 world units wide, and there is no hard step anywhere', () => {
+    const widths: number[] = [];
+    let steepest = 0;
+    for (let y = 0; y < TEX; y++) {
+      for (let x = 0; x < TEX; x++) {
+        const gx = (at(x + 1, y) - at(x - 1, y)) / (2 * SHADE_TEXEL);
+        const gy = (at(x, y + 1) - at(x, y - 1)) / (2 * SHADE_TEXEL);
+        const slope = Math.hypot(gx, gy);
+        steepest = Math.max(steepest, slope);
+        const a = at(x, y) / CLOUD_ALPHA;
+        if (a > 0.4 && a < 0.6 && slope > 0) widths.push((0.8 * CLOUD_ALPHA) / slope);
+      }
+    }
+    widths.sort((p, q) => p - q);
+    const median = widths[widths.length >> 1]!;
+    expect(median).toBeGreaterThanOrEqual(12);
+    expect(median).toBeLessThanOrEqual(40);
+    // the steepest place still takes five world units from nothing to the whole shade
+    expect(steepest).toBeLessThanOrEqual(CLOUD_ALPHA / 5);
+  });
+
+  test('it is still a shade with clouds in it: the same darkest ink, and a fifth to two fifths of the ground at half of it or more', () => {
+    let darkest = 0;
+    let half = 0;
+    for (let y = 0; y < TEX; y++) {
+      for (let x = 0; x < TEX; x++) {
+        darkest = Math.max(darkest, at(x, y));
+        if (at(x, y) >= CLOUD_ALPHA / 2) half++;
+      }
+    }
+    expect(darkest).toBe(CLOUD_ALPHA);
+    expect(half / (TEX * TEX)).toBeGreaterThan(0.2);
+    expect(half / (TEX * TEX)).toBeLessThan(0.4);
+  });
+
+  test('it does not repeat within 768 world units', () => {
+    expect(SHADE_TILE).toBeGreaterThanOrEqual(768);
+    // a shift by any smaller part of the patch does not bring the same clouds back
+    for (const shift of [96, 128, 192, 256, 384]) {
+      const d = shift / SHADE_TEXEL;
+      for (const [dx, dy] of [[d, 0], [0, d]] as const) {
+        let diff = 0;
+        for (let y = 0; y < TEX; y += 2) for (let x = 0; x < TEX; x += 2) diff += Math.abs(at(x, y) - at(x + dx, y + dy));
+        expect(diff / ((TEX / 2) * (TEX / 2)), `shift ${shift}`).toBeGreaterThan(CLOUD_ALPHA * 0.15);
+      }
+    }
+  });
+
+  test('the one pixel border carries the far side, so repeats meet without a seam', () => {
+    const raw = (x: number, y: number): number => bytes[4 * (y * SHADE_TEX + x) + 3]!;
+    for (let k = 0; k < SHADE_TEX; k++) {
+      expect(raw(0, k)).toBe(raw(SHADE_TEX - 2, k));
+      expect(raw(SHADE_TEX - 1, k)).toBe(raw(1, k));
+      expect(raw(k, 0)).toBe(raw(k, SHADE_TEX - 2));
+      expect(raw(k, SHADE_TEX - 1)).toBe(raw(k, 1));
+    }
   });
 });
