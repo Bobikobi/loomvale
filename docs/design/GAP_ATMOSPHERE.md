@@ -3,6 +3,7 @@
 Prepared for the owner on 2026-12-05. Loomvale evidence comes from this branch at `c6927145`.
 Practice and warnings come from the 05.12 research (Run 1). The source numbers link to the supplied research's URLs.
 `(unsourced)` means Run 1 did not supply support for that point.
+The four game columns draw on Run 2. Its links have yet to be checked against the source pages.
 
 The target is the owner's **bright painted valley** (22.11), drawn at **64 art px per tile**. The figure and kit keep their
 3 px grid. V1 ground and pieces keep their painted pixels (DECISIONS 2026-12-01). A volumetric 3D effect counts as a gap
@@ -209,198 +210,198 @@ names another renderer, read it against the painted valley. Classic is the other
 | Signature palette | **have**. The kit uses checked shared ramps. The painted valley follows its approved material colours and day targets (`tools/src/kit/palette.ts:1`, DECISIONS 2026-11-29, 2026-12-01). | Draw a palette from concept art and restrict its ramps. [R56] [R99] | Highly saturated base colours can starve bounce or bury a focal hue. [R2] [R56] |
 | Albedo and material consistency | **partial**. Painted has colour and relief inputs. No calibrated physical albedo limits were found for its painted pieces (`game/src/painted.ts:4356`, DECISIONS 2026-12-01). | Keep base colour consistent and gloss separate. [R2] [R45] | Very dark diffuse colours mute reflected light. [R2] |
 
-## 3. Reference comparisons awaiting Run 2
+## 3. Reference comparisons
 
-The first table keeps the original claims for the four games. The owner's closest-game clip column keeps the 23.11 draft
-observations. The detail rows below show where Run 2 will fill cells. The marker (unchecked, waits research 2) means a source check is pending.
+The owner's closest-game clip column keeps the 23.11 observations. The game columns use `no source found`
+where Run 2 gives no source for the layer. `(breakdown)` marks third-party analysis.
 
 | Layer | Path of Exile 2 | The owner's closest-game clip | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- | --- |
-| Light and shadow | Real-time lights from torches and spells cast moving shadows (unchecked, waits research 2) | Day: no hard sun shadow, the dark comes from canopy mass and the ground under the trees. Night: one warm torch pool, the rest near black | Flat day light, lit windows and lamps at night (unchecked, waits research 2) | Dynamic point lights with bloom over flat pixel art (unchecked, waits research 2) | Flat colour fields, soft gradient light, few cast shadows (unchecked, waits research 2) |
-| Fog and air | Volumetric fog and drifting particles by zone (unchecked, waits research 2) | Day: air clear but muted. Swamp: low dark air over black water | Little fog, drifting leaves and specks in some seasons (unchecked, waits research 2) | Haze and light shafts in some scenes (unchecked, waits research 2) | Drifting particles and mist layers (unchecked, waits research 2) |
-| Weather | Weather by area, rain and storms (unchecked, waits research 2) | Not shown in the stills | Rain, storm, snow and wind debris tied to seasons (unchecked, waits research 2) | Little (unchecked, waits research 2) | Rain in some areas (unchecked, waits research 2) |
-| Living motion | Foliage moves, many particles (unchecked, waits research 2) | A bear and wolves, dense tufts and flowers, lily pads, glowing marks on the wolves | Grass and trees sway, critters, falling leaves (unchecked, waits research 2) | Many animated idle props (unchecked, waits research 2) | Grass sways, birds scatter (unchecked, waits research 2) |
-| Sound | Dense positional ambience and a score (unchecked, waits research 2) | Not available from stills | Music by season and weather, ambience beds (unchecked, waits research 2) | Score plus scene ambience (unchecked, waits research 2) | Sparse synth score, wind (unchecked, waits research 2) |
-| Day, night and grade | Heavy dark desaturated grade (unchecked, waits research 2) | Day: olive, low contrast. Night: near black outside the torch pool | Full day cycle, evening tint, dark night (unchecked, waits research 2) | Strong grade per scene (unchecked, waits research 2) | Strong saturated palette per area (unchecked, waits research 2) |
+| Light and shadow | Radiance Cascades updates indirect light on the same frame. [P1] | Day: no hard sun shadow, the dark comes from canopy mass and the ground under the trees. Night: one warm torch pool, the rest near black | Held lanterns light the player and window glows have their own emitters. [S27] [S9] | Painted 2D sprites sit under 3D lights and simulated ambient occlusion. [E6] [E37] | no source found |
+| Fog and air | no source found | Day: air clear but muted. Swamp: low dark air over black water | no source found | no source found | no source found |
+| Weather | no source found | Not shown in the stills | Rain keeps farmhouse lights on and gives the room a moodier look. [S9] | no source found | no source found |
+| Living motion | A rebuilt water system and GPU-simulated skill particles. [P15] [P4] | A bear and wolves, dense tufts and flowers, lily pads, glowing marks on the wolves | Flowing water and seagulls animate the beach. Townsfolk follow schedules. [S32] [S31] [S30] | Moving scenery and lively characters fill the decaying streets. [E6] | no source found |
+| Sound | Recorded physical sounds for effects, including a face dipped in water. [P16] [P2] | Not available from stills | Seasonal outdoor tracks leave room for ambient sound between songs. [S5] | The score uses a mix of modern and retro sounds with simple, clear melodies. [E36] | A stethoscope recording gives a dark hallway its background sound. The score shifts in intensity. [H43] [H7] |
+| Day, night and grade | Tone mapping works across linear and gamma spaces (breakdown). [P21] | Day: olive, low contrast. Night: near black outside the torch pool | Winter darkens an hour earlier and interiors fade to night over two hours. [S9] | LUT textures soften the colours, with a blurred CRT filter for a retro look. [E6] | The hand-picked palette mixes bright neon and muted hues. [H41] [H7] |
 
 ### 1. Light and shadow
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Direct light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Ambient light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Cast shadows | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Contact shadows | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Light pools | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Dappled shade | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Bounce light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Rim light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Wayfinding light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Gameplay light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Sprite relief and normal maps | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Material gloss and shine | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Direct light | no source found | no source found | no source found | no source found |
+| Ambient light | no source found | no source found | no source found | no source found |
+| Cast shadows | Real-time shadow rendering features in the engine talk. [P1] | no source found | no source found | no source found |
+| Contact shadows | no source found | no source found | Simulated screen-space ambient occlusion adds local shade to the pixel art. [E6] | no source found |
+| Light pools | no source found | Held lanterns and window emitters give local light at night. [S27] [S9] | no source found | no source found |
+| Dappled shade | no source found | no source found | no source found | no source found |
+| Bounce light | Radiance Cascades computes indirect light each frame. [P1] | no source found | no source found | no source found |
+| Rim light | no source found | no source found | no source found | no source found |
+| Wayfinding light | Rogers favours reading the world over widening light radius for the minimap. [P22] | no source found | no source found | no source found |
+| Gameplay light | Skill light appears and disappears on the frame of the effect. [P1] | no source found | no source found | no source found |
+| Sprite relief and normal maps | no source found | no source found | no source found | no source found |
+| Material gloss and shine | no source found | no source found | no source found | no source found |
 
 ### 2. Fog and air depth
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Distance haze | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Height fog | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Local fog and fog cards | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Volumetric light in fog | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| God rays | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Aerial perspective | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Distance haze | no source found | no source found | no source found | no source found |
+| Height fog | no source found | no source found | no source found | no source found |
+| Local fog and fog cards | no source found | no source found | no source found | no source found |
+| Volumetric light in fog | no source found | no source found | no source found | no source found |
+| God rays | no source found | no source found | no source found | no source found |
+| Aerial perspective | no source found | no source found | no source found | no source found |
 
 ### 3. Weather
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Rain streaks | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Rain landings and splashes | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Storms | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Snow | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Wetness | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Material porosity | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Puddles | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Drying | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Runoff and roof drips | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Cloud movement and shadows | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Overcast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Weather changes light | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Weather changes sound | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Seasonal and regional climates | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Weather transitions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Rain streaks | no source found | no source found | no source found | no source found |
+| Rain landings and splashes | no source found | no source found | no source found | no source found |
+| Storms | no source found | Occasional thunder cracks punctuate the rain loop (breakdown). [S10] | no source found | no source found |
+| Snow | no source found | no source found | no source found | no source found |
+| Wetness | no source found | no source found | no source found | no source found |
+| Material porosity | no source found | no source found | no source found | no source found |
+| Puddles | no source found | no source found | no source found | no source found |
+| Drying | no source found | no source found | no source found | no source found |
+| Runoff and roof drips | no source found | no source found | no source found | no source found |
+| Cloud movement and shadows | no source found | no source found | no source found | no source found |
+| Overcast | no source found | no source found | no source found | no source found |
+| Weather changes light | no source found | The farmhouse takes a moodier tone with lights on all day in rain. [S9] | no source found | no source found |
+| Weather changes sound | no source found | A looping rain bed signals rain, with occasional thunder (breakdown). [S10] | no source found | no source found |
+| Seasonal and regional climates | no source found | no source found | no source found | no source found |
+| Weather transitions | no source found | no source found | no source found | no source found |
 
 ### 4. Wind
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Wind field and gusts | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Vegetation sway | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Wind-carried particles | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Cloth response | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Water response to wind | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Wind field and gusts | no source found | no source found | no source found | no source found |
+| Vegetation sway | no source found | no source found | no source found | no source found |
+| Wind-carried particles | no source found | no source found | no source found | no source found |
+| Cloth response | no source found | no source found | no source found | no source found |
+| Water response to wind | no source found | no source found | no source found | no source found |
 
 ### 5. Living motion
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Idle props | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Reactive vegetation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Water flow | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Water surface ripples | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Shore foam | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Water depth | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Water reflections | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Waterfall motion | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Underwater caustics | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Dust and motes | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Pollen | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Leaves | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Fireflies | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Embers | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Smoke | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Sparkle and glints | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Birds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Insects | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Creature idle and locomotion | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Creature reactions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Ambient NPCs and idle life | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Idle props | no source found | no source found | Moving environmental elements enliven densely dressed scenes. [E6] | no source found |
+| Reactive vegetation | no source found | no source found | no source found | no source found |
+| Water flow | no source found | Barone redrew the beach with flowing water. [S32] [S31] | no source found | no source found |
+| Water surface ripples | no source found | no source found | no source found | no source found |
+| Shore foam | no source found | no source found | no source found | no source found |
+| Water depth | no source found | no source found | no source found | no source found |
+| Water reflections | no source found | no source found | no source found | no source found |
+| Waterfall motion | no source found | no source found | no source found | no source found |
+| Underwater caustics | no source found | no source found | no source found | no source found |
+| Dust and motes | no source found | no source found | no source found | no source found |
+| Pollen | no source found | no source found | no source found | no source found |
+| Leaves | no source found | no source found | no source found | no source found |
+| Fireflies | no source found | no source found | no source found | no source found |
+| Embers | no source found | no source found | no source found | no source found |
+| Smoke | no source found | no source found | no source found | no source found |
+| Sparkle and glints | no source found | no source found | no source found | no source found |
+| Birds | no source found | Seagulls give the beach ambient life. [S32] [S31] | no source found | no source found |
+| Insects | Ambient cockroaches are GPU-rendered, per an interview summary. [P12] | no source found | no source found | no source found |
+| Creature idle and locomotion | no source found | no source found | no source found | no source found |
+| Creature reactions | no source found | no source found | no source found | no source found |
+| Ambient NPCs and idle life | no source found | Over 30 townsfolk follow schedules. Children and farm pets add life. [S30] [S28] | Pixpil fills decaying urban spaces with lively characters. [E6] | no source found |
 
 ### 6. Sound beds and spot sounds
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Environmental ambience beds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Abstract ambience beds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Regional beds and transitions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Spatial sound and attenuation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Spot sounds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Footsteps by surface | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Weather beds and spot sounds | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Reverb by space | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Obstruction | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Acoustic occlusion | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Acoustic rooms and portals | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Listener perspective | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Environmental ambience beds | no source found | Seasonal outdoor ambience takes over between tracks. [S5] | no source found | no source found |
+| Abstract ambience beds | no source found | no source found | no source found | A stethoscope recording of the sound designer's bloodstream underpins a dark hallway. [H43] [H8] |
+| Regional beds and transitions | no source found | no source found | no source found | no source found |
+| Spatial sound and attenuation | no source found | no source found | no source found | no source found |
+| Spot sounds | Physical foley and dedicated skill sound design give effects their sound. [P16] [P17] | no source found | no source found | Weapon effects layer high and low stems. A processed pig squeal becomes a boss scream. [H43] [H8] |
+| Footsteps by surface | no source found | no source found | no source found | no source found |
+| Weather beds and spot sounds | no source found | A short rain sample loops under occasional thunder cracks (breakdown). [S10] | no source found | no source found |
+| Reverb by space | no source found | no source found | no source found | no source found |
+| Obstruction | no source found | no source found | no source found | no source found |
+| Acoustic occlusion | no source found | no source found | no source found | no source found |
+| Acoustic rooms and portals | no source found | no source found | no source found | no source found |
+| Listener perspective | no source found | no source found | no source found | no source found |
 
 ### 7. Music
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Adaptive music | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| In-world music | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Silence | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Dynamic range and ducking | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Stingers | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Score instrumentation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Adaptive music | no source found | Outdoor tracks change with the season, with separate festival and underground music. [S5] | no source found | no source found |
+| In-world music | no source found | no source found | no source found | no source found |
+| Silence | no source found | Outdoor songs leave gaps for the ambient soundscape. [S5] | no source found | no source found |
+| Dynamic range and ducking | no source found | no source found | no source found | no source found |
+| Stingers | no source found | no source found | no source found | no source found |
+| Score instrumentation | Act One mixes folk, tribal and industrial sounds. [P19] | Barone built instruments and sequenced seasonal themes in Reason. [S5] | Corelitz mixes modern and retro sounds in simple arrangements. [E36] | Disasterpeace dropped cassette recording after layers drifted out of sync and distorted. [H43] [H8] |
 
 ### 8. Time of day and night
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Day clock | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Lighting by hour | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Colour temperature by hour | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Exposure and adaptation | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Emissive readability across hours | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Night readability | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Day clock | no source found | no source found | no source found | no source found |
+| Lighting by hour | no source found | Indoors, light fades from day to night over two hours. Winter darkens earlier. [S9] | no source found | no source found |
+| Colour temperature by hour | no source found | no source found | no source found | no source found |
+| Exposure and adaptation | no source found | no source found | no source found | no source found |
+| Emissive readability across hours | no source found | Window glows use dedicated emitters, and TVs and Winter Star trees light up at night. [S9] | no source found | no source found |
+| Night readability | no source found | Held lanterns give local light and town lamps come on an hour earlier in 1.6. [S27] [S9] | no source found | no source found |
 
 ### 9. Colour grade and post processing
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Frame colour grade | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Look-up tables (LUTs) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Tone mapping | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Bloom | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Vignette | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Depth of field | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Film grain | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Lens flare | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Chromatic aberration | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Dither | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Local post effects and halftones | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Colour script | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Frame colour grade | no source found | no source found | LUT textures soften the overall colour. [E6] | no source found |
+| Look-up tables (LUTs) | no source found | no source found | The custom MOAI renderer uses LUT textures to soften colours. [E6] | no source found |
+| Tone mapping | The rendering talk notes describe mapping in linear and gamma spaces (breakdown). [P21] | no source found | no source found | no source found |
+| Bloom | no source found | no source found | no source found | no source found |
+| Vignette | no source found | no source found | no source found | no source found |
+| Depth of field | no source found | no source found | no source found | no source found |
+| Film grain | no source found | no source found | no source found | no source found |
+| Lens flare | no source found | no source found | no source found | no source found |
+| Chromatic aberration | no source found | no source found | no source found | no source found |
+| Dither | no source found | no source found | no source found | no source found |
+| Local post effects and halftones | no source found | no source found | no source found | no source found |
+| Colour script | no source found | no source found | no source found | no source found |
 
 ### 10. Camera feel
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Framing | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Follow and transitions | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Camera shake | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Field of view and 2D crop | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Depth cues | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Parallax staging | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Framing | A fixed isometric view sets how much texture detail the player can see. [P3] | no source found | no source found | no source found |
+| Follow and transitions | no source found | no source found | no source found | no source found |
+| Camera shake | no source found | no source found | no source found | no source found |
+| Field of view and 2D crop | The fixed isometric camera rules out a closer zoom. [P3] | no source found | no source found | no source found |
+| Depth cues | The engine talk shows contact parallax for surface depth. [P1] | no source found | Staircases lead behind buildings while keeping the player in view. [E38] | Top-down floor tiles, oblique blocks and side-on figures share the frame (breakdown). [H45] |
+| Parallax staging | no source found | no source found | no source found | no source found |
 
 ### 11. UI restraint
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| HUD restraint | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Diegetic UI | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Environmental wayfinding | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Spatial feedback | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| UI sound restraint | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| HUD restraint | no source found | A quiet quest log lets players ignore quests without penalty. [S30] | no source found | Wordless menus and cutscenes keep text off those screens. [H46] [H7] |
+| Diegetic UI | no source found | no source found | no source found | A companion drone handles inventory and points out secrets (breakdown). [H42] |
+| Environmental wayfinding | Rogers asks players to read cues in the world. [P22] | no source found | Staircases guide players behind buildings without hiding them. [E38] | The companion drone points out hidden things (breakdown). [H42] |
+| Spatial feedback | no source found | no source found | no source found | The companion drone points to secrets in the world (breakdown). [H42] |
+| UI sound restraint | no source found | no source found | no source found | no source found |
 
 ### 12. Space, shape and palette
 
 | Layer | Path of Exile 2 | Stardew Valley | Eastward | Hyper Light Drifter |
 | --- | --- | --- | --- | --- |
-| Spatial architecture | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Scale | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Silhouette | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Readable shapes | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Negative space | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Density of detail | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Spatial contrast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Tonal contrast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Acoustic contrast | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Landmarks | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Environmental storytelling and clue order | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Signature palette | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
-| Albedo and material consistency | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) | (unchecked, waits research 2) |
+| Spatial architecture | no source found | no source found | Staircases route paths behind buildings without obscuring the player. [E38] | no source found |
+| Scale | no source found | no source found | no source found | no source found |
+| Silhouette | no source found | no source found | no source found | no source found |
+| Readable shapes | no source found | no source found | no source found | no source found |
+| Negative space | no source found | no source found | no source found | no source found |
+| Density of detail | no source found | no source found | Pixpil packs decaying urban spaces with small objects and movement. [E6] | no source found |
+| Spatial contrast | Corrupted Ogham and the colourful markets of Utzaal get distinct looks. [P11] | no source found | no source found | no source found |
+| Tonal contrast | no source found | no source found | no source found | no source found |
+| Acoustic contrast | no source found | no source found | no source found | no source found |
+| Landmarks | no source found | no source found | no source found | no source found |
+| Environmental storytelling and clue order | no source found | Players inspect objects such as letters on desks to learn about the place. [S30] | no source found | Art and wordless cutscenes tell the story. [H7] [H41] |
+| Signature palette | no source found | no source found | Soft colours and warm lighting evoke 1990s Japanese animation. [E6] [E35] | Preston mixes bright, neon and muted colours in native 480p pixel art. [H7] [H41] |
+| Albedo and material consistency | no source found | no source found | no source found | no source found |
 
 ## 4. Proposed close order
 
@@ -430,7 +431,7 @@ observations. The detail rows below show where Run 2 will fill cells. The marker
   lite counts. Painted wind and water have their own path. The 3D door uses its own fog, perspective and tone mapper when
   relevant (`game/src/play3d/scenery.ts:739`, `game/src/play3d/world3d.ts:262`, `game/src/play3d/world3d.ts:296`).
 
-## 6. Links by layer
+## 6. Links by layer and game
 
 ### Light and shadow
 
@@ -643,3 +644,110 @@ observations. The detail rows below show where Run 2 will fill cells. The marker
 [R98]: https://media.gdcvault.com/gdc2013/GameNarrativeReview/Glenn%20Winters_JourneyNarrativeReviewFinal_GJW.pdf
 [R99]: https://media.gdcvault.com/gdc2012/slides/1_Visual%20Arts%20Track/Pletcher_Adam_Technical_Artist_Bootcamp.pdf
 [R110]: https://www.scribd.com/document/1008000659/GDC%E5%88%86%E4%BA%AB-%E5%A6%82%E4%BD%95%E7%94%A8%E5%85%B3%E5%8D%A1%E5%B8%83%E5%B1%80%E8%87%AA%E7%84%B6%E5%9C%B0%E5%BC%95%E5%AF%BC%E7%8E%A9%E5%AE%B6-DShaver-GDC-1
+
+### Run 2 links by game
+
+#### Path of Exile 2
+
+- [P1] ExileCon 2023 - Rendering Path of Exile 2 (Alexander Sannikov)
+- [P15] ExileCon 2023 Rendering Presentation Forum Thread
+- [P13] Radiance Cascades Wiki
+- [P14] Radiance Cascades Academic Paper (DiVA Portal)
+- [P4] OutputLag Coverage of Sannikov's ExileCon 2026 Engine Talk
+- [P12] Alexander Sannikov Russian Interview Summary (Reddit)
+- [P21] Developer Notes on ExileCon 2023 Rendering Talk
+- [P23] ExileCon Engine Talk Community Summary (Reddit)
+- [P16] ExileCon 2023 - Sound Design and Music of Path of Exile 2 (Kane Bennett & Kamil Orman-Janowski)
+- [P17] ExileCon 2023 Sound Design and Music Forum Post
+- [P18] Kane Bennett Audio Interview & Skill Sound Design Reference
+- [P2] MMOBomb Coverage of ExileCon 2023 Sound Design Talk
+- [P19] GamingAudioNews Interview with Kamil Orman-Janowski
+- [P20] Maxroll ExileCon 2023 Wrapup
+- [P3] Scene Gamers Interview with Jonathan Rogers on Fixed Camera Optimization
+- [P22] Jonathan Rogers on Light Radius and UI
+- [P11] Path of Exile 2 Environment Art Showcase
+
+#### Stardew Valley
+
+- [S27] ConcernedApe - Night, Lighting, and Lanterns
+- [S9] Stardew Valley 1.6 Update Full Changelog
+- [S26] Stardew Valley Media / Patch Changelog Archive
+- [S32] Stardew Valley Mini Dev Update #8
+- [S31] Stardew Valley Dev Update #10
+- [S29] Stardew Valley Dev Update #15 Archive
+- [S5] Stardew Valley Dev Update #16
+- [S28] Stardew Valley Dev Update #25
+- [S30] Stardew Valley Dev Update #29
+- [S24] Road to the IGF: ConcernedApe's Stardew Valley (Game Developer)
+- [S25] The Guardian Interview with Eric Barone
+- [S34] IGN 10th Anniversary ConcernedApe Interview
+- [S33] The Sounds of Stardew Valley (with Eric Barone)
+- [S10] MyZenZone Acoustic Breakdown of Stardew Valley's Rain Sounds
+
+#### Eastward
+
+- [E6] 80.lv Feature - Eastward: Charming Chinese Pixel Art Adventure
+- [E35] Siliconera - Eastward Made to Resemble '90s Japanese Animation
+- [E37] Chucklefish Blog - Introducing Eastward by Pixpil
+- [E39] Eastward Official Media Page
+- [E36] Road to the IGF: Pixpil's Eastward (Game Developer)
+- [E38] Game Developer Interview with Tommo Zhou
+- [E40] Red Bull Interview with Pixpil
+
+#### Hyper Light Drifter
+
+- [H43] GDC 2017 - The Sound and Music of Hyper Light Drifter (Akash Thakkar & Disasterpeace)
+- [H8] Designing Sound - GDC 2017 Takeaways (Sound and Music of Hyper Light Drifter)
+- [H44] Game Developer - Composing the Music and Sound of Hyper Light Drifter
+- [H41] Road to the IGF: Heart Machine's Hyper Light Drifter (Game Developer)
+- [H7] GamingBolt Interview with Alex Preston
+- [H46] Gamereactor Interview (Referencing Teddy Dief's "A Menu Without Words")
+- [H42] Visual Storytelling of Hyper Light Drifter (Citing Alex Preston in The Guardian)
+- [H45] Three.js Forum Visual Perspective Breakdown
+
+[P1]: https://www.youtube.com/watch?v=ShiFEvlzbew
+[P15]: https://www.pathofexile.com/forum/view-thread/3447463
+[P13]: https://radiance.wiki/
+[P14]: https://www.diva-portal.org/smash/get/diva2:2007296/FULLTEXT01.pdf
+[P4]: https://outputlag.com/news/path-of-exile-2s-lighting-algorithm-ended-up-in-a-solar-physics-paper/
+[P12]: https://www.reddit.com/r/PathOfExile2/comments/19epj9n/interview_with_ggg_alexander_russian/
+[P21]: https://www.lfzxb.top/poe-developer-notes/
+[P23]: https://www.reddit.com/r/PathOfExile2/comments/1xqieur/the_engine_talk_at_exilecon_made_me_appreciate/
+[P16]: https://www.youtube.com/watch?v=zflIzQYLFA0
+[P17]: https://www.pathofexile.com/forum/view-thread/3446061
+[P18]: https://www.youtube.com/watch?v=c6gHGsxjyfI
+[P2]: https://www.mmobomb.com/news/path-of-exile-2-sound-design-includes-one-dev-putting-his-face-bowl-of-water
+[P19]: https://gamingaudionews.com/2020/04/23/path-of-exile-2-composer-on-soundtrack-direction-inspiration/
+[P20]: https://maxroll.gg/poe/news/exilecon-wrapup-new-guides-and-expansion
+[P3]: https://www.scenegamers.com/en/artikel/path-of-exile-2-kamera-trick-spart-30-gb-speicherplatz.html
+[P22]: https://m.youtube.com/shorts/0wugQOwHTKg
+[P11]: https://www.pathofexile.com/forum/view-thread/3786417
+[S27]: https://www.youtube.com/watch?v=W5o1IPU4XBA
+[S9]: https://www.stardewvalley.net/stardew-valley-1-6-update-full-changelog/
+[S26]: https://www.stardewvalley.net/category/media/
+[S32]: https://www.stardewvalley.net/mini-dev-update-8/
+[S31]: https://www.stardewvalley.net/dev-update-10/
+[S29]: https://www.stardewvalley.net/category/media/featured/page/2/
+[S5]: https://www.stardewvalley.net/dev-update-16/
+[S28]: https://www.stardewvalley.net/dev-update-25/
+[S30]: https://www.stardewvalley.net/dev-update-29/
+[S24]: https://www.gamedeveloper.com/design/road-to-the-igf-concernedape-s-i-stardew-valley-i-
+[S25]: https://www.theguardian.com/culture/2022/dec/16/stardew-valley-eric-barone-interview-soundtrack-seasons-high-scores
+[S34]: https://www.ign.com/articles/stardew-valley-turns-10-the-big-concernedape-interview
+[S33]: https://www.youtube.com/watch?v=ipxnN2HKcNs
+[S10]: https://myzenzone.app/blog/stardew-valley-s-rain-sounds-explained-and-why-people-fall-asleep-to-t
+[E6]: https://80.lv/articles/eastward-charming-chinese-pixel-art-adventure
+[E35]: https://www.siliconera.com/eastward-is-being-made-to-resemble-90s-japanese-animation/
+[E37]: https://chucklefish.org/blog/introducing-eastward-by-pixpil/
+[E39]: https://eastwardgame.com/media/
+[E36]: https://www.gamedeveloper.com/business/road-to-the-igf-pixpil-s-i-eastward-i-
+[E38]: https://www.gamedeveloper.com/art/eastward-s-creators-share-insights-on-making-pixel-art-adventures
+[E40]: https://www.redbull.com/int-en/eastward-interview
+[H43]: https://www.youtube.com/watch?v=k1b9xKRC74E
+[H8]: https://designingsound.org/2017/03/13/gdc-takeaways-be-the-change/
+[H44]: https://www.gamedeveloper.com/audio/video-composing-the-music-and-sound-of-i-hyper-light-drifter-i-
+[H41]: https://www.gamedeveloper.com/design/road-to-the-igf-heart-machine-s-i-hyper-light-drifter-i-
+[H7]: https://gamingbolt.com/hyper-light-drifter-interview-everything-you-need-to-know-about-heart-machines-2d-action-rpg
+[H46]: https://www.youtube.com/watch?v=xkF6Rz3E2DM
+[H42]: https://medium.com/@channelthecuz/the-visual-storytelling-of-hyper-light-drifter-c29570c4be4a
+[H45]: https://discourse.threejs.org/t/what-camera-settings-are-these/52979
