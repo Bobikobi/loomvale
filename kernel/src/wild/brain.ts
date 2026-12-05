@@ -129,7 +129,9 @@ function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: 
   c.from = [c.at[0], c.at[1]];
   delete c.target;
   // A burrower startled this close to its den would be gone before it moved, so it dashes first: some tiles away from
-  // the threat with one wide turn, then flat in the grass where the dash ends. One flushed out of its den runs on.
+  // the threat with one wide turn, then flat in the grass where the dash ends. The dash is a floor, and the think that
+  // reaches it is run out at the full pace: a last stride of one tile would be drawn as a crawl. One flushed out of its
+  // den runs on.
   if (kind.flight === 'burrow' && !flushed && d2(c.at, view.anchorAt) < WILD.dash * WILD.dash) c.dash = WILD.dash + roll(c, view, WILD.dashMore);
   out.fledFrom = c.from;
   out.events.push({ e: 'flee', id: c.id });
@@ -265,7 +267,7 @@ function run(kind: WildKind, c: Creature, view: WildView): { home: boolean; homi
   // At the cap also check the next tile in case the last stride landed at a dead end.
   const checks = n + (c.runLeft === 0 ? 1 : 0);
   for (let i = 0; i < checks; i++) {
-    if (c.dash === 0 || (home && same(c.at, view.anchorAt))) break;
+    if (home && same(c.at, view.anchorAt)) break;
     const denStep = home ? homeStep(home, c.at, src, view.open) : undefined;
     // a map that does not reach the animal (the threat cut off from its ground, or past the box) leaves a straight step away
     const t = denStep
@@ -287,7 +289,7 @@ function boltOpen(view: WildView, src: Tile, t: Tile): boolean {
 function runBolt(kind: WildKind, c: Creature, view: WildView, path: Tile[], n: number): void {
   const src = c.src ?? view.anchorAt;
   let shut = false;
-  for (let i = 0; i < n && path.length && c.dash !== 0; i++) {
+  for (let i = 0; i < n && path.length; i++) {
     const t = path.pop()!;
     shut = !boltOpen(view, src, t);
     if (shut) break;
@@ -312,7 +314,7 @@ function toGround(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): v
  * not moved, since it is hidden at once and its last tiles are seen first.
  */
 function flee(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): void {
-  if (c.dash === 0) return toGround(kind, c, view, out);
+  if (c.dash !== undefined && c.dash <= 0) return toGround(kind, c, view, out);
   const src = c.src ?? view.anchorAt;
   const reach = kind.sight + WILD.fleeExtra;
   if (c.bolt) return runBolt(kind, c, view, c.bolt, stepsToMove(c, view.pace.run));

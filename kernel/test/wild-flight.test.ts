@@ -25,8 +25,9 @@ interface Flight {
   /** think steps in FLEE, and those of them that entered no tile */
   thinks: number;
   still: number;
-  /** tiles entered before it was hidden or the flight ended */
+  /** tiles entered before it was hidden or the flight ended, and in the last think that entered any */
   tiles: number;
+  last: number;
   /** how much farther from the noise it ended than it started */
   gain: number;
   under: boolean;
@@ -55,7 +56,7 @@ function flights(kind: string): Flight[] {
         const reach = bfs(open, [from], box, box.w * box.h);
         if (!open(src[0], src[1]) || reach[(src[1] - box.y0) * box.w + (src[0] - box.x0)]! < 0) continue;
         wildNoise(w, src, ms);
-        const f: Flight = { thinks: 0, still: 0, tiles: 0, gain: 0, under: false };
+        const f: Flight = { thinks: 0, still: 0, tiles: 0, last: 0, gain: 0, under: false };
         let last = a.last;
         let fled = false;
         for (const end = ms + 12_000; ms < end; ms += 100) {
@@ -69,6 +70,7 @@ function flights(kind: string): Flight[] {
             break;
           }
           f.tiles += a.path.length;
+          if (a.path.length) f.last = a.path.length;
           if (a.c.state !== 'FLEE') break;
           f.thinks += 1;
           if (!a.path.length) f.still += 1;
@@ -101,5 +103,8 @@ describe('flight on the valley map', () => {
     expect(hidden.length).toBeGreaterThan(0);
     expect(hidden.filter((f) => f.tiles >= 4).length / hidden.length).toBeGreaterThanOrEqual(0.9);
     expect(hare.filter((f) => f.tiles >= 4).length / hare.length).toBeGreaterThanOrEqual(0.9);
+    // a think is 800 ms however many tiles it holds: a last one of a tile or two is drawn as a crawl before it vanishes.
+    // 69 of 76 end on 4 tiles; the rest run into the end of their ground and drop there. Stopping mid-think gave 15.
+    expect(hidden.filter((f) => f.last >= 3).length / hidden.length).toBeGreaterThanOrEqual(0.8);
   });
 });

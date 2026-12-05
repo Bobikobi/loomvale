@@ -285,7 +285,7 @@ describe('the states', () => {
     const renewed = structuredClone(roe);
     expect(think(ROE, renewed, { ...next, hit: true }).events).toEqual([{ e: 'flee', id: roe.id }]);
     for (let i = 0; i < WILD.avoidSteps + WILD.alertMore; i++) expect(fled(think(ROE, roe, watched(++tick)))).toBe(false);
-    expect(fled(think(ROE, roe, watched(++tick, [4, 9])))).toBe(true);
+    expect(fled(think(ROE, roe, watched(tick + 1, [4, 9])))).toBe(true);
   });
 
   test('a roe caught in a dead end bolts out past the player in the same think, with two tiles of clearance', () => {
@@ -311,12 +311,14 @@ describe('the states', () => {
 
   describe('a burrower startled at its den', () => {
     const threat: Tile = [18, 20];
+    /** the shipped walk and run: 3 or 4 tiles a think */
+    const PACE = { walk: 406, run: 203, sneak: 812 };
     /** Thinks one hare, startled at its den by a run two tiles off, until it is under; each think's tiles apart. */
     function startled(id = 1, map = OPEN, from: Tile = threat) {
       const c = hare({ id, left: 100 });
       const thinks: Tile[][] = [];
       for (let i = 0; i < 10 && !c.under; i++) {
-        think(HARE, c, view(map, { anchorAt: HOME, tick: i * THINK_MS, player: player(from, i ? NOISE.still : NOISE.run) }));
+        think(HARE, c, view(map, { anchorAt: HOME, tick: i * THINK_MS, pace: PACE, player: player(from, i ? NOISE.still : NOISE.run) }));
         thinks.push(c.trail ?? []);
       }
       return { c, thinks, tiles: thinks.flat() };
@@ -325,10 +327,12 @@ describe('the states', () => {
     test('it dashes away before it goes to ground, and is hidden only in a think in which it has not moved', () => {
       const { c, thinks, tiles } = startled();
       expect(c).toMatchObject({ under: true, state: 'SLEEP', left: WILD.denStay });
-      expect(thinks[0]!.length).toBeGreaterThan(0);
+      expect(thinks.length).toBeGreaterThanOrEqual(3);
       expect(thinks.at(-1)).toEqual([]);
+      // every think it is seen in runs at the full pace, the last one too
+      for (const t of thinks.slice(0, -1)) expect(t.length).toBeGreaterThanOrEqual(3);
       expect(tiles.length).toBeGreaterThanOrEqual(WILD.dash);
-      expect(tiles.length).toBeLessThan(WILD.dash + WILD.dashMore);
+      expect(tiles.length).toBeLessThan(WILD.dash + WILD.dashMore + 4);
       let last = d2(HOME, threat);
       for (const t of tiles) {
         expect(d2(t, threat)).toBeGreaterThanOrEqual(last);
