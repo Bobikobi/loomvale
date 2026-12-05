@@ -15,6 +15,10 @@ import { readPng } from '../src/pngcache.js';
  *   front, back  the middle of the figure's box;
  *   left         the hind feet (the rear 55% of the box, bottom 6 rows): a lowered head moves the box, not the feet.
  * Walk is left out: a stride moves both.
+ *
+ * A sheet's lead (`creature_clip.lead`, frames played once from standing into the loop) is not part of that median: it joins two
+ * sheets, and its legs may stagger. Seen from the side each lead frame keeps its rear hoof between where the idle's first frame has
+ * it and where the loop's first frame has it; seen from the front or back its box middle stays on the idle's.
  */
 const STANDING = ['graze', 'drink', 'alert'] as const;
 const BAR = 2;
@@ -24,7 +28,7 @@ interface Sheet {
   w: number;
   h: number;
   frames: number;
-  creature_clip?: { creature: string; view: 'left' | 'front' | 'back'; verb: string; anchor: [number, number]; fit_permille?: number };
+  creature_clip?: { creature: string; view: 'left' | 'front' | 'back'; verb: string; lead?: number; anchor: [number, number]; fit_permille?: number };
 }
 
 function sheets(): { dir: string; key: string; s: Sheet }[] {
@@ -42,31 +46,65 @@ const median = (v: number[]) => {
   return (a[(a.length - 1) >> 1]! + a[a.length >> 1]!) / 2;
 };
 
-function place(dir: string, s: Sheet): number {
+type Pixel = [number, number];
+
+function framesOf(dir: string, s: Sheet): Pixel[][] {
   const png = readPng(join(dir, s.file));
   const perRow = png.width / s.w;
-  const at: number[] = [];
-  for (let i = 0; i < s.frames; i++) {
-    const solid: [number, number][] = [];
+  return Array.from({ length: s.frames }, (_, i) => {
+    const solid: Pixel[] = [];
     for (let y = 0; y < s.h; y++) {
       for (let x = 0; x < s.w; x++) {
         const px = ((Math.floor(i / perRow) * s.h + y) * png.width + (i % perRow) * s.w + x) * 4;
         if (png.data[px + 3]! > 0) solid.push([x, y]);
       }
     }
-    const xs = solid.map(([x]) => x);
-    const left = Math.min(...xs);
-    const right = Math.max(...xs);
-    if (s.creature_clip!.view !== 'left') {
-      at.push((left + right) / 2);
-      continue;
-    }
-    const ground = Math.max(...solid.map(([, y]) => y));
-    const feet = solid.filter(([x, y]) => y >= ground - 5 && x >= right - 0.55 * (right - left)).map(([x]) => x);
-    at.push(feet.reduce((sum, x) => sum + x, 0) / feet.length);
+    return solid;
+  });
+}
+
+const boxMiddle = (solid: Pixel[]) => (Math.min(...solid.map(([x]) => x)) + Math.max(...solid.map(([x]) => x))) / 2;
+
+function hindFeet(solid: Pixel[]): number {
+  const xs = solid.map(([x]) => x);
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const ground = Math.max(...solid.map(([, y]) => y));
+  const feet = solid.filter(([x, y]) => y >= ground - 5 && x >= right - 0.55 * (right - left)).map(([x]) => x);
+  return feet.reduce((sum, x) => sum + x, 0) / feet.length;
+}
+
+/** The middle of the rearmost run of solid columns in the bottom 4 rows of a figure that faces left. */
+function rearHoof(solid: Pixel[]): number {
+  const ground = Math.max(...solid.map(([, y]) => y));
+  const cols = new Set(solid.filter(([, y]) => y >= ground - 3).map(([x]) => x));
+  const end = Math.max(...cols);
+  let start = end;
+  while (cols.has(start - 1)) start--;
+  return (start + end) / 2;
+}
+
+/** An x of a sheet as the client places it: from the sheet's own ground point, at its own fit. */
+const placed = (s: Sheet, x: number) => ((x - s.creature_clip!.anchor[0]) * (s.creature_clip!.fit_permille ?? 1000)) / 1000;
+
+/**
+ * How far, in art pixels, the worst of a sheet's lead frames stands outside its place; 0 or less is inside. `frames` are the
+ * sheet's own, handed in so a test can move them.
+ */
+function leadOutside(s: Sheet, frames: Pixel[][], idle: { dir: string; s: Sheet }): number {
+  const lead = frames.slice(0, s.creature_clip!.lead);
+  const standingFrames = framesOf(idle.dir, idle.s);
+  if (s.creature_clip!.view !== 'left') {
+    const at = placed(idle.s, median(standingFrames.map(boxMiddle)));
+    return Math.max(...lead.map((f) => Math.abs(placed(s, boxMiddle(f)) - at) - BAR));
   }
-  const { anchor, fit_permille = 1000 } = s.creature_clip!;
-  return ((median(at) - anchor[0]) * fit_permille) / 1000;
+  const ends = [placed(idle.s, rearHoof(standingFrames[0]!)), placed(s, rearHoof(frames[s.creature_clip!.lead!]!))];
+  return Math.max(...lead.map((f) => placed(s, rearHoof(f))).map((at) => Math.max(Math.min(...ends) - BAR - at, at - Math.max(...ends) - BAR)));
+}
+
+function place(dir: string, s: Sheet): number {
+  const measure = s.creature_clip!.view === 'left' ? hindFeet : boxMiddle;
+  return placed(s, median(framesOf(dir, s).slice(s.creature_clip!.lead ?? 0).map(measure)));
 }
 
 describe('a creature that stops to eat or look up stays where it stood', () => {
@@ -84,10 +122,28 @@ describe('a creature that stops to eat or look up stays where it stood', () => {
     expect(place(dir, moved) - place(dir, s)).toBeCloseTo((9 * (clip.fit_permille ?? 1000)) / 1000, 6);
   });
 
-  test.each(standing.map((x) => [x.key, x] as const))('%s sits where its idle sheet sits', (_key, { dir, s }) => {
+  const idleOf = (s: Sheet) => {
     const { creature, view } = s.creature_clip!;
     const idle = all.find((o) => o.s.creature_clip!.creature === creature && o.s.creature_clip!.view === view && o.s.creature_clip!.verb === 'idle');
     expect(idle, `${creature} ${view} has no idle sheet`).toBeDefined();
-    expect(Math.abs(place(dir, s) - place(idle!.dir, idle!.s)), 'art pixels off the idle sheet').toBeLessThanOrEqual(BAR);
+    return idle!;
+  };
+
+  test.each(standing.map((x) => [x.key, x] as const))('%s sits where its idle sheet sits', (_key, { dir, s }) => {
+    const idle = idleOf(s);
+    expect(Math.abs(place(dir, s) - place(idle.dir, idle.s)), 'art pixels off the idle sheet').toBeLessThanOrEqual(BAR);
+  });
+
+  const led = standing.filter(({ s }) => s.creature_clip!.lead);
+
+  test.each(led.map((x) => [x.key, x] as const))('the lead of %s goes from where the idle stands to where its loop stands', (_key, { dir, s }) => {
+    expect(leadOutside(s, framesOf(dir, s), idleOf(s)), 'art pixels outside its place').toBeLessThanOrEqual(0);
+  });
+
+  test.each(led.map((x) => [x.key, x] as const))('a lead frame of %s drawn 5 pixels aside is caught, to either side', (_key, { dir, s }) => {
+    for (const dx of [-5, 5]) {
+      const frames = framesOf(dir, s).map((f, i) => (i === 1 ? f.map(([x, y]): Pixel => [x + dx, y]) : f));
+      expect(leadOutside(s, frames, idleOf(s)), `moved ${dx}`).toBeGreaterThan(0);
+    }
   });
 });

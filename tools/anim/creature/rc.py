@@ -64,8 +64,9 @@ HEAD_BACK_FLOOR = 0.50
 #   steps  the changed pixels between neighbours of S, the three frames and G, over the idle's mean area, inside LEAD_STEPS: from the
 #          most the shipped idle changes in one frame (a lead that moves no more is frozen) to the most the shipped walk does.
 #   legs   the bottom 12 rows of each frame share at least LEAD_LEGS with S's or G's (the rejected walk-to-graze frames read 0.07-0.40).
-# A pass is not an acceptance: a front draw whose right hoof dropped 7 px in one frame passed legs at 0.58. And the shipped front lead
-# fails order (its last frame is 1 px lower than the loop it enters), accepted by the manager's ruling: DECISIONS 2026-12-05.
+# A pass is not an acceptance: a front draw whose right hoof dropped 7 px in one frame passed legs at 0.58, and the best front draw
+# (a 1 px miss on order) was parked on the player eye, which could not see the head go down (DECISIONS 2026-12-05). Only the side
+# graze ships a lead.
 LEAD_FRAMES = 3
 LEAD_HOOF = 2
 LEAD_MUZZLE = 5
