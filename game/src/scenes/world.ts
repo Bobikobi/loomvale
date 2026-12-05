@@ -3377,9 +3377,10 @@ export class WorldScene extends Phaser.Scene {
       // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
       const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
       const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
+      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       if (!control || moved) this.ramp.reset();
       const speed = this.ramp.step(ask.dir, ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)), delta, unit);
-      gait = reportedGait(label, speed, unit, slow);
+      gait = reportedGait(label, speed, unit, slow, sneak);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       // the facing follows the thumb; a body still gliding to a stop walks on its last way without turning
       input = [ask.dir[0], ask.dir[1]];
