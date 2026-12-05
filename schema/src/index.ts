@@ -2093,8 +2093,8 @@ export const ClipBody = Type.Object(
   { additionalProperties: false },
 );
 
-/** The verbs a creature clip plays: a creature is seen moving, standing, grazing, drinking or on alert. Display only; a bite, a flight and the like join the list when their sheets are drawn. */
-export const CREATURE_CLIP_VERBS = ['walk', 'idle', 'graze', 'drink', 'alert'] as const;
+/** The verbs a creature clip plays: a creature is seen walking, running, standing, grazing, drinking or on alert. Display only; a bite and the like join the list when their sheets are drawn. */
+export const CREATURE_CLIP_VERBS = ['walk', 'idle', 'graze', 'drink', 'alert', 'run'] as const;
 
 /**
  * A creature's drawn clip (#847): one sheet that plays one verb of one creature in one view. A character clip is keyed by race
@@ -2107,7 +2107,7 @@ export const CreatureClipBody = Type.Object(
   {
     creature: Type.String({ pattern: ID_PATTERN, maxLength: 80, description: 'The id of the creature kind the clip is drawn for, a key of `map.creatures.kinds`, for example "core/wolf".' }),
     view: Type.Union(CLIP_VIEWS.map((v) => Type.Literal(v)), { description: 'left, front or back; the right side is the left one flipped.' }),
-    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).' }),
+    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) or run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster).' }),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
     lead: Type.Optional(
       Int(1, 63, 'How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet\'s `frames`. Left out, the whole sheet loops.'),
