@@ -15,6 +15,12 @@ import { burnOf } from './fogform';
 import { baseLumaPixels, fieldPixels, fillEdge, rampPixels, waterFieldOf, type Footprint, type WaterField } from './waterfield';
 import { addMissedWater, seamPixels, toneAtScene } from './waterseam';
 
+/**
+ * The side of one effect cell in scene px: one pixel of the plate, which is one art pixel of the painting. The screen's own number
+ * (contact.ts PAINTED_SCREEN_PX_PER_ART_PX, 3 screen px to the art pixel) is another unit: taken for this one it made every cell 9 screen px.
+ */
+export const STILL_CELL = 1;
+
 /** The numbers of the look, in art pixels and seconds. Each says where it was measured (numbers.md of the v10 drop). */
 export type StillNumbers = {
   streak: { along: number; across: number; speed: number; dark: number; light: number; darkMul: number; lightAdd: number; fromShore: readonly [number, number] };
@@ -25,7 +31,7 @@ export type StillNumbers = {
   dash: { cell: number; prob: number; minLen: number; maxLen: number; speed: number; add: number; period: number };
   /** the depth's patches: size in art px, drift in art px a second, the noise cut where the water is deeper, what the deeper part leaves of the light, the lift of the shallower part */
   patch: { scale: number; speed: number; cut: number; mul: number; lift: number; soft: number };
-  /** where the painting's own art-pixel grid starts, in scene px (the engine draws it 1.33 px off the world grid in x and y: measured on the first frame of five lands, always the same) */
+  /** where the effect cells start against the plate's pixels, in scene px: 0, so a cell's edge is a pixel's edge (1.333 until 05.12, which put every cell edge one screen px off the painting's) */
   grid: { x: number; y: number };
   /** the darks never push the painting under this encoded brightness (0 to 1, after the hour's light): where it is already that dark they leave it */
   floor: number;
@@ -53,7 +59,7 @@ export const STILL: StillNumbers = {
   wet: { width: 2.2, mul: 0.93, thing: 2, thingMul: 0.93 },
   dash: { cell: 9, prob: 0.09, minLen: 2, maxLen: 6, speed: 1.2, add: 0.22, period: 6 },
   patch: { scale: 22, speed: 0.5, cut: 0.5, mul: 0.98, lift: 0.03, soft: 0.1 },
-  grid: { x: 1.333, y: 1.333 },
+  grid: { x: 0, y: 0 },
   /** encoded brightness 0.126 is L* 12; the margin is for the light the estimate leaves out (normal map, a cast shadow) */
   floor: 0.19,
   maxStep: 11,
