@@ -441,7 +441,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
               ...(s.ramps ? { ramps: s.ramps } : {}),
               ...(s.stride ? { stride: { travel_mpx: s.stride.travel_mpx, anchor: [s.stride.anchor[0], s.stride.anchor[1]] as [number, number] } } : {}),
               ...(s.clip ? { clip: { race: s.clip.race, view: s.clip.view, verb: s.clip.verb, frame_ms: s.clip.frame_ms, anchor: [s.clip.anchor[0], s.clip.anchor[1]] as [number, number], ...(s.clip.take === undefined ? {} : { take: s.clip.take }), ...(s.clip.fit_permille === undefined ? {} : { fit_permille: s.clip.fit_permille }), ...(s.clip.hand === undefined ? {} : { hand: s.clip.hand.map((h) => [h[0], h[1]] as [number, number]) }) } } : {}),
-              ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
+              ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, ...(s.creature_clip.lead === undefined ? {} : { lead: s.creature_clip.lead }), anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
               ...(s.still_of === undefined ? {} : { still_of: s.still_of }),
               // read by the scale check (tools/src/kit/scale.ts); the bundle does not carry it
               ...(s.scale === undefined ? {} : { scale: s.scale }),
@@ -510,6 +510,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       const where = `kit.sprites.${name}.creature_clip`;
       if (!kindIds.has(c.creature)) issues.push({ file, where: `${where}.creature`, message: `"${c.creature}" is not a creature kind of the map (map.creatures.kinds)`, level: 'error' });
       if (s.clip) issues.push({ file, where, message: 'a sheet is a character clip or a creature clip, not both', level: 'error' });
+      if (c.lead !== undefined && c.lead >= s.frames) issues.push({ file, where: `${where}.lead`, message: `a lead of ${c.lead} leaves no frame to loop: it is less than the sheet's ${s.frames} frames`, level: 'error' });
       if (c.head && (c.head[0] >= s.w || c.head[1] >= s.h)) issues.push({ file, where: `${where}.head`, message: `the head point ${c.head.join(',')} is outside the ${s.w} x ${s.h} frame`, level: 'error' });
       if (c.anchor[0] >= s.w || c.anchor[1] >= s.h) issues.push({ file, where: `${where}.anchor`, message: `the ground point ${c.anchor.join(',')} is outside the ${s.w} x ${s.h} frame`, level: 'error' });
       const lookup = `${c.verb} ${c.creature} ${c.view}`;
