@@ -402,8 +402,8 @@ The owner's economy answers of 9.10 evening (DECISIONS.md, 2026-10-09, "The craf
 
 | Area | Files |
 |---|---|
-| rules | `docs/design/GAME_RULES.md`, `DECISIONS.md`, `docs/kernel-review-v1.md`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/team/WORKFLOW.md`, `docs/team/HANDOFF_TEMPLATE.md`, `docs/loop/README.md`; `docs/design/TOOLKIT.md` and `docs/FTUE_RESEARCH.md` for economy lines |
-| spec | `docs/spec/product-spec-v4.6.html`, `docs/design/GAP_WOW_RS.md`, `docs/team/PLATFORM.md`, `docs/team/GRUNT.md`, `docs/creators/README.md`, `README.md` |
+| rules | `docs/design/GAME_RULES.md`, `DECISIONS.md`, `docs/kernel-review-v1.md`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/team/WORKFLOW.md`, `docs/team/HANDOFF_TEMPLATE.md`, `docs/loop/README.md`; `docs/design/TOOLKIT.md` and a comparison study (kept private) for economy lines |
+| spec | `docs/spec/product-spec-v4.6.html`, a comparison study (kept private), `docs/team/PLATFORM.md`, `docs/team/GRUNT.md`, `docs/creators/README.md`, `README.md` |
 | kernel | `kernel/src/values.ts`, `kernel/src/step.ts`, `kernel/src/state.ts`, `kernel/src/bundle.ts`, `kernel/src/rng.ts`, `kernel/src/world.ts`, `kernel/src/num.ts`, `kernel/test/*.ts` |
 | schema and tools | `schema/src/index.ts`, `schema/src/validate.ts`, `schema/src/emit.ts`, `tools/src/check.ts`, `tools/src/assemble.ts`, `tools/src/cli.ts`, `tools/src/play.ts`, `tools/src/load.ts`, `tools/test/*.test.ts`, `mcp/src/*.ts` |
 | content | every file under `content/core/`, `content/values.lock.json`, `templates/extension/**`, `.github/workflows/*.yml`, `.github/*.json` |
