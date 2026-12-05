@@ -19,7 +19,11 @@ The result is printed as JSON for the manifest; the manifest then holds the ramp
 colours the core palette does not hold (the wolf's warm greys against the core's cool ones) is imported into its own ramps, not
 bent into the core's: bent, it turned from grey to blue with orange blotches (mean colour distance 14.6, 2026-11-27).
 
-Per view the sheets share one ground point and one head point, so a creature does not step sideways when it stops or starts:
+A clip may name a `lead`: how many of its first frames play once, as the creature enters the verb, before the loop (kit
+`creature_clip.lead`). A row's keys that this tool does not write (the scale audit's `scale`) stay as they are in the kit.
+
+Per view the sheets share one ground point and one head point, so a creature does not step sideways when it stops or starts. Both
+are read off the view's walk and idle (all its frames where it has neither), so a clip with the head down added later moves neither:
   - anchor y is the median lowest solid row over the view's frames, anchor x the median middle of the figure's box;
   - head is the median middle of the pixels of the core red #e2533f (the eye) where the view shows an eye, else the middle top of the figure.
 The fit is the manifest's one value for every view, so the creature does not change size as it turns.
@@ -172,6 +176,20 @@ def anchor_head(frames):
     return anchor, head
 
 
+def places(snapped):
+    """view -> (ground point, head point), read off the view's walk and idle frames; a view with neither reads all it has."""
+    out = {}
+    for v in sorted({v for v, _ in snapped}):
+        base = [f for (vv, verb), fr in snapped.items() if vv == v and verb in ("walk", "idle") for f in fr]
+        out[v] = anchor_head(base or [f for (vv, _), fr in snapped.items() if vv == v for f in fr])
+    return out
+
+
+def keep_foreign(old, row):
+    """The new row with every key of the old one that this tool does not write (`scale`, say) kept."""
+    return {**row, **{k: v for k, v in (old or {}).items() if k not in row}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", required=True)
@@ -202,8 +220,7 @@ def main():
     pal = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for r in ramps for h in r["steps"]], dtype=np.uint8)
     pal = np.concatenate([core, pal])
     snapped = {k: [snap(f, pal) for f in fr] for k, fr in raw.items()}
-    views = sorted({v for v, _ in snapped})
-    place = {v: anchor_head([f for (vv, _), fr in snapped.items() if vv == v for f in fr]) for v in views}
+    place = places(snapped)
     moved = [float(np.sqrt(((pc.lab(f[..., :3][f[..., 3] > 0]) - pc.lab(g[..., :3][g[..., 3] > 0])) ** 2).sum(1)).mean())
              for k in raw for f, g in zip(raw[k], snapped[k]) if (f[..., 3] >= 128).sum() == (g[..., 3] > 0).sum()]
     rows = {}
@@ -214,7 +231,7 @@ def main():
         rows[sheet] = {
             "file": f"{sheet}.png", "w": FRAME, "h": FRAME, "frames": len(snapped[key]), "density": DENSITY,
             "ramps": [r["id"] for r in ramps],
-            "creature_clip": {"creature": man["creature"], "view": c["view"], "verb": c["verb"], "frame_ms": c["frame_ms"], "anchor": anchor,
+            "creature_clip": {"creature": man["creature"], "view": c["view"], "verb": c["verb"], "frame_ms": c["frame_ms"], **({"lead": c["lead"]} if "lead" in c else {}), "anchor": anchor,
                               "fit_permille": fit_of(man, c["view"]), "head": head},
         }
         if a.write:
@@ -227,6 +244,7 @@ def main():
         data = json.loads(path.read_text())
         kit = data["kit"]
         kit["ramps"] = [r for r in kit.get("ramps", []) if not r["id"].startswith(f"{man['name']}-fur-")] + [{"id": r["id"], "steps": r["steps"]} for r in ramps]
+        rows = {k: keep_foreign(kit["sprites"].get(k), v) for k, v in rows.items()}
         sprites = {k: v for k, v in kit["sprites"].items() if not (k.startswith(f"creatures/{man['name']}_") and "creature_clip" in v)}
         if man.get("still") in sprites:
             sprites[man["still"]]["still_of"] = man["creature"]
