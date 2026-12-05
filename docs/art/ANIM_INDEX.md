@@ -9,9 +9,9 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 459; in game 215, draft only 60, missing 184. Cells the game asks for: 326, of which missing 95. Tagged drafts counted: 12212.
+Cells: 459; in game 222, draft only 62, missing 175. Cells the game asks for: 326, of which missing 86. Tagged drafts counted: 12301.
 
-Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 0 in game, 2 draft only, 108 with neither. A view counts once; the three-quarter and top views are not counted toward these.
+Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 11 verbs, 110 body-views asked for; 6 in game, 4 draft only, 100 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
 | gap | verb | bodies | views asked | in game | draft only | neither |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -21,11 +21,11 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | B4 | `restore` | human, elf, skeleton | 9 | 0 | 0 | 9 |
 | B4 | `set_snare` | human, elf, skeleton | 9 | 0 | 0 | 9 |
 | B4 | `talk` | human, elf, skeleton | 9 | 0 | 2 | 7 |
-| B7 | `alert` | crow, hare, roe, sparrow, trout, wolf | 18 | 0 | 0 | 18 |
+| B7 | `alert` | crow, hare, roe, sparrow, trout, wolf | 18 | 3 | 0 | 15 |
 | B7 | `flee` | crow, hare, roe, sparrow, wolf | 15 | 0 | 0 | 15 |
-| B7 | `graze` | crow, hare, roe, sparrow, trout, wolf | 18 | 0 | 0 | 18 |
+| B7 | `graze` | crow, hare, roe, sparrow, trout, wolf | 18 | 2 | 1 | 15 |
 | B7 | `sleep` | hare, roe, wolf | 3 | 0 | 0 | 3 |
-| B7 | `drink` | roe, wolf | 2 | 0 | 0 | 2 |
+| B7 | `drink` | roe, wolf | 2 | 1 | 1 | 0 |
 
 
 ## human (race)
@@ -168,10 +168,10 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | verb | front | back | side |
 | --- | --- | --- | --- |
 | `walk` | in game (8 frames, core/creatures/roe_walk_front.png); 4 draft takes | in game (8 frames, core/creatures/roe_walk_back.png); 4 draft takes | in game (8 frames, core/creatures/roe_walk_left.png); 3 draft takes |
-| `idle` | in game (8 frames, core/creatures/roe_idle_front.png); 4 draft takes | in game (8 frames, core/creatures/roe_idle_back.png); 4 draft takes | in game (8 frames, core/creatures/roe_idle_left.png); 2 draft takes |
-| `alert` | **missing** | **missing** | **missing** |
-| `drink` | **missing** | **missing** | **missing** |
-| `graze` | **missing** | **missing** | **missing** |
+| `idle` | in game (8 frames, core/creatures/roe_idle_front.png); 5 draft takes | in game (8 frames, core/creatures/roe_idle_back.png); 5 draft takes | in game (8 frames, core/creatures/roe_idle_left.png); 3 draft takes |
+| `alert` | in game (8 frames, core/creatures/roe_alert_front.png); 3 draft takes | in game (8 frames, core/creatures/roe_alert_back.png); 2 draft takes | in game (8 frames, core/creatures/roe_alert_left.png); 2 draft takes |
+| `drink` | in game (8 frames, core/creatures/roe_drink_front.png); 4 draft takes | draft only (3 takes) | in game (8 frames, core/creatures/roe_drink_left.png); 2 draft takes |
+| `graze` | in game (8 frames, core/creatures/roe_graze_front.png); 2 draft takes | draft only (4 takes) | in game (7 frames, core/creatures/roe_graze_left.png); 4 draft takes |
 
 ## sparrow (creature)
 
