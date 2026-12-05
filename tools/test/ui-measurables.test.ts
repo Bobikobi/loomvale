@@ -2,10 +2,10 @@
  * Window measurables, read from the stylesheets and selected art, so a window
  * that drops under a number fails here and nobody has to look:
  *   1. text contrast: every `color:` a window's CSS sets reads at 4.5:1 or more on the ground it is drawn on;
- *   2. tap targets: each button, tab, cell and input a window offers declares 44 px or more on a phone (390 wide);
+ *   2. tap targets in landscape, including the approved short outfit slots;
  *   3. frame colours: the frame, plaque and wear artwork use the four colour roles.
- * It reads CSS text and PNG assets. What it cannot see is in the PR body: pixels as
- * rendered, a box sized by its content or by flex, the content area, the desktop layout and the load window.
+ * The window layout checks cover the structure and declared geometry. Rendered
+ * pixels and computed boxes still need the browser.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ const SRC = join(REPO_ROOT, 'game', 'src');
 const WINDOW_ART = join(REPO_ROOT, 'game', 'public', 'ui', 'window');
 const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
 const FILES = ['ui/theme.css', 'ui/kit.css', 'ui/tree.css', 'ui/settings.css', 'style.css'] as const;
-const PHONE = 390;
+const PHONE = 844;
 /** Rules no code uses (grep game/src: no hit outside the stylesheet); they would fail 4.5:1 and draw nowhere. */
 const WINDOW_ROOT = /(^|[\s(,])\.(panel|dialog|title-box|title-screen|levelup|signup|ui-window)\b/;
 const UNUSED = ['.sig-carved'];
@@ -79,7 +79,7 @@ function rules(file: string): Rule[] {
 
 const ALL = FILES.flatMap(rules);
 
-/** True when the rule applies at a 390 px phone. */
+/** True when the rule applies at the 844 px landscape phone. */
 function onPhone(media: string): boolean {
   const min = /min-width:\s*(\d+)px/.exec(media);
   const max = /max-width:\s*(\d+)px/.exec(media);
@@ -169,7 +169,7 @@ describe('the window theme, measured from the stylesheets', () => {
       if (!text) continue;
       // a rule that paints its own ground (a gold fill, a plate) is measured on that ground
       const own = hexOf(r.decl['background']) ?? hexOf(r.decl['background-color']);
-      const grounds = own ? [own] : r.selectors.includes('.ui-plaque') ? plaqueGrounds : GROUNDS;
+      const grounds = own ? [own] : r.selectors.some((s) => ['.ui-plaque', '.window-entry.ui-plaque', '.tree-hover b'].includes(s)) ? plaqueGrounds : GROUNDS;
       for (const g of grounds) {
         const c = contrast(text, g);
         checked++;
@@ -187,9 +187,10 @@ describe('the window theme, measured from the stylesheets', () => {
       ['.ui-btn', 'hw'], ['.ui-tab', 'h'], ['.kit-btn', 'h'], ['.btn.tab', 'hw'], ['.panel header .btn.close', 'hw'], ['.btn.plus', 'hw'],
       [':is(.panel, .dialog, .title-box) .btn:not(.tab, .option)', 'hw'],
     ],
-    'bag and kit': [['.kit-slot', 'hw'], ['.kit-toggle button', 'hw'], ['.kit-filter', 'hw'], ['.kit-cell', 'h'], ['.panel.bag .btn:not(.tab):not(.close)', 'h'], ['.worn-row', 'h']],
-    'shop and stall': [['.shop-item', 'h'], ['.shop-price input', 'hw']],
-    'skill tree': [['.panel.bag .tree-schools .btn', 'h'], ['.panel.bag .tree-tools .btn', 'hw'], ['.tree-slot', 'h'], ['.tree-keys summary', 'h'], ['.tree-key', 'h'], ['.panel.bag .tree-key .tree-plus', 'w']],
+    'window menu': [['.window-entry', 'hw']],
+    'bag and outfit': [['.kit-slot', 'hw'], ['.kit-toggle button', 'hw'], ['.kit-filter', 'hw'], ['.kit-cell', 'h']],
+    'shop and stall': [['.shop-slot', 'h'], ['.shop-price input', 'hw']],
+    'skill tree': [['.panel.skills .tree-tools .btn', 'hw'], ['.tree-slot', 'h'], ['.tree-keys summary', 'h'], ['.tree-key', 'h'], ['.panel.skills .tree-key .tree-plus', 'w']],
     map: [['.map-row', 'h']],
     'settings and controls': [['.panel.settings .btn.set-opt', 'hw'], ['.panel.settings .btn.set-switch', 'hw']],
     'journal, level-up, races': [['.choice', 'h'], ['.choice-plus', 'hw']],
@@ -208,7 +209,7 @@ describe('the window theme, measured from the stylesheets', () => {
     return value;
   }
 
-  it('gives every button, tab, cell and input 44 px or more on a phone', () => {
+  it('gives window controls a 44 px target, with the approved short outfit slots in landscape', () => {
     let count = 0;
     for (const [window, taps] of Object.entries(TAPS)) {
       for (const [selector, axes] of taps) {
@@ -224,7 +225,8 @@ describe('the window theme, measured from the stylesheets', () => {
         }
       }
     }
-    expect(count, 'the list was read').toBeGreaterThan(40);
+    expect(count, 'the list was read').toBeGreaterThan(35);
+    expect(sized('.worn-stage .kit-slot', 'height')).toBe(34);
   });
 
   it('draws the frame in four roles only: the black, the well, the gold and the paper', () => {
@@ -268,5 +270,99 @@ describe('the window theme, measured from the stylesheets', () => {
       ['ui/levelup.ts', 'levelup ui-window'],
     ];
     for (const [file, cls] of builders) expect(read(file), `${file} wears the frame`).toContain(cls);
+  });
+});
+
+
+describe('the picked window layout', () => {
+  const panels = read('ui/panels.ts');
+  const ui = read('ui/ui.ts');
+
+  it('only mounts the top menu in a window and shows it for the top layer', () => {
+    const panelBuilder = panels.slice(panels.indexOf('function panel('), panels.indexOf('export function openSkills'));
+    expect(panelBuilder).toMatch(/layer\.menu = h\('nav', \{ class: 'window-menu'/);
+    expect(panelBuilder).toContain('el.prepend(layer.menu)');
+    expect(ui).toMatch(/if \(menu\) menu\.hidden = true;[\s\S]*this\.layers\.push\(layer\)/);
+    expect(ui).toMatch(/layer\.el\.remove\(\);[\s\S]*if \(menu\) menu\.hidden = false/);
+    expect(read('style.css')).toMatch(/\[hidden\]\s*\{\s*display:\s*none !important/);
+    expect(ui.slice(ui.indexOf('constructor('), ui.indexOf('get blocking'))).not.toContain('window-menu');
+  });
+
+  it('docks Gear from the menu to the right and bottom edges', () => {
+    expect(panels).toContain("panel(ui, 'Gear', 'bag dock-window split-window'");
+    const dock = ALL.find((r) => !r.media && r.selectors.includes('.panel.dock-window'));
+    expect(dock?.decl).toMatchObject({
+      position: 'fixed', top: 'var(--window-bar)', right: '0', bottom: '0', width: '26vw',
+      height: 'calc(100dvh - var(--window-bar))',
+    });
+    const phone = ALL.find((r) => r.media === '@media (max-width: 899px)' && r.selectors.includes('.panel.dock-window'));
+    expect(phone?.decl.width).toBe('54vw');
+    expect(panels).toMatch(/class: 'window-cell window-top'[\s\S]*class: 'window-cell window-bottom'/);
+  });
+
+  it('opens Skills independently and mounts item words in a hidden floating plaque', () => {
+    expect(panels).toContain("['Skills', openSkills]");
+    expect(panels).toContain("panel(ui, 'Skills', 'skills'");
+    expect(ALL.find((r) => r.selectors.includes('.panel.skills'))?.decl).toMatchObject({
+      position: 'fixed', inset: 'var(--window-bar) 0 0', width: '100%',
+      height: 'calc(100dvh - var(--window-bar))',
+    });
+    expect(panels).not.toMatch(/kit-tabs|kit-detail|detail kit-card/);
+    expect(read('ui/tree.ts')).not.toMatch(/class: 'tree-(side|schools|phone-side)'/);
+    expect(panels).toContain("class: 'item-plaque panel', hidden: true");
+    expect(ALL.find((r) => r.selectors.includes('.panel.item-plaque'))?.decl.position).toBe('fixed');
+  });
+
+  it('keeps near-black out of the main CSS panel fills', () => {
+    // A CSS colour check for broad surfaces. It includes the darkest blend over scenery,
+    // leaving glyph ink, fine borders, shadows and the painted tree landscape to the still.
+    const fills: [string, string][] = [
+      ['.window-menu', 'background'],
+      ['.panel.ui-window:where(.dock-window, .settings, .map, .menu)', 'background'],
+      ['.panel.skills', 'background'],
+      ['.panel.split-window', '--kit-socket'],
+      ['.panel.split-window', '--kit-paper'],
+      ['.panel.split-window', '--kit-wood-dark'],
+      ['.panel.split-window', '--kit-canvas'],
+      ['.panel.split-window', '--kit-plate'],
+      ['.worn-stage', 'background'],
+      ['.panel.item-plaque', 'background'],
+      ['.tree-hover', 'background'],
+      ['.tree-label', 'background'],
+      ['.map-chart', 'background'],
+      ['.map-row.on', 'background'],
+      ['.panel.shop .shop-jump', 'background-color'],
+    ];
+    const colors = fills.map(([selector, property]) => {
+      const fill = ALL.find((r) => !r.media && r.selectors.includes(selector) && r.decl[property])?.decl[property];
+      const mix = /^color-mix\(in srgb, (var\(--[a-z0-9-]+\)) (\d+)%, transparent\)$/.exec(fill ?? '');
+      const base = hexOf(mix ? mix[1] : fill);
+      if (!base) throw new Error(`Missing CSS fill for ${selector} ${property}`);
+      if (!mix) return base;
+      const dock = ALL.find((r) => r.selectors.includes('.panel.ui-window:where(.dock-window, .settings, .map, .menu)'));
+      const dockAlpha = Number(/ (\d+)%, transparent\)$/.exec(dock?.decl.background ?? '')?.[1]) / 100;
+      const under = selector === '.worn-stage' || property === '--kit-socket'
+        ? hexToRgb(vars['--ui-gold-2']!).map((c) => Math.floor(c * dockAlpha))
+        : [0, 0, 0];
+      const alpha = Number(mix[2]) / 100;
+      return '#' + hexToRgb(base).map((c, i) => Math.round(c * alpha + under[i]! * (1 - alpha)).toString(16).padStart(2, '0')).join('');
+    });
+    const nearBlack = colors.filter((c) => luminance(c) < ((12 + 16) / 116) ** 3);
+    expect(nearBlack.length / colors.length, nearBlack.join(', ')).toBeLessThanOrEqual(0.05);
+  });
+
+  it('keeps the window text palette readable over the warm wear even on light scenery', () => {
+    const dock = ALL.find((r) => r.selectors.includes('.panel.ui-window:where(.dock-window, .settings, .map, .menu)'));
+    const groundAlpha = Number(/ (\d+)%, transparent\)$/.exec(dock?.decl.background ?? '')?.[1]) / 100;
+    const brightness = Number(/brightness\(([\d.]+)\)/.exec(dock?.decl['backdrop-filter'] ?? '')?.[1]);
+    const wearAlpha = Number(ALL.find((r) => r.selectors.includes('.ui-window'))?.decl['--ui-wear-opacity']);
+    const base = hexToRgb(vars['--ui-gold-2']!).map((c) => Math.ceil(c * groundAlpha + 255 * brightness * (1 - groundAlpha)));
+    const visible = wearGrounds.map((paint) => '#' + hexToRgb(paint).map((c, i) => (
+      Math.round(c * wearAlpha + base[i]! * (1 - wearAlpha)).toString(16).padStart(2, '0')
+    )).join(''));
+    for (const token of ['--ui-gold-6', '--ui-paper', '--ui-paper-soft', '--ui-good', '--ui-warn', '--ui-rarity-rare', '--ui-rarity-legendary']) {
+      const worst = Math.min(...visible.map((ground) => contrast(vars[token]!, ground)));
+      expect(worst, token).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

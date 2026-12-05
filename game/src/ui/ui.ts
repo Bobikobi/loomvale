@@ -70,6 +70,7 @@ import { mountTouch } from './touch';
 
 export interface Layer {
   el: HTMLElement;
+  menu?: HTMLElement;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -212,6 +213,8 @@ export class UI {
   // ------------------------------------------------------------ layers
 
   push(layer: Layer): void {
+    const menu = this.layers.at(-1)?.menu;
+    if (menu) menu.hidden = true;
     this.layers.push(layer);
     this.root.append(layer.el);
     this.closeMinimap();
@@ -226,6 +229,8 @@ export class UI {
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    const menu = this.layers.at(-1)?.menu;
+    if (menu) menu.hidden = false;
     app.session?.resume();
     layer.onClose?.();
     this.renderHud();
@@ -243,6 +248,12 @@ export class UI {
     if (top) {
       if (top.onButton?.(b)) return true;
       if (b === 'b') this.pop(top);
+      if (top.menu && (b === 'bag' || b === 'journal' || b === 'menu')) {
+        this.pop(top);
+        if (b === 'bag') this.panel(() => openBag(this));
+        if (b === 'journal') this.panel(() => openJournal(this));
+        if (b === 'menu') this.panel(() => openMenu(this));
+      }
       return true;
     }
     if (this.titleOpen) return true;

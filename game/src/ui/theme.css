@@ -444,3 +444,121 @@
   outline: 2px solid var(--kit-brass);
   outline-offset: 4px;
 }
+
+/* The warm strip is mounted with a window. The resting HUD keeps its own controls. */
+:root {
+  --window-bar: 56px;
+}
+
+.window-menu {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  height: var(--window-bar);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+  isolation: isolate;
+  background: var(--ui-gold-2);
+  background: color-mix(in srgb, var(--ui-gold-2) 82%, transparent);
+  backdrop-filter: blur(2px) brightness(0.8);
+}
+
+.window-menu::before,
+.window-menu::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.window-menu::before {
+  z-index: -1;
+  inset: 0;
+  opacity: 0.55;
+  background: url('/ui/window/a2-warm.png') center / cover;
+}
+
+.window-menu::after {
+  inset: auto 0 -3px;
+  height: 8px;
+  background: url('/ui/window/f1hi/bottom.png') left / auto 8px repeat-x;
+}
+
+.window-entry {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 28px;
+  color: var(--ui-gold-6);
+  font: 600 18px / 1.1 var(--ui-display);
+  letter-spacing: 0.04em;
+}
+
+.window-entry:last-child {
+  margin-left: auto;
+}
+
+.window-entry:hover,
+.window-entry:focus-visible {
+  text-decoration: underline;
+}
+
+.window-entry.ui-plaque {
+  color: var(--ui-well);
+  font-size: 20px;
+}
+
+#ui:has(> .panel-layer > .window-menu:not([hidden])) .hud-right,
+#ui:has(> .panel-layer > .window-menu:not([hidden])) > .touch {
+  visibility: hidden;
+}
+
+#ui:has(> .panel-layer > .window-menu:not([hidden])) > .top {
+  top: var(--window-bar);
+}
+
+.panel-layer:has(> .window-menu:not([hidden])) {
+  padding-top: calc(var(--window-bar) + 8px);
+}
+
+.panel.ui-window:where(.dock-window, .settings, .map, .menu) {
+  --paper: var(--ui-gold-2);
+  --cream: var(--ui-gold-2);
+  --wood: var(--ui-gold-2);
+  --kit-paper: var(--ui-gold-2);
+  --kit-wood: var(--ui-gold-2);
+  --kit-wood-dark: var(--ui-gold-2);
+  --kit-canvas: var(--ui-gold-2);
+  --kit-socket: var(--ui-gold-2);
+  background: var(--ui-gold-2);
+  background: color-mix(in srgb, var(--ui-gold-2) 88%, transparent);
+  backdrop-filter: blur(2px) brightness(0.75);
+  scrollbar-color: var(--ui-gold-4) var(--ui-gold-2);
+}
+
+@keyframes window-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 899px) {
+  :root {
+    --window-bar: 44px;
+  }
+
+  .window-menu {
+    gap: 0;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+
+  .window-entry,
+  .window-entry.ui-plaque {
+    padding: 4px clamp(7px, 1.3vw, 12px);
+    font-size: 16px;
+    letter-spacing: 0.02em;
+  }
+}

@@ -1,9 +1,4 @@
-/* The skill tree page of the kit (game/src/ui/tree.ts; DECISIONS 2026-10-23 "The skill tree
-   screen"): the schools sit above the map. On a computer the build sits below the map, with the
-   node card and Keys to its right. On a phone the player and points line, build, node card and Keys
-   share a scrolling pane to the right of the map.
-   Colours come from the theme's tokens only (tools/test/ui-theme.test.ts): a school's colour is
-   --kit-tree-<tint>, its name on dark wood --kit-tree-<tint>-ink. */
+/* Skills fills the frame over the painted landscape. */
 
 .tint-green { --tint: var(--kit-tree-green); --tint-ink: var(--kit-tree-green-ink); }
 .tint-wood { --tint: var(--kit-tree-wood); --tint-ink: var(--kit-tree-wood-ink); }
@@ -14,141 +9,53 @@
 .tint-fire { --tint: var(--kit-tree-fire); --tint-ink: var(--kit-tree-fire-ink); }
 .tint-grey { --tint: var(--kit-tree-grey); --tint-ink: var(--kit-tree-grey-ink); }
 
-.kit-body.tree-only {
-  grid-template-rows: minmax(0, 1fr);
+.panel.skills {
+  --kit-paper: var(--ui-gold-2);
+  --kit-paper-line: var(--ui-gold-3);
+  --kit-plate: var(--ui-gold-2);
+  --kit-wood: var(--ui-gold-2);
+  --kit-wood-dark: var(--ui-gold-2);
+  --kit-socket: var(--ui-gold-2);
+  position: fixed;
+  inset: var(--window-bar) 0 0;
+  width: 100%;
+  height: calc(100dvh - var(--window-bar));
+  max-height: none;
+  background: var(--ui-gold-1);
+  backdrop-filter: none;
+  box-shadow: none;
+  animation-name: window-fade;
+}
+
+.panel.skills::before {
+  opacity: 0;
+}
+
+.panel.skills > .panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 .tree-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  grid-template-rows: minmax(0, 1fr);
-  gap: 8px;
+  position: relative;
   height: 100%;
-  min-height: 0;
-  overflow: hidden;
   font: 400 var(--kit-text) / 1.2 var(--font);
   color: var(--kit-ink);
 }
 
-.tree-main {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  height: 100%;
-  min-height: 0;
-}
-
-/* the map gives way to the window; rows and controls keep their finger-sized height */
-.tree-main > :not(.tree-frame),
-.tree-side > * {
-  flex-shrink: 0;
-}
-
-.tree-head.tree-desktop-head,
-.tree-main > .tree-build {
-  display: none;
-}
-
-.tree-phone-side {
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.tree-phone-side > .tree-build {
-  margin: 6px 0 8px;
-}
-
-.tree-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tree-who {
-  color: var(--kit-ink);
-}
-
-.tree-points {
-  padding: 2px 8px;
-  background: var(--kit-plate);
-  color: var(--kit-plate-ink);
-  border: 1px solid var(--kit-edge);
-  white-space: nowrap;
-}
-
-.tree-points.some {
-  background: var(--kit-brass);
-  color: var(--kit-on-gold);
-}
-
-.tree-schools {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-}
-
-.tree-school-lane {
-  display: flex;
-  flex: 1;
-  gap: 6px;
-  min-width: 0;
-  position: relative;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-left: 3px solid transparent;
-}
-
-/* the lane has moved: a brass edge says there are schools out of sight to the left */
-.tree-school-lane.moved {
-  border-left-color: var(--kit-brass);
-}
-
-/* the schools do not all fit: the "more" button shows; with room it takes none */
-.tree-schools .tree-more {
-  display: none;
-}
-
-.tree-schools.goes-on .tree-more {
-  display: block;
-}
-
-.panel.bag .tree-schools .btn {
-  flex: none;
-  min-height: 44px;
-  padding: 4px 10px;
-}
-
-.panel.bag .tree-schools .tree-more {
-  min-width: 44px;
-  padding: 4px 12px;
-  font-size: 1.4em;
-}
-
-.panel.bag .tree-schools .tree-school {
-  color: var(--tint-ink);
-}
-
-.panel.bag .tree-schools .tree-school:hover,
-.panel.bag .tree-schools .tree-school:focus-visible {
-  background: var(--kit-brass);
-  color: var(--kit-on-gold);
-}
-
-/* ------------------------------------------------------------ the map */
-
 .tree-frame {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
 }
 
 .tree-view {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--kit-paper);
-  border: 1px solid var(--kit-brass-dark);
+  background: transparent;
+  border: 0;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -228,10 +135,6 @@
   height: 100%;
 }
 
-.tree-view.has-scene {
-  background: transparent;
-}
-
 .tree-spark {
   position: absolute;
   inset: 0;
@@ -242,6 +145,7 @@
 
 /* a school's name past the tip of its wing, on a dark plate in its own colour */
 .tree-label {
+  background: var(--ui-gold-1);
   color: var(--tint-ink);
   white-space: nowrap;
 }
@@ -281,36 +185,52 @@
 
 .tree-tools {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 16px;
+  bottom: 14px;
   display: flex;
   gap: 6px;
 }
 
-.panel.bag .tree-tools .btn {
+.panel.skills .tree-tools .btn {
   min-width: 44px;
   min-height: 44px;
-  padding: 0;
-  font-size: var(--kit-text-l);
+  padding: 0 8px;
+  font-size: var(--kit-text);
 }
 
 /* the card that follows the pointer on a computer */
 .tree-hover {
-  z-index: 2;
+  z-index: 3;
   padding: 8px 10px;
+  background: var(--ui-gold-2);
+  border: 1px solid var(--ui-gold-4);
+  box-shadow: var(--ui-metal-bevel), 0 6px 18px color-mix(in srgb, var(--ui-gold-1) 40%, transparent);
   pointer-events: none;
 }
 
-.tree-hover b,
-.tree-card-head b {
-  display: block;
-  font-size: var(--kit-text-l);
-  line-height: 1;
-  font-weight: 400;
+.tree-hover b {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 22px;
+  margin-right: 4px;
+  color: var(--ui-well);
+  font: 600 16px / 1.1 var(--ui-display);
 }
 
-.tree-hover p,
-.tree-card p {
+.tree-hover b::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  image-rendering: pixelated;
+  border: 0 solid transparent;
+  border-image: url('/ui/window/plaque-p2.png') 9 24 fill / 5px 24px stretch;
+}
+
+.tree-hover p {
   margin: 6px 0 0;
 }
 
@@ -337,6 +257,10 @@
 /* ------------------------------------------------------------ the build at the foot */
 
 .tree-build {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  width: min(650px, calc(100% - 250px));
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -361,13 +285,6 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
-}
-
-/* Give each phone slot 44 px and divide the remaining width between the slots. */
-.tree-phone-side > .tree-build .tree-slots {
-  grid-template-columns: repeat(5, 44px);
-  column-gap: 0;
-  justify-content: space-between;
 }
 
 .tree-slot {
@@ -400,19 +317,6 @@
   white-space: nowrap;
 }
 
-.tree-phone-side .tree-slot.filled {
-  flex-direction: column;
-  padding-inline: 1px;
-}
-
-.tree-phone-side .tree-slot.filled span:last-child {
-  align-self: stretch;
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.2;
-}
-
 .tree-slot.closed {
   background: var(--kit-wood);
   color: var(--kit-plate-ink);
@@ -421,24 +325,18 @@
 
 /* ------------------------------------------------------------ the card and the keys */
 
-.tree-side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .tree-card {
-  padding: 10px 12px;
-}
-
-.tree-card.empty p {
-  margin: 0;
-  color: var(--kit-ink-soft);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: auto;
 }
 
 .tree-card-head {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 2px;
 }
 
@@ -450,13 +348,36 @@
 }
 
 .tree-keys {
-  padding: 8px 12px;
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  z-index: 4;
+  padding: 0 12px;
+}
+
+.tree-keys[open] {
+  max-height: calc(100% - 26px);
+  overflow: auto;
+  padding-bottom: 8px;
 }
 
 .tree-keys summary {
   cursor: pointer;
   min-height: 44px;
   line-height: 44px;
+}
+
+.tree-key-values {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-inline-start: 12px;
+  line-height: 1.2;
+  color: var(--kit-ink-soft);
+}
+
+.tree-keys[open] .tree-key-values {
+  display: none;
 }
 
 .tree-key-list {
@@ -494,68 +415,31 @@
   border-color: var(--kit-ink);
 }
 
-.panel.bag .tree-key .tree-plus {
+.panel.skills .tree-key .tree-plus {
   min-width: 44px;
   margin-left: auto;
   padding: 0;
 }
 
-/* ------------------------------------------------------------ a computer: the wide screen */
 
 @media (min-width: 900px) {
-  .layer.panel-layer:has(.panel.bag.tree-open) {
-    padding-top: 16px;
-    padding-bottom: 16px;
-  }
-
-  .panel.bag.tree-open {
-    max-width: min(1680px, calc(100vw - 32px));
-    max-height: none;
-  }
-
-  .tree-page {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-rows: minmax(0, 1fr);
-    gap: 10px;
-    overflow: hidden;
-  }
-
-  .tree-head.tree-desktop-head,
-  .tree-main > .tree-build {
-    display: flex;
-  }
-
-  .tree-phone-side {
-    display: contents;
-  }
-
-  .tree-phone-head,
-  .tree-phone-side > .tree-build {
-    display: none;
-  }
-
-  .tree-main {
-    height: 100%;
-  }
-
-  .tree-frame {
-    flex: 1;
-    height: auto;
-    min-height: 0;
-  }
-
-  .tree-side {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
   .tree-node:hover {
     outline: 3px solid var(--kit-ink-soft);
     outline-offset: 2px;
   }
+}
 
-  .tree-node.touched:hover {
-    outline-color: var(--kit-brass);
+@media (max-width: 600px) {
+  .tree-key-values {
+    display: none;
+  }
+
+  .tree-build {
+    width: calc(100% - 32px);
+    bottom: 66px;
+  }
+
+  .tree-build-note {
+    display: none;
   }
 }

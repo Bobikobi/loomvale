@@ -126,6 +126,18 @@ describe('settings survive a reload', () => {
 });
 
 describe('applied at once', () => {
+  it('hands the resolved quality and frame cap to the 3D renderer', () => {
+    const { storage, root, perf } = setup();
+    const applyGraphics = vi.fn();
+    const apply = new SettingsApplier({ perf, storage, root, richFromUrl: false, applyGraphics });
+    apply.set({ quality: 'medium', frameCap: 30, reducedMotion: true, textSize: 18 });
+    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'medium', frameCap: 30 });
+    expect(root.dataset).toMatchObject({ motion: 'reduced', textSize: '18' });
+    expect(readSettings(storage)).toMatchObject({ quality: 'medium', frameCap: 30 });
+    apply.reset();
+    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 120 });
+  });
+
   it('the quality groups and the page attributes follow the press', () => {
     const t = setup();
     t.apply.set({ quality: 'low' });

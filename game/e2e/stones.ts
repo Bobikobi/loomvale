@@ -206,14 +206,12 @@ async function main(): Promise<void> {
     await page.eval(place(PILE, 'down'));
     for (let n = 1; n <= 2; n++) {
       await page.tap('.tbtn.bag');
-      // the item's detail covers the grid on a phone on its side, so the stone's cell is chosen with a click, not a thumb
-      await page.waitFor(`[...document.querySelectorAll('.kit-cell')].some((c) => c.title.includes('River stone'))`, 'the stone in the bag');
-      await page.eval(`[...document.querySelectorAll('.kit-cell')].find((c) => c.title.includes('River stone')).click()`);
+      await page.tap('.kit-cell[data-item="core/stone"]');
       await page.tapWhere(`document.querySelector('[data-drop="core/stone"]')`, 'Put down');
       await page.waitFor(`${ground(PILE)} === ${n}`, `${n} stone(s) on the tile`, 5000);
       await page.waitFor(`${drawn(PILE)} === ${n}`, `${n} picture(s) for the pile`, 5000);
-      await page.tap('.panel header button', 'Close');
-      await page.waitFor(`!document.querySelector('#ui > .layer')`, 'the bag to close', 5000);
+      await page.tap('.window-menu .window-entry', 'Gear');
+      await page.waitFor(`!document.querySelector('#ui > .layer')`, 'the gear window to close', 5000);
     }
     await page.screenshot(join(OUT, 'stones-pile.png'));
     console.log(`stones: two set down on ${PILE.join(',')} are a pile of 2, drawn as 2 stones`);

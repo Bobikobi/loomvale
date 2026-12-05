@@ -109,10 +109,11 @@ describe('the kit theme', () => {
         }
       }
     }
-    const bodyPadding = /\.panel\.bag \.panel-body \{[^}]*padding: 0 (\d+)px (\d+)px;/.exec(kit);
+    const bodyPadding = /\.panel\.split-window > \.panel-body \{[^}]*padding: 0 (\d+)px;/.exec(kit);
+    const cellPadding = /\.window-cell \{[^}]*padding: (\d+)px (\d+)px;/.exec(kit);
     const footerPadding = /\.kit-foot \{[^}]*padding-inline-start: (\d+)px;/.exec(kit);
-    expect(Number(bodyPadding?.[2])).toBeGreaterThanOrEqual(8);
-    expect(Number(bodyPadding?.[1]) + Number(footerPadding?.[1])).toBeGreaterThan(ornamentWidth);
+    expect(Number(cellPadding?.[1])).toBeGreaterThanOrEqual(8);
+    expect(Number(bodyPadding?.[1]) + Number(cellPadding?.[2]) + Number(footerPadding?.[1])).toBeGreaterThan(ornamentWidth);
   });
 
   it('uses no colour gradients or rounded corners, here, in the Field Kit rules or on the skill tree', () => {

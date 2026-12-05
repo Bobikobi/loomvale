@@ -55,7 +55,7 @@
   padding: 0 6px;
   font: 400 var(--kit-text) / 1 var(--font);
   color: var(--kit-plate-ink);
-  background: var(--ui-well);
+  background: var(--ui-gold-2);
   border: 1px solid var(--kit-brass-dark);
   box-shadow: var(--ui-metal-bevel);
   text-shadow: var(--ui-metal-lettering);

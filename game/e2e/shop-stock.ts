@@ -120,7 +120,7 @@ const COUNTER = `(() => {
 })()`;
 
 async function counter(page: Page): Promise<Counter> {
-  return page.waitFor<Counter>(`(() => { const c = ${COUNTER}; return c && (c.groups.length || document.querySelector('.panel.shop .panel-body p')) ? c : null; })()`, 'the counter');
+  return page.waitFor<Counter>(`(() => { const c = ${COUNTER}; return c && (c.groups.length || document.querySelector('.panel.shop .window-top p')) ? c : null; })()`, 'the counter');
 }
 
 /** Talks to a keeper through the page's own dialog and picks Trade. */
@@ -203,7 +203,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   // the strip scrolls smoothly: the group is in view once the scroll has come to rest, not as it passes by
   await page.waitFor(
     `(async () => {
-      const s = document.querySelector('.shop-group[data-group="medicine"]'), b = document.querySelector('.panel.shop .panel-body');
+      const s = document.querySelector('.shop-group[data-group="medicine"]'), b = document.querySelector('.panel.shop .window-top');
       const top = b.scrollTop;
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       if (b.scrollTop !== top) return false;
@@ -215,7 +215,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   );
   // the jump scrolls smoothly: tap the row only once the list has come to rest, or the tap lands where the row was
   for (let i = 0, last = -1; i < 40; i++) {
-    const top = await page.eval<number>(`document.querySelector('.panel.shop .panel-body').scrollTop`);
+    const top = await page.eval<number>(`document.querySelector('.panel.shop .window-top').scrollTop`);
     if (top === last) break;
     last = top;
     await sleep(100);
