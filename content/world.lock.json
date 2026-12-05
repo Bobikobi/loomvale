@@ -30,7 +30,7 @@
     "core/three-fruits": {
       "from": "core/elder-house",
       "to": "core/bell-bushes",
-      "steps": 21
+      "steps": 17
     },
     "core/herbs-for-pell": {
       "from": "core/trader-stall",
@@ -40,7 +40,7 @@
     "core/a-coin-for-maru": {
       "from": "core/elder-house",
       "to": "core/lantern-foot",
-      "steps": 59
+      "steps": 57
     },
     "core/the-night-arch": {
       "from": "core/lantern-foot",
