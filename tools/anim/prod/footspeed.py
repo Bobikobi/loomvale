@@ -8,9 +8,14 @@ so a pose must cover at least pace / 30 art px of ground. A drawn clip that boun
 the run 4.5) holds its feet only up to 4.5 x 30 = 140 px/s; the game's walk pace is 337 px/s, its run 674 px/s at every second pose.
 
   foot step      the planted foot's travel along the ground (x) between two poses it is on the ground in both, in raw px
-  art step       raw step x fit (`fit_permille`/1000 of the clip's kit row; default 0.719, the human left clips)
+  art step       raw step x fit (`fit_permille`/1000 of the clip's kit row; default 0.719, the human left clips) x GAME_SCALE: the sheet is
+                 shown at the kit's 67 px figure, the painted lands reduce it to the figure's 50 (game/src/contact.ts, DECISIONS 2026-11-29), so a
+                 step on screen is 50/67 of the sheet's (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
   poses/s        the poses a second the game would have to show to hold the foot at a pace: pace / art step
-  gate (g)       PASS when the art step is >= pace / POSES_PER_S_MAX at every pace the clip is meant for (walk 11.2, run 22.5 by default)
+  gate (g)       PASS when, at every pace the clip is meant for (walk 11.2, run 22.5 by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
+                 (step) EVERY art step is >= it, and (spread) the longest step is at most SPREAD_MAX times the shortest. The median alone passed a cycle of
+                 alternating short and long steps (5.12, the figure-walk lane): the short steps are poses the engine drops at 30 a second, and the long ones are
+                 the planted foot sliding. `why` names the checks that failed.
 
 A foot is a blob of the frame's lowest rows (`SOLE_ROWS`): the foot on the ground in that pose (give it frames that stand on one ground row, the
 processed set, not a raw job). The same foot is followed to the next pose as the nearest blob within `MAX_STEP` raw px. The measure is the median of the steps at least `MIN_STEP` raw px (a foot standing still on
@@ -27,6 +32,9 @@ PACE_WALK, PACE_RUN, PACE_SNEAK = 337.0, 674.0, 168.0      # art px a second: 64
 PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK}
 POSES_PER_S_MAX = 30
 FIT = 0.719
+FIGURE_ART_H, FIGURE_DRAWN_ART_H = 50, 67      # game/src/contact.ts: the figure's painted height over the height the kit draws the adult at (a test reads both)
+GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
+SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
 
 
@@ -60,23 +68,38 @@ def steps(frames):
     return out
 
 
-def measure(frames, fit=FIT):
-    """{poses, raw, art, walk_poses_s, run_poses_s, steps}: the median planted-foot step and the poses a second that hold it at each pace."""
+def measure(frames, fit=FIT, scale=GAME_SCALE):
+    """{poses, raw, art, walk_poses_s, run_poses_s, steps, min, max, spread}: the median planted-foot step and the poses a second that hold it at each pace;
+    `min`, `max` and `spread` (max / min) are the shortest and longest art step."""
     st = [abs(d) for d in steps(frames) if abs(d) >= MIN_STEP]
     if not st:
-        return {"poses": len(frames), "raw": 0.0, "art": 0.0, "walk_poses_s": None, "run_poses_s": None, "steps": []}
+        return {"poses": len(frames), "raw": 0.0, "art": 0.0, "walk_poses_s": None, "run_poses_s": None, "steps": [], "min": 0.0, "max": 0.0, "spread": None}
     raw = float(np.median(st))
-    art = raw * fit
+    k = fit * scale
+    art = raw * k
     return {"poses": len(frames), "raw": round(raw, 2), "art": round(art, 2), "walk_poses_s": round(PACE_WALK / art, 1),
-            "run_poses_s": round(PACE_RUN / art, 1), "steps": sorted(round(d, 1) for d in st)}
+            "run_poses_s": round(PACE_RUN / art, 1), "steps": sorted(round(d, 1) for d in st),
+            "min": round(min(st) * k, 2), "max": round(max(st) * k, 2), "spread": round(max(st) / min(st), 2)}
 
 
-def gate_g(frames, fit=FIT, paces=(PACE_WALK,)):
-    """'PASS' when the art step reaches pace / POSES_PER_S_MAX for every pace named, else 'FAIL'; with the measure."""
-    m = measure(frames, fit)
+def gate_g(frames, fit=FIT, paces=(PACE_WALK,), scale=GAME_SCALE):
+    """'PASS' when the median step, every step and the spread of the steps all hold at every pace named, else 'FAIL'; with the measure, the needs and `why`
+    (the failed checks: "median", "step", "spread"; "no-steps" when no foot was found to follow)."""
+    m = measure(frames, fit, scale)
     need = {p: p / POSES_PER_S_MAX for p in paces}
-    ok = m["art"] > 0 and all(m["art"] >= n for n in need.values())
-    return ("PASS" if ok else "FAIL"), {**m, "needs": {str(int(p)): round(n, 1) for p, n in need.items()}}
+    top = max(need.values())
+    short = sum(1 for d in m["steps"] if d * fit * scale < top)
+    why = []
+    if m["art"] <= 0:
+        why.append("no-steps")
+    else:
+        if any(m["art"] < n for n in need.values()):
+            why.append("median")
+        if any(m["min"] < n for n in need.values()):
+            why.append("step")
+        if m["spread"] > SPREAD_MAX:
+            why.append("spread")
+    return ("FAIL" if why else "PASS"), {**m, "needs": {str(int(p)): round(n, 1) for p, n in need.items()}, "short": short, "why": why}
 
 
 def load(folder):
