@@ -644,7 +644,9 @@ class Player {
       const striding = looks.filter((l) => l.moving);
       if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
       for (const l of striding) {
-        if (!l.key.endsWith(`_${stem}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
+        // the old walk sheets end in the direction's stem; the normal gait's verb-view clips (human_jog_back/front/left) in its view name
+        const view = ({ up: 'back', down: 'front', left: 'left', right: 'left' } as Record<Dir, string>)[dir];
+        if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
         if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
       }
       const frames = new Set(striding.map((l) => l.frame));
