@@ -20,7 +20,7 @@ import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
-import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
+import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
@@ -854,6 +854,11 @@ export class PaintedMount {
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
     return this.wind;
+  }
+  /** The gust at the player's feet, on the same clock as the trees and grass. */
+  gustAtPlayer(time: number): number {
+    const { x, y } = this.world.body;
+    return Math.abs(leanSignalAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind));
   }
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */

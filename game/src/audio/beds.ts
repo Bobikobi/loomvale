@@ -1,8 +1,5 @@
 /**
- * Four position-driven beds on the ambience bus (so the mute covers them): the campfire's
- * crackle, the stream's water, the dread of the ruins and the prowl of a predator near (the
- * threat telegraph's near beat, NEXT.md 12 c). Each runs quietly all the time and
- * only its gain follows the player's distance; sources are never restarted by walking about.
+ * Place and weather beds share the ambience bus. Their loops start once.
  */
 import { noiseBuffer, wavePeriodic } from './synth';
 
@@ -11,6 +8,8 @@ export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
 
 /** The loudest each bed gets at level 1, under the ambience bus. */
 const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.7, dread: 0.8, prowl: 0.9 };
+// The level reaches 95% of a new target in about 1.2 seconds.
+const WEATHER_GLIDE = 0.4;
 
 export interface BedLevel {
   level: number;
@@ -20,6 +19,15 @@ export interface BedLevel {
 export class BedPlayer {
   private readonly gains = new Map<BedId, GainNode>();
   private readonly pans = new Map<BedId, StereoPannerNode>();
+  private readonly rainGain: AudioParam;
+  private readonly rainCutoff: AudioParam;
+  private readonly dripGain: AudioParam;
+  private readonly windGain: AudioParam;
+  private readonly windBand: AudioParam;
+  private rainLevel = 0;
+  private windLevel = 0;
+  private sheltered = false;
+  private nextDrip = 0;
   private pops: ReturnType<typeof setTimeout> | null = null;
   private prowls: ReturnType<typeof setTimeout> | null = null;
   private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
@@ -40,6 +48,39 @@ export class BedPlayer {
     this.buildStream(this.gains.get('stream')!);
     this.buildDread(this.gains.get('dread')!);
     this.buildProwl(this.gains.get('prowl')!);
+
+    const rain = context.createGain();
+    const rainCutoff = context.createBiquadFilter();
+    const rainBody = context.createBiquadFilter();
+    const dripBand = context.createBiquadFilter();
+    const drip = context.createGain();
+    rain.gain.value = 0;
+    drip.gain.value = 0;
+    rainBody.type = 'highpass';
+    rainBody.frequency.value = 450;
+    rainCutoff.type = 'lowpass';
+    rainCutoff.frequency.value = 3_800;
+    dripBand.type = 'bandpass';
+    dripBand.frequency.value = 2_000;
+    dripBand.Q.value = 3;
+    const drops = this.noise();
+    drops.connect(rainBody).connect(rainCutoff);
+    drops.connect(dripBand).connect(drip).connect(rainCutoff);
+    rainCutoff.connect(rain).connect(destination);
+    this.rainGain = rain.gain;
+    this.rainCutoff = rainCutoff.frequency;
+    this.dripGain = drip.gain;
+
+    const wind = context.createGain();
+    const windBand = context.createBiquadFilter();
+    wind.gain.value = 0;
+    windBand.type = 'bandpass';
+    windBand.frequency.value = 260;
+    windBand.Q.value = 0.7;
+    this.noise().connect(windBand).connect(wind).connect(destination);
+    this.windGain = wind.gain;
+    this.windBand = windBand.frequency;
+
     this.schedulePop();
     this.scheduleProwl();
   }
@@ -54,6 +95,33 @@ export class BedPlayer {
 
   levels(): Record<BedId, number> {
     return { ...this.level };
+  }
+
+  setWeather(rain: number, wind: number, sheltered: boolean): void {
+    const now = this.context.currentTime;
+    if (rain !== this.rainLevel || sheltered !== this.sheltered) {
+      this.rainGain.setTargetAtTime(rain * (sheltered ? 0.11 : 0.34), now, WEATHER_GLIDE);
+      this.rainCutoff.setTargetAtTime(sheltered ? 900 : 3_800, now, WEATHER_GLIDE);
+      this.rainLevel = rain;
+      this.sheltered = sheltered;
+    }
+    if (wind !== this.windLevel) {
+      this.windGain.setTargetAtTime(wind * 0.32, now, WEATHER_GLIDE);
+      this.windBand.setTargetAtTime(260 + wind * 940, now, WEATHER_GLIDE);
+      this.windLevel = wind;
+    }
+    // Briefly open the drip band on the rain loop.
+    if (rain === 0) this.nextDrip = 0;
+    else if (now >= this.nextDrip) {
+      if (this.nextDrip > 0) {
+        const at = now + 0.01;
+        this.dripGain.setValueAtTime(0, at);
+        this.dripGain.linearRampToValueAtTime(0.65, at + 0.004);
+        this.dripGain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+        this.dripGain.setValueAtTime(0, at + 0.051);
+      }
+      this.nextDrip = now + 0.65 + Math.random() * 1.4;
+    }
   }
 
   private noise(): AudioBufferSourceNode {

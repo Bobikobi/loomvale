@@ -49,14 +49,19 @@ const hashOf = (n: number): number => {
 
 /** A piece's lean now, whole frames from -`lean` to `lean`: the passing gust at its place, a little sway of its own on top. */
 export function leanNow(o: { i: number; fx: number; fy: number }, lean: number, t: number, wind: Wind = DEFAULT_WIND): number {
-  const u = frontArrival(wind, o.fx, o.fy);
   const own = hashOf(o.i);
-  const k = (0.3 + 0.62 * gust(t - u)) * wind.k + 0.2 * Math.sin((2.1 + own) * t + own * 6.283);
+  const k = leanSignal(o, t, wind) + 0.2 * Math.sin((2.1 + own) * t + own * 6.283);
   return Math.max(-lean, Math.min(lean, Math.round(lean * k)));
 }
 
 /** The gust's swing at a piece's place before it is made a frame: the same front for every kind, so grass and trees move together. */
 export function leanSignal(o: { fx: number; fy: number }, t: number, wind: Wind = DEFAULT_WIND): number {
-  const u = frontArrival(wind, o.fx, o.fy);
+  return leanSignalAt(o.fx, o.fy, t, wind);
+}
+
+/** The same gust at a point, in art pixels from the land's corner. */
+export function leanSignalAt(x: number, y: number, t: number, wind: Wind): number {
+  if (wind.k === 0 || wind.speed <= 0) return 0;
+  const u = frontArrival(wind, x, y);
   return (0.3 + 0.62 * gust(t - u)) * wind.k;
 }
