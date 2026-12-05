@@ -84,9 +84,9 @@ export class SpeedRamp {
 /**
  * During deceleration, report the gait that still covers the speed of the step.
  */
-export function reportedGait(asked: Gait, speed: number, unit: number, slow: number): Gait {
-  if (asked === 'sneak') return asked;
+export function reportedGait(asked: Gait, speed: number, unit: number, slow: number, sneak: number): Gait {
   if (speed > unit * 1.001) return 'run';
+  if (asked === 'sneak' && speed > sneak * 1.001) return speed > slow * 1.001 ? 'walk' : 'slow_walk';
   if (asked === 'slow_walk' && speed > slow * 1.001) return 'walk';
   return asked;
 }
