@@ -8869,6 +8869,156 @@
           "bob": false
         },
         "scale": 0.82
+      },
+      "chars/human_jog_left": {
+        "file": "chars/human_jog_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "left",
+          "verb": "jog",
+          "frame_ms": 120,
+          "travel_mpx": 19750,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_jog_front": {
+        "file": "chars/human_jog_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "front",
+          "verb": "jog",
+          "frame_ms": 120,
+          "travel_mpx": 12344,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_jog_back": {
+        "file": "chars/human_jog_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "back",
+          "verb": "jog",
+          "frame_ms": 120,
+          "travel_mpx": 12344,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1.02
+      },
+      "chars/human_slow_walk_left": {
+        "file": "chars/human_slow_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "left",
+          "verb": "slow_walk",
+          "frame_ms": 120,
+          "travel_mpx": 12500,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_slow_walk_front": {
+        "file": "chars/human_slow_walk_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "front",
+          "verb": "slow_walk",
+          "frame_ms": 120,
+          "travel_mpx": 6250,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
+      },
+      "chars/human_slow_walk_back": {
+        "file": "chars/human_slow_walk_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/human",
+          "view": "back",
+          "verb": "slow_walk",
+          "frame_ms": 120,
+          "travel_mpx": 6250,
+          "anchor": [
+            64,
+            118
+          ],
+          "fit_permille": 698
+        },
+        "scale": 1
       }
     },
     "ramps": [

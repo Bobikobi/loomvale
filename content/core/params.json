@@ -473,6 +473,12 @@
         "max": 406,
         "step": 10
       },
+      "slow_walk_step_ms": {
+        "value": 520,
+        "min": 406,
+        "max": 800,
+        "step": 10
+      },
       "heavy_step_ms": {
         "value": 492,
         "min": 406,
@@ -509,6 +515,12 @@
         "value": 3,
         "min": 1,
         "max": 6,
+        "step": 1
+      },
+      "noise_slow_walk": {
+        "value": 4,
+        "min": 1,
+        "max": 9,
         "step": 1
       },
       "noise_walk": {

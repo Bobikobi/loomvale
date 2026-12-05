@@ -8,7 +8,7 @@ import { readBoard } from '../../tools/src/board';
 import { withoutClips } from '../../tools/test/fixtures/clips/without-clips';
 import { REPO_ROOT, loadAll } from '../../tools/src/load';
 import { MAX_SHEET_PX, sheetGrid } from '@game/kernel';
-import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, verbOfOutcome, viewOf, type ClipSprites } from '../src/clips';
+import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, gaitPose, verbOfOutcome, viewOf, type ClipSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { spriteStyle } from '../src/ui/dom';
 
@@ -22,6 +22,7 @@ const HUMAN = 'core/human';
 const KIT = 'core/clip-fixture';
 /** The facing that draws each view: left is the sheet itself, front is facing down, back is facing up. */
 const FACING: Record<(typeof CLIP_VIEWS)[number], Dir> = { left: 'left', front: 'down', back: 'up' };
+const FIXTURE_VERBS = CLIP_VERBS.filter((verb) => verb !== 'jog' && verb !== 'slow_walk');
 
 let sprites: ClipSprites;
 let fixture: { sprites: Record<string, { clip: { verb: string; view: string; race: string; frame_ms: number; anchor: [number, number] }; frames: number }> };
@@ -36,11 +37,11 @@ beforeAll(() => {
 
 describe('B2: a clip is found by verb, race and view', () => {
   test('all 23 verbs x 3 views are 69 lookups, each returning that sheet and its own frame time', () => {
-    expect(CLIP_VERBS).toHaveLength(23);
+    expect(FIXTURE_VERBS).toHaveLength(23);
     expect(CLIP_VIEWS).toHaveLength(3);
     let looked = 0;
     const times = new Set<number>();
-    for (const verb of CLIP_VERBS) {
+    for (const verb of FIXTURE_VERBS) {
       for (const view of CLIP_VIEWS) {
         const name = `chars/human_${verb}_${view}`;
         const found = clipFor(sprites, verb, HUMAN, FACING[view]);
@@ -65,7 +66,7 @@ describe('B2: a clip is found by verb, race and view', () => {
   });
 
   test('the right side is the left sheet, flipped', () => {
-    for (const verb of CLIP_VERBS) {
+    for (const verb of FIXTURE_VERBS) {
       const right = clipFor(sprites, verb, HUMAN, 'right')!;
       const left = clipFor(sprites, verb, HUMAN, 'left')!;
       expect(right.key).toBe(left.key);
@@ -261,6 +262,26 @@ describe('the packed kit', () => {
     real = a.bundle!.sprites as ClipSprites;
   });
 
+  test.each([['walk', 'jog', 19.75], ['slow_walk', 'slow_walk', 12.5]] as const)(
+    '%s draws the B body %s in each view and advances by distance',
+    (gait, verb, rawTravel) => {
+      for (const view of CLIP_VIEWS) {
+        const found = gaitPose(real, gait, HUMAN, FACING[view], 0)!;
+        expect(found.key).toBe(`core/base-kit:chars/human_${verb}_${view}`);
+        expect(found.frame).toBe(0);
+        const side = gaitPose(real, gait, HUMAN, 'left', 0)!;
+        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
+        expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
+        expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
+        expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
+      }
+      const right = gaitPose(real, gait, HUMAN, 'right', 0)!;
+      expect(right.key).toBe(gaitPose(real, gait, HUMAN, 'left', 0)?.key);
+      expect(right.flip).toBe(true);
+      expect(gaitPose(real, gait, 'core/elf', 'left', 0)).toBeUndefined();
+    },
+  );
+
   test('71 sheets: each (race, view, verb) finds its own sheet, with a frame time, a feet anchor and a display fit', () => {
     let found = 0;
     for (const race of RACES) {
@@ -324,7 +345,7 @@ describe('the packed kit', () => {
       expect(own.length, race).toBeGreaterThanOrEqual(23);
       all += own.length;
     }
-    expect(all).toBe(165);
+    expect(all).toBe(171);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 

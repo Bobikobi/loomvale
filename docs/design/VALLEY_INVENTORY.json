@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "691 rows (632 with art, 59 n/a): 5 16px, 276 rich, 252 drawn clip, 99 code-drawn, 0 missing",
+  "summary": "709 rows (650 with art, 59 n/a): 5 16px, 276 rich, 258 drawn clip, 111 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 276,
-    "drawn clip": 252,
-    "code-drawn": 99,
+    "drawn clip": 258,
+    "code-drawn": 111,
     "missing": 0,
     "n/a": 59
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 177,
-      "code-drawn": 45,
+      "drawn clip": 183,
+      "code-drawn": 57,
       "missing": 0,
       "n/a": 0
     },
@@ -2630,6 +2630,36 @@
       "sheet": null
     },
     {
+      "id": "core/elf:jog:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:jog:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:jog:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
       "id": "core/elf:jump:back",
       "kind": "figure clip",
       "where": "-",
@@ -2861,6 +2891,36 @@
     },
     {
       "id": "core/elf:run:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:slow_walk:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:slow_walk:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/elf.json",
+      "sheet": null
+    },
+    {
+      "id": "core/elf:slow_walk:left",
       "kind": "figure clip",
       "where": "-",
       "state": "code-drawn",
@@ -3380,6 +3440,36 @@
       "sheet": "content/kit/core/chars/human_idle_left.png"
     },
     {
+      "id": "core/human:jog:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_jog_back",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_jog_back.png"
+    },
+    {
+      "id": "core/human:jog:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_jog_front",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_jog_front.png"
+    },
+    {
+      "id": "core/human:jog:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:chars/human_jog_left",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_jog_left.png"
+    },
+    {
       "id": "core/human:jump:back",
       "kind": "figure clip",
       "where": "-",
@@ -3618,6 +3708,36 @@
       "note": "core/base-kit:chars/human_run_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_run_left.png"
+    },
+    {
+      "id": "core/human:slow_walk:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_slow_walk_back",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_slow_walk_back.png"
+    },
+    {
+      "id": "core/human:slow_walk:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:chars/human_slow_walk_front",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_slow_walk_front.png"
+    },
+    {
+      "id": "core/human:slow_walk:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/human_slow_walk_left",
+      "source": "content/core/races/human.json",
+      "sheet": "content/kit/core/chars/human_slow_walk_left.png"
     },
     {
       "id": "core/human:sneak:back",
@@ -4130,6 +4250,36 @@
       "sheet": null
     },
     {
+      "id": "core/skeleton:jog:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:jog:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:jog:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
       "id": "core/skeleton:jump:back",
       "kind": "figure clip",
       "where": "-",
@@ -4361,6 +4511,36 @@
     },
     {
       "id": "core/skeleton:run:left",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:slow_walk:back",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:slow_walk:front",
+      "kind": "figure clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "source": "content/core/races/skeleton.json",
+      "sheet": null
+    },
+    {
+      "id": "core/skeleton:slow_walk:left",
       "kind": "figure clip",
       "where": "-",
       "state": "code-drawn",

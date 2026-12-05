@@ -156,7 +156,7 @@ function moveReport(value: unknown): MoveReport {
     throw new RequestError('Each movement report needs a tile and a valid tick.', 400);
   }
   if (value.gait !== undefined && !isGait(value.gait)) {
-    throw new RequestError('A movement report walks, runs or sneaks.', 400);
+    throw new RequestError('A movement report needs a valid gait.', 400);
   }
   return value.gait === undefined ? { kind: 'move', at: value.at, tick: value.tick } : { kind: 'move', at: value.at, tick: value.tick, gait: value.gait };
 }
@@ -271,7 +271,7 @@ export function isAction(value: unknown): value is Action {
     case 'jump':
       return hasOnlyKeys(value, ['t', 'at']) && isTile(value.at);
     case 'move':
-      // a walk leaves its gait out (an old log reads walk); a run or a sneak names it, as the kernel's action does
+      // The normal pace may leave its gait out, as old logs do.
       return hasOnlyKeys(value, ['t', 'at', 'gait']) && isTile(value.at) && (value.gait === undefined || isGait(value.gait));
     default:
       return false;
