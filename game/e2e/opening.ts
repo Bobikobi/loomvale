@@ -1265,7 +1265,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.snap('shop');
       await me.tapInRow('Basket', 'Buy');
       await page.waitFor(`(__e2e.player().bag['core/basket'] ?? 0) > 0`, 'a basket in the bag', 3000);
-      await page.tap('.panel header button', 'Close');
+      await page.tapAt(16, Math.floor(viewport.height / 2));
       await me.idle('closing the shop');
       paid = await page.eval<number>('__e2e.player().gold');
       await me.leaveShop();

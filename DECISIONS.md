@@ -2,6 +2,20 @@
 
 Design choices, and approaches that were tried and abandoned. Read this before proposing an approach. Status: ✅ chosen · ❌ failed · ⏸ superseded or postponed · 🔁 worth retrying.
 
+## 2026-12-05 ✅ The windows' layout: one narrow right window (outfit over bag, trader over bag), the skill tree full screen over the painted landscape, the menu only with a window open
+
+On hub card `ui-layout-0512` (05.12.2026 18:39), the owner kept the frame and asked for the earlier painted landscape behind the tree. On `ui-layout-0512-r2` (05.12.2026 19:12), the owner liked R1, R2 and R4, and asked for outfit and bag together in a narrower window running to the bottom edge, with trader reaching the same edge. On `ui-layout-0512-r3` (05.12.2026 19:39), the owner approved G1, G2 and G1-phone.
+
+Gear, Skills, Journal, Map and Settings are separate entries. The right dock has one frame, with a bag cell beneath the outfit or trader. Item words appear at the item. The Skills window keeps the painted landscape and uses a small plaque for node details. The checks draw on common practice in large games, recorded privately.
+
+**OPEN:** The six stat Keys sit behind a compact control at the tree's top left, pending the owner's placement decision. Model: Codex gpt-6.2-sol.
+
+## 2026-12-05 ✅ The windows' theme: warm worn surface A2+D45, metal frame F1, cast plaque P2 with one whiter gold step (owner picks on ui-wear-0512 r3-r5)
+
+The owner picked the A2+D45 warm surface, the 8 px F1hi metal molding and the cast P2 plaque ("מאשר, p2"). P2 adds `#f7ecc8`, taking the window palette from 40 to 41 tones.
+On P1 he wrote "משתפר אבל הפונטים עם הכפתורים צריך גם נפח כולל הX לסגירה". The buttons, their lettering, the title lettering and the close X take a bevel lit from the top left.
+This supersedes the 2026-10-28 and 2026-10-29 frame D decisions for the windows' surface and frame. Cinzel and Jersey 15, the four type sizes, rarity colours, item cards, pixel icons, dialogue choice lists, 44 px tap targets, and the existing opening fade and rise with reduced-motion support carry forward. The motion card is a separate decision.
+
 ## 2026-10-07 ✅ Phaser 4 for the client, without the two-engine trial
 
 The spec suggested building M1 in two engines and comparing. Phaser 4.2.1 was chosen directly: tile maps, crisp pixel scaling, WebGL with a Canvas fallback, and the largest community for 2D browser games. Evidence: the opening plays end to end in headless Chrome at 390 px (touch) and 1280 px (keyboard), `pnpm e2e`.

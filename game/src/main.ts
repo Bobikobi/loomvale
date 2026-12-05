@@ -6,19 +6,12 @@ import { sound } from './audio';
 import { RICH } from './config';
 import { COUNTS_DOOR, startPerf } from './perf';
 import { applyDisplay } from './settings-apply';
+import { settingsStorage } from './settings';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
 import { paintedOff, paintedQuery } from './trial';
 import { UI } from './ui/ui';
 import './style.css';
-
-function safeStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 // the boot's steps as marks a measure reads (game/e2e/stream.ts): where a phone's first minute goes
 performance.mark('boot:main');
@@ -46,7 +39,7 @@ async function mountTrial(): Promise<void> {
   app.bundle = mount.bundle;
   performance.mark('boot:read');
 }
-const perf = startPerf(query, safeStorage());
+const perf = startPerf(query, settingsStorage());
 applyDisplay(document.documentElement, perf.settings);
 // the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow
 // behind it (game.ts), and a start pressed before the world is ready waits on a "preparing the valley" bar (ui.ts `begin`)

@@ -4,6 +4,7 @@ import type * as Phaser from 'phaser';
 import type { Heard, SoundApi } from './audio';
 import type { Controls } from './input';
 import type { Perf } from './perf';
+import type { Effective } from './settings';
 import { RemoteSession, WireRefusal, fetchWire } from './remote';
 import type { SignInfo } from './scenes/world';
 import type { GameSession } from './session-surface';
@@ -28,6 +29,8 @@ export interface WorldView {
   screenOf(x: number, y: number): { x: number; y: number };
   startWork(nodeId: string, onDone?: () => void): void | Promise<void>;
   dropWork(): void;
+  /** Renderer settings for a world with its own frame loop. */
+  applyGraphics?(effective: Effective): void;
   lightLantern(): void;
   /** whether a rectangle of tiles is on the screen now; a view without it is read by distance */
   /** the camera comes down to a place and holds close on it (the returners' stone); a view without it stays where it is */
