@@ -687,7 +687,7 @@ float noiseN(vec3 ch, vec2 q) {
 void main () {
   vec2 su = uUnit.xy + outTexCoord * uUnit.zw;
   vec2 p = su * uSize;
-  // the lit variant is made in whole art pixels (the picture's grid starts 1.333 scene px off the corner, as the water's)
+  // the lit variant is made in blocks of 4 scene px that start 1.333 scene px off the corner
   p = (floor((p + 1.333) / 4.0) + 0.5) * 4.0 - 1.333;
   // the quad's y runs up, the gust's runs down the screen: flip it, so the fog goes the way the trees lean
   vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
