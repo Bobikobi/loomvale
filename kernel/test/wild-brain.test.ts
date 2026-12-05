@@ -264,42 +264,31 @@ describe('the states', () => {
     expect(['WANDER', 'IDLE']).toContain(roe.state);
   });
 
-  test('a cornered roe ends FLEE at the cap with a stationary player', () => {
+  test('a cornered roe does not wait in place: with no way out it turns and looks at once', () => {
     const bank = '~~~~~~~~~~~~~~~~';
     const map = grid([...Array<string>(9).fill(bank), '~~.............~', bank]);
     const start = [2, 9] as const;
     const roe = creature({ at: [...start], anchor: 'core/roe@2,9' });
     const watched = (steps: number, threat: Tile = [5, 9]) =>
       view(map, { anchorAt: start, tick: steps * THINK_MS, player: player(threat, NOISE.still) });
+    const fled = (out: { events: { e: string }[] }) => out.events.some((e) => e.e === 'flee');
     let tick = 0;
-    while (tick < 6 && roe.state !== 'FLEE') think(ROE, roe, watched(tick++));
-    expect(roe.state).toBe('FLEE');
-
-    const began = tick - 1;
-    let steps = 0;
-    while (steps <= WILD.fleeMax && roe.state === 'FLEE') {
-      think(ROE, roe, watched(tick++));
-      steps += 1;
-    }
-    expect(steps).toBe(WILD.fleeMax);
-    expect(roe).toMatchObject({ at: start, state: 'ALERT', back: true, face: [1, 0], since: (began + steps) * THINK_MS });
-    expect(roe.avoidUntil).toBe((began + steps + WILD.avoidSteps) * THINK_MS);
+    while (tick < 6 && !fled(think(ROE, roe, watched(tick)))) tick++;
+    expect(tick).toBeLessThan(6);
+    expect(roe).toMatchObject({ at: start, state: 'ALERT', back: true, face: [1, 0], since: tick * THINK_MS });
+    expect(roe.avoidUntil).toBe((tick + WILD.avoidSteps) * THINK_MS);
 
     const kin = [creature({ id: 2, at: [3, 9], state: 'FLEE', src: [5, 9] })];
-    const next = watched(tick++);
+    const next = watched(++tick);
     expect(think(ROE, roe, { ...next, kin }).events).toEqual([]);
     expect(roe.state).toBe('ALERT');
     const renewed = structuredClone(roe);
     expect(think(ROE, renewed, { ...next, hit: true }).events).toEqual([{ e: 'flee', id: roe.id }]);
-    for (let i = 0; i < WILD.avoidSteps + WILD.alertMore; i++) {
-      think(ROE, roe, watched(tick++));
-      expect(roe.state).not.toBe('FLEE');
-    }
-    think(ROE, roe, watched(tick, [4, 9]));
-    expect(roe.state).toBe('FLEE');
+    for (let i = 0; i < WILD.avoidSteps + WILD.alertMore; i++) expect(fled(think(ROE, roe, watched(++tick)))).toBe(false);
+    expect(fled(think(ROE, roe, watched(tick + 1, [4, 9])))).toBe(true);
   });
 
-  test('a cornered roe bolts past the player on a route with two tiles of clearance', () => {
+  test('a roe caught in a dead end bolts out past the player in the same think, with two tiles of clearance', () => {
     const bank = '~~~~~~~~~~~~~~~~~~';
     const map = grid([bank, bank, '~~~~.~~~~~~~~~~~~~', bank, '~~...............~', bank]);
     const start = [2, 4] as const;
@@ -308,20 +297,71 @@ describe('the states', () => {
     const watched = (steps: number, noise: number = NOISE.still) =>
       view(map, { anchorAt: start, tick: steps * THINK_MS, player: player(threat, noise) });
     think(ROE, roe, watched(0, NOISE.run));
-    for (let steps = 1; steps <= WILD.fleeMax; steps++) think(ROE, roe, watched(steps));
-    expect(roe).toMatchObject({ at: start, state: 'FLEE' });
-
-    think(ROE, roe, watched(WILD.fleeMax + 1));
     const trail = roe.trail ?? [];
     expect(roe.state).toBe('FLEE');
     expect(trail).toContainEqual([4, 4]);
-    think(ROE, roe, watched(WILD.fleeMax + 2));
+    think(ROE, roe, watched(1));
     expect(roe).toMatchObject({ state: 'ALERT', back: true });
     expect(d2(roe.at, threat)).toBeGreaterThanOrEqual((ROE.sight + WILD.fleeExtra) ** 2);
     for (const t of [...trail, ...(roe.trail ?? [])]) {
       expect(map.open(...t)).toBe(true);
       expect(d2(t, threat)).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  describe('a burrower startled at its den', () => {
+    const threat: Tile = [18, 20];
+    /** the shipped walk and run: 3 or 4 tiles a think */
+    const PACE = { walk: 406, run: 203, sneak: 812 };
+    /** Thinks one hare, startled at its den by a run two tiles off, until it is under; each think's tiles apart. */
+    function startled(id = 1, map = OPEN, from: Tile = threat) {
+      const c = hare({ id, left: 100 });
+      const thinks: Tile[][] = [];
+      for (let i = 0; i < 10 && !c.under; i++) {
+        think(HARE, c, view(map, { anchorAt: HOME, tick: i * THINK_MS, pace: PACE, player: player(from, i ? NOISE.still : NOISE.run) }));
+        thinks.push(c.trail ?? []);
+      }
+      return { c, thinks, tiles: thinks.flat() };
+    }
+
+    test('it dashes away before it goes to ground, and is hidden only in a think in which it has not moved', () => {
+      const { c, thinks, tiles } = startled();
+      expect(c).toMatchObject({ under: true, state: 'SLEEP', left: WILD.denStay });
+      expect(thinks.length).toBeGreaterThanOrEqual(3);
+      expect(thinks.at(-1)).toEqual([]);
+      // every think it is seen in runs at the full pace, the last one too
+      for (const t of thinks.slice(0, -1)) expect(t.length).toBeGreaterThanOrEqual(3);
+      expect(tiles.length).toBeGreaterThanOrEqual(WILD.dash);
+      expect(tiles.length).toBeLessThan(WILD.dash + WILD.dashMore + 4);
+      let last = d2(HOME, threat);
+      for (const t of tiles) {
+        expect(d2(t, threat)).toBeGreaterThanOrEqual(last);
+        last = d2(t, threat);
+      }
+    });
+
+    test('its dash has a wide turn to either side, and not always the same length', () => {
+      const runs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((id) => startled(id, OPEN, [20, 22]).tiles);
+      // the threat is south, so a straight dash keeps to its column; the turn leaves it two tiles to the east or the west
+      const sides = new Set(runs.map((tiles) => tiles.at(-1)![0] - HOME[0]));
+      expect(sides).toEqual(new Set([-WILD.turnTiles, WILD.turnTiles]));
+      expect(new Set(runs.map((tiles) => tiles.length)).size).toBeGreaterThan(1);
+    });
+
+    test('with no way out it drops flat where it is', () => {
+      const rows = field(41).map((row, y) => (y === 20 ? `${'~'.repeat(20)}.${'~'.repeat(20)}` : y === 19 || y === 21 ? `${row.slice(0, 20)}~${row.slice(21)}` : row));
+      const { c, thinks } = startled(1, grid(rows));
+      expect(thinks).toEqual([[]]);
+      expect(c).toMatchObject({ at: HOME, under: true });
+    });
+
+    test('one flushed out of its den runs on in the open', () => {
+      const c = hare({ under: true, state: 'SLEEP', flushed: [23, 20] });
+      think(HARE, c, at({ player: player(threat, NOISE.still) }));
+      expect(c.state).toBe('FLEE');
+      expect(c.under).toBe(false);
+      expect(c.dash).toBeUndefined();
+    });
   });
 
   test('behind the fight: a hunter stalks, chases at the walk and goes home past its leash', () => {
