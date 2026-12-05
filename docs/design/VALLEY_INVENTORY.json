@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 265 drawn clip, 122 code-drawn, 0 missing",
+  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 272 drawn clip, 115 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 306,
-    "drawn clip": 265,
-    "code-drawn": 122,
+    "drawn clip": 272,
+    "code-drawn": 115,
     "missing": 0,
     "n/a": 59
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 43,
-      "code-drawn": 65,
+      "drawn clip": 50,
+      "code-drawn": 58,
       "missing": 0,
       "n/a": 0
     },
@@ -1373,31 +1373,31 @@
       "id": "core/hare:alert:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 13,
+      "note": "core/base-kit:creatures/hare_alert_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_alert_back.png"
     },
     {
       "id": "core/hare:alert:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 12,
+      "note": "core/base-kit:creatures/hare_alert_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_alert_front.png"
     },
     {
       "id": "core/hare:alert:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 11,
+      "note": "core/base-kit:creatures/hare_alert_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_alert_left.png"
     },
     {
       "id": "core/hare:drink:back",
@@ -1493,11 +1493,11 @@
       "id": "core/hare:run:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_run_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_run_back.png"
     },
     {
       "id": "core/hare:run:front",
@@ -1513,11 +1513,11 @@
       "id": "core/hare:run:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_run_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_run_left.png"
     },
     {
       "id": "core/hare:walk:back",
@@ -1673,11 +1673,11 @@
       "id": "core/roe:run:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_run_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_run_back.png"
     },
     {
       "id": "core/roe:run:front",
@@ -1693,11 +1693,11 @@
       "id": "core/roe:run:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_run_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/roe_run_left.png"
     },
     {
       "id": "core/roe:walk:back",

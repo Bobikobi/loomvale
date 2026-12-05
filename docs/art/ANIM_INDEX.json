@@ -2,13 +2,13 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 478,
-  "in game": 222,
-  "draft only": 62,
-  "missing": 194,
+  "in game": 229,
+  "draft only": 64,
+  "missing": 185,
   "asked": 344,
-  "askedMissing": 104
+  "askedMissing": 95
  },
- "tagged_drafts": 12329,
+ "tagged_drafts": 12390,
  "required": [
   {
    "gap": "B4",
@@ -167,7 +167,7 @@
    "body": "hare",
    "verb": "alert",
    "views": 3,
-   "inGame": 0,
+   "inGame": 3,
    "draftOnly": 0
   },
   {
@@ -207,16 +207,16 @@
    "body": "hare",
    "verb": "run",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
    "body": "roe",
    "verb": "run",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -7867,33 +7867,33 @@
      "body": "hare",
      "verb": "run",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "run",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_run_back.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "run",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_run_left.png",
+     "takes": 2,
      "groups": []
     },
     {
@@ -7942,33 +7942,33 @@
      "body": "hare",
      "verb": "alert",
      "view": "front",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 12,
+     "file": "content/kit/core/creatures/hare_alert_front.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "alert",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 13,
+     "file": "content/kit/core/creatures/hare_alert_back.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "alert",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 11,
+     "file": "content/kit/core/creatures/hare_alert_left.png",
+     "takes": 2,
      "groups": []
     },
     {
@@ -8096,33 +8096,33 @@
      "body": "roe",
      "verb": "run",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "roe",
      "verb": "run",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_run_back.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "roe",
      "verb": "run",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/roe_run_left.png",
+     "takes": 2,
      "groups": []
     },
     {
