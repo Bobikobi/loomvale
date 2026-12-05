@@ -131,7 +131,8 @@
 
 .panel.bag .tree-schools .tree-school:hover,
 .panel.bag .tree-schools .tree-school:focus-visible {
-  color: var(--kit-ink);
+  background: var(--kit-brass);
+  color: var(--kit-on-gold);
 }
 
 /* ------------------------------------------------------------ the map */
