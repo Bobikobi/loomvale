@@ -90,7 +90,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { canopyGroups, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
+import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import type { Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
@@ -806,6 +806,7 @@ export class WorldScene extends Phaser.Scene {
     // the crackle holds its nodes only while heard: none outlives the world
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       sound.crackle(0);
+      sound.weather(0, 0, false);
       this.fightWords.clear();
       this.foeBars.clear();
       this.labels.remove();
@@ -2505,6 +2506,7 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
+    if (!session.started) sound.weather(0, 0, false);
     this.loadClips(session.state.player.race);
     this.auto = null;
     this.held.clear();
@@ -2942,6 +2944,8 @@ export class WorldScene extends Phaser.Scene {
       // a pack whose game day is over goes the same way
       this.packs?.refresh(s.state, s.tick);
       this.shadeFor(s);
+      const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
+      sound.weather(this.rainNow, wind, this.room !== undefined);
       this.showSignatures(s);
       this.hearPlace(s);
     }
