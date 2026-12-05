@@ -2090,8 +2090,8 @@ export const ClipBody = Type.Object(
   { additionalProperties: false },
 );
 
-/** The verbs a creature clip plays: a creature is seen moving or standing. Display only; a bite, a flight and the like join the list when their sheets are drawn. */
-export const CREATURE_CLIP_VERBS = ['walk', 'idle'] as const;
+/** The verbs a creature clip plays: a creature is seen moving, standing, grazing, drinking or on alert. Display only; a bite, a flight and the like join the list when their sheets are drawn. */
+export const CREATURE_CLIP_VERBS = ['walk', 'idle', 'graze', 'drink', 'alert'] as const;
 
 /**
  * A creature's drawn clip (#847): one sheet that plays one verb of one creature in one view. A character clip is keyed by race
@@ -2104,8 +2104,11 @@ export const CreatureClipBody = Type.Object(
   {
     creature: Type.String({ pattern: ID_PATTERN, maxLength: 80, description: 'The id of the creature kind the clip is drawn for, a key of `map.creatures.kinds`, for example "core/wolf".' }),
     view: Type.Union(CLIP_VIEWS.map((v) => Type.Literal(v)), { description: 'left, front or back; the right side is the left one flipped.' }),
-    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves) or idle (a loop while it stands).' }),
+    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).' }),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
+    lead: Type.Optional(
+      Int(1, 63, 'How many first frames play once, as the creature enters the verb (the walking head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet\'s `frames`. Left out, the whole sheet loops.'),
+    ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the creature\'s feet.' }),
     fit_permille: Type.Optional(
       Int(100, 4000, 'The factor the clip shows at on top of its density\'s base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: the walk and the idle of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.'),

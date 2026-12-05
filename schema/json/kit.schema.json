@@ -1247,7 +1247,7 @@
                       ]
                     },
                     "verb": {
-                      "description": "What the clip plays: walk (a loop while the creature moves) or idle (a loop while it stands).",
+                      "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks) or alert (a loop while it stands on guard).",
                       "anyOf": [
                         {
                           "const": "walk",
@@ -1256,6 +1256,18 @@
                         {
                           "const": "idle",
                           "type": "string"
+                        },
+                        {
+                          "const": "graze",
+                          "type": "string"
+                        },
+                        {
+                          "const": "drink",
+                          "type": "string"
+                        },
+                        {
+                          "const": "alert",
+                          "type": "string"
                         }
                       ]
                     },
@@ -1263,6 +1275,12 @@
                       "minimum": 1,
                       "maximum": 5000,
                       "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                      "type": "integer"
+                    },
+                    "lead": {
+                      "minimum": 1,
+                      "maximum": 63,
+                      "description": "How many first frames play once, as the creature enters the verb (the walking head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet's `frames`. Left out, the whole sheet loops.",
                       "type": "integer"
                     },
                     "anchor": {
