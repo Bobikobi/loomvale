@@ -36,7 +36,8 @@ describe('the colours today art carries', () => {
     const a = assembled();
     const colors = spriteColors(a);
     expect(colors.size).toBe(Object.values(a.kits).reduce((n, k) => n + Object.keys(k.sprites).length, 0));
-    for (const set of colors.values()) expect(set.size).toBeGreaterThan(0);
+    // a transparent marker (props/crossing_mark, declared scale 0) carries no colour on purpose
+    for (const [id, set] of colors) if (!id.endsWith('props/crossing_mark')) expect(set.size, id).toBeGreaterThan(0);
   });
 
   test('tile colours are counted per sprite, the shop floor and the valley ground at 64 px', () => {

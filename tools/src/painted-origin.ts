@@ -1,5 +1,5 @@
 /**
- *   pnpm painted:origin --shot engine.png --view view.json --box x,y,w,h [--scene valley-blk2x3] [--out dir]
+ *   pnpm painted:origin --shot engine.png --view view.json --box x,y,w,h [--scene valley-v1] [--out dir]
  *
  * Rule: for each image, subtract the mean RGB of the four-art-pixel ring around the box.
  * Average the absolute differences between the resulting RGB channels over the box, capped
@@ -18,7 +18,7 @@ import { intersect, plateCrop, type Rect } from './painted-plate';
 import { openPaintedScene, type PaintedReader } from './painted-store';
 import type { PaintedView } from './painted-view';
 
-const USAGE = 'usage: pnpm painted:origin --shot engine.png --view view.json --box x,y,w,h [--scene valley-blk2x3] [--out dir]';
+const USAGE = 'usage: pnpm painted:origin --shot engine.png --view view.json --box x,y,w,h [--scene valley-v1] [--out dir]';
 const RING = 4;
 const MAX_PLATE_DIFF = 8;
 const ZOOM = 4;
@@ -101,7 +101,7 @@ function compare(plate: PNG, engine: PNG, box: Rect): { png: PNG; diff: number }
 export async function paintedOrigin(args: string[], open: (scene: string) => PaintedReader = openPaintedScene): Promise<string> {
   const { values } = parseArgs({ args, options: {
     shot: { type: 'string' }, view: { type: 'string' }, box: { type: 'string' },
-    scene: { type: 'string', default: 'valley-blk2x3' },
+    scene: { type: 'string', default: 'valley-v1' },
     out: { type: 'string', default: join('.scratch', 'stills-painted-origin') },
   } });
   if (!values.shot || !values.view || !values.box) throw new Error(USAGE);
