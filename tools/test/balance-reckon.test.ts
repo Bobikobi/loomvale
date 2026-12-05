@@ -33,10 +33,13 @@ describe('the walk', () => {
   it('a wall with one gap sends the walk round by the gap; a closed wall stops it', () => {
     const { width, height } = bundle.map;
     const open = new Uint8Array(width * height).fill(1);
+    // flat ground again: the painted valley's terraces (G68) at the top left would send the walk round by a way down
+    const { levels: _levels, ...flatMap } = bundle.map;
+    const flat = { ...bundle, map: flatMap };
     for (let y = 0; y < height; y++) open[y * width + 2] = 0;
-    expect(walkFrom(bundle, open, [0, 0])[4]).toBe(-1);
+    expect(walkFrom(flat, open, [0, 0])[4]).toBe(-1);
     open[5 * width + 2] = 1;
-    expect(walkFrom(bundle, open, [0, 0])[4]).toBe(5 + 4 + 5);
+    expect(walkFrom(flat, open, [0, 0])[4]).toBe(5 + 4 + 5);
   });
 
   it('every place is reckoned from the wakes', () => {

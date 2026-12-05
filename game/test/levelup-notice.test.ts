@@ -2,7 +2,7 @@ import { type Bundle } from '@game/kernel';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
-import { Controls } from '../src/input';
+import { Controls, WALK_TOGGLE_KEY } from '../src/input';
 import { Session } from '../src/session';
 import { UI } from '../src/ui/ui';
 
@@ -152,4 +152,19 @@ it('B3 updates the same notice when another level arrives and when a point is sp
   expect(first?.textContent).toContain('Level 3. 1 skill point available.');
   expect(game.session.act({ t: 'spend', attr: 'senses' }).ok).toBe(true);
   expect(game.notices()).toHaveLength(0);
+});
+
+it('shows the slow walk HUD chip only while the keyboard toggle is on', async () => {
+  const game = await setup();
+  const cue = game.root.querySelector('.hud-slow-walk')!;
+  expect(cue.hidden).toBe(true);
+  game.key(`Key${WALK_TOGGLE_KEY}`);
+  expect(cue.textContent).toBe('Slow walk');
+  expect(cue.hidden).toBe(false);
+  app.controls.setPaused(true);
+  game.key(`Key${WALK_TOGGLE_KEY}`);
+  expect(cue.hidden).toBe(false);
+  app.controls.setPaused(false);
+  game.key(`Key${WALK_TOGGLE_KEY}`);
+  expect(cue.hidden).toBe(true);
 });

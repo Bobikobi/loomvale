@@ -42,10 +42,10 @@ function closure(roots: string[]): Set<string> {
 
 describe('the painted valley is the first place', () => {
   test('a page with no query, or with only its own options, mounts the painted valley on its own map; its own options come first and win', () => {
-    expect(PAINTED_DEFAULT).toBe('?painted=valley-blk2x3&base=1&zoom=auto');
+    expect(PAINTED_DEFAULT).toBe('?painted=valley-v1&base=1&zoom=auto');
     for (const q of ['', '?']) expect(paintedQuery(q), q).toBe(PAINTED_DEFAULT);
     const q = new URLSearchParams(paintedQuery('?debug&seed=7&zoom=3'));
-    expect([q.get('painted'), q.get('base'), q.get('zoom'), q.get('seed')]).toEqual(['valley-blk2x3', '1', '3', '7']);
+    expect([q.get('painted'), q.get('base'), q.get('zoom'), q.get('seed')]).toEqual(['valley-v1', '1', '3', '7']);
   });
 
   test('a page that names its own land keeps its query whole: no base or zoom it did not ask for', () => {

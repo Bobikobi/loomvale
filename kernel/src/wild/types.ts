@@ -66,8 +66,12 @@ export interface Creature {
   drink?: { path: Tile[]; water?: Tile };
   /** FLEE: steps left since entry, independent of sightings */
   runLeft?: number;
-  /** A capped flight's one route past the threat, in reverse order for stepping */
+  /** A caught flight's one route past the threat, in reverse order for stepping */
   bolt?: Tile[];
+  /** FLEE: tiles a burrower startled near its den runs at least before it goes to ground; at 0 or less it goes at its next think */
+  dash?: number;
+  /** FLEE: the unit step of a dash's wide turn */
+  turn?: Tile;
   /** GRAZE: head-up steps left (0 while the head is down) */
   up?: number;
   /** GRAZE: head cycles left before the next quiet state */
@@ -183,6 +187,12 @@ export const WILD = {
   fleeMax: 8,
   /** Minimum tile clearance on a bolt past the threat */
   boltClearance: 2,
+  /** A burrower startled nearer its den than this dashes at least `dash` to `dash + dashMore - 1` tiles before it goes to ground */
+  dash: 6,
+  dashMore: 4,
+  /** the dash's wide turn: `turnTiles` tiles across, with `turnLeft` of the dash still to run after them */
+  turnTiles: 2,
+  turnLeft: 2,
   /** think steps the put-up tile is avoided (HUNTING 2, FLEE) */
   avoidSteps: 60,
   /** tiles round the put-up tile that WANDER and the regroup keep out of (proposed) */

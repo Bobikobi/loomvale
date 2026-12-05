@@ -107,6 +107,7 @@ interface HudParts {
 export class UI {
   readonly root: HTMLElement;
   private hud: HTMLElement;
+  private slowWalkCue: HTMLElement;
   private tracker: HTMLElement;
   private toasts: HTMLElement;
   private levelUpNotice: HTMLButtonElement;
@@ -156,6 +157,8 @@ export class UI {
   constructor(root: HTMLElement) {
     this.root = root;
     this.hud = h('div', { class: 'hud', hidden: true });
+    this.slowWalkCue = h('span', { class: 'chip hud-slow-walk', hidden: true }, 'Slow walk');
+    app.controls.onSlowWalkChange((on) => { this.slowWalkCue.hidden = !on; });
     this.tracker = h('div', { id: 'hud-tracker', class: 'tracker', hidden: true });
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     this.levelUpText = document.createTextNode('');
@@ -516,6 +519,7 @@ export class UI {
           clockChip,
           dark,
           level,
+          this.slowWalkCue,
         ),
       ),
       h('div', { class: 'hud-right' }, bag, log, button('Menu', () => this.panel(() => openMenu(this)), 'small hud-menu'),
