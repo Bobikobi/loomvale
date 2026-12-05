@@ -1,18 +1,7 @@
-/* The windows' token sheet, frame D (DECISIONS 2026-10-28 "The windows' direction: black lacquer with
-   antique gold, frame D"): a black window under a leather grain, one thin antique-gold line round it,
-   engraved gold corners and a gold plaque for its name, paper-white words. Every colour is one of
-   UI_PALETTE (tools/src/kit/palette.ts: the core's 32, the antique-gold ramp and the two blacks);
-   tools/test/ui-theme.test.ts holds this file to that, with no scrims, gradients or rounded corners,
-   and checks that each text reads at 4.5:1 or more on the ground it is drawn on.
-
-   The four roles: the black (the window's ground), the well (a deeper black for sockets, inputs and
-   what sits behind the window), the gold (the line and the titles) and the paper (the words). The
-   ramp's other steps are the same gold, lighter or darker: a hairline, a pressed edge, the brightest
-   word. The four sizes: 22 the window's name, 18 the body, 16 a group's name, 27 a big number.
-
-   The kit's --kit-* names stay, so kit.css and tree.css take frame D without new names; inside a
-   window the site's own tokens (design/tokens.css) take frame D's roles too, so a rule written for
-   the old paper windows draws in D. */
+/* The shared window theme (DECISIONS 2026-12-05). A2+D45 warm is the translucent ground,
+   F1hi is the metal frame and P2 is the cast title plaque. The kit and site token names
+   still supply the four text sizes, recessed wells and rarity colours. UI_PALETTE in
+   tools/src/kit/palette.ts lists the 41 tones. */
 
 @font-face {
   font-family: 'Cinzel';
@@ -28,13 +17,19 @@
   --ui-gold: #a6854a;
   --ui-paper: #f5f4ef;
 
-  /* the antique-gold ramp, dark to light: a hairline (2), an edge (3), the line (4), gold words (5), the brightest word (6) */
+  /* the antique-gold ramp, dark to light: a hairline (2), an edge (3), the line (4), gold words (5), the brightest word (6), cast metal highlight (7) */
   --ui-gold-1: #2a2114;
   --ui-gold-2: #4d3c22;
   --ui-gold-3: #7a5f33;
   --ui-gold-4: #a6854a;
   --ui-gold-5: #c9a96a;
   --ui-gold-6: #e8d4a2;
+  --ui-gold-7: #f7ecc8;
+
+  /* Hard bevels in the same gold as F1. Text on bright metal takes the deepest ink. */
+  --ui-metal-bevel: inset 1px 1px 0 var(--ui-gold-6), inset -1px -1px 0 var(--ui-gold-1);
+  --ui-metal-lettering: -1px -1px 0 var(--ui-gold-3), 1px 1px 0 var(--ui-gold-1);
+  --ui-cast-lettering: -1px -1px 0 var(--ui-gold-7), 1px 1px 0 var(--ui-gold-3);
 
   /* the paper's softer word (11.2:1 on the black) and the grain's raised fleck, a pressed socket */
   --ui-paper-soft: #c6cad6;
@@ -63,12 +58,6 @@
 
   /* the grain: one 64 px tile drawn by tools/src/ui/grain.ts in three of the palette's blacks */
   --ui-grain: url('/ui/grain.png');
-
-  /* the engraved corners: one piece, drawn as vectors so it stays sharp at 1x, 2x and 3x, turned for each corner */
-  --ui-corner-tl: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='54' height='54'><g transform='translate(1 1)' fill='none'><path d='M2 40V8Q2 2 8 2H40' stroke='%23c9a96a' stroke-width='3'/><path d='M2 40V8Q2 2 8 2H40' stroke='%234d3c22'/><path d='M9 30V14Q9 9 14 9H30' stroke='%23a6854a' stroke-width='1.5'/><path d='M14 22Q14 14 22 14Q18 18 22 22Q18 22 14 22Z' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><path d='M40 2h8M2 40v5' stroke='%23c9a96a' stroke-width='3'/><rect x='44' y='-1.5' width='7' height='7' transform='rotate(45 47.5 2)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><rect x='-1.5' y='44' width='7' height='7' transform='rotate(45 2 47.5)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/></g></svg>");
-  --ui-corner-tr: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='54' height='54'><g transform='translate(53 1) scale(-1 1)' fill='none'><path d='M2 40V8Q2 2 8 2H40' stroke='%23c9a96a' stroke-width='3'/><path d='M2 40V8Q2 2 8 2H40' stroke='%234d3c22'/><path d='M9 30V14Q9 9 14 9H30' stroke='%23a6854a' stroke-width='1.5'/><path d='M14 22Q14 14 22 14Q18 18 22 22Q18 22 14 22Z' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><path d='M40 2h8M2 40v5' stroke='%23c9a96a' stroke-width='3'/><rect x='44' y='-1.5' width='7' height='7' transform='rotate(45 47.5 2)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><rect x='-1.5' y='44' width='7' height='7' transform='rotate(45 2 47.5)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/></g></svg>");
-  --ui-corner-bl: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='54' height='54'><g transform='translate(1 53) scale(1 -1)' fill='none'><path d='M2 40V8Q2 2 8 2H40' stroke='%23c9a96a' stroke-width='3'/><path d='M2 40V8Q2 2 8 2H40' stroke='%234d3c22'/><path d='M9 30V14Q9 9 14 9H30' stroke='%23a6854a' stroke-width='1.5'/><path d='M14 22Q14 14 22 14Q18 18 22 22Q18 22 14 22Z' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><path d='M40 2h8M2 40v5' stroke='%23c9a96a' stroke-width='3'/><rect x='44' y='-1.5' width='7' height='7' transform='rotate(45 47.5 2)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><rect x='-1.5' y='44' width='7' height='7' transform='rotate(45 2 47.5)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/></g></svg>");
-  --ui-corner-br: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='54' height='54'><g transform='translate(53 53) scale(-1 -1)' fill='none'><path d='M2 40V8Q2 2 8 2H40' stroke='%23c9a96a' stroke-width='3'/><path d='M2 40V8Q2 2 8 2H40' stroke='%234d3c22'/><path d='M9 30V14Q9 9 14 9H30' stroke='%23a6854a' stroke-width='1.5'/><path d='M14 22Q14 14 22 14Q18 18 22 22Q18 22 14 22Z' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><path d='M40 2h8M2 40v5' stroke='%23c9a96a' stroke-width='3'/><rect x='44' y='-1.5' width='7' height='7' transform='rotate(45 47.5 2)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/><rect x='-1.5' y='44' width='7' height='7' transform='rotate(45 2 47.5)' fill='%23c9a96a' stroke='%234d3c22' stroke-width='.8'/></g></svg>");
 
   /* the HUD's edges (DECISIONS 2026-10-30, the owner's "the gold is too thick and does not feel metallic"): one
      frame drawn as vectors, cut in nine with a 3-unit edge and laid as a border image whose edge is 3 device pixels,
@@ -169,26 +158,64 @@
   color: var(--ui-paper);
 }
 
-/* The window: the black under the grain, the one thin line, the four engraved corners over it all. */
+/* The two translucent layers use the same strength as the still. The filter rolls off bright
+   scenery to protect text, preserving the original lighting below the highlight ceiling. */
 .ui-window {
+  --ui-wear-opacity: 0.55;
   position: relative;
-  background: var(--ui-black) var(--ui-grain) repeat;
-  border: var(--ui-line);
-  box-shadow: none;
+  isolation: isolate;
+  background: var(--ui-black);
+  border: 1px solid transparent;
   color: var(--ui-paper);
 }
 
+@supports (backdrop-filter: blur(2px)) {
+  .ui-window {
+    background: color-mix(in srgb, var(--ui-black) calc(var(--ui-wear-opacity) * 100%), transparent);
+    backdrop-filter: blur(2px) brightness(0.45);
+  }
+}
+
+@supports (backdrop-filter: url('#wear-limit')) {
+  .ui-window {
+    backdrop-filter: blur(2px) brightness(0.85) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><filter id='wear-limit' color-interpolation-filters='sRGB'><feComponentTransfer><feFuncR type='linear' slope='2.25'/><feFuncG type='linear' slope='2.25'/><feFuncB type='linear' slope='2.25'/></feComponentTransfer><feComponentTransfer><feFuncR type='linear' slope='.4444'/><feFuncG type='linear' slope='.4444'/><feFuncB type='linear' slope='.4444'/></feComponentTransfer></filter></svg>#wear-limit");
+  }
+}
+
+.panel-layer > .ui-window {
+  /* Shade the scene around the window so the same land is visible under the wear. */
+  box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--ui-well) 82%, transparent);
+}
+
+.ui-window::before,
 .ui-window::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 3;
   pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.ui-window::before {
+  z-index: -1;
+  opacity: var(--ui-wear-opacity);
+  background: url('/ui/window/a2-warm.png') center / 100% 100% no-repeat;
+}
+
+/* F1's four fixed corners and four repeating 8 px edges surround the surface.
+   --ui-window-effect can add one background layer over the metal. */
+.ui-window::after {
+  z-index: 3;
   background:
-    var(--ui-corner-tl) left top no-repeat,
-    var(--ui-corner-tr) right top no-repeat,
-    var(--ui-corner-bl) left bottom no-repeat,
-    var(--ui-corner-br) right bottom no-repeat;
+    var(--ui-window-effect, none),
+    url('/ui/window/f1hi/tl.png') left top no-repeat,
+    url('/ui/window/f1hi/tr.png') right top no-repeat,
+    url('/ui/window/f1hi/bl.png') left bottom no-repeat,
+    url('/ui/window/f1hi/br.png') right bottom no-repeat,
+    url('/ui/window/f1hi/top.png') left top repeat-x,
+    url('/ui/window/f1hi/bottom.png') left bottom repeat-x,
+    url('/ui/window/f1hi/left.png') left top repeat-y,
+    url('/ui/window/f1hi/right.png') right top repeat-y;
 }
 
 /* A scroll inside a window is a gold thumb in the well, never the browser's light bar. */
@@ -198,7 +225,7 @@
   scrollbar-color: var(--ui-gold-3) var(--ui-well);
 }
 
-/* The plaque: the window's name in Cinzel on a gold bar notched at both ends, two engraved lines inside it. */
+/* The plaque's box keeps the title's own size. The two P2 ends stay fixed as the center spans the words. */
 .ui-plaque {
   position: relative;
   display: inline-flex;
@@ -207,21 +234,24 @@
   min-height: 40px;
   margin: 0;
   padding: 6px 30px;
-  background: var(--ui-gold-5);
-  color: var(--ui-black);
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+  isolation: isolate;
+  color: var(--ui-well);
+  text-shadow: var(--ui-cast-lettering);
   font: 600 var(--ui-title) / 1.1 var(--ui-display);
   letter-spacing: 0.03em;
   text-align: center;
 }
 
-.ui-plaque::after {
+.ui-plaque::before {
   content: '';
   position: absolute;
-  inset: 3px 3px;
-  border-top: 1px solid var(--ui-gold-3);
-  border-bottom: 1px solid var(--ui-gold-3);
+  inset: 0;
+  z-index: -1;
   pointer-events: none;
+  image-rendering: pixelated;
+  /* Keep the rims clear of descenders, including when a larger title wraps. */
+  border: 0 solid transparent;
+  border-image: url('/ui/window/plaque-p2.png') 9 24 fill / 5px 24px stretch;
 }
 
 /* A group's name: Cinzel in capitals, letter-spaced, gold, and a hairline running on to the edge. */

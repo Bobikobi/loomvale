@@ -1,21 +1,21 @@
 /**
- * Frame D's measurables, read from the stylesheets (BRIEF "the windows in frame D", Measurable 1-3), so a window
+ * Window measurables, read from the stylesheets and selected art, so a window
  * that drops under a number fails here and nobody has to look:
  *   1. text contrast: every `color:` a window's CSS sets reads at 4.5:1 or more on the ground it is drawn on;
  *   2. tap targets: each button, tab, cell and input a window offers declares 44 px or more on a phone (390 wide);
- *   3. frame colours: what the frame is drawn in (line, corners, plaque, grain tile) is four roles only.
- * It reads CSS text and the committed grain tile, not a browser. What it cannot see is in the PR body: pixels as
+ *   3. frame colours: the frame, plaque and wear artwork use the four colour roles.
+ * It reads CSS text and PNG assets. What it cannot see is in the PR body: pixels as
  * rendered, a box sized by its content or by flex, the content area, the desktop layout and the load window.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PNG } from 'pngjs';
-import { ANTIQUE_GOLD, UI_BLACKS } from '../src/kit/palette';
+import { ANTIQUE_GOLD, UI_CAST_HIGHLIGHT, hexToRgb } from '../src/kit/palette';
 import { REPO_ROOT } from '../src/load';
-import { GRAIN_PATH } from '../src/ui/grain';
 
 const SRC = join(REPO_ROOT, 'game', 'src');
+const WINDOW_ART = join(REPO_ROOT, 'game', 'public', 'ui', 'window');
 const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
 const FILES = ['ui/theme.css', 'ui/kit.css', 'ui/tree.css', 'ui/settings.css', 'style.css'] as const;
 const PHONE = 390;
@@ -112,8 +112,40 @@ const contrast = (a: string, b: string) => {
   return (x! + 0.05) / (y! + 0.05);
 };
 
-/** The grounds a window's text can sit on: the black, the well, the grain's lightest fleck. */
-const GROUNDS = ['--ui-black', '--ui-well', '--ui-raised'].map((n) => vars[n]!);
+function coloursOf(file: string, insetX = 0, insetY = 0): string[] {
+  const png = PNG.sync.read(readFileSync(join(WINDOW_ART, file)));
+  const colours = new Set<number>();
+  for (let y = insetY; y < png.height - insetY; y++) {
+    for (let x = insetX; x < png.width - insetX; x++) {
+      const i = (y * png.width + x) * 4;
+      if (png.data[i + 3] === 255) colours.add(png.data.readUIntBE(i, 3));
+    }
+  }
+  return [...colours].map((rgb) => `#${rgb.toString(16).padStart(6, '0')}`);
+}
+
+const plaqueGrounds = coloursOf('plaque-p2.png', 24, 9);
+const wearGrounds = coloursOf('a2-warm.png');
+
+/** Bound the two A2+D45 layers even over white scenery. Round both blends up for an 8-bit display. */
+function lightestWearGrounds(): string[] {
+  const windowRule = ALL.find((r) => r.selectors.includes('.ui-window'));
+  const alpha = Number(windowRule?.decl['--ui-wear-opacity']);
+  const css = read('ui/theme.css');
+  const brightness = Number(/brightness\(([\d.]+)\);/.exec(css)?.[1]);
+  const cap = Number(/slope='([\d.]+)'\/>\s*<\/feComponentTransfer><\/filter>/.exec(css)?.[1]);
+  if (![alpha, brightness, cap].every((value) => value > 0 && value < 1)) {
+    throw new Error('The wear opacity and backdrop limits must be fractions');
+  }
+  const backdrop = 255 * Math.max(brightness, cap);
+  const base = hexToRgb(vars['--ui-black']!).map((c) => Math.ceil(c * alpha + backdrop * (1 - alpha)));
+  return wearGrounds.map((paint) => {
+    const channels = hexToRgb(paint).map((c, i) => Math.ceil(c * alpha + base[i]! * (1 - alpha)));
+    return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+  });
+}
+
+const GROUNDS = [vars['--ui-black']!, vars['--ui-well']!, ...lightestWearGrounds()];
 
 /** The window groups the stylesheets split into (the brief's windows, by the file that dresses them). */
 const GROUP_OF: Record<string, string> = {
@@ -124,8 +156,8 @@ const GROUP_OF: Record<string, string> = {
   'style.css': 'panels, dialogue, title, sign-up, level-up',
 };
 
-describe('frame D, measured from the stylesheets', () => {
-  it('reads at 4.5:1 or more: every colour a window sets, on the black, the well and the grain', () => {
+describe('the window theme, measured from the stylesheets', () => {
+  it('reads at 4.5:1 or more on the specified ground, including wear and the cast plaque', () => {
     const lowest: Record<string, { c: number; at: string }> = {};
     let checked = 0;
     for (const r of ALL) {
@@ -137,7 +169,7 @@ describe('frame D, measured from the stylesheets', () => {
       if (!text) continue;
       // a rule that paints its own ground (a gold fill, a plate) is measured on that ground
       const own = hexOf(r.decl['background']) ?? hexOf(r.decl['background-color']);
-      const grounds = own ? [own] : GROUNDS;
+      const grounds = own ? [own] : r.selectors.includes('.ui-plaque') ? plaqueGrounds : GROUNDS;
       for (const g of grounds) {
         const c = contrast(text, g);
         checked++;
@@ -199,7 +231,7 @@ describe('frame D, measured from the stylesheets', () => {
     const roles: Record<string, string[]> = {
       black: ['#131220'],
       well: ['#0c0b12'],
-      gold: [...ANTIQUE_GOLD.steps],
+      gold: [...ANTIQUE_GOLD.steps, UI_CAST_HIGHLIGHT],
       paper: ['#f5f4ef', '#c6cad6'],
     };
     const role = (hex: string) => Object.keys(roles).find((k) => roles[k]!.includes(hex));
@@ -215,13 +247,9 @@ describe('frame D, measured from the stylesheets', () => {
         }
       }
     }
-    // the four engraved corners: the SVG's own colours are written %23rrggbb
-    for (const name of ['tl', 'tr', 'bl', 'br']) for (const m of vars[`--ui-corner-${name}`]!.matchAll(/%23([0-9a-f]{6})/gi)) used.add(`#${m[1]!.toLowerCase()}`);
-    // the grain tile, one role: the black and the well, a fleck of the raised one
-    const png = PNG.sync.read(readFileSync(GRAIN_PATH));
-    const grain = new Set<string>();
-    for (let i = 0; i < png.data.length; i += 4) grain.add(`#${[0, 1, 2].map((k) => png.data[i + k]!.toString(16).padStart(2, '0')).join('')}`);
-    for (const g of grain) expect([...UI_BLACKS, vars['--ui-raised']], `grain colour ${g}`).toContain(g);
+    for (const match of read('ui/theme.css').matchAll(/url\('\/ui\/window\/([^']+)'\)/g)) {
+      for (const colour of coloursOf(match[1]!)) used.add(colour);
+    }
     const found = new Set<string>();
     for (const hex of used) {
       expect(role(hex), `frame colour ${hex} is in no role`).toBeDefined();

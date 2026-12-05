@@ -182,11 +182,14 @@
   border: 0;
   background: transparent;
   color: var(--kit-plate-ink);
+  box-shadow: var(--ui-metal-bevel);
+  text-shadow: var(--ui-metal-lettering);
 }
 
 .kit-toggle button.on {
   background: var(--kit-brass);
   color: var(--kit-on-gold);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 .kit-effects {
@@ -239,13 +242,16 @@
   font: 400 var(--kit-text) / 1 var(--font);
   padding: 4px 12px;
   border: 1px solid var(--kit-brass-dark);
-  background: transparent;
+  background: var(--ui-well);
   color: var(--kit-ink);
+  box-shadow: var(--ui-metal-bevel);
+  text-shadow: var(--ui-metal-lettering);
 }
 
 .kit-filter.on {
   background: var(--kit-brass);
   color: var(--kit-on-gold);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 .kit-cap {
@@ -344,6 +350,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-inline-start: 8px; /* clear the bottom-left casting */
   font: 400 var(--kit-text) / 1 var(--font);
   color: var(--kit-ink);
 }
@@ -431,16 +438,15 @@
 .panel.bag .btn:not(.tab):not(.close) {
   min-height: 44px;
   font: 400 var(--kit-text) / 1 var(--font);
-  background: transparent;
   color: var(--kit-plate-ink);
   border: 1px solid var(--kit-brass-dark);
-  box-shadow: none;
 }
 
 .panel.bag .btn:not(.tab):not(.close):hover:not(:disabled),
 .panel.bag .btn:not(.tab):not(.close):focus-visible {
   background: var(--kit-brass);
   color: var(--kit-on-gold);
+  text-shadow: var(--ui-cast-lettering);
 }
 
 .panel.bag .btn:not(.tab):not(.close):disabled {

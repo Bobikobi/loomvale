@@ -1,27 +1,17 @@
-/**
- * The windows' theme. Begun as the kit's "B, canvas" (DECISIONS 2026-10-23); the colours widen with
- * frame D (DECISIONS 2026-10-28, "The windows' direction: black lacquer with antique gold"):
- * game/src/ui/theme.css holds every colour the windows wear, each one of UI_PALETTE (the 32 core
- * colours, the antique-gold ramp and the two deep blacks), with no scrims, gradients or rounded
- * corners. Frame D's leather grain is a small tiled picture in the UI's palette, not a gradient, so
- * the no-gradient rule stands. The Field Kit's own rules in kit.css name no colour but the theme's
- * tokens; each text token reads at 4.5:1 or more on the ground it is drawn on; and the game's body
- * face is Jersey 15, self-hosted with its licence. Frame D adds: the engraved corners are SVG in the
- * same palette; the grain tile is the one tools/src/ui/grain.ts draws; an item's name takes one of four
- * rarity colours; titles and group names are Cinzel, self-hosted like the home page's; the type comes
- * in four sizes, 22 / 18 / 16 / 27, none under G29's 16 px floor. The sprites stay on CORE_PALETTE.
- */
+/** The window theme uses the UI palette, four type sizes and Jersey 15 / Cinzel.
+ * The HUD keeps its own edging and grain. Window art and type are checked separately. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PNG } from 'pngjs';
 import { RARITIES, TREE_TINTS } from '@game/schema';
-import { ANTIQUE_GOLD, CORE_PALETTE, UI_BLACKS, UI_PALETTE } from '../src/kit/palette';
+import { ANTIQUE_GOLD, CORE_PALETTE, UI_BLACKS, UI_CAST_HIGHLIGHT, UI_PALETTE } from '../src/kit/palette';
 import { rampProblems } from '../src/kit/ramps';
 import { REPO_ROOT } from '../src/load';
 import { GRAIN_PATH, GRAIN_SIZE, grainTile } from '../src/ui/grain';
 
 const UI = join(REPO_ROOT, 'game', 'src', 'ui');
+const WINDOW_ART = join(REPO_ROOT, 'game', 'public', 'ui', 'window');
 const theme = readFileSync(join(UI, 'theme.css'), 'utf8');
 const kit = readFileSync(join(UI, 'kit.css'), 'utf8');
 const tree = readFileSync(join(UI, 'tree.css'), 'utf8');
@@ -44,32 +34,88 @@ function contrast(a: string, b: string): number {
 }
 
 describe('the kit theme', () => {
-  it("adds frame D's antique gold and two blacks to the core for the UI only, the gold a true ramp", () => {
+  it('adds antique gold, two blacks and the cast highlight to the core for the UI only', () => {
     expect(CORE_PALETTE).toHaveLength(32);
-    expect(UI_PALETTE).toHaveLength(32 + 6 + 2);
+    expect(UI_PALETTE).toHaveLength(41);
     expect(new Set(UI_PALETTE).size, 'no colour twice').toBe(UI_PALETTE.length);
-    for (const hex of [...ANTIQUE_GOLD.steps, ...UI_BLACKS]) {
+    for (const hex of [...ANTIQUE_GOLD.steps, ...UI_BLACKS, UI_CAST_HIGHLIGHT]) {
       expect(hex).toMatch(/^#[0-9a-f]{6}$/);
       expect(CORE_PALETTE, `${hex} stays out of the sprites' palette`).not.toContain(hex);
     }
+    expect(UI_CAST_HIGHLIGHT).toBe('#f7ecc8');
     expect(rampProblems(ANTIQUE_GOLD)).toEqual([]);
   });
 
   it('draws in UI-palette colours only, written as six-digit hex', () => {
     const palette = new Set(UI_PALETTE.map((c) => c.toLowerCase()));
     const hexes = [...theme.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toLowerCase());
-    // the corner pieces are SVG inside a data URI, where # is written %23
-    const corners = [...theme.matchAll(/%23([0-9a-fA-F]{3,8})\b/g)].map((m) => `#${m[1]!.toLowerCase()}`);
+    // the HUD edge SVGs write # as %23 in data URIs
+    const edges = [...theme.matchAll(/%23([0-9a-fA-F]{3,8})\b/g)].map((m) => `#${m[1]!.toLowerCase()}`);
     expect(hexes.length).toBeGreaterThan(10);
-    expect(corners.length, 'the four corners draw in the palette').toBeGreaterThan(3);
-    hexes.push(...corners);
+    expect(edges.length, 'the HUD edges draw in the palette').toBeGreaterThan(3);
+    hexes.push(...edges);
     for (const hex of hexes) {
       expect(hex).toMatch(/^#[0-9a-f]{6}$/);
       expect(palette.has(hex), `${hex} is not in UI_PALETTE`).toBe(true);
     }
   });
 
-  it('has no scrims, gradients or rounded corners, here, in the Field Kit rules or on the skill tree', () => {
+  it('uses opaque UI-palette tones and binary cutouts in the F1 frame, P2 plaque and warm surface', () => {
+    const palette = new Set(UI_PALETTE);
+    const artwork = [
+      ...['tl', 'tr', 'bl', 'br'].map((part) => [`f1hi/${part}.png`, 54, 54] as const),
+      ...['top', 'right', 'bottom', 'left'].map((part) => [`f1hi/${part}.png`, 8, 8] as const),
+      ['plaque-p2.png', 166, 40] as const,
+      ['a2-warm.png', 960, 780] as const,
+    ];
+    for (const [file, width, height] of artwork) {
+      expect(theme).toContain(`/ui/window/${file}`);
+      const png = PNG.sync.read(readFileSync(join(WINDOW_ART, file)));
+      expect([png.width, png.height], file).toEqual([width, height]);
+      const painted = new Set<number>();
+      const alphas = new Set<number>();
+      for (let i = 0; i < png.data.length; i += 4) {
+        const alpha = png.data[i + 3]!;
+        alphas.add(alpha);
+        if (alpha) painted.add(png.data.readUIntBE(i, 3));
+      }
+      expect([...alphas].sort(), file).toEqual(alphas.has(0) ? [0, 255] : [255]);
+      for (const rgb of painted) {
+        const hex = `#${rgb.toString(16).padStart(6, '0')}`;
+        expect(palette.has(hex), `${file}: ${hex}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps plaque dimensions content-driven with the existing type and spacing', () => {
+    const title = /\n\.ui-plaque \{([^}]+)\}/.exec(theme)?.[1] ?? '';
+    expect(title).toContain('display: inline-flex;');
+    expect(title).toContain('min-height: 40px;');
+    expect(title).toContain('margin: 0;');
+    expect(title).toContain('padding: 6px 30px;');
+    expect(title).toContain('font: 600 var(--ui-title) / 1.1 var(--ui-display);');
+    expect(title).toContain('letter-spacing: 0.03em;');
+    expect(title).not.toMatch(/(?:^|;)\s*(?:width|height|border|inline-size|block-size):/);
+    expect(theme).toMatch(/\.ui-plaque::before \{[^}]*position: absolute;[^}]*border-image: [^;]+ 9 24 fill \/ 5px 24px stretch;/);
+  });
+
+  it('keeps the bag count clear of the bottom-left ornament', () => {
+    const corner = PNG.sync.read(readFileSync(join(WINDOW_ART, 'f1hi', 'bl.png')));
+    let ornamentWidth = 0;
+    for (let y = 0; y < corner.height - 8; y++) {
+      for (let x = 0; x < corner.width; x++) {
+        if (corner.data[(y * corner.width + x) * 4 + 3]) {
+          ornamentWidth = Math.max(ornamentWidth, x + 1);
+        }
+      }
+    }
+    const bodyPadding = /\.panel\.bag \.panel-body \{[^}]*padding: 0 (\d+)px (\d+)px;/.exec(kit);
+    const footerPadding = /\.kit-foot \{[^}]*padding-inline-start: (\d+)px;/.exec(kit);
+    expect(Number(bodyPadding?.[2])).toBeGreaterThanOrEqual(8);
+    expect(Number(bodyPadding?.[1]) + Number(footerPadding?.[1])).toBeGreaterThan(ornamentWidth);
+  });
+
+  it('uses no colour gradients or rounded corners, here, in the Field Kit rules or on the skill tree', () => {
     const fieldKit = kit.split('/* ------------------------------------------------------------ the map */')[0]!;
     expect(fieldKit.length).toBeLessThan(kit.length);
     for (const css of [theme, fieldKit, tree]) {
