@@ -2,6 +2,9 @@
 """rc.py cut GRID VIEW OUT [--flip|--noflip] [--n 8] [--keep-gaps] [--flecks] : GRID -> OUT/raw (cut, one scale, unaligned) and OUT/f00..f07.png (128x128 kit frames)
    rc.py gate OUT VIEW [VERB]                         : gates on OUT/raw numbers (+ aligned extras) against the shipped idle of the view; VERB (walk, idle,
                                                        graze, drink, alert) is the first word of OUT's folder name when left out, and gate refuses to run without one
+   rc.py cut GRID VIEW OUT --lead [--noflip] [--flecks] : a lead's grid of five figures (standing, three lowering, grazing); side view
+                                                       also stands each figure by its rear hoof (see the lead's bars below)
+   rc.py lead OUT VIEW                                : the five bars of a lead on OUT/f01..f03 of such a cut (view left or front)
    rc.py selftest VIEW                                : fake grid from the shipped idle strip, cut it, gate it (the cutter recovers it; idle passes)
 Cuts a drawn grid of a roe clip into kit frames (public #1027). Run with python3 -I. Reference = content/kit/core/creatures/roe_idle_VIEW.png
 (8 frames of 128). Cutting, aligning, scaling and stripping the background only: no pixel is drawn here.
@@ -48,6 +51,28 @@ HEAD_SLIDE = 16
 HEAD_CELLS = {"left": {"drop": (0.351, 0.351), "differ": (0.695, 0.711)}, "front": {"differ": (0.273, 0.320)}}
 # From behind no head-down cell is accepted (both parked): the old one-sided bar stays until one is, uncalibrated.
 HEAD_BACK_FLOOR = 0.50
+
+
+# The lead: the frames a sheet plays once, from standing into its loop (kit `creature_clip.lead`, public #1027). Its bars read the three
+# lowering figures between S, the shipped idle's first frame, and G, the first frame of the grazing loop it hands over to:
+#   place  side view: the rear hoof of each frame between S's and G's, +- LEAD_HOOF px (the legs of a lead stagger, which moves the hind-feet
+#          centroid of gate h up to 5.6 px with the rear hoof dead on the idle's); front: gate h. Ground rows in the grid within 1.
+#   size   gate g.
+#   order  differs more from S and less from G at every frame; side view also the muzzle (the mean height of the leftmost 4 columns) comes
+#          down at least LEAD_MUZZLE px a frame and ends no lower than the grazing loop's lowest (a figure's box cannot go below its back
+#          line: box heights read 63 58 50 50 50 on a head that comes all the way down).
+#   steps  the changed pixels between neighbours of S, the three frames and G, over the idle's mean area, inside LEAD_STEPS: from the
+#          most the shipped idle changes in one frame (a lead that moves no more is frozen) to the most the shipped walk does.
+#   legs   the bottom 12 rows of each frame share at least LEAD_LEGS with S's or G's (the rejected walk-to-graze frames read 0.07-0.40).
+# A pass is not an acceptance: a front draw whose right hoof dropped 7 px in one frame passed legs at 0.58, and the best front draw
+# (a 1 px miss on order) was parked on the player eye, which could not see the head go down (DECISIONS 2026-12-05). Only the side
+# graze ships a lead.
+LEAD_FRAMES = 3
+LEAD_HOOF = 2
+LEAD_MUZZLE = 5
+LEAD_STEPS = {"left": (0.10, 0.41), "front": (0.06, 0.13)}
+LEAD_LEGS = 0.45
+LEAD_SHIFT = 12  # px a side lead cut may move a figure to its rear hoof; the six drawn grids needed 2-6, more means the wrong thing was read as the hoof
 
 
 def strip_flecks(c, ground, ramps):
@@ -251,6 +276,103 @@ def head_gate(frames, view):
     return ("PASS" if ok else "FAIL", "head down: " + "; ".join(text))
 
 
+def rear_hoof(m):
+    """Side view (facing left): the middle of the rearmost run of solid columns in the bottom 4 rows."""
+    y1 = bbox(m)[3]
+    cols = m[y1 - 3:y1 + 1].any(0)
+    d = np.diff(np.concatenate([[0], cols.astype(np.int8), [0]]))
+    return float(np.nonzero(d == 1)[0][-1] + np.nonzero(d == -1)[0][-1] - 1) / 2
+
+
+def muzzle(m):
+    """Side view (facing left): the mean height above the ground of the figure's leftmost 4 columns."""
+    ys, xs = np.nonzero(m)
+    return float(ys.max() - ys[xs <= xs.min() + 3].mean())
+
+
+def loop_frames(view, verb):
+    """The shipped sheet's looping frames: those after its `creature_clip.lead`."""
+    row = json.loads((K.parent / "kit.json").read_text())["kit"]["sprites"][f"creatures/roe_{verb}_{view}"]
+    return sheet_frames(K / f"roe_{verb}_{view}.png")[row["creature_clip"].get("lead", 0):]
+
+
+def moved_aside(a, dx):
+    """The picture moved dx px sideways, nothing wrapping round."""
+    out = np.zeros_like(a)
+    w = a.shape[1]
+    if dx >= 0:
+        out[:, dx:] = a[:, :w - dx]
+    else:
+        out[:, :w + dx] = a[:, -dx:]
+    return out
+
+
+def lead_bars(frames, view, rows=None, graze=None):
+    """The lead's bars on its three frames (RGBA, 128), as {name: (verdict, text)}. `rows`: the three ground rows in the drawn grid
+    (raw.json), when the cut is at hand; `graze`: the loop the lead hands over to, the shipped graze's when left out."""
+    if view not in LEAD_STEPS:
+        raise SystemExit(f"lead: no bars for the {view} view ({', '.join(LEAD_STEPS)})")
+    if len(frames) != LEAD_FRAMES:
+        raise SystemExit(f"lead: {len(frames)} frames, {LEAD_FRAMES} asked")
+    idle = loop_frames(view, "idle")
+    graze = loop_frames(view, "graze") if graze is None else graze
+    L = [a[..., 3] > 0 for a in frames]
+    S, G = sheet_frames(K / f"roe_idle_{view}.png")[0][..., 3] > 0, graze[0][..., 3] > 0
+    area = float(np.mean([(a[..., 3] > 0).sum() for a in idle]))
+    move = lambda a, b: float((a ^ b).sum()) / area
+    out = {}
+    if view == "left":
+        ends = (rear_hoof(S), rear_hoof(G))
+        lo, hi = min(ends) - LEAD_HOOF, max(ends) + LEAD_HOOF
+        at = [rear_hoof(m) for m in L]
+        ok, text = all(lo <= x <= hi for x in at), f"rear hoof x {at} (band {lo:.1f}-{hi:.1f}, idle {ends[0]:.1f}, graze {ends[1]:.1f})"
+    else:
+        verdict, text = place_gate(frames, view)
+        ok = verdict == "PASS"
+    if rows is not None:
+        ok = ok and max(rows) - min(rows) <= 1
+        text += f"; ground rows spread {max(rows) - min(rows):.1f} (bar 1)"
+    out["place"] = (ok, text)
+    verdict, text, _ = width_gate(frames, view)
+    out["size"] = (verdict == "PASS", text)
+    seq = [S, *L, G]
+    from_s, to_g = [move(S, m) for m in seq[1:]], [move(G, m) for m in seq[:-1]]
+    ok = all(a < b for a, b in zip(from_s, from_s[1:])) and all(a > b for a, b in zip(to_g, to_g[1:]))
+    text = f"differs from S {[round(x, 2) for x in from_s]} rising, from G {[round(x, 2) for x in to_g]} falling"
+    if view == "left":
+        down = [round(muzzle(m)) for m in (S, *L)]
+        floor = round(min(muzzle(a[..., 3] > 0) for a in graze))
+        ok = ok and all(a - b >= LEAD_MUZZLE for a, b in zip(down, down[1:])) and down[-1] >= floor
+        text += f"; muzzle {down} (at least {LEAD_MUZZLE} px down a frame, ending no lower than the loop's {floor})"
+    out["order"] = (ok, text)
+    lo, hi = LEAD_STEPS[view]
+    steps = [move(a, b) for a, b in zip(seq, seq[1:])]
+    out["steps"] = (all(lo <= round(x, 2) <= hi for x in steps), f"{[round(x, 2) for x in steps]} (band {lo:.2f}-{hi:.2f}; with no lead one step {move(S, G):.2f})")
+
+    def legs(a, b):
+        ground = bbox(a)[3]
+        x, y = a[ground - 11:ground + 1], b[ground - 11:ground + 1]
+        return float((x & y).sum()) / max(1, int((x | y).sum()))
+
+    planted = [max(legs(S, m), legs(G, m)) for m in L]
+    out["legs"] = (min(planted) >= LEAD_LEGS, f"bottom 12 rows shared with S or G {[round(p, 2) for p in planted]} (bar {LEAD_LEGS})")
+    return {k: ("PASS" if v else "FAIL", t) for k, (v, t) in out.items()}
+
+
+def lead(out, view):
+    """The lead bars on OUT/f01..f03 of a five-figure cut; written to OUT/lead.json."""
+    out = Path(out)
+    frames = [np.array(Image.open(out / f"f{i:02d}.png").convert("RGBA")) for i in range(1, 1 + LEAD_FRAMES)]
+    raw = json.loads((out / "raw.json").read_text())["frames"]
+    if len(raw) != LEAD_FRAMES + 2:
+        raise SystemExit(f"lead: {out} holds a cut of {len(raw)} figures, a lead cut holds {LEAD_FRAMES + 2}")
+    res = lead_bars(frames, view, rows=[r["row"] for r in raw[1:1 + LEAD_FRAMES]])
+    for k, (v, t) in res.items():
+        print(k, v, t)
+    (out / "lead.json").write_text(json.dumps(res, indent=1))
+    return res
+
+
 def ref_stats(view):
     fr = sheet_frames(K / f"roe_idle_{view}.png")
     ms = [f[..., 3] > 0 for f in fr]
@@ -262,7 +384,9 @@ AUTO = True
 META = []
 
 
-def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
+def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False, as_lead=False):
+    if as_lead and n != LEAD_FRAMES + 2:
+        raise SystemExit(f"cut: a lead's grid holds {LEAD_FRAMES + 2} figures, --n {n} asked")
     out = Path(out)
     (out / "raw").mkdir(parents=True, exist_ok=True)
     for old in list(out.glob("f*.png")) + list((out / "raw").glob("r*.png")):
@@ -295,6 +419,8 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
             sz = np.bincount(lc.ravel(), minlength=kc + 1)
             sz[0] = 0
             big = [c for c in range(1, kc + 1) if sz[c] >= 0.4 * sz.max()]
+            if as_lead and len(big) != n:  # the seam split below would slice whatever is there into n
+                raise SystemExit(f"cut: {len(big)} figures found, a lead's grid holds {n}")
             if 6 <= len(big) <= 9:
                 if len(big) != n:
                     raise SystemExit(f"cut: {len(big)} figures found, {n} asked. Two merged into one piece or one split in two: fix the grid, or pass --n {len(big)} if it holds that many")
@@ -438,6 +564,16 @@ def cut(grid, view, out, flip=None, n=8, keep_gaps=False, flecks=False):
             was = int((c[..., 3] > 0).sum())
             c = strip_flecks(c, ref["row"], rp)
             print(f"frame {i + 1}: flecks stripped {was - int((c[..., 3] > 0).sum())} px")
+        if as_lead and view == "left":
+            # a lead joins two sheets: every figure but the last stands by its rear hoof where the idle's first frame has it, the
+            # last (the grid's own grazing figure) where the grazing loop's first frame has it
+            to = loop_frames(view, "graze")[0] if i == n - 1 else sheet_frames(K / f"roe_idle_{view}.png")[0]
+            dx = int(np.floor(rear_hoof(to[..., 3] > 0) - rear_hoof(c[..., 3] > 0) + 0.5))
+            moved = moved_aside(c, dx)
+            if abs(dx) > LEAD_SHIFT or (moved[..., 3] > 0).sum() != (c[..., 3] > 0).sum():
+                raise SystemExit(f"cut: figure {i + 1} would move {dx:+d} px to its rear hoof (at most {LEAD_SHIFT}, nothing off the frame): look at the grid")
+            c = moved
+            print(f"frame {i + 1}: rear hoof moved {dx:+d} px")
         Image.fromarray(c, "RGBA").save(out / f"f{i:02d}.png")
         Image.fromarray(a, "RGBA").save(out / "raw" / f"r{i:02d}.png")
     contact(out)
@@ -543,8 +679,11 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "cut":
         fl = True if "--flip" in a else (False if "--noflip" in a else None)
-        count = int(a[a.index("--n") + 1]) if "--n" in a else 8
-        cut(a[1], a[2], a[3], fl, count, keep_gaps="--keep-gaps" in a, flecks="--flecks" in a)
+        as_lead = "--lead" in a
+        count = int(a[a.index("--n") + 1]) if "--n" in a else (LEAD_FRAMES + 2 if as_lead else 8)
+        cut(a[1], a[2], a[3], fl, count, keep_gaps="--keep-gaps" in a, flecks="--flecks" in a, as_lead=as_lead)
+    elif a[0] == "lead":
+        lead(a[1], a[2])
     elif a[0] == "gate":
         gate(a[1], a[2], a[3] if len(a) > 3 else None)
     elif a[0] == "selftest":

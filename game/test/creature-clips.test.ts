@@ -137,4 +137,11 @@ describe('the roe in the shipped kit grazes, drinks and stands on guard', () => 
     }
     for (const state of ['GRAZE', 'DRINK'] as const) expect(wildSheet(sprites, 'core/roe', 'lowered', state, 'up'), state).toMatchObject({ verb: 'idle', dip: true, found: { view: 'back' } });
   });
+
+  test('only the side graze opens with a lead: three frames, once, before the loop', () => {
+    const led = creatureSheets(sprites, 'core/roe').filter((k) => sprites[k]!.creature_clip!.lead !== undefined);
+    expect(led).toEqual(['core/base-kit:creatures/roe_graze_left']);
+    for (const dir of ['left', 'right'] as const) expect(wildSheet(sprites, 'core/roe', 'lowered', 'GRAZE', dir).found, dir).toMatchObject({ lead: 3, frames: 10 });
+    expect(wildSheet(sprites, 'core/roe', 'lowered', 'GRAZE', 'down').found).toMatchObject({ lead: 0, frames: 8 });
+  });
 });

@@ -7680,7 +7680,7 @@
         "file": "creatures/roe_graze_left.png",
         "w": 128,
         "h": 128,
-        "frames": 7,
+        "frames": 10,
         "density": 4,
         "ramps": [
           "roe-fur-1",
@@ -7693,6 +7693,7 @@
           "view": "left",
           "verb": "graze",
           "frame_ms": 150,
+          "lead": 3,
           "anchor": [
             64,
             104
@@ -7703,7 +7704,7 @@
             50
           ]
         },
-        "scale": 0.82
+        "scale": 0.87
       },
       "creatures/roe_drink_left": {
         "file": "creatures/roe_drink_left.png",
