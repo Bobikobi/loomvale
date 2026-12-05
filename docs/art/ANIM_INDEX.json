@@ -1,14 +1,14 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 388,
+  "cells": 391,
   "in game": 209,
-  "draft only": 63,
-  "missing": 116,
+  "draft only": 69,
+  "missing": 113,
   "asked": 254,
   "askedMissing": 29
  },
- "tagged_drafts": 12196,
+ "tagged_drafts": 12278,
  "required": [
   {
    "gap": "B4",
@@ -176,7 +176,7 @@
    "verb": "alert",
    "views": 3,
    "inGame": 0,
-   "draftOnly": 0
+   "draftOnly": 3
   },
   {
    "gap": "B7",
@@ -264,7 +264,7 @@
    "verb": "graze",
    "views": 3,
    "inGame": 0,
-   "draftOnly": 1
+   "draftOnly": 3
   },
   {
    "gap": "B7",
@@ -320,7 +320,7 @@
    "verb": "drink",
    "views": 1,
    "inGame": 0,
-   "draftOnly": 0
+   "draftOnly": 3
   },
   {
    "gap": "B7",
@@ -7610,46 +7610,13 @@
     },
     {
      "body": "roe",
-     "verb": "push",
-     "view": "front",
-     "state": "draft only",
-     "asked": false,
-     "frames": null,
-     "file": null,
-     "takes": 1,
-     "groups": []
-    },
-    {
-     "body": "roe",
-     "verb": "push",
-     "view": "back",
-     "state": "draft only",
-     "asked": false,
-     "frames": null,
-     "file": null,
-     "takes": 1,
-     "groups": []
-    },
-    {
-     "body": "roe",
-     "verb": "push",
-     "view": "side",
-     "state": "missing",
-     "asked": false,
-     "frames": null,
-     "file": null,
-     "takes": 0,
-     "groups": []
-    },
-    {
-     "body": "roe",
      "verb": "idle",
      "view": "front",
      "state": "in game",
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_idle_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "041c9c9dd10e9cf6",
       "16e740d5b268aa55"
@@ -7663,7 +7630,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_idle_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0341cc1ba0c559ac",
       "08883682b7b84c9b"
@@ -7677,20 +7644,86 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_idle_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "03e8a3624eece5f6"
      ]
     },
     {
      "body": "roe",
-     "verb": "graze",
+     "verb": "alert",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": false,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 3,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "alert",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "alert",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "drink",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 4,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "drink",
+     "view": "back",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 3,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "drink",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "graze",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
      "groups": []
     },
     {
@@ -7701,18 +7734,18 @@
      "asked": false,
      "frames": null,
      "file": null,
-     "takes": 1,
+     "takes": 4,
      "groups": []
     },
     {
      "body": "roe",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "draft only",
      "asked": false,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 4,
      "groups": []
     }
    ]
