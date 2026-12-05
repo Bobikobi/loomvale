@@ -65,12 +65,14 @@ import { checkLock } from './lock';
 import { checkBalance } from './balance/check';
 import { mergedPullRequests, gitReader, resolveBase } from './decisions/base';
 import { NEXT_FILE, checkNext } from './decisions/next';
+import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
 
 export interface CheckResult {
   issues: Issue[];
   files: number;
   assembled: Assembled;
+  otherGamesSummary?: string;
 }
 
 /** `root` is the content folder; tests point it at a copy with extra files. */
@@ -152,7 +154,9 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   issues.push(...strayIssue(strayArt(repo)));
   issues.push(...tagIssues(repo));
-  return { ...result, issues: dedupe(issues) };
+  const otherGames = checkOtherGames(repo, env);
+  issues.push(...otherGames.issues);
+  return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };
 }
 
 function dedupe(issues: Issue[]): Issue[] {
@@ -445,8 +449,12 @@ function checkCrafting(b: Bundle, origin: Record<string, string>): Issue[] {
   for (const pace of [p.load.light_step_ms, p.walk_step_ms, p.load.heavy_step_ms]) {
     if (pace % p.gait.run_div !== 0) err(PARAMS_FILE, 'params.gait.run_div', `a run is a whole number of milliseconds a tile: ${pace} does not divide by ${p.gait.run_div}`);
   }
-  if (!(p.gait.noise_still <= p.gait.noise_sneak && p.gait.noise_sneak <= p.gait.noise_walk && p.gait.noise_walk <= p.gait.noise_run)) {
-    err(PARAMS_FILE, 'params.gait', 'the noise grows with the pace: noise_still <= noise_sneak <= noise_walk <= noise_run');
+  if (!(p.load.light_step_ms <= p.load.slow_walk_step_ms && p.load.slow_walk_step_ms <= p.load.light_step_ms * p.gait.sneak_mul)) {
+    err(PARAMS_FILE, 'params.load.slow_walk_step_ms', 'the slow walk takes a step time between the normal pace and a sneak');
+  }
+  if (!(p.gait.noise_still <= p.gait.noise_sneak && p.gait.noise_sneak <= p.gait.noise_slow_walk &&
+    p.gait.noise_slow_walk <= p.gait.noise_walk && p.gait.noise_walk <= p.gait.noise_run)) {
+    err(PARAMS_FILE, 'params.gait', 'the noise grows with the pace: still, sneak, slow walk, normal pace, run');
   }
   // the jump and the fall (DECISIONS.md, 2026-11-22): the fall hurts more with height and a death comes after the last hurt
   if (!(0 < p.jump.fall_two_bp && p.jump.fall_two_bp < p.jump.fall_three_bp && p.jump.fall_three_bp < 10_000)) {
@@ -1233,12 +1241,15 @@ export function formatIssues(result: CheckResult): string {
   for (const i of result.issues) byFile.set(i.file, [...(byFile.get(i.file) ?? []), i]);
   for (const [file, list] of [...byFile.entries()].sort()) {
     lines.push(`\n${file}`);
-    for (const i of list) lines.push(`  ${i.level === 'error' ? 'x' : '!'} ${i.where ? `${i.where}: ` : ''}${i.message}`);
+    for (const i of list) {
+      lines.push(formatOtherGameIssue(i) ?? `  ${i.level === 'error' ? 'x' : '!'} ${i.where ? `${i.where}: ` : ''}${i.message}`);
+    }
   }
   const errors = result.issues.filter((i) => i.level === 'error').length;
   const warnings = result.issues.length - errors;
   const extensionWarnings = result.issues.filter((i) => i.level === 'warning' && i.file.startsWith('content/extensions/')).length;
   lines.push(`\n${result.files} files checked: ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'} (${extensionWarnings} in content/extensions).`);
+  if (result.otherGamesSummary) lines.push(result.otherGamesSummary);
   if (errors === 0) lines.push('Everything passes.');
   return lines.join('\n');
 }

@@ -2,7 +2,7 @@
 
 **Status:** Proposed 29.10, beside the combat numbers ([COMBAT.md](COMBAT.md) section 4.9). Nothing here is built. The creature schema is the next pull request; the four questions of section 11 go to the owner with the default this page is written on.
 
-A design page. The owner, 28.10: "more agents on research and building the foundations of combat and hunting; research where my knowledge is missing; advance the whole development plan smartly" (DECISIONS 2026-10-29, "Animals, then the foundations of combat and hunting"). The research behind it is [research-hunting.md](../research/research-hunting.md) (cited "memo" with its letter and step, so "memo C5" is its recommendation C, step 5) and, for the numbers a hunt shares with a fight, [research-combat.md](../research/research-combat.md).
+A design page. The owner, 28.10: "more agents on research and building the foundations of combat and hunting; research where my knowledge is missing; advance the whole development plan smartly" (DECISIONS 2026-10-29, "Animals, then the foundations of combat and hunting"). The research behind it is a comparison study (kept private) (cited "memo" with its letter and step, so "memo C5" is its recommendation C, step 5) and, for the numbers a hunt shares with a fight, a comparison study (kept private).
 
 What it holds: the states an animal is in and how it moves between them (section 2); how it notices a player, as an integer test with no roll (section 3); the noise table, quoted (section 4); the tools that open each size of prey (section 5); the goods, the carcass that spoils, and the stations that process it (sections 6 and 7); the kinds of animal by danger tier (section 8); what a hunt pays and what caps it (section 9); the rules the rating asks for (section 10); the owner's questions (section 11); the check rows that come with the schema (section 12).
 
@@ -25,7 +25,7 @@ Ten states. The animal's tier (section 8) decides what ALERT turns into.
 | GRAZE | Head down 4 to 12 steps, sight 2 shorter; then head up 2 steps at full sight; repeat | It senses a player -> ALERT. Bait holds it here 6 steps with no head-up beat (memo E3) |
 | WANDER | Walks to a tile 3 to 8 away inside its roam circle around the anchor (6 to 14 tiles by species); herd members follow the leader when their own step ends | It arrives -> IDLE; it senses a player -> ALERT |
 | ALERT | Stops, faces the source, shows a head-up pose: the tell a player reads | Sensed again on the next steps up to its count (section 3) -> FLEE, DEFEND or STALK by tier; nothing sensed for 4 steps -> IDLE. A hit or a noise of 8 or more skips straight to the tier's state. Every herd member within 8 tiles goes to ALERT with it |
-| FLEE | Runs away along a map of distance from the threat, away from dead ends; birds fly over water and fences | Its distance reaches sight + 4, or it is out of sight 8 steps -> WANDER, away from that tile for 60 steps |
+| FLEE | Runs away along a map of distance from the threat, away from dead ends, and never waits in one; birds fly over water and fences | Its distance reaches sight + 4, or it is out of sight 8 steps -> WANDER, away from that tile for 60 steps |
 | DEFEND | Holds its ground facing the player; if the player stays within 2 tiles for 2 steps, or it is cornered or hit, it charges up to 5 tiles in a line and rests 6 steps; never more than 6 tiles from its spot | The player is beyond its sight -> RETURN. Until the fight is built a d1 animal bluffs: ALERT and its pose, never DEFEND (section 11, question 1) |
 | STALK | Approaches from cover at half the walk's pace and holds still while the player faces it | Within 3 tiles, or on first notice for a pack -> CHASE; the player faces it 2 steps within 4 tiles -> RETURN |
 | CHASE | Follows at the player's walk, never faster | Out of sight 5000 ms (`give_up_ms`), or past its leash of 7 tiles from its den (`leash_tiles`) -> RETURN |
@@ -161,7 +161,7 @@ What `pnpm check` will print once the creature schema exists, one error line eac
 
 ## Sources
 
-- [research-hunting.md](../research/research-hunting.md): the state machine (C), the spawn rules (D), the loop, tool gates and goods (E), the catalogue and the avoid-list, with its 40 sources.
-- [research-combat.md](../research/research-combat.md): the leash, the give-up, the noise turn and the extra noise rows shared with a fight.
+- a comparison study (kept private): the state machine (C), the spawn rules (D), the loop, tool gates and goods (E), the catalogue and the avoid-list, with its 40 sources.
+- a comparison study (kept private): the leash, the give-up, the noise turn and the extra noise rows shared with a fight.
 - Brogue (the stealth range, made here into a count with no roll); Minecraft (flee radii per species); theHunter: Call of the Wild (the readable alert, the head-down rhythm); Don't Starve (tracks and burrows); The Long Dark (the carcass that spoils, the cure); Red Dead Redemption 2 (quality by the tool and the approach); Valheim and Medieval Dynasty (the tool ladder and the tanning rack).
 - In this repository: GAME_RULES.md (G30, G32 to G35, G45, G47, G70); COMBAT.md 4.9; TONE.md sections 3 and 4; FIRST_MAP.md (the danger bands); STORY.md (the spec's order of the first trades).

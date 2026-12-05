@@ -92,6 +92,7 @@ const AT_PELL = `(() => {
 
 interface Counter {
   title: string;
+  plaqueVisible: boolean;
   tabs: string[];
   jump: string[];
   groups: { name: string; rows: { name: string; price: string; line: string; drawn: boolean }[] }[];
@@ -99,9 +100,10 @@ interface Counter {
 }
 
 const COUNTER = `(() => {
-  const p = document.querySelector('.panel.shop');
-  if (!p) return null;
-  const groups = [...p.querySelectorAll('.shop-group')].map((g) => ({
+  const p = document.querySelector('.panel.shop[role="dialog"]');
+  const stock = p?.querySelector('.window-top .trader-stock');
+  if (!stock) return null;
+  const groups = [...stock.querySelectorAll('.shop-group')].map((g) => ({
     name: g.querySelector('.shop-group-name')?.textContent ?? '',
     rows: [...g.querySelectorAll('.row')].map((r) => ({
       name: r.querySelector('b')?.textContent ?? '',
@@ -111,16 +113,17 @@ const COUNTER = `(() => {
     })),
   }));
   return {
-    title: p.querySelector('header h2, header')?.textContent ?? '',
-    tabs: [...p.querySelectorAll('.tabs button')].map((b) => b.textContent),
-    jump: [...p.querySelectorAll('.shop-jump button')].map((b) => b.textContent),
+    title: p.getAttribute('aria-label') ?? '',
+    plaqueVisible: !!stock.querySelector('.cell-title')?.getClientRects().length,
+    tabs: [...stock.querySelectorAll('.tabs button')].map((b) => b.textContent),
+    jump: [...stock.querySelectorAll('.shop-jump button')].map((b) => b.textContent),
     groups,
-    loose: [...p.querySelectorAll('.row')].filter((r) => !r.closest('.shop-group')).length,
+    loose: [...stock.querySelectorAll('.row')].filter((r) => !r.closest('.shop-group')).length,
   };
 })()`;
 
 async function counter(page: Page): Promise<Counter> {
-  return page.waitFor<Counter>(`(() => { const c = ${COUNTER}; return c && (c.groups.length || document.querySelector('.panel.shop .panel-body p')) ? c : null; })()`, 'the counter');
+  return page.waitFor<Counter>(COUNTER, 'the counter');
 }
 
 /** Talks to a keeper through the page's own dialog and picks Trade. */
@@ -184,6 +187,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   // Pell's shop: the stock in named groups, every offer in one, drawn, priced and saying what it does
   let c = await trade(page, viewport, 'core/trader');
   if (!c.title.includes("Pell's shop")) throw new Error(`the counter is titled "${c.title}"`);
+  if (c.plaqueVisible === viewport.mobile) throw new Error(`the counter plaque should be ${viewport.mobile ? 'hidden' : 'visible'}`);
   expectGroups(
     c,
     [
@@ -203,7 +207,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   // the strip scrolls smoothly: the group is in view once the scroll has come to rest, not as it passes by
   await page.waitFor(
     `(async () => {
-      const s = document.querySelector('.shop-group[data-group="medicine"]'), b = document.querySelector('.panel.shop .panel-body');
+      const s = document.querySelector('.shop-group[data-group="medicine"]'), b = document.querySelector('.panel.shop .window-top');
       const top = b.scrollTop;
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       if (b.scrollTop !== top) return false;
@@ -215,7 +219,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   );
   // the jump scrolls smoothly: tap the row only once the list has come to rest, or the tap lands where the row was
   for (let i = 0, last = -1; i < 40; i++) {
-    const top = await page.eval<number>(`document.querySelector('.panel.shop .panel-body').scrollTop`);
+    const top = await page.eval<number>(`document.querySelector('.panel.shop .window-top').scrollTop`);
     if (top === last) break;
     last = top;
     await sleep(100);
@@ -238,7 +242,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
       bag[id] = 2;
     }
   })()`);
-  await tap(page, '.panel.shop .tabs button', 'Sell');
+  await tap(page, '.trader-stock .tabs button', 'Sell');
   c = await counter(page);
   if (c.loose || !c.groups.length) throw new Error(`the sell side shows ${JSON.stringify(c.groups.map((g) => g.name))} with ${c.loose} loose rows`);
   log(`Pell buys back: ${c.groups.map((g) => g.name).join(', ')}`);

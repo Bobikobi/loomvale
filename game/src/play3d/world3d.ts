@@ -13,9 +13,12 @@ import {
   type Action,
   type Bundle,
   type FightOutcome,
+  type Gait,
   type Slot,
   campTile,
+  carriedKind,
   findSlot,
+  gaitStepMs,
   hourOf,
   inRect,
   isNight,
@@ -26,14 +29,14 @@ import {
   riddleSlots,
   spotOpen,
   treasureKind,
-  walkStepMs,
   type WorkKind,
 } from '@game/kernel';
 import { pileAt } from '../scenes/piles';
 import { app, type WorldView } from '../app';
+import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
-import { DIG_SPOT_SPRITE } from '../config';
+import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, pickOf } from '../lore';
@@ -74,6 +77,7 @@ interface Hero {
   mixer: THREE.AnimationMixer;
   idle: THREE.AnimationAction | null;
   walk: THREE.AnimationAction | null;
+  run: THREE.AnimationAction | null;
 }
 
 /**
@@ -193,6 +197,8 @@ export class World3D implements WorldView {
   private readonly renderer: THREE.WebGLRenderer;
   /** drawing without shadows or smoothing, asked for by `?lite` or chosen by the frame probe */
   private readonly lite: boolean;
+  private reducedGraphics = false;
+  private frameCap = 0;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly scenery: Scenery;
   private readonly scene: THREE.Scene;
@@ -201,7 +207,9 @@ export class World3D implements WorldView {
 
   private hero?: Hero;
   private heroKey = '';
-  private walking = false;
+  private heroAction: THREE.AnimationAction | null = null;
+  private gait: Gait = 'walk';
+  private moveRate = 0;
   private yaw = Math.PI;
   /** the player's drawn place */
   private readonly pos = new THREE.Vector3();
@@ -209,7 +217,7 @@ export class World3D implements WorldView {
   private readonly body = new Walker();
   private zoom = 11;
   private first = true;
-  private time = 0;
+  private ambientTime = 0;
 
   private readonly nodes = new Map<string, NodeView>();
   private readonly nodeAt = new Map<string, string>();
@@ -518,12 +526,13 @@ export class World3D implements WorldView {
     const clip = (re: RegExp) => gltf.animations.find((a) => re.test(a.name));
     const idleClip = clip(/^idle$/i) ?? clip(/idle/i);
     const walkClip = clip(/^walk$/i) ?? clip(/walk/i);
+    const runClip = clip(/^(run|sprint)$/i) ?? clip(/run|sprint/i);
     const idle = idleClip ? mixer.clipAction(idleClip) : null;
     const walk = walkClip ? mixer.clipAction(walkClip) : null;
-    if (walk) walk.timeScale = 1.3;
+    const run = runClip ? mixer.clipAction(runClip) : null;
     idle?.play();
     this.mixers.push(mixer);
-    return { holder, mixer, idle, walk };
+    return { holder, mixer, idle, walk, run };
   }
 
   private readonly mixers: THREE.AnimationMixer[] = [];
@@ -611,7 +620,7 @@ export class World3D implements WorldView {
     this.scene.add(hero.holder);
     this.hero = hero;
     this.heroKey = wanted;
-    this.walking = false;
+    this.heroAction = hero.idle;
   }
 
   /** Redraws what depends on the state: mended places, built camps, the stage of every node. */
@@ -812,9 +821,18 @@ export class World3D implements WorldView {
 
   // ------------------------------------------------------------ the frame loop
 
+  applyGraphics(effective: Effective): void {
+    this.frameCap = effective.frameCap;
+    const quality = this.lite || this.reducedGraphics ? 'low' : effective.quality;
+    this.renderer.shadowMap.enabled = quality !== 'low';
+    const scale = quality === 'high' ? 2 : quality === 'medium' ? 1.5 : 1;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, scale));
+  }
+
   /** Runs forever: one frame of the world on the wall clock. */
   start(): void {
     let last = performance.now();
+    let lastDraw = 0;
     // the first frames tell whether this machine needs the lighter draw; `?lite` skips the question
     const probe = this.lite ? undefined : new FrameProbe();
     const frame = (now: number) => {
@@ -826,7 +844,12 @@ export class World3D implements WorldView {
         if (probe.done && probe.slow && this.goLite()) return;
       }
       this.update(dt);
-      this.renderer.render(this.scene, this.camera);
+      const interval = this.frameCap ? 1000 / this.frameCap : 0;
+      const elapsed = now - lastDraw;
+      if (!interval || elapsed >= interval - 0.5) {
+        lastDraw = interval ? now - Math.max(0, elapsed - interval) % interval : now;
+        this.renderer.render(this.scene, this.camera);
+      }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -843,13 +866,14 @@ export class World3D implements WorldView {
       location.replace(liteUrl(location.href));
       return true;
     }
+    this.reducedGraphics = true;
     this.renderer.setPixelRatio(1);
     return false;
   }
 
   /** the built fire breathes: its flame sways a little every frame */
   private flicker(): void {
-    const k = 1 + 0.08 * Math.sin(this.time * 19) + 0.05 * Math.sin(this.time * 7.3);
+    const k = 1 + 0.08 * Math.sin(this.ambientTime * 19) + 0.05 * Math.sin(this.ambientTime * 7.3);
     for (const c of this.campArt.values()) {
       const flame = c.art.getObjectByName('flame');
       if (flame) flame.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
@@ -858,8 +882,9 @@ export class World3D implements WorldView {
 
   private update(delta: number): void {
     const dt = delta / 1000;
-    this.time += dt;
-    this.scenery.tick(dt, this.time);
+    const ambientStep = RICH.motion ? dt : 0;
+    this.ambientTime += ambientStep;
+    this.scenery.tick(ambientStep, this.ambientTime);
     for (const m of this.mixers) m.update(dt);
     this.flicker();
     const s = this.session;
@@ -885,7 +910,7 @@ export class World3D implements WorldView {
     this.follow(dt);
     if (this.fightWords.active) {
       this.camera.updateMatrixWorld();
-      this.fightWords.update(performance.now(), this.reduceFightMotion.matches);
+      this.fightWords.update(performance.now(), document.documentElement.dataset.motion === 'reduced' || this.reduceFightMotion.matches);
     }
   }
 
@@ -907,13 +932,19 @@ export class World3D implements WorldView {
   /** The free walk, by the 2D scene's rules (NEXT 22 a); the hero turns to the motion itself, at any angle. */
   private walk(s: GameSession, delta: number): void {
     this.body.follow(s.pos);
-    const input: [number, number] = this.canControl(s) ? app.controls.vector() : [0, 0];
+    const ask = this.canControl(s) ? app.controls.ask() : { dir: [0, 0] as const, share: 0, gait: 'walk' as const };
+    const input = [ask.dir[0] * ask.share, ask.dir[1] * ask.share] as const;
+    const gait = ask.gait === 'run' && carriedKind(this.b, s.state) !== undefined ? 'walk' : ask.gait;
+    this.gait = gait;
     s.facing = facingFor(input, s.facing);
     if (input[0] !== 0 || input[1] !== 0) this.yaw = Math.atan2(input[0], input[1]);
     this.fell = false;
-    for (const tile of this.body.frame(input, delta, walkStepMs(this.b, s.state), (x, y, from) => this.canWalk(s, x, y, from))) {
+    const walked = this.body.walked;
+    const tiles = this.body.frame(input, delta, gaitStepMs(this.b, s.state, gait), (x, y, from) => this.canWalk(s, x, y, from));
+    this.moveRate = delta > 0 ? ((this.body.walked - walked) * this.b.params.load.light_step_ms) / (ART_PX * delta) : 0;
+    for (const tile of tiles) {
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
-      landStep(s, tile);
+      landStep(s, tile, gait);
       if (this.fell) return;
       this.arrive(s);
     }
@@ -997,7 +1028,7 @@ export class World3D implements WorldView {
   /** The lantern burns around the player while they are out in the night it was lit for; in town, by a camp or by day it is out. */
   private placeLantern(s: GameSession): void {
     const lit = this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
-    const flicker = 0.5 + 0.5 * Math.sin(this.time * 5.8) * Math.sin(this.time * 2.4);
+    const flicker = 0.5 + 0.5 * Math.sin(this.ambientTime * 5.8) * Math.sin(this.ambientTime * 2.4);
     this.scenery.lantern.intensity = lit ? 14 + 4 * flicker : 0;
   }
 
@@ -1009,15 +1040,19 @@ export class World3D implements WorldView {
     this.pos.y = walkY(this.pos.x, this.pos.z);
     hero.holder.position.copy(this.pos);
     hero.holder.rotation.y = lerpAngle(hero.holder.rotation.y, this.yaw, 1 - Math.exp(-dt * 14));
-    const moving = this.body.moving;
-    if (moving !== this.walking) {
-      this.walking = moving;
-      const from = moving ? hero.idle : hero.walk;
-      const to = moving ? hero.walk : hero.idle;
-      if (to) {
-        to.reset().play();
-        if (from) from.crossFadeTo(to, 0.2, false);
-      }
+    const running = this.gait === 'walk' || this.gait === 'run';
+    const motion = (running ? hero.run : hero.walk) ?? hero.walk ?? hero.run;
+    const to = this.body.moving && motion ? motion : hero.idle;
+    if (to !== this.heroAction) {
+      const from = this.heroAction;
+      to?.reset().play();
+      if (from && to) from.crossFadeTo(to, 0.2, false);
+      else from?.fadeOut(0.2);
+      this.heroAction = to;
+    }
+    if (to && to === motion) {
+      const reference = to === hero.run ? this.b.params.gait.run_div : 1;
+      to.timeScale = (1.3 * this.moveRate) / reference;
     }
     this.scenery.followSun(this.pos.x, this.pos.y, this.pos.z);
   }
@@ -1026,7 +1061,7 @@ export class World3D implements WorldView {
   private glow(): void {
     for (const g of this.glints) {
       const d = g.userData as { x: number; z: number; top: number; phase: number };
-      const t = (this.time * 0.5 + d.phase) % 1;
+      const t = RICH.motion ? (this.ambientTime * 0.5 + d.phase) % 1 : 0.5;
       g.position.set(d.x + Math.sin(d.phase * 3) * 0.25, groundY(d.x, d.z) + 0.3 + d.top * t, d.z + Math.cos(d.phase * 2) * 0.2);
       g.material.opacity = Math.sin(Math.PI * t);
     }
@@ -1241,7 +1276,7 @@ export class World3D implements WorldView {
     if (t) {
       const x = t.tile[0] + 0.5;
       const z = t.tile[1] + 0.5;
-      this.marker.position.set(x, groundY(x, z) + t.top + 0.35 + Math.sin(this.time * 6) * 0.07, z);
+      this.marker.position.set(x, groundY(x, z) + t.top + 0.35 + Math.sin(this.ambientTime * 6) * 0.07, z);
     }
   }
 

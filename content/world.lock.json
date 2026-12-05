@@ -5,12 +5,12 @@
     "core/north-meadow": {
       "from": "core/north-meadow wake [5, 3]",
       "to": "core/old-bridge",
-      "steps": 17
+      "steps": 7
     },
     "core/slid-bank": {
       "from": "core/slid-bank wake [5, 13]",
       "to": "core/old-bridge",
-      "steps": 7
+      "steps": 8
     },
     "core/west-bank": {
       "from": "core/west-bank wake [6, 7]",
@@ -20,17 +20,17 @@
     "core/first-fire": {
       "from": "core/old-bridge",
       "to": "core/campfire at the camp's fire",
-      "steps": 10
+      "steps": 8
     },
     "core/into-town": {
       "from": "core/campfire at the camp's fire",
       "to": "core/town-square",
-      "steps": 12
+      "steps": 13
     },
     "core/three-fruits": {
       "from": "core/elder-house",
       "to": "core/bell-bushes",
-      "steps": 37
+      "steps": 17
     },
     "core/herbs-for-pell": {
       "from": "core/trader-stall",
@@ -40,12 +40,12 @@
     "core/a-coin-for-maru": {
       "from": "core/elder-house",
       "to": "core/lantern-foot",
-      "steps": 81
+      "steps": 57
     },
     "core/the-night-arch": {
       "from": "core/lantern-foot",
       "to": "core/arch-mouth",
-      "steps": 15
+      "steps": 12
     }
   },
   "pays": {

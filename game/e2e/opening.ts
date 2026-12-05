@@ -644,7 +644,9 @@ class Player {
       const striding = looks.filter((l) => l.moving);
       if (striding.length === 0) throw new Error(`no frame was drawn while stepping ${dir}`);
       for (const l of striding) {
-        if (!l.key.endsWith(`_${stem}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
+        // the old walk sheets end in the direction's stem; the normal gait's verb-view clips (human_jog_back/front/left) in its view name
+        const view = ({ up: 'back', down: 'front', left: 'left', right: 'left' } as Record<Dir, string>)[dir];
+        if (!l.key.endsWith(`_${stem}`) && !l.key.endsWith(`_${view}`) && !(dir === 'down' && /_down$|player$|woman$/.test(l.key))) throw new Error(`stepping ${dir} drew ${l.key}`);
         if (l.flip !== (dir === 'right')) throw new Error(`stepping ${dir} drew flip=${l.flip}`);
       }
       const frames = new Set(striding.map((l) => l.frame));
@@ -1263,7 +1265,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.snap('shop');
       await me.tapInRow('Basket', 'Buy');
       await page.waitFor(`(__e2e.player().bag['core/basket'] ?? 0) > 0`, 'a basket in the bag', 3000);
-      await page.tap('.panel header button', 'Close');
+      await page.tapAt(16, Math.floor(viewport.height / 2));
       await me.idle('closing the shop');
       paid = await page.eval<number>('__e2e.player().gold');
       await me.leaveShop();

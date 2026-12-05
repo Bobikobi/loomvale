@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1 } } }));
+vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1 } } }));
 
 import { LightLayer } from '../src/light-layer';
 import { tableOf, type LightKey } from '../src/light';
@@ -55,6 +55,18 @@ function night() {
 const counts = (n: { shade: Rec; pools: Rec }) => [n.shade.renders, n.pools.renders];
 
 describe('the light layer redraws each texture on its own inputs', () => {
+  test('the standing lamp uses the same falloff for shade relief and warm light', () => {
+    const n = night();
+    n.layer.update(1340, n.view(), undefined, 0, false);
+    expect(n.shade.held.filter((cmd) => cmd.startsWith('light-lamp-falloff'))).toEqual([
+      'light-lamp-falloff 1296 232 {"alpha":1,"scale":1,"blendMode":"ERASE"}',
+    ]);
+    expect(n.pools.held.filter((cmd) => cmd.startsWith('light-lamp-falloff'))).toEqual([
+      `light-lamp-falloff 1296 232 {"tint":${0x3c3518},"blendMode":0}`,
+    ]);
+    expect(n.pools.held.filter((cmd) => cmd.startsWith('light-head-'))).toHaveLength(2);
+  });
+
   test('a frame that would draw the same leaves both textures as they are', () => {
     const n = night();
     n.layer.update(1340, n.view(), { x: 300, y: 200 }, 0, false);

@@ -13,6 +13,9 @@ export default defineConfig({
   root: here('./play3d'),
   base: './',
   publicDir: here('./public3d'),
+  resolve: {
+    alias: { '/ui': here('./public/ui'), '/fonts': here('./public/fonts') },
+  },
   build: {
     outDir: here('./dist-3d'),
     emptyOutDir: true,

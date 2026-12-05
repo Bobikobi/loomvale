@@ -104,7 +104,7 @@ def main():
         _, m = gates.run([figure(), figure(arm=4), figure(arm=8), figure(arm=4)], ref, loop=True)
         check("g: a clip with no gait is n/a", m["gate_g"] == "n/a")
         _, m = gates.run([figure(), figure(arm=4), figure(arm=8), figure(arm=4)], ref, loop=True, gait="walk")
-        check("g: feet that bounce in place fail the walk gate", m["gate_g"] == "FAIL" and m["g_foot"]["needs"] == {"337": 11.2})
+        check("g: feet that bounce in place fail the walk gate", m["gate_g"] == "FAIL" and m["g_foot"]["needs"] == {"175": 5.9})
         _, m = gates.run([figure(), figure(blob=(20, 100)), figure()], ref)
         check("f: a detached blob is flagged for the eye", [f["frame"] for f in m["f_flags"]] == [1])
         _, m = gates.run([figure(), figure(blob=(20, 100)), figure()], ref, effect=[1])

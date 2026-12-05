@@ -57,12 +57,17 @@ const { source, built_at } = hub;
         addEventListener('DOMContentLoaded', function () {
           var button = document.getElementById('theme');
           if (!button) return;
+          function updateButton() {
+            var isNight = theme === 'night';
+            button.textContent = isNight ? 'Day mode' : 'Night mode';
+            button.setAttribute('aria-pressed', String(isNight));
+          }
+          updateButton();
           button.hidden = false;
-          button.setAttribute('aria-pressed', String(theme === 'night'));
           button.addEventListener('click', function () {
             theme = theme === 'night' ? 'day' : 'night';
             root.setAttribute('data-theme', theme);
-            button.setAttribute('aria-pressed', String(theme === 'night'));
+            updateButton();
             try {
               localStorage.setItem(key, theme);
             } catch (e) {}

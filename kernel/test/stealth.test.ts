@@ -120,7 +120,7 @@ describe('a predator round', () => {
     expect(sees(hidden, hazard, DUSK, [9, 22])).toBe(true);
   });
 
-  test('the wolf hears the gait: a run at 8 tiles, a walk at 5, a sneak at 3 (the cone is the same)', () => {
+  test('the wolf hears the gait at 8, 5, 4 or 3 tiles in the same cone', () => {
     const b = world([wolf()]);
     const hazard = hazardsOf(b)[0]!;
     // at DUSK the wolf stands on [8, 22] and looks east
@@ -129,6 +129,8 @@ describe('a predator round', () => {
     expect(sees(b, hazard, DUSK, [16, 22], 'walk')).toBe(false);
     expect(sees(b, hazard, DUSK, [13, 22])).toBe(true);
     expect(sees(b, hazard, DUSK, [14, 22])).toBe(false);
+    expect(sees(b, hazard, DUSK, [13, 22], 'slow_walk')).toBe(false);
+    expect(sees(b, hazard, DUSK, [12, 22], 'slow_walk')).toBe(true);
     expect(sees(b, hazard, DUSK, [12, 22], 'sneak')).toBe(false);
     expect(sees(b, hazard, DUSK, [11, 22], 'sneak')).toBe(true);
     expect(sees(b, hazard, DUSK, [13, 24], 'run')).toBe(true);

@@ -6,7 +6,6 @@
 import {
   KERNEL_VERSION,
   SNARE_ITEM,
-  WEAR_SLOTS,
   bagCapacity,
   bagUsed,
   placeRoom,
@@ -26,8 +25,10 @@ import {
   type WearSlot,
 } from '@game/kernel';
 import { app } from '../app';
+import { WALK_TOGGLE_KEY } from '../input';
 import { loadChipFor } from './load';
 import { SettingsApplier } from '../settings-apply';
+import { settingsStorage } from '../settings';
 import { settingsBody } from './settings-window';
 import { sound } from '../audio';
 import { GAME_TITLE, REPO_URL, REVIEW_KEY } from '../config';
@@ -64,19 +65,51 @@ interface Panel {
   close: () => void;
 }
 
-function panel(ui: UI, title: string, cls = '', subtitle?: string): Panel {
+type WindowName = 'Gear' | 'Skills' | 'Journal' | 'Map' | 'Settings';
+
+function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; active?: WindowName; header?: boolean } = {}): Panel {
+  const { subtitle, active, header = true } = options;
   const body = h('div', { class: 'panel-body' });
   const titleEl = h('div', { class: 'panel-head' }, h('h2', { class: 'ui-plaque' }, title), subtitle ? h('p', { class: 'panel-sub' }, subtitle) : null);
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
-  const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title }, h('header', null, titleEl, closeBtn), body);
+  const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title, tabindex: '-1' }, header ? h('header', null, titleEl, closeBtn) : null, body);
   const el = h('div', { class: 'layer panel-layer' }, box);
   el.addEventListener('click', (e) => {
     if (e.target === el) ui.pop(layer);
   });
   const layer: Layer = { el };
+  if (app.session?.started) {
+    const entries = [
+      ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
+      ['Map', openMap], ['Settings', openSettings],
+    ] as const;
+    layer.menu = h('nav', { class: 'window-menu', 'aria-label': 'Game windows' }, entries.map(([name, open, key]) =>
+      h('button', {
+        class: `window-entry${active === name ? ' ui-plaque' : ''}`,
+        type: 'button',
+        'aria-current': active === name ? 'page' : undefined,
+        'aria-keyshortcuts': key,
+        disabled: name === 'Settings' && !app.perf,
+        onclick: () => {
+          ui.pop(layer);
+          if (active !== name) open(ui);
+        },
+      }, name),
+    ));
+    el.prepend(layer.menu);
+  }
   ui.push(layer);
-  closeBtn.focus();
+  (header ? closeBtn : box).focus({ preventScroll: true });
   return { layer, body, close: () => ui.pop(layer) };
+}
+
+export function openSkills(ui: UI): void {
+  if (!app.session || app.session.waiting) return;
+  const p = panel(ui, 'Skills', 'skills', { active: 'Skills', header: false });
+  const memo: TreeMemo = {};
+  const render = () => p.body.replaceChildren(treeScreen(ui, memo, render));
+  render();
+  p.body.querySelector<HTMLElement>('.tree-view')?.focus({ preventScroll: true });
 }
 
 function tabs(names: string[], active: string, onPick: (name: string) => void): HTMLElement {
@@ -97,9 +130,6 @@ function need(have: number, qty: number): HTMLElement {
 }
 
 // ------------------------------------------------------------------ kit
-
-/** The effects the kit summarizes, in the order the card shows them. */
-type KitTab = 'bag' | 'outfit' | 'skills' | 'shop';
 
 const KIT_EFFECTS: readonly [string, string][] = [
   ['gather_speed_pct', 'Gathering'],
@@ -198,66 +228,41 @@ function skillsBody(ui: UI, after: () => void): HTMLElement {
   );
 }
 
-export function openBag(ui: UI): void {
-  const s = app.session;
-  if (!s || s.waiting) return;
+const BAG_ITEM = 'application/x-loomvale-item';
+const WORN_SLOT = 'application/x-loomvale-worn-slot';
+
+type ItemPick = (event: MouseEvent, id: string) => void;
+
+function splitBody(p: Panel, top: HTMLElement, bag: HTMLElement, overlay?: HTMLElement | null): void {
+  const scroll = p.body.querySelector('.kit-grid')?.scrollTop ?? 0;
+  const stockScroll = p.body.querySelector('.window-top')?.scrollTop ?? 0;
+  const topCell = h('section', { class: 'window-cell window-top' }, top);
+  p.body.replaceChildren(topCell, h('section', { class: 'window-cell window-bottom' },
+    h('h2', { class: 'ui-plaque cell-title' }, 'Bag'),
+    h('p', { class: 'kit-caption' }, 'Pick an item to read it.'),
+    bag,
+  ));
+  if (overlay) p.body.append(overlay);
+  topCell.scrollTop = stockScroll;
+  const grid = bag.querySelector('.kit-grid');
+  if (grid) grid.scrollTop = scroll;
+}
+
+function bagFor(s: GameSession, render: () => void, options: {
+  pick: ItemPick;
+  preview: (anchor: HTMLElement, id: string) => void;
+  leave: () => void;
+  selected?: (id: string) => boolean;
+  draggable?: (id: string) => boolean;
+  unwear?: (slot: WearSlot) => void;
+}): () => HTMLElement {
   const b = app.bundle;
-  const p = panel(ui, 'Your kit', 'bag');
-  let selected: string | undefined;
-  let tab: KitTab = 'bag';
   let filter = 'All';
-  let look = false;
-  let shopPick: string | undefined;
-  let priceFor: { item: string; slot: number } | undefined;
-  // the skill tree keeps where it looks and the node chosen while the kit stays open
-  const treeMemo: TreeMemo = {};
-  // the draft is kept in the save; a session that keeps none (the server door) keeps it in this panel
-  const stall: (StallDraft | null)[] = stallDraftOf(s) ?? Array.from({ length: STALL_SLOTS }, () => null);
-
-  const layer = () => (look ? s.state.player.looks : s.state.player.worn);
-  const figure = () => {
-    const race = b.races[s.state.player.race] ?? Object.entries(b.races).sort(([x], [y]) => x.localeCompare(y))[0]?.[1];
-    const ref = (s.state.player.look === 1 && race?.sprite_alt) || race?.sprite;
-    return sprite(b, ref, 3, standingFrame(ref ? b.sprites[ref] : undefined, 1));
-  };
-  const pick = (id: string) => {
-    selected = id;
-    tab = 'bag';
-    render();
-  };
-
-  const slotButton = (slot: WearSlot, big = false): HTMLElement => {
-    const id = layer()[slot];
-    const item = id ? b.items[id] : undefined;
-    const label = SLOT_LABEL[slot];
-    if (!item) return h('div', { class: `kit-slot empty ${big ? 'big' : ''}`.trim(), title: `${label}: empty` }, h('span', { class: 'lab' }, label));
-    return h(
-      'button',
-      {
-        class: `kit-slot ${big ? 'big' : ''}`.trim(),
-        type: 'button',
-        title: `${label}: ${item.name}`,
-        'aria-label': `${label}: ${item.name}`,
-        onclick: () => pick(id!),
-      },
-      sprite(b, item.sprite, big ? 3 : 2),
-      h('span', { class: 'lab' }, label),
-    );
-  };
-
-  const toggle = (): HTMLElement =>
-    h(
-      'div',
-      { class: 'kit-toggle' },
-      h('button', { class: look ? '' : 'on', type: 'button', 'aria-pressed': String(!look), onclick: () => ((look = false), render()) }, 'Work'),
-      h('button', { class: look ? 'on' : '', type: 'button', 'aria-pressed': String(look), onclick: () => ((look = true), render()) }, 'Look'),
-    );
-
-  const bagView = (): HTMLElement => {
+  return () => {
     const ids = Object.keys(s.state.player.bag).sort((x, y) => itemName(b, x).localeCompare(itemName(b, y)));
     const groups = bagGroups(b, ids);
     const labels = ['All', ...groups.map((g) => g.label)];
-    if (filter !== 'All' && !labels.includes(filter)) filter = 'All';
+    if (!labels.includes(filter) || matchMedia('(max-width: 899px)').matches) filter = 'All';
     const shown = filter === 'All' ? ids : (groups.find((g) => g.label === filter)?.ids ?? []);
     const cap = bagCapacity(b, s.state);
     const count = filter === 'All' ? Math.max(cap, shown.length) : shown.length;
@@ -266,119 +271,235 @@ export function openBag(ui: UI): void {
       if (!id) return h('div', { class: 'kit-cell empty' });
       const item = b.items[id]!;
       const n = s.state.player.bag[id] ?? 0;
-      return h(
-        'button',
-        {
-          class: `kit-cell r-${item.rarity} ${selected === id ? 'on' : ''}`.trim(),
-          type: 'button',
-          title: `${itemName(b, id)} x${n}`,
-          'aria-label': `${itemName(b, id)}, ${n}`,
-          onclick: () => pick(id),
+      const draggable = options.draggable?.(id) ?? false;
+      return h('button', {
+        class: `kit-cell r-${item.rarity}${options.selected?.(id) ? ' on' : ''}`,
+        type: 'button',
+        'data-item': id,
+        'aria-label': `${item.name}, ${n}`,
+        draggable: String(draggable),
+        onclick: (e: MouseEvent) => options.pick(e, id),
+        onpointerenter: (e: PointerEvent) => {
+          if (e.pointerType === 'mouse' && e.buttons === 0) options.preview(e.currentTarget as HTMLElement, id);
         },
-        sprite(b, item.sprite, 2),
-        h('span', { class: 'count' }, String(n)),
-      );
+        onpointerleave: options.leave,
+        ondragstart: (e: DragEvent) => {
+          if (!draggable || !e.dataTransfer) return;
+          e.dataTransfer.setData(BAG_ITEM, id);
+          e.dataTransfer.effectAllowed = 'move';
+        },
+      }, sprite(b, item.sprite, 2), h('span', { class: 'count' }, String(n)));
     });
     const used = bagUsed(b, s.state);
-    return h(
-      'section',
-      { class: 'kit-bag' },
-      h(
-        'div',
-        { class: 'kit-bag-head' },
-        h(
-          'div',
-          { class: 'kit-filters' },
-          labels.map((label) =>
-            h('button', { class: `kit-filter ${filter === label ? 'on' : ''}`.trim(), type: 'button', onclick: () => ((filter = label), render()) }, label),
-          ),
-        ),
+    const grid = h('div', {
+      class: 'kit-grid',
+      ondragover: (e: DragEvent) => {
+        if (options.unwear && e.dataTransfer?.types.includes(WORN_SLOT)) e.preventDefault();
+      },
+      ondrop: (e: DragEvent) => {
+        const slot = e.dataTransfer?.getData(WORN_SLOT) as WearSlot | undefined;
+        if (slot && options.unwear) {
+          e.preventDefault();
+          options.unwear(slot);
+        }
+      },
+    }, cells);
+    return h('section', { class: 'kit-bag', 'aria-label': 'Bag' },
+      h('div', { class: 'kit-bag-head' },
+        h('div', { class: 'kit-filters' }, labels.map((label) =>
+          h('button', { class: `kit-filter${filter === label ? ' on' : ''}`, type: 'button', onclick: () => { filter = label; render(); } }, label),
+        )),
         h('span', { class: 'kit-cap' }, loadChipFor(b, s.state)),
       ),
-      ids.length === 0
-        ? h('p', { class: 'kit-hint' }, 'Your bag is empty. Gather something!')
-        : h('div', { class: 'kit-grid' }, cells, shown.length === 0 ? h('p', { class: 'kit-hint' }, 'Nothing here yet.') : null),
-      h(
-        'div',
-        { class: 'kit-foot' },
+      grid,
+      h('div', { class: 'kit-foot' },
         h('span', null, `${used} of ${cap}`),
         h('span', { class: 'kit-bar' }, h('i', { style: `width:${Math.round((used / Math.max(1, cap)) * 100)}%` })),
         h('span', null, `${Math.max(0, cap - used)} free`),
       ),
     );
   };
+}
 
-  const detailView = (): HTMLElement =>
-    h(
-      'section',
-      { class: 'kit-detail', 'aria-live': 'polite' },
-      selected
-        ? itemDetail(selected, render)
-        : h('div', { class: 'detail kit-card empty' }, h('p', { class: 'kit-hint' }, Object.keys(s.state.player.bag).length ? 'Pick an item to read it.' : 'Your bag is empty. Gather something!')),
-    );
-
-  const wornView = (): HTMLElement => {
-    const fx = kitEffects(s);
-    const set = kitSet(s);
-    const slots = WEAR_SLOTS;
-    const rows = slots.map((slot) => {
-      const id = layer()[slot];
-      const item = id ? b.items[id] : undefined;
-      return h(
-        'button',
-        { class: 'worn-row', type: 'button', disabled: !item, onclick: () => item && id && pick(id) },
-        h('span', { class: 'worn-slot' }, SLOT_LABEL[slot]),
-        h('span', { class: 'worn-name' }, item?.name ?? 'Empty'),
-      );
-    });
-    return h(
-      'section',
-      { class: 'kit-worn' },
-      h(
-        'div',
-        { class: 'worn-stage' },
-        h('div', { class: 'worn-slots' }, slots.slice(0, 4).map((slot) => slotButton(slot, true))),
-        h('div', { class: 'worn-figure' }, figure()),
-        h('div', { class: 'worn-slots' }, slots.slice(4).map((slot) => slotButton(slot, true))),
-        toggle(),
-      ),
-      h(
-        'div',
-        { class: 'worn-side' },
-        h('div', { class: 'kit-effects' }, fx.map((e) => h('span', null, `${e.label} `, h('b', null, `+${e.value}%`)))),
-        set ? h('div', { class: 'kit-set' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
-        h('div', { class: 'worn-list' }, rows),
-      ),
-    );
+/** A floating panel anchored to the current item. A tap keeps its actions reachable. */
+function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
+  const el = h('section', { class: 'item-plaque panel', hidden: true, 'aria-label': 'Item details' });
+  p.layer.el.append(el);
+  let anchor: HTMLElement | undefined;
+  let pinned = false;
+  let closing = 0;
+  const clear = () => {
+    window.clearTimeout(closing);
+    if (anchor) anchor.removeAttribute('aria-expanded');
+    anchor = undefined;
+    pinned = false;
+    el.hidden = true;
   };
+  const position = (at: HTMLElement) => {
+    const r = at.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const box = p.body.getBoundingClientRect();
+    const left = box.left >= w + 18 ? box.left - w - 10 : Math.max(8, Math.min(innerWidth - w - 8, r.left - w - 8));
+    el.style.left = `${left}px`;
+    el.style.top = `${Math.max(box.top + 4, Math.min(innerHeight - el.offsetHeight - 8, r.top))}px`;
+  };
+  const leave = () => {
+    if (!pinned) closing = window.setTimeout(clear, 180);
+  };
+  el.addEventListener('pointerenter', () => window.clearTimeout(closing));
+  el.addEventListener('pointerleave', leave);
+  p.body.addEventListener('scroll', (event) => {
+    if (!anchor || !(event.target instanceof HTMLElement) || !event.target.contains(anchor)) return;
+    const view = event.target.getBoundingClientRect();
+    const at = anchor.getBoundingClientRect();
+    if (at.bottom <= view.top || at.top >= view.bottom) clear();
+    else position(anchor);
+  }, true);
+  p.layer.el.addEventListener('dragstart', clear);
+  p.layer.el.addEventListener('click', (e) => {
+    if (e.target instanceof Node && !anchor?.contains(e.target) && !el.contains(e.target)) clear();
+  });
+  const show = (at: HTMLElement, id: string, pin = false, worn?: { slot: WearSlot; look: boolean }) => {
+    window.clearTimeout(closing);
+    if (pinned && !pin) return;
+    if (anchor === at && pinned) {
+      clear();
+      return;
+    }
+    clear();
+    anchor = at;
+    pinned = pin;
+    if (pinned) at.setAttribute('aria-expanded', 'true');
+    el.replaceChildren(itemDetail(ui, p, s, id, render, worn));
+    el.hidden = false;
+    position(at);
+  };
+  return { show, leave, clear, isPinned: () => pinned };
+}
 
-  const shopView = (): HTMLElement => {
-    const ids = Object.keys(s.state.player.bag).sort((x, y) => itemName(b, x).localeCompare(itemName(b, y)));
-    const rows = ids.map((id) => {
-      const item = b.items[id]!;
-      const n = s.state.player.bag[id] ?? 0;
-      return h(
-        'button',
-        {
-          class: `shop-item ${shopPick === id ? 'on' : ''}`.trim(),
-          type: 'button',
-          draggable: 'true',
-          title: `Drag ${item.name} to a stall slot`,
-          onclick: () => {
-            shopPick = id;
-            render();
-          },
-          ondragstart: (e: Event) => {
-            const de = e as DragEvent;
-            de.dataTransfer?.setData('text/plain', id);
-            if (de.dataTransfer) de.dataTransfer.effectAllowed = 'move';
-          },
-        },
-        sprite(b, item.sprite, 2),
-        h('span', { class: 'shop-name' }, item.name),
-        h('span', { class: 'shop-count' }, `x${n}`),
-      );
-    });
+const OUTFIT_COLUMNS: readonly (readonly WearSlot[])[] = [
+  ['head', 'top', 'outfit', 'legs', 'feet'],
+  ['back', 'hands', 'hand', 'jewelry1', 'jewelry2'],
+];
+
+export function openBag(ui: UI): void {
+  const s = app.session;
+  if (!s || s.waiting) return;
+  const b = app.bundle;
+  const p = panel(ui, 'Gear', 'bag dock-window split-window', { active: 'Gear', header: false });
+  let selected: string | undefined;
+  let look = false;
+  const detail = itemPlaque(ui, p, s, () => render());
+  const bag = bagFor(s, () => render(), {
+    pick: (e, id) => {
+      selected = id;
+      detail.show(e.currentTarget as HTMLElement, id, true);
+    },
+    preview: detail.show,
+    leave: detail.leave,
+    draggable: (id) => !!b.items[id]?.wear,
+    unwear: (slot) => void change({ t: 'unwear', slot, look }),
+  });
+  const change = async (action: Parameters<GameSession['act']>[0]) => {
+    const r = await s.act(action);
+    if (!r.ok) ui.toast(r.error, 'bad');
+    render();
+  };
+  const slotButton = (slot: WearSlot): HTMLElement => {
+    const id = (look ? s.state.player.looks : s.state.player.worn)[slot];
+    const item = id ? b.items[id] : undefined;
+    const label = SLOT_LABEL[slot];
+    return h('button', {
+      class: `kit-slot${item ? '' : ' empty'}`,
+      type: 'button',
+      'data-slot': slot,
+      'aria-label': `${label}: ${item?.name ?? 'empty'}`,
+      draggable: String(!!item),
+      onclick: (e: MouseEvent) => {
+        const at = e.currentTarget as HTMLElement;
+        if (selected && detail.isPinned() && s.check({ t: 'wear', item: selected, slot }) === undefined) {
+          void change({ t: 'wear', item: selected, slot });
+        } else if (id) {
+          selected = undefined;
+          detail.show(at, id, true, { slot, look });
+        }
+      },
+      onpointerenter: (e: PointerEvent) => {
+        if (id && e.pointerType === 'mouse' && e.buttons === 0) detail.show(e.currentTarget as HTMLElement, id, false, { slot, look });
+      },
+      onpointerleave: detail.leave,
+      ondragstart: (e: DragEvent) => {
+        if (item && e.dataTransfer) {
+          e.dataTransfer.setData(WORN_SLOT, slot);
+          e.dataTransfer.effectAllowed = 'move';
+        }
+      },
+      ondragover: (e: DragEvent) => {
+        if (e.dataTransfer?.types.includes(BAG_ITEM)) e.preventDefault();
+      },
+      ondrop: (e: DragEvent) => {
+        const item = e.dataTransfer?.getData(BAG_ITEM);
+        if (item) {
+          e.preventDefault();
+          void change({ t: 'wear', item, slot });
+        }
+      },
+    }, item ? sprite(b, item.sprite, 2) : null, h('span', { class: 'lab' }, label));
+  };
+  const render = () => {
+    detail.clear();
+    selected = undefined;
+    const race = b.races[s.state.player.race] ?? Object.entries(b.races).sort(([x], [y]) => x.localeCompare(y))[0]?.[1];
+    const ref = (s.state.player.look === 1 && race?.sprite_alt) || race?.sprite;
+    const set = kitSet(s);
+    const toggle = h('div', { class: 'kit-toggle' }, [false, true].map((value) => h('button', {
+      class: look === value ? 'on' : '', type: 'button', 'aria-pressed': String(look === value),
+      onclick: () => { look = value; render(); },
+    }, value ? 'Look' : 'Work')));
+    splitBody(p, h('section', { class: 'kit-worn', 'aria-label': 'Outfit' },
+      h('h2', { class: 'ui-plaque cell-title' }, 'Outfit'),
+      h('p', { class: 'kit-caption' }, 'Work clothes on one layer, a look on the other.'),
+      h('div', { class: 'worn-stage' },
+        h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[0]!.map(slotButton)),
+        h('div', { class: 'worn-figure' }, sprite(b, ref, 3, standingFrame(ref ? b.sprites[ref] : undefined, 1)), toggle),
+        h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[1]!.map(slotButton)),
+      ),
+      h('div', { class: 'worn-side' },
+        h('div', { class: 'kit-effects' }, kitEffects(s).map((e) => h('span', null, `${e.label} `, h('b', null, `+${e.value}%`)))),
+        set ? h('div', { class: 'kit-set' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
+      ),
+    ), bag());
+  };
+  render();
+}
+
+function openStall(ui: UI): void {
+  const s = app.session;
+  if (!s || s.waiting) return;
+  const b = app.bundle;
+  const p = panel(ui, 'Trader', 'stall dock-window split-window', { header: false });
+  const stall: (StallDraft | null)[] = stallDraftOf(s) ?? Array.from({ length: STALL_SLOTS }, () => null);
+  let shopPick: string | undefined;
+  let priceFor: { item: string; slot: number } | undefined;
+  const detail = itemPlaque(ui, p, s, () => render());
+  const bag = bagFor(s, () => render(), {
+    pick: (e, id) => {
+      shopPick = id;
+      p.body.querySelector('.kit-cell.on')?.classList.remove('on');
+      (e.currentTarget as HTMLElement).classList.add('on');
+      detail.show(e.currentTarget as HTMLElement, id, true);
+    },
+    preview: detail.show,
+    leave: detail.leave,
+    selected: (id) => shopPick === id,
+    draggable: () => true,
+  });
+  const openPrice = (item: string, slot: number) => {
+    priceFor = { item, slot };
+    render();
+  };
+  const render = () => {
+    detail.clear();
     const slots = stall.map((d, i) => {
       const item = d ? b.items[d.item] : undefined;
       return h(
@@ -392,7 +513,7 @@ export function openBag(ui: UI): void {
           ondragover: (e: Event) => e.preventDefault(),
           ondrop: (e: Event) => {
             e.preventDefault();
-            const id = (e as DragEvent).dataTransfer?.getData('text/plain');
+            const id = (e as DragEvent).dataTransfer?.getData(BAG_ITEM);
             if (id && b.items[id]) openPrice(id, i);
           },
           onclick: () => {
@@ -447,6 +568,7 @@ export function openBag(ui: UI): void {
                   stall[at.slot] = { item: at.item, qty, price: n };
                   s.save();
                   priceFor = undefined;
+                  shopPick = undefined;
                   render();
                 }, 'small'),
                 held
@@ -459,6 +581,7 @@ export function openBag(ui: UI): void {
                   : null,
                 button('Cancel', () => {
                   priceFor = undefined;
+                  shopPick = undefined;
                   render();
                 }, 'small'),
               ),
@@ -467,20 +590,12 @@ export function openBag(ui: UI): void {
           );
         })()
       : null;
-    return h(
-      'section',
-      { class: 'shop' },
-      h(
-        'section',
-        { class: 'shop-bag' },
-        h('h3', null, 'IN YOUR BAG'),
-        h('p', { class: 'shop-note' }, 'Drag an item to a stall slot, or tap it and then a slot.'),
-        rows.length ? rows : h('p', { class: 'kit-hint' }, 'Your bag is empty.'),
-      ),
+    splitBody(p,
       h(
         'section',
         { class: 'shop-stall' },
-        h('h3', null, 'YOUR STALL'),
+        h('h2', { class: 'ui-plaque cell-title' }, 'Trader'),
+        h('p', { class: 'kit-caption' }, 'Drag an item to a stall slot, or tap an item and then a slot.'),
         h('div', { class: 'shop-slots' }, slots),
         h(
           'p',
@@ -490,158 +605,114 @@ export function openBag(ui: UI): void {
             : 'A draft, kept in your save. Place your stall at the empty corner on the map; other players and sales while you are away come with the shared world (SETTLEMENT 3.4).',
         ),
       ),
+      bag(),
       dialog,
     );
   };
 
-  const TABS: readonly [KitTab, string, string][] = [
-    ['bag', 'Bag', 'What you carry. Pick an item to read it.'],
-    ['outfit', 'Outfit', 'What you wear. Work clothes on one layer, a look on the other.'],
-    ['skills', 'Skills', 'Your tree: the trunk is your race, each wing a school. Learn at a fire, a camp or in town.'],
-    ['shop', 'Shop', 'Your stall. Drag an item to a slot, or tap an item then a slot.'],
-  ];
+  render();
+}
 
-  const openPrice = (item: string, slot: number) => {
-    priceFor = { item, slot };
-    render();
-  };
-
-  const tabBar = (): HTMLElement =>
+function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => void, worn?: { slot: WearSlot; look: boolean }): HTMLElement {
+  const b = app.bundle;
+  const item = b.items[id]!;
+  const price = salePrice(b, s.state, id, 1);
+  const actions: HTMLElement[] = [];
+  if (id === SNARE_ITEM) {
+    actions.push(button('Set snare', async () => {
+      const r = await s.act({ t: 'set_snare', tile: s.pos, at: s.pos });
+      if (r.ok) p.close();
+      else ui.toast(r.error, 'bad');
+    }));
+  }
+  if (item.food) {
+    actions.push(button(eatLabel(b, id), async () => {
+      const r = await s.act({ t: 'eat', item: id });
+      if (!r.ok) ui.toast(r.error, 'bad');
+      after();
+    }));
+  }
+  if (item.fragment) {
+    const recipe = b.recipes[item.fragment.unlocks];
+    actions.push(button(`Learn ${recipe?.title ?? 'the recipe'}`, async () => {
+      const r = await s.act({ t: 'learn', item: id });
+      if (!r.ok) ui.toast(r.error, 'bad');
+      after();
+    }));
+  }
+  const facts: string[] = [];
+  if (item.wear) {
+    for (const e of item.wear.effects ?? []) {
+      const label = KIT_EFFECTS.find(([effect]) => effect === e.effect)?.[1] ?? e.effect.replaceAll('_', ' ');
+      facts.push(`${label} +${e.value}%.`);
+    }
+    // the kernel picks the place; a second ring can still go on while one is worn
+    const at = worn ?? wornAt(b, s.state, id);
+    if (at) {
+      facts.push(at.look ? 'You wear it as your look.' : 'You are wearing it.');
+      actions.push(button('Take off', async () => {
+        const r = await s.act({ t: 'unwear', slot: at.slot, look: at.look });
+        if (!r.ok) ui.toast(r.error, 'bad');
+        after();
+      }));
+    }
+    if (!at || s.check({ t: 'wear', item: id }) === undefined) {
+      actions.push(button('Wear', async () => {
+        const r = await s.act({ t: 'wear', item: id });
+        if (!r.ok) ui.toast(r.error, 'bad');
+        after();
+      }));
+    }
+  }
+  if (item.tool) {
+    const uses = item.tool.uses;
+    const left = uses === undefined ? 'It lasts.' : `${uses - (s.state.player.wear[id] ?? 0)} uses left.`;
+    const speedBonus = item.tool.tier > 1 ? ` (+${15 * (item.tool.tier - 1)}% gathering speed)` : '';
+    // the tier is in the head with the class; the check keeps a tool's tier the tier of its "tool"
+    facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}${speedBonus}. ${left}`);
+  }
+  // put one down where the player stands; it stays on that tile (DECISIONS.md, 2026-10-23)
+  if (s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {
+    const put = button('Put down', async () => {
+      const r = await s.act({ t: 'drop', item: id, qty: 1, at: s.pos });
+      if (!r.ok) ui.toast(r.error, 'bad');
+      after();
+    });
+    put.dataset.drop = id;
+    actions.push(put);
+  }
+  if (price !== undefined) facts.push(`A trader pays ${gold(price)} gold.`);
+  const set = item.wear?.set
+    ? (() => {
+        const pieces = setPieces(b)[item.wear!.set!] ?? [];
+        const worn = Object.values(s.state.player.worn);
+        return {
+          name: setLabel(item.wear!.set!),
+          held: pieces.filter((piece) => worn.includes(piece)).length,
+          total: pieces.length,
+          full: setComplete(b, s.state, item.wear!.set!),
+        };
+      })()
+    : undefined;
+  return h(
+    'div',
+    { class: 'item-plaque-content' },
     h(
-      'nav',
-      { class: 'tabs kit-tabs' },
-      TABS.map(([name, label]) => button(label, () => ((tab = name), render()), `tab ${tab === name ? 'on' : ''}`)),
-      button('Journal', () => {
-        p.close();
-        openJournal(ui, 'tasks');
-      }, 'tab'),
-    );
-
-  const caption = (): HTMLElement => h('p', { class: 'kit-caption' }, TABS.find(([name]) => name === tab)?.[2] ?? '');
-
-  const render = () => {
-    // the tree takes the wide screen; the other pages keep the kit's size
-    p.body.parentElement?.classList.toggle('tree-open', tab === 'skills');
-    const ids = Object.keys(s.state.player.bag).sort((x, y) => itemName(b, x).localeCompare(itemName(b, y)));
-    if (selected && !ids.includes(selected)) selected = undefined;
-    selected ??= ids[0];
-    if (tab === 'outfit') {
-      p.body.replaceChildren(tabBar(), caption(), wornView());
-      return;
-    }
-    if (tab === 'skills') {
-      p.body.replaceChildren(tabBar(), caption(), h('div', { class: 'kit-body tree-only' }, treeScreen(ui, treeMemo, render)));
-      return;
-    }
-    if (tab === 'shop') {
-      p.body.replaceChildren(tabBar(), caption(), shopView());
-      return;
-    }
-    p.body.replaceChildren(tabBar(), caption(), h('div', { class: 'kit-body bag-only' }, bagView(), detailView()));
-  };
-
-  const itemDetail = (id: string, after: () => void): HTMLElement => {
-    const item = b.items[id]!;
-    const price = salePrice(b, s.state, id, 1);
-    const actions: HTMLElement[] = [];
-    if (id === SNARE_ITEM) {
-      actions.push(button('Set snare', async () => {
-        const r = await s.act({ t: 'set_snare', tile: s.pos, at: s.pos });
-        if (r.ok) p.close();
-        else ui.toast(r.error, 'bad');
-      }));
-    }
-    if (item.food) {
-      actions.push(button(eatLabel(b, id), async () => {
-        const r = await s.act({ t: 'eat', item: id });
-        if (!r.ok) ui.toast(r.error, 'bad');
-        after();
-      }));
-    }
-    if (item.fragment) {
-      const recipe = b.recipes[item.fragment.unlocks];
-      actions.push(button(`Learn ${recipe?.title ?? 'the recipe'}`, async () => {
-        const r = await s.act({ t: 'learn', item: id });
-        if (!r.ok) ui.toast(r.error, 'bad');
-        after();
-      }));
-    }
-    const facts: string[] = [];
-    if (item.wear) {
-      for (const e of item.wear.effects ?? []) {
-        const label = KIT_EFFECTS.find(([effect]) => effect === e.effect)?.[1] ?? e.effect.replaceAll('_', ' ');
-        facts.push(`${label} +${e.value}%.`);
-      }
-      // the kernel picks the place; a second ring can still go on while one is worn
-      const at = wornAt(b, s.state, id);
-      if (at) {
-        facts.push(at.look ? 'You wear it as your look.' : 'You are wearing it.');
-        actions.push(button('Take off', async () => {
-          const r = await s.act({ t: 'unwear', slot: at.slot, look: at.look });
-          if (!r.ok) ui.toast(r.error, 'bad');
-          after();
-        }));
-      }
-      if (!at || s.check({ t: 'wear', item: id }) === undefined) {
-        actions.push(button('Wear', async () => {
-          const r = await s.act({ t: 'wear', item: id });
-          if (!r.ok) ui.toast(r.error, 'bad');
-          after();
-        }));
-      }
-    }
-    if (item.tool) {
-      const uses = item.tool.uses;
-      const left = uses === undefined ? 'It lasts.' : `${uses - (s.state.player.wear[id] ?? 0)} uses left.`;
-      const speedBonus = item.tool.tier > 1 ? ` (+${15 * (item.tool.tier - 1)}% gathering speed)` : '';
-      // the tier is in the head with the class; the check keeps a tool's tier the tier of its "tool"
-      facts.push(`${item.tool.kind[0]!.toUpperCase()}${item.tool.kind.slice(1)}${speedBonus}. ${left}`);
-    }
-    // put one down where the player stands; it stays on that tile (DECISIONS.md, 2026-10-23)
-    if (s.check({ t: 'drop', item: id, qty: 1, at: s.pos }) === undefined) {
-      const put = button('Put down', async () => {
-        const r = await s.act({ t: 'drop', item: id, qty: 1, at: s.pos });
-        if (!r.ok) ui.toast(r.error, 'bad');
-        after();
-      });
-      put.dataset.drop = id;
-      actions.push(put);
-    }
-    if (price !== undefined) facts.push(`A trader pays ${gold(price)} gold.`);
-    const set = item.wear?.set
-      ? (() => {
-          const pieces = setPieces(b)[item.wear!.set!] ?? [];
-          const worn = Object.values(s.state.player.worn);
-          return {
-            name: setLabel(item.wear!.set!),
-            held: pieces.filter((piece) => worn.includes(piece)).length,
-            total: pieces.length,
-            full: setComplete(b, s.state, item.wear!.set!),
-          };
-        })()
-      : undefined;
-    return h(
       'div',
-      { class: 'detail kit-card' },
+      null,
       h(
         'div',
-        { class: 'kit-card-body' },
-        h(
-          'div',
-          { class: 'detail-head' },
-          sprite(b, item.sprite, 3),
-          h('div', null, itemTitle(item.rarity, item.name), h('div', { class: `rarity r-${item.rarity}` }, item.rarity), h('div', { class: 'muted' }, classLine(b, id))),
-        ),
-        h('p', { class: 'kit-desc' }, item.description),
-        facts.map((f) => h('p', { class: 'muted' }, f)),
-        set ? h('p', { class: 'kit-set-line' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
-        h('p', { class: 'credit' }, item.creator === 'core' ? 'Added by the core team' : `Added by ${item.creator}`),
+        { class: 'detail-head' },
+        sprite(b, item.sprite, 3),
+        h('div', null, itemTitle(item.rarity, item.name), h('div', { class: `rarity r-${item.rarity}` }, item.rarity), h('div', { class: 'muted' }, classLine(b, id))),
       ),
-      actions.length ? h('div', { class: 'actions' }, actions) : null,
-    );
-  };
-
-  render();
+      h('p', { class: 'kit-desc' }, item.description),
+      facts.map((f) => h('p', { class: 'muted' }, f)),
+      set ? h('p', { class: 'kit-set-line' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
+      h('p', { class: 'credit' }, item.creator === 'core' ? 'Added by the core team' : `Added by ${item.creator}`),
+    ),
+    actions.length ? h('div', { class: 'actions' }, actions) : null,
+  );
 }
 
 // ------------------------------------------------------------------ journal
@@ -652,7 +723,7 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
   const s = app.session;
   if (!s) return;
   const b = app.bundle;
-  const p = panel(ui, 'Journal', 'journal');
+  const p = panel(ui, 'Journal', 'journal dock-window', { active: 'Journal' });
   let current: JournalTab = tab;
   const render = () => {
     const content =
@@ -746,8 +817,15 @@ export function openShop(ui: UI, npcId: string): void {
   const shop = npc?.shop ? b.shops[npc.shop] : undefined;
   if (!s || !npc || !shop) return;
   // the shop file names its counter ("Pell's stall", "The inn"), so a keeper added later needs no code
-  const p = panel(ui, shop.title || `${npc.name}'s stall`, 'shop');
+  const title = shop.title || `${npc.name}'s stall`;
+  const p = panel(ui, title, 'shop dock-window split-window', { header: false });
   let current: 'buy' | 'sell' = 'buy';
+  const detail = itemPlaque(ui, p, s, () => render());
+  const bag = bagFor(s, () => render(), {
+    pick: (e, id) => detail.show(e.currentTarget as HTMLElement, id, true),
+    preview: detail.show,
+    leave: detail.leave,
+  });
 
   const deal = async (action: () => ActResult | Promise<ActResult>) => {
     const r = await action();
@@ -807,12 +885,20 @@ export function openShop(ui: UI, npcId: string): void {
             groups.map((g, i) => button(`${g.label} ${g.rows.length}`, () => sections[i]?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 'tab')),
           )
         : null;
-    p.body.replaceChildren(
-      tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => ((current = n as 'buy' | 'sell'), render())),
+    detail.clear();
+    splitBody(p, h('section', { class: 'trader-stock' },
+      h('h2', { class: 'ui-plaque cell-title' }, title),
+      tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => {
+        if (n === current) return;
+        current = n as 'buy' | 'sell';
+        const top = p.body.querySelector('.window-top');
+        if (top) top.scrollTop = 0;
+        render();
+      }),
       h('div', { class: 'wallet' }, h('i', { class: 'coin' }), `${gold(st.player.gold)} gold`, st.player.boundGold > 0 ? h('span', null, ` + ${gold(st.player.boundGold)} starter gold`) : null, h('span', { class: 'muted' }, ` - ${room} free places in your bag`)),
       ...(jump ? [jump] : []),
       ...(sections.length ? sections : [h('p', { class: 'muted' }, current === 'sell' ? 'Nothing to sell.' : 'Sold out.')]),
-    );
+    ), bag());
   };
   render();
 }
@@ -987,7 +1073,7 @@ export function openMap(ui: UI): void {
   const s = app.session;
   if (!s) return;
   const b = app.bundle;
-  const p = panel(ui, 'Map', 'map', 'The valley, as you have walked it');
+  const p = panel(ui, 'Map', 'map', { subtitle: 'The valley, as you have walked it', active: 'Map' });
   let selected: string | undefined;
 
   const render = () => {
@@ -1124,12 +1210,12 @@ export function openMenu(ui: UI): void {
         'div',
         { class: 'menu-list' },
         button('Map', go(() => openMap(ui))),
+        button('Your stall', go(() => openStall(ui))),
         button(`Sound: ${sound.muted ? 'Off' : 'On'}`, () => {
           sound.setMuted(!sound.muted);
           render();
         }),
-        // the 3D door has no settings host yet (it is paused): no row there rather than a dead one
-        ...(app.perf && app.game ? [button('Settings', go(() => openSettings(ui)))] : []),
+        ...(app.perf ? [button('Settings', go(() => openSettings(ui)))] : []),
         button('Controls', go(() => openControls(ui))),
         button('Creators', go(() => openCreators(ui))),
         button('Credits', go(() => openCredits(ui))),
@@ -1230,7 +1316,7 @@ export function openDaySummary(ui: UI, day: DayLog & { n: number }): Promise<voi
   if (!s) return Promise.resolve();
   const rows = dayRows(app.bundle, day);
   return new Promise<void>((resolve) => {
-    const p = panel(ui, `Day ${day.n}`, 'day-summary', 'What the day gave you');
+    const p = panel(ui, `Day ${day.n}`, 'day-summary', { subtitle: 'What the day gave you' });
     p.layer.holdsToasts = true;
     const done = button('On we go', () => p.close(), 'small');
     p.body.replaceChildren(
@@ -1339,15 +1425,13 @@ export function openOpeningReview(ui: UI): Promise<void> {
 export function openSettings(ui: UI): void {
   const perf = app.perf;
   const game = app.game;
-  if (!perf || !game) return;
-  const p = panel(ui, 'Settings', 'settings');
-  let storage: Storage | null = null;
-  try {
-    storage = window.localStorage;
-  } catch {
-    // the settings still apply for this visit
-  }
-  const apply = new SettingsApplier({ perf, game, storage, root: document.documentElement, richFromUrl: new URLSearchParams(location.search).has('rich') });
+  if (!perf) return;
+  const p = panel(ui, 'Settings', 'settings', { active: 'Settings' });
+  const apply = new SettingsApplier({
+    perf, game, storage: settingsStorage(), root: document.documentElement,
+    richFromUrl: new URLSearchParams(location.search).has('rich'),
+    applyGraphics: (effective) => app.world?.applyGraphics?.(effective),
+  });
   p.body.replaceChildren(settingsBody(apply, app.sound, p.close));
 }
 
@@ -1358,7 +1442,9 @@ function openControls(ui: UI): void {
       'table',
       { class: 'keys' },
       [
-        ['Walk', 'Arrows or WASD - the pad on a phone'],
+        ['Move', 'Arrows or WASD - the pad on a phone'],
+        ['Slow walk', `${WALK_TOGGLE_KEY} to toggle - tilt the pad gently on a phone`],
+        ['Run', 'Hold Shift - push the pad fully on a phone'],
         ['Act (A)', 'Space, E, Z or Enter - the A button'],
         ['Back (B)', 'Esc or X - the B button'],
         ['Bag', 'I'],

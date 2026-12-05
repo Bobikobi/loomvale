@@ -1,6 +1,6 @@
 # The art system: the four findings of 20.10, one ladder of stills, and what each stream builds
 
-The owner, 20.10: maximize the graphics, and the agents work by one page. This is that page. The measure is the one decided on 18.10 (DECISIONS "The compass for depth and for characters"): Dimraeth's depth in an open world, Drakantos's characters and animation. The distance to them is in [GAP_DIMRAETH_DRAKANTOS.md](GAP_DIMRAETH_DRAKANTOS.md); the look's rules are in [STYLE.md](STYLE.md). This page does not repeat them. It takes the four findings the agents raised on 20.10, says what each one becomes, gives every new layer its data, its check and its measure, and says who builds it, in what order, and what waits for the owner.
+The owner, 20.10: maximize the graphics, and the agents work by one page. This is that page. The measure is the one decided on 18.10 (DECISIONS "The compass for depth and for characters"): depth in an open world, with the selected direction for characters and animation. A comparison study (kept private) records the gaps. The look's rules are in [STYLE.md](STYLE.md). This page does not repeat them. It takes the four findings the agents raised on 20.10, says what each one becomes, gives every new layer its data, its check and its measure, and says who builds it, in what order, and what waits for the owner.
 
 One rule stands over all of it (AGENTS.md): a look is a direction, and a direction is tried as two or three still images at the full frame (1920 x 1080, STYLE 1, since DECISIONS 2026-11-04) before anything is built. A detail inside a picked direction is polish: iterate, do not ask. Every layer below says which of the two it is.
 
@@ -106,7 +106,7 @@ GAP section 7 stands unchanged: the stills A, B and C (made with the ladder, sec
 | 7 | The rules in the ring generator and stamps at the cadence | With NEXT 19 b | The open-world stream | 19 a and b | NEXT 19's measures |
 | 8 | Characters, GAP section 7 steps 2 to 5 | Mechanics and production | The art stream | The pick of A, B or C | GAP section 7's measures |
 | 9 | The world's natural laws: the sheets of NATURE.md section 8 (made 21.10, `tools/stills/nature.py`), the owner's picks, then its steps 2 to 7 | Direction, then mechanics | The art stream and the light stream | The L1 to L3 pick for the look; nothing for the sheets | NATURE.md sections 7 and 11 |
-| 10 | The forest as a layered mass: canopy, edge and floor ([GAP_DIMRAETH_DRAKANTOS.md](GAP_DIMRAETH_DRAKANTOS.md) section 9, the owner, 21.10) | Direction, then mechanics | The art stream | The ladder pick and the GK2 method pick; NEXT 22 for walking under the canopy | The owner's pick in DECISIONS; then the wood's capture beside its still |
+| 10 | The forest as a layered mass: canopy, edge and floor (a comparison study (kept private) section 9, the owner, 21.10) | Direction, then mechanics | The art stream | The ladder pick and the GK2 method pick; NEXT 22 for walking under the canopy | The owner's pick in DECISIONS; then the wood's capture beside its still |
 
 Rules for every step: its own pull request off `origin/develop`, never stacked; shared files as PARALLEL.md says (the schema, the check, `assemble.ts`, the `world.ts` window); a look change only after its still is picked; polish inside a pick iterates without asking; the body carries the `pnpm verify` line and the step's measures as PASS or FAIL; a DECISIONS entry "as built" with a `Model:` line closes each step.
 
@@ -121,7 +121,7 @@ Rules for every step: its own pull request off `origin/develop`, never stacked; 
 ## Sources
 
 - The agents' four findings of 20.10, relayed by the owner.
-- [STYLE.md](STYLE.md) sections 2 to 7 and 9; [GAP_DIMRAETH_DRAKANTOS.md](GAP_DIMRAETH_DRAKANTOS.md) sections 6, 7 and 9; [OPEN_WORLD.md](OPEN_WORLD.md) section 1.5, G62 and D2.
+- [STYLE.md](STYLE.md) sections 2 to 7 and 9; a comparison study (kept private) sections 6, 7 and 9; [OPEN_WORLD.md](OPEN_WORLD.md) section 1.5, G62 and D2.
 - DECISIONS 2026-10-18: the compass, shadows C, the night, the six depth cues, 64 px per tile, the ground by motif scatter, the 3D door's cast.
 - `docs/team/NEXT.md` sections 15 and 19; `docs/team/PARALLEL.md` (shared files); AGENTS.md (directions as stills).
 - `tools/src/richness.ts` and `richness.params.json`; `game/src/config.ts` (`RICH`); `game/src/scenes/world.ts` (`shadeFor`, `buildDapple`, the shade and dusk layers).

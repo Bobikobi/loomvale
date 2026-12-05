@@ -133,7 +133,7 @@ export function headingOf(bundle: Bundle, hazard: Hazard, tick: number): Tile {
 
 /**
  * How far ahead a predator turns its head at a player moving at a gait: its own eyes (the walk radius, 5 by default)
- * moved by what the gait adds to or takes from the shared noise table, so a run is heard at 8 and a sneak at 3.
+ * moved by the shared noise table, so with default eyes a run is heard at 8, a slow walk at 4 and a sneak at 3.
  */
 export function hearingOf(bundle: Bundle, hazard: Hazard, gait: Gait): number {
   return Math.max(1, hazard.eyes + noiseRadius(bundle, gait) - noiseRadius(bundle, 'walk'));

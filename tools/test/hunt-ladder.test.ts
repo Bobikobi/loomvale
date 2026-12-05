@@ -182,8 +182,8 @@ describe('difficulty and rarity', () => {
   });
 
   it('the notice row is the gait\'s noise plus the ear', () => {
-    expect(noticeRow(kind('hare'), p)).toEqual([4, 5, 7, 10]);
-    expect(noticeRow(kind('carrion-crow'), p)).toEqual([2, 3, 5, 8]);
+    expect(noticeRow(kind('hare'), p)).toEqual([4, 5, 6, 7, 10]);
+    expect(noticeRow(kind('carrion-crow'), p)).toEqual([2, 3, 4, 5, 8]);
   });
 
   it('the rarity rank by cap over refill', () => {
@@ -252,14 +252,14 @@ describe('the pinned matrices', () => {
   it('matrix 3: difficulty and rarity', () => {
     const rows = difficultyMatrix(ladder.kinds.slice(0, 5), ladder.tools, p);
     const pinned = [
-      ['hare', [4, 5, 7, 10], 'stone', 0, 'stone', 7, [7, 1], 0, [100, 0, 0, 0]],
-      ['carrion-crow', [2, 3, 5, 8], 'snare', 0, 'snare', 3, [3, 1], 0, [10, 50, 40, 0]],
+      ['hare', [4, 5, 6, 7, 10], 'stone', 0, 'stone', 7, [7, 1], 0, [100, 0, 0, 0]],
+      ['carrion-crow', [2, 3, 4, 5, 8], 'snare', 0, 'snare', 3, [3, 1], 0, [10, 50, 40, 0]],
       // the stone takes small prey only (HUNTING 5): the lowest is the snare (-1), the spear the first at 0
-      ['roe-deer', [4, 5, 7, 10], 'snare', -1, 'spear', 7, [7, 1], 0, [0, 40, 60, 0]],
+      ['roe-deer', [4, 5, 6, 7, 10], 'snare', -1, 'spear', 7, [7, 1], 0, [0, 40, 60, 0]],
       // BEHAVIOUR 5.1.6 weights the wolf's pair: 30/60/10/0
-      ['wolf', [4, 5, 7, 10], null, null, null, 3, [3, 3], 3, [30, 60, 10, 0]],
+      ['wolf', [4, 5, 6, 7, 10], null, null, null, 3, [3, 3], 3, [30, 60, 10, 0]],
       // LANDS names only the bow for the hart's stalk, and the bow takes medium: the broad arrow (3a) takes it at 0
-      ['white-hart', [4, 5, 7, 10], 'snare', -1, 'broad-arrow', null, [12, 2], 1, [0, 40, 60, 0]],
+      ['white-hart', [4, 5, 6, 7, 10], 'snare', -1, 'broad-arrow', null, [12, 2], 1, [0, 40, 60, 0]],
     ] as const;
     pinned.forEach(([id, notice, low, shift, g0, stand, daily, rank, group], i) => {
       const r = rows[i]!;

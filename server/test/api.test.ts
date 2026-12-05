@@ -694,15 +694,16 @@ describe('the move carries its gait to the server (DECISIONS 2026-10-29, the gai
     const at = store.record.state.player.at;
     const crawl = await post(base, '/moves', { version: 1, moves: [{ kind: 'move', at, tick: 0, gait: 'crawl' }] });
     expect(crawl.status).toBe(400);
-    expect(await crawl.json()).toEqual({ error: 'A movement report walks, runs or sneaks.' });
+    expect(await crawl.json()).toEqual({ error: 'A movement report needs a valid gait.' });
     expect(serialize(store.record.state)).toBe(before);
     expect(store.record.version).toBe(1);
     expect(store.actionLog).toEqual([]);
 
-    // the wire's action shape (an opening's log is read by it) knows the kernel's three gaits and no fourth
+    // The wire reads all four gaits and old moves without a gait.
     expect(isAction({ t: 'move', at, gait: 'sneak' })).toBe(true);
     expect(isAction({ t: 'move', at, gait: 'run' })).toBe(true);
     expect(isAction({ t: 'move', at, gait: 'walk' })).toBe(true);
+    expect(isAction({ t: 'move', at, gait: 'slow_walk' })).toBe(true);
     expect(isAction({ t: 'move', at })).toBe(true);
     expect(isAction({ t: 'move', at, gait: 'crawl' })).toBe(false);
     expect(isAction({ t: 'move', at, gait: 1 })).toBe(false);

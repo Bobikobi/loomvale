@@ -20,7 +20,7 @@ import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
-import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
+import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
@@ -687,7 +687,7 @@ float noiseN(vec3 ch, vec2 q) {
 void main () {
   vec2 su = uUnit.xy + outTexCoord * uUnit.zw;
   vec2 p = su * uSize;
-  // the lit variant is made in whole art pixels (the picture's grid starts 1.333 scene px off the corner, as the water's)
+  // the lit variant is made in blocks of 4 scene px that start 1.333 scene px off the corner
   p = (floor((p + 1.333) / 4.0) + 0.5) * 4.0 - 1.333;
   // the quad's y runs up, the gust's runs down the screen: flip it, so the fog goes the way the trees lean
   vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
@@ -854,6 +854,11 @@ export class PaintedMount {
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
     return this.wind;
+  }
+  /** The gust at the player's feet, on the same clock as the trees and grass. */
+  gustAtPlayer(time: number): number {
+    const { x, y } = this.world.body;
+    return Math.abs(leanSignalAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind));
   }
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */

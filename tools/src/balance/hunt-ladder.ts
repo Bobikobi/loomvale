@@ -139,7 +139,7 @@ export interface HuntParams {
   rarity_rank_cuts: [number, number, number];
   /** the least a kind stands at where its habitat exists in the land (the hunt floor, DECISIONS 2026-11-22) */
   standing_floor: number;
-  noise: Record<'still' | 'sneak' | 'walk' | 'run', number>;
+  noise: Record<'still' | 'sneak' | 'slow_walk' | 'walk' | 'run', number>;
   /** the content's own params, as the solver and `payFor` read them */
   solver: Params;
 }
@@ -162,7 +162,7 @@ export function huntParams(params: Params, ladder: Ladder): HuntParams {
     pay_per_s_mg: ladder.params.pay_per_s_mg,
     rarity_rank_cuts: ladder.params.rarity_rank_cuts,
     standing_floor: ladder.params.standing_floor,
-    noise: { still: params.gait.noise_still, sneak: params.gait.noise_sneak, walk: params.gait.noise_walk, run: params.gait.noise_run },
+    noise: { still: params.gait.noise_still, sneak: params.gait.noise_sneak, slow_walk: params.gait.noise_slow_walk, walk: params.gait.noise_walk, run: params.gait.noise_run },
     solver: params,
   };
 }
@@ -522,9 +522,9 @@ export function rarityRank(k: KindRow, cuts: [number, number, number]): 0 | 1 | 
   return 3;
 }
 
-/** HUNTING 3: a gait is heard at its noise plus the ear; still, sneak, walk, run. */
-export function noticeRow(k: KindRow, p: HuntParams): [number, number, number, number] {
-  return [p.noise.still + k.ear, p.noise.sneak + k.ear, p.noise.walk + k.ear, p.noise.run + k.ear];
+/** HUNTING 3: a gait is heard at its noise plus the ear; still, sneak, slow walk, normal pace, run. */
+export function noticeRow(k: KindRow, p: HuntParams): [number, number, number, number, number] {
+  return [p.noise.still + k.ear, p.noise.sneak + k.ear, p.noise.slow_walk + k.ear, p.noise.walk + k.ear, p.noise.run + k.ear];
 }
 
 const sizeIndex = (s: Size) => SIZES.indexOf(s);
@@ -587,7 +587,7 @@ export interface MatrixRow {
   goods: { item: string; qty: number; value: number }[];
   sight: number;
   ear: number;
-  notice: [number, number, number, number];
+  notice: [number, number, number, number, number];
   lowest: { tool: string; tier: string; shift: 0 | -1 } | null;
   grade0: { tool: string; tier: string } | null;
   afterFight: { tool: string; tier: string; shift: 0 | -1 } | null;
@@ -904,11 +904,11 @@ export function renderMarkdown(rows: MatrixRow[], tools: LadderTool[], xp: XpRow
   L.push('');
   L.push('## 3. Difficulty and rarity');
   L.push('');
-  L.push(`Notice per gait = noise (still ${p.noise.still}, sneak ${p.noise.sneak}, walk ${p.noise.walk}, run ${p.noise.run}) + ear, the ear as each source writes it (HUNTING 8, BESTIARY 1 and HUNT_FAMILIES 4 for the valley, BESTIARY_LANDS for the other lands; the scales disagree, HUNT_FAMILIES 1 and 9). Standing = cap * habitat tiles / 1000, at least 1, the habitat tiles counted on content/core/map.json at every run: every tile whose tag is the kind's, solid ones included, as CREATURE_BEHAVIOUR 3 counts them (a trout's water is all solid). Rarity rank by cap / refill: ${p.rarity_rank_cuts[0]} or more 0, ${p.rarity_rank_cuts[1]} or more 1, ${p.rarity_rank_cuts[2]} or more 2, else 3 (proposed). The lowest tool is before the fight (G35): no strike on a defender or a hunter, a trap allowed.`);
+  L.push(`Notice per gait = noise (still ${p.noise.still}, sneak ${p.noise.sneak}, slow walk ${p.noise.slow_walk}, normal ${p.noise.walk}, run ${p.noise.run}) + ear, the ear as each source writes it (HUNTING 8, BESTIARY 1 and HUNT_FAMILIES 4 for the valley, BESTIARY_LANDS for the other lands; the scales disagree, HUNT_FAMILIES 1 and 9). Standing = cap * habitat tiles / 1000, at least 1, the habitat tiles counted on content/core/map.json at every run: every tile whose tag is the kind's, solid ones included, as CREATURE_BEHAVIOUR 3 counts them (a trout's water is all solid). Rarity rank by cap / refill: ${p.rarity_rank_cuts[0]} or more 0, ${p.rarity_rank_cuts[1]} or more 1, ${p.rarity_rank_cuts[2]} or more 2, else 3 (proposed). The lowest tool is before the fight (G35): no strike on a defender or a hunter, a trap allowed.`);
   L.push('');
   L.push(
     ...table(
-      ['Kind', 'Danger', 'Sight', 'Ear', 'Notice still/sneak/walk/run', 'Lowest tool (grade shift)', 'At grade 0', 'take_s', 'Cap per 1000 / refill d', 'Standing (valley)', 'Daily yield', 'Rarity rank', 'Group S/P/Sm/L'],
+      ['Kind', 'Danger', 'Sight', 'Ear', 'Notice still/sneak/slow walk/normal/run', 'Lowest tool (grade shift)', 'At grade 0', 'take_s', 'Cap per 1000 / refill d', 'Standing (valley)', 'Daily yield', 'Rarity rank', 'Group S/P/Sm/L'],
       rows.map((r) => [
         r.name,
         r.danger,

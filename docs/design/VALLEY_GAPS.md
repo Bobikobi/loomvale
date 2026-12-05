@@ -221,11 +221,11 @@ What the numbers hide (DECISIONS 2026-11-28, #929):
 pose of the walk sheet, `game/src/work.ts` `POSES`), kindle and feed (fire), craft, eat, restore (the mend), set_snare, dress,
 accept and turn-in (talk). With no clip the figure keeps the walk sheet or a code-drawn motion (`game/src/clips.ts` header).
 
-**Creatures.** 6 kinds in the valley (sparrow, crow, trout, hare, roe, wolf; `map.creatures.kinds`) on 41 spots. The kit holds 36 sheets:
-walk and idle, 3 views, 6 kinds (+ the roe's still). `CREATURE_CLIP_VERBS` is `walk` and `idle` only (`schema/src/index.ts:2094`),
-and the client draws exactly those two (`game/src/scenes/wildlife.ts` `dress`). The kernel steps 10 states (SLEEP, IDLE, GRAZE,
+**Creatures.** 6 kinds in the valley (sparrow, crow, trout, hare, roe, wolf; `map.creatures.kinds`) on 41 spots. The kit holds 43 sheets:
+walk and idle, 3 views, 6 kinds, and since 05.12 the roe's graze and drink (side, front) and alert (3 views) (+ the roe's still). `CREATURE_CLIP_VERBS` is `walk`, `idle`, `graze`, `drink` and `alert` (`schema/src/index.ts`;
+the last three since 05.12, public #1027), and the client plays each sheet the kit has for a pose (`game/src/wild-view.ts` `wildSheet`). The kernel steps 10 states (SLEEP, IDLE, GRAZE,
 WANDER, ALERT, FLEE, DEFEND, STALK, CHASE, RETURN; `kernel/src/wild/types.ts:11`) and the client shows every one as a walk or an
-idle. The carcass has a stand-in (the animal's front pose turned a quarter, shrinking in quarter steps, #959).
+idle, but for the roe's grazing, drinking and standing on guard (its graze and drink from behind keep the code dip). The carcass has a stand-in (the animal's front pose turned a quarter, shrinking in quarter steps, #959).
 
 **Townspeople.** Two, both still on `SIXTEEN_PX_LEFT`: the elder (Maru) and the trader (Pell), each with a 16 px blink clip. They walk
 rounds (`core/maru-round-east`, `core/maru-round-west`, `core/pell-ferry` in `map.json`) with no walk clip. How they are drawn on
@@ -281,7 +281,7 @@ The gap, one line per thing a player would see missing. A sheet is one kit PNG (
 |---|---|---|---|---|
 | 2.1 | Review the wolf's drafts-store takes (B10) and the fox drafts before drawing anything for them | 0 | 0 | the owner's eye on keep or reject |
 | 2.2 | The figure's route verbs (B4): add `kindle`, `craft`, `eat`, `restore`, `set_snare`, `talk` to `CLIP_VERBS`, map each kernel action to its verb, add the `bases.json` record and the check rows; draw the human first, then the elf and skeleton | 18 human sheets, then 36. PixelLab PixMiniMax from B's stand frame, 2 to 3 generations a clip and view (DECISIONS 2026-11-28); 91 generations were spent on wave 1 and the first takes of wave 2 | about 150 + 60. Basis: #957 (12 verbs, the gate) 192 source lines | nothing for the human. The rest of #929's order for elf and skeleton |
-| 2.3 | The animals' states (B7): widen `CREATURE_CLIP_VERBS`, map the 10 states to verbs in `wildlife.ts` `dress`, draw alert and flee first (33 sheets, the hook of R8), graze, sleep and drink after (23). Same route as the five animals: PixelLab still repaint, then PixMiniMax 8 frames | 56 sheets; 1 to 2 generations a clip first take; up to 5 takes seen (15 of 30 clips passed after up to five takes each) | about 120 + 80. Basis: #927 (the animals drawn from the kernel's step) 208 + 28, #904 (the creature clip shape) 68 + 169 | the pilot of row 3 prices one creature first |
+| 2.3 | The animals' states (B7): widen `CREATURE_CLIP_VERBS` (graze, drink and alert are in), map the 10 states to verbs in `wildlife.ts` `dress`, draw alert and flee first (33 sheets, the hook of R8), graze, sleep and drink after (23). Same route as the five animals: PixelLab still repaint, then PixMiniMax 8 frames | 56 sheets; 1 to 2 generations a clip first take; up to 5 takes seen (15 of 30 clips passed after up to five takes each) | about 120 + 80. Basis: #927 (the animals drawn from the kernel's step) 208 + 28, #904 (the creature clip shape) 68 + 169 | the pilot of row 3 prices one creature first |
 | 2.4 | The townspeople (B8): two rich stills (Gemini free), then idle, walk and talk, 3 views | 2 stills and 18 sheets | about 80 + 30 | **The owner's ruling on how Maru and Pell are drawn on the painted ground** (charter R4, DECISIONS 2026-11-22) |
 | 2.5 | The list as data (B9): one JSON of moving things per moment, a `pnpm check` row that each has a clip or a named waiver, and a CI job that runs `pnpm anim check` where the sheets are built | 0 | about 150 + 60. Basis: `held.ts` 184 and `bases.ts` 111 lines, the two guards of the same kind | nothing |
 

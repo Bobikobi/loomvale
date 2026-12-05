@@ -132,8 +132,12 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   await page.eval(`(() => {
     const s = window.__game.session;
     const slot = window.__game.bundle.map.slots.find((x) => x.id === ${JSON.stringify(CORNER)});
-    s.pos = [slot.x, slot.y];
-    s.state.player.at = [slot.x, slot.y];
+    // the first tile of the corner's rectangle the player can stand on (on the painted valley its top left is a solid bank, and a reload sets the player off a solid tile)
+    let at = null;
+    for (let y = slot.y; y < slot.y + slot.h; y++) for (let x = slot.x; x < slot.x + slot.w; x++) if (!at && window.__game.world.canWalk(s, x, y)) at = [x, y];
+    at ??= [slot.x, slot.y];
+    s.pos = at;
+    s.state.player.at = [at[0], at[1]];
     s.seeAt();
   })()`);
   await openMap(page);
