@@ -159,8 +159,8 @@ async function main(): Promise<void> {
     let walked = '';
     for (const [dx, dy, way] of [[1, 0, 'right'], [0, 1, 'down'], [-1, 0, 'left'], [0, -1, 'up']] as const) {
       await page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + dx * 60, y: at.y + dy * 60, id: 1 }] });
-      const v = await page.eval<[number, number]>(`__game.controls.vector()`);
-      if (Math.abs(v[0] - dx) > 1e-9 || Math.abs(v[1] - dy) > 1e-9) throw new Error(`a push ${way} of 60 px reads ${v.join(',')}, not full speed ${way}`);
+      // the stick follows the thumb on the next input frame: wait for it to read the push (the first way is not always open from the wake, and the next one is read right after the thumb moves)
+      await page.waitFor(`(() => { const v = __game.controls.vector(); return Math.abs(v[0] - ${dx}) <= 1e-9 && Math.abs(v[1] - ${dy}) <= 1e-9; })()`, `a push ${way} of 60 px to read full speed ${way}`, 3000);
       const moved = await page
         .waitFor<boolean>(`(() => { const p = __game.session.pos; return p[0] !== ${from[0]} || p[1] !== ${from[1]}; })()`, `a walk ${way}`, 2500)
         .catch(() => false);
