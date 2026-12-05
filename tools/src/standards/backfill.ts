@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { REPO_ROOT } from '../load';
+import pickVerdicts from './pick-verdicts.json';
 import { gradeFixturesPath, type GradeFixture } from './adapters';
 import { buildClipTable, writeClipTable } from './clip-table';
 import { gridOfPng, gridToBase64, scoreGrids } from './grade-score';
@@ -62,43 +63,16 @@ export const CARD_RULES: readonly CardRule[] = [
 
 /* ---- pick words to a verdict ---- */
 
-const LIKED = new Set([
-  'like', 'Keep this grade', 'I like it: derive clothing kinds from it', 'Yes, aim for this', 'A place as it is',
-  'Clear language - go on with this way', 'Good - this is how woods should look',
-  'Ground is right - go on to the things and shadows on it', 'Right - go on (light and the game next)',
-  'Right direction', 'This is the direction - build the whole valley this way',
-]);
-const REJECTED = new Set([
-  'no', 'No', 'none of these', 'Needs work', 'Better, but something is still off', 'Keep as was',
-  'Lines still bother me (write where)', 'Off direction',
-]);
-/** one option picked among alternatives of a picture, a size or a look */
-const BEST = new Set([
-  '1 Side rails', "2 - 51 on today's land", '51 - the size written on 11.11', 'A', 'A - fitted to our tree', 'A, the valley at dusk', 'B',
-  'B - Painted new world', 'B snapped land', 'B, the newer figure (clothes go on it)', "B, the weaver's hall", 'Bright clear day',
-  'C - The shared goal on top', 'Candidate 2', 'Candidate 4', 'Candidate 7', 'D', 'E4 red eye + diagonal stroke',
-  'Keep rain as it is (30% darker)', 'Right - whole figure, about 19 percent', "Smaller: Gemini's 50", 'Soft', 'c', 'ב - אפור כהה',
-]);
-const ACCEPTED = new Set([
-  'Yes, 45 frames (right)', "Yes, D is the skeleton's", 'Yes, cut them', 'Yes: split every outfit this way', 'yes', 'Yes, keep exploring this direction',
-  'Yes, put it in the game', 'Its objects only', 'Partly: I will write what',
-]);
+const LIKED = new Set(pickVerdicts.LIKED);
+const REJECTED = new Set(pickVerdicts.REJECTED);
+const BEST = new Set(pickVerdicts.BEST);
+const ACCEPTED = new Set(pickVerdicts.ACCEPTED);
 type PickDecision = Verdict | { verdict: null; why: string };
 
 // These rulings apply only on the named card.
-const CARD_PICK_VERDICTS = new Map<string, PickDecision>([
-  ['ground-library-1130:Keep only the codes I write below', { verdict: null, why: 'a filter by the note, no verdict' }],
-  ['ground-library-1130:Bring back the codes I write below', { verdict: null, why: 'a filter by the note, no verdict' }],
-  ['ground-only-1130:Reviewed, notes below', { verdict: null, why: 'notes carry the verdict' }],
-  ['ground-trials-1130-2:Off', 'rejected'],
-  ['ground-trials-1130-ai:Close - worth another round (write what)', 'rejected'],
-  ['ground-whole-1130:Not now', { verdict: null, why: 'deferred' }],
-  ['valley-build-block-1201:Close - worth another round (write what)', 'rejected'],
-  ['valley-depth-foot:OLD row gradient', 'best'],
-  ['valley-finished-1130:Off', 'rejected'],
-  ['valley-things-shadows-1201:Keep the sand path', 'best'],
-  ['valley-v1-grain-1201-2:A - as drawn (fine detail kept)', 'liked'],
-]);
+const CARD_PICK_VERDICTS = new Map(Object.entries(
+  pickVerdicts.CARD_PICK_VERDICTS as Record<string, PickDecision>,
+));
 
 export class UnmappedPick extends Error {
   constructor(readonly card: string, readonly key: string, readonly pick: string) {
