@@ -322,8 +322,21 @@ export function lampPoolWeight(d: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** A lamp's head: two steps of `#f8de62` added, in art px from the head: 50% within 6, 25% within 12. */
-export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 50 }, { r: 12, pct: 25 }] } as const;
+/**
+ * A lamp's head: three small steps of `#f8de62` added, in art px from the head: 30% within 6, 20% within 9, 12% within 12.
+ * The lantern's own glass is already the brightest thing in the frame, so the centre stays low (the owner, 06.12: the old 75% centre washed the head out
+ * and its edge read as a flat yellow circle, and his pick of the softer centre); the halo a little stronger than the first soft trial (24/16/10, one quarter more: the manager, 06.12 16:4x).
+ */
+export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }] } as const;
+
+/**
+ * Lamps painted into the valley's ground, with no map prop of their own (the two ornate posts flanking the town lantern, owner 06.12: the pale post
+ * had a halo and these had none). World units: `x`, `y` the foot where the pool lies, `head` the lantern's height above the foot.
+ */
+export const PAINTED_LAMPS: readonly { x: number; y: number; head: number }[] = [
+  { x: 351.25, y: 78, head: 16.5 },
+  { x: 399.1, y: 78, head: 16.5 },
+];
 
 /** A lit window: the glass pixels of the building's own sprite in the fire ramp, the light pane the brighter (STYLE 5). */
 export const WINDOW = { glass: [0x8f94a8, 0xc6cad6], lit: [0xeda83a, 0xf8de62] } as const;
