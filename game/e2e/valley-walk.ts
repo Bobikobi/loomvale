@@ -29,7 +29,8 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { bestOf, bootBytes, countersText, presetTable, stopsOf, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
+import { boxFree, boxRoute } from '../src/walking';
+import { bestOf, bootBytes, countersText, presetTable, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
 import { paceOf, paceText, type Pace } from './frame-pace';
 import { START, closeBoxes, serve, wake } from './frame-probe';
 import { SYSTEMS, systemRows, systemTable } from './frame-systems';
@@ -214,24 +215,34 @@ async function heap(page: Page): Promise<{ used_mb: number; retained_mb: number;
   return { used_mb: mb(before.JSHeapUsedSize ?? 0), retained_mb: mb(after.JSHeapUsedSize ?? 0), nodes: after.Nodes ?? 0 };
 }
 
-/** One walk to a place: plan it with the opening's planner, hold to each turning tile, and plan again from where the body stands when a step does not land (three tries). */
+/**
+ * One walk to a place: the opening's planner names the tile to stand on (`plan.goal`), and the body walks there by a route over its own box and the painted land's
+ * trunk discs (`boxRoute`), run by run, planning again from where it stands when a trunk slid it (three tries). The planner's own tile path is not walked: a tile a trunk
+ * shuts to the 28 px box looks open to it (the camp road at tile 12,11, public #1019).
+ */
 async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
     if (!plan) return 'no-route';
-    const from = await page.eval<[number, number]>('__e2e.state().pos');
-    let landed = true;
-    for (const stop of stopsOf(from, plan.path)) {
+    const world = await page.eval<{ rows: string[]; discs: [number, number, number][] }>(`(() => {
+      const m = window.__game.bundle.map, rows = [];
+      for (let y = 0; y < m.height; y++) { let r = ''; for (let x = 0; x < m.width; x++) r += __e2e.open(x, y, [x, y]) ? '1' : '0'; rows.push(r); }
+      return { rows, discs: ((window.__game.painted && window.__game.painted.trunkDiscs) || []).map((d) => [d.x, d.y, d.r]) };
+    })()`);
+    const discs = world.discs.map(([x, y, r]) => ({ x, y, r }));
+    const free = (x: number, y: number): boolean => boxFree(x, y, (tx, ty) => world.rows[ty]?.[tx] === '1', discs);
+    const from = await walk.feet();
+    const route = boxRoute(from, { tile: plan.goal }, free, 8);
+    if (!route) return 'no-route';
+    for (const run of route) {
       if (Date.now() >= deadline) return 'time';
-      await walk.holdTo(stop, `stop ${stop.join(',')}`, 20_000);
-      const pos = await page.eval<[number, number]>('__e2e.state().pos');
-      if (pos[0] !== stop[0] || pos[1] !== stop[1]) {
-        if (!(await walk.closeBox())) await sleep(200);
-        landed = false;
-        break;
-      }
+      await walk.holdRun(run.dir, [run.x, run.y]);
     }
-    if (!landed) continue;
+    const at = await page.eval<[number, number]>('__e2e.state().pos');
+    if (at[0] !== plan.goal[0] || at[1] !== plan.goal[1]) {
+      if (!(await walk.closeBox())) await sleep(200);
+      continue;
+    }
     if (enter && Date.now() < deadline) {
       // one step on into what was walked to: the word in town opens a box, which a player taps away
       const into: [number, number] = [plan.goal[0] + VEC[plan.face][0], plan.goal[1] + VEC[plan.face][1]];
