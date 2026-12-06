@@ -256,7 +256,7 @@ describe('the people still drawn at 16 px, on a painted land', () => {
     const was = { url: '', w: 16, h: 24, frames: 1, density: 1 };
     const rich = { ...was, density: 4 };
     const bundle = { 'core/base-kit:chars/elder': was, 'core/base-kit:chars/trader': rich };
-    const out = castScaled({ ...bundle }) as Record<string, { stand_fit_permille?: number }>;
+    const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0]) as unknown as Record<string, { stand_fit_permille?: number }>;
     expect(out['core/base-kit:chars/elder']?.stand_fit_permille).toBe(595);
     expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
     expect(was).not.toHaveProperty('stand_fit_permille');
