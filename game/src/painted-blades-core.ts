@@ -34,8 +34,8 @@ export interface BladesData {
   scene: string;
   sheet: { w: number; h: number };
   pieces: BladePiece[];
-  /** flower clumps drawn into the plate's ground: ellipses [cx, cy, rx, ry] in scene px (blades.py `keeps`) */
-  keep?: [number, number, number, number][];
+  /** flower clumps drawn into the plate's ground, each as [y, rows]: row r holds the first and last px of the clump on scene row y + r, or null (blades.py `keeps`) */
+  keep?: [number, ([number, number] | null)[]][];
 }
 
 export interface Rgba {
@@ -218,11 +218,17 @@ export function occluderOf(x: number, y: number, w: number, h: number, solid: (i
   return { x, y, w, h, m };
 }
 
-/** A flower clump of the plate's ground as an occluder: its ellipse [cx, cy, rx, ry]. */
-export function keepOut(e: readonly [number, number, number, number]): Occluder | null {
-  const [cx, cy, rx, ry] = e;
-  // one px wider all round than the clump's own extent, so the staircase of the grid never cuts into a petal
-  return occluderOf(cx - rx - 1, cy - ry - 1, 2 * rx + 3, 2 * ry + 3, (i, j) => (((i - rx - 1) / (rx + 1.5)) ** 2 + ((j - ry - 1) / (ry + 1.5)) ** 2) <= 1);
+/** A flower clump of the plate's ground as an occluder: its own silhouette, one px wide at the rim (`[y, rows]`, see BladesData.keep). */
+export function keepOut(e: readonly [number, readonly ([number, number] | null)[]]): Occluder | null {
+  const [y, rows] = e;
+  const xs = rows.filter((r): r is [number, number] => !!r);
+  if (!xs.length) return null;
+  const x0 = Math.min(...xs.map((r) => r[0]));
+  const x1 = Math.max(...xs.map((r) => r[1]));
+  return occluderOf(x0, y, x1 - x0 + 1, rows.length, (i, j) => {
+    const r = rows[j];
+    return !!r && x0 + i >= r[0] && x0 + i <= r[1];
+  });
 }
 
 /** Whether a rectangle (scene px) meets an occluder's grid. */

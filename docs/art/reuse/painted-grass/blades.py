@@ -108,8 +108,10 @@ def stitched_ground(ground_dir):
 
 
 def keeps(ground_dir):
-    """The flower clumps drawn into the plate's ground (white petals on bright stems: at least 8 petal px and 5 stem px in a 28 px window), each as an ellipse [cx, cy, rx, ry] in scene px.
-    Grass is ground cover under placed things, so the page keeps blades off these (painted-blades-core.ts `keepOut`); the scattered daisy flecks without stems are ground texture and stay under the blades."""
+    """The flower clumps drawn into the plate's ground (white petals on bright stems: at least 8 petal px and 5 stem px in a 28 px window), each as the clump's own silhouette:
+    [y, rows], rows[r] = [a, b] the first and last px (scene x) of the clump on row y + r, or null. The silhouette is the petal, stem and petal-centre px, grown by one px (a blade's px sit between the
+    plate's by up to a half), each connected piece filled between its row ends. Grass is ground cover under placed things, so the page keeps blades off these (painted-blades-core.ts `keepOut`);
+    the scattered daisy flecks without stems are ground texture and stay under the blades."""
     g = stitched_ground(ground_dir)[..., :3].astype(float) / 255
     r, gg, b = g[..., 0], g[..., 1], g[..., 2]
     mx, mn = g.max(2), g.min(2)
@@ -120,6 +122,14 @@ def keeps(ground_dir):
     def win(a):
         s = np.pad(a.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
         return s[K:, K:] - s[:-K, K:] - s[K:, :-K] + s[:-K, :-K]
+    def grow(a, k):
+        o = a.copy()
+        for dy in range(-k, k + 1):
+            for dx in range(-k, k + 1):
+                o |= np.roll(np.roll(a, dy, 0), dx, 1)
+        return o
+    centre = (r > 0.8) & (gg > 0.6) & (b < 0.5) & grow(white, 2)
+    flower = white | stem | centre
     ws, ss = win(white), win(stem)
     pk = np.argwhere((ws >= 8) & (ss >= 5)).tolist()
     pk.sort(key=lambda p: (-(ws[p[0], p[1]] + ss[p[0], p[1]]), p[0], p[1]))
@@ -131,12 +141,34 @@ def keeps(ground_dir):
     for y, x in used:
         cy, cx = y + K // 2, x + K // 2
         y0, x0 = max(0, cy - 20), max(0, cx - 20)
-        sub = (white | stem)[y0:cy + 20, x0:cx + 20]
-        ys, xs = np.nonzero(sub)
+        f = flower[y0:cy + 20, x0:cx + 20]
+        d = grow(f, 3)
+        lab = np.zeros(d.shape, int); n = 0
+        for sy, sx in zip(*np.nonzero(d)):
+            if lab[sy, sx]: continue
+            n += 1; stack = [(sy, sx)]; lab[sy, sx] = n
+            while stack:
+                yy, xx = stack.pop()
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ny, nx = yy + dy, xx + dx
+                    if 0 <= ny < d.shape[0] and 0 <= nx < d.shape[1] and d[ny, nx] and not lab[ny, nx]:
+                        lab[ny, nx] = n; stack.append((ny, nx))
+        mask = np.zeros(f.shape, bool)
+        for c in range(1, n + 1):
+            if (f & (lab == c)).sum() < 6: continue
+            own = grow(f & (lab == c), 1)
+            for yy in range(own.shape[0]):
+                xs = np.nonzero(own[yy])[0]
+                if len(xs): mask[yy, xs.min():xs.max() + 1] = True
+        ys = np.nonzero(mask.any(1))[0]
         if not len(ys): continue
-        ax0, ax1, ay0, ay1 = xs.min() + x0, xs.max() + x0, ys.min() + y0, ys.max() + y0
-        out.append([int((ax0 + ax1) / 2), int((ay0 + ay1) / 2), int((ax1 - ax0) / 2) + 3, int((ay1 - ay0) / 2) + 3])
-    out.sort()
+        ry0, ry1 = int(ys.min()), int(ys.max())
+        rows = []
+        for yy in range(ry0, ry1 + 1):
+            xs = np.nonzero(mask[yy])[0]
+            rows.append([int(xs.min()) + x0, int(xs.max()) + x0] if len(xs) else None)
+        out.append([ry0 + y0, rows])
+    out.sort(key=lambda e: (e[0], next(r[0] for r in e[1] if r)))
     return out
 
 

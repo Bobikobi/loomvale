@@ -143,10 +143,14 @@ describe('grass under what is placed', () => {
     expect([...plain.data].filter((_, q) => q % 4 === 3)).toEqual([0, 0, 255, 255]);
     expect([...flipped.data].filter((_, q) => q % 4 === 3)).toEqual([255, 255, 0, 0]);
   });
-  it('the plate\'s flower clumps are ellipses, and the valley has them', () => {
-    const e = keepOut([100, 100, 10, 8])!;
-    expect(e.m[9 * e.w + 11]).toBe(1);
-    expect(e.m[0]).toBe(0);
+  it('the plate\'s flower clumps are their own silhouette above the band, and the valley has them', () => {
+    const e = keepOut([100, [[5, 7], [4, 8], null, [5, 5], [5, 6], [5, 6], [5, 6], [5, 6]]])!;
+    expect([e.x, e.y, e.w, e.h]).toEqual([4, 100, 5, 8]);
+    expect(e.m[0 * 5 + 1]).toBe(1); // row 0, x 5
+    expect(e.m[0 * 5 + 0]).toBe(0); // x 4 is not on row 0
+    expect(e.m[2 * 5 + 2]).toBe(0); // the empty row
+    expect(e.m[7 * 5 + 1]).toBe(0); // the last row is the foot band
     expect(data.keep?.length).toBeGreaterThan(0);
+    expect((data.keep ?? []).every((k) => keepOut(k) !== null)).toBe(true); // the file's own clumps read in this format
   });
 });
