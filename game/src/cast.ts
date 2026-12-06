@@ -269,9 +269,12 @@ export function cutOfSolid(sheet: Uint8Array, sheetW: number, x: number, y: numb
 /**
  * A sprite's alpha brought onto a coarser grid, one cell per `f` x `f` block of art pixels, solid when at
  * least a quarter of the block is. A density-4 sprite (64 art px a tile) casts on the shadow layer's grid this
- * way, at the size it is drawn: the mask of its own 64 px would lay a shadow four times too large.
+ * way, at the size it is drawn: the mask of its own 64 px would lay a shadow four times too large. A block that is
+ * not a whole number of pixels (a kit sheet on a painted land, one sheet pixel 3/4 of an art pixel: 06.12) holds the
+ * pixels whose middles fall inside it, so every cell is the share of the drawing it covers.
  */
 export function downsampleAlpha(alpha: Uint8Array, w: number, h: number, f: number): { alpha: Uint8Array; w: number; h: number } {
+  if (f > 1 && Math.abs(f - Math.round(f)) > 1e-6) return downsampleFractional(alpha, w, h, f);
   const k = Math.max(1, Math.round(f));
   if (k === 1) return { alpha, w, h };
   const ow = Math.ceil(w / k);
@@ -283,6 +286,33 @@ export function downsampleAlpha(alpha: Uint8Array, w: number, h: number, f: numb
       let all = 0;
       for (let y = oy * k; y < Math.min(h, (oy + 1) * k); y++) {
         for (let x = ox * k; x < Math.min(w, (ox + 1) * k); x++) {
+          all++;
+          if ((alpha[y * w + x] ?? 0) !== 0) solid++;
+        }
+      }
+      out[oy * ow + ox] = solid > 0 && solid * 4 >= all ? 1 : 0;
+    }
+  }
+  return { alpha: out, w: ow, h: oh };
+}
+
+/** `downsampleAlpha` for a block of `f` pixels that is not whole: a cell of the out grid takes the pixels whose middles fall inside it. */
+function downsampleFractional(alpha: Uint8Array, w: number, h: number, f: number): { alpha: Uint8Array; w: number; h: number } {
+  const ow = Math.max(1, Math.ceil(w / f));
+  const oh = Math.max(1, Math.ceil(h / f));
+  const out = new Uint8Array(ow * oh);
+  // the pixels of a cell: the first whose middle is at or past the cell's edge, up to the next cell's
+  const from = (o: number, n: number): number => Math.min(n, Math.max(0, Math.ceil(o * f - 0.5)));
+  for (let oy = 0; oy < oh; oy++) {
+    const y0 = from(oy, h);
+    const y1 = from(oy + 1, h);
+    for (let ox = 0; ox < ow; ox++) {
+      const x0 = from(ox, w);
+      const x1 = from(ox + 1, w);
+      let solid = 0;
+      let all = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
           all++;
           if ((alpha[y * w + x] ?? 0) !== 0) solid++;
         }

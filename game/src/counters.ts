@@ -86,6 +86,8 @@ export interface Counts {
   emitters: number;
   layers: number;
   cover: number;
+  /** the D frame's load fallback, once it tripped (view.ts FrameLoad): what it switched and the median that did it; empty while it has not. Written whether or not the counters run. */
+  frameSwitch: string;
   /** the running totals since the last reset; `self` is the ms the counters' own frame took */
   stat: { lights: Stat; particles: Stat; particlesInView: Stat; layers: Stat; cover: Stat; self: Stat };
 }
@@ -102,6 +104,7 @@ export const COUNTS: Counts = {
   emitters: 0,
   layers: 0,
   cover: 0,
+  frameSwitch: '',
   stat: { lights: stat(), particles: stat(), particlesInView: stat(), layers: stat(), cover: stat(), self: stat() },
 };
 
@@ -127,7 +130,7 @@ export function summaryOf(c: Counts = COUNTS): Record<keyof Counts['stat'], { me
 
 /** One line for the stats overlay: the last frame's lights, particles (in view of alive), layers and their cover. */
 export function countsLine(c: Counts): string {
-  return `lights ${c.lights}  particles ${c.particlesInView}/${c.particles}  layers ${c.layers} (${c.cover.toFixed(1)} screens)`;
+  return `lights ${c.lights}  particles ${c.particlesInView}/${c.particles}  layers ${c.layers} (${c.cover.toFixed(1)} screens)` + (c.frameSwitch ? `\nframe ${c.frameSwitch}` : '');
 }
 
 /** Whether the page asked for the counters: `?stats=1` (the overlay) or `?counters=1`. */
