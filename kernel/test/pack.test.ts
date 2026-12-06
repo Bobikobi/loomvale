@@ -128,6 +128,57 @@ describe('the pack a fall leaves', () => {
     expect(refused(b, by, { t: 'takepack', pack: 9, at: [6, 22] }, NEXT_NOON)).toBe('There is nothing like that here.');
   });
 
+  test('takepackitem takes one unit and leaves stable indices and the same expiry for the rest', () => {
+    const b = world();
+    const fell = fallWithAStone(b);
+    const at: Tile = [6, 22];
+    const s = place(fell.state, at, NEXT_NOON);
+    s.player.packs![0]!.items = { 'core/stone': 1, 'core/berry': 2 };
+    const pick = { t: 'takepackitem', pack: 1, index: 1, at } as const;
+    const first = ok(b, s, pick, NEXT_NOON);
+    expect(first.state.player.bag['core/berry']).toBe(1);
+    expect(first.state.player.packs).toMatchObject([{ items: { 'core/berry': 1, 'core/stone': 1 }, until: fell.tick + b.params.day_length_ms }]);
+    expect(refused(b, first.state, pick, NEXT_NOON)).toBe('There is nothing like that here.');
+    const loaded = JSON.parse(serialize(first.state)) as State;
+    const second = ok(b, loaded, { ...pick, index: 2 }, NEXT_NOON);
+    expect(second.state.player.bag['core/stone']).toBe(1);
+    expect(second.state.player.packs).toMatchObject([{ items: { 'core/berry': 1 } }]);
+    const last = ok(b, second.state, { t: 'takepack', pack: 1, at }, NEXT_NOON);
+    expect(last.state.player.bag['core/berry']).toBe(2);
+    expect(last.state.player.packs).toBeUndefined();
+  });
+
+  test('takepackitem refuses invalid indices, an expired pack, and a tile out of reach', () => {
+    const b = world();
+    const fell = fallWithAStone(b);
+    const at: Tile = [6, 22];
+    const s = place(fell.state, at, NEXT_NOON);
+    const pick = { t: 'takepackitem', pack: 1, index: 0, at } as const;
+    for (const index of [-1, 0.5, 1]) {
+      expect(refused(b, s, { ...pick, index }, NEXT_NOON)).toBe('There is nothing like that here.');
+    }
+    expect(refused(b, s, { ...pick, at: [3, 22] }, NEXT_NOON)).toBe('That is too far away.');
+    expect(refused(b, s, pick, fell.tick + b.params.day_length_ms)).toBe('There is nothing like that here.');
+  });
+
+  test('takepackitem consumes only one hunt unit and keeps the other spoilage clocks', () => {
+    const b = world();
+    const fell = fallWithAStone(b);
+    const at: Tile = [6, 22];
+    const s = place(fell.state, at, NEXT_NOON);
+    const pack = s.player.packs![0]!;
+    const fresh = NEXT_NOON + 500_000;
+    pack.items = { 'core/berry': 3 };
+    pack.batches = { 'core/berry': [{ qty: 1, until: NEXT_NOON - 1 }, { qty: 2, until: fresh }] };
+    const pick = { t: 'takepackitem', pack: 1, index: 0, at } as const;
+    const spoiled = ok(b, s, pick, NEXT_NOON);
+    expect(spoiled.state.player.bag['core/berry']).toBeUndefined();
+    expect(spoiled.state.player.packs?.[0]?.items).toEqual({ 'core/berry': 2 });
+    const kept = ok(b, spoiled.state, { ...pick, index: 1 }, NEXT_NOON);
+    expect(kept.state.player.huntStock?.bag['core/berry']).toEqual([{ qty: 1, until: fresh }]);
+    expect(kept.state.player.packs?.[0]?.batches?.['core/berry']).toEqual([{ qty: 1, until: fresh }]);
+  });
+
   test('it is gone a game day after the fall, to the tick', () => {
     const b = world();
     const fell = fallWithAStone(b);

@@ -8,7 +8,7 @@
   "asked": 344,
   "askedMissing": 84
  },
- "tagged_drafts": 12521,
+ "tagged_drafts": 12563,
  "required": [
   {
    "gap": "B4",
@@ -7871,7 +7871,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 4,
+     "takes": 6,
      "groups": []
     },
     {
@@ -8100,7 +8100,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 4,
+     "takes": 6,
      "groups": []
     },
     {
