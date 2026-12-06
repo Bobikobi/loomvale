@@ -2296,6 +2296,15 @@ body {
   animation: sig-in 0.18s ease-out;
 }
 
+/* the figure stands under the label: it gives way and comes back when she steps off (signature.ts) */
+.signature.yield {
+  opacity: 0;
+}
+
+.signature {
+  transition: opacity 0.12s ease-out;
+}
+
 /* scale and opacity only: transform belongs to placePinned() */
 @keyframes sig-in {
   from {

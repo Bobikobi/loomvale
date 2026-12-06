@@ -48,6 +48,7 @@ import { FrameProbe, liteUrl } from './lite';
 import { createScenery, groundY, modelOf, standalone, walkY, WATER_Y, type MapData, type Places, type Scenery } from './scenery';
 import type { GameSession } from '../session-surface';
 import { stoneView } from '../stone';
+import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
@@ -1257,11 +1258,20 @@ export class World3D implements WorldView {
 
   /** Pins every signature over its sign, where the sign is on the page. */
   private placeSignatures(): void {
+    // the figure's box on the page, once: her feet and the top of her head (CHAR_HEIGHT above them)
+    let figure: Box | undefined;
+    const onPage = (up: number) => {
+      const v = new THREE.Vector3(this.pos.x, this.pos.y + up, this.pos.z).project(this.camera);
+      return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+    };
     for (const spot of this.signSpots) {
       if (!spot.label.classList.contains('on')) continue;
       const at = this.screenOf(spot.x - 0.5, spot.y - 1.2);
       spot.label.style.left = `${Math.round(at.x)}px`;
       spot.label.style.top = `${Math.round(at.y)}px`;
+      // the label gives way while she stands under it (signature.ts)
+      figure ??= figureBox(onPage(0), onPage(CHAR_HEIGHT).y);
+      spot.label.classList.toggle('yield', boxesMeet(labelBox({ x: Math.round(at.x), y: Math.round(at.y) }, spot.label.offsetWidth, spot.label.offsetHeight), figure));
     }
   }
 

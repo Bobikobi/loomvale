@@ -132,6 +132,8 @@ import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
+import { FIGURE_ART_H } from '../contact';
+import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { ROOM, doorsOf, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
@@ -3869,10 +3871,19 @@ export class WorldScene extends Phaser.Scene {
       const at = this.worldToPage(p.x, p.y);
       p.el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
     }
+    // the figure's box on the page, once: her feet and the top of her head (FIGURE_ART_H art pixels above them)
+    let figure: Box | undefined;
     for (const spot of this.signSpots) {
       if (!spot.label.classList.contains('on')) continue;
       const at = this.worldToPage(spot.x * T, spot.y * T - 2);
       spot.label.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+      // the label gives way while she stands under it (signature.ts)
+      if (!figure) {
+        const feet = this.worldToPage(this.player.x, this.player.y);
+        const head = this.worldToPage(this.player.x, this.player.y - FIGURE_ART_H / ART_PX);
+        figure = figureBox({ x: feet.x, y: feet.y }, head.y);
+      }
+      spot.label.classList.toggle('yield', boxesMeet(labelBox({ x: Math.round(at.x), y: Math.round(at.y) }, spot.label.offsetWidth, spot.label.offsetHeight), figure));
     }
   }
 
