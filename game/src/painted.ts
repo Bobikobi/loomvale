@@ -33,6 +33,7 @@ import { clusterRects, standingReach, standingRegionSteps, type Rect, type Regio
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
+import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
@@ -200,8 +201,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
-  /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown) */
-  falling?: boolean;
+  /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
+  falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
