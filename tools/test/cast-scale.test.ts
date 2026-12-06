@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H } from '../../game/src/contact.js';
+import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { readPng } from '../src/pngcache.js';
 import { buildCast, CAST_SCALE, carryPoint, castUrl, cutHeightOf, inCast, opaqueHeight, originOf, overlayOf, paletteOf, ratioOf, reduceCell, reduceSheet, shrinks, shrinkSheet, shrunkSize, type CastSprite, type Rgba } from '../src/kit/cast-scale.js';
 
@@ -220,5 +221,44 @@ describe('what a reduced sprite carries', () => {
     let hi = -1;
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (png.data[(y * png.width + x) * 4 + 3]! > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
     expect(Math.round((hi - lo + 1) * 0.698)).toBe(FIGURE_DRAWN_ART_H);
+  });
+});
+
+describe('the people still drawn at 16 px, on a painted land', () => {
+  const kit = JSON.parse(readFileSync(fileURLToPath(new URL('../../content/kit/core/kit.json', import.meta.url)), 'utf8')) as {
+    kit: { sprites: Record<string, { file: string; w: number; h: number; density?: number }> };
+  };
+  const nameOf = (ref: string): string => ref.slice(ref.indexOf(':') + 1);
+
+  test('each is shown as tall as the figure, within one art pixel, from the rows its first frame covers', () => {
+    for (const [ref, rows] of Object.entries(SMALL_PEOPLE_ROWS)) {
+      const s = kit.kit.sprites[nameOf(ref)];
+      expect(s, ref).toBeDefined();
+      const png = readPng(fileURLToPath(new URL(`../../content/kit/core/${s!.file}`, import.meta.url)));
+      let top = s!.h;
+      let low = -1;
+      for (let y = 0; y < s!.h; y++) for (let x = 0; x < s!.w; x++) if ((png.data[(y * png.width + x) * 4 + 3] ?? 0) > 0) [top, low] = [Math.min(top, y), Math.max(low, y)];
+      expect(low - top + 1, ref).toBe(rows);
+      expect(Math.abs((rows * 4 * smallPersonFit(rows)) / 1000 - FIGURE_ART_H), ref).toBeLessThanOrEqual(1);
+    }
+  });
+  test('every person of the core drawn at 16 px has a row, so none shows oversized', () => {
+    const dir = fileURLToPath(new URL('../../content/core/npcs/', import.meta.url));
+    for (const f of readdirSync(dir)) {
+      const { npc } = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { npc: { sprite: string } };
+      const s = kit.kit.sprites[nameOf(npc.sprite)];
+      if ((s?.density ?? 1) !== 1) continue;
+      expect(Object.keys(SMALL_PEOPLE_ROWS), f).toContain(npc.sprite);
+      if (kit.kit.sprites[`${nameOf(npc.sprite)}_blink`]) expect(Object.keys(SMALL_PEOPLE_ROWS), f).toContain(`${npc.sprite}_blink`);
+    }
+  });
+  test('the painted copy names the factor and the bundle entry it was laid over stays as it was', () => {
+    const was = { url: '', w: 16, h: 24, frames: 1, density: 1 };
+    const rich = { ...was, density: 4 };
+    const bundle = { 'core/base-kit:chars/elder': was, 'core/base-kit:chars/trader': rich };
+    const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0]) as unknown as Record<string, { stand_fit_permille?: number }>;
+    expect(out['core/base-kit:chars/elder']?.stand_fit_permille).toBe(595);
+    expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
+    expect(was).not.toHaveProperty('stand_fit_permille');
   });
 });
