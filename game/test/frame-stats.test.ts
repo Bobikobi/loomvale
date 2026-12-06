@@ -60,7 +60,7 @@ describe('summarize', () => {
 
   it('is empty-safe: no frames, no freeze, no NaN', () => {
     const s = summarize({ t: [], at: [], tile: [], game: [], long: [] }, DAY);
-    expect(s).toMatchObject({ n: 0, mean: 0, p95: 0, max: 0, over20: 0, over50: 0, freeze: null, secs: 0 });
+    expect(s).toMatchObject({ n: 0, mean: 0, p95: 0, p99: 0, max: 0, over20: 0, over50: 0, freeze: null, secs: 0 });
     expect(s.longtasks).toEqual({ n: 0, total_ms: 0, max_ms: 0 });
   });
 });
