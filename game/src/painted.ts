@@ -3379,7 +3379,11 @@ export class PaintedMount {
       shade.setPosition(this.x0 * T + dx / ART, this.y0 * T + dy / ART).setTint(tint).setVisible(!this.hold.has('shadow'));
     }
     this.shadeLook = { dx: Math.trunc(l.wall * 0.7 * 3), dy: Math.trunc(l.wall * 3), tint };
-    this.woods?.light(tint, !this.hold.has('shadow'));
+    const table = sunTableOf(this.bundle.params.light?.sun as never);
+    const crownSun = sunAt(table, minute);
+    // the crowns' shade follows the cast shadows' sun (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's)
+    const crownRef = sunAt(table, NOON);
+    this.woods?.light(tint, !this.hold.has('shadow'), crownSun.up ? crownSun : crownRef, crownRef);
     for (const im of this.shadeImgs.values()) this.lightShade(im);
     // the water takes its hour from the world's table through the ground's own light: its noon look (the 13:00 row) times the flat ground's light now over the flat ground's light at 13:00, per
     // channel, so the water keeps its world's hue and follows the day exactly as the ground beside it (bar W1); at 13:00 the factor is 1 and the old look is untouched (bar W2)
