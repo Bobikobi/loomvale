@@ -2672,9 +2672,9 @@
         "id": "core/berry-bushes",
         "kind": "resource",
         "tag": "meadow",
-        "x": 12,
-        "y": 7,
-        "w": 5,
+        "x": 11,
+        "y": 11,
+        "w": 2,
         "h": 3
       },
       {
