@@ -1,13 +1,12 @@
 /**
- * Proves the pack a fall leaves in a real browser, on a phone on its side, 844 by 390 CSS px (public #922, kernel 0.43, G33 and G81):
+ * Proves the scattered finds in a real browser, on a phone on its side, 844 by 390 CSS px (G33 and G81):
  *
- * - a player on an outing that carries two berries jumps off a four-level drop (death by G33; one digit of the height layer is raised
+ * - a player on an outing that carries five berries jumps off a four-level drop (death by G33; one digit of the height layer is raised
  *   in the page, as jump.ts does, and the outing is set down in the page: the e2e proves the client's part, the kernel's own tests prove
  *   the gathering);
  * - the box after the fall says "You died." and "Your pack lies where you died.", and the bag has lost the berries;
- * - the pack is drawn on the tile where the body fell (scenes/packs.ts) and the figure, woken in town, walks back to it with the arrow key
- *   until the A button reads "Take your pack";
- * - A takes it whole: the berries are back in the bag, the pack is gone from the kernel and from the picture, and the toast says so.
+ * - the finds scatter around the tile where the body fell, and the figure walks back into reach;
+ * - tapping one berry leaves the other four in place. Each remaining berry takes a tap.
  *
  * Every check waits on a condition, never on a fixed time. The screenshots go to the out-dir (default .scratch/e2e).
  */
@@ -15,6 +14,7 @@ import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { T } from '../src/config';
 import { Browser, type Page } from './cdp';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
@@ -34,9 +34,10 @@ const TYPES: Record<string, string> = {
 /** Row 6, raised in the page to level 4, so a jump left from it drops four levels onto (21, 6): death. */
 const DEEP: [number, number] = [22, 6];
 const BERRY = 'core/berry';
+const COUNT = 5;
 
 function serve(): Promise<{ server: Server; url: string }> {
-  return new Promise((ok) => {
+  return new Promise((ok, reject) => {
     const server = createServer((req, res) => {
       const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')).replace(/^(\.\.[/\\])+/, '');
       let file = join(DIST, path);
@@ -48,6 +49,7 @@ function serve(): Promise<{ server: Server; url: string }> {
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
       createReadStream(file).pipe(res);
     });
+    server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
       const address = server.address();
       ok({ server, url: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/` });
@@ -92,11 +94,11 @@ async function main(): Promise<void> {
     await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
     await start(page);
 
-    // an outing that brought two berries: they are in the bag and the outing's tally (the page's own state, as jump.ts raises the ledge)
+    // The outing brought five berries (the page's own state, as jump.ts raises the ledge).
     await page.eval(`(() => {
       const p = ${player};
-      p.bag[${JSON.stringify(BERRY)}] = (p.bag[${JSON.stringify(BERRY)}] ?? 0) + 2;
-      p.outing = { gained: { [${JSON.stringify(BERRY)}]: 2 }, solved: [], visited: [] };
+      p.bag[${JSON.stringify(BERRY)}] = (p.bag[${JSON.stringify(BERRY)}] ?? 0) + ${COUNT};
+      p.outing = { gained: { [${JSON.stringify(BERRY)}]: ${COUNT} }, solved: [], visited: [] };
     })()`);
     const berries0 = await page.eval<number>(`${player}.bag[${JSON.stringify(BERRY)}]`);
 
@@ -133,41 +135,51 @@ async function main(): Promise<void> {
     const lying = await page.eval<{ id: number; at: [number, number]; items: Record<string, number> }[]>(`${player}.packs ?? []`);
     if (lying.length !== 1) throw new Error(`the fall left ${lying.length} packs, not one`);
     const pack = lying[0]!;
-    if (pack.items[BERRY] !== 2 || Object.keys(pack.items).length !== 1) throw new Error(`the pack holds ${JSON.stringify(pack.items)}, not the two berries`);
+    if (pack.items[BERRY] !== COUNT || Object.keys(pack.items).length !== 1) throw new Error(`the pack holds ${JSON.stringify(pack.items)}, expected ${COUNT} berries`);
     if (Math.abs(pack.at[0] - DEEP[0]) > 1 || Math.abs(pack.at[1] - DEEP[1]) > 1) throw new Error(`the pack lies at ${pack.at.join(',')}, far from where the body fell (${DEEP.join(',')})`);
     const berries1 = await page.eval<number>(`${player}.bag[${JSON.stringify(BERRY)}] ?? 0`);
-    if (berries1 !== berries0 - 2) throw new Error(`the bag holds ${berries1} berries after the fall, not ${berries0 - 2}`);
-    console.log(`pack: the fall left the two berries as a pack at ${pack.at.join(',')}; the bag went from ${berries0} to ${berries1}`);
+    if (berries1 !== berries0 - COUNT) throw new Error(`the bag holds ${berries1} berries after the fall, expected ${berries0 - COUNT}`);
+    const drops = `window.__game.world.packs.items.filter((drop) => drop.pack === ${pack.id})`;
+    const burst = `window.__game.world.packs.shown.get(${pack.id})`;
+    await page.waitFor(`${burst}?.burstAt !== undefined && ${drops}.length === ${COUNT}
+      && [...${burst}.drops.values()].every(({ motion, image }) => !motion && image?.texture.key === window.__game.bundle.items[${JSON.stringify(BERRY)}].sprite)`,
+    'the fountain to settle into five berry pictures', 5000);
 
     // the raised ledge was only the road to the fall: the ground is put back, so the pack is seen on the valley as it is
     await page.eval(`window.__game.bundle.map.levels[${DEEP[1]}] = ${JSON.stringify(ledge)}`);
-    // the figure is set down two tiles west of it (the woken town is across the valley) and walks the rest on its own legs;
-    // the mist over the unseen valley is hidden for the one still, so the picture shows the basket on the ground it lies on
+    // The figure starts two tiles west (the woken town is across the valley) and walks the rest.
     await page.eval(place([pack.at[0] - 2, pack.at[1]], 'right'));
-    await page.waitFor(`window.__game.world.packs?.ids.includes(${pack.id})`, 'the pack to be drawn on its tile', 5000);
+    await page.waitFor(`${drops}.length === ${COUNT}`, 'the scattered finds to be drawn', 5000);
     await page.eval(`window.__game.world.veil.setVisible(false), 0`);
-    await new Promise((r) => setTimeout(r, 1000));
-    await page.screenshot(join(OUT, 'pack-lying.png'));
-    await page.eval(`window.__game.world.veil.setVisible(true), 0`);
     // the waits that hold the walk run at the real pace (cdp.ts waitFor, `warp: false`): under E2E_WARP the body crosses tiles
     // k times faster while the key is down, and a slow frame carried it past the pack to the standing stone beyond (develop red
-    // 28.11, run 46197245327: "Look at the standing stone" where "Take your pack" was expected, after #964's more animals)
+    // 28.11, run 46197245327: a slow frame took the figure as far as the standing stone)
     await page.key('ArrowRight', 'keyDown');
-    await page.waitFor(`(document.querySelector('.prompt')?.textContent ?? '').includes('Take your pack')`, 'A to offer the pack', 10_000, false);
+    const inReach = `window.__game.session.pos.every((v, i) => Math.abs(v - ${JSON.stringify(pack.at)}[i]) <= 1)`;
+    await page.waitFor(inReach, 'the figure to reach the fall tile or its neighbour', 10_000, false);
     await page.key('ArrowRight', 'keyUp');
-    await page.waitFor(`window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop', 5000, false);
-    await page.waitFor(`(document.querySelector('.prompt')?.textContent ?? '').includes('Take your pack')`, 'A to still offer the pack where the figure stopped', 5000, false);
-    console.log(`pack: the pack is drawn on its tile and A reads "Take your pack"`);
+    await page.waitFor(`${inReach} && window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop in reach', 5000, false);
+    await page.screenshot(join(OUT, 'pack-lying.png'));
 
-    // A takes it whole
-    await page.tap('.tbtn.a');
-    await page.waitFor(`(${player}.packs ?? []).length === 0`, 'the pack to be taken', 10_000);
+    for (let remaining = COUNT; remaining > 0; remaining--) {
+      const screen = await page.eval<{ x: number; y: number }>(`(() => {
+        const c = window.__game.world.cameras.main;
+        const drop = ${drops}[0];
+        const p = c.matrixCombined.transformPoint(drop.x * ${T}, drop.y * ${T});
+        const canvas = document.querySelector('canvas');
+        const r = canvas.getBoundingClientRect();
+        return { x: r.left + p.x * r.width / canvas.width, y: r.top + p.y * r.height / canvas.height };
+      })()`);
+      await page.tapAt(screen.x, screen.y);
+      await page.waitFor(`${drops}.length === ${remaining - 1} && (${player}.packs?.[0]?.items[${JSON.stringify(BERRY)}] ?? 0) === ${remaining - 1}`,
+        `one tap to leave ${remaining - 1} berries on the ground`, 5000);
+    }
+    await page.waitFor(`(${player}.packs ?? []).length === 0`, 'the empty pack to be removed');
     const berries2 = await page.eval<number>(`${player}.bag[${JSON.stringify(BERRY)}] ?? 0`);
     if (berries2 !== berries0) throw new Error(`the bag holds ${berries2} berries after taking the pack, not ${berries0}`);
-    await page.waitFor(`${toasts}.includes('You take your pack')`, 'the toast of taking the pack', 5000);
-    await page.waitFor(`!window.__game.world.packs?.ids.includes(${pack.id})`, 'the pack to leave its tile', 5000);
+    await page.waitFor(`${toasts}.includes('+1')`, 'the toast of taking a find', 5000);
     await page.screenshot(join(OUT, 'pack-taken.png'));
-    console.log(`pack: A took the pack whole (${berries2} berries in the bag), the toast said so and the picture is gone`);
+    console.log(`pack: five taps picked up five berries (${berries2} berries in the bag)`);
 
     if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
   } catch (err) {

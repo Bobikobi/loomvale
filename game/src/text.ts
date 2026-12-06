@@ -471,6 +471,12 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'gain':
       return { text: `+${e.qty} ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: 'good' };
     case 'unpack':
+      if (e.index !== undefined) {
+        const find = e.items[0];
+        return find
+          ? { text: `+${find.qty} ${itemName(b, find.item)}`, icon: b.items[find.item]?.sprite, tone: 'good' }
+          : { text: 'That find spoiled.', tone: 'info' };
+      }
       return {
         text: e.items.length === 0 ? 'Nothing in your pack was fit to keep.' : `You take your pack: ${e.items.map((i) => `+${i.qty} ${itemName(b, i.item)}`).join(', ')}`,
         tone: e.items.length === 0 ? 'info' : 'good',
