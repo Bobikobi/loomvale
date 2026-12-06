@@ -1265,7 +1265,10 @@ export class World3D implements WorldView {
       return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
     };
     for (const spot of this.signSpots) {
-      if (!spot.label.classList.contains('on')) continue;
+      if (!spot.label.classList.contains('on')) {
+        spot.label.classList.remove('yield');
+        continue;
+      }
       const at = this.screenOf(spot.x - 0.5, spot.y - 1.2);
       spot.label.style.left = `${Math.round(at.x)}px`;
       spot.label.style.top = `${Math.round(at.y)}px`;

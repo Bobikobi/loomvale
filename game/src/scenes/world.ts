@@ -3915,7 +3915,10 @@ export class WorldScene extends Phaser.Scene {
     // the figure's box on the page, once: her feet and the top of her head (FIGURE_ART_H art pixels above them)
     let figure: Box | undefined;
     for (const spot of this.signSpots) {
-      if (!spot.label.classList.contains('on')) continue;
+      if (!spot.label.classList.contains('on')) {
+        spot.label.classList.remove('yield');
+        continue;
+      }
       const at = this.worldToPage(spot.x * T, spot.y * T - 2);
       spot.label.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
       // the label gives way while she stands under it (signature.ts)
