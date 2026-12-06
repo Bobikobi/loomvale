@@ -140,8 +140,10 @@ describe('a creature that stops to eat or look up stays where it stood', () => {
     expect(leadOutside(s, framesOf(dir, s), idleOf(s)), 'art pixels outside its place').toBeLessThanOrEqual(0);
   });
 
-  test.each(led.map((x) => [x.key, x] as const))('a lead frame of %s drawn 5 pixels aside is caught, to either side', (_key, { dir, s }) => {
-    for (const dx of [-5, 5]) {
+  test.each(led.map((x) => [x.key, x] as const))('a lead frame of %s drawn 5 placed pixels aside is caught, to either side', (_key, { dir, s }) => {
+    // the bar is in placed pixels, so the move is too: a sheet shown small (the hare, at 616) moves more of its own pixels
+    const aside = Math.ceil((5 * 1000) / (s.creature_clip!.fit_permille ?? 1000));
+    for (const dx of [-aside, aside]) {
       const frames = framesOf(dir, s).map((f, i) => (i === 1 ? f.map(([x, y]): Pixel => [x + dx, y]) : f));
       expect(leadOutside(s, frames, idleOf(s)), `moved ${dx}`).toBeGreaterThan(0);
     }
