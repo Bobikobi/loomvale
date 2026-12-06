@@ -1,5 +1,5 @@
 {
-  "about": "The drawn hare (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id.",
+  "about": "The drawn hare (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The alert (three views) and the run (side and back) of 06.12 (public #1118) are drawn rows by Codex image generation, cut by tools/anim/creature/rowcut.py. An alert sheet opens with a lead, the rise from the sit (two frames, three from the front), played once; the loop holds the hare upright and turns its head for three frames (from behind it also turns one ear for two). The side view's drawn ear-back figure and the front run are left out: the player eye failed them; the front run keeps the walk played faster.",
   "creature": "core/hare",
   "name": "hare",
   "fit_permille": {
@@ -147,6 +147,96 @@
         "059f4990ddc02764",
         "4cfdd63f43884c5c",
         "cda8f8b63361b8ea"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "alert",
+      "frame_ms": 150,
+      "lead": 2,
+      "frames": [
+        "85a761d26e1e95a1",
+        "e01919f6ab338516",
+        "7c046a67c008132f",
+        "7c046a67c008132f",
+        "7c046a67c008132f",
+        "7c046a67c008132f",
+        "7c046a67c008132f",
+        "7c046a67c008132f",
+        "d6ab601792002c4a",
+        "d6ab601792002c4a",
+        "d6ab601792002c4a"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "run",
+      "frame_ms": 60,
+      "frames": [
+        "5d48011e41a03e32",
+        "ec8edd2cf25e1a80",
+        "e10210268467a859",
+        "93d9d0e6fa73b6a9",
+        "da96368caaa0a5bc",
+        "a5b2ad4d9ba69b72",
+        "352c4cf87044d1df",
+        "98f21391e2310189"
+      ]
+    },
+    {
+      "view": "front",
+      "verb": "alert",
+      "frame_ms": 150,
+      "lead": 3,
+      "frames": [
+        "fe06bf7d3f5e950d",
+        "c4536b692499a5ba",
+        "8ebf850e0a949ea9",
+        "576ec41beb30deca",
+        "576ec41beb30deca",
+        "576ec41beb30deca",
+        "576ec41beb30deca",
+        "576ec41beb30deca",
+        "576ec41beb30deca",
+        "b254075a8256eccb",
+        "b254075a8256eccb",
+        "b254075a8256eccb"
+      ]
+    },
+    {
+      "view": "back",
+      "verb": "alert",
+      "frame_ms": 150,
+      "lead": 2,
+      "frames": [
+        "a1831945c4795609",
+        "2561c0a56fa15446",
+        "d743521b1d6c0979",
+        "d743521b1d6c0979",
+        "d743521b1d6c0979",
+        "d743521b1d6c0979",
+        "d51acc4351ae47e7",
+        "d51acc4351ae47e7",
+        "d743521b1d6c0979",
+        "d743521b1d6c0979",
+        "507c479a0bc744cd",
+        "507c479a0bc744cd",
+        "507c479a0bc744cd"
+      ]
+    },
+    {
+      "view": "back",
+      "verb": "run",
+      "frame_ms": 60,
+      "frames": [
+        "be606b1e77f9f8c8",
+        "bb171e6d7bdf319e",
+        "3432db5b901efa84",
+        "7ed25572133d6a63",
+        "4469c9fdaab3c67c",
+        "0c97c1fe8d505540",
+        "d377b7d3fcde64f9",
+        "22d21431f4070b1d"
       ]
     }
   ]
