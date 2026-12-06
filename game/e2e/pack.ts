@@ -6,7 +6,8 @@
  *   the gathering);
  * - the box after the fall says "You died." and "Your pack lies where you died.", and the bag has lost the berries;
  * - the finds scatter around the tile where the body fell, and the figure walks back into reach;
- * - tapping one berry leaves the other four in place. Each remaining berry takes a tap.
+ * - tapping one berry leaves the other four in place. Each remaining berry takes a tap, or a press of A where a finger cannot reach it
+ *   (under the HUD bar or the stick's zone).
  *
  * Every check waits on a condition, never on a fixed time. The screenshots go to the out-dir (default .scratch/e2e).
  */
@@ -161,16 +162,41 @@ async function main(): Promise<void> {
     await page.waitFor(`${inReach} && window.__game.controls.vector()[0] === 0 && !window.__game.session.busy`, 'the walk to stop in reach', 5000, false);
     await page.screenshot(join(OUT, 'pack-lying.png'));
 
+    let taps = 0, prompts = 0;
     for (let remaining = COUNT; remaining > 0; remaining--) {
-      const screen = await page.eval<{ x: number; y: number }>(`(() => {
+      // a take keeps the hands busy for a moment, and a tap on a find while they are is not taken (the scene's canControl)
+      await page.waitFor(`window.__game.session.tick >= ${player}.busyUntil && !window.__game.session.busy`, 'the hands to be free for the next find', 5000);
+      // The first find whose spot on the screen is the game's canvas itself: on a phone a find can lie under the HUD bar or under the stick's
+      // zone (the left of the screen), where a finger presses those and not the find. Such a find is taken with the A prompt from the pack's tile.
+      const screen = await page.eval<{ x: number; y: number } | null>(`(() => {
         const c = window.__game.world.cameras.main;
-        const drop = ${drops}[0];
-        const p = c.matrixCombined.transformPoint(drop.x * ${T}, drop.y * ${T});
         const canvas = document.querySelector('canvas');
         const r = canvas.getBoundingClientRect();
-        return { x: r.left + p.x * r.width / canvas.width, y: r.top + p.y * r.height / canvas.height };
+        for (const drop of ${drops}) {
+          const p = c.matrixCombined.transformPoint(drop.x * ${T}, drop.y * ${T});
+          const x = r.left + p.x * r.width / canvas.width, y = r.top + p.y * r.height / canvas.height;
+          if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === canvas) return { x, y };
+        }
+        return null;
       })()`);
-      await page.tapAt(screen.x, screen.y);
+      if (screen) {
+        await page.tapAt(screen.x, screen.y);
+        taps++;
+      } else {
+        // The faced tile's prompt comes first, and a searchable or the standing stone beside the fall would take the press: she faces the way
+        // whose prompt is the find's.
+        await page.eval(place(pack.at, 'down'));
+        await page.waitFor(`(() => {
+          const g = window.__game, s = g.session;
+          for (const dir of ['down', 'up', 'left', 'right']) {
+            s.facing = dir;
+            if (g.world.target(s)?.label.startsWith('Pick up')) return true;
+          }
+          return false;
+        })()`, 'the A prompt to offer a find', 5000);
+        await page.tap('.tbtn.a');
+        prompts++;
+      }
       await page.waitFor(`${drops}.length === ${remaining - 1} && (${player}.packs?.[0]?.items[${JSON.stringify(BERRY)}] ?? 0) === ${remaining - 1}`,
         `one tap to leave ${remaining - 1} berries on the ground`, 5000);
     }
@@ -179,7 +205,7 @@ async function main(): Promise<void> {
     if (berries2 !== berries0) throw new Error(`the bag holds ${berries2} berries after taking the pack, not ${berries0}`);
     await page.waitFor(`${toasts}.includes('+1')`, 'the toast of taking a find', 5000);
     await page.screenshot(join(OUT, 'pack-taken.png'));
-    console.log(`pack: five taps picked up five berries (${berries2} berries in the bag)`);
+    console.log(`pack: ${taps} taps and ${prompts} presses of A picked up five berries, one each (${berries2} berries in the bag)`);
 
     if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
   } catch (err) {
