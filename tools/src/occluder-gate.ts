@@ -8,14 +8,19 @@
  * of it: the owner's dead tree on the town wall, 29.11). The first group may be any size. The second is held to the baseline `KNOWN` the test carries: a prop may not grow it,
  * and a new prop has none.
  *
- * A prop is drawn on a painted land reduced the way the build reduces it (tools/src/kit/cast-scale.ts: the one factor, or the height a hand-cut object is cut to), sampled
- * here nearest-neighbour; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1).
+ * A prop is drawn on a painted land from its native sheet at the kit's factor (tools/src/kit/cast-scale.ts: the one factor, or the height a hand-cut object is cut to),
+ * sampled here nearest-neighbour on the art pixels it covers; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { CONTENT_DIR, REPO_ROOT } from './load';
-import { CAST_SCALE, cutHeightOf, opaqueHeight, shrunkSize } from './kit/cast-scale';
+import { CAST_SCALE, cutHeightOf, opaqueHeight } from './kit/cast-scale';
+
+/** The art pixels a sheet of `cw` x `ch` covers at `ratio`: the width an even number (its middle, where it stands, on a pixel edge), the height whole. */
+export function drawnSize(cw: number, ch: number, ratio: number): { w: number; h: number } {
+  return { w: 2 * Math.ceil((cw * ratio) / 2), h: Math.ceil(ch * ratio) };
+}
 
 export type Rect = readonly [number, number, number, number, number];
 
@@ -57,7 +62,7 @@ function at(rects: readonly Rect[], x: number, y: number): Rect | undefined {
 /** The pixels of one solid prop: per opaque sprite pixel, is a plate pixel in front of its foot under it, and does a strip draw it. */
 export function checkProp(p: Prop, png: PNG, strips: readonly Rect[], standing: readonly Rect[], ratio = CAST_SCALE): PropRow {
   const src = png.data;
-  const { w: W, h: H } = shrunkSize(png.width, png.height, ratio);
+  const { w: W, h: H } = drawnSize(png.width, png.height, ratio);
   const alpha = (x: number, y: number): number => src[(Math.min(png.height - 1, Math.floor(y / ratio)) * png.width + Math.min(png.width - 1, Math.floor(x / ratio))) * 4 + 3] ?? 0;
   const left = Math.round(((p.x - 1) + p.w / 2) * ART_PX - W / 2);
   const top = Math.round((p.y - 1 + p.h) * ART_PX - H);

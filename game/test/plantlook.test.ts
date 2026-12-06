@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LEAN, LEAN_SPREAD, MIRRORED, mirroredAt, plantLook } from '../src/plantlook';
+import { LEAN, LEAN_SPREAD, LIT_LEFT, LIT_RIGHT, MIRRORED, mirroredAt, plantLook } from '../src/plantlook';
 
 describe('how a tuft stands', () => {
   const looks = Array.from({ length: 400 }, (_, i) => plantLook(i % 20, Math.floor(i / 20)));
@@ -36,14 +36,19 @@ describe('which natural things stand mirrored', () => {
   const tiles = Array.from({ length: 400 }, (_, i) => [i % 20, Math.floor(i / 20)] as const);
 
   test('the same tile always gives the same answer', () => {
-    for (const [x, y] of tiles) expect(mirroredAt('tree_oak', x, y)).toBe(mirroredAt('tree_oak', x, y));
+    for (const [x, y] of tiles) expect(mirroredAt('dead_tree', x, y)).toBe(mirroredAt('dead_tree', x, y));
   });
 
-  test('about half of the natural kinds are mirrored, and the choice is the tile\'s, not the kind\'s', () => {
-    const flipped = tiles.filter(([x, y]) => mirroredAt('tree_oak', x, y)).length / tiles.length;
+  test('a thing drawn lit from the left never stands mirrored, one lit from the right always does (the valley\'s sun is on the left)', () => {
+    for (const name of LIT_LEFT) expect(tiles.some(([x, y]) => mirroredAt(name, x, y))).toBe(false);
+    for (const name of LIT_RIGHT) expect(tiles.every(([x, y]) => mirroredAt(name, x, y))).toBe(true);
+  });
+
+  test('about half of the kinds with no lit side are mirrored, and the choice is the tile\'s, not the kind\'s', () => {
+    const flipped = tiles.filter(([x, y]) => mirroredAt('dead_tree', x, y)).length / tiles.length;
     expect(flipped).toBeGreaterThan(0.4);
     expect(flipped).toBeLessThan(0.6);
-    for (const name of MIRRORED) expect(tiles.every(([x, y]) => mirroredAt(name, x, y) === mirroredAt('tree_oak', x, y))).toBe(true);
+    for (const name of MIRRORED) expect(tiles.every(([x, y]) => mirroredAt(name, x, y) === mirroredAt('dead_tree', x, y))).toBe(true);
   });
 
   test('a sign, a building or a made thing never is', () => {

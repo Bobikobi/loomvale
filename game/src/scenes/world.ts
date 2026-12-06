@@ -132,7 +132,8 @@ import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
-import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
+import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
+import { frameBoxShare } from '../painted-scale';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
@@ -1122,8 +1123,8 @@ export class WorldScene extends Phaser.Scene {
         }
       }
     }
-    // texture pixels per world unit: 1 while every ground sprite is a density-1 one, 4 once one is density 4
-    const gd = Math.max(1, ...Object.entries(this.b.sprites).filter(([ref]) => /(^|:)(tiles\/|props\/canopy_)/.test(ref)).map(([, i]) => i.density));
+    // texture pixels per world unit: 1 while every ground sprite is a density-1 one, 4 once one is density 4 (a painted land shows a kit prop at its own density, 16/3: its grid is still 4)
+    const gd = Math.max(1, ...Object.entries(this.b.sprites).filter(([ref]) => /(^|:)(tiles\/|props\/canopy_)/.test(ref)).map(([, i]) => (i.density > 1 ? 4 : 1)));
     const put = (tex: Phaser.Textures.CanvasTexture, ref: string, frame: number | undefined, density: number, x: number, y: number) => {
       if (gd === 1) tex.drawFrame(ref, frame, x, y, false);
       else drawScaled(tex, ref, frame, x * gd, y * gd, gd / density);
@@ -3513,7 +3514,8 @@ export class WorldScene extends Phaser.Scene {
     }
     // A miss's tile is the swing's reach. Use the recipient's figure whenever it is drawn.
     const x = figure?.visible ? figure.x : (at[0] + 0.5) * T;
-    const y = figure?.visible ? figure.y - figure.displayHeight * figure.originY : (at[1] - 0.5) * T;
+    // from the frame's top edge, at the distance it had before the kit stood at its native sheets (painted-scale.ts frameBoxShare; 1 on the pixel ground)
+    const y = figure?.visible ? figure.y - (figure.displayHeight * figure.originY) / frameBoxShare(figure.texture.key) : (at[1] - 0.5) * T;
     const cam = this.cameras.main;
     worldToPage(cam.worldView, cam.zoom, pixelRatio(), x, y, point);
     return true;
@@ -5266,7 +5268,7 @@ export class WorldScene extends Phaser.Scene {
     this.baseZoom = zoom;
     // a hold on the stone keeps its own zoom through a resize
     this.wheelGlide?.stop();
-    this.cameras.main.setZoom(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), canvasPerCss: pixelRatio() }) : this.stoneHeld ? this.heldZoom() : wheelZoom(Math.min(w, h), this.wheel));
+    this.cameras.main.setZoom(app.painted ? app.painted.zoom({ cssHeight: h / pixelRatio(), deviceRatio: deviceRatio() }) : this.stoneHeld ? this.heldZoom() : wheelZoom(Math.min(w, h), this.wheel));
     this.shade.setSize(w, h);
     this.frameKey = '';
     this.drawFrame();

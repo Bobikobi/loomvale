@@ -99,15 +99,13 @@ switch (command) {
     // the boot's sprites in a few sheets beside the loose files (tools/src/kit/atlas.ts)
     const publicDir = join(REPO_ROOT, 'game', 'public');
     const atlas = writeAtlas(b.sprites, publicDir);
-    // the painted lands' cast and kit objects reduced from their native sheets (tools/src/kit/cast-scale.ts): the sheets beside the kit, the overlay the painted mount lays on the
-    // bundle's sprites, and the atlas of the table with it laid on (the pixel game keeps the bundle and `atlas` above as they are)
+    // the painted lands' cast and kit objects at their native sheets (tools/src/kit/cast-scale.ts): the overlay the painted mount lays on the bundle's sprites says only how
+    // large each stands (its density); the sheets are the kit's own, so the one atlas above serves both grounds
     const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir);
     writeFileSync(join(generated, 'cast-scale.json'), JSON.stringify(cast.overlay));
-    const paintedSprites = Object.fromEntries(Object.entries(b.sprites).map(([ref, s]) => [ref, cast.overlay[ref] ? { ...s, ...cast.overlay[ref] } : s]));
-    const castAtlas = writeAtlas(paintedSprites as Record<string, { url: string; clip?: unknown }>, publicDir, 'atlas-cast');
     console.log(`bundle ${b.tag}: ${Object.keys(b.items).length} items, ${Object.keys(b.instances).length} placed nodes, ${Object.keys(b.sprites).length} sprites`);
     console.log(`kit atlas: ${atlas.files} files in ${atlas.sheets} sheets${atlas.left ? `, ${atlas.left} too big for a sheet (loaded loose)` : ''}`);
-    console.log(`cast scale: ${cast.report.sprites} sprites reduced in ${cast.report.files} sheets; painted atlas: ${castAtlas.files} files in ${castAtlas.sheets} sheets`);
+    console.log(`cast scale: ${cast.report.sprites} sprites at their native sheets, ${Object.keys(cast.report.cut).length} hand-cut`);
     // the painted lands' pictures beside the page, each verified against its manifest (tools/src/painted-store.ts); a byte that does not match stops the bundle
     try {
       for (const line of await fetchAll({ manifestDir: PAINTED_MANIFESTS, cache: PAINTED_CACHE, out: PAINTED_OUT, store: process.env.PAINTED_STORE, required: process.env.PAINTED_REQUIRED === '1' })) console.log(line);
