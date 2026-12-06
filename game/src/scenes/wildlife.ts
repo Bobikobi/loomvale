@@ -1,7 +1,7 @@
 /**
  * The valley's animals on the screen (public #916): the kernel steps them (`wildStep`, DECISIONS 2026-11-27) in a world this layer
  * holds for the session, and each one shown is drawn from its kind's sheets in the kit (`creature_clip`), the sheet of its heading,
- * walk while it moves, an individual idle rhythm while it stands, and graze, drink or alert where the kit has that sheet, following
+ * walk while it moves (run, where the kit has that sheet, while it flees), an individual idle rhythm while it stands, and graze, drink or alert where the kit has that sheet, following
  * the drawn wolf (DECISIONS 2026-11-27 "The drawn wolf stands in the valley"). A kind whose sheets are not all loaded draws its still (`still_of`) when the kit has one, else nothing; a sheet that lands
  * in the kit later is picked up with no code change. Display only: every rule is the kernel's.
  */
@@ -11,7 +11,7 @@ import { type CreatureSprites, creatureFrame, creatureSheets, creatureX, viewOfH
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
-import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet } from '../wild-view';
+import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet, wildRuns } from '../wild-view';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -132,15 +132,17 @@ export class WildLife {
   }
 
   /**
-   * The sheet of the way it heads (a right-facing animal is the left sheet flipped): walk while its drawn place moves (a flight
-   * plays it faster, by the tiles it covers in a think over a walk's), idle while it stands, and graze, drink or alert from the
+   * The sheet of the way it heads (a right-facing animal is the left sheet flipped): walk while its drawn place moves, run while
+   * it flees or outpaces a walk (with no run sheet, the walk played faster, by the tiles it covers in a think over a walk's; a
+   * run sheet plays at its own pace), idle while it stands, and graze, drink or alert from the
    * first frame as it enters that pose. Its feet on (x, y). Says whether the code lowers the head: a head that should be down
    * and has no sheet for it.
    */
   private dress(d: Drawn, kind: string, c: { id: number; state: Creature['state'] }, drawn: ReturnType<typeof wildPose>, now: number, x: number, y: number): boolean {
     const face = viewOfHeading(drawn.heading, d.dir);
     if (face) d.dir = face.dir;
-    const { verb, found, dip } = wildSheet(this.b.sprites as CreatureSprites, kind, drawn.pose, c.state, d.dir);
+    const walkTiles = THINK_MS / this.b.params.walk_step_ms;
+    const { verb, found, dip } = wildSheet(this.b.sprites as CreatureSprites, kind, drawn.pose, c.state, d.dir, wildRuns(drawn.tiles, this.b.params.walk_step_ms));
     if (!found) return dip;
     if (verb !== d.verb) {
       d.verb = verb;
@@ -151,7 +153,6 @@ export class WildLife {
       d.spr.setOrigin(0.5, found.anchor[1] / found.h);
       d.key = found.key;
     }
-    const walkTiles = THINK_MS / this.b.params.walk_step_ms;
     const quick = verb === 'walk' && drawn.tiles > walkTiles ? walkTiles / drawn.tiles : 1;
     // an idle sheet standing in for a pose it does not draw is held on its first frame
     const elapsed = verb === 'idle' ? (drawn.pose === 'idle' ? wildIdleElapsed(c.id, now, found) : 0) : now - d.start;

@@ -57,7 +57,7 @@ describe('the schema refuses a creature clip that cannot be played, naming the f
   });
 
   test('the standing verbs of an animal, and a lead that is a whole number of frames', () => {
-    for (const verb of ['graze', 'drink', 'alert']) expect(refuse('verb', verb), verb).toEqual([]);
+    for (const verb of ['graze', 'drink', 'alert', 'run']) expect(refuse('verb', verb), verb).toEqual([]);
     for (const bad of [0, 64, 1.5, '3', null]) expect(refuse('lead', bad).some((i) => i.path.endsWith('/creature_clip/lead')), JSON.stringify(bad)).toBe(true);
     expect(refuse('lead', 3)).toEqual([]);
   });
