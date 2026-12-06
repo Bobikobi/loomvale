@@ -4,7 +4,8 @@
   rowcut.py KIND GRID VIEW VERB OUT [--flip] [--n N] [--lead L]     (run from the repo root)
 
 KIND is hare or roe, VIEW left, front or back, VERB run, alert, graze or drink; GRID is one row of figures on flat grey, N of them (8 for a run, graze or drink, 5 for an
-alert when left out), and any other count stops the cut. --flip mirrors each figure of a row drawn facing right and keeps their order.
+alert when left out; the hare's graze and drink from the side have 10, so `--n 10`), and any other count stops the cut. A graze or drink from the
+side also needs `--lead L`, how many of its first figures are played once (3 for the hare); it is read for no other clip. --flip mirrors each figure of a row drawn facing right and keeps their order.
 OUT gets KIND_VERB_VIEW_fNN.png (128x128 kit frames, replacing an earlier cut's) and numbers.json. rc.py stands every figure on the ground row and sizes it against the idle; a bound has frames in
 the air and a rearing animal grows taller than its idle, so this cutter differs from it in two things and draws no pixel either way:
   - one scale for the whole row. run: the square root of the shipped walk's median opaque area over the row's. alert: halfway (geometric)
@@ -140,6 +141,13 @@ def place_x(m, view, verb, idle, walk, idles=None, lead=False):
 def cut(kind, grid, view, verb, out, flip=False, count=None, lead=0):
     if kind not in KINDS or view not in VIEWS or verb not in FIGURES:
         raise SystemExit(f"KIND is one of {KINDS}, VIEW of {VIEWS}, VERB of {tuple(FIGURES)}; got {kind} {view} {verb}")
+    side_lead = verb in ("graze", "drink") and view == "left"
+    if side_lead and lead < 1:
+        raise SystemExit(f"a {verb} from the side needs --lead: the figures played once (the shipped hare's has 3 of 10)")
+    if lead and not side_lead:
+        raise SystemExit(f"--lead is read for a graze or drink from the side only; got {verb} {view}")
+    if lead and lead >= (count or FIGURES[verb]):
+        raise SystemExit(f"--lead {lead} leaves no figure for the loop of {count or FIGURES[verb]}")
     colours = colours_of(kind)
     figs = figures(grid, count or FIGURES[verb], flip)
     out = Path(out)

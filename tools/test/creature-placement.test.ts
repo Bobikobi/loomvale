@@ -154,4 +154,17 @@ describe('a creature that stops to eat or look up stays where it stood', () => {
       expect(leadOutside(s, frames, idleOf(s)), `moved ${dx}`).toBeGreaterThan(0);
     }
   });
+
+  test.each(led.filter(({ s }) => s.creature_clip!.view === 'left').map((x) => [x.key, x] as const))('a lead frame of %s drawn one placed pixel past the edge of its band is caught', (_key, { dir, s }) => {
+    const idle = idleOf(s);
+    const frames = framesOf(dir, s);
+    const ends = [placed(idle.s, rearHoof(framesOf(idle.dir, idle.s)[0]!)), placed(s, rearHoof(frames[s.creature_clip!.lead!]!))];
+    const at = placed(s, rearHoof(frames[1]!));
+    const fit = s.creature_clip!.fit_permille ?? 1000;
+    const past = (edge: number, sign: 1 | -1) => sign * Math.ceil(((edge - at) * sign + 1) * 1000 / fit);
+    for (const dx of [past(Math.max(...ends) + BAR, 1), past(Math.min(...ends) - BAR, -1)]) {
+      const moved = frames.map((f, i) => (i === 1 ? f.map(([x, y]): Pixel => [x + dx, y]) : f));
+      expect(leadOutside(s, moved, idle), `moved ${dx}`).toBeGreaterThan(0);
+    }
+  });
 });
