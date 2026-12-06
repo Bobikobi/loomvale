@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 
 import { loadBases } from '../kit/bases.js';
-import { ADULT, NOT_WORLD, passes, scaleKindOf, type ScaleKind } from '../kit/scale.js';
+import { ADULT, INKLESS, NOT_WORLD, passes, scaleKindOf, type ScaleKind } from '../kit/scale.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const KITS_DIR = join(ROOT, 'content', 'kit');
@@ -170,7 +170,7 @@ export function measureKits(root = KITS_DIR): { adultUnits: number; adultPx: num
   const rows: Row[] = [];
   for (const kit of kits) {
     for (const [name, s] of Object.entries(kit.sprites)) {
-      if (NOT_WORLD.includes(name.split('/')[0] ?? '')) continue;
+      if (NOT_WORLD.includes(name.split('/')[0] ?? '') || INKLESS.includes(name)) continue;
       const density = s.density ?? 1;
       const px = read(kit.dir, s);
       const units = (px * (s.clip?.fit_permille ?? s.creature_clip?.fit_permille ?? 1000)) / 1000 / density;

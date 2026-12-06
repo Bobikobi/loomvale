@@ -1,0 +1,202 @@
+import { afterEach, expect, test, vi } from 'vitest';
+
+class FakeNode {
+  readonly outputs: FakeNode[] = [];
+
+  connect<T extends FakeNode>(node: T): T {
+    this.outputs.push(node);
+    return node;
+  }
+}
+
+class FakeParam extends FakeNode {
+  value = 0;
+  readonly targets: { value: number; at: number; constant: number }[] = [];
+  readonly setValueAtTime = vi.fn();
+  readonly linearRampToValueAtTime = vi.fn();
+  readonly exponentialRampToValueAtTime = vi.fn();
+  readonly cancelScheduledValues = vi.fn();
+
+  setTargetAtTime(value: number, at: number, constant: number): void {
+    this.targets.push({ value, at, constant });
+  }
+}
+
+class FakeGain extends FakeNode {
+  readonly gain = new FakeParam();
+}
+
+class FakeFilter extends FakeNode {
+  readonly frequency = new FakeParam();
+  readonly Q = new FakeParam();
+}
+
+class FakeSource extends FakeNode {
+  loop = false;
+  readonly start = vi.fn();
+  readonly stop = vi.fn();
+}
+
+class FakeContext {
+  state = 'suspended';
+  currentTime = 10;
+  readonly sampleRate = 8_000;
+  readonly destination = new FakeNode();
+  readonly sources: FakeSource[] = [];
+
+  async resume(): Promise<void> {
+    this.state = 'running';
+  }
+
+  createGain(): FakeGain {
+    return new FakeGain();
+  }
+
+  createStereoPanner(): FakeNode {
+    return Object.assign(new FakeNode(), { pan: new FakeParam() });
+  }
+
+  createBiquadFilter(): FakeFilter {
+    return new FakeFilter();
+  }
+
+  createBufferSource(): FakeSource {
+    const source = new FakeSource();
+    this.sources.push(source);
+    return source;
+  }
+
+  createBuffer(_channels: number, length: number): { getChannelData(): Float32Array } {
+    const samples = new Float32Array(length);
+    return { getChannelData: () => samples };
+  }
+
+  createOscillator(): FakeNode {
+    return Object.assign(new FakeSource(), { frequency: new FakeParam(), setPeriodicWave: vi.fn() });
+  }
+
+  createPeriodicWave(): object {
+    return {};
+  }
+
+  createDynamicsCompressor(): FakeNode {
+    return Object.assign(new FakeNode(), { threshold: new FakeParam(), ratio: new FakeParam() });
+  }
+
+  createAnalyser(): FakeNode {
+    return new FakeNode();
+  }
+}
+
+async function startAudio(rainLevel = 0, windLevel = 0) {
+  vi.useFakeTimers();
+  vi.resetModules();
+  const context = new FakeContext();
+  vi.stubGlobal('AudioContext', function () { return context; });
+  const { sound } = await import('../../src/audio');
+  sound.weather(rainLevel, windLevel, false);
+  expect(context.sources).toHaveLength(0);
+  sound.unlock();
+  await Promise.resolve();
+
+  const [rain, wind] = context.sources.slice(-2) as [FakeSource, FakeSource];
+  const rainCutoff = rain.outputs[0]!.outputs[0] as FakeFilter;
+  const drip = rain.outputs[1]!.outputs[0] as FakeGain;
+  const windBand = wind.outputs[0] as FakeFilter;
+  const rainOut = rainCutoff.outputs[0] as FakeGain;
+  const windOut = windBand.outputs[0] as FakeGain;
+  return { sound, context, rain, wind, rainCutoff, drip, windBand, rainOut, windOut };
+}
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+test('rain follows the visible rain level and gets quieter and duller inside', async () => {
+  const { sound, context, rainOut, rainCutoff } = await startAudio(0.5);
+  const outside = rainOut.gain.targets.at(-1)!;
+  expect(rainOut.gain.value).toBe(0);
+  expect(outside.value).toBeGreaterThan(0);
+  expect(outside.at).toBe(context.currentTime);
+  expect(outside.constant * 3).toBeGreaterThanOrEqual(1);
+  const bright = rainCutoff.frequency.targets.at(-1)!.value;
+
+  context.currentTime += 0.25;
+  sound.weather(1, 0, false);
+  expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(outside.value * 2);
+  sound.weather(1, 0, true);
+  expect(rainOut.gain.targets.at(-1)!.value).toBeLessThan(outside.value);
+  expect(rainCutoff.frequency.targets.at(-1)!.value).toBeLessThan(bright);
+  sound.weather(1, 0, false);
+  expect(rainCutoff.frequency.targets.at(-1)!.value).toBe(bright);
+  sound.weather(0, 0, false);
+  expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0, constant: outside.constant });
+});
+
+test('the wind gain and band rise with the gust and fade to calm', async () => {
+  const { sound, context, windOut, windBand, rainOut } = await startAudio();
+  expect(windOut.gain.value).toBe(0);
+  expect(rainOut.gain.value).toBe(0);
+  sound.weather(0, 0.3, false);
+  const soft = windOut.gain.targets.at(-1)!;
+  const low = windBand.frequency.targets.at(-1)!.value;
+  expect(soft.value).toBeGreaterThan(0);
+  context.currentTime += 0.25;
+  sound.weather(0, 0.9, false);
+  expect(windOut.gain.targets.at(-1)!.value).toBeCloseTo(soft.value * 3);
+  expect(windBand.frequency.targets.at(-1)!.value).toBeGreaterThan(low);
+  sound.weather(0, 0, false);
+  expect(windOut.gain.targets.at(-1)).toMatchObject({ value: 0, constant: soft.constant });
+  expect(windBand.frequency.targets.at(-1)!.value).toBeLessThan(low);
+  expect(rainOut.gain.targets).toEqual([]);
+});
+
+test('both loops stay on the muted bus through weather, shelter and time-of-day changes', async () => {
+  const { sound, context, rain, wind, rainOut, windOut } = await startAudio(0.4, 0.6);
+  const sourceCount = context.sources.length;
+  const ambience = rainOut.outputs[0] as FakeGain;
+  expect(windOut.outputs).toEqual([ambience]);
+  expect(ambience.gain.value).toBe(0.5);
+  const master = ambience.outputs[0] as FakeGain;
+  expect(master.outputs[0]!.outputs).toContain(context.destination);
+
+  sound.setMuted(true);
+  expect(master.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, context.currentTime + 0.05);
+  sound.ambience('day');
+  sound.weather(0.4, 0.7, true);
+  sound.weather(0, 0, false);
+  sound.weather(0.9, 0.2, false);
+  sound.setMuted(false);
+  expect(master.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0.8, context.currentTime + 0.05);
+  expect(context.sources).toHaveLength(sourceCount);
+  for (const source of [rain, wind]) {
+    expect(source.loop).toBe(true);
+    expect(source.start).toHaveBeenCalledTimes(1);
+    expect(source.stop).not.toHaveBeenCalled();
+  }
+});
+
+test('drips use the running rain loop at spaced gaps and stop when dry', async () => {
+  const { sound, context, drip, rainCutoff } = await startAudio();
+  expect(drip.outputs).toEqual([rainCutoff]);
+  vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.99);
+  sound.weather(1, 0, false);
+  context.currentTime = 10.5;
+  sound.weather(1, 0, false);
+  expect(drip.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+  context.currentTime = 10.75;
+  sound.weather(1, 0, false);
+  expect(drip.gain.linearRampToValueAtTime).toHaveBeenCalledTimes(1);
+  context.currentTime = 11.5;
+  sound.weather(1, 0, false);
+  expect(drip.gain.linearRampToValueAtTime).toHaveBeenCalledTimes(1);
+  context.currentTime = 13;
+  sound.weather(1, 0, false);
+  expect(drip.gain.linearRampToValueAtTime).toHaveBeenCalledTimes(2);
+  context.currentTime = 16;
+  sound.weather(0, 0, false);
+  expect(drip.gain.linearRampToValueAtTime).toHaveBeenCalledTimes(2);
+});

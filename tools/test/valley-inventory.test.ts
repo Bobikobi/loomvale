@@ -156,6 +156,13 @@ describe('buildInventory on a synthetic valley', () => {
     expect(byId(inv.rows, 'core/hare@1,1')).toMatchObject({ kind: 'creature', state: 'missing' });
   });
 
+  it('a creature with no walk or idle sheet is missing it; a graze, drink, alert or run with no sheet is drawn by code', () => {
+    for (const verb of ['walk', 'idle']) expect(byId(inv.rows, `core/roe:${verb}:left`).state).toBe('missing');
+    for (const verb of ['graze', 'drink', 'alert', 'run']) expect(byId(inv.rows, `core/roe:${verb}:left`).state).toBe('code-drawn');
+    expect(byId(inv.rows, 'core/roe:run:left').note).toContain('walk sheet');
+    expect(byId(inv.rows, 'core/roe:alert:left').note).toContain('idle sheet');
+  });
+
   it('has a row per verb, race and view for the figure: a clip with no sheet is code-drawn, one with a sheet is a drawn clip', () => {
     const clips = inv.rows.filter((r) => r.kind === 'figure clip' && r.id.startsWith('core/elf:') && !r.id.includes(':walk'));
     expect(clips).toHaveLength(CLIP_VERBS.length * CLIP_VIEWS.length);

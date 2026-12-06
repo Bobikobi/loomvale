@@ -130,12 +130,20 @@ describe('the opening handover (NEXT 18 d)', () => {
   });
 
   test('a step the phone took and the server cannot, a jump across the map, is refused whole', async () => {
-    // the explorer walks fifteen tiles to the glint by the bridge before it digs
+    // the explorer walks to the glint by the bridge before it digs (on V1, the hand-drawn valley, the glint lies a few tiles from the wake: it was fifteen)
     const { upload } = await captured(STARTS[2]);
     // that walk taken out, and the dig made from where the walk began: the phone checks the travel of a walked
-    // tile only, so it digs at once from afar; the server checks the tile of every step
-    const task = upload.log.findIndex((entry, index) => index > 0 && entry.a.t !== 'move');
-    const walked = 1;
+    // tile only, so it digs at once from afar; the server checks the tile of every step. On V1 the glint lies two
+    // tiles from the wake, so the walk taken out is the longest run of steps in the opening: the road to the bridge
+    let from = 1;
+    let best = { from: 0, to: 0 };
+    for (let index = 1; index <= upload.log.length; index++) {
+      if (index < upload.log.length && upload.log[index]!.a.t === 'move') continue;
+      if (index - from > best.to - best.from) best = { from, to: index };
+      from = index + 1;
+    }
+    const task = best.to;
+    const walked = best.from;
     expect(task - walked).toBeGreaterThan(4);
     const log = [upload.log[0]!, { a: upload.log[task]!.a, tick: upload.log[walked]!.tick }, ...upload.log.slice(task + 1)];
     const state = phonePlays(log);

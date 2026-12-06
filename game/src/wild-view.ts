@@ -4,13 +4,16 @@
  * water or a wall. The drawing runs one think behind the kernel, the usual interpolation delay. Display only, pure.
  */
 import { THINK_MS, type Creature, type WildAnimal, wildHeadDown } from '@game/kernel';
+import type { CreatureClipInfo } from '@game/schema';
+import { type CreatureSprites, type FoundCreature, creatureClipFor } from './clips';
+import type { Dir } from './input';
 
 export interface WildDrawn {
   /** tiles, fractional while it walks */
   at: [number, number];
   /** the unit step it is walking along now, or the way it faces when it stands */
   heading: [number, number];
-  /** tiles it covers in this think: 0 standing, about 4 at a walk, 8 at a run */
+  /** tiles it covers in this think: 0 standing, 1 or 2 at a walk and 3 or 4 at a run at the shipped paces */
   tiles: number;
 }
 
@@ -41,6 +44,12 @@ export function wildIdleTime(id: number, now: number, loopMs: number): number {
   return (phase * loopMs + now * pace) % loopMs;
 }
 
+/** How far into its idle sheet a standing animal is: at its own phase inside the loop. A sheet's lead plays once, on entering a
+ *  verb, and a standing animal's phase starts anywhere, so an idle lead is behind it and only the frames after it repeat. */
+export function wildIdleElapsed(id: number, now: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
+  return c.lead * c.frame_ms + wildIdleTime(id, now, (c.frames - c.lead) * c.frame_ms);
+}
+
 /** A turn during an idle beat, with a small shuffle of the feet in tile units. */
 function wildIdleBeat(c: Pick<Creature, 'state' | 'id' | 'since' | 'face'>, tick: number): { heading: [number, number]; shuffle: number } | undefined {
   if (c.state !== 'IDLE') return;
@@ -69,4 +78,34 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
     tiles: 0,
     pose: shuffle > 0 ? 'walk' : 'idle',
   };
+}
+
+export type WildVerb = CreatureClipInfo['verb'];
+
+/** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
+export function wildRuns(tiles: number, walkStepMs: number): boolean {
+  return tiles > Math.ceil(THINK_MS / walkStepMs);
+}
+
+/**
+ * The verb a pose asks for. A moving animal runs when it flees, or when it covers more tiles in a think than a walk does (`fast`:
+ * the last think of a flight can end in another state). A lowered head is drinking when the animal is at the water, grazing otherwise.
+ */
+export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], fast = false): WildVerb {
+  if (pose === 'walk') return fast || state === 'FLEE' ? 'run' : 'walk';
+  if (pose !== 'lowered') return pose;
+  return state === 'DRINK' ? 'drink' : 'graze';
+}
+
+/**
+ * The sheet a posed animal shows facing `dir`, and whether the code lowers its head. A running animal with no run sheet for this
+ * kind and view shows its walk sheet. Any other pose with no sheet of its own shows the idle sheet, held still when it is not
+ * idle, and a head that should be down is then lowered by code (`dip`).
+ */
+export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir, fast = false): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
+  const asked = wildVerb(pose, state, fast);
+  const own = creatureClipFor(sprites, kind, asked, dir);
+  if (own) return { verb: asked, found: own, dip: false };
+  const verb: WildVerb = asked === 'walk' || asked === 'run' ? 'walk' : 'idle';
+  return { verb, found: creatureClipFor(sprites, kind, verb, dir), dip: pose === 'lowered' };
 }

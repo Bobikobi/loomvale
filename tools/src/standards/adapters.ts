@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { REPO_ROOT } from '../load';
 import { STANDARDS_DIR, readStandard, recompute, type Adapter, type BlindSpot, type Example, type Recomputed } from './standard';
 import { CLIP_SCORER, CLIP_THRESHOLD, failedGates, scoreClip, type ClipNumbers } from './clip-score';
-import { GRADE_SCORER, gridFromBase64, scoreGrids } from './grade-score';
+import { GRADE_SCORER, TERM_BAND, gradeScore, gridFromBase64, readTerms, scoreGrids } from './grade-score';
 import type { ToolId, VerdictRow } from './verdict';
 
 export interface GradeFixture { result: string; target: string }
@@ -46,19 +46,32 @@ export const gradeAdapter: Adapter<GradeCtx> = {
   examples: (row, ctx): Example[] => {
     const f = ctx.fixtures[row.id];
     const recorded = row.numbers?.['score'];
-    const score = f === undefined ? recorded : scoreFixture(f);
-    if (score === undefined) return [];
-    if (recorded !== undefined && score !== recorded) {
-      throw new Error(`grade score mismatch for ${row.id}: ledger ${recorded}, scorer ${score}`);
+    const distance = f === undefined ? recorded : scoreFixture(f);
+    if (distance === undefined) return [];
+    if (recorded !== undefined && distance !== recorded) {
+      throw new Error(`grade score mismatch for ${row.id}: ledger ${recorded}, scorer ${distance}`);
     }
-    return [{ id: row.id, row: row.id, by: 'owner', label: row.what, score }];
+    const reads = readTerms(row.numbers);
+    return [{
+      id: row.id, row: row.id, by: 'owner', label: row.what, score: gradeScore(distance, row.numbers),
+      ...(reads === null ? {} : { ratios: Object.fromEntries(reads.map((r) => [r.term, r.ratio])) }),
+    }];
   },
-  findingDetail: ({ liked, mustFail, margin }) => {
-    const hours = new Set([...liked, ...mustFail].map((e) => e.id));
-    if (hours.size === 3 && ['day', 'sunset', 'evening'].every((hour) => hours.has(`hub:valley-grade-result:${hour}`))) {
-      return `The margin is thin: ${margin} dE on three pictures at shipped hours day 13:24, sunset 18:30 and evening 20:30.`;
-    }
-    return '';
+  findingDetail: ({ liked, mustFail }) => {
+    const shown = (e: Example): string => `${e.id.split(':').pop()} ${e.score}`;
+    const out = [`The look terms (ratio to the target on the full-resolution frame, band ${TERM_BAND * 100}%, one point per percentage point outside it) are part of the score.`];
+    if (liked.length === 0) out.push('The live liked set for the grade is empty (the 29.11 liked rows were superseded by his 30.11 answers on the same pictures), so the threshold is STALE until a new liked frame exists.');
+    const fresh = mustFail.filter((e) => e.id.endsWith('-1130'));
+    if (fresh.length === 3) {
+      const out1130 = (e: Example): string => {
+        const off = Object.entries(e.ratios ?? {}).filter(([, v]) => Math.abs(v - 1) > TERM_BAND).map(([k, v]) => `${k} ${v}`);
+        return `${e.id.split(':').pop()?.replace('-1130', '')} ${e.score}${off.length === 0 ? ' (every term inside the band)' : ` (outside: ${off.join(', ')})`}`;
+      };
+      out.push(`His 30.11 rejections (same pictures as the 29.11 yes): ${fresh.map(out1130).join('; ')}.`);
+      out.push('The blurred distance alone passed day and sunset (10.64, 12.52 against 13.48); the terms catch sunset (hue spread, local contrast) and evening, not day: its frame is inside the band on every term, and his day words (shine on reflective objects, a shadow matched to the hour) are local, which global terms cannot read. Day is a known miss.');
+      out.push('Next: the shadows check (#1075) and the shine work (#1076) bring numbers for the day; the grade standard takes them when they land.');
+    } else out.push(`Rejected ${mustFail.map(shown).join(', ')}.`);
+    return out.join(' ');
   },
 };
 

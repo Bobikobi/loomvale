@@ -386,8 +386,7 @@ The [pricing page](https://www.tripo3d.ai/pricing) lists the free plan as "Publi
 ### Mixamo
 
 No Mixamo file was made. Adobe's terms allow Mixamo characters and clips inside a shipped game but
-not as stand-alone files, so they never go into this repository (details and links in
-[character-sources.md](character-sources.md)).
+not as stand-alone files, so they stay outside this repository. A comparison study (kept private) records the source details.
 
 ### What may sit in this repository
 
@@ -419,7 +418,7 @@ clips (addendum). Both load in the cell
 trial with `?look=meshy-warrior` and `?look=meshy-mage`.
 
 Raw AI output is generally not protected by copyright: under the US Copyright Office guidance and
-Thaler v. Perlmutter (see rule 11 in [character-sources.md](character-sources.md)), a mesh or
+Thaler v. Perlmutter, cited in a comparison study (kept private), a mesh or
 texture generated without human authorship has no author. Whatever label it carries, an unedited
 Meshy mesh is therefore not the project's own work; only hand-edited layers (re-weighted skinning,
 repainted textures, re-sculpted anatomy, the project's own concept art fed in) would be. Keeping

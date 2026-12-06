@@ -2,7 +2,7 @@
  * Lines that wait for the world (docs/design/STORY.md section 5, GRUNT S-1).
  * A condition reads the state and changes nothing; of the remarks that hold
  * and have not been said, the highest priority wins, then the most specific,
- * then the first in the file (salience, as in Valve's dynamic dialogue).
+ * then the first in the file.
  */
 import type { WhenDef } from '@game/schema';
 

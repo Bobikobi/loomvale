@@ -1,5 +1,7 @@
 # Stills
 
+For a defect in a streamed painted land, run `pnpm painted:origin --shot engine.png --view view.json --box x,y,w,h [--scene valley-v1] [--out dir]` with the screen-pixel rectangle from the original still. A shooting script can save the matching art-pixel camera box by calling `writePaintedView(page, file)` while the camera is held for the still. The tool uses the same shipped ground and wall plates as `pnpm painted:gate`, with Python 3 and Pillow for WebP, and saves a 4× nearest-neighbour plate, engine and difference strip in `.scratch/stills-painted-origin` by default. The output names the unit and scene tile at the box's top-left and gives the box in unit-local art pixels. The difference is the mean RGB distance after subtracting each image's four-art-pixel surrounding ring. Up to 8% reads `PLATE`, and above 8% reads `ENGINE`. [Camera helper](../src/painted-view.ts) · [Painted gate](../src/painted-gate.ts)
+
 The scripts that compose direction stills. One command re-makes the 2026-10-20 art ladder and checks every frame:
 
 ```sh

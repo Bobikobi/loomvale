@@ -1,6 +1,6 @@
 /** Crossfaded procedural day and night beds with cancellable wildlife timers. */
 import { playSfx } from './sfx';
-import { noiseBuffer, wavePeriodic } from './synth';
+import { wavePeriodic } from './synth';
 
 export type AmbienceKind = 'day' | 'night';
 
@@ -47,26 +47,6 @@ export class AmbiencePlayer {
   }
 
   private startDay(bed: Bed): void {
-    const now = this.context.currentTime;
-    const wind = this.context.createBufferSource();
-    const filter = this.context.createBiquadFilter();
-    const lfo = this.context.createOscillator();
-    const depth = this.context.createGain();
-    const gain = this.context.createGain();
-    wind.buffer = noiseBuffer(this.context);
-    wind.loop = true;
-    filter.type = 'bandpass';
-    filter.frequency.value = 600;
-    filter.Q.value = 0.7;
-    lfo.frequency.value = 1 / 9;
-    depth.gain.value = 300;
-    gain.gain.value = 0.35;
-    lfo.connect(depth).connect(filter.frequency);
-    wind.connect(filter).connect(gain).connect(bed.gain);
-    wind.start(now);
-    lfo.start(now);
-    bed.sources.push(wind, lfo);
-
     const birds = (): void => {
       if (bed.stopped) return;
       const at = this.context.currentTime + 0.02;

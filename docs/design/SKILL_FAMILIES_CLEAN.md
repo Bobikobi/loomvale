@@ -1,6 +1,6 @@
 # A first set of making families - clean proposal
 
-Built only from SURVEY.md (same folder; `[S#]` points to its source table) and the owner's rule:
+Built only from a comparison study (kept private), whose source table defines the `[S#]` citations and the owner's rule:
 no family is harder to develop than another, and going deep in a family makes life easier
 *inside that family* - clothing for the clothier, weapons for the weapon maker, food for the cook.
 

@@ -1,6 +1,7 @@
 // Sign-in for the developers' area (public #727, stage 2) on a fake store and a fake provider: no network, no secret.
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import type { APIContext } from 'astro';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_RATE,
   callback,
@@ -22,6 +23,8 @@ import {
   type UserRecord,
 } from '../src/dev/auth';
 import type { DevStore } from '../src/dev/store';
+import { GET as startRoute } from '../src/pages/api/dev/auth/[provider]/start';
+import { GET as meRoute } from '../src/pages/api/dev/me';
 import { FakeStore } from './dev-fake-store';
 
 const ORIGIN = 'https://loomvale.vercel.app';
@@ -84,6 +87,29 @@ async function signIn(provider: 'google' | 'github', over: { code?: string; next
 }
 
 describe('built closed', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['missing', 'invalid'] as const)('answers at the HTTP routes with %s store configuration and no OAuth credentials', async (kind) => {
+    for (const name of [...Object.keys(ENV), 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) vi.stubEnv(name, undefined);
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', kind === 'invalid' ? 'invalid-url' : undefined);
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', kind === 'invalid' ? 'unused' : undefined);
+
+    const session = await meRoute({ request: req('/api/dev/me/') } as APIContext);
+    expect(session.status).toBe(200);
+    expect(await session.json()).toEqual({ signedIn: false, open: [] });
+
+    for (const provider of ['google', 'github']) {
+      const context: Pick<APIContext, 'request' | 'params'> = {
+        request: req(`/api/dev/auth/${provider}/start/`),
+        params: { provider },
+      };
+      const response = await startRoute(context as APIContext);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/developers/join/?signin=soon');
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+  });
+
   it('a provider without both variables, or with no store, or on a preview address, sends the visitor to the landing, opens nothing', async () => {
     for (const d of [deps({ env: {} }), deps({ env: { DEV_GOOGLE_CLIENT_ID: 'x' } }), deps({}, null)]) {
       const res = await start(req('/api/dev/auth/google/start'), 'google', d);

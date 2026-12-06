@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
-import { wildDrawnAt, wildIdleTime, wildPose } from '../src/wild-view';
+import { creatureFrame, type CreatureSprites } from '../src/clips';
+import { wildDrawnAt, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildVerb } from '../src/wild-view';
+import params from '../../content/core/params.json';
 
 type Sample = Parameters<typeof wildDrawnAt>[0];
 function animal({ c, ...over }: Partial<Omit<Sample, 'c'>> & { c?: Partial<Creature> } = {}): Sample & { kind: string } {
@@ -73,5 +75,85 @@ describe('the drawn place of a stepped animal', () => {
     expect(wildPose(drink, wildDrawnAt(drink, arrival), arrival)).toMatchObject({ at: [6, 5], heading: [0, -1], pose: 'lowered' });
     const graze = animal({ c: { state: 'GRAZE', up: 2 } });
     expect(wildPose(graze, wildDrawnAt(graze, arrival), arrival).pose).toBe('idle');
+  });
+});
+
+/** A kit of one animal: every sheet of `verbs` in every view. */
+function sheets(...verbs: string[]): CreatureSprites {
+  const out: Record<string, unknown> = {};
+  for (const verb of verbs) {
+    for (const view of ['left', 'front', 'back']) out[`${verb}_${view}`] = { url: '', w: 128, h: 128, frames: 8, density: 4, creature_clip: { creature: 'core/roe', view, verb, frame_ms: 150, anchor: [64, 104] } };
+  }
+  return out as unknown as CreatureSprites;
+}
+
+describe('the sheet a posed animal shows', () => {
+  const all = sheets('walk', 'idle', 'graze', 'drink', 'alert', 'run');
+  const cases = [
+    { pose: 'walk', state: 'GRAZE', verb: 'walk' },
+    { pose: 'idle', state: 'IDLE', verb: 'idle' },
+    { pose: 'alert', state: 'ALERT', verb: 'alert' },
+    { pose: 'lowered', state: 'GRAZE', verb: 'graze' },
+    { pose: 'lowered', state: 'DRINK', verb: 'drink' },
+    { pose: 'walk', state: 'FLEE', verb: 'run' },
+  ] as const;
+
+  test.each(cases)('$pose in $state plays $verb, with no code dip', ({ pose, state, verb }) => {
+    expect(wildVerb(pose, state)).toBe(verb);
+    expect(wildSheet(all, 'core/roe', pose, state, 'left')).toMatchObject({ verb, dip: false, found: { key: `${verb}_left` } });
+  });
+
+  test('a head that should be down with no sheet for it shows the idle sheet and keeps the code dip', () => {
+    const noDrinkBack = { ...all };
+    delete (noDrinkBack as Record<string, unknown>).drink_back;
+    expect(wildSheet(noDrinkBack, 'core/roe', 'lowered', 'DRINK', 'up')).toMatchObject({ verb: 'idle', dip: true, found: { key: 'idle_back' } });
+    expect(wildSheet(noDrinkBack, 'core/roe', 'lowered', 'DRINK', 'down')).toMatchObject({ verb: 'drink', dip: false });
+    expect(wildSheet(sheets('walk', 'idle'), 'core/hare', 'lowered', 'GRAZE', 'left')).toMatchObject({ verb: 'idle', dip: true, found: undefined });
+    expect(wildSheet(sheets('walk', 'idle'), 'core/roe', 'lowered', 'GRAZE', 'left')).toMatchObject({ verb: 'idle', dip: true });
+  });
+
+  test('an animal that covers more tiles in a think than a walk does runs, whatever its state has become', () => {
+    expect(wildVerb('walk', 'ALERT', true)).toBe('run');
+    expect(wildVerb('walk', 'RETURN', false)).toBe('walk');
+    expect(wildSheet(all, 'core/roe', 'walk', 'ALERT', 'left', true)).toMatchObject({ verb: 'run', found: { key: 'run_left' } });
+    // speed alone makes nothing but a moving pose run
+    expect(wildVerb('idle', 'FLEE', true)).toBe('idle');
+  });
+
+  test('at the shipped paces a walking think never counts as a run, and a running think always does', () => {
+    const walk = params.params.walk_step_ms.value;
+    const run = Math.floor(walk / params.params.gait.run_div.value);
+    // the kernel carries what a think did not spend, always less than one step of the pace
+    const tiles = (pace: number) => Array.from({ length: pace }, (_, credit) => Math.floor((credit + THINK_MS) / pace));
+    expect(tiles(walk).filter((n) => wildRuns(n, walk))).toEqual([]);
+    expect(tiles(run).filter((n) => !wildRuns(n, walk))).toEqual([]);
+  });
+
+  test('a running animal with no run sheet keeps its walk sheet, with no dip', () => {
+    expect(wildSheet(sheets('walk', 'idle'), 'core/roe', 'walk', 'FLEE', 'left', true)).toMatchObject({ verb: 'walk', dip: false, found: { key: 'walk_left' } });
+  });
+
+  test('an alert animal with no alert sheet shows its idle sheet, with no dip', () => {
+    expect(wildSheet(sheets('walk', 'idle'), 'core/roe', 'alert', 'ALERT', 'left')).toMatchObject({ verb: 'idle', dip: false, found: { key: 'idle_left' } });
+  });
+});
+
+describe('the frame of a sheet with a lead', () => {
+  const at = (ms: number, lead: number, frames = 10) => creatureFrame(ms, { frames, frame_ms: 100, lead });
+
+  test('starts at the first frame, plays the lead once and loops the frames after it', () => {
+    expect(Array.from({ length: 19 }, (_, i) => at(100 * i, 3))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 4, 5, 6, 7, 8, 9, 3, 4]);
+    expect(at(99, 3)).toBe(0);
+  });
+
+  test('a standing animal with a lead on its idle sheet never shows the lead again', () => {
+    const c = { frames: 8, frame_ms: 150, lead: 3 };
+    const shown = new Set(Array.from({ length: 200 }, (_, i) => creatureFrame(wildIdleElapsed(7, 50 * i, c), c)));
+    expect([...shown].sort()).toEqual([3, 4, 5, 6, 7]);
+    expect(wildIdleElapsed(7, 1000, { ...c, lead: 0 })).toBe(wildIdleTime(7, 1000, 8 * 150));
+  });
+
+  test('with no lead the whole sheet loops', () => {
+    expect([at(0, 0, 8), at(799, 0, 8), at(800, 0, 8), at(1750, 0, 8)]).toEqual([0, 7, 0, 1]);
   });
 });

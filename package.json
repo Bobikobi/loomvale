@@ -15,6 +15,8 @@
     "painted:fetch": "tsx tools/src/painted-store-cli.ts fetch",
     "painted:manifest": "tsx tools/src/painted-store-cli.ts manifest",
     "painted:gate": "tsx tools/src/painted-gate.ts",
+    "painted:origin": "tsx tools/src/painted-origin.ts",
+    "painted:pieces": "tsx tools/src/painted-pieces.ts",
     "values": "tsx tools/src/cli.ts values",
     "world:lock": "tsx tools/src/cli.ts lock",
     "bundle": "tsx tools/src/cli.ts bundle",
@@ -29,6 +31,7 @@
     "kit:gen": "tsx tools/src/kit/gen.ts",
     "verdict": "tsx tools/src/standards/verdict-cli.ts",
     "verdict:backfill": "tsx tools/src/standards/backfill-cli.ts",
+    "verdict:pick-check": "tsx tools/src/standards/pick-check-cli.ts",
     "standards:recompute": "tsx tools/src/standards/recompute-cli.ts",
     "art:drafts": "tsx tools/src/art/drafts.ts",
     "art:pixellab": "tsx tools/src/art/pixellab-cli.ts",
@@ -81,7 +84,8 @@
     "mcp": "tsx mcp/src/server.ts",
     "private": "tsx tools/src/private-strings-cli.ts",
     "verify": "pnpm schemas --verify && pnpm check && pnpm verify:remaining",
-    "verify:remaining": "pnpm private && pnpm standards:recompute --check && pnpm bundle && pnpm lint && pnpm typecheck && pnpm test --silent=false && pnpm --filter game build && pnpm site && pnpm --filter web test",
+    "verify:remaining": "pnpm private && pnpm standards:recompute --check && pnpm bundle && pnpm lint && pnpm typecheck && pnpm test --silent=false && pnpm --filter game build && pnpm site && pnpm site:check-functions && pnpm --filter web test",
+    "site:check-functions": "node --experimental-import-meta-resolve tools/src/site/check-function-bundle.ts",
     "site": "tsx tools/src/site/build-3d.ts && tsx tools/src/site/scene.ts && tsx tools/src/hub/cli.ts && pnpm --filter web build && tsx tools/src/site/copy-play.ts"
   },
   "devDependencies": {

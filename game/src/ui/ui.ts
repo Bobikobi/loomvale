@@ -70,6 +70,7 @@ import { mountTouch } from './touch';
 
 export interface Layer {
   el: HTMLElement;
+  menu?: HTMLElement;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
@@ -106,6 +107,7 @@ interface HudParts {
 export class UI {
   readonly root: HTMLElement;
   private hud: HTMLElement;
+  private slowWalkCue: HTMLElement;
   private tracker: HTMLElement;
   private toasts: HTMLElement;
   private levelUpNotice: HTMLButtonElement;
@@ -155,6 +157,8 @@ export class UI {
   constructor(root: HTMLElement) {
     this.root = root;
     this.hud = h('div', { class: 'hud', hidden: true });
+    this.slowWalkCue = h('span', { class: 'chip hud-slow-walk', hidden: true }, 'Slow walk');
+    app.controls.onSlowWalkChange((on) => { this.slowWalkCue.hidden = !on; });
     this.tracker = h('div', { id: 'hud-tracker', class: 'tracker', hidden: true });
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     this.levelUpText = document.createTextNode('');
@@ -212,6 +216,8 @@ export class UI {
   // ------------------------------------------------------------ layers
 
   push(layer: Layer): void {
+    const menu = this.layers.at(-1)?.menu;
+    if (menu) menu.hidden = true;
     this.layers.push(layer);
     this.root.append(layer.el);
     this.closeMinimap();
@@ -226,6 +232,8 @@ export class UI {
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    const menu = this.layers.at(-1)?.menu;
+    if (menu) menu.hidden = false;
     app.session?.resume();
     layer.onClose?.();
     this.renderHud();
@@ -243,6 +251,12 @@ export class UI {
     if (top) {
       if (top.onButton?.(b)) return true;
       if (b === 'b') this.pop(top);
+      if (top.menu && (b === 'bag' || b === 'journal' || b === 'menu')) {
+        this.pop(top);
+        if (b === 'bag') this.panel(() => openBag(this));
+        if (b === 'journal') this.panel(() => openJournal(this));
+        if (b === 'menu') this.panel(() => openMenu(this));
+      }
       return true;
     }
     if (this.titleOpen) return true;
@@ -505,6 +519,7 @@ export class UI {
           clockChip,
           dark,
           level,
+          this.slowWalkCue,
         ),
       ),
       h('div', { class: 'hud-right' }, bag, log, button('Menu', () => this.panel(() => openMenu(this)), 'small hud-menu'),

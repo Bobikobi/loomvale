@@ -38,13 +38,14 @@ const LONG_PRESS_MS = 450;
 /** How far a press moves before it is a drag and no longer a tap. */
 const DRAG_PX = 6;
 
-/** What the screen keeps while the kit stays open: where it looks, the node chosen, whether its number shows. */
+/** What the screen keeps while the screen stays open: where it looks, the node chosen, whether its number shows. */
 export interface TreeMemo {
   cam?: { x: number; y: number; zoom: number };
   touched?: string;
   reveal?: boolean;
   /** the last change came from the keys: the chosen node takes the focus back after the page is drawn again */
   keys?: boolean;
+  keysOpen?: boolean;
   cache?: { schools: Bundle['schools']; race: string; tree: TreeLayout };
 }
 
@@ -131,6 +132,8 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   let run: SceneRun | undefined;
   const layer = h('div', { class: 'tree-layer' });
   const hover = h('div', { class: 'tree-hover kit-paper', hidden: true, role: 'tooltip' });
+  let hovered: PlacedNode | undefined;
+  let chosen: HTMLElement | undefined;
   const raceName = b.races[race]?.name ?? 'You';
   const trunk = h('div', { class: 'tree-trunk', 'aria-hidden': 'true' }, h('b', { class: 'tree-level' }, String(characterLevel(b, st))), h('span', { class: 'tree-race' }, raceName));
   const labels = tree.schools.map((sc) => h('div', { class: `tree-label kit-plate tint-${sc.tint}`, 'aria-hidden': 'true' }, sc.name));
@@ -320,6 +323,9 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       const path = sparkPath();
       run.setPath(path?.points.map(([x, y]) => [x * dpr, y * dpr] as [number, number]), path ? col.tintInk(path.tint) : col.ink);
     }
+    const at = memo.touched ? tree.byKey.get(memo.touched) : undefined;
+    if (chosen && at) positionPlaque(chosen, at);
+    if (hovered) positionPlaque(hover, hovered);
     view.dataset.drawn = String(pool.size);
     view.dataset.zoom = cam.zoom.toFixed(3);
     view.dataset.cam = `${cam.x.toFixed(3)},${cam.y.toFixed(3)}`;
@@ -384,6 +390,8 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
 
   // ------------------------------------------------------------ the hover card and the card
   const showHover = (p: PlacedNode) => {
+    if (memo.touched === p.key) return;
+    hovered = p;
     const state = stateOf(p);
     hover.replaceChildren(
       h('b', null, p.node.name),
@@ -391,28 +399,27 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       h('p', null, p.node.text),
       state === 'learned' ? h('p', { class: 'tree-ok' }, build.includes(p.key) ? 'Learned, in your build.' : 'Learned.') : h('p', { class: 'tree-why' }, why(p) ?? 'You can learn this now.'),
     );
-    hover.hidden = false;
-    const at = toScreen(p.x, p.y);
-    const r = p.r * px();
-    const w = Math.min(300, vw - 16);
-    const x = Math.max(8, Math.min(vw - w - 8, at.x + r + 12));
-    const below = at.y < vh / 2;
-    hover.style.width = `${w}px`;
-    hover.style.transform = `translate(${Math.round(x)}px, ${Math.round(below ? at.y + r + 8 : at.y - r - 8)}px)${below ? '' : ' translateY(-100%)'}`;
+    positionPlaque(hover, p);
   };
   const hideHover = () => {
+    hovered = undefined;
     hover.hidden = true;
   };
 
-  const card = (): HTMLElement => {
-    const p = memo.touched ? tree.byKey.get(memo.touched) : undefined;
-    if (!p) {
-      return h(
-        'section',
-        { class: 'tree-card kit-paper empty' },
-        h('p', null, coarse ? 'Tap a node to read it. Hold it to see its number.' : 'Rest the pointer on a node to read it, click it to choose it. V shows its number.'),
-      );
-    }
+  function positionPlaque(el: HTMLElement, p: PlacedNode): void {
+    const at = toScreen(p.x, p.y);
+    const r = Math.max(4, p.r * px());
+    el.hidden = at.x < 0 || at.x > vw || at.y < 0 || at.y > vh;
+    if (el.hidden) return;
+    const w = Math.min(300, vw - 16);
+    el.style.width = `${w}px`;
+    const right = at.x + r + 10;
+    const x = right + w + 8 <= vw ? right : Math.max(8, at.x - r - w - 10);
+    const y = Math.max(8, Math.min(vh - el.offsetHeight - 8, at.y - r));
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  const card = (p: PlacedNode): HTMLElement => {
     const state = stateOf(p);
     const refusal = state === 'learned' ? undefined : why(p);
     const technique = p.node.slot === true;
@@ -428,7 +435,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     const cluster = school?.clusters?.find((c) => c.id === p.node.cluster);
     return h(
       'section',
-      { class: 'tree-card kit-paper', 'aria-live': 'polite', 'data-card': p.key },
+      { class: 'tree-card tree-hover kit-paper', 'aria-label': p.node.name, 'data-card': p.key },
       h('div', { class: 'tree-card-head' }, h('b', null, p.node.name), h('span', { class: 'tree-size' }, `${SIZE_WORDS[p.node.size]} - ${costWords(nodeCost(b, p.node))}`)),
       h('p', { class: 'tree-where' }, [school?.name, cluster?.name].filter(Boolean).join(' - ')),
       h('p', null, p.node.text),
@@ -458,12 +465,12 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
             const item = found.node.icon ? b.items[found.node.icon] : undefined;
             return h(
               'button',
-              { class: 'tree-slot filled', type: 'button', 'data-slot': String(i), title: found.node.name, onclick: () => touch(key) },
+              { class: 'tree-slot filled', type: 'button', 'data-slot': String(i), title: found.node.name, onclick: () => { const node = tree.byKey.get(key); if (node) { bringIn(node); touch(key); } } },
               item ? sprite(b, item.sprite, 2) : null,
               h('span', null, found.node.name),
             );
           }
-          return h('div', { class: `tree-slot ${i < open ? 'empty' : 'closed'}`, 'data-slot': String(i) }, i < open ? 'empty' : `at level ${at}`);
+          return h('div', { class: `tree-slot ${i < open ? 'empty' : 'closed'}`, 'data-slot': String(i) }, i < open ? 'Empty' : `Level ${at}`);
         }),
       ),
     );
@@ -472,8 +479,13 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const keysBox = (): HTMLElement =>
     h(
       'details',
-      { class: 'tree-keys kit-paper', open: wide || points > 0 },
-      h('summary', null, points > 0 ? `Keys - ${points} point${points > 1 ? 's' : ''} to spend` : 'Keys'),
+      { class: 'tree-keys kit-paper', open: memo.keysOpen, ontoggle: (e: Event) => { memo.keysOpen = (e.currentTarget as HTMLDetailsElement).open; } },
+      h('summary', null,
+        points > 0 ? `Keys · ${points} to spend` : 'Keys',
+        h('span', { class: 'tree-key-values' }, ATTRIBUTES.map((attr) =>
+          h('span', null, `${attr[0]!.toUpperCase() + attr.slice(1)} ${attrAt(b, st, attr)}`),
+        )),
+      ),
       h(
         'div',
         { class: 'tree-key-list' },
@@ -485,21 +497,29 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
             { class: 'tree-key' },
             h('span', { class: 'tree-key-name' }, attr[0]!.toUpperCase() + attr.slice(1)),
             h('span', { class: 'tree-pips', role: 'img', 'aria-label': `${attr} ${value} of ${ATTRIBUTE_MAX}` }, Array.from({ length: ATTRIBUTE_MAX }, (_, i) => h('i', { class: i < value ? 'on' : '' }))),
-            points > 0 && !full ? button('+', () => void act({ t: 'spend', attr }), 'kit-btn tree-plus') : null,
+            points > 0 && !full ? h('button', { class: 'btn kit-btn tree-plus', type: 'button', 'aria-label': `Spend a point on ${attr}`, onclick: () => void act({ t: 'spend', attr }) }, '+') : null,
           );
         }),
       ),
     );
 
-  const side = h('div', { class: 'tree-side' });
-  const fillSide = () => side.replaceChildren(card(), keysBox());
+  const fillPlaque = () => {
+    chosen?.remove();
+    const node = memo.touched ? tree.byKey.get(memo.touched) : undefined;
+    chosen = node ? card(node) : undefined;
+    if (chosen && node) {
+      if (chosen.querySelector('button')) chosen.tabIndex = 0;
+      view.append(chosen);
+      positionPlaque(chosen, node);
+    }
+  };
 
   // ------------------------------------------------------------ choosing and moving
   const choose = (key: string) => {
     memo.touched = key;
     memo.reveal = false;
     hideHover();
-    fillSide();
+    fillPlaque();
     redraw();
   };
   const touch = (key: string) => {
@@ -538,6 +558,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
 
   const DIRS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   view.addEventListener('keydown', (e) => {
+    if (chosen?.contains(e.target as Node)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     let handled = true;
@@ -557,7 +578,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     else if (k === 'l' || k === 'L') learn(memo.touched, true);
     else if (k === 'v' || k === 'V') {
       memo.reveal = !memo.reveal;
-      fillSide();
+      fillPlaque();
     } else if (k === 'Home') {
       cam.x = 0;
       cam.y = 0;
@@ -573,6 +594,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   view.addEventListener(
     'wheel',
     (e) => {
+      if (chosen?.contains(e.target as Node)) return;
       e.preventDefault();
       const r = view.getBoundingClientRect();
       zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
@@ -591,6 +613,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   view.addEventListener('pointerdown', (e) => {
+    if (chosen?.contains(e.target as Node)) return;
     downs.set(e.pointerId, local(e));
     moved = 0;
     suppressClick = false;
@@ -607,7 +630,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
         suppressClick = true;
         memo.touched = key;
         memo.reveal = true;
-        fillSide();
+        fillPlaque();
         redraw();
       }, LONG_PRESS_MS);
     }
@@ -649,48 +672,25 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   view.addEventListener('pointercancel', up);
 
   // ------------------------------------------------------------ the page
-  const schoolButtons = tree.schools.map((sc, i) => {
-    const el = button(sc.name, () => fit(sc.bounds), `kit-btn tree-school tint-${sc.tint}`);
-    el.title = `Show ${sc.name} (${i + 1})`;
-    return el;
-  });
-  // the school row: the schools scroll sideways in their own lane and "Whole tree" stays at the end, so no tab sits under another control. When the
-  // schools do not all fit, a "more" button shows (and a brass edge on the left once the lane has moved): the row says it goes on.
-  const schoolLane = h('div', { class: 'tree-school-lane' }, schoolButtons);
-  const moreSchools = button('\u203a', () => schoolLane.scrollBy({ left: Math.max(120, schoolLane.clientWidth * 0.8), behavior: 'smooth' }), 'kit-btn tree-more');
-  moreSchools.setAttribute('aria-label', 'More schools');
   const wholeTree = button('Whole tree', () => fit(tree.bounds), 'kit-btn tree-fit');
-  const schoolsRow = h('nav', { class: 'tree-schools', 'aria-label': 'Show one school' }, schoolLane, moreSchools, wholeTree);
-  /** Which cues the row shows: the lane's content against the room it has without the "more" button, so showing it never flips the answer. */
-  const cueSchools = () => {
-    const last = schoolButtons[schoolButtons.length - 1];
-    const need = last ? last.offsetLeft + last.offsetWidth : 0;
-    const room = schoolsRow.clientWidth - wholeTree.offsetWidth - 6;
-    if (room > 0) schoolsRow.classList.toggle('goes-on', need > room);
-    schoolLane.classList.toggle('moved', schoolLane.scrollLeft > 1);
-    moreSchools.disabled = schoolLane.scrollLeft + schoolLane.clientWidth >= schoolLane.scrollWidth - 1;
-  };
-  schoolLane.addEventListener('scroll', cueSchools, { passive: true });
-  new ResizeObserver(cueSchools).observe(schoolsRow);
   const zoomOut = button('-', () => zoomAt(0.8), 'kit-btn tree-zoom-out');
   const zoomIn = button('+', () => zoomAt(1.25), 'kit-btn tree-zoom-in');
   zoomOut.setAttribute('aria-label', 'Zoom out');
   zoomIn.setAttribute('aria-label', 'Zoom in');
-  const head = h(
-    'div',
-    { class: 'tree-head tree-desktop-head' },
-    h('span', { class: 'tree-who' }, `${st.player.name ? `${st.player.name}, ` : ''}${raceName.toLowerCase()}, level ${characterLevel(b, st)}`),
-    h('span', { class: `tree-points ${points > 0 ? 'some' : ''}`.trim() }, points > 0 ? `${points} point${points > 1 ? 's' : ''} to spend` : 'No points to spend'),
+  const page = h('div', { class: 'tree-page' },
+    h('div', { class: 'tree-frame' }, sceneHost, view),
+    keysBox(),
+    h('div', { class: 'tree-tools' }, wholeTree, zoomOut, zoomIn),
+    build.some(Boolean) ? buildStrip() : null,
   );
-  const phoneHead = head.cloneNode(true) as HTMLElement;
-  phoneHead.className = 'tree-head tree-phone-head';
-  fillSide();
-  const page = h(
-    'div',
-    { class: 'tree-page' },
-    h('div', { class: 'tree-main' }, head, schoolsRow, h('div', { class: 'tree-frame' }, sceneHost, view, h('div', { class: 'tree-tools' }, zoomOut, zoomIn)), buildStrip()),
-    h('div', { class: 'tree-phone-side' }, phoneHead, buildStrip(), side),
-  );
+  fillPlaque();
+  view.addEventListener('click', (e) => {
+    if (chosen?.contains(e.target as Node) || suppressClick || !memo.touched) return;
+    memo.touched = undefined;
+    hideHover();
+    fillPlaque();
+    redraw();
+  });
 
   // the first look: the whole tree on a computer; on a phone the trunk and the first nodes, at a size a finger can take
   // (its own flag, not vw === 0: a draw the scene asks for may have measured the view before the observer's first call)
@@ -728,7 +728,6 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
             return;
           }
           run = runScene(sceneHost, plateCanvas, effectsCanvas, sparkCanvas, scene, readColours(view).paper);
-          view.classList.add('has-scene');
           view.dataset.sceneReady = sceneKey;
           redraw();
         };

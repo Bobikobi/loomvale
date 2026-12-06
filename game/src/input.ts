@@ -10,6 +10,7 @@ import { type Ask, type WalkMode, stickGait, walkMode } from './walkfeel';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type Button = 'a' | 'b' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
+export const WALK_TOGGLE_KEY = 'T';
 
 export const DIRS: Record<Dir, readonly [number, number]> = {
   up: [0, -1],
@@ -78,6 +79,8 @@ export class Controls {
   private shift = false;
   /** the sneak button, a toggle */
   private sneaking = false;
+  private slowWalking = false;
+  private slowWalkHandlers = new Set<(on: boolean) => void>();
   private handlers = new Set<(b: Button) => boolean | void>();
   private upHandlers = new Set<(b: Button) => void>();
 
@@ -126,8 +129,7 @@ export class Controls {
 
   /**
    * What the hands ask of this frame in the standard walk (walkfeel.ts): the unit direction, the gait, and the share of the
-   * gait's pace. The stick's length picks the gait (a gentle push walks, a firm one runs) and the share; held keys are a full
-   * walk, a run with Shift. `vector()` and `gait()` stay as they were, for `?walk=old` and for the rooms and the 3D door.
+   * gait's pace. The stick picks by tilt, and the slow walk toggle applies to held direction keys.
    */
   ask(): Ask {
     const none: Ask = { dir: [0, 0], share: 0, gait: 'walk' };
@@ -145,7 +147,7 @@ export class Controls {
     this.running = false;
     const [x, y] = this.vector();
     if (x === 0 && y === 0) return none;
-    return { dir: [x, y], share: 1, gait: this.sneaking ? 'sneak' : this.shift ? 'run' : 'walk' };
+    return { dir: [x, y], share: 1, gait: this.keyGait() };
   }
 
   /** The phone's stick: a vector of length 0 to 1, or null when the finger lifts. */
@@ -178,12 +180,24 @@ export class Controls {
     return this.sneaking;
   }
 
+  onSlowWalkChange(fn: (on: boolean) => void): void {
+    this.slowWalkHandlers.add(fn);
+    fn(this.slowWalking);
+  }
+
+  private keyGait(): Gait {
+    if (this.sneaking) return 'sneak';
+    if (this.shift) return 'run';
+    return this.slowWalking ? 'slow_walk' : 'walk';
+  }
+
   /**
    * The gait of the step being taken: a sneak when the toggle is on, a run when the thumb has pushed the stick
    * for `RUN_HOLD_MS` (or Shift is down), a walk otherwise.
    */
   gait(now: number): Gait {
     if (this.paused) return 'walk';
+    if (!this.stick) return this.keyGait();
     if (this.sneaking) return 'sneak';
     if (this.shift) return 'run';
     return this.pushedAt !== null && now - this.pushedAt >= RUN_HOLD_MS ? 'run' : 'walk';
@@ -214,8 +228,17 @@ export class Controls {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = true;
     if (this.typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === `Key${WALK_TOGGLE_KEY}`) {
+      if (!e.repeat) {
+        this.slowWalking = !this.slowWalking;
+        for (const fn of this.slowWalkHandlers) fn(this.slowWalking);
+      }
+      e.preventDefault();
+      return;
+    }
     const dir = KEY_DIR[e.code];
     if (dir) {
       e.preventDefault();
@@ -237,6 +260,7 @@ export class Controls {
   }
 
   private keyUp(e: KeyboardEvent): void {
+    if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = false;
     const dir = KEY_DIR[e.code];
     if (dir) {

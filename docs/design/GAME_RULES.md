@@ -15,7 +15,7 @@ and the files beside it are those foundations. A creator who has never met the
 team, a developer in a hurry and an AI with a free hand must all be able to
 tell right from wrong here without asking, and must get the same answer.
 
-Read with it: [FTUE_RESEARCH.md](../FTUE_RESEARCH.md) for the first five
+Read with it: a comparison study (kept private) for the first five
 minutes (its five principles are assumed here, not repeated) and
 [TOOLKIT.md](TOOLKIT.md) for the free tools that help keep these rules.
 
@@ -348,17 +348,22 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   around it) and inside the mist; by day they show and can be walked around: the
   trap is visible, the pit is lit, and the wolf is away until dusk while its
   den and its tracks along its round mark where it hunts (the owner, 18.10).
-  What the player picks or
+  The thin mist at the valley's edge by day carries no hazard window: the
+  mist that hunts is the one that comes down at dusk (the manager's ruling,
+  2026-12-05; DECISIONS 2026-12-05). What the player picks or
   eats can hurt at any hour: a bad fruit takes health in daylight too, and a
   player can fall at noon from it.
 - **G31 Nobody falls unwarned.** A countdown to nightfall or to the mist's
   coming, whichever is first, sits at the screen's edge while the player is
   outside a safe area (in the first levels, with a banner too). Entering the
   mist, the mist arriving, leaving a safe area after dark, or dark arriving
-  outside one lights the player's lantern and opens one warning box (G14),
+  outside one lights the player's torch and opens one warning box (G14),
   once per night. A burning camp warns before its fire goes out.
-  The lantern is the sign that the night has begun, not a shield: its light
-  keeps nothing off, and only a safe place does (G30, G34).
+  The torch is the sign that the night has begun, not a shield: its light
+  keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
+  its light, which tells a real wolf from one the mist shows. The player
+  carries a torch, never a lantern; the standing lanterns stay props (the
+  owner, 2026-12-05; DECISIONS 2026-12-05).
 - **G32 Health is the one bar.** Hazards take health. Food, a first-aid kit
   and a night's sleep in town, at one's own burning camp or at another's as a
   guest with a deal give it back. Low health slows work. A hunt outrun to a
@@ -608,7 +613,7 @@ Added 2026-10-18 on the owner's word (DECISIONS.md, "Height crossings and windin
 
 | Topic | Where | State |
 |---|---|---|
-| The opening and onboarding | [FTUE_RESEARCH.md](../FTUE_RESEARCH.md) | Written; roadmap phases 2 and 3 open. |
+| The opening and onboarding | a comparison study (kept private) | Written; roadmap phases 2 and 3 open. |
 | Loop and hook, quests, riddles, reading, builds, choices, feel, session, variety, dialogue, sound, fairness, access, danger, expeditions, crafting, menace, combat | This page | Rules G1-G49, G68-G71, and G78, G81, G83, G84, G86 and G102. |
 | Economy and balance | The kernel rules R1-R12, `content/core/params.json`, `pnpm values` | Enforced by code. |
 | Art and sprites | [docs/creators/README.md](../creators/README.md) | Enforced by the kit check. |
@@ -656,7 +661,7 @@ a rule, moves a rung of the ladder, or sits in a grey zone:
 2. Do everything else in the task that does not depend on it.
 3. Write to the owner, in plain words, six lines at most, in this shape:
 
-```
+```bash
 To the product owner, a product question in the game:
 Asked: <the request in one line, who asked>
 Breaks: <rule number and its name in plain words, no jargon>
@@ -750,8 +755,7 @@ the e2e run prints the audio state line on every pull request.
 
 ## 9. Sources
 
-- [FTUE_RESEARCH.md](../FTUE_RESEARCH.md): the first five minutes, already in
-  this repository.
+- a comparison study (kept private): the opening five minutes.
 - Daniel Cook, "Loops and Arcs", Lost Garden (2012): the loop in section 2.
 - Nir Eyal, "Hooked" (2014): trigger, action, variable reward, investment.
 - Mark Brown, Game Maker's Toolkit, "What Makes a Good Puzzle?": the catch and
