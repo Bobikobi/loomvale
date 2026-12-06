@@ -1,0 +1,1 @@
+source: commit a5b05d83a (private remote, backup/1114/trial/grass-clumps); drawn by script (tools/src/kit/clumps.ts, tufts.ts)
