@@ -227,7 +227,10 @@ async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, e
     const world = await page.eval<{ rows: string[]; discs: [number, number, number][] }>(`(() => {
       const m = window.__game.bundle.map, rows = [];
       for (let y = 0; y < m.height; y++) { let r = ''; for (let x = 0; x < m.width; x++) r += __e2e.open(x, y, [x, y]) ? '1' : '0'; rows.push(r); }
-      return { rows, discs: ((window.__game.painted && window.__game.painted.trunkDiscs) || []).map((d) => [d.x, d.y, d.r]) };
+      const g = window.__game, trunks = (g.painted && g.painted.trunkDiscs) || [];
+      // what the body meets as the world hands it: the trunks, the kit props' feet and the nodes standing (world.ts: kitFeet over the painted trunks)
+      const all = g.world.kitFeet ? g.world.kitFeet(g.session, trunks) : trunks;
+      return { rows, discs: all.map((d) => [d.x, d.y, d.r]) };
     })()`);
     const discs = world.discs.map(([x, y, r]) => ({ x, y, r }));
     const free = (x: number, y: number): boolean => boxFree(x, y, (tx, ty) => world.rows[ty]?.[tx] === '1', discs);
