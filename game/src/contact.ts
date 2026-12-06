@@ -59,8 +59,8 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/sapling': 55,
   'props/standing_stone': 60,
   'props/broken_statue': 100,
-  // bushes: the painted bushes are 55-60 wide x 35-45 tall
-  'props/bush_berry': 50,
+  // bushes: the painted bushes are 55-60 wide x 35-45 tall; the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big", 50 against the young trees' 29-45)
+  'props/bush_berry': 36,
   'props/bush_empty': 36,
   'props/fig_bush': 50,
   'props/fig_bush_empty': 50,
