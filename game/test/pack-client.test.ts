@@ -1,14 +1,13 @@
 /**
- * The pack a fall left, as the player meets it (public #922): the box after a fall says the owner's words (TONE.md section 4), the
- * pack is a target "Take your pack" while its day lasts, the target's action is the kernel's `takepack`, and the picture it is drawn
- * as is a kit picture of the bundle (no new art). Pure; the drawing itself is proved by the e2e (game/e2e/pack.ts).
+ * A fall's box, the 3D door's legacy prompt, and the classic scene's individual pickups.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, newState, packsAt, step } from '@game/kernel';
 import { fallLines } from '../src/ui/ui';
 import { describe as describeEvent } from '../src/text';
-import { PACK_SPRITE } from '../src/scenes/packs';
+import { dropMotion, scatterPack } from '../src/pack-scatter';
+import { PackLayer } from '../src/scenes/packs';
 import { packAt } from '../src/targets';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -44,7 +43,7 @@ describe('the box after a fall', () => {
   });
 });
 
-describe('the target that takes the pack', () => {
+describe('the 3D door target that takes the pack', () => {
   /** A state with one pack lying on a tile beside the player, laid at tick 1000. */
   function withPack(): { s: State; tile: [number, number]; stand: [number, number]; until: number } {
     const s = started();
@@ -74,10 +73,85 @@ describe('the target that takes the pack', () => {
   });
 });
 
-describe('the picture of the pack', () => {
-  test('is a kit picture the bundle has, the basket the finds are carried in', () => {
-    expect(b.sprites[PACK_SPRITE]).toBeDefined();
-    expect(Object.values(b.items).some((it) => it.sprite === PACK_SPRITE)).toBe(true);
+describe('the finds on the ground', () => {
+  function layer(): PackLayer {
+    const image = (_x: number, _y: number, key: string) => ({
+      texture: { key }, setData() { return this; }, setScale() { return this; }, setOrigin() { return this; },
+      setPosition() { return this; }, setRotation() { return this; }, setDisplaySize() { return this; },
+      setDepth() { return this; }, setVisible() { return this; }, destroy() {},
+    });
+    return new PackLayer({ add: { image } } as never, b);
+  }
+
+  test('a tap takes one of five items and the other four stay put until tapped', () => {
+    let s = started();
+    const at = s.player.at;
+    s.player.bag = {};
+    s.player.packs = [{ id: 4, at, items: { 'core/berry': 4, 'core/stone': 1 }, until: b.params.day_length_ms }];
+    const shown = layer();
+    shown.refresh(s, 2000);
+    const original = shown.items;
+    expect(original).toHaveLength(5);
+    expect(original.map((drop) => drop.item).sort()).toEqual(['core/berry', 'core/berry', 'core/berry', 'core/berry', 'core/stone']);
+    for (const [i, drop] of original.entries()) {
+      const action = shown.tap(drop.x, drop.y, 2000, at)!;
+      expect(action).toMatchObject({ t: 'takepackitem', pack: 4, index: drop.index });
+      const r = step(b, s, action, 2000);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      shown.refresh(s, 2000);
+      expect(shown.items).toEqual(original.slice(i + 1));
+    }
+    expect(s.player.packs).toBeUndefined();
+    expect(s.player.bag).toMatchObject({ 'core/berry': 4, 'core/stone': 1 });
+  });
+
+  test('different pack ids give different layouts of separated finds on open tiles within three tiles', () => {
+    const from: [number, number] = [10, 10];
+    const open = (x: number, y: number) => x !== 9 && y !== 11;
+    for (const count of [5, 64]) {
+      const spots = scatterPack(4, from, count, open);
+      expect(spots).toHaveLength(count);
+      expect(scatterPack(4, from, count, open)).toEqual(spots);
+      expect(scatterPack(5, from, count, open)).not.toEqual(spots);
+      for (const [i, spot] of spots.entries()) {
+        expect(open(Math.floor(spot.x), Math.floor(spot.y))).toBe(true);
+        const distance = Math.hypot(spot.x - 10.5, spot.y - 10.5);
+        expect(distance).toBeGreaterThanOrEqual(1);
+        expect(distance).toBeLessThanOrEqual(3);
+        for (const other of spots.slice(i + 1)) {
+          expect(Math.max(Math.abs(other.x - spot.x), Math.abs(other.y - spot.y))).toBeGreaterThanOrEqual(spot.size);
+        }
+      }
+    }
+  });
+
+  test('the fountain leaves the body, touches, bounces and comes to rest within one second', () => {
+    const from: [number, number] = [10, 10];
+    for (const spot of scatterPack(4, from, 5, () => true)) {
+      const motion = dropMotion(from, spot);
+      expect(motion.at(0)).toMatchObject({ x: 10.5, y: 10.5, done: false });
+      expect(motion.at(motion.touchMs)).toMatchObject({ lift: 0, touched: true });
+      expect(motion.at(motion.touchMs + 40).lift).toBeGreaterThan(0);
+      expect(motion.at(1000)).toMatchObject({ x: spot.x, y: spot.y, lift: 0, done: true });
+    }
+  });
+
+  test('only a live burst puts a find in flight, and it plays once per pack', () => {
+    const s = started();
+    const at = s.player.at;
+    s.player.packs = [{ id: 4, at, items: { 'core/berry': 1 }, until: b.params.day_length_ms }];
+    const shown = layer();
+    shown.refresh(s, 0);
+    const [drop] = shown.items;
+    const tap = () => shown.tap(drop!.x, drop!.y, 1000, at);
+    expect(tap()?.index).toBe(0);
+    shown.burst(4, 0);
+    expect(tap()).toBeUndefined();
+    shown.frame(1000);
+    expect(tap()?.index).toBe(0);
+    shown.burst(4, 1000);
+    expect(tap()?.index).toBe(0);
   });
 });
 
@@ -88,5 +162,9 @@ describe('the toast of taking the pack', () => {
     expect(full?.text).toMatch(/^You take your pack: \+2 /);
     expect(full?.tone).toBe('good');
     expect(describeEvent(b, s, { e: 'unpack', pack: 1, items: [] })?.tone).toBe('info');
+    const single = describeEvent(b, s, { e: 'unpack', pack: 1, index: 4, items: [{ item: 'core/berry', qty: 1 }] });
+    expect(single?.text).toMatch(/^\+1 /);
+    expect(single?.icon).toBe(b.items['core/berry']?.sprite);
+    expect(describeEvent(b, s, { e: 'unpack', pack: 1, index: 4, items: [] })?.text).toBe('That find spoiled.');
   });
 });

@@ -9,7 +9,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.48.0';
+export const KERNEL_VERSION = '0.49.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -96,7 +96,7 @@ export interface Outing {
 
 /**
  * What a fall left where the body fell (G33, G81; kernel 0.43, DECISIONS.md 2026-11-28): what the outing gathered, whole, for a
- * game day. A pack in reach can be taken (`takepack`); one past `until` is gone. Every fall lays a pack of its own.
+ * game day. A pack in reach can be taken whole or a unit at a time. Every fall lays a pack of its own.
  */
 export interface Pack {
   /** the fall's number (`player.falls` after it), so two packs on one tile stay apart */
@@ -105,6 +105,8 @@ export interface Pack {
   at: [number, number];
   /** what lies in it, by item: no more than the outing found */
   items: Record<string, number>;
+  /** Unit indices used by `takepackitem`. Empty slots keep the remaining units' indices after a pickup. */
+  drops?: (string | null)[];
   /** the tick it is gone from: the fall's tick plus a game day (`day_length_ms`) */
   until: number;
   /** the spoilage clocks of its hunt goods, as they were in the bag (the awake clock): they run on while it lies and come back with the goods */
@@ -644,6 +646,11 @@ export function mapFrame(bundle: Bundle): number {
 /** The packs that lie at this tick: the ones whose day is not over. What the card and the drawing read between steps. */
 export function packsAt(state: PublicState, tick: number): Pack[] {
   return (state.player.packs ?? []).filter((pack) => pack.until > tick);
+}
+
+/** In an untouched pack (including old saves), units are numbered by sorted item id. */
+export function packDrops(pack: Pack): readonly (string | null)[] {
+  return pack.drops ?? Object.keys(pack.items).sort().flatMap((item) => Array<string>(pack.items[item]!).fill(item));
 }
 
 /** The key of a tile in `player.ground`. */

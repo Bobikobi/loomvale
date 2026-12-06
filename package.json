@@ -16,6 +16,7 @@
     "painted:manifest": "tsx tools/src/painted-store-cli.ts manifest",
     "painted:gate": "tsx tools/src/painted-gate.ts",
     "painted:origin": "tsx tools/src/painted-origin.ts",
+    "painted:pieces": "tsx tools/src/painted-pieces.ts",
     "values": "tsx tools/src/cli.ts values",
     "world:lock": "tsx tools/src/cli.ts lock",
     "bundle": "tsx tools/src/cli.ts bundle",
