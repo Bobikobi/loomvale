@@ -394,7 +394,7 @@ async function desktop(page: Page, url: string): Promise<void> {
   // the draw itself is held to a frame; the frames while panning to the clock at rest (pan-budget.ts: a slow runner is judged in whole frames)
   const budget = panBudget(atRest);
   if (perf.drawMax > 30) throw new Error(`a pan draw of the big tree took ${perf.drawMax} ms`);
-  if (median > budget) throw new Error(`the big tree pans at a median frame of ${median.toFixed(1)} ms, ${atRest.toFixed(1)} ms at rest`);
+  if (median > budget) throw new Error(`the big tree pans at a median frame of ${median.toFixed(1)} ms, ${atRest.toFixed(1)} ms at rest, limit ${budget.toFixed(1)} ms`);
   log(`${total} nodes: shown in ${first} ms, a full draw ${full} ms; panning ${perf.drawn} on screen, longest draw ${perf.drawMax} ms, median frame ${median.toFixed(1)} ms (${atRest.toFixed(1)} ms at rest)`);
   hadNoErrors(page);
 }

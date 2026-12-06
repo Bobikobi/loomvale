@@ -19,6 +19,15 @@ describe('the big tree pan limit', () => {
     }
   });
 
+  it('stays bounded on the slowest runners and steps once, at 50 ms', () => {
+    expect(panBudget(316.6)).toBeCloseTo(316.6 + TICK_MS * 8, 5); // 450 ms, under the 475 of the old rule
+    expect(panBudget(83.4)).toBeCloseTo(83.4 * 2 + TICK_MS * 2, 5);
+    expect(panBudget(50)).toBe(75);
+    expect(panBudget(50.1)).toBeGreaterThan(125);
+    expect(600).toBeGreaterThan(panBudget(316.6));
+    for (let rest = 51; rest < 400; rest += 7) expect(panBudget(rest)).toBeLessThanOrEqual(rest + TICK_MS * 8 + 1e-9);
+  });
+
   it('still fails a pan that is a real regression', () => {
     expect(100).toBeGreaterThan(panBudget(TICK_MS)); // a fast machine: six ticks for a pan frame
     expect(260).toBeGreaterThan(panBudget(83.4)); // a slow runner: three times its rest frame
