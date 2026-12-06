@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
 import { bigTree } from '../../tools/test/helpers/bigtree';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
+import { panBudget } from './pan-budget';
 import { PHONE_3X } from './viewports';
 import { TAKE_GROUND, seedQuery } from './wakes';
 
@@ -390,8 +391,8 @@ async function desktop(page: Page, url: string): Promise<void> {
   const medianOf = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
   const median = medianOf(perf.frames);
   const atRest = medianOf(rest);
-  // the draw itself is held to a frame; the frames while panning to half a frame over the clock at rest (50 ms at least)
-  const budget = Math.max(50, atRest * 1.5);
+  // the draw itself is held to a frame; the frames while panning to the clock at rest (pan-budget.ts: a slow runner is judged in whole frames)
+  const budget = panBudget(atRest);
   if (perf.drawMax > 30) throw new Error(`a pan draw of the big tree took ${perf.drawMax} ms`);
   if (median > budget) throw new Error(`the big tree pans at a median frame of ${median.toFixed(1)} ms, ${atRest.toFixed(1)} ms at rest`);
   log(`${total} nodes: shown in ${first} ms, a full draw ${full} ms; panning ${perf.drawn} on screen, longest draw ${perf.drawMax} ms, median frame ${median.toFixed(1)} ms (${atRest.toFixed(1)} ms at rest)`);
