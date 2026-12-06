@@ -246,4 +246,8 @@ export function mountTouch(root: HTMLElement): void {
   // A acts on pointerdown, so the browser's click that follows the finger
   // lifting would land on the window A just opened (and close it)
   for (const el of [pad, zone, a, b, sneak, jump, bag, journal, menu]) el.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+  // Phaser takes a touch that starts on the page outside its canvas (its window listener) but drops the end of one whose default is prevented,
+  // which is the end just above: the one touch pointer stayed down on the button, and the next tap on the canvas (a find on the ground) never
+  // started. A touch that begins on a button is the button's alone.
+  for (const el of [pad, zone, a, b, sneak, jump, bag, journal, menu]) el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
 }
