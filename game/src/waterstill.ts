@@ -406,7 +406,7 @@ export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alph
   return waterFieldOf(mask, scene.width, scene.height, art, things);
 }
 
-/** The box of scene.json water.smooth as the shader reads it (uSmooth): scene px, the rows counted from the bottom as the quad's texture coordinate runs; all zero (nowhere) when the land has none. */
+/** The box of scene.json water.smooth as the shader reads it (uSmooth): scene px, the rows counted from the bottom as the quad's texture coordinate runs; all zero (nowhere) when the land has none. The shader compares it with the cell centre in the same space (the scene px plus the grid offset), the space the box was measured in. */
 export function smoothBoxOf(scene: Pick<StillScene, 'height' | 'water'>): [number, number, number, number] {
   const box = scene.water?.smooth;
   return box ? [box[0], scene.height - box[3], box[2], scene.height - box[1]] : [0, 0, 0, 0];
