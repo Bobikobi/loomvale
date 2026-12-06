@@ -19,6 +19,7 @@ import * as Phaser from 'phaser';
 import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
+import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
@@ -193,7 +194,8 @@ export interface PaintedScene {
   /** round 12, optional: how thick the fog lies in this land's frame (look.ts FogData numbers) when the switch `fogland` asks for fog on a land whose hours say none; absent = the bone moor's noon numbers */
   fogland?: { bottom: number; top: number };
   /** order v11, optional: the land's own word on how deep its water runs, a factor on the geometry's depth (waterfield.ts RAMP): below 1 shallower, above 1 deeper; absent = 1 */
-  water?: { slope?: number };
+  /** `smooth`: a box in scene px (x0, y0, x1, y1) where the still water's outline is cut at scene resolution (waterstill.ts uSmooth), absent = nowhere */
+  water?: { slope?: number; smooth?: [number, number, number, number] };
   /** the land's units when it streams (written by the exporter); absent for a land laid whole */
   tiles?: PaintedTiles;
 }
@@ -3847,13 +3849,7 @@ export class PaintedMount {
     const f0 = names.length ? tex.get(names[0]!) : undefined;
     if (f0) {
       const apf = (p.displayHeight * ART) / 128;
-      let bot = -1;
-      for (let y = 0; y < f0.cutHeight; y++) for (let x = 0; x < f0.cutWidth; x++) if ((px[((f0.cutY + y) * c.width + f0.cutX + x) * 4 + 3] ?? 0) > 0) bot = y;
-      for (let y = bot; y >= 0; y -= SEE_SAMPLE) {
-        for (let x = SEE_SAMPLE / 2; x < f0.cutWidth; x += SEE_SAMPLE) {
-          if ((px[((f0.cutY + y) * c.width + f0.cutX + x) * 4 + 3] ?? 0) > 0) this.figPts.push([(x - f0.cutWidth / 2) * apf, (bot - y) * apf]);
-        }
-      }
+      this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
     }
     for (const n of names) {
       const f = tex.get(n);
