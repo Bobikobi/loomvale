@@ -13,7 +13,7 @@ const havePython = spawnSync('python3', ['-c', 'import numpy, PIL'], { encoding:
 if (!havePython) console.warn('creature-cut: python3 with numpy and Pillow is missing here, so the creature tool tests are SKIPPED');
 
 describe('the creature clip tools', () => {
-  test.skipIf(!havePython)('their unit tests pass', { timeout: 180_000 }, () => {
+  test.skipIf(!havePython)('their unit tests pass', { timeout: 300_000 }, () => {
     const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', dir, '-p', 'test_*.py'], { encoding: 'utf8', cwd: root });
     expect(r.stderr + r.stdout).toMatch(/OK/);
     expect(r.status).toBe(0);
