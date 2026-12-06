@@ -148,6 +148,77 @@
         "9ae81f321d53dee3",
         "22d8ea19631c1e31"
       ]
+    },
+    {
+      "view": "left",
+      "verb": "graze",
+      "frame_ms": 150,
+      "frames": [
+        "0ba42701170cd524",
+        "81ed57f9974d2771",
+        "62f23c757d560225",
+        "f52d6f56f6de176b",
+        "aa0deef650725c02",
+        "69b3eecdccda9e7d",
+        "cbf98c0295f7de48",
+        "8184c6c9ed2a0646"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "back",
+      "verb": "graze",
+      "frame_ms": 150,
+      "frames": [
+        "0ed59dc8de34c275",
+        "17fbbdeb54c783ba",
+        "317c5d9dcf0b01e7",
+        "42355cd41b4b98e8",
+        "1dda882762168616",
+        "c3e09b10beed37f3",
+        "d5be5cfec1c00f7a",
+        "93a336335c480ed8"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "left",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "c027bec1de565785",
+        "edc84bc65f7553a2",
+        "aadcc6daa4039b78",
+        "328c41deb0e34d4f",
+        "cdf597a0f7d6e74d"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "front",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "65506a02325021ed",
+        "ec925a46b1e4f05c",
+        "7c820ce6ab00b017",
+        "9a95b71ff1d86263",
+        "5ab9be125ce36c08"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "back",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "c0182b7c79d3e4cb",
+        "5bb055ddabe2319f",
+        "4e734c0ff0f782b3",
+        "081ebeba8785a2d7",
+        "e0265d27759c5048"
+      ],
+      "lead": 2
     }
   ]
 }
