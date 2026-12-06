@@ -211,6 +211,8 @@ interface WorldShape extends Phaser.Scene {
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
     of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving' } | undefined;
+    /** a moving caster's own shadow as it shows now (the figure's, for the walls over it) */
+    ownShadowOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Phaser.GameObjects.Image | undefined;
     version: number;
   };
 }
@@ -1613,6 +1615,13 @@ export class PaintedMount {
         this.actorAsks.set(o, c);
       }
       for (const id of c.ids) want.add(id);
+    }
+    // her cast shadow lies under the strips' depths and reaches past her frame: the walls in front of her are asked about the shadow's box too, at her depth
+    const shade = occ && w.cast?.ownShadowOf(w.player);
+    if (shade) {
+      const left = (shade.x - ox) * ART;
+      const top = (shade.y - oy) * ART;
+      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, w.player.depth - oy, ART, want);
     }
     for (const [id, st] of this.stripImgs) {
       if (want.has(id)) continue;
