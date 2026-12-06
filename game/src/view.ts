@@ -232,9 +232,11 @@ export interface FrameHost {
  * own size is the larger drawing, so the camera, the pointer and the page's overlays all read the drawing, and `frame.reduce` keeps the canvas itself at the device's pixels.
  */
 export function bindDeviceCanvas(game: Phaser.Game, host: HTMLElement, frame?: FrameHost): void {
+  let lastBox: { w: number; h: number } | undefined;
   const apply = (box?: { w: number; h: number }) => {
+    if (box) lastBox = box;
     const css = host.getBoundingClientRect();
-    const canvas = deviceSize(css.width, css.height, window.devicePixelRatio || 1, box);
+    const canvas = deviceSize(css.width, css.height, window.devicePixelRatio || 1, box ?? lastBox);
     device = ratioOf(canvas.w, css.width);
     const p = frame ? frame.artPx(css.height, device) : 0;
     rule = straight && p > 0 ? { branch: 'B', draw: p, scale: 1 } : frameRule(p, device);
@@ -243,7 +245,7 @@ export function bindDeviceCanvas(game: Phaser.Game, host: HTMLElement, frame?: F
     if (game.scale.width !== w || game.scale.height !== h) game.scale.resize(w, h);
     frame?.reduce(game, canvas, rule);
   };
-  reapply = () => apply();
+  reapply = () => apply(lastBox);
   const watcher = new ResizeObserver((entries) => {
     const size = entries[0]?.devicePixelContentBoxSize?.[0];
     apply(size ? { w: size.inlineSize, h: size.blockSize } : undefined);

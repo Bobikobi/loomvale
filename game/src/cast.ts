@@ -298,8 +298,8 @@ export function downsampleAlpha(alpha: Uint8Array, w: number, h: number, f: numb
 
 /** `downsampleAlpha` for a block of `f` pixels that is not whole: a cell of the out grid takes the pixels whose middles fall inside it. */
 function downsampleFractional(alpha: Uint8Array, w: number, h: number, f: number): { alpha: Uint8Array; w: number; h: number } {
-  const ow = Math.max(1, Math.round(w / f));
-  const oh = Math.max(1, Math.round(h / f));
+  const ow = Math.max(1, Math.ceil(w / f));
+  const oh = Math.max(1, Math.ceil(h / f));
   const out = new Uint8Array(ow * oh);
   // the pixels of a cell: the first whose middle is at or past the cell's edge, up to the next cell's
   const from = (o: number, n: number): number => Math.min(n, Math.max(0, Math.ceil(o * f - 0.5)));
