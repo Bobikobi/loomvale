@@ -11,8 +11,10 @@
  * walks the room as they walk the valley: the same free body (walking.ts).
  */
 import * as Phaser from 'phaser';
-import { type Bundle, minuteOfDay, walkStepMs } from '@game/kernel';
+import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
+import { uiOriginals } from '../cast-scale-ui';
+import { FOOD_PROPS, NATIVE, nativeEntries } from '../room-native';
 import { RICH, T } from '../config';
 import { adopt, densityOf, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -22,6 +24,9 @@ import { strideFrame } from '../work';
 import type { WorldScene } from './world';
 
 export const ROOM = 'room';
+
+const FACINGS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up_right', 'down_left', 'down_right'];
 
 /** The room in tiles: the back wall takes three rows, the keeper's floor one, the counter the next. */
 export const COLS = 7;
@@ -39,6 +44,32 @@ const CREAM = 0xebd3a2;
 
 /** The look of each room, by the shop's `interior` (schema: ShopBody). */
 export type Look = 'food';
+
+/**
+ * The room is laid out in whole tiles for the sheets as the kit draws them: the counter spans five, the wall two runs of three and a half, the figure stands about
+ * one tile tall. A painted land shows its cast at the reduced size (painted-scale.ts), which left the pieces three quarters of their place and the player the smallest
+ * thing in the room. So the room reads the native sheet of every piece it draws, the player's own walk sheets and the goods on the counter, under their own names
+ * (`room:` + ref); on the pixel ground nothing was reduced and nothing is loaded. The world scene calls this as the player steps in, so the sheets come in during the
+ * fade and the room is built whole: true when something was queued (the caller starts the loader and waits for it).
+ */
+export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
+  const refs = new Set<string>(FOOD_PROPS.map((n) => `core/base-kit:props/${n}`));
+  for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
+  for (const item of ['core/herb-stew', 'core/herb-tea']) {
+    const ref = b.items[item]?.sprite;
+    if (ref) refs.add(ref);
+  }
+  let queued = false;
+  for (const [key, info] of nativeEntries(refs, uiOriginals)) {
+    // the entry is written every time: the bundle's table is what the density and the fit are read from
+    (b.sprites as Record<string, SpriteInfo>)[key] = info;
+    if (scene.textures.exists(key)) continue;
+    if (info.frames > 1) scene.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
+    else scene.load.image(key, info.url);
+    queued = true;
+  }
+  return queued;
+}
 
 /** The NPC a door tile leads to, by "x,y": the keepers of shops with an interior. */
 export function doorsOf(b: Bundle, npcTileOf: (id: string) => [number, number] | undefined): Map<string, string> {
@@ -123,6 +154,11 @@ export class RoomScene extends Phaser.Scene {
     this.motes = undefined;
   }
 
+  /** The sheet a ref is drawn from in the room: its native copy where a painted land reduced it, else itself. */
+  private sheet(ref: string): string {
+    return this.textures.exists(NATIVE + ref) ? NATIVE + ref : ref;
+  }
+
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
     const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
@@ -130,8 +166,7 @@ export class RoomScene extends Phaser.Scene {
     this.shell();
     if (look === 'food') this.furnishFood();
     this.body.place([DOOR, ROWS - 1]);
-    const { key } = this.world.playerFrame('up');
-    this.player = kitSprite(this, 0, 0, key, 1).setOrigin(0.5, 1);
+    this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
     this.faceFrame();
     this.marker = this.add.image(0, 0, 'fx-arrow').setOrigin(0.5, 1).setDepth(10_000).setVisible(false);
@@ -148,8 +183,12 @@ export class RoomScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ building
 
-  private ref(name: string): string {
+  private base(name: string): string {
     return `core/base-kit:${name}`;
+  }
+
+  private ref(name: string): string {
+    return this.sheet(this.base(name));
   }
 
   private has(name: string): boolean {
@@ -247,7 +286,7 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/scale', 18, COUNTER_ROW * T - 8, 4.1);
     for (const [item, cx] of [['core/herb-stew', 38], ['core/herb-tea', 74]] as const) {
       const ref = this.b.items[item]?.sprite;
-      if (ref && this.textures.exists(ref)) kitImage(this, cx, COUNTER_ROW * T + 4, ref).setOrigin(0.5, 1).setDepth(4.1);
+      if (ref && this.textures.exists(ref)) kitImage(this, cx, COUNTER_ROW * T + 4, this.sheet(ref)).setOrigin(0.5, 1).setDepth(4.1);
     }
     if (this.has('props/shop_cat')) this.cat = adopt(this.add.sprite(88, COUNTER_ROW * T + 1, this.ref('props/shop_cat'), 0)).setOrigin(0.5, 1).setDepth(4.1);
 
@@ -368,8 +407,10 @@ export class RoomScene extends Phaser.Scene {
 
   private faceFrame(frame?: number): void {
     const look = agrees(this.look, this.facing) ? this.look : this.facing;
-    const { key, flip } = this.world.playerFrame(this.facing, 'walk', look);
-    if (!key) return;
+    const frame8 = this.world.playerFrame(this.facing, 'walk', look);
+    if (!frame8.key) return;
+    const key = this.sheet(frame8.key);
+    const flip = frame8.flip;
     const frames = this.b.sprites[key]?.frames ?? 1;
     if (frames === 1) retex(this.player, key);
     else retex(this.player, key, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)));
@@ -411,7 +452,7 @@ export class RoomScene extends Phaser.Scene {
     if (!this.body.moving && !was && !turned) return;
     this.drawBody();
     const walked = this.body.walked / ART_PX;
-    const frames = this.b.sprites[this.world.playerFrame(this.facing, 'walk', this.look).key]?.frames ?? 1;
+    const frames = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)]?.frames ?? 1;
     if (this.body.moving) this.faceFrame(strideFrame(walked % 1, Math.floor(walked), frames));
     else this.faceFrame();
   }

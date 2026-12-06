@@ -1,0 +1,23 @@
+/**
+ * The sheets the shop room is laid out for (DECISIONS 2026-12-06, the room's scale on a painted land). The room puts its pieces on a grid of 16-unit tiles: the counter spans five,
+ * the back wall is two runs of three and a half, the figure stands about one tile tall. A painted land shows the cast reduced to 0.75 of that (painted-scale.ts), which left the
+ * counter four tiles short of its place, a gap in the wall and the player the smallest thing in the room. So the room reads the native entry of each sheet it draws, which
+ * `painted-scale.ts` keeps in `uiOriginals`, and loads that sheet under its own name beside the reduced one.
+ */
+import type { SpriteInfo } from '@game/kernel';
+
+/** What the native copy of a sheet is called: the ref after this prefix. */
+export const NATIVE = 'room:';
+
+/** The furniture of the food room, by name under `props/` (the floor's tiles are 16 px and never reduced). */
+export const FOOD_PROPS: readonly string[] = ['room_wall_left', 'room_wall_right', 'runner', 'door_mat', 'hearth', 'shop_window', 'jar_shelf', 'counter', 'scale', 'shop_cat', 'pear_barrel', 'mushroom_crate', 'potted_herb', 'flour_sack'];
+
+/** The native entry of each ref a painted land reduced, under its room name; a ref nothing reduced (the pixel ground, a 16 px sheet) has none. */
+export function nativeEntries(refs: Iterable<string>, originals: ReadonlyMap<string, SpriteInfo>): Map<string, SpriteInfo> {
+  const out = new Map<string, SpriteInfo>();
+  for (const ref of refs) {
+    const info = originals.get(ref);
+    if (info) out.set(NATIVE + ref, info);
+  }
+  return out;
+}
