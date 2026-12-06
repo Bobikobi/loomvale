@@ -31,16 +31,30 @@ export function plantLook(x: number, y: number): PlantLook {
   };
 }
 
-/** The natural things that may stand either way round. Signs, buildings and anything with text or a meaningful side are not here. */
+/**
+ * The natural things that may stand either way round: their art has no lit side (the left half and the right half of the drawn sprite differ by less than
+ * 7.5 of 255 in mean luminance). Signs, buildings and anything with text or a meaningful side are not here.
+ */
 export const MIRRORED: readonly string[] = [
-  'tree_oak', 'young_tree', 'sapling', 'dead_tree', 'stump',
-  'bush_berry', 'bush_berry_b', 'bush_berry_c', 'bush_empty',
-  'rock_mossy', 'rock_small', 'rock_stones',
-  'log_fallen', 'log_mossy',
+  'dead_tree', 'rock_stones', 'log_mossy',
   'mushroom_patch', 'mushrooms_small', 'glow_mushrooms',
 ];
+/**
+ * The natural things drawn lit from the left (the left half brighter by 7.5 to 46 of 255): the valley's sun is on the left, so these never stand mirrored.
+ * A mirrored one showed its light on the right and its shade on the left, the opposite of the painted land and of the shadow the cast layer throws (the owner, 06.12:
+ * "the trees in the picture have a reversed shadow", "the right side looks shaded, like another sun direction").
+ */
+export const LIT_LEFT: readonly string[] = [
+  'tree_oak', 'young_tree', 'sapling', 'stump',
+  'bush_berry', 'bush_berry_b', 'bush_berry_c', 'bush_empty',
+  'rock_mossy', 'log_fallen',
+];
+/** The natural things drawn lit from the right (by 8.3): they always stand mirrored, so their light is on the left too. */
+export const LIT_RIGHT: readonly string[] = ['rock_small'];
 
 /** Whether the thing of this name on this tile is drawn mirrored, fixed by the tile: the same for every player and every reload. Only the drawing changes. */
 export function mirroredAt(name: string, x: number, y: number): boolean {
+  if (LIT_LEFT.includes(name)) return false;
+  if (LIT_RIGHT.includes(name)) return true;
   return MIRRORED.includes(name) && ((hash(x * 9 + 7, y * 9 + 9) >>> 8) & 1) === 1;
 }
