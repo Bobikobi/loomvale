@@ -1,0 +1,263 @@
+/**
+ * The valley's blades, the pure part (no Phaser): the world-fixed field, the lean frames and the rule that keeps a blade off what stands in it. The look is the owner's pick of 06.12
+ * ("grass LIKE", the clip of the rule trial): tall clumps in value-noise patches over the meadow, sparse short tufts beside them, four lean frames by the gust and by the walker, bare feet on
+ * a path. The drawings are the liked trial's own blade sheets (docs/art/reuse/painted-grass/sources/, drawn by script in the trial, reused as they were picked), laid in the meadow's own greens
+ * and reduced once, offline, by docs/art/reuse/painted-grass/blades.py into `valley-v1.grass.png`. Units are scene px (art px from the picture's corner) unless a name says world.
+ */
+
+/** the lean steps either way, and the room the sheared top needs at each side of a blade */
+export const LEAN = 2;
+export const SHIFT = 4;
+/** the field's edge (a patch starts) and core (full density) */
+export const NE = 0.51;
+export const NC = 0.58;
+/** a tall clump's cell and a short tuft's cell, scene px */
+export const TALL_CELL = { w: 13, h: 7 } as const;
+export const SHORT_CELL = { w: 24, h: 14 } as const;
+/** the share of the short cells that carry a tuft */
+export const TUFT_SHARE = 0.45;
+
+export interface BladePiece {
+  id: string;
+  /** a clump (tall) or the tuft */
+  tall: boolean;
+  /** the smaller drawing a patch's edge takes */
+  edge: boolean;
+  sx: number;
+  sy: number;
+  w: number;
+  h: number;
+}
+
+export interface BladesData {
+  format: 2;
+  scene: string;
+  sheet: { w: number; h: number };
+  pieces: BladePiece[];
+  /** flower clumps drawn into the plate's ground, each as [y, rows]: row r holds the first and last px of the clump on scene row y + r, or null (blades.py `keeps`) */
+  keep?: [number, ([number, number] | null)[]][];
+}
+
+export interface Rgba {
+  w: number;
+  h: number;
+  data: Uint8ClampedArray;
+}
+
+/** A clump or a tuft placed in a cell. */
+export interface Spec {
+  kind: 'T' | 'S';
+  /** the cell */
+  cx: number;
+  cy: number;
+  /** the foot, scene px */
+  ax: number;
+  ay: number;
+  tall: boolean;
+  /** a clump on the patch's edge: thinned out and drawn smaller */
+  edge: boolean;
+  /** the drawing: an index into the data's pieces */
+  piece: number;
+  /** drawn turned round (the drawings are grass, lit from no side) */
+  flip: boolean;
+  /** a hair of depth to keep two feet on one row apart */
+  tie: number;
+}
+
+export function hash(a: number, b: number, s: number): number {
+  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(s, 2246822519)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+export function vnoise(x: number, y: number, s: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy, s);
+  const b = hash(ix + 1, iy, s);
+  const c = hash(ix, iy + 1, s);
+  const d = hash(ix + 1, iy + 1, s);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+/** The field the tall clumps follow: 0 to 1, patches of about 150 x 95 px with finer ones in them. */
+/** The liked trial counted from the picture's corner minus 64 (body art px); the field and the cells are laid on that grid so the patches stand where they stood in the liked clip. */
+export const ORIGIN = 64;
+
+export function fieldAt(ax: number, ay: number): number {
+  return 0.7 * vnoise(ax / 150, ay / 95, 21) + 0.3 * vnoise(ax / 55, ay / 36, 22);
+}
+
+/** The pieces a kind draws from: the clumps (by drawing, at their size for a patch's middle or its edge) or the tuft. */
+export interface Pools {
+  pieces: BladePiece[];
+  tall: number[][];
+  short: number[];
+}
+
+export function poolsOf(pieces: BladePiece[]): Pools {
+  const tall: number[][] = [[], []];
+  const short: number[] = [];
+  pieces.forEach((p, i) => {
+    if (p.tall) tall[p.edge ? 1 : 0]!.push(i);
+    else short.push(i);
+  });
+  return { pieces, tall, short };
+}
+
+/**
+ * The cell's clump or tuft, or null: the cell's place (jittered by a hash), whether the field is up there, whether the foot stands on the meadow, which drawing and whether it is turned round.
+ * `meadow` is the land's own mask read at scene px; a cell it does not name gets nothing.
+ */
+export function cellSpec(pools: Pools, kind: 'T' | 'S', cx: number, cy: number, meadow: (x: number, y: number) => boolean): Spec | null {
+  if (kind === 'T') {
+    const ax = Math.round(cx * TALL_CELL.w + (cy & 1) * (TALL_CELL.w / 2) + (hash(cx, cy, 5) - 0.5) * 5);
+    const ay = Math.round(cy * TALL_CELL.h + (hash(cx, cy, 6) - 0.5) * 3);
+    const n = fieldAt(ax, ay);
+    if (n < NE) return null;
+    const edge = n < NC;
+    if (edge && hash(cx, cy, 11) < 0.3) return null;
+    if (![-8, 0, 8].every((o) => meadow(ax - ORIGIN + o, ay - ORIGIN - 2))) return null;
+    const set = pools.tall[edge ? 1 : 0]!;
+    if (!set.length) return null;
+    return { kind, cx, cy, ax: ax - ORIGIN, ay: ay - ORIGIN, tall: true, edge, piece: set[Math.floor(hash(cx, cy, 8) * set.length)]!, flip: hash(cx, cy, 10) < 0.5, tie: hash(cx, cy, 9) * 0.001 };
+  }
+  if (!pools.short.length) return null;
+  const ax = Math.round(cx * SHORT_CELL.w + hash(cx, cy, 31) * 12);
+  const ay = Math.round(cy * SHORT_CELL.h + hash(cx, cy, 32) * 6);
+  const n = fieldAt(ax, ay);
+  if (n >= NE - 0.02 || hash(cx, cy, 33) > TUFT_SHARE) return null;
+  if (![-4, 4].every((o) => meadow(ax - ORIGIN + o, ay - ORIGIN - 2))) return null;
+  return { kind, cx, cy, ax: ax - ORIGIN, ay: ay - ORIGIN, tall: false, edge: false, piece: pools.short[0]!, flip: hash(cx, cy, 34) < 0.5, tie: hash(cx, cy, 35) * 0.001 };
+}
+
+/** A piece cut out of the sheet. */
+export function pieceRgba(sheet: Rgba, p: BladePiece): Rgba {
+  const out = new Uint8ClampedArray(p.w * p.h * 4);
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const s = ((p.sy + y) * sheet.w + p.sx + x) * 4;
+    const o = (y * p.w + x) * 4;
+    out[o] = sheet.data[s]!;
+    out[o + 1] = sheet.data[s + 1]!;
+    out[o + 2] = sheet.data[s + 2]!;
+    out[o + 3] = (sheet.data[s + 3] ?? 0) >= 128 ? 255 : 0;
+  }
+  return { w: p.w, h: p.h, data: out };
+}
+
+/** One lean frame: the top shears sideways by up to `lean` x 2 px, the foot never moves; every frame is drawn on the same box (the clump's width and `SHIFT` at each side). */
+export function lean(img: Rgba, k: number): Rgba {
+  const W = img.w + 2 * SHIFT;
+  const out = new Uint8ClampedArray(W * img.h * 4);
+  for (let y = 0; y < img.h; y++) {
+    const up = img.h - 1 - y;
+    const sh = Math.round(k * 2 * Math.pow(up / Math.max(1, img.h - 1), 1.4));
+    for (let x = 0; x < img.w; x++) {
+      const s = (y * img.w + x) * 4;
+      if (!img.data[s + 3]) continue;
+      const o = (y * W + x + SHIFT + sh) * 4;
+      out[o] = img.data[s]!;
+      out[o + 1] = img.data[s + 1]!;
+      out[o + 2] = img.data[s + 2]!;
+      out[o + 3] = 255;
+    }
+  }
+  return { w: W, h: img.h, data: out };
+}
+
+/** A thing that stands in the grass: its foot, the half width of its feet, its height, and whether its foot is on the meadow (a bare foot lets no blade over it). */
+export interface Thing {
+  ax: number;
+  ay: number;
+  hw: number;
+  h: number;
+  on: boolean;
+}
+
+/**
+ * Whether a thing keeps a blade off: a blade in front of it hides its lower part, and it is let to hide a third of the thing (nothing, on a bare foot); a blade behind it or far to a side
+ * is never in the way. `bw` is the blade's half width, `gh` its height.
+ */
+export function blocks(th: Thing, b: { ax: number; ay: number; bw: number; gh: number }): boolean {
+  if (Math.abs(b.ax - th.ax) >= th.hw + b.bw + (th.on ? 0 : 8)) return false;
+  const d = b.ay - th.ay;
+  if (d < (th.on ? -1 : -4) || d >= b.gh) return false;
+  return b.gh - d > (th.on ? th.h / 3 : 0);
+}
+
+/** The share of a placed thing's height, from its foot up, where a blade may overlap it (the owner's rule: grass is ground cover under what is placed, so it only reaches a thing's base). */
+export const FOOT_BAND = 0.15;
+
+/** A placed thing's silhouette above its foot band, on the scene px grid (`m` is w x h, 1 where a blade is not drawn). */
+export interface Occluder {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  m: Uint8Array;
+}
+
+/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down. */
+export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean): Occluder | null {
+  const m = new Uint8Array(w * h);
+  let top = -1;
+  let bot = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!solid(i, j)) continue;
+    m[j * w + i] = 1;
+    if (top < 0) top = j;
+    bot = j;
+  }
+  if (top < 0) return null;
+  const band = Math.floor((bot - top + 1) * FOOT_BAND);
+  for (let j = bot - band + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
+  return { x, y, w, h, m };
+}
+
+/** A flower clump of the plate's ground as an occluder: its own silhouette, one px wide at the rim (`[y, rows]`, see BladesData.keep). */
+export function keepOut(e: readonly [number, readonly ([number, number] | null)[]]): Occluder | null {
+  const [y, rows] = e;
+  const xs = rows.filter((r): r is [number, number] => !!r);
+  if (!xs.length) return null;
+  const x0 = Math.min(...xs.map((r) => r[0]));
+  const x1 = Math.max(...xs.map((r) => r[1]));
+  return occluderOf(x0, y, x1 - x0 + 1, rows.length, (i, j) => {
+    const r = rows[j];
+    return !!r && x0 + i >= r[0] && x0 + i <= r[1];
+  });
+}
+
+/** Whether a rectangle (scene px) meets an occluder's grid. */
+export function meets(o: Occluder, x0: number, y0: number, x1: number, y1: number): boolean {
+  return x0 < o.x + o.w && x1 > o.x && y0 < o.y + o.h && y1 > o.y;
+}
+
+/**
+ * A lean frame with the px that fall in an occluder's silhouette cleared, or null when none does. `left` and `top` are the frame's corner in scene px (a blade stands with its foot in the middle of the
+ * frame's width), `flip` is a frame drawn turned round.
+ */
+export function clipFrame(img: Rgba, left: number, top: number, flip: boolean, occs: readonly Occluder[]): Rgba | null {
+  let out: Uint8ClampedArray | null = null;
+  const x1 = left + img.w;
+  const y1 = top + img.h;
+  for (const o of occs) {
+    if (!meets(o, left, top, x1, y1)) continue;
+    for (let ty = 0; ty < img.h; ty++) {
+      const oj = Math.floor(top + ty + 0.5 - o.y);
+      if (oj < 0 || oj >= o.h) continue;
+      for (let tx = 0; tx < img.w; tx++) {
+        const s = (ty * img.w + tx) * 4 + 3;
+        if (!(out ?? img.data)[s]) continue;
+        const oi = Math.floor(left + (flip ? img.w - 1 - tx : tx) + 0.5 - o.x);
+        if (oi < 0 || oi >= o.w || !o.m[oj * o.w + oi]) continue;
+        out ??= new Uint8ClampedArray(img.data);
+        out[s] = 0;
+      }
+    }
+  }
+  return out ? { w: img.w, h: img.h, data: out } : null;
+}

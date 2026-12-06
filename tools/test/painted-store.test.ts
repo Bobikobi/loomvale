@@ -184,21 +184,27 @@ describe('the fetch', () => {
     expect(await fetchAll({ manifestDir: join(root, 'none'), cache, out })).toEqual([]);
   });
 
-  it('the land\'s side files go beside its pictures: occluders, footings and woods (a json and its sheet), and a woods file is never read as a manifest', async () => {
+  it('the land\'s side files go beside its pictures: occluders, footings, woods and grass (a json and its sheet), and a woods or grass file is never read as a manifest', async () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
     put(join(manifests, 'test-vale.occluders.json'), '{"o":1}');
     put(join(manifests, 'test-vale.woods.json'), '{"format":1,"trees":[]}');
     put(join(manifests, 'test-vale.woods.png'), new Uint8Array([137, 80, 78, 71]));
+    put(join(manifests, 'test-vale.grass.json'), '{"format":2,"pieces":[]}');
+    put(join(manifests, 'test-vale.grass.png'), new Uint8Array([137, 80, 78, 71]));
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(lines.filter((l) => l.includes('placed'))).toEqual([
       'painted test-vale: occluders.json placed (7 bytes)',
       'painted test-vale: woods.json placed (23 bytes)',
+      'painted test-vale: grass.json placed (24 bytes)',
+      'painted test-vale: grass.png placed (4 bytes)',
       'painted test-vale: woods.png placed (4 bytes)',
     ]);
     expect(readFileSync(join(out, 'test-vale', 'woods.json'), 'utf8')).toBe('{"format":1,"trees":[]}');
+    expect(readFileSync(join(out, 'test-vale', 'grass.json'), 'utf8')).toBe('{"format":2,"pieces":[]}');
     expect([...readFileSync(join(out, 'test-vale', 'woods.png'))]).toEqual([137, 80, 78, 71]);
+    expect([...readFileSync(join(out, 'test-vale', 'grass.png'))]).toEqual([137, 80, 78, 71]);
     expect(existsSync(join(out, 'test-vale', 'footings.json'))).toBe(false);
   });
 
