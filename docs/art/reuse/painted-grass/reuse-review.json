@@ -1,0 +1,19 @@
+{
+  "id": "painted-grass",
+  "what": "The valley's blades: 46 leaf sprouts cut out of the valley plate's own 'bush' objects (26 tall, 20 low), packed in game/painted/valley-v1.grass.png with their places in valley-v1.grass.json; the game builds tall clumps (2-3 sprouts on one foot) and tufts (1-2) from them at run time",
+  "decided_by": "the owner picked the grass rule (hub card look-step3-0612, 06.12 09:57: grass LIKE; the liked blades were script-drawn); the manager ruled on 06.12 16:3x: plate pieces, clumps of 2-3 pieces on one foot accepted, no drawer, no mirroring, no scaling off the art grid",
+  "route": "reuse of our own material (docs/art/REUSE.md, step 3): no drawing, no image model, no outside source. The liked clip's blades were drawn by script (tools/src/kit/clumps.ts), which docs/art/PROP_FROM_REF.md rule 1 and DECISIONS 2026-10-31 refuse to ship",
+  "source": {
+    "scene": "valley-v1 (game/painted/valley-v1.json, the painted store)",
+    "pieces": "scene.json objects 7, 41, 47, 63, 103, 111, 115, 127, 132, 158, 160, 164, 181, 191, 198, 200, 222, 253, 259, 261, 267, 269, 271, 272, 274, 289, 298, 302, 305, 322, 343, 344, 361, 365, 396, 402, 411, 465, 471, 472, 477, 479, 480, 543, 555, 631 (kind bush), each by its own alpha, the largest connected part only",
+    "rule": "60..700 opaque px, 8..40 px tall and at most 40 wide, largest part >= 92 percent, Lab hue 95..140 over >= 85 percent of the px, lightness 40..80, no px with a* > 0 over 1 percent, no roundish shrub (20 px or taller filling over 72 percent of its box)"
+  },
+  "made": [
+    "valley-v1.grass.png: the cuts, no recolour, no flip, no scaling",
+    "valley-v1.grass.json: each sprout's place on the sheet, its size and its foot"
+  ],
+  "tools": "docs/art/reuse/painted-grass/pool.py (the rule and the packing), plate.py",
+  "palette": "the plate's own colours, unchanged",
+  "status": "keep",
+  "note": "the sprouts are leafy ground plants, not thin blades: the likeness to the liked clip is for the owner and the manager to judge in the side-by-side"
+}
