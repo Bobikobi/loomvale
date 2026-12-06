@@ -85,6 +85,7 @@ import { groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type M
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
+import { BASE_FRAME, standSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -132,7 +133,7 @@ import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
-import { ROOM, doorsOf, type RoomScene } from './room';
+import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
@@ -2668,12 +2669,39 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     if (frame === undefined && pose === undefined && this.carryFigure(false)) return;
+    if (frame === undefined && pose === undefined && this.standOnBase(s)) return;
     const { key: k, flip } = this.playerFrame(s.facing, 'walk', this.lookOf(s));
     const info = this.b.sprites[k];
     const frames = info?.frames ?? 1;
     if (info?.stride) this.showPlayer(k, pose ?? frames - 1, flip);
     else if (frames === 1) this.showPlayer(k, undefined, flip);
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
+  }
+
+  /**
+   * On the painted page the figure at rest is the race's base body B (figure-base.ts), not the last pose of the old walk sheet: its sheet and
+   * whether it is flipped, or none on the pixel ground, for another look or a worn set, and while the base sheet is still on its way.
+   */
+  private baseStand(s: GameSession): { key: string; flip: boolean } | undefined {
+    if (!app.painted || !this.figureIsClipFigure(s)) return undefined;
+    const race = this.b.races[s.state.player.race];
+    const base = race ? standSheet(race.sprite, s.facing) : undefined;
+    return base && base.key in this.b.sprites && this.textures.exists(base.key) ? base : undefined;
+  }
+
+  /** At rest on the painted page: the base body's sheet is fetched after the figure first stands (its clips load in the background), so the stand is taken up once the sheet is here. */
+  private takeUpBaseStand(s: GameSession): void {
+    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || s.busy || this.auto || this.figure.active || this.blinkUntil > 0 || this.holdsLarge()) return;
+    const base = this.baseStand(s);
+    if (base && (this.player.texture.key !== base.key || this.player.flipX !== base.flip || String(this.player.frame.name) !== String(BASE_FRAME))) this.faceFrame();
+  }
+
+  /** The stand on the base body, drawn; false when there is none (the walk sheet's stand shows). */
+  private standOnBase(s: GameSession): boolean {
+    const base = this.baseStand(s);
+    if (!base) return false;
+    this.showPlayer(base.key, BASE_FRAME, base.flip);
+    return true;
   }
 
   /** The frame of the walk: the pose for the distance walked on a stride sheet, the leg of the step on the others. */
@@ -2977,6 +3005,7 @@ export class WorldScene extends Phaser.Scene {
     this.playSong(s);
     this.placeLantern(s);
     if (RICH.motion && !app.painted) this.idle(s, time);
+    if (app.painted) this.takeUpBaseStand(s);
     this.workTick(s);
     this.drawFishing(s, time);
     this.drawBusy(s);
@@ -4973,16 +5002,33 @@ export class WorldScene extends Phaser.Scene {
     this.marker.setVisible(false);
     sound.sfx('step');
     this.entering = true;
-    const go = () => {
+    const launch = () => {
       this.entering = false;
       this.cameras.main.setVisible(false);
       this.labels.style.visibility = 'hidden';
       this.scene.launch(ROOM, { npc: npcId, world: this, onLeave: () => this.outside() });
       this.room = this.scene.get(ROOM) as RoomScene;
     };
+    // the room's native sheets (room.ts queueRoomSheets) come in while the valley fades, so the room is built whole and no blank screen waits on the loader
+    let faded = !RICH.light;
+    let loaded = true;
+    const go = () => {
+      if (faded && loaded) launch();
+    };
+    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
+      loaded = false;
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+        loaded = true;
+        go();
+      });
+      if (!this.load.isLoading()) this.load.start();
+    }
     if (RICH.light) {
       this.cameras.main.fadeOut(200, 27, 26, 46);
-      this.cameras.main.once('camerafadeoutcomplete', go);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        faded = true;
+        go();
+      });
     } else go();
   }
 
