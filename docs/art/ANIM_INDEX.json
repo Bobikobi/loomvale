@@ -2,13 +2,13 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 478,
-  "in game": 229,
-  "draft only": 64,
-  "missing": 185,
+  "in game": 238,
+  "draft only": 66,
+  "missing": 174,
   "asked": 344,
-  "askedMissing": 95
+  "askedMissing": 84
  },
- "tagged_drafts": 12485,
+ "tagged_drafts": 12563,
  "required": [
   {
    "gap": "B4",
@@ -183,7 +183,7 @@
    "body": "sparrow",
    "verb": "alert",
    "views": 3,
-   "inGame": 0,
+   "inGame": 3,
    "draftOnly": 0
   },
   {
@@ -255,8 +255,8 @@
    "body": "hare",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -271,8 +271,8 @@
    "body": "sparrow",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -7986,10 +7986,10 @@
      "body": "hare",
      "verb": "drink",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_drink_back.png",
      "takes": 0,
      "groups": []
     },
@@ -7997,10 +7997,10 @@
      "body": "hare",
      "verb": "drink",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 10,
+     "file": "content/kit/core/creatures/hare_drink_left.png",
      "takes": 0,
      "groups": []
     },
@@ -8008,33 +8008,33 @@
      "body": "hare",
      "verb": "graze",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "graze",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_graze_back.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 10,
+     "file": "content/kit/core/creatures/hare_graze_left.png",
+     "takes": 4,
      "groups": []
     }
    ]
@@ -8414,33 +8414,33 @@
      "body": "sparrow",
      "verb": "alert",
      "view": "front",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/sparrow_alert_front.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "alert",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/sparrow_alert_back.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "alert",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/sparrow_alert_left.png",
+     "takes": 2,
      "groups": []
     },
     {
@@ -8480,33 +8480,33 @@
      "body": "sparrow",
      "verb": "graze",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "graze",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_graze_back.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/sparrow_graze_left.png",
+     "takes": 2,
      "groups": []
     }
    ]

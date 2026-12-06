@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """A creature's drawn row of figures -> its kit frames, for a clip that leaves the ground or rears up (public #1118).
 
-  rowcut.py KIND GRID VIEW VERB OUT [--flip] [--n N]     (run from the repo root)
+  rowcut.py KIND GRID VIEW VERB OUT [--flip] [--n N] [--lead L]     (run from the repo root)
 
-KIND is hare or roe, VIEW left, front or back, VERB run or alert; GRID is one row of figures on flat grey, N of them (8 for a run, 5 for an
-alert when left out), and any other count stops the cut. --flip mirrors each figure of a row drawn facing right and keeps their order.
+KIND is hare, roe, sparrow or crow, VIEW left, front or back, VERB run, alert, graze or drink; GRID is one row of figures on flat grey, N of them (8 for a run, graze or drink, 5 for an
+alert when left out; the hare's graze and drink from the side have 10, so `--n 10`), and any other count stops the cut. A graze or drink from the
+side also needs `--lead L`, how many of its first figures are played once (3 for the hare); it is read for no other clip. --flip mirrors each figure of a row drawn facing right and keeps their order.
 OUT gets KIND_VERB_VIEW_fNN.png (128x128 kit frames, replacing an earlier cut's) and numbers.json. rc.py stands every figure on the ground row and sizes it against the idle; a bound has frames in
 the air and a rearing animal grows taller than its idle, so this cutter differs from it in two things and draws no pixel either way:
   - one scale for the whole row. run: the square root of the shipped walk's median opaque area over the row's. alert: halfway (geometric)
-    between "as tall as the standing animal" and "as big as it", read off the row's first figure, which repeats the idle pose;
+    between "as tall as the standing animal" and "as big as it", read off the row's first figure, which repeats the idle pose; graze, drink: as big as the
+    standing animal by area, read off the same first figure (a head-down animal is lower, not smaller);
   - place. run: the figure's middle of mass on the walk's; the row's common ground line (the 75th percentile of the figures' bottoms) is
-    the ground row, and a figure drawn above it keeps its height above it. alert: every figure on the idle's ground row; from the side the
-    rear edge of the lowest rows on the idle's, from the front and back the middle of the lowest rows on the idle's.
+    the ground row, and a figure drawn above it keeps its height above it. alert, graze, drink: every figure on the idle's ground row; from the side the
+    rear edge of the lowest rows on the idle's (graze, drink: the hind feet on the idle's, as the placement test reads them), from the front and back the middle of the lowest rows on the idle's.
 Colours are taken to the nearest colour (CIELAB) of the kind's walk and idle sheets, all views."""
 import argparse
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -30,10 +33,15 @@ import packclips as pc  # noqa: E402
 K = ROOT / "content/kit/core/creatures"
 FRAME = 128
 FLOOR_ROWS = 6  # the lowest rows of a figure: its haunch and feet
-KINDS, VIEWS = ("hare", "roe"), ("left", "front", "back")
-FIGURES = {"run": 8, "alert": 5}
+KINDS, VIEWS = ("hare", "roe", "sparrow", "crow"), ("left", "front", "back")
+# The bird sheets seen from the side carry a patch of ground colour under the feet (the bottom 3 rows of the figure); a drawn row has none, so
+# the cut copies the standing sheet's own patch pixels into the cells the figure leaves clear.
+PATCH = {"sparrow": (129, 108, 86), "crow": (139, 119, 108)}
+PATCH_ROWS = 3
+FIGURES = {"run": 8, "alert": 5, "graze": 8, "drink": 8}
 
 
+@lru_cache(maxsize=None)
 def colours_of(kind):
     cols = set()
     for f in sorted(list(K.glob(f"{kind}_walk_*.png")) + list(K.glob(f"{kind}_idle_*.png"))):
@@ -103,7 +111,29 @@ def floor_xs(m):
     return np.nonzero(m[max(0, bottom - FLOOR_ROWS + 1):bottom + 1])[1]
 
 
-def place_x(m, view, verb, idle, walk):
+def rear_hoof(m):
+    """The middle of the rearmost run of solid columns in the bottom 4 rows of a figure that faces left (the placement test's reading)."""
+    ys, xs = np.nonzero(m)
+    cols = set(xs[ys >= ys.max() - 3].tolist())
+    end = max(cols)
+    start = end
+    while start - 1 in cols:
+        start -= 1
+    return (start + end) / 2
+
+
+def hind_feet(m):
+    """The mean column of the hind feet of a figure that faces left: the bottom 6 rows of its rear 55% (the placement test's reading)."""
+    ys, xs = np.nonzero(m)
+    feet = xs[(ys >= ys.max() - 5) & (xs >= xs.max() - 0.55 * (xs.max() - xs.min()))]
+    return float(feet.mean())
+
+
+def place_x(m, view, verb, idle, walk, idles=None, lead=False):
+    if verb in ("graze", "drink") and view == "left" and lead:  # the figures played once keep the standing animal's rear hoof, as the placement test reads a lead
+        return int(round(rear_hoof(idle) - rear_hoof(m)))
+    if verb in ("graze", "drink") and view == "left":  # a head-down animal keeps its hind feet where the standing one has them (the rear edge moved with its haunch)
+        return int(round(float(np.median([hind_feet(i) for i in idles])) - hind_feet(m)))
     if verb == "run":
         return int(round(float(np.mean([np.nonzero(w)[1].mean() for w in walk])) - np.nonzero(m)[1].mean()))
     mine, theirs = floor_xs(m), floor_xs(idle)
@@ -112,21 +142,36 @@ def place_x(m, view, verb, idle, walk):
     return int(round((theirs.min() + theirs.max()) / 2 - (mine.min() + mine.max()) / 2))
 
 
-def cut(kind, grid, view, verb, out, flip=False, count=None):
+def cut(kind, grid, view, verb, out, flip=False, count=None, lead=0):
     if kind not in KINDS or view not in VIEWS or verb not in FIGURES:
         raise SystemExit(f"KIND is one of {KINDS}, VIEW of {VIEWS}, VERB of {tuple(FIGURES)}; got {kind} {view} {verb}")
+    side_lead = verb in ("graze", "drink") and view == "left"
+    if side_lead and lead < 1:
+        raise SystemExit(f"a {verb} from the side needs --lead: the figures played once (the shipped hare's has 3 of 10)")
+    if lead and not side_lead:
+        raise SystemExit(f"--lead is read for a graze or drink from the side only; got {verb} {view}")
+    if lead and lead >= (count or FIGURES[verb]):
+        raise SystemExit(f"--lead {lead} leaves no figure for the loop of {count or FIGURES[verb]}")
     colours = colours_of(kind)
     figs = figures(grid, count or FIGURES[verb], flip)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob(f"{kind}_{verb}_{view}_f*.png"):
         old.unlink()
-    idle = sheet_frames(K / f"{kind}_idle_{view}.png")[0][..., 3] > 0
+    idle_sheet = sheet_frames(K / f"{kind}_idle_{view}.png")
+    idles = [f[..., 3] > 0 for f in idle_sheet]
+    idle = idles[0]
+    patch = np.zeros((FRAME, FRAME), bool)
+    if kind in PATCH and view == "left":
+        low = slice(int(np.nonzero(idle)[0].max()) - PATCH_ROWS + 1, None)
+        patch[low] = (idle_sheet[0][low, :, :3] == PATCH[kind]).all(-1) & idle[low]
     walk = [f[..., 3] > 0 for f in sheet_frames(K / f"{kind}_walk_{view}.png")]
     _, _, top, floor = bounds(idle)
     if verb == "alert":
         tall = (floor - top + 1) / figs[0]["h"]
         s = tall * float((idle.sum() / (figs[0]["area"] * tall ** 2)) ** 0.25)
+    elif verb in ("graze", "drink"):  # the body keeps the standing animal's size: the row's first figure repeats the idle pose, so scale by its area
+        s = float(np.sqrt(idle.sum() / figs[0]["area"]))
     else:
         s = float(np.sqrt(np.median([w.sum() for w in walk]) / np.median([f["area"] for f in figs])))
     ground = float(np.percentile([f["bottom"] for f in figs], 75))
@@ -137,10 +182,12 @@ def cut(kind, grid, view, verb, out, flip=False, count=None):
         lift = max(0, round((ground - f["bottom"]) * s)) if verb == "run" else 0
         ys, xs = np.nonzero(m)
         c = np.zeros((FRAME, FRAME, 4), np.uint8)
-        ys_at, xs_at = ys + floor - lift - bounds(m)[3], xs + place_x(m, view, verb, idle, walk)
+        ys_at, xs_at = ys + floor - lift - bounds(m)[3], xs + place_x(m, view, verb, idle, walk, idles, n < lead)
         if ys_at.min() < 0 or xs_at.min() < 0 or ys_at.max() >= FRAME or xs_at.max() >= FRAME:
             raise SystemExit(f"{grid}: figure {n} lands outside the {FRAME} px frame (x {xs_at.min()}..{xs_at.max()}, y {ys_at.min()}..{ys_at.max()})")
         c[ys_at, xs_at] = a[ys, xs]
+        if kind in PATCH and view == "left":
+            c[patch & (c[..., 3] == 0)] = (*PATCH[kind], 255)
         lab, k = label(c[..., 3] > 0)
         if k > 1:  # specks the downscale left beside the figure
             size = np.bincount(lab.ravel(), minlength=k + 1)
@@ -165,8 +212,9 @@ def main(argv):
     ap.add_argument("out")
     ap.add_argument("--flip", action="store_true")
     ap.add_argument("--n", type=int, help="figures in the row")
+    ap.add_argument("--lead", type=int, default=0, help="graze, drink from the side: the first figures, played once, stand by the rear hoof and the rest by the hind feet")
     a = ap.parse_args(argv)
-    print(json.dumps(cut(a.kind, a.grid, a.view, a.verb, a.out, flip=a.flip, count=a.n)))
+    print(json.dumps(cut(a.kind, a.grid, a.view, a.verb, a.out, flip=a.flip, count=a.n, lead=a.lead)))
 
 
 if __name__ == "__main__":

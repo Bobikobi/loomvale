@@ -49,6 +49,13 @@ export const SECOND_HALF_DEG = 20;
 /** The pool's reach round the figure, in screen heights (the figure is about a seventh of one), and how its light falls off. */
 export const GRADE_POOL = { radius: 0.34 } as const;
 
+/**
+ * The figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow). The pass cannot tell her pixels from the ground's, so what is kept is the warm,
+ * saturated skin (red over green over blue, saturation from `satMin` to `satFull`) inside an ellipse round her body: `lift` above her feet, `rx` wide and `ry` tall, in screen heights.
+ * Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before; the ellipse has a soft edge from 0.6 to 1.
+ */
+export const FIGURE_KEEP = { lift: 0.065, rx: 0.042, ry: 0.075, satMin: 0.58, satFull: 0.66 } as const;
+
 /** Luma of the shader and of the CPU copy: the same weights. */
 export const LUMA = [0.299, 0.587, 0.114] as const;
 
@@ -132,7 +139,23 @@ export function secondary(v: readonly number[], hue: readonly number[], chroma: 
 }
 
 /** One colour (0..1 per channel) through the grade, on the CPU: the shader's own maths, for the fit and the tests. `pool` is the pool's distance weight here, 0 to 1 (1 at the figure's feet); the shader's smoothstep of it is applied here too. */
-export function applyGrade(c: readonly [number, number, number], g: GradeRow, pool = 0): [number, number, number] {
+/** The weight of her body at an offset `dx`, `dy` from its middle (screen heights, x already scaled by the aspect): 1 inside, 0 outside, soft between. */
+export function figureBody(dx: number, dy: number): number {
+  const d = Math.hypot(dx / FIGURE_KEEP.rx, dy / FIGURE_KEEP.ry);
+  const t = Math.min(1, Math.max(0, (d - 0.6) / 0.4));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** How much of the engine's colour is kept at a pixel of colour `c` where her body weighs `body`: the warm skin only. */
+export function figureKeep(c: readonly [number, number, number], body: number): number {
+  const mx = Math.max(c[0], c[1], c[2]);
+  const mn = Math.min(c[0], c[1], c[2]);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  const t = Math.min(1, Math.max(0, (sat - FIGURE_KEEP.satMin) / (FIGURE_KEEP.satFull - FIGURE_KEEP.satMin)));
+  return c[0] >= c[1] && c[1] >= c[2] ? body * t * t * (3 - 2 * t) : 0;
+}
+
+export function applyGrade(c: readonly [number, number, number], g: GradeRow, pool = 0, body = 0): [number, number, number] {
   const m = g.mat;
   let v = [0, 1, 2].map((r) => clamp01(m[r * 3]! * c[0] + m[r * 3 + 1]! * c[1] + m[r * 3 + 2]! * c[2]));
   v = v.map((x) => Math.pow(x, 1 / g.gamma));
@@ -144,7 +167,8 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   if (g.hue.some((h) => h !== 0) || g.chroma.some((c) => c !== 1)) v = secondary(v, g.hue, g.chroma);
   const pw = clamp01(pool);
   v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
-  return [mix(c[0], v[0]!, g.k), mix(c[1], v[1]!, g.k), mix(c[2], v[2]!, g.k)];
+  const keep = figureKeep(c, body);
+  return [mix(mix(c[0], v[0]!, g.k), c[0], keep), mix(mix(c[1], v[1]!, g.k), c[1], keep), mix(mix(c[2], v[2]!, g.k), c[2], keep)];
 }
 
 export const GRADE_FS = `
@@ -194,6 +218,11 @@ void main () {
   vec2 d = (outTexCoord - uFig.xy) * vec2(uFig.w, 1.0);
   float pool = uFig.z > 0.0 ? clamp(1.0 - length(d) / ${GRADE_POOL.radius}, 0.0, 1.0) : 0.0;
   v = clamp(v * (1.0 + uFig.z * pool * pool * (3.0 - 2.0 * pool)), 0.0, 1.0);
-  gl_FragColor = vec4(mix(c, v, uCurve.w) * src.a, src.a);
+  vec2 bd = (outTexCoord - vec2(uFig.x, uFig.y + ${FIGURE_KEEP.lift})) * vec2(uFig.w, 1.0) / vec2(${FIGURE_KEEP.rx}, ${FIGURE_KEEP.ry});
+  float body = 1.0 - smoothstep(0.6, 1.0, length(bd));
+  float cmax = max(c.r, max(c.g, c.b));
+  float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
+  float keep = body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
+  gl_FragColor = vec4(mix(mix(c, v, uCurve.w), c, keep) * src.a, src.a);
 }
 `;
