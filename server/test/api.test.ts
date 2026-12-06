@@ -968,6 +968,15 @@ describe('loose stones on the wire (DECISIONS 2026-11-22)', () => {
     expect(isAction({ t: 'takepack', at: [3, 4] })).toBe(false);
   });
 
+  test('the wire accepts only a pack id, a nonnegative integer drop index, and a standing tile for takepackitem', () => {
+    const pick = { t: 'takepackitem', pack: 2, index: 0, at: [3, 4] };
+    expect(isAction(pick)).toBe(true);
+    for (const index of [undefined, -1, 0.5, '0']) expect(isAction({ ...pick, index })).toBe(false);
+    expect(isAction({ ...pick, pack: 2.5 })).toBe(false);
+    expect(isAction({ ...pick, at: [3.5, 4] })).toBe(false);
+    expect(isAction({ ...pick, qty: 2 })).toBe(false);
+  });
+
   test('a stone is lifted at its spot and thrown, and both are booked as sent', async () => {
     const spot = bundle.map.stones!.spots.find((s) => s.kind === 'core/stone')!;
     const at: Tile = [spot.x, spot.y];
