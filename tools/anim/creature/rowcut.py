@@ -3,7 +3,7 @@
 
   rowcut.py KIND GRID VIEW VERB OUT [--flip] [--n N] [--lead L]     (run from the repo root)
 
-KIND is hare or roe, VIEW left, front or back, VERB run, alert, graze or drink; GRID is one row of figures on flat grey, N of them (8 for a run, graze or drink, 5 for an
+KIND is hare, roe, sparrow or crow, VIEW left, front or back, VERB run, alert, graze or drink; GRID is one row of figures on flat grey, N of them (8 for a run, graze or drink, 5 for an
 alert when left out; the hare's graze and drink from the side have 10, so `--n 10`), and any other count stops the cut. A graze or drink from the
 side also needs `--lead L`, how many of its first figures are played once (3 for the hare); it is read for no other clip. --flip mirrors each figure of a row drawn facing right and keeps their order.
 OUT gets KIND_VERB_VIEW_fNN.png (128x128 kit frames, replacing an earlier cut's) and numbers.json. rc.py stands every figure on the ground row and sizes it against the idle; a bound has frames in
@@ -33,7 +33,11 @@ import packclips as pc  # noqa: E402
 K = ROOT / "content/kit/core/creatures"
 FRAME = 128
 FLOOR_ROWS = 6  # the lowest rows of a figure: its haunch and feet
-KINDS, VIEWS = ("hare", "roe"), ("left", "front", "back")
+KINDS, VIEWS = ("hare", "roe", "sparrow", "crow"), ("left", "front", "back")
+# The bird sheets seen from the side carry a patch of ground colour under the feet (the bottom 3 rows of the figure); a drawn row has none, so
+# the cut copies the standing sheet's own patch pixels into the cells the figure leaves clear.
+PATCH = {"sparrow": (129, 108, 86), "crow": (139, 119, 108)}
+PATCH_ROWS = 3
 FIGURES = {"run": 8, "alert": 5, "graze": 8, "drink": 8}
 
 
@@ -154,8 +158,13 @@ def cut(kind, grid, view, verb, out, flip=False, count=None, lead=0):
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob(f"{kind}_{verb}_{view}_f*.png"):
         old.unlink()
-    idles = [f[..., 3] > 0 for f in sheet_frames(K / f"{kind}_idle_{view}.png")]
+    idle_sheet = sheet_frames(K / f"{kind}_idle_{view}.png")
+    idles = [f[..., 3] > 0 for f in idle_sheet]
     idle = idles[0]
+    patch = np.zeros((FRAME, FRAME), bool)
+    if kind in PATCH and view == "left":
+        low = slice(int(np.nonzero(idle)[0].max()) - PATCH_ROWS + 1, None)
+        patch[low] = (idle_sheet[0][low, :, :3] == PATCH[kind]).all(-1) & idle[low]
     walk = [f[..., 3] > 0 for f in sheet_frames(K / f"{kind}_walk_{view}.png")]
     _, _, top, floor = bounds(idle)
     if verb == "alert":
@@ -177,6 +186,8 @@ def cut(kind, grid, view, verb, out, flip=False, count=None, lead=0):
         if ys_at.min() < 0 or xs_at.min() < 0 or ys_at.max() >= FRAME or xs_at.max() >= FRAME:
             raise SystemExit(f"{grid}: figure {n} lands outside the {FRAME} px frame (x {xs_at.min()}..{xs_at.max()}, y {ys_at.min()}..{ys_at.max()})")
         c[ys_at, xs_at] = a[ys, xs]
+        if kind in PATCH and view == "left":
+            c[patch & (c[..., 3] == 0)] = (*PATCH[kind], 255)
         lab, k = label(c[..., 3] > 0)
         if k > 1:  # specks the downscale left beside the figure
             size = np.bincount(lab.ravel(), minlength=k + 1)
