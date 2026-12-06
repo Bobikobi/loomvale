@@ -184,6 +184,24 @@ describe('the fetch', () => {
     expect(await fetchAll({ manifestDir: join(root, 'none'), cache, out })).toEqual([]);
   });
 
+  it('the land\'s side files go beside its pictures: occluders, footings and grass (a json and its sheet), and a grass file is never read as a manifest', async () => {
+    const { root, m, store, cache, out } = setup();
+    const manifests = join(root, 'manifests');
+    put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
+    put(join(manifests, 'test-vale.occluders.json'), '{"o":1}');
+    put(join(manifests, 'test-vale.grass.json'), '{"format":1,"pieces":[]}');
+    put(join(manifests, 'test-vale.grass.png'), new Uint8Array([137, 80, 78, 71]));
+    const lines = await fetchAll({ manifestDir: manifests, cache, out });
+    expect(lines.filter((l) => l.includes('placed'))).toEqual([
+      'painted test-vale: occluders.json placed (7 bytes)',
+      'painted test-vale: grass.json placed (24 bytes)',
+      'painted test-vale: grass.png placed (4 bytes)',
+    ]);
+    expect(readFileSync(join(out, 'test-vale', 'grass.json'), 'utf8')).toBe('{"format":1,"pieces":[]}');
+    expect([...readFileSync(join(out, 'test-vale', 'grass.png'))]).toEqual([137, 80, 78, 71]);
+    expect(existsSync(join(out, 'test-vale', 'footings.json'))).toBe(false);
+  });
+
   it('a manifest that names its store fails the run on any picture the store does not give whole, with no PAINTED_REQUIRED', async () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');

@@ -15,6 +15,7 @@
  */
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
+import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import * as Phaser from 'phaser';
 import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
@@ -1042,6 +1043,54 @@ export class PaintedMount {
 
   private discs?: Disc[];
 
+  /** the land's blades (painted-blades.ts: the plate's own leaf sprouts as tall clumps and short tufts over the meadow), read beside the scene; absent for a land that has none or with `?noblades` */
+  private bladesLoad?: BladesLoad;
+  private blades?: PaintedBlades;
+  /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
+  private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
+  /** the shadows' copy of each unit, read for the blades' shade at most once a second: by the unit's key */
+  private bladeShade = new Map<string, { d: Uint8ClampedArray; w: number }>();
+  private bladeShadeAt = -1e9;
+  private bladeShadeVersion = -1;
+
+  setBlades(load: BladesLoad | undefined): void {
+    this.bladesLoad = load;
+  }
+
+  /** whether the meadow's mask holds at a scene px (false where its unit's mask has not come in) */
+  private meadowAt(sx: number, sy: number): boolean {
+    for (const u of this.meadowUnits) {
+      if (sx < u.x || sy < u.y || sx >= u.x + u.w || sy >= u.y + u.h) continue;
+      const q = (Math.floor((sy - u.y) * u.k) * u.W + Math.floor((sx - u.x) * u.k)) * 4;
+      return (u.d[q] ?? 0) > 127 && (u.d[q + 3] ?? 0) > 127;
+    }
+    return false;
+  }
+
+  /** how much of the sun a shadow takes at a scene px, 0 to 1: the shadows' own copy of the unit, as the ground cover reads it (sampleShadeUnits) */
+  private bladeShadeOf(sx: number, sy: number): number {
+    const cast = this.world.cast;
+    const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
+    const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
+    if (!cast || !u || !tex) return 0;
+    const key = `${u.ux},${u.uy}`;
+    const now = performance.now();
+    let c = this.bladeShade.get(key);
+    if (!c || (cast.version !== this.bladeShadeVersion && now - this.bladeShadeAt > 1000)) {
+      c = { d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w };
+      this.bladeShade.set(key, c);
+      if (cast.version !== this.bladeShadeVersion) {
+        this.bladeShadeVersion = cast.version;
+        this.bladeShadeAt = now;
+      }
+    }
+    const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
+    const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
+    let a = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * 4 + 3] ?? 0);
+    return Math.min(1, a / 255 / Math.max(0.05, this.lit?.al ?? 1));
+  }
+
   get coversGround(): boolean {
     return this.baseMode && !this.link;
   }
@@ -1204,7 +1253,7 @@ export class PaintedMount {
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
-    w.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
+    w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
       this.stepContact(this.lastDelta);
       this.stepSeeThrough(this.lastDelta);
@@ -1213,11 +1262,16 @@ export class PaintedMount {
       this.stepHalo();
       this.stepStrips();
       this.stepFooting();
+      this.blades?.step(time, delta);
     });
     const scene = this.scene;
     const x = this.x0 * T;
     const y = this.y0 * T;
     const textures = w.textures;
+    if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind });
+      this.blades.build(w, x, y);
+    }
     if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
       this.buildStream(x, y);
@@ -1748,12 +1802,26 @@ export class PaintedMount {
           img[1].close();
           return;
         }
+        this.readMeadow(unit, img[1]);
         const tex = this.bitmapTex(mk, img); // nearest from its making (a mask is read pixel for pixel, never blended)
         im.enableFilters();
         entry.ctl = new GrassPass(this.world.cameras.main, tex, [unit.w, unit.h], [unit.x, unit.y], [this.wind.x, this.wind.y, this.wind.speed * TILE_PX]);
         im.filters?.internal.add(entry.ctl);
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
+  }
+
+  /** A unit's meadow mask kept as px for the CPU (the blades stand where it is set), and the blades made again for it. */
+  private readMeadow(unit: StreamUnitMeta, bmp: ImageBitmap): void {
+    if (!this.blades) return;
+    const c = document.createElement('canvas');
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (!x) return;
+    x.drawImage(bmp, 0, 0);
+    this.meadowUnits.push({ x: unit.x, y: unit.y, w: unit.w, h: unit.h, k: bmp.width / unit.w, W: bmp.width, d: x.getImageData(0, 0, bmp.width, bmp.height).data });
+    this.blades.refresh();
   }
 
   /** The meadow's clock, the walker and the hold, each frame: `hold=grass` takes the pass off (every pixel the plate's own; `hold=wind` stops the leaning pieces and leaves the meadow to `grass`). */
@@ -3139,6 +3207,7 @@ export class PaintedMount {
       if (!(o instanceof Phaser.GameObjects.Image) && !(o instanceof Phaser.GameObjects.Sprite)) continue;
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
+      if (/props\/log_(fallen|mossy)$/.test(o.texture.key)) this.blades?.seat(o);
     }
   }
 
@@ -3342,6 +3411,7 @@ export class PaintedMount {
       shade.setPosition(this.x0 * T + dx / ART, this.y0 * T + dy / ART).setTint(tint).setVisible(!this.hold.has('shadow'));
     }
     this.shadeLook = { dx: Math.trunc(l.wall * 0.7 * 3), dy: Math.trunc(l.wall * 3), tint };
+    this.blades?.light(tint, !this.hold.has('shadow'));
     for (const im of this.shadeImgs.values()) this.lightShade(im);
     // the water takes its hour from the world's table through the ground's own light: its noon look (the 13:00 row) times the flat ground's light now over the flat ground's light at 13:00, per
     // channel, so the water keeps its world's hue and follows the day exactly as the ground beside it (bar W1); at 13:00 the factor is 1 and the old look is untouched (bar W2)
@@ -4426,6 +4496,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the three small files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
+  const blades = readBlades(base, 'grass', q.has('noblades'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
@@ -4433,6 +4504,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
+  mount.setBlades(await blades);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));
