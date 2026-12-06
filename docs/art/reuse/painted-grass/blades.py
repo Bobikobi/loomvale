@@ -95,6 +95,51 @@ def reduce_(d, steps, k):
     return px
 
 
+def stitched_ground(ground_dir):
+    """The land's day ground as one array (RGBA, scene px)."""
+    sc = json.load(open(os.path.join(ground_dir, 'scene.json')))
+    us = sc['tiles']['units']
+    g = np.zeros((max(u['y'] + u['h'] for u in us), max(u['x'] + u['w'] for u in us), 4), np.uint8)
+    for u in us:
+        f = [l['file'] for l in u['layers'] if l['name'] == 'ground'][0]
+        im = np.array(Image.open(os.path.join(ground_dir, f)).convert('RGBA'))
+        g[u['y']:u['y'] + u['h'], u['x']:u['x'] + u['w']] = im[:u['h'], :u['w']]
+    return g
+
+
+def keeps(ground_dir):
+    """The flower clumps drawn into the plate's ground (white petals on bright stems: at least 8 petal px and 5 stem px in a 28 px window), each as an ellipse [cx, cy, rx, ry] in scene px.
+    Grass is ground cover under placed things, so the page keeps blades off these (painted-blades-core.ts `keepOut`); the scattered daisy flecks without stems are ground texture and stay under the blades."""
+    g = stitched_ground(ground_dir)[..., :3].astype(float) / 255
+    r, gg, b = g[..., 0], g[..., 1], g[..., 2]
+    mx, mn = g.max(2), g.min(2)
+    sat = (mx - mn) / np.maximum(mx, 1e-3)
+    stem = (gg > 0.6) & (sat > 0.55) & (gg > r * 1.25) & (gg > b * 2.0)
+    white = (mn > 0.80) & (sat < 0.15)
+    K = 28
+    def win(a):
+        s = np.pad(a.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        return s[K:, K:] - s[:-K, K:] - s[K:, :-K] + s[:-K, :-K]
+    ws, ss = win(white), win(stem)
+    pk = np.argwhere((ws >= 8) & (ss >= 5)).tolist()
+    pk.sort(key=lambda p: (-(ws[p[0], p[1]] + ss[p[0], p[1]]), p[0], p[1]))
+    used = []
+    for y, x in pk:
+        if any(abs(y - uy) < 34 and abs(x - ux) < 34 for uy, ux in used): continue
+        used.append((y, x))
+    out = []
+    for y, x in used:
+        cy, cx = y + K // 2, x + K // 2
+        y0, x0 = max(0, cy - 20), max(0, cx - 20)
+        sub = (white | stem)[y0:cy + 20, x0:cx + 20]
+        ys, xs = np.nonzero(sub)
+        if not len(ys): continue
+        ax0, ax1, ay0, ay1 = xs.min() + x0, xs.max() + x0, ys.min() + y0, ys.max() + y0
+        out.append([int((ax0 + ax1) / 2), int((ay0 + ay1) / 2), int((ax1 - ax0) / 2) + 3, int((ay1 - ay0) / 2) + 3])
+    out.sort()
+    return out
+
+
 def main(ground_dir, stem):
     ramp = ramp_of(ground_dir)
     sheets = sheets_of(ramp)
@@ -113,7 +158,7 @@ def main(ground_dir, stem):
         pieces.append({'id': it['id'], 'tall': it['tall'], 'edge': it['edge'], 'sx': x, 'sy': 0, 'w': w, 'h': h})
         x += w + 2
     Image.fromarray(sheet).save(stem + '.png', optimize=True)
-    json.dump({'format': 2, 'scene': os.path.basename(os.path.normpath(ground_dir)), 'sheet': {'w': W, 'h': H}, 'ramp': len(ramp), 'pieces': pieces}, open(stem + '.json', 'w'), indent=1)
+    json.dump({'format': 2, 'scene': os.path.basename(os.path.normpath(ground_dir)), 'sheet': {'w': W, 'h': H}, 'ramp': len(ramp), 'pieces': pieces, 'keep': keeps(ground_dir)}, open(stem + '.json', 'w'), indent=1)
     print('ramp', len(ramp), 'sheet', W, H, [(p['id'], p['w'], p['h']) for p in pieces])
 
 

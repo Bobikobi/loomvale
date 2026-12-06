@@ -17,11 +17,16 @@ import {
   TALL_CELL,
   blocks,
   cellSpec,
+  clipFrame,
   fieldAt,
+  keepOut,
   lean,
+  meets,
+  occluderOf,
   pieceRgba,
   poolsOf,
   type BladesData,
+  type Occluder,
   type Pools,
   type Rgba,
   type Spec,
@@ -95,9 +100,15 @@ interface Blade {
   key: string;
   shade: number;
   vis: boolean;
+  /** the placed things its drawing meets (by the cell: they are the same objects while a thing stays), the version of the set they were taken from, the clipped textures it owns and the lean frames that needed none */
+  hit: Occluder[];
+  occV: number;
+  own: string[];
+  plain: Set<number>;
 }
 
-const PROPS = /props\/(dead_tree|log_fallen|tree_oak|bush_berry|broken_statue|standing_stone|lantern_post|mushroom)/;
+/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
+const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe)/;
 
 export class PaintedBlades {
@@ -110,6 +121,13 @@ export class PaintedBlades {
   private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number }>();
   private readonly seats: Phaser.GameObjects.Image[] = [];
   private things: Thing[] = [];
+  /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
+  private keeps: Occluder[] = [];
+  private occ: Occluder[] = [];
+  private occSig = '';
+  private occV = 0;
+  private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
+  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array } | null>();
   private thingsAt = -1e9;
   private range = '';
   private tint = 0xffffff;
@@ -132,6 +150,8 @@ export class PaintedBlades {
     if (!ctx) return;
     this.sheet = { w: sheet.width, h: sheet.height, data: ctx.getImageData(0, 0, sheet.width, sheet.height).data };
     this.pools = poolsOf(data.pieces);
+    this.keeps = (data.keep ?? []).map((e) => keepOut(e)).filter((o): o is Occluder => !!o);
+    this.occ = this.keeps;
   }
 
   private x = 0;
@@ -179,31 +199,77 @@ export class PaintedBlades {
     world.textures.addCanvas(SEAT_KEY, c)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
 
+  /** One lean frame of a drawing, pixels. */
+  private leanOf(piece: number, k: number): Rgba {
+    let base = this.frames.get(String(piece));
+    if (!base) {
+      base = pieceRgba(this.sheet!, this.pools!.pieces[piece]!);
+      this.frames.set(String(piece), base);
+    }
+    return lean(base, k);
+  }
+
+  private canvasTex(key: string, f: Rgba): void {
+    const canvas = document.createElement('canvas');
+    canvas.width = f.w;
+    canvas.height = f.h;
+    const ctx = canvas.getContext('2d')!;
+    const id = ctx.createImageData(f.w, f.h);
+    id.data.set(f.data);
+    ctx.putImageData(id, 0, 0);
+    this.world!.textures.addCanvas(key, canvas)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+
   /** The texture of one lean frame of a drawing, made once (there are seven drawings and five frames). */
   private tex(piece: number, k: number): string {
     const key = `${BLADES_KEY}:${piece}:${k}`;
-    const world = this.world!;
-    if (!world.textures.exists(key)) {
-      let base = this.frames.get(String(piece));
-      if (!base) {
-        base = pieceRgba(this.sheet!, this.pools!.pieces[piece]!);
-        this.frames.set(String(piece), base);
-      }
-      const f = lean(base, k);
-      const canvas = document.createElement('canvas');
-      canvas.width = f.w;
-      canvas.height = f.h;
-      const ctx = canvas.getContext('2d')!;
-      const id = ctx.createImageData(f.w, f.h);
-      id.data.set(f.data);
-      ctx.putImageData(id, 0, 0);
-      world.textures.addCanvas(key, canvas)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    }
+    if (!this.world!.textures.exists(key)) this.canvasTex(key, this.leanOf(piece, k));
     return key;
+  }
+
+  /** The texture a blade shows at lean k: the shared one, or its own with the px a placed thing stands in cleared (a blade reaches a thing's foot band and no higher). */
+  private bladeTex(b: Blade, k: number): string {
+    const kk = b.spec.flip ? -k : k;
+    const norm = this.tex(b.spec.piece, kk);
+    if (!b.hit.length || b.plain.has(kk)) return norm;
+    const key = `${norm}:c${b.spec.kind}${b.spec.cx}:${b.spec.cy}`;
+    if (b.own.includes(key)) return key;
+    const f = this.leanOf(b.spec.piece, kk);
+    const c = clipFrame(f, b.fx - f.w / 2, b.fy - f.h, b.spec.flip, b.hit);
+    if (!c) {
+      b.plain.add(kk);
+      return norm;
+    }
+    this.canvasTex(key, c);
+    b.own.push(key);
+    return key;
+  }
+
+  /** The placed things a blade's drawing meets now; its own textures are made again when they changed. */
+  private reclip(b: Blade): void {
+    b.occV = this.occV;
+    const p = this.pools!.pieces[b.spec.piece]!;
+    const left = b.fx - (p.w + 2 * SHIFT) / 2;
+    const top = b.fy - p.h;
+    const hit = this.occ.filter((o) => meets(o, left, top, left + p.w + 2 * SHIFT, top + p.h));
+    if (hit.length === b.hit.length && hit.every((o, i) => o === b.hit[i])) return;
+    b.hit = hit;
+    b.plain.clear();
+    b.shown = 99;
+    this.disown(b);
+  }
+
+  private disown(b: Blade): void {
+    const norm = b.spr.texture?.key ?? '';
+    if (b.own.length && b.own.includes(norm)) b.spr.setTexture(this.tex(b.spec.piece, 0));
+    for (const key of b.own) this.world!.textures.remove(key);
+    b.own.length = 0;
   }
 
   private drop(b: Blade): void {
     b.spr.destroy();
+    for (const key of b.own) this.world?.textures.remove(key);
+    b.own.length = 0;
   }
 
   private make(spec: Spec): Blade {
@@ -216,7 +282,7 @@ export class PaintedBlades {
     const shade = this.host.shade(spec.ax, spec.ay);
     const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
     spr.setTint((v << 16) | (v << 8) | v);
-    return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true };
+    return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true, hit: [], occV: -1, own: [], plain: new Set() };
   }
 
   /** The cells the view needs, made when the view moves to another cell and not each frame. */
@@ -305,17 +371,97 @@ export class PaintedBlades {
     return [[-t.hw / 2, 0], [t.hw / 2, 0], [0, 0], [0, -3], [0, 2]].filter(([dx, dy]) => this.host.meadow(t.ax + dx!, t.ay + dy!)).length >= 3;
   }
 
-  /** What stands in the grass besides the walker: the kit's props and the creatures, looked up twice a second. */
+  /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
+  private maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
+    const img = f.source.image as CanvasImageSource | undefined;
+    const key = `${f.texture.key}|${f.name}`;
+    const had = this.alphaOf.get(key);
+    if (had !== undefined) return had;
+    let out: { w: number; h: number; d: Uint8Array } | null = null;
+    const c = document.createElement('canvas');
+    c.width = f.cutWidth;
+    c.height = f.cutHeight;
+    const x = img ? c.getContext('2d', { willReadFrequently: true }) : null;
+    if (x && img) {
+      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      const px = x.getImageData(0, 0, c.width, c.height).data;
+      const d = new Uint8Array(c.width * c.height);
+      for (let q = 0; q < d.length; q++) d[q] = (px[q * 4 + 3] ?? 0) > 16 ? 1 : 0;
+      out = { w: c.width, h: c.height, d };
+    }
+    this.alphaOf.set(key, out);
+    return out;
+  }
+
+  /** A placed sprite's silhouette above its foot band in scene px, kept while the sprite stands as it did (a swaying tree is read at its first frame). */
+  private placedOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Occluder | null {
+    let f = a.frame;
+    const wind = /^(\d+):\d+$/.exec(String(f.name));
+    if (wind && a.texture.has(`${wind[1]}:0`)) f = a.texture.get(`${wind[1]}:0`);
+    const sx = Math.abs(a.scaleX);
+    const sy = Math.abs(a.scaleY);
+    const sw = f.cutWidth * sx * this.art;
+    const sh = f.cutHeight * sy * this.art;
+    const left = (a.x - a.originX * f.cutWidth * sx - this.x) * this.art;
+    const top = (a.y - a.originY * f.cutHeight * sy - this.y) * this.art;
+    const sig = `${a.texture.key}|${f.name}|${Math.round(left * 2)},${Math.round(top * 2)}|${Math.round(sw * 2)}|${a.flipX}`;
+    const had = this.occOf.get(a);
+    if (had?.sig === sig) return had.occ;
+    const m = this.maskOf(f);
+    let occ: Occluder | null = null;
+    const gx = Math.floor(left) - 1;
+    const gy = Math.floor(top) - 1;
+    const gw = Math.ceil(left + sw) + 1 - gx;
+    const gh = Math.ceil(top + sh) + 1 - gy;
+    if (m && gw > 0 && gh > 0 && gw * gh < 400000) {
+      // a scene px is the thing's where any part of it, or of the scene px round it, is (the screen draws three times finer and a sprite stands between its px, so a blade's edge px never lands on the thing's rim)
+      occ = occluderOf(gx, gy, gw, gh, (i, j) => {
+        for (let sj = -3; sj <= 5; sj++) for (let si = -3; si <= 5; si++) {
+          let u = Math.floor(((gx + i + (si + 0.5) / 3 - left) / sw) * m.w);
+          const v = Math.floor(((gy + j + (sj + 0.5) / 3 - top) / sh) * m.h);
+          if (u < 0 || v < 0 || u >= m.w || v >= m.h) continue;
+          if (a.flipX) u = m.w - 1 - u;
+          if (m.d[v * m.w + u] === 1) return true;
+        }
+        return false;
+      });
+    }
+    this.occOf.set(a, { sig: occ ? sig : `${sig}!`, occ });
+    return occ;
+  }
+
+  /** The placed things in and round the view as occluders; the set's version moves when it changes. */
+  private placed(): void {
+    const world = this.world!;
+    const v = world.cameras.main.worldView;
+    const pad = MARGIN / this.art;
+    const out: Occluder[] = [...this.keeps];
+    for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
+      const key = a.texture?.key;
+      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10)) continue;
+      const b = a.getBounds();
+      if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const o = this.placedOf(a);
+      if (o) out.push(o);
+    }
+    const same = out.length === this.occ.length && out.every((o, i) => o === this.occ[i]);
+    if (same) return;
+    this.occ = out;
+    this.occV++;
+  }
+
+  /** What stands in the grass besides the walker: the creatures, looked up twice a second; the placed things are looked up with them. */
   private stand(now: number): Thing[] {
     if (now - this.thingsAt < 500) return this.things;
     this.thingsAt = now;
     const world = this.world!;
     const near = this.fig?.ax ?? 0;
+    this.placed();
     const out: Thing[] = [];
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
-      if (!key || key.startsWith('cast:') || !a.visible || !(PROPS.test(key) || CREATURES.test(key))) continue;
-      if (CREATURES.test(key) && Math.abs((a.x - this.x) * this.art - near) > 1200) continue;
+      if (!key || key.startsWith('cast:') || !a.visible || !CREATURES.test(key)) continue;
+      if (Math.abs((a.x - this.x) * this.art - near) > 1200) continue;
       const t = this.thingOf(a);
       if (!t) continue;
       t.on = this.footing(t);
@@ -374,6 +520,7 @@ export class PaintedBlades {
     const fy = ft.ay;
     const gust = (b: Blade) => LEAN * leanSignalAt(b.fx, b.fy, t, wind);
     for (const b of this.live) {
+      if (b.occV !== this.occV) this.reclip(b);
       const sup = things.some((th) => blocks(th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh }));
       b.vis = !sup;
       b.spr.setVisible(!sup);
@@ -387,7 +534,7 @@ export class PaintedBlades {
       const k = Math.max(-LEAN, Math.min(LEAN, Math.round(gust(b) + b.push)));
       if (k !== b.shown) {
         b.shown = k;
-        b.key = this.tex(b.spec.piece, b.spec.flip ? -k : k);
+        b.key = this.bladeTex(b, k);
         b.spr.setTexture(b.key);
       }
     }

@@ -10,8 +10,11 @@ import {
   TALL_CELL,
   blocks,
   cellSpec,
+  clipFrame,
   fieldAt,
+  keepOut,
   lean,
+  occluderOf,
   pieceRgba,
   poolsOf,
   type BladesData,
@@ -107,5 +110,43 @@ describe('what a blade keeps off', () => {
     expect(blocks(th, { ax: 100, ay: 90, bw: 8, gh: 40 })).toBe(false);
     expect(blocks(th, { ax: 140, ay: 106, bw: 8, gh: 40 })).toBe(false);
     expect(blocks({ ...th, on: false }, { ax: 100, ay: 101, bw: 8, gh: 4 })).toBe(true);
+  });
+});
+
+describe('grass under what is placed', () => {
+  const solidBox = (x: number, y: number, w: number, h: number) => occluderOf(x, y, w, h, () => true)!;
+  it('the silhouette leaves its bottom 15 percent free for blades, rounded down', () => {
+    const o = solidBox(10, 20, 4, 20);
+    expect(o.m.slice(0, 17 * 4).every((v) => v === 1)).toBe(true);
+    expect(o.m.slice(17 * 4).every((v) => v === 0)).toBe(true);
+    expect(solidBox(0, 0, 3, 5).m.every((v) => v === 1)).toBe(true);
+    expect(occluderOf(0, 0, 3, 3, () => false)).toBeNull();
+  });
+  const img = (w: number, h: number) => ({ w, h, data: new Uint8ClampedArray(w * h * 4).fill(255) });
+  it('a blade loses the px inside the silhouette above the band and keeps the ones in the band or outside', () => {
+    const o = solidBox(0, 0, 10, 20);
+    const f = img(10, 8);
+    const c = clipFrame(f, 0, 14, false, [o])!;
+    const alpha = (y: number, x: number) => c.data[(y * 10 + x) * 4 + 3];
+    expect(alpha(0, 5)).toBe(0); // y 14, above the band (rows 17 and down are free)
+    expect(alpha(2, 5)).toBe(0); // y 16
+    expect(alpha(3, 5)).toBe(255); // y 17, the foot band
+    expect(f.data[3]).toBe(255); // the source stays whole
+    expect(clipFrame(f, 40, 14, false, [o])).toBeNull();
+    expect(clipFrame(f, 0, 17, false, [o])).toBeNull();
+  });
+  it('a turned round frame is read from the other side', () => {
+    const o = occluderOf(0, 0, 4, 10, (i) => i < 2)!;
+    const f = img(4, 1);
+    const plain = clipFrame(f, 0, 0, false, [o])!;
+    const flipped = clipFrame(f, 0, 0, true, [o])!;
+    expect([...plain.data].filter((_, q) => q % 4 === 3)).toEqual([0, 0, 255, 255]);
+    expect([...flipped.data].filter((_, q) => q % 4 === 3)).toEqual([255, 255, 0, 0]);
+  });
+  it('the plate\'s flower clumps are ellipses, and the valley has them', () => {
+    const e = keepOut([100, 100, 10, 8])!;
+    expect(e.m[9 * e.w + 11]).toBe(1);
+    expect(e.m[0]).toBe(0);
+    expect(data.keep?.length).toBeGreaterThan(0);
   });
 });

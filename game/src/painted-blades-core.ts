@@ -34,6 +34,8 @@ export interface BladesData {
   scene: string;
   sheet: { w: number; h: number };
   pieces: BladePiece[];
+  /** flower clumps drawn into the plate's ground: ellipses [cx, cy, rx, ry] in scene px (blades.py `keeps`) */
+  keep?: [number, number, number, number][];
 }
 
 export interface Rgba {
@@ -185,4 +187,71 @@ export function blocks(th: Thing, b: { ax: number; ay: number; bw: number; gh: n
   const d = b.ay - th.ay;
   if (d < (th.on ? -1 : -4) || d >= b.gh) return false;
   return b.gh - d > (th.on ? th.h / 3 : 0);
+}
+
+/** The share of a placed thing's height, from its foot up, where a blade may overlap it (the owner's rule: grass is ground cover under what is placed, so it only reaches a thing's base). */
+export const FOOT_BAND = 0.15;
+
+/** A placed thing's silhouette above its foot band, on the scene px grid (`m` is w x h, 1 where a blade is not drawn). */
+export interface Occluder {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  m: Uint8Array;
+}
+
+/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down. */
+export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean): Occluder | null {
+  const m = new Uint8Array(w * h);
+  let top = -1;
+  let bot = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!solid(i, j)) continue;
+    m[j * w + i] = 1;
+    if (top < 0) top = j;
+    bot = j;
+  }
+  if (top < 0) return null;
+  const band = Math.floor((bot - top + 1) * FOOT_BAND);
+  for (let j = bot - band + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
+  return { x, y, w, h, m };
+}
+
+/** A flower clump of the plate's ground as an occluder: its ellipse [cx, cy, rx, ry]. */
+export function keepOut(e: readonly [number, number, number, number]): Occluder | null {
+  const [cx, cy, rx, ry] = e;
+  // one px wider all round than the clump's own extent, so the staircase of the grid never cuts into a petal
+  return occluderOf(cx - rx - 1, cy - ry - 1, 2 * rx + 3, 2 * ry + 3, (i, j) => (((i - rx - 1) / (rx + 1.5)) ** 2 + ((j - ry - 1) / (ry + 1.5)) ** 2) <= 1);
+}
+
+/** Whether a rectangle (scene px) meets an occluder's grid. */
+export function meets(o: Occluder, x0: number, y0: number, x1: number, y1: number): boolean {
+  return x0 < o.x + o.w && x1 > o.x && y0 < o.y + o.h && y1 > o.y;
+}
+
+/**
+ * A lean frame with the px that fall in an occluder's silhouette cleared, or null when none does. `left` and `top` are the frame's corner in scene px (a blade stands with its foot in the middle of the
+ * frame's width), `flip` is a frame drawn turned round.
+ */
+export function clipFrame(img: Rgba, left: number, top: number, flip: boolean, occs: readonly Occluder[]): Rgba | null {
+  let out: Uint8ClampedArray | null = null;
+  const x1 = left + img.w;
+  const y1 = top + img.h;
+  for (const o of occs) {
+    if (!meets(o, left, top, x1, y1)) continue;
+    for (let ty = 0; ty < img.h; ty++) {
+      const oj = Math.floor(top + ty + 0.5 - o.y);
+      if (oj < 0 || oj >= o.h) continue;
+      for (let tx = 0; tx < img.w; tx++) {
+        const s = (ty * img.w + tx) * 4 + 3;
+        if (!(out ?? img.data)[s]) continue;
+        const oi = Math.floor(left + (flip ? img.w - 1 - tx : tx) + 0.5 - o.x);
+        if (oi < 0 || oi >= o.w || !o.m[oj * o.w + oi]) continue;
+        out ??= new Uint8ClampedArray(img.data);
+        out[s] = 0;
+      }
+    }
+  }
+  return out ? { w: img.w, h: img.h, data: out } : null;
 }
