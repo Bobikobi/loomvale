@@ -47,7 +47,9 @@ const current = (s?: Section) => (s && s === section ? 'page' : undefined);
     {card && <meta property="og:image:height" content="630" />}
     {card && <meta name="twitter:image" content={card} />}
     {data.map((o) => <script type="application/ld+json" set:html={block(o)} />)}
-    <link rel="icon" type="image/png" href="/play/favicon.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/play/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/play/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/play/apple-touch-icon.png" />
     <!-- Vercel Web Analytics on every page, the home page included: the one script the home page carries (PLATFORM.md 5.5, criterion 2) -->
     <script is:inline>
       window.va =
