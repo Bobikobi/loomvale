@@ -30,13 +30,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
 import { bestOf, bootBytes, countersText, presetTable, stopsOf, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
+import { paceOf, paceText, type Pace } from './frame-pace';
 import { START, closeBoxes, serve, wake } from './frame-probe';
 import { SYSTEMS, systemRows, systemTable } from './frame-systems';
-import { DESKTOP, PHONE } from './viewports';
+import { DESKTOP_1080, PHONE } from './viewports';
 import { type Dir, FreeWalk, VEC } from './walk';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
-const VIEWPORTS: Record<string, Viewport> = { phone: PHONE, desktop: DESKTOP };
+const VIEWPORTS: Record<string, Viewport> = { phone: PHONE, desktop: DESKTOP_1080 };
 
 interface Options {
   runs: number;
@@ -265,6 +266,8 @@ async function mendBridge(page: Page, walk: FreeWalk, wakeTile: [number, number]
 
 interface RunResult {
   summary: FrameSummary;
+  /** the walk's pace against its own median (frame-pace.ts): the hitches and the p95 share */
+  pace: Pace;
   /** the page's counters over the window (null with `--counters off`) */
   counters: CountersRead | null;
   /** the machine's 1-minute load average at the start and at the end of the run */
@@ -371,6 +374,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const end = await heap(page);
   const summary = summarize(raw, dayMs);
+  const pace = paceOf(raw.t.slice(1), raw.at.slice(1));
   const strips = raw.bake.filter((b) => b[0] === 'bakeUnit').map((b) => b[2]);
   const uploads = raw.bake.filter((b) => b[0] === 'upload').map((b) => b[2]);
   const boot = (key: string) => {
@@ -399,6 +403,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     },
     memory: { boot_js_heap_mb: bootHeap.retained_mb, start_js_heap_mb: start.retained_mb, end_js_heap_mb: end.retained_mb, start_used_mb: start.used_mb, end_used_mb: end.used_mb, dom_nodes_end: end.nodes },
     frames: summary,
+    pace,
     systems: sysRows ? { rows: sysRows, inventory: sys!.inventory } : undefined,
     inject_read: injected ?? undefined,
     counters: counters ? { ...counters.summary, frames: counters.frames, last_frame: counters.detail } : null,
@@ -410,7 +415,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     uploads: { n: uploads.length, sum_ms: Math.round(uploads.reduce((a, b) => a + b, 0)), over20: uploads.filter((v) => v > 20).length, max: Math.max(0, ...uploads) },
     errors: page.errors.filter((e) => !/favicon/.test(e)).slice(0, 3),
   };
-  return { summary, counters: counters?.summary ?? null, load: [Number(load1.toFixed(2)), Number(loadavg()[0]!.toFixed(2))], json: { ...json, raw: { t: raw.t.map((v) => Number(v.toFixed(1))), at: raw.at.map(Math.round), tile: raw.tile, game: raw.game, long: raw.long, bake: raw.bake } } };
+  return { summary, pace, counters: counters?.summary ?? null, load: [Number(load1.toFixed(2)), Number(loadavg()[0]!.toFixed(2))], json: { ...json, raw: { t: raw.t.map((v) => Number(v.toFixed(1))), at: raw.at.map(Math.round), tile: raw.tile, game: raw.game, long: raw.long, bake: raw.bake } } };
 }
 
 async function main(): Promise<void> {
@@ -438,7 +443,7 @@ async function main(): Promise<void> {
           runs.push(r);
           writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.json`), JSON.stringify({ ...r.json, build: sha || undefined }));
           const f = r.summary;
-          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p50=${f.p50} p95=${f.p95} over20=${f.over20} over50=${f.over50} max=${f.max} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed} load1=${r.load[0]}->${r.load[1]}${r.counters ? `\n  counters: ${countersText(r.counters)}` : ''}\n  by texture (mean alive, in view): ${Object.entries(r.json.particles_by_texture as Record<string, { alive_mean: number; in_view_mean: number }>).map(([k, v]) => `${k} ${v.alive_mean} (${v.in_view_mean})`).join(', ')}`);
+          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p50=${f.p50} p95=${f.p95} p99=${f.p99} over20=${f.over20} over50=${f.over50} max=${f.max} ${paceText(r.pace)} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed} load1=${r.load[0]}->${r.load[1]}${r.counters ? `\n  counters: ${countersText(r.counters)}` : ''}\n  by texture (mean alive, in view): ${Object.entries(r.json.particles_by_texture as Record<string, { alive_mean: number; in_view_mean: number }>).map(([k, v]) => `${k} ${v.alive_mean} (${v.in_view_mean})`).join(', ')}`);
         } catch (e) {
           console.error(`[${o.label} ${name} #${n}] FAILED: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
