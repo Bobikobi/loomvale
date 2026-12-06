@@ -14,7 +14,7 @@ import * as Phaser from 'phaser';
 import { type Bundle, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
 import { RICH, T } from '../config';
-import { adopt, kitImage, kitSprite, retex } from '../kitart';
+import { adopt, densityOf, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
@@ -233,6 +233,9 @@ export class RoomScene extends Phaser.Scene {
         ? kitSprite(this, kx, ky, blink, 0)
         : kitImage(this, kx, ky, npc.sprite);
     this.keeper.setOrigin(0.5, 1).setDepth(3);
+    // behind the counter the keeper keeps the sheet's own size: the room is laid out for it, and the smaller size a painted land names for the town (painted-scale.ts) sinks them behind the counter
+    const own = 1 / densityOf(this.keeper.texture.key);
+    this.keeper.setData('base', own).setScale(own);
     if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.add.rectangle(T, (COUNTER_ROW + 1) * T, 5 * T, 4, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);
