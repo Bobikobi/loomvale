@@ -62,12 +62,13 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/lantern_post': 78,
   'props/sign': 32, // kept for a creator's slot sign (SIGN_SPRITE in world.ts): no core placement uses it since the hanging sign
   // trees and stones: the painted oaks are 90-100 tall; a standing stone is about 2 m
-  'props/tree_oak': 95,
+  // the oak and the statue stand at a whole number of device px a sheet pixel at the 2K camera (x4), owner's pick 06.12 11:12 'B on 2K': the oak at 1 art px a sheet pixel (4 device px, its 104 rows), the statue at 3/4 (3 device px, its 153 rows)
+  'props/tree_oak': 104,
   'props/dead_tree': 95,
   'props/young_tree': 67,
   'props/sapling': 55,
   'props/standing_stone': 60,
-  'props/broken_statue': 100,
+  'props/broken_statue': 114.75,
   // bushes: the painted bushes are 55-60 wide x 35-45 tall; the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big", 50 against the young trees' 29-45)
   'props/bush_berry': 36,
   'props/bush_empty': 36,
