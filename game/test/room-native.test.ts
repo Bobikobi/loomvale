@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { SpriteInfo } from '@game/kernel';
 
@@ -46,5 +47,21 @@ describe('the shop room is laid out for the sheets as drawn', () => {
 
   test('on the pixel ground nothing was reduced and nothing is loaded', () => {
     expect(nativeEntries(FOOD_PROPS.map((n) => prop(n)), new Map()).size).toBe(0);
+  });
+
+  test('every prop the room draws is in FOOD_PROPS, so none is left on the reduced sheet', () => {
+    const src = readFileSync(new URL('../src/scenes/room.ts', import.meta.url), 'utf8');
+    const used = new Set([...src.matchAll(/'props\/([a-z_]+)'/g)].map((m) => m[1]!));
+    expect(used.size).toBeGreaterThan(10);
+    expect([...used].filter((n) => !FOOD_PROPS.includes(n))).toEqual([]);
+  });
+
+  test('the room asks for the native sheets through the one queue, written every time, and reads every sheet it draws through it', () => {
+    const src = readFileSync(new URL('../src/scenes/room.ts', import.meta.url), 'utf8');
+    expect(src).toContain('queueRoomSheets');
+    // the player's walk frame, the counter goods and the furniture all go through sheet()
+    expect(src.match(/this\.sheet\(/g)!.length).toBeGreaterThanOrEqual(4);
+    const world = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+    expect(world).toContain('queueRoomSheets(this, this.b');
   });
 });

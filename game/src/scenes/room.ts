@@ -45,6 +45,32 @@ const CREAM = 0xebd3a2;
 /** The look of each room, by the shop's `interior` (schema: ShopBody). */
 export type Look = 'food';
 
+/**
+ * The room is laid out in whole tiles for the sheets as the kit draws them: the counter spans five, the wall two runs of three and a half, the figure stands about
+ * one tile tall. A painted land shows its cast at the reduced size (painted-scale.ts), which left the pieces three quarters of their place and the player the smallest
+ * thing in the room. So the room reads the native sheet of every piece it draws, the player's own walk sheets and the goods on the counter, under their own names
+ * (`room:` + ref); on the pixel ground nothing was reduced and nothing is loaded. The world scene calls this as the player steps in, so the sheets come in during the
+ * fade and the room is built whole: true when something was queued (the caller starts the loader and waits for it).
+ */
+export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
+  const refs = new Set<string>(FOOD_PROPS.map((n) => `core/base-kit:props/${n}`));
+  for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
+  for (const item of ['core/herb-stew', 'core/herb-tea']) {
+    const ref = b.items[item]?.sprite;
+    if (ref) refs.add(ref);
+  }
+  let queued = false;
+  for (const [key, info] of nativeEntries(refs, uiOriginals)) {
+    // the entry is written every time: the bundle's table is what the density and the fit are read from
+    (b.sprites as Record<string, SpriteInfo>)[key] = info;
+    if (scene.textures.exists(key)) continue;
+    if (info.frames > 1) scene.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
+    else scene.load.image(key, info.url);
+    queued = true;
+  }
+  return queued;
+}
+
 /** The NPC a door tile leads to, by "x,y": the keepers of shops with an interior. */
 export function doorsOf(b: Bundle, npcTileOf: (id: string) => [number, number] | undefined): Map<string, string> {
   const doors = new Map<string, string>();
@@ -126,27 +152,6 @@ export class RoomScene extends Phaser.Scene {
     this.light = undefined;
     this.glow = undefined;
     this.motes = undefined;
-  }
-
-  /**
-   * The room is laid out in whole tiles for the sheets as the kit draws them: the counter spans five, the wall two runs of three and a half, the figure stands about
-   * one tile tall. A painted land shows its cast at the reduced size (painted-scale.ts), which left the pieces three quarters of their place and the player the smallest
-   * thing in the room. So the room loads the native sheet of every piece it draws, the player's own walk sheets and the goods on the counter under their own names
-   * (`room:` + ref) and reads them there; on the pixel ground nothing was reduced and nothing is loaded.
-   */
-  preload(): void {
-    const refs = new Set<string>(FOOD_PROPS.map((n) => this.base(`props/${n}`)));
-    for (const dir of FACINGS) for (const look of LOOKS) refs.add(this.world.playerFrame(dir, 'walk', look).key);
-    for (const item of ['core/herb-stew', 'core/herb-tea']) {
-      const ref = this.b.items[item]?.sprite;
-      if (ref) refs.add(ref);
-    }
-    for (const [key, info] of nativeEntries(refs, uiOriginals)) {
-      if (this.textures.exists(key)) continue;
-      (this.b.sprites as Record<string, SpriteInfo>)[key] = info;
-      if (info.frames > 1) this.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
-      else this.load.image(key, info.url);
-    }
   }
 
   /** The sheet a ref is drawn from in the room: its native copy where a painted land reduced it, else itself. */

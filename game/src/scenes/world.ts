@@ -132,7 +132,7 @@ import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
-import { ROOM, doorsOf, type RoomScene } from './room';
+import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
@@ -4949,16 +4949,33 @@ export class WorldScene extends Phaser.Scene {
     this.marker.setVisible(false);
     sound.sfx('step');
     this.entering = true;
-    const go = () => {
+    const launch = () => {
       this.entering = false;
       this.cameras.main.setVisible(false);
       this.labels.style.visibility = 'hidden';
       this.scene.launch(ROOM, { npc: npcId, world: this, onLeave: () => this.outside() });
       this.room = this.scene.get(ROOM) as RoomScene;
     };
+    // the room's native sheets (room.ts queueRoomSheets) come in while the valley fades, so the room is built whole and no blank screen waits on the loader
+    let faded = !RICH.light;
+    let loaded = true;
+    const go = () => {
+      if (faded && loaded) launch();
+    };
+    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
+      loaded = false;
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+        loaded = true;
+        go();
+      });
+      if (!this.load.isLoading()) this.load.start();
+    }
     if (RICH.light) {
       this.cameras.main.fadeOut(200, 27, 26, 46);
-      this.cameras.main.once('camerafadeoutcomplete', go);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        faded = true;
+        go();
+      });
     } else go();
   }
 
