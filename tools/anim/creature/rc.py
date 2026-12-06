@@ -21,7 +21,6 @@ most FLECK_MAX kit pixels in the bottom FLECK_BAND rows, on the figure's edge, h
 Test: python3 -I tools/anim/creature/test_rc.py"""
 import json, sys, tempfile
 from pathlib import Path
-from collections import deque
 import numpy as np
 from PIL import Image
 
@@ -112,24 +111,31 @@ def sheet_frames(path):
 
 
 def label(mask):
+    """8-connected components, numbered in the order their first pixel is met scanning rows (flat padded lists: numpy item access per pixel made this the slow spot of the tests)."""
     h, w = mask.shape
-    lab = np.zeros((h, w), np.int32)
+    pw = w + 2
+    ys, xs = np.nonzero(mask)
+    flat = ((ys + 1) * pw + xs + 1).tolist()
+    on = bytearray((h + 2) * pw)
+    for i in flat:
+        on[i] = 1
+    lab = [0] * ((h + 2) * pw)
+    near = (-pw - 1, -pw, -pw + 1, -1, 1, pw - 1, pw, pw + 1)
     k = 0
-    for y0, x0 in zip(*np.nonzero(mask)):
-        if lab[y0, x0]:
+    for i in flat:
+        if lab[i]:
             continue
         k += 1
-        q = deque([(y0, x0)])
-        lab[y0, x0] = k
-        while q:
-            y, x = q.popleft()
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    ny, nx = y + dy, x + dx
-                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not lab[ny, nx]:
-                        lab[ny, nx] = k
-                        q.append((ny, nx))
-    return lab, k
+        lab[i] = k
+        stack = [i]
+        while stack:
+            j = stack.pop()
+            for o in near:
+                n = j + o
+                if on[n] and not lab[n]:
+                    lab[n] = k
+                    stack.append(n)
+    return np.array(lab, np.int32).reshape(h + 2, pw)[1:-1, 1:-1].copy(), k
 
 
 def bbox(m):
