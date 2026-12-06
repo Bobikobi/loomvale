@@ -5,7 +5,7 @@
 import * as Phaser from 'phaser';
 import { type WaterField } from './waterfield';
 import { DEFAULT_WIND } from './wind';
-import { STILL_CELL, STILL_FS, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -129,6 +129,7 @@ export class StillWater {
   private quads(u: StillUnit): Phaser.GameObjects.Shader[] {
     const { scene, scenePxPerWorld, grid: f } = this;
     const [x, y] = this.at;
+    const smooth = smoothBoxOf(scene);
     // the quad's texture coordinate runs up from its bottom edge (as the textures, uploaded flipped), so a unit's share is counted from the scene's bottom: (0, 0, 1, 1) for the whole land
     const unit = [u.x / scene.width, (scene.height - u.y - u.h) / scene.height, u.w / scene.width, u.h / scene.height];
     const make = (pass: number, blend: number, z: number): Phaser.GameObjects.Shader =>
@@ -149,6 +150,7 @@ export class StillWater {
               set('uGrid', [f.w, f.h]);
               set('uFieldCell', scenePxPerWorld);
               set('uArt', STILL_CELL);
+              set('uSmooth', smooth);
               set('uTime', this.clock());
               set('uPass', pass);
               set('uWind', this.light.wind);

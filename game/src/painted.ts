@@ -192,7 +192,8 @@ export interface PaintedScene {
   /** round 12, optional: how thick the fog lies in this land's frame (look.ts FogData numbers) when the switch `fogland` asks for fog on a land whose hours say none; absent = the bone moor's noon numbers */
   fogland?: { bottom: number; top: number };
   /** order v11, optional: the land's own word on how deep its water runs, a factor on the geometry's depth (waterfield.ts RAMP): below 1 shallower, above 1 deeper; absent = 1 */
-  water?: { slope?: number };
+  /** `smooth`: a box in scene px (x0, y0, x1, y1) where the still water's outline is cut at scene resolution (waterstill.ts uSmooth), absent = nowhere */
+  water?: { slope?: number; smooth?: [number, number, number, number] };
   /** the land's units when it streams (written by the exporter); absent for a land laid whole */
   tiles?: PaintedTiles;
 }
