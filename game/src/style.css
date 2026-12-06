@@ -2289,11 +2289,17 @@ body {
   line-height: 1.2;
   border: 2px solid var(--ink);
   box-shadow: 0 2px 0 rgba(27, 26, 46, 0.45);
+  transition: opacity 0.12s ease-out;
 }
 
 .signature.on {
   display: inline-flex;
   animation: sig-in 0.18s ease-out;
+}
+
+/* the figure stands under the label: it gives way and comes back when she steps off (signature.ts) */
+.signature.yield {
+  opacity: 0;
 }
 
 /* scale and opacity only: transform belongs to placePinned() */
