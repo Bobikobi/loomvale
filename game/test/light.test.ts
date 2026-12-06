@@ -161,7 +161,7 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
     expect(POOL_STEPS.map((s) => [s.edge, s.tint, s.pct])).toEqual([[0.25, 0xf8de62, 24], [0.5, 0xeda83a, 18], [0.75, 0xeda83a, 12], [1, 0xb8661f, 8]]);
     expect(POOL_DITHER).toBe(0.03);
     expect(POOL_RADIUS).toEqual({ lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.625] });
-    expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 50 }, { r: 12, pct: 25 }]);
+    expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }]);
   });
 
   test('lamps and windows paint from 17:00 at half, full by 19:00, none by day; a fire from 16:30', () => {
