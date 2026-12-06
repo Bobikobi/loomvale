@@ -85,6 +85,7 @@ import { groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type M
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
+import { BASE_FRAME, standSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -107,9 +108,9 @@ import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '.
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, type Threat } from '../telegraph';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
-import { huntingAt, packAt, questTargets } from '../targets';
+import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
-import { PackLayer } from './packs';
+import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK, cueGain } from '../cues';
@@ -180,6 +181,7 @@ export interface Target {
   /** the tile the marker points at, and how tall the thing standing there is */
   tile: [number, number];
   top: number;
+  marker?: { x: number; y: number };
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -549,7 +551,7 @@ export class WorldScene extends Phaser.Scene {
   /** the valley's animals, stepped by the kernel and drawn from their sheets (public #916) */
   private wild: WildLife | undefined;
   private carcasses: CarcassLayer | undefined;
-  /** the packs a fall left, drawn on their tiles (scenes/packs.ts) */
+  /** The finds a fall scattered around its tile. */
   private packs: PackLayer | undefined;
   private busyFrom = 0;
   private busyMs = 0;
@@ -633,7 +635,7 @@ export class WorldScene extends Phaser.Scene {
   /** a jump asked of the kernel and not answered yet (a server answers later): the hop's wait stands from now */
   private hopAsked = false;
   /** a fall that the hop in the air holds back until it lands: where the body fell, and where it wakes */
-  private fellAfterHop: { from: [number, number]; to: [number, number] } | null = null;
+  private fellAfterHop: { from: [number, number]; to: [number, number]; pack?: number } | null = null;
   /** how high the drawing rides above the body, in art pixels: the hop's arc (the shadow keeps the ground) */
   private lift = 0;
   /** the kit's clip under way on the player's figure (#742): while it plays it owns the frame shown, and the kernel knows nothing of it */
@@ -787,6 +789,7 @@ export class WorldScene extends Phaser.Scene {
     // the mouse charges the throw too (DECISIONS 2026-11-22): held aims at the pointer, released throws
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
+      if (this.packTap(pointer.x, pointer.y)) return;
       const tile = this.pointerTile(pointer);
       if (tile) this.throwMousePress(tile);
     });
@@ -796,8 +799,17 @@ export class WorldScene extends Phaser.Scene {
       if (tile) this.throwAimTo(tile);
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (!(pointer.event instanceof MouseEvent)) return;
-      this.releaseCharge('mouse');
+      if (pointer.event instanceof MouseEvent) {
+        if (!pointer.leftButtonReleased()) return;
+        if (this.charge?.source === 'mouse') {
+          this.releaseCharge('mouse');
+          return;
+        }
+      }
+      if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 12) return;
+      const action = this.packTap(pointer.x, pointer.y);
+      const pressed = action && this.packTap(pointer.downX, pointer.downY);
+      if (action && pressed?.pack === action.pack && pressed.index === action.index) void app.ui.hunt(action);
     });
     this.fit();
     this.time.addEvent({ delay: 480, loop: true, callback: () => this.flipWater() });
@@ -2657,12 +2669,39 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     if (frame === undefined && pose === undefined && this.carryFigure(false)) return;
+    if (frame === undefined && pose === undefined && this.standOnBase(s)) return;
     const { key: k, flip } = this.playerFrame(s.facing, 'walk', this.lookOf(s));
     const info = this.b.sprites[k];
     const frames = info?.frames ?? 1;
     if (info?.stride) this.showPlayer(k, pose ?? frames - 1, flip);
     else if (frames === 1) this.showPlayer(k, undefined, flip);
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
+  }
+
+  /**
+   * On the painted page the figure at rest is the race's base body B (figure-base.ts), not the last pose of the old walk sheet: its sheet and
+   * whether it is flipped, or none on the pixel ground, for another look or a worn set, and while the base sheet is still on its way.
+   */
+  private baseStand(s: GameSession): { key: string; flip: boolean } | undefined {
+    if (!app.painted || !this.figureIsClipFigure(s)) return undefined;
+    const race = this.b.races[s.state.player.race];
+    const base = race ? standSheet(race.sprite, s.facing) : undefined;
+    return base && base.key in this.b.sprites && this.textures.exists(base.key) ? base : undefined;
+  }
+
+  /** At rest on the painted page: the base body's sheet is fetched after the figure first stands (its clips load in the background), so the stand is taken up once the sheet is here. */
+  private takeUpBaseStand(s: GameSession): void {
+    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || s.busy || this.auto || this.figure.active || this.blinkUntil > 0 || this.holdsLarge()) return;
+    const base = this.baseStand(s);
+    if (base && (this.player.texture.key !== base.key || this.player.flipX !== base.flip || String(this.player.frame.name) !== String(BASE_FRAME))) this.faceFrame();
+  }
+
+  /** The stand on the base body, drawn; false when there is none (the walk sheet's stand shows). */
+  private standOnBase(s: GameSession): boolean {
+    const base = this.baseStand(s);
+    if (!base) return false;
+    this.showPlayer(base.key, BASE_FRAME, base.flip);
+    return true;
   }
 
   /** The frame of the walk: the pose for the distance walked on a stride sheet, the leg of the step on the others. */
@@ -2813,7 +2852,7 @@ export class WorldScene extends Phaser.Scene {
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
     (this.stones ??= new StoneLayer(this, this.b, DEPTH.dig)).refresh(s.state, s.tick);
     (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
-    (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick);
+    (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
   }
 
@@ -2942,7 +2981,7 @@ export class WorldScene extends Phaser.Scene {
       // a carcass the spoiling has made smaller goes with no step to say so
       this.carcasses?.refresh(s.state, s.tick);
       // a pack whose game day is over goes the same way
-      this.packs?.refresh(s.state, s.tick);
+      this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       sound.weather(this.rainNow, wind, this.room !== undefined);
@@ -2953,6 +2992,7 @@ export class WorldScene extends Phaser.Scene {
     this.walk(s, real);
     this.releaseStones(this.time.now);
     this.stones?.frame(this.time.now);
+    this.packs?.frame(this.time.now);
     this.chargeFrame(s);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
@@ -2965,6 +3005,7 @@ export class WorldScene extends Phaser.Scene {
     this.playSong(s);
     this.placeLantern(s);
     if (RICH.motion && !app.painted) this.idle(s, time);
+    if (app.painted) this.takeUpBaseStand(s);
     this.workTick(s);
     this.drawFishing(s, time);
     this.drawBusy(s);
@@ -4202,16 +4243,15 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * A fall (G33): crosses for eyes, the body sinks into the ground, and the
-   * player wakes in town. The box that says what happened is the UI's; nothing
-   * is left where it was.
+   * player wakes in town. The outing's finds scatter as the body falls.
    */
-  private fallDown(from: readonly [number, number], to: readonly [number, number]): void {
+  private fallDown(from: readonly [number, number], to: readonly [number, number], pack?: number): void {
     const s = this.session;
     if (!s) return;
     // a jump off a cliff lands first: the fall begins where the body came down, once the hop in the air is over
     if (this.hop || this.hopAsked) {
       this.falling = true;
-      this.fellAfterHop = { from: [from[0], from[1]], to: [to[0], to[1]] };
+      this.fellAfterHop = { from: [from[0], from[1]], to: [to[0], to[1]], pack };
       return;
     }
     this.falling = true;
@@ -4221,6 +4261,11 @@ export class WorldScene extends Phaser.Scene {
     // the fall ends any work: nothing may put the standing frame back while the body sinks
     this.busyMs = 0;
     this.placePlayer(from[0], from[1]);
+    if (pack !== undefined) {
+      const layer = (this.packs ??= new PackLayer(this, this.b));
+      layer.refresh(s.state, s.tick);
+      layer.burst(pack, this.time.now);
+    }
     // the figure's own death clip, when the kit has one: it falls and lies, then the same fade to town; the sinking below is the fallback
     const dying = clipFor(this.b.sprites as ClipSprites, 'die', s.state.player.race, s.facing, Math.random());
     if (dying && this.textures.exists(dying.key) && this.figureIsClipFigure(s)) {
@@ -4529,6 +4574,7 @@ export class WorldScene extends Phaser.Scene {
   /** A little lift of every new item over the player's head, and a cloud when something is built. */
   private celebrate(events: GameEvent[]): void {
     if (!this.falling) this.faceFrame();
+    const laid = events.find((e) => e.e === 'pack');
     let i = 0;
     for (const e of events) {
       // the jolt and the flash belong to danger (joltOf); a success moves no camera and flashes nothing
@@ -4541,7 +4587,7 @@ export class WorldScene extends Phaser.Scene {
       };
       if (landsIn > 0) this.time.delayedCall(landsIn, shock);
       else shock();
-      if (e.e === 'fall') this.fallDown(e.from, e.at);
+      if (e.e === 'fall') this.fallDown(e.from, e.at, laid?.pack);
       if (e.e === 'restore' || e.e === 'build') {
         const slot = e.e === 'restore' ? findSlot(this.b.map, this.b.restores[e.restore]?.place.slot ?? '') : undefined;
         const camp = e.e === 'build' ? campTile(this.b, this.b.camps[e.camp]?.slot ?? 'fire') : undefined;
@@ -4582,7 +4628,7 @@ export class WorldScene extends Phaser.Scene {
       app.ui.setPrompt(label);
     }
     this.marker.setVisible(!!t);
-    if (t) this.marker.setPosition(t.tile[0] * T + T / 2, (t.tile[1] + 1) * T - t.top - 1);
+    if (t) this.marker.setPosition(t.marker?.x ?? t.tile[0] * T + T / 2, t.marker?.y ?? (t.tile[1] + 1) * T - t.top - 1);
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
@@ -4781,6 +4827,13 @@ export class WorldScene extends Phaser.Scene {
     return [x, y];
   }
 
+  private packTap(x: number, y: number): Extract<Action, { t: 'takepackitem' }> | undefined {
+    const s = this.session;
+    if (!s || this.falling || this.hop || this.hopAsked || !this.canControl(s) || carriedKind(this.b, s.state) !== undefined) return;
+    const world = this.cameras.main.getWorldPoint(x, y);
+    return this.packs?.tap(world.x / T, world.y / T, s.tick, s.pos);
+  }
+
   /** The phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved (eight ways). */
   throwDrag(dx: number, dy: number): void {
     if (!this.charge || Math.hypot(dx, dy) < 16) return;
@@ -4917,7 +4970,7 @@ export class WorldScene extends Phaser.Scene {
     const fell = this.fellAfterHop;
     this.fellAfterHop = null;
     if (fell) {
-      this.fallDown(fell.from, fell.to);
+      this.fallDown(fell.from, fell.to, fell.pack);
       return;
     }
     s.pos = [hop.to[0], hop.to[1]];
@@ -5067,9 +5120,13 @@ export class WorldScene extends Phaser.Scene {
     // a pile the player put down, under their feet
     const dropped = x === s.pos[0] && y === s.pos[1] ? pileAt(s.state, x, y) : undefined;
     if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => app.ui.pickUp(dropped), tile, top: T };
-    // the pack a fall left, from its tile or the next
-    const pack = packAt(s.state, s.tick, s.pos, tile);
-    if (pack) return { ...pack, run: () => void app.ui.hunt(pack.action), top: T / 2 };
+    // A recovers one of the finds when the pack's authoritative tile is in reach.
+    const drop = !this.falling && !this.hop && !this.hopAsked && this.packs?.firstAt(tile, s.tick);
+    if (drop) return {
+      label: `Pick up ${b.items[drop.item]?.name ?? drop.item}`,
+      run: () => void app.ui.hunt(pickPackDrop(drop, s.pos)),
+      tile, top: T / 2, marker: { x: drop.x * T, y: (drop.y - drop.size / 2) * T - 1 },
+    };
     const hunt = huntingAt(b, s.state, s.tick, s.pos, tile);
     if (hunt) return { ...hunt, run: () => void app.ui.hunt(hunt.action), top: T / 2 };
     const door = this.doors.get(k);

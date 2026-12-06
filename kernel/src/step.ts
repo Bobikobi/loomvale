@@ -56,6 +56,7 @@ import {
   bagCapacity,
   bagUsed,
   placeRoom,
+  packDrops,
   placesWith,
   groundKey,
   burnsAsWood,
@@ -136,6 +137,8 @@ export type Action =
   | { t: 'pickup'; item: string; at: Tile; qty?: number }
   /** take the pack a fall left (G33, G81): `pack` is its number (`player.packs[].id`), `at` where the player stands, on its tile or next to it */
   | { t: 'takepack'; pack: number; at: Tile }
+  /** Take one unit from that pack, by its stable zero-based drop index. */
+  | { t: 'takepackitem'; pack: number; index: number; at: Tile }
   /** Lift this kind from underfoot. A hand entry goes in the bag; an arms entry occupies both hands. */
   | { t: 'lift'; kind: string; at: Tile; qty?: number }
   /** Set the object occupying both hands down underfoot. */
@@ -224,7 +227,7 @@ export type GameEvent =
   /** a fall left a pack where the body fell (G33; kernel 0.43): its number, its tile, and the tick it is gone from. Not told when the outing brought nothing */
   | { e: 'pack'; pack: number; at: Tile; until: number }
   /** the player took (some of) a pack: what went into the bag */
-  | { e: 'unpack'; pack: number; items: { item: string; qty: number }[] }
+  | { e: 'unpack'; pack: number; index?: number; items: { item: string; qty: number }[] }
   /** a predator noticed the player and a hunt began: once, at the step that starts it; `id` is the predator prop */
   | { e: 'seen'; id: string }
   /** a hunt ended because the player reached a safe place (G30), not at dawn, in a fall or at a walk-out (G49); `bitten` when it bit at least once */
@@ -615,6 +618,9 @@ function act(ctx: Ctx, a: Action): void {
       return pickUp(ctx, a.item, a.qty);
     case 'takepack':
       return takePack(ctx, a.pack, a.at);
+    case 'takepackitem':
+      if (!Number.isSafeInteger(a.index) || a.index < 0) refuse('There is nothing like that here.');
+      return takePack(ctx, a.pack, a.at, a.index);
     case 'lift': {
       const kind = a.kind ?? ('size' in a ? legacyStoneKind(a.size) : undefined);
       if (kind === undefined) refuse('That cannot be lifted.');
@@ -2038,29 +2044,30 @@ function fall(ctx: Ctx): void {
 }
 
 /**
- * Take the pack a fall left (G33, G81): from its tile or the next one, as much as the places and the weight of the bag take;
+ * Take from the pack a fall left (G33, G81): one unit at `index`, or as much as the places and weight of the bag take;
  * the rest stays, with its day. What is taken is a find of the walk the player is on, so a fall on the way home lays it in a
  * pack again. The spoilage clocks of its hunt goods ran on while it lay: what spoiled is gone.
  */
-function takePack(ctx: Ctx, id: number, at: Tile): void {
+function takePack(ctx: Ctx, id: number, at: Tile, index?: number): void {
   const { b, s, tick } = ctx;
   const p = s.player;
   const pack = (p.packs ?? []).find((k) => k.id === id && k.until > tick);
   if (!pack) refuse('There is nothing like that here.');
   checkAt(ctx, at, { x: pack.at[0], y: pack.at[1], w: 1, h: 1 });
+  const drops = packDrops(pack);
+  const selected = index === undefined ? undefined : drops[index];
+  if (index !== undefined && !selected) refuse('There is nothing like that here.');
   const taken: { item: string; qty: number }[] = [];
+  const removed = new Map<string, number>();
   const now = awakeHuntTick(s);
   let heavy = false;
-  for (const item of Object.keys(pack.items).sort()) {
-    let n = pack.items[item]!;
+  for (const item of selected ? [selected] : Object.keys(pack.items).sort()) {
+    const total = pack.items[item]!;
+    const offered = selected ? 1 : total;
     const clocks = pack.batches?.[item];
-    if (clocks) {
-      const spoiled = Math.min(expiredQty(clocks, now), n);
-      if (spoiled > 0) {
-        removeHuntBatches(pack.batches!, item, spoiled);
-        n -= spoiled;
-      }
-    }
+    const spoiled = clocks ? Math.min(expiredQty(clocks, now), offered) : 0;
+    if (spoiled > 0) removeHuntBatches(pack.batches!, item, spoiled);
+    const n = offered - spoiled;
     const room = Math.min(placeRoom(b, s, item), weightRoom(b, s, item));
     if (n > 0 && room < 1) heavy = heavy || placeRoom(b, s, item) >= 1;
     const kept = n > 0 ? addItem(ctx, item, n, true, false) : 0;
@@ -2070,14 +2077,29 @@ function takePack(ctx: Ctx, id: number, at: Tile): void {
       if (clocks) recordHuntBatches((p.huntStock ??= { bag: {}, ground: {} }).bag, item, removeHuntBatches(pack.batches!, item, kept));
       taken.push({ item, qty: kept });
     }
-    if (n - kept > 0) pack.items[item] = n - kept;
+    const gone = spoiled + kept;
+    removed.set(item, gone);
+    if (total > gone) pack.items[item] = total - gone;
     else delete pack.items[item];
   }
   if (pack.batches && Object.keys(pack.batches).length === 0) delete pack.batches;
-  if (taken.length === 0 && Object.keys(pack.items).length > 0) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
-  if (Object.keys(pack.items).length === 0) p.packs = p.packs!.filter((k) => k !== pack);
+  if (Object.keys(pack.items).length === 0) {
+    p.packs = p.packs!.filter((k) => k !== pack);
+  } else if (index !== undefined && selected) {
+    if (!removed.get(selected)) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
+    pack.drops = [...drops];
+    pack.drops[index] = null;
+  } else {
+    if (taken.length === 0) refuse(heavy ? TOO_HEAVY : 'Your bag is full.');
+    pack.drops = drops.map((item) => {
+      const left = item ? removed.get(item) ?? 0 : 0;
+      if (!item || left === 0) return item;
+      removed.set(item, left - 1);
+      return null;
+    });
+  }
   if (p.packs?.length === 0) delete p.packs;
-  ctx.events.push({ e: 'unpack', pack: id, items: taken });
+  ctx.events.push({ e: 'unpack', pack: id, ...(index === undefined ? {} : { index }), items: taken });
 }
 
 /**
