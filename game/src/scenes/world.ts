@@ -67,7 +67,7 @@ import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, sunAt, sunTableOf } from '../cast';
 import { CastLayer } from '../cast-layer';
-import { restoreArtShown } from '../restore-art';
+import { restoreArtShown, slotCovered } from '../restore-art';
 import { PaintedPool, type PoolLight } from '../painted-pool';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -91,7 +91,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { canopyGroups, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
+import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import type { Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
@@ -123,14 +123,14 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, RUN_CYCLE_FALLBACK_PX, RUN_CYCLE_OVER_WALK, SNEAK_CYCLE_OVER_WALK, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, handAt, handWorld, raceClips, runFrame, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, raceClips, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, rel, retex, setRel, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { ROOM, doorsOf, type RoomScene } from './room';
@@ -807,6 +807,7 @@ export class WorldScene extends Phaser.Scene {
     // the crackle holds its nodes only while heard: none outlives the world
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       sound.crackle(0);
+      sound.weather(0, 0, false);
       this.fightWords.clear();
       this.foeBars.clear();
       this.labels.remove();
@@ -1902,10 +1903,10 @@ export class WorldScene extends Phaser.Scene {
       const cut = fire?.id === undefined ? undefined : adopt(new Phaser.GameObjects.Image(this, cx, bottom, img.texture.key, img.frame.name)).setOrigin(0.5, 1).setVisible(false);
       if (cut && fire?.id !== undefined) this.fireSide.push({ img, cut, fire: fire.id });
       // a breath so people read as alive: the chest lifts one art px for half a period (feel.ts), and not at all under reduced motion
-      const height = (unitOf(npc.sprite)?.h ?? 24) * (ART_PX / T);
-      if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height, dh: 0 });
+      const drawn = (unitOf(npc.sprite)?.h ?? 24) * fitOf(npc.sprite);
+      if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
       this.npcAt.set(key(t[0], t[1]), id);
-      this.tops.set(key(t[0], t[1]), unitOf(npc.sprite)?.h ?? 24);
+      this.tops.set(key(t[0], t[1]), drawn);
     }
   }
 
@@ -1932,8 +1933,9 @@ export class WorldScene extends Phaser.Scene {
         const bottom = (slot.y + slot.h) * T;
         art.push(kitImage(this, (slot.x + slot.w / 2) * T, bottom, r.before).setOrigin(0.5, 1).setDepth(bottom));
       }
-      // on a painted page the painting stands for the place, before and after: no pixel tile of the restore is drawn over it (restore-art.ts)
-      for (const img of art) img.setVisible(restoreArtShown(!!app.painted));
+      // where the painting covers the slot it stands for the place, before and after: no pixel tile of the restore is drawn over it (restore-art.ts)
+      const covered = slotCovered(slot, app.painted ? (x, y) => app.painted!.coversTile(x, y) : undefined);
+      for (const img of art) img.setVisible(restoreArtShown(covered)).setData('covered', covered);
       this.restoreArt.set(id, art);
     }
   }
@@ -2505,6 +2507,7 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
+    if (!session.started) sound.weather(0, 0, false);
     this.loadClips(session.state.player.race);
     this.auto = null;
     this.held.clear();
@@ -2697,25 +2700,17 @@ export class WorldScene extends Phaser.Scene {
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
     const info = this.b.sprites[k];
-    if (this.gaitNow === 'run' && this.gaitClipFrame(s, info, 'run', RUN_CYCLE_OVER_WALK)) return;
-    if (this.gaitNow === 'sneak' && this.gaitClipFrame(s, info, 'sneak', SNEAK_CYCLE_OVER_WALK)) return;
+    if (this.gaitNow !== 'still') {
+      const cycle = info?.stride ? (info.stride.travel_mpx / 1000) * (info.frames - 1) : undefined;
+      const found = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, s.state.player.race, s.facing, this.body.walked, cycle);
+      if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
+        this.showPlayer(found.key, found.frame, found.flip);
+        return;
+      }
+    }
     if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
-  }
-
-  /**
-   * A run or a sneak drawn as its own clip (the figure's moves, public #929): the frame is the one for the distance walked, over a cycle as long
-   * as the walk's own times `RUN_CYCLE_OVER_WALK` or `SNEAK_CYCLE_OVER_WALK` (clips.ts). False, and the walk sheet shows as before, when the kit has no clip for the race and
-   * the way it faces, its sheet is not here yet, or the figure is not the one the clips are drawn on (`figureIsClipFigure`).
-   */
-  private gaitClipFrame(s: GameSession, walk: (typeof this.b.sprites)[string] | undefined, verb: 'run' | 'sneak', overWalk: number): boolean {
-    const race = s.state.player.race;
-    const found = clipFor(this.b.sprites as ClipSprites, verb, race, s.facing);
-    if (!found || !this.textures.exists(found.key) || !this.figureIsClipFigure(s)) return false;
-    const cycle = walk?.stride ? (walk.stride.travel_mpx / 1000) * (walk.frames - 1) * overWalk : RUN_CYCLE_FALLBACK_PX * (overWalk / RUN_CYCLE_OVER_WALK);
-    this.showPlayer(found.key, runFrame(this.body.walked, cycle, found.frames), found.flip);
-    return true;
   }
 
   /**
@@ -2815,7 +2810,7 @@ export class WorldScene extends Phaser.Scene {
       const done = p.restored.includes(id);
       for (const img of art) {
         retex(img, this.restoreRef(done ? r.after : r.before, (img.getData('side') as string | undefined) ?? ''));
-        img.setVisible(restoreArtShown(!!app.painted));
+        img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
     for (const [id, img] of this.campArt) {
@@ -2977,6 +2972,8 @@ export class WorldScene extends Phaser.Scene {
       // a pack whose game day is over goes the same way
       this.packs?.refresh(s.state, s.tick);
       this.shadeFor(s);
+      const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
+      sound.weather(this.rainNow, wind, this.room !== undefined);
       this.showSignatures(s);
       this.hearPlace(s);
     }
@@ -3408,9 +3405,11 @@ export class WorldScene extends Phaser.Scene {
       const label: Gait = ask.gait === 'run' && carrying ? 'walk' : ask.gait;
       // the ramp is counted in the walk's pace at this load; the thumb's share is of the pace of the gait it picked
       const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
+      const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
+      const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
       if (!control || moved) this.ramp.reset();
       const speed = this.ramp.step(ask.dir, ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)), delta, unit);
-      gait = reportedGait(label, speed, unit);
+      gait = reportedGait(label, speed, unit, slow, sneak);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       // the facing follows the thumb; a body still gliding to a stop walks on its last way without turning
       input = [ask.dir[0], ask.dir[1]];

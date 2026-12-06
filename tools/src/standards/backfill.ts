@@ -7,12 +7,13 @@
  *
  * Idempotent: a row id comes from the source (`hub:<answer file>:<pick key>`), so a rerun adds nothing. The mapping from his pick words to a verdict is
  * an explicit table; a pick word it does not hold stops the backfill and prints itself. Only what he said becomes a row: an option he did not pick has none,
- * a free-text answer with no choice has none (counted as skipped), and a recipe is joined only where the shown picture IS a draft by hash.
+ * free text and picks explicitly ruled to have no verdict are counted as skipped, and a recipe is joined only where the shown picture IS a draft by hash.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { REPO_ROOT } from '../load';
+import pickVerdicts from './pick-verdicts.json';
 import { gradeFixturesPath, type GradeFixture } from './adapters';
 import { buildClipTable, writeClipTable } from './clip-table';
 import { gridOfPng, gridToBase64, scoreGrids } from './grade-score';
@@ -42,6 +43,8 @@ export const CARD_RULES: readonly CardRule[] = [
   { match: /^anim-trial-1114$/, subject: 'clip', tool: null, perKey: { P: 'pixellab', G: 'gpt' } },
   { match: /^human-moves-|^creature-clips-|^wolf-.*-2211$|^valley-animals-board$/, subject: 'clip', tool: null },
   { match: /^bridge-|^block-in-game-|^valley-ground-after-fix$/, subject: 'land-mend-join', tool: 'land-seam' },
+  // 05.12 (manager ruling, public #1066): the two join cards judged the repaired joins of the valley (Gemini repaint of the join bands, the code seam check): card specs valley-ground-joins-1201 and valley-full-joins-town-1201.
+  { match: /^valley-ground-joins-|^valley-full-joins-/, subject: 'land-mend-join', tool: 'land-seam' },
   { match: /^valley-grade-result$|^valley-grade-probe$/, subject: 'grade-light', tool: 'grade' },
   { match: /^valley-grade-target$|^look-v11d-|^water-1116$|^valley-rain-wash$|^valley-lake-marks$|^valley-depth-blur$/, subject: 'grade-light', tool: null },
   { match: /^ring-lands-o3-|^lands-originals-|^lands-pieces-|^repaint-trial-1116$/, subject: 'land-draw', tool: 'gemini-land' },
@@ -60,21 +63,16 @@ export const CARD_RULES: readonly CardRule[] = [
 
 /* ---- pick words to a verdict ---- */
 
-const LIKED = new Set([
-  'like', 'Keep this grade', 'I like it: derive clothing kinds from it', 'Yes, aim for this', 'A place as it is',
-]);
-const REJECTED = new Set(['no', 'No', 'none of these', 'Needs work', 'Better, but something is still off', 'Keep as was']);
-/** one option picked among alternatives of a picture, a size or a look */
-const BEST = new Set([
-  '1 Side rails', "2 - 51 on today's land", '51 - the size written on 11.11', 'A', 'A - fitted to our tree', 'A, the valley at dusk', 'B',
-  'B - Painted new world', 'B snapped land', 'B, the newer figure (clothes go on it)', "B, the weaver's hall", 'Bright clear day',
-  'C - The shared goal on top', 'Candidate 2', 'Candidate 4', 'Candidate 7', 'D', 'E4 red eye + diagonal stroke',
-  'Keep rain as it is (30% darker)', 'Right - whole figure, about 19 percent', "Smaller: Gemini's 50", 'Soft', 'c', 'ב - אפור כהה',
-]);
-const ACCEPTED = new Set([
-  'Yes, 45 frames (right)', "Yes, D is the skeleton's", 'Yes, cut them', 'Yes: split every outfit this way', 'yes', 'Yes, keep exploring this direction',
-  'Yes, put it in the game', 'Its objects only', 'Partly: I will write what',
-]);
+const LIKED = new Set(pickVerdicts.LIKED);
+const REJECTED = new Set(pickVerdicts.REJECTED);
+const BEST = new Set(pickVerdicts.BEST);
+const ACCEPTED = new Set(pickVerdicts.ACCEPTED);
+type PickDecision = Verdict | { verdict: null; why: string };
+
+// These rulings apply only on the named card.
+const CARD_PICK_VERDICTS = new Map(Object.entries(
+  pickVerdicts.CARD_PICK_VERDICTS as Record<string, PickDecision>,
+));
 
 export class UnmappedPick extends Error {
   constructor(readonly card: string, readonly key: string, readonly pick: string) {
@@ -82,15 +80,24 @@ export class UnmappedPick extends Error {
   }
 }
 
-/** The verdict of one pick, or null for an answer that is no verdict (free text). A policy card's choice is `accepted` whatever its words. */
-export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean): Verdict | null {
-  if (pick === undefined) return null;
+/** `siblings` are the ids of the spec's cards: a pick that names another of them ("O3" on a `direction` card) is the owner's pick from several. */
+function decidePick(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): PickDecision {
+  if (pick === undefined) return { verdict: null, why: 'free text, no choice' };
+  const cardVerdict = CARD_PICK_VERDICTS.get(`${card}:${pick}`);
+  if (cardVerdict !== undefined) return cardVerdict;
   if (LIKED.has(pick)) return 'liked';
   if (REJECTED.has(pick)) return 'rejected';
   if (BEST.has(pick)) return 'best';
   if (ACCEPTED.has(pick)) return 'accepted';
+  if (pick !== key && siblings.includes(pick)) return 'best';
   if (policy) return 'accepted';
   throw new UnmappedPick(card, key, pick);
+}
+
+/** The verdict of one pick, or null for a skipped answer. */
+export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): Verdict | null {
+  const decision = decidePick(pick, card, key, policy, siblings);
+  return typeof decision === 'string' ? decision : decision.verdict;
 }
 
 /* ---- the hub ---- */
@@ -141,10 +148,10 @@ export interface Options {
   drafts?: DraftLookup;
 }
 
-export function defaultOptions(): Options {
+export function defaultOptions(hubDir = join(homedir(), 'Projects/GAME/.scratch/hub')): Options {
   return {
-    answersDir: join(REPO_ROOT, '.scratch/verdict-sources/answers'),
-    hubDir: join(homedir(), 'Projects/GAME/.scratch/hub'),
+    answersDir: join(hubDir, 'answers'),
+    hubDir,
     landsFile: join(REPO_ROOT, '.scratch/verdict-sources/PICKS-final-0911.history.jsonl'),
     landsTable: join(REPO_ROOT, 'tools/standards/lands-verdicts.json'),
     chatFile: join(REPO_ROOT, 'tools/standards/chat-verdicts.json'),
@@ -172,14 +179,15 @@ export function hubRows(o: Options, report: Report['hub']): VerdictRow[] {
       const card = spec?.cards.find((c) => c.id === key);
       const text = p.pick ?? p.text;
       const policy = rule?.policy === true || (rule === undefined && cardImages(card).length === 0);
-      let verdict: Verdict | null;
+      let decision: PickDecision;
       try {
-        verdict = pickVerdict(p.pick, answer.id, key, policy);
+        decision = decidePick(p.pick, answer.id, key, policy, spec?.cards.map((c) => c.id));
       } catch (e) {
         if (e instanceof UnmappedPick) { report.unmapped.push(e.message); continue; }
         throw e;
       }
-      if (verdict === null) { report.skipped.push({ id: `hub:${stem}:${key}`, why: 'free text, no choice' }); continue; }
+      if (typeof decision !== 'string') { report.skipped.push({ id: `hub:${stem}:${key}`, why: decision.why }); continue; }
+      const verdict = decision;
       const shown: ShownRef[] = cardImages(card).map((path) => shownRef(path, o.drafts));
       report.shown += shown.length;
       report.shownFound += shown.filter((s) => s.sha256 !== undefined).length;

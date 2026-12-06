@@ -37,6 +37,35 @@ export function coversPixel(rects: readonly OccRect[], x: number, y: number, act
   return false;
 }
 
+/**
+ * A footing: the stretch of a wall whose base is ragged, so the lowest rows of the figure drawn behind it showed below the wall (the owner's card note wall-line-0512). No plate pixel is
+ * there to cover them, so the figure itself is not drawn from land art row `row` down while its middle is on columns `x` (ends included) and its foot is on row `foot` or behind.
+ * Written by hand beside the generated occluders (`painted/<scene>.footings.json`), one entry a stretch, only where a whole-width cut takes nothing that stands clear of the wall.
+ */
+export interface Footing {
+  x: readonly [number, number];
+  foot: number;
+  row: number;
+  why?: string;
+}
+
+export interface Footings {
+  format: 1;
+  scene: string;
+  cuts: Footing[];
+}
+
+/** The land art row from which an actor whose middle is on column `x` and whose foot is on row `foot` is not drawn; undefined: drawn whole. */
+export function footingRow(data: Footings, x: number, foot: number): number | undefined {
+  for (const c of data.cuts) if (x >= c.x[0] && x <= c.x[1] && foot <= c.foot) return c.row;
+  return undefined;
+}
+
+/** How many rows of a frame, counted from its top, are drawn when the frame's top is on land art row `top`, one frame row is `step` art rows and nothing is drawn from row `row` down. */
+export function rowsAbove(top: number, step: number, frameHeight: number, row: number): number {
+  return Math.max(0, Math.min(frameHeight, Math.round((row - top) / step)));
+}
+
 /** The cell of the grid index: land art px. */
 const CELL = 128;
 

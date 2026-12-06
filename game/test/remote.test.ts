@@ -126,14 +126,14 @@ describe('the remote session (NEXT 18 c)', () => {
     server.calls.length = 0;
 
     const path = workNearby(local).route.slice(0, 3);
-    const gaits: Gait[] = ['run', 'walk', 'sneak'];
+    const gaits: Gait[] = ['run', 'walk', 'slow_walk'];
     for (const [i, at] of path.entries()) remote.report(at, false, gaits[i]);
     await remote.flushMoves();
 
     const call = server.calls.find((entry) => entry.path === '/moves');
     const body = call!.body as { moves: { kind: string; at: Tile; tick: number; gait?: Gait }[] };
     expect(path).toHaveLength(3);
-    expect(body.moves.map((move) => move.gait)).toEqual(['run', undefined, 'sneak']);
+    expect(body.moves.map((move) => move.gait)).toEqual(['run', undefined, 'slow_walk']);
     // a walk carries no gait key at all, so a walked report reads as one from before the gaits
     expect(body.moves.filter((move) => move.gait === undefined).every((move) => !('gait' in move))).toBe(true);
     expect(canonical(remote.state)).toBe(canonical(publicState(server.state)));

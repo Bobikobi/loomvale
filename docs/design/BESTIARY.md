@@ -1,6 +1,6 @@
 # The bestiary: the first twelve animals of the valley and the first ring
 
-Status: drafted 2026-10-29 from docs/research/research-hunting.md; the numbers follow HUNTING.md once it lands.
+Status: drafted 2026-10-29 from a comparison study (kept private); the numbers follow HUNTING.md once it lands.
 
 A design page. It names the first twelve animals, where each sits on the danger map, what it does, what it gives and what stops the world from being emptied. It builds nothing. Combat stays the combat stream's (COMBAT.md): a hunter here is a hazard that is escaped (G34), never a foe.
 

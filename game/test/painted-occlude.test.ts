@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OccIndex, coversPixel, footDepth, stripDepth, stripsOf, type Occluders } from '../src/painted-occlude';
+import { OccIndex, coversPixel, footDepth, footingRow, rowsAbove, stripDepth, stripsOf, type Footings, type Occluders } from '../src/painted-occlude';
 
 // a wall face on land art rows 100..150 (foot 150), columns 20..259: one strip, and the plate's pixels at (100, 130) and above its top at (100, 90) are the cases
 const wall: Occluders = { format: 1, scene: 't', rects: [[20, 100, 240, 51, 150]] };
@@ -62,5 +64,29 @@ describe('an actor asks for the strips over its box', () => {
   });
   it('a box with no wall near it asks for no strip at all: the frame draws none', () => {
     expect(ask(600, 600, 650, 650, 640)).toEqual([]);
+  });
+});
+
+describe('a footing: the figure behind a wall\'s ragged base is not drawn from its row down', () => {
+  const data: Footings = { format: 1, scene: 't', cuts: [{ x: [848, 920], foot: 283, row: 282 }] };
+  it('cuts on the stretch\'s columns, ends included, with the foot on its row or behind it', () => {
+    expect(footingRow(data, 848, 283)).toBe(282);
+    expect(footingRow(data, 920, 250)).toBe(282);
+  });
+  it('draws her whole beside the stretch and in front of the wall', () => {
+    expect(footingRow(data, 847, 283)).toBeUndefined();
+    expect(footingRow(data, 921, 283)).toBeUndefined();
+    expect(footingRow(data, 864, 284)).toBeUndefined();
+  });
+  it('counts the frame\'s rows above the cut, never less than none nor more than the frame', () => {
+    expect(rowsAbove(190, 1, 128, 282)).toBe(92);
+    expect(rowsAbove(191, 1, 128, 282)).toBe(91);
+    expect(rowsAbove(300, 1, 128, 282)).toBe(0);
+    expect(rowsAbove(100, 1, 128, 282)).toBe(128);
+  });
+  it('the committed footings of the valley are read whole', () => {
+    const file = JSON.parse(readFileSync(join(__dirname, '..', 'painted', 'valley-v1.footings.json'), 'utf8')) as Footings;
+    expect(file.format).toBe(1);
+    expect(footingRow(file, 864, 283)).toBe(282);
   });
 });

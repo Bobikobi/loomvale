@@ -636,7 +636,7 @@ b) The client and the content, branch `feat/fire-anywhere`, after (a) is in `dev
 
 Status: built - develop, commit b1fe4f8b (pull request 280, merged 24.10)
 
-The owner, 18.10 (DECISIONS 2026-10-18, the entry on free movement) and 21.10: "free movement now, but graphics come first for me". So this stream starts now, and it takes no builder, review or machine time from the art and light streams (the ladder and #240, the cast shadow pass #256, the 64 px waves): when both want the machine, the art's job runs first. Read DECISIONS 2026-10-07 "Grid movement", the 18.10 entry, [GAP_DIMRAETH_DRAKANTOS.md](../design/GAP_DIMRAETH_DRAKANTOS.md) section 5, G47 and G56 first.
+The owner, 18.10 (DECISIONS 2026-10-18, the entry on free movement) and 21.10: "free movement now, but graphics come first for me". So this stream starts now, and it takes no builder, review or machine time from the art and light streams (the ladder and #240, the cast shadow pass #256, the 64 px waves): when both want the machine, the art's job runs first. Read DECISIONS 2026-10-07 "Grid movement", the 18.10 entry, a comparison study (kept private) section 5, G47 and G56 first.
 
 What there is today:
 - `game/src/input.ts`: four held directions; `game/src/ui/touch.ts`: the pad picks one of four sectors, with a dead zone of 12% of its width.
@@ -775,12 +775,12 @@ Measurable at the end:
 
 Status: building - hunt-and-materials
 
-Read first: DECISIONS 2026-10-30 "The hunt foundations", `docs/design/HUNTING.md`, `docs/design/BESTIARY.md`, `docs/design/BESTIARY_LANDS.md`, `docs/design/MATERIALS.md`, `docs/design/GAP_RDR2.md`, and G35 and G45 in `docs/design/GAME_RULES.md`.
+Read first: DECISIONS 2026-10-30 "The hunt foundations", `docs/design/HUNTING.md`, `docs/design/BESTIARY.md`, `docs/design/BESTIARY_LANDS.md`, `docs/design/MATERIALS.md`, a comparison study (kept private), and G35 and G45 in `docs/design/GAME_RULES.md`.
 
-The ask behind the stream: equipment that climbs by material, materials taken from animals and combined, what gear gives, and the drawing and movement that go with it, measured against Red Dead Redemption 2's hunt-to-gear chain. An outside developer's stream: the owner's merge is the yes on each pull request. GAP_RDR2.md measures the chain link by link; MATERIALS.md lays the atlas and the processing chain; BESTIARY_LANDS.md writes thirty-two rows in the foundations' fields, the valley's twelve and ten for each of the other two lands, with the balance by player count; the foundations (DECISIONS 2026-10-30) give the kernel the dress verb, drops and grades on a kind, the goods classes, the hunt value source and the check rows; the first two bodies that move (the hare and the crow) are pick pages under `docs/design/frames/`.
+The ask behind the stream: equipment that climbs by material, materials taken from animals and combined, what gear gives, and the drawing and movement that go with it across the hunt-to-gear chain. An outside developer's stream: the owner's merge is the yes on each pull request. A comparison study (kept private) measures the chain link by link; MATERIALS.md lays the atlas and the processing chain; BESTIARY_LANDS.md writes thirty-two rows in the foundations' fields, the valley's twelve and ten for each of the other two lands, with the balance by player count; the foundations (DECISIONS 2026-10-30) give the kernel the dress verb, drops and grades on a kind, the goods classes, the hunt value source and the check rows; the first two bodies that move (the hare and the crow) are pick pages under `docs/design/frames/`.
 
 What is left, in order:
-a) The owner's answers to the open points of MATERIALS 8, BESTIARY_LANDS 6 and GAP_RDR2 6 (one sentence each; every page carries its default).
+a) The owner's answers to the open points of MATERIALS 8, BESTIARY_LANDS 6 and a comparison study (kept private) 6 (one sentence each; every page carries its default).
 b) The creature schema lands (HUNTING's status line: "the creature schema is the next pull request"); `hunt` and `protected` move under it if its shape differs, and the tests follow (DECISIONS 2026-10-30, retry line).
 c) The first goods as content: the hare's and the crow's items with their icons through the kit route (MATERIALS 6: one icon per good, the grades sharing it), the hare and the crow given `hunt` in `content/core/map.json`, `pnpm check` green.
 d) The take: the `hunt` action of HUNTING 5 (the unaware check, T0 the thrown stone and T1 the snare), which lays the carcass that `dress` already reads; after the server (NEXT 18) and with G35 kept for the demo.
@@ -800,13 +800,13 @@ Not here: the fight (G35, COMBAT.md), houses and plots (paused, DECISIONS 2026-1
 
 Status: building - gear-wave
 
-Read first: `docs/design/GAP_MATERIALS.md` (sections 3, 4 and 6), `docs/design/MATERIALS_COUNT.md` (Totals, By family), `docs/design/PRODUCTION_MAP.md` (sections 4 and 5), DECISIONS 2026-11-02 "The materials gap report", and the hunt-and-materials section above (its d and e own steps 1 and 2 below).
+Read first: a comparison study (kept private) (sections 3, 4 and 6), `docs/design/MATERIALS_COUNT.md` (Totals, By family), `docs/design/PRODUCTION_MAP.md` (sections 4 and 5), DECISIONS 2026-11-02 "The materials gap report", and the hunt-and-materials section above (its d and e own steps 1 and 2 below).
 
 What the three pages found: 158 materials counted (17 built, 127 planned on landed pages, 14 only in the open gear pull request #609), 11% in play, 119 of the 158 from animals; 374 production steps of which 50 run, 22 materials on a hole, and one planned tool, the snare, gating 62 steps behind a take verb that does not exist. The improvement plan is ten steps in build order, each a rule or content rows for a domain page, every owner question carrying its default until the owner answers.
 
-Steps 1 and 2 of GAP_MATERIALS section 6 (the take and the snare; one tanning answer with `tan_cure_d`, owner question 1) are hunt-and-materials d and e; this stream waits for them where a step depends on them.
+Steps 1 and 2 of a comparison study (kept private) section 6 (the take and the snare; one tanning answer with `tan_cure_d`, owner question 1) are hunt-and-materials d and e; this stream waits for them where a step depends on them.
 
-What is left, in order (GAP_MATERIALS section 6; each its own pull request off `origin/develop`, after #609 lands where it says so):
+What is left, in order (a comparison study (kept private) section 6; each its own pull request off `origin/develop`, after #609 lands where it says so):
 a) Step 3, every hole gets one source on the page of its family: about 14 rows across MATERIALS 3 and QUARRYING 3 (#609).
 b) Step 4, a component lands with its first consumer: the check row and the recipe edits that give each existing orphan its consumer (owner question 2).
 c) Step 5, the valley's table: 12 ingredients, 16 dishes, two slots (BODY_CLOCKS 7 as its spec).
@@ -815,7 +815,7 @@ e) Step 7, the ladder above tier 3 and metal's place (QUARRYING question 1 (#609
 f) Step 8, things that are used up (owner question 4); step 9, dyes on garments; step 10, the valley's balance: six or more items of plant, stone and other families (owner question 5, default B).
 
 Measurable:
-1. Every pull request of the stream: `pnpm verify` exit 0; a step's rules land on its domain page with the "(amended <date>, GAP_MATERIALS 6 step n)" mark and nothing on GAP_MATERIALS.md itself but a status word.
+1. Every pull request of the stream: `pnpm verify` exit 0; a step's rules land on its domain page with the "(amended <date>, a comparison study (kept private) 6 step n)" mark and nothing on a comparison study (kept private) itself but a status word.
 2. The three pages stay true to the tree: when a counted material becomes built, its row in MATERIALS_COUNT.md and PRODUCTION_MAP.md changes status in the same pull request, and the totals line changes with it.
 3. After step 3, PRODUCTION_MAP section 5 lists no hole for a material that a landed recipe names (22 today).
 4. After step 4, `pnpm check` refuses a made material no recipe, template or build consumes (the gems excepted while QUARRYING question 5 (#609) stands).
@@ -851,7 +851,7 @@ For the owner: the 16 questions of WEAPON_MATRIX 14, one sentence each; the merg
 
 Status: building - gear-wave
 
-Read DECISIONS 2026-11-01 "The gear wave" first, then `docs/design/BUILD_SET.md` (the wave's 67 rows, by pull request, and rows 68 to 81 past the wave) and the page each row names: `docs/design/CLOTHING.md`, `docs/design/WEAPONS.md` and `docs/design/QUARRYING.md`. The order is `docs/design/GAP_RS_GEAR.md` section 11's. A page wins over the list, and the list over this section. Each of items a) to g) below is one pull request off `origin/develop`, and item h) names the rows that land past the wave; a later one may open while an earlier one waits, but it merges after it (GAP_RS_GEAR 11).
+Read DECISIONS 2026-11-01 "The gear wave" first, then `docs/design/BUILD_SET.md` (the wave's 67 rows, by pull request, and rows 68 to 81 past the wave) and the page each row names: `docs/design/CLOTHING.md`, `docs/design/WEAPONS.md` and `docs/design/QUARRYING.md`. The order is a comparison study (kept private) section 11's. A page wins over the list, and the list over this section. Each of items a) to g) below is one pull request off `origin/develop`, and item h) names the rows that land past the wave; a later one may open while an earlier one waits, but it merges after it (a comparison study (kept private) 11).
 
 a) The docs (`docs/gear-and-stone`): the five pages, the DECISIONS entry, this section, the stream entry (`gear-wave` in `streams.json`), and the word-only amendments the pages' conflict tables name. Waits on nothing.
 b) The jackpot's experience (`fix/jackpot-xp`, #592, merged 01.11): `JACKPOT_XP` is gone and experience is x1 at every grade, `KERNEL_VERSION` 0.22.0 to 0.23.0 (BUILD_SET row 1, built; QUARRYING 9 and its appendix, pull request 1; DECISIONS 2026-10-25 "Balance prover finding 3", its Built note). It waited on nothing and merged first.
@@ -867,6 +867,6 @@ Measurable:
 2. No pull request of the stream touches `content/values.lock.json`; after f) the world's rarity use is 97531 of 100000 ppm or less, as `rarityBudget` (kernel/src/values.ts:206) reads it and `pnpm check` holds it (tools/src/check.ts:471-480; QUARRYING 2.4).
 3. Since b) a grade-4 action pays the experience of grade 3 (kernel/test/grades.test.ts:62-71, met on 01.11); since 20.11 there is no grade-4 action: each unit of a node with finds draws its table once (QUARRYING 4.2, 10).
 
-Not here: the take verb's rows (CLOTHING's hide pieces; WEAPONS' take tools and the hunters' cache), every weapon item and the `combat` params (G35), the first predator laid as a foe, a feather item and the arrows, metal and tiers 4 and 5, the quality roll and the `mend` mark, for tools only (BUILD_SET 7; GAP_RS_GEAR 11); rows 68 to 81 land in those pull requests (item h).
+Not here: the take verb's rows (CLOTHING's hide pieces; WEAPONS' take tools and the hunters' cache), every weapon item and the `combat` params (G35), the first predator laid as a foe, a feather item and the arrows, metal and tiers 4 and 5, the quality roll and the `mend` mark, for tools only (BUILD_SET 7; a comparison study (kept private) 11); rows 68 to 81 land in those pull requests (item h).
 
-For the owner: the 25 questions of CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 17 (6) and GAP_RS_GEAR 12 (2), each with a recommended default; the build follows the defaults until an answer lands. WEAPONS Q1 is closed by #598 (its default A, built on develop), and the hand's bonus offset 128 has the owner's yes (DECISIONS 2026-11-02).
+For the owner: the 25 questions of CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 17 (6) and a comparison study (kept private) 12 (2), each with a recommended default; the build follows the defaults until an answer lands. WEAPONS Q1 is closed by #598 (its default A, built on develop), and the hand's bonus offset 128 has the owner's yes (DECISIONS 2026-11-02).

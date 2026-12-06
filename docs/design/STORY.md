@@ -14,7 +14,7 @@ speaking characters with about 380, three riddle notes, six whispers, four
 echoes and three opening lines: about 800 words of story in all. Every new
 quest, character and extension is written against this page from here on.
 
-## 1. The frame (approved, 2026-10-10)
+## 1. The frame (approved, 2026-10-10; four lines changed by the owner, 2026-12-05)
 
 - **The mist folds ages.** A fold is one age of the valley that the mist
   folded away: its people gone, its knowledge forgotten, some of its things
@@ -22,10 +22,12 @@ quest, character and extension is written against this page from here on.
 - **The number of folds is open.** Nobody in the valley knows how many there
   were, and nobody on the team does either. A creator may find one more. No
   fold is the first or the last until the owner says so.
-- **Every fold's knowledge can be found again.** The spec's order (foraging,
-  hunting, fire, then fishing, pottery, farming, metal) is the order in which
-  the present relearns. Under it lie folds that knew other things: a clockwork
-  age, an age of machines, something that looks like magic. Which came first
+- **Every fold's knowledge can be found again,** by each returner, for
+  themselves (the owner, 2026-12-05; DECISIONS 2026-12-05). The spec's order
+  (foraging, hunting, fire, then fishing, pottery, farming, metal) is the
+  order in which the present relearns. Under it lie folds that knew other
+  things: a clockwork age, an age of machines, something that looks like
+  magic. Which came first
   is not settled, and may never be.
 - **The players are returners, not chosen ones.** Each comes back with a
   reason of their own (each character begins its own way, DECISIONS 2026-10-09).
@@ -37,12 +39,18 @@ quest, character and extension is written against this page from here on.
   of its own: the human from the present age, the elf from the fold that
   looks like magic, the skeleton from the fold under the bells. None of
   the three is the first or the last fold, and more may still be found.
-- **The valley is the hero.** The story is what happens to the valley: a
-  place mended, a bell heard, a fold found. A player's mark is left in the
-  valley (a mended place, a board), never in a prophecy.
+- **The valley is the stage, and each returner is a story in it** (the
+  owner, 2026-12-05; DECISIONS 2026-12-05). The story is what each returner
+  sees, learns and can do. The valley turns in cycles (dusk, the mist, the
+  bells, the long night), and the mist shows other ages to whoever looks
+  into it. The valley is each returner's own; the shared world opens past
+  it, and nothing one returner does there changes it for good.
+- **A returner's mark is what they see, know and can do, and their own
+  camp** (the owner, 2026-12-05; DECISIONS 2026-12-05): never a change to
+  the shared world, never a prophecy.
 - **An extension is a fold, or a corner of one.** Creators drawing in
-  different styles are restorers of different ages; the unevenness the spec's
-  risk table fears is the story itself.
+  different styles show different ages; the unevenness the spec's risk table
+  fears is the story itself (the owner, 2026-12-05; DECISIONS 2026-12-05).
 
 Why this frame: a multiplayer world cannot have one hero who learns their
 past, community content needs a reason to look different, and an open

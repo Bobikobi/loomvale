@@ -1,10 +1,8 @@
 /**
  * The feel of the walk on a phone (public #641, the owner's word of 27.11: "do the walk feel by the standards of similar
- * games"). Three rules, all client input and presentation; the kernel's gaits, paces and the walk map are untouched:
+ * games"). The client selects a gait and follows its kernel pace.
  *
- *  1. The gait follows how far the thumb is pushed, never a timer: a gentle push walks (the share of the walk pace grows
- *     with the push), a firm push runs. Today's rule held the stick for 400 ms and then snapped from a walk to a run at
- *     twice the speed, whatever the push (`RUN_HOLD_MS`).
+ *  1. The stick selects slow walk, normal pace or run by tilt. The old setting keeps the 400 ms hold.
  *  2. The speed ramps: a short rise to the pace the thumb asks for, and a stop within a frame or two.
  *  3. A wall slides the body along it (Walker.frame already does: the x and y of each piece are resolved apart); a head-on push
  *     stops it. Nothing to build for that; game/test/walkfeel.test.ts pins it.
@@ -27,6 +25,8 @@ export function walkMode(query: string): WalkMode {
  */
 export const RUN_ENTER = 0.8;
 export const RUN_LEAVE = 0.7;
+/** Below this tilt, the push scales the slow walk up to its full pace. */
+export const WALK_ENTER = 0.4;
 
 /** Milliseconds the body takes to rise from rest to the walk pace (a run takes twice that), and to fall from the walk pace to rest. */
 export const RAMP_UP_MS = 100;
@@ -43,16 +43,15 @@ export interface Ask {
 
 /**
  * The gait and the share of its pace for a stick `length` pushed (0 to 1), `running` being whether the last frame ran (the
- * hysteresis). A sneak toggle keeps the sneak and the length is the share; Shift (or the keyboard's run) is a run at its
- * full pace; otherwise a push below `RUN_ENTER` walks at the share `length / RUN_ENTER` of the walk pace, and a firmer
- * push runs at the full run pace.
+ * hysteresis). Sneak scales with the push, Shift asks for a full run, and the first band scales up to a full slow walk.
  */
 export function stickGait(length: number, running: boolean, sneaking: boolean, shift = false): { gait: Gait; share: number } {
   const l = Math.max(0, Math.min(1, length));
   if (sneaking) return { gait: 'sneak', share: l };
   if (shift) return { gait: 'run', share: 1 };
   if (running ? l >= RUN_LEAVE : l >= RUN_ENTER) return { gait: 'run', share: 1 };
-  return { gait: 'walk', share: Math.min(1, l / RUN_ENTER) };
+  if (l < WALK_ENTER) return { gait: 'slow_walk', share: l / WALK_ENTER };
+  return { gait: 'walk', share: 1 };
 }
 
 /**
@@ -83,10 +82,11 @@ export class SpeedRamp {
 }
 
 /**
- * The gait to tell the kernel for the speed the body walks at: a run while it is faster than the walk pace (`unit`, px a second,
- * with a hair of room), whatever the thumb now asks, so a step is never reported as a walk above the walk's pace on the way down
- * from a run. Below it, the gait the thumb asks for (a run still rising is reported as a run: it is slower than one).
+ * During deceleration, report the gait that still covers the speed of the step.
  */
-export function reportedGait(asked: Gait, speed: number, unit: number): Gait {
-  return asked === 'sneak' ? asked : speed > unit * 1.001 ? 'run' : asked;
+export function reportedGait(asked: Gait, speed: number, unit: number, slow: number, sneak: number): Gait {
+  if (speed > unit * 1.001) return 'run';
+  if (asked === 'sneak' && speed > sneak * 1.001) return speed > slow * 1.001 ? 'walk' : 'slow_walk';
+  if (asked === 'slow_walk' && speed > slow * 1.001) return 'walk';
+  return asked;
 }

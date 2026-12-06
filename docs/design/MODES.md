@@ -54,7 +54,7 @@ Where a mode needs something the owner has not decided, it is a question in sect
 
 ## 4. The comparison, on fixed rows
 
-"Lines" is the size of the code, by analogy with GAP_WOW_RS.md section 4 (stage 2a, 8 to 12 thousand lines; stage 4, 7 to 10 thousand; stage 7, 5 to 8 thousand plus operations). All numbers in the "costs us" rows are estimates.
+"Lines" is the size of the code, by analogy with a comparison study (kept private) section 4 (stage 2a, 8 to 12 thousand lines; stage 4, 7 to 10 thousand; stage 7, 5 to 8 thousand plus operations). All numbers in the "costs us" rows are estimates.
 
 | Row | SOLO (a character alone on the server) | CO-OP (a group of friends in the one world) | MULTI (everyone sees everyone) |
 |---|---|---|---|
@@ -110,4 +110,4 @@ Outside games (read on 31.10.2026):
 - S9: Albion Online, Wikipedia: classless, gear defines abilities, player-driven economy, full loot in red and black zones, several servers. https://en.wikipedia.org/wiki/Albion_Online
 - S10: Valheim skills level up by use to 100 (second source, with Wikipedia): Prima Games, list of all skills, read as quoted in a search result (the page itself was not opened). https://primagames.com/tips/valheim-list-all-skills
 
-Ours: DECISIONS.md entries cited by date and title above; [GAP_WOW_RS.md](GAP_WOW_RS.md) section 4; [SETTLEMENT.md](SETTLEMENT.md) sections 3.7, 3.9 and 5; [COMBAT.md](COMBAT.md) sections 4.3 to 4.6 and 4.9; [PROGRESSION.md](PROGRESSION.md) section 3.7; [EMPTY_WORLD.md](EMPTY_WORLD.md); [GAME_RULES.md](GAME_RULES.md) G28, G34, G35; NEXT.md sections 18 and the presence section (open docs pull request, branch `docs/next-presence-section`); PRESENCE.md on the branch `docs/presence-wire`, closed unmerged.
+Ours: DECISIONS.md entries cited by date and title above; a comparison study (kept private) section 4; [SETTLEMENT.md](SETTLEMENT.md) sections 3.7, 3.9 and 5; [COMBAT.md](COMBAT.md) sections 4.3 to 4.6 and 4.9; [PROGRESSION.md](PROGRESSION.md) section 3.7; [EMPTY_WORLD.md](EMPTY_WORLD.md); [GAME_RULES.md](GAME_RULES.md) G28, G34, G35; NEXT.md sections 18 and the presence section (open docs pull request, branch `docs/next-presence-section`); PRESENCE.md on the branch `docs/presence-wire`, closed unmerged.

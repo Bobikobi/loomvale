@@ -1146,6 +1146,14 @@
                         {
                           "const": "down",
                           "type": "string"
+                        },
+                        {
+                          "const": "jog",
+                          "type": "string"
+                        },
+                        {
+                          "const": "slow_walk",
+                          "type": "string"
                         }
                       ]
                     },
@@ -1159,6 +1167,12 @@
                       "minimum": 1,
                       "maximum": 5000,
                       "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                      "type": "integer"
+                    },
+                    "travel_mpx": {
+                      "minimum": 1,
+                      "maximum": 384000,
+                      "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                       "type": "integer"
                     },
                     "anchor": {
@@ -1247,7 +1261,7 @@
                       ]
                     },
                     "verb": {
-                      "description": "What the clip plays: walk (a loop while the creature moves) or idle (a loop while it stands).",
+                      "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) or run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster).",
                       "anyOf": [
                         {
                           "const": "walk",
@@ -1256,6 +1270,22 @@
                         {
                           "const": "idle",
                           "type": "string"
+                        },
+                        {
+                          "const": "graze",
+                          "type": "string"
+                        },
+                        {
+                          "const": "drink",
+                          "type": "string"
+                        },
+                        {
+                          "const": "alert",
+                          "type": "string"
+                        },
+                        {
+                          "const": "run",
+                          "type": "string"
                         }
                       ]
                     },
@@ -1263,6 +1293,12 @@
                       "minimum": 1,
                       "maximum": 5000,
                       "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                      "type": "integer"
+                    },
+                    "lead": {
+                      "minimum": 1,
+                      "maximum": 63,
+                      "description": "How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet's `frames`. Left out, the whole sheet loops.",
                       "type": "integer"
                     },
                     "anchor": {
@@ -1287,7 +1323,7 @@
                     "fit_permille": {
                       "minimum": 100,
                       "maximum": 4000,
-                      "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: the walk and the idle of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
+                      "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
                       "type": "integer"
                     },
                     "head": {

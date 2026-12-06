@@ -30,12 +30,30 @@ const STICK_OUT = 32;
 const POLL = 25;
 /** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
 const STUCK_MS = 200;
+/** And over how many drawn frames: a runner in software draws one every 250-400 ms, and a body no frame has walked is not stuck. */
+const STUCK_FRAMES = 3;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
+
+/**
+ * Whether the legs changed over the four walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
+ * of today (the jog's eight poses, a stride sheet) rests on another frame than any pose of its cycle, so one pose drawn alone, all a runner
+ * in software may draw of a step, says nothing; two different poses over the walks do. A walk that drew four frames of one pose is frozen.
+ */
+export function legsFault(walks: readonly { dir: Dir; poses: readonly number[] }[]): string | undefined {
+  const frozen = walks.find((w) => w.poses.length >= 4 && new Set(w.poses).size === 1);
+  if (frozen) return `stepping ${frozen.dir} never lifted a leg: frame ${frozen.poses[0]} in ${frozen.poses.length} drawn`;
+  const seen = new Set(walks.flatMap((w) => w.poses));
+  return seen.size < 2 ? `the legs never changed over the four walks: every frame drawn was ${[...seen].join(',')}` : undefined;
+}
 
 /** In the page: let go of the walk on the frame the feet's centre stands on the tile, or the player faces the way asked. */
 const IN_PAGE = `window.__walk = (() => {
   const g = () => window.__game;
+  // the frames the page has drawn: the body only walks on one
+  let drawn = 0;
+  const count = () => { drawn++; requestAnimationFrame(count); };
+  requestAnimationFrame(count);
   // inside a shop the room scene walks the player, and the valley's body waits on the doorstep
   const room = () => { const r = g().world.room; return r && r.ready && !r.leaving ? r : null; };
   const bodyOf = () => (room() ?? g().world).body;
@@ -84,6 +102,7 @@ const IN_PAGE = `window.__walk = (() => {
       const peek = !!(g2.world.peek && g2.world.peek.active);
       return {
         feet: [bodyOf().x, bodyOf().y],
+        drawn,
         tile: tileOf(),
         stop: s.paused || g2.ui.blocking || peek,
         why: {
@@ -121,6 +140,7 @@ interface Sample {
   tile: [number, number];
   stop: boolean;
   why: Record<string, unknown>;
+  drawn: number;
 }
 
 /** The walk a test holds: one direction at a time, or two for a diagonal, until the feet stand where wanted. */
@@ -215,6 +235,7 @@ export class FreeWalk {
     // where the feet last moved, and since when they stand still short of the tile
     let last: [number, number] | undefined;
     let stillSince = Date.now();
+    let stillFrom = 0;
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
@@ -238,11 +259,12 @@ export class FreeWalk {
         if (!last || Math.abs(fx - last[0]) > 0.5 || Math.abs(fy - last[1]) > 0.5) {
           last = [fx, fy];
           stillSince = Date.now();
+          stillFrom = now.drawn;
         }
         // a trunk's disc can catch the body's box at a corner while the feet are in the tile's span (a painted
         // land's trees refuse the body at art-pixel precision): held still that long, the feet edge toward the
         // tile's middle on that axis too, as a player steers round the bark
-        const stuck = Date.now() - stillSince > STUCK_MS;
+        const stuck = Date.now() - stillSince > STUCK_MS && now.drawn - stillFrom >= STUCK_FRAMES;
         // an axis whose span the feet are already in needs no push: a step then walks the one axis it names,
         // and the facing it draws is that axis's own (a diagonal only when the tile is off both spans)
         let ax = inSpan(fx, tile[0]) ? 0 : Math.sign(tx - fx);

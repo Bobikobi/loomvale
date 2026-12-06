@@ -97,11 +97,14 @@ export const ANTIQUE_GOLD: RampLike = { id: 'antique_gold', steps: ['#2a2114', '
 /** Frame D's two deep blacks: behind the window, and the window's own ground under its grain. */
 export const UI_BLACKS: readonly string[] = ['#0c0b12', '#131220'];
 
+/** The whiter cast-metal highlight on the F1 frame and P2 plaque (DECISIONS 2026-12-05). */
+export const UI_CAST_HIGHLIGHT = '#f7ecc8';
+
 /**
- * Every colour the UI may draw in (game/src/ui/): the 32, the antique gold and the two blacks, 40.
+ * Every colour the UI may draw in (game/src/ui/): the 32, the antique gold, the two blacks and the cast highlight, 41.
  * The sprites stay on CORE_PALETTE and its ramps; nothing here reaches the kit check.
  */
-export const UI_PALETTE: readonly string[] = [...CORE_PALETTE, ...ANTIQUE_GOLD.steps, ...UI_BLACKS];
+export const UI_PALETTE: readonly string[] = [...CORE_PALETTE, ...ANTIQUE_GOLD.steps, ...UI_BLACKS, UI_CAST_HIGHLIGHT];
 
 export type Rgb = readonly [number, number, number];
 

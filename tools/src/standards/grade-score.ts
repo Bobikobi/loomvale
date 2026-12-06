@@ -5,6 +5,11 @@
  * is the mean CIE76 distance between the two grids' Lab values. It is `grade-fit.ts`'s own measure (blurred Lab distance to the target) taken on the
  * grid. The target and its grid stay local. The ledger records the scalar score and fitted recipe for recompute in CI.
  *
+ * The blurred distance cannot see a washed-out or soft frame (the 29.11 day and sunset passed it at 10.64 and 12.52 while the owner called them
+ * "needs work"), so the score adds seven terms measured on the full-resolution frame against its target (`tools/grade-fit/look_numbers.py`, which
+ * stores them on the ledger row as numbers only). Each term is a ratio frame / target; it costs nothing inside the grade lane's own bar (within
+ * 10% of the target, `TERM_BAND`) and one point for each percentage point outside it. A row with no term numbers is scored on the distance alone.
+ *
  * Lower is better. A picture passes when its score is at or under the standard's threshold (`tools/standards/grade.json`).
  */
 import { readFileSync } from 'node:fs';
@@ -13,7 +18,7 @@ import { deltaE, lab } from '../light/grade-fit';
 
 export const GRID_W = 64;
 export const GRID_H = 36;
-export const GRADE_SCORER = 'grid64x36-lab-mean';
+export const GRADE_SCORER = 'grid64x36-lab-mean+look-terms';
 
 /** A grid of block-mean sRGB, one byte a channel, row by row. */
 export interface Grid { w: number; h: number; rgb: Uint8Array }
@@ -53,3 +58,34 @@ export function scoreGrids(result: Grid, target: Grid): number {
 }
 
 export const scorePictures = (resultPng: string, targetPng: string): number => scoreGrids(gridOfPng(resultPng), gridOfPng(targetPng));
+
+/* ---- the look terms: full-resolution numbers against the target, stored on the ledger row ---- */
+
+/** The grade lane's own bar: a term is inside when its ratio to the target is within this much of 1. Not fitted to any verdict. */
+export const TERM_BAND = 0.1;
+
+/** Ledger `numbers` keys of the terms; the target's value of each sits beside it as `target_<key>`. Measured by `look_numbers.py --ledger`. */
+export const TERMS = ['chroma_mean', 'chroma_p90', 'l_spread', 'clarity9', 'hue_entropy', 'local33', 'local101'] as const;
+
+export interface TermRead { term: (typeof TERMS)[number]; ratio: number; excess: number }
+
+/** The ratio of each term and how far it sits outside the band (0 inside); null when the row carries no term numbers. A half-stored set is an error. */
+export function readTerms(numbers: Readonly<Record<string, number>> | undefined): TermRead[] | null {
+  if (numbers === undefined) return null;
+  const keys = TERMS.flatMap((t) => [t, `target_${t}`]);
+  const have = keys.filter((k) => numbers[k] !== undefined);
+  if (have.length === 0) return null;
+  if (have.length !== keys.length) throw new Error(`grade look terms are stored whole or not at all; missing ${keys.filter((k) => numbers[k] === undefined).join(', ')}`);
+  return TERMS.map((term) => {
+    const target = numbers[`target_${term}`] as number;
+    if (!(target > 0)) throw new Error(`grade look term target_${term} must be above 0, got ${target}`);
+    const ratio = (numbers[term] as number) / target;
+    return { term, ratio: Math.round(ratio * 1000) / 1000, excess: Math.max(0, Math.abs(ratio - 1) - TERM_BAND) };
+  });
+}
+
+/** Points the terms add to the distance: percentage points outside the band, summed over the terms. */
+export const termPenalty = (reads: readonly TermRead[] | null): number => (reads === null ? 0 : Math.round(reads.reduce((a, r) => a + r.excess, 0) * 10000) / 100);
+
+/** The grade score: the blurred distance plus the terms' penalty, two decimals. Lower is better. */
+export const gradeScore = (distance: number, numbers: Readonly<Record<string, number>> | undefined): number => Math.round((distance + termPenalty(readTerms(numbers))) * 100) / 100;

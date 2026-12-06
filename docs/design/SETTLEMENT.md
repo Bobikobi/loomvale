@@ -25,7 +25,7 @@ Paused since 10.10: player houses, plots and their draws (3.2, 3.3, what a house
 - A safe place is the town, any ground at danger level 0 (the opening's camp stands on it) and a camp whose fire burns (3.4; another player's only for a guest with a deal): nothing hunts there and no player harms another. The hazards that hunt act after dark or inside the mist, outside safe places; a night's sleep gives health back; a fall sends the player to the last town and loses the outing's finds (DECISIONS.md 8.10 and 10.10, rules G30 to G35).
 - The camp is a fixed place on the map with a fire and a chest, and the crafting waves add a workshop. The opening's first fire starts it.
 - A place opens when it is mended: the bridge is a restore step.
-- The map holds 18 slots for the community: a slot is a ruin until someone restores it (`GAP_WOW_RS.md`, section 2).
+- The map holds 18 slots for the community: a slot is a ruin until someone restores it (a comparison study (kept private), section 2).
 - A profession's level comes from active seconds, at thresholds that grow about one and a half to three times per level (foraging: 2, 60, 180, 400, 800, 1500, 2600 and 4000 seconds).
 - Every item has a value in milliseconds of a reference player's effort, and the crafting core takes chance off for each level a recipe stands above the player.
 - Gold leaves the world through the ledger, and the crafting economy entry of 9.10 names the settlement as its main sink.

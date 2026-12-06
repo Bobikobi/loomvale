@@ -8,8 +8,25 @@
  *   (g) pace:     planted-foot art step >= pace / 30                    share = need / art          (only when the clip was measured for a pace)
  *
  * A clip passes when its score is at most 1 (every gate within its limit). The limits are not chosen here: `gates.py` and `footspeed.py` are their
- * source, and `tools/test/standards.test.ts` parses those files and fails when this table says anything else. Lower is better.
+ * source, and the paces are the game's own, read from `content/core/params.json` as `footspeed.py` reads them; `tools/test/standards.test.ts`
+ * parses the first, runs the second's pace lines and fails when this table says anything else. Lower is better.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO_ROOT } from '../load';
+
+/** Art pixels a tile: a pace is this times 1000 over the milliseconds a tile. */
+const TILE_ART_PX = 64;
+
+/** The gaits in art px a second: the walk is the light step, the run divides it by `gait.run_div` (whole division), the sneak multiplies it by `gait.sneak_mul` (footspeed.py `paces_from_params`). */
+function pacesFromParams(path: string = join(REPO_ROOT, 'content', 'core', 'params.json')): { walk: number; run: number; sneak: number; slow_walk: number } {
+  const { params } = JSON.parse(readFileSync(path, 'utf8')) as { params: { load: { light_step_ms: { value: number }; slow_walk_step_ms: { value: number } }; gait: { run_div: { value: number }; sneak_mul: { value: number } } } };
+  const walkMs = params.load.light_step_ms.value;
+  const pace = (ms: number) => (TILE_ART_PX * 1000) / ms;
+  return { walk: pace(walkMs), run: pace(Math.floor(walkMs / params.gait.run_div.value)), sneak: pace(walkMs * params.gait.sneak_mul.value), slow_walk: pace(params.load.slow_walk_step_ms.value) };
+}
+
+const PACES = pacesFromParams();
 
 export const CLIP_LIMITS = {
   FEET_SPREAD_MAX: 2,
@@ -17,9 +34,10 @@ export const CLIP_LIMITS = {
   IDENTITY_MAX: 18,
   HEIGHT_DEV_MAX: 3,
   POSES_PER_S_MAX: 30,
-  PACE_WALK: 337,
-  PACE_RUN: 674,
-  PACE_SNEAK: 168,
+  PACE_WALK: PACES.walk,
+  PACE_RUN: PACES.run,
+  PACE_SNEAK: PACES.sneak,
+  PACE_SLOW_WALK: PACES.slow_walk,
 } as const;
 
 export const CLIP_SCORER = 'worst-gate-share';

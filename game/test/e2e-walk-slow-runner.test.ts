@@ -1,0 +1,96 @@
+/**
+ * The walk helper of the browser tests (`game/e2e/walk.ts`) on a runner that renders in software: its frames come further apart than the
+ * helper's 200 ms patience, and one step is often drawn in a single frame. Both reds of develop on 05.12 came from reading such a runner
+ * as a fault: a held step judged stuck before its first frame, and one drawn pose judged as legs that never lifted.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Page } from '../e2e/cdp';
+import { FreeWalk, legsFault } from '../e2e/walk';
+
+const KEY: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+/** A page that draws a frame every `frameMs` and walks the held keys only on a frame, 24 art px of it; `shut` refuses a place. */
+function slowPage(frameMs: number, start: readonly [number, number], shut: (x: number, y: number) => boolean = () => false) {
+  const t0 = Date.now();
+  const held = new Set<string>();
+  const pressed: string[] = [];
+  let [x, y] = start;
+  let drawn = 0;
+  let want: [number, number] = [-1, -1];
+  let done = false;
+  const draw = () => {
+    for (const due = Math.floor((Date.now() - t0) / frameMs); drawn < due; drawn++) {
+      const [dx, dy] = [...held].reduce(([a, b], k) => [a + KEY[k]![0], b + KEY[k]![1]], [0, 0]);
+      const length = Math.hypot(dx, dy);
+      if (done || length === 0) continue;
+      const nx = x + (dx / length) * 24;
+      const ny = y + (dy / length) * 24;
+      if (!shut(nx, y)) x = nx;
+      if (!shut(x, ny)) y = ny;
+      done = Math.floor(x / 64) === want[0] && Math.floor(y / 64) === want[1];
+    }
+  };
+  const page = {
+    async eval(expr: string) {
+      draw();
+      const until = /__walk\.until\(\[(\d+), (\d+)\]/.exec(expr);
+      if (until) [want, done] = [[Number(until[1]), Number(until[2])], false];
+      if (expr === 'window.__walk.now()') return { feet: [x, y], tile: [Math.floor(x / 64), Math.floor(y / 64)], stop: false, why: {}, drawn };
+      if (expr === 'window.__walk.done()') return done;
+      return undefined;
+    },
+    async key(code: string, type: 'keyDown' | 'keyUp') {
+      draw();
+      if (type === 'keyUp') held.delete(code);
+      else {
+        held.add(code);
+        pressed.push(code);
+      }
+    },
+  };
+  return { page: page as unknown as Page, pressed, tile: () => [Math.floor(x / 64), Math.floor(y / 64)] };
+}
+
+async function walkTo(world: ReturnType<typeof slowPage>, tile: readonly [number, number]) {
+  const walk = new FreeWalk(world.page, false).holdTo(tile, 'the tile above');
+  await vi.advanceTimersByTimeAsync(9000);
+  await walk;
+}
+
+describe('a held step on a slow runner', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('pushes only the way it was asked while the first frame is still on its way', async () => {
+    vi.useFakeTimers();
+    // the feet right of the tile's middle (352), and a frame every 300 ms
+    const world = slowPage(300, [366, 480]);
+    await walkTo(world, [5, 6]);
+    expect(world.pressed).toEqual(['ArrowUp']);
+    expect(world.tile()).toEqual([5, 6]);
+  });
+
+  it('still steers round the bark when drawn frames pass and the feet do not move', async () => {
+    vi.useFakeTimers();
+    // a trunk's corner: no way up while the feet are right of 356
+    const world = slowPage(300, [366, 480], (x, y) => y < 480 && x > 356);
+    await walkTo(world, [5, 6]);
+    expect(world.pressed).toContain('ArrowLeft');
+    expect(world.tile()).toEqual([5, 6]);
+  });
+});
+
+describe('the legs over the four walks', () => {
+  const walks = (...poses: number[][]) => (['left', 'right', 'up', 'down'] as const).map((dir, i) => ({ dir, poses: poses[i]! }));
+
+  it('takes pose 1 drawn alone for a walking pose: no sheet of today rests on it', () => {
+    expect(legsFault(walks([3], [0], [7], [1]))).toBeUndefined();
+  });
+
+  it('fails walks that only ever drew one pose', () => {
+    expect(legsFault(walks([1], [1], [1], [1]))).toBe('the legs never changed over the four walks: every frame drawn was 1');
+  });
+
+  it('fails a walk that drew four frames of one pose', () => {
+    expect(legsFault(walks([3], [0], [2, 2, 2, 2], [5]))).toBe('stepping up never lifted a leg: frame 2 in 4 drawn');
+  });
+});

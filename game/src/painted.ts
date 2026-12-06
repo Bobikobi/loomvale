@@ -20,7 +20,7 @@ import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import type { Bundle, MapDef } from '@game/kernel';
-import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, type Wind } from './wind';
+import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
@@ -32,7 +32,8 @@ import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { FrontCut, frontStats } from './painted-front';
-import { OccIndex, stripDepth, type Occluders } from './painted-occlude';
+import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
+import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
@@ -200,6 +201,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
+  falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
@@ -209,6 +212,8 @@ interface WorldShape extends Phaser.Scene {
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
     of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving' } | undefined;
+    /** a moving caster's own shadow as it shows now (the figure's, for the walls over it) */
+    ownShadowOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Phaser.GameObjects.Image | undefined;
     version: number;
   };
 }
@@ -687,7 +692,7 @@ float noiseN(vec3 ch, vec2 q) {
 void main () {
   vec2 su = uUnit.xy + outTexCoord * uUnit.zw;
   vec2 p = su * uSize;
-  // the lit variant is made in whole art pixels (the picture's grid starts 1.333 scene px off the corner, as the water's)
+  // the lit variant is made in blocks of 4 scene px that start 1.333 scene px off the corner
   p = (floor((p + 1.333) / 4.0) + 0.5) * 4.0 - 1.333;
   // the quad's y runs up, the gust's runs down the screen: flip it, so the fog goes the way the trees lean
   vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
@@ -855,6 +860,11 @@ export class PaintedMount {
   get windNow(): Wind {
     return this.wind;
   }
+  /** The gust at the player's feet, on the same clock as the trees and grass. */
+  gustAtPlayer(time: number): number {
+    const { x, y } = this.world.body;
+    return Math.abs(leanSignalAt(x - this.x0 * TILE_PX, y - this.y0 * TILE_PX, time / 1000, this.wind));
+  }
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
   private rows: LightRow[] = [];
@@ -998,6 +1008,9 @@ export class PaintedMount {
   private unitImgs = new Map<string, Phaser.GameObjects.Image>();
   /** the land's occluders (painted-occlude.ts), read beside the scene; absent for a land that has none or with `?noocc` */
   private occ?: OccIndex<StreamUnitMeta>;
+  /** the land's footings (painted-occlude.ts), read beside the occluders; `footed` is true while the figure is cut by one */
+  private footings?: Footings;
+  private footed = false;
   /** the strips showing now, by rectangle: a crop of its unit's own walls texture at the depth of its foot, taken from the unit's pool and given back when no actor behind it needs it */
   private stripImgs = new Map<number, { im: Phaser.GameObjects.Image; key: string }>();
   private stripPool = new Map<string, Phaser.GameObjects.Image[]>();
@@ -1199,6 +1212,7 @@ export class PaintedMount {
       this.stepFront();
       this.stepHalo();
       this.stepStrips();
+      this.stepFooting();
     });
     const scene = this.scene;
     const x = this.x0 * T;
@@ -1603,6 +1617,13 @@ export class PaintedMount {
       }
       for (const id of c.ids) want.add(id);
     }
+    // her cast shadow lies under the strips' depths and reaches past her frame: the walls in front of her are asked about the shadow's box too, at her depth
+    const shade = occ && w.cast?.ownShadowOf(w.player);
+    if (shade) {
+      const left = (shade.x - ox) * ART;
+      const top = (shade.y - oy) * ART;
+      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, w.player.depth - oy, ART, want);
+    }
     for (const [id, st] of this.stripImgs) {
       if (want.has(id)) continue;
       st.im.setVisible(false);
@@ -1621,6 +1642,37 @@ export class PaintedMount {
       im.setCrop(rx - unit.x, ry - unit.y, rw, rh).setDepth(stripDepth(oy, foot, ART)).setVisible(true);
       this.stripImgs.set(id, { im, key });
     }
+  }
+
+  /** The land's footings, once read (a land without them draws every figure whole). */
+  setFootings(data: Footings | undefined): void {
+    this.footings = data;
+  }
+
+  /**
+   * The figure behind a wall's ragged base (painted-occlude.ts, footings): where she stands on a footing's columns, behind its row and under the wall's strips, her frame and its eight edge
+   * copies are drawn only above that row, and her contact patch is not drawn (it lies below the row). A crop of the sprite, so nothing of the land is painted over; run after the strips,
+   * which are asked for the whole frame. A fall crops her itself, so the footing lets go on the fall's first frame (before the fall's own crop starts) and a figure cut by someone else is left as it is.
+   */
+  private stepFooting(): void {
+    const p = this.world.player;
+    const [ox, oy] = this.origin;
+    const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
+    const row = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
+    if (row === undefined) {
+      if (this.footed) {
+        p.setCrop();
+        for (const e of this.edge) e.setCrop();
+        this.footed = false;
+      }
+      return;
+    }
+    for (const s of [p, ...this.edge]) {
+      const step = s.scaleY * ART;
+      s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
+    }
+    this.contact?.setVisible(false);
+    this.footed = true;
   }
 
   /**
@@ -4373,12 +4425,14 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   };
   // the three small files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
+  const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
   const mount = new PaintedMount(raw, scene, base, lynx, new Set((q.get('hold') ?? '').split(',').filter(Boolean)), means, Number(q.get('waterstage') ?? 6), presenceOf(search), tiles);
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
+  mount.setFootings(await footings);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));

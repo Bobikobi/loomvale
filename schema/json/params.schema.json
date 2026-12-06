@@ -2874,6 +2874,7 @@
             "light_permille",
             "max_permille",
             "light_step_ms",
+            "slow_walk_step_ms",
             "heavy_step_ms",
             "heavy_breath_permille"
           ],
@@ -2986,6 +2987,33 @@
               },
               "description": "Milliseconds a tile at the light pace. The steady pace is `walk_step_ms`."
             },
+            "slow_walk_step_ms": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "Milliseconds a tile at a slow walk under light load. Other loads keep the same ratio to their normal pace."
+            },
             "heavy_step_ms": {
               "additionalProperties": false,
               "type": "object",
@@ -3044,13 +3072,14 @@
         },
         "gait": {
           "additionalProperties": false,
-          "description": "The three gaits (docs/design/ANIMATION.md, section 2): walk is the pace the load allows, run is faster and sneak slower, and each is heard at its own radius. The noise table is shared with the hunting rules; the radii only grow from still to run.",
+          "description": "Walk is the normal pace the load allows, run is faster, and slow_walk and sneak are slower. The hunting rules share the gait noise table, from still to run.",
           "type": "object",
           "required": [
             "run_div",
             "sneak_mul",
             "noise_still",
             "noise_sneak",
+            "noise_slow_walk",
             "noise_walk",
             "noise_run"
           ],
@@ -3163,6 +3192,33 @@
               },
               "description": "The same, at a sneak."
             },
+            "noise_slow_walk": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "The same, at a slow walk."
+            },
             "noise_walk": {
               "additionalProperties": false,
               "type": "object",
@@ -3188,7 +3244,7 @@
                   "type": "integer"
                 }
               },
-              "description": "The same, at a walk."
+              "description": "The same, at the normal pace."
             },
             "noise_run": {
               "additionalProperties": false,

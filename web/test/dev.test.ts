@@ -2,6 +2,7 @@
 // Bars: F3 (scripts and origins), F4 (contrast of both versions, the choice kept), and what the page prints is what the data says.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import type { HubData } from '@game/schema/hub';
 import fixture from '../../schema/test/fixtures/hub-data.json';
@@ -75,17 +76,81 @@ describe('contrast, day and night (F4)', () => {
 });
 
 describe('the choice of version', () => {
-  it('is read before the page paints, kept on the reader\'s device, and falls back to the browser\'s own preference', () => {
-    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((s) => s.includes('loomvale-dev-theme'))!;
+  const landing = read('web/dist/developers/join/index.html');
+  const script = [...landing.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((s) => s.includes('loomvale-dev-theme'))!;
+
+  it('runs the theme script before the body markup', () => {
     expect(script).toBeDefined();
-    expect(html.indexOf(script)).toBeLessThan(html.indexOf('<body'));
-    expect(script).toContain("localStorage.getItem(key)");
-    expect(script).toContain("localStorage.setItem(key, theme)");
-    expect(script.match(/try \{/g)).toHaveLength(2);
-    expect(script).toContain('prefers-color-scheme: dark');
+    expect(landing.indexOf(script)).toBeLessThan(landing.indexOf('<body'));
   });
+
   it('shows the control only when the script can work it, and as a toggle', () => {
-    expect(html).toMatch(/<button[^>]*id="theme"[^>]*aria-pressed="false"[^>]*hidden/);
+    expect(landing).toMatch(/<button[^>]*id="theme"[^>]*type="button"[^>]*aria-pressed="false"[^>]*hidden>Night mode<\/button>/);
+  });
+
+  it('ships distinct body background and text roles for both explicit themes', () => {
+    const styles = [...landing.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
+      .map(([, href]) => read(`web/dist/${href}`)).join('');
+    expect(styles).toMatch(/(?:^|})body\{[^}]*background:var\(--bg\);[^}]*color:var\(--fg\)/);
+    expect(styles).toMatch(/:root\[data-theme=["']?day["']?\]\{--bg:var\(--paper\);--fg:var\(--ink\)/);
+    expect(styles).toMatch(/:root\[data-theme=["']?night["']?\]\{--bg:var\(--dn-bg\);--fg:var\(--dn-ink\)/);
+    expect(styles).toMatch(/@media \(prefers-color-scheme:\s*dark\)\{:root:not\(\[data-theme\]\)/);
+    expect(THEMES.day['bg']).not.toBe(THEMES.night['bg']);
+    expect(THEMES.day['fg']).not.toBe(THEMES.night['fg']);
+  });
+
+  function loadTheme(darkPreference: boolean, storage: { getItem(key: string): string | null; setItem(key: string, value: string): void }) {
+    const root = new Map<string, string>();
+    const attributes = new Map<string, string>();
+    const documentEvents = new Map<string, () => void>();
+    const buttonEvents = new Map<string, () => void>();
+    const button = {
+      hidden: true,
+      textContent: 'Night mode',
+      setAttribute: attributes.set.bind(attributes),
+      addEventListener: buttonEvents.set.bind(buttonEvents),
+    };
+    runInNewContext(script, {
+      document: { documentElement: { setAttribute: root.set.bind(root) }, getElementById: () => button },
+      addEventListener: documentEvents.set.bind(documentEvents),
+      localStorage: storage,
+      matchMedia: (query: string) => ({ matches: query === '(prefers-color-scheme: dark)' && darkPreference }),
+    });
+    const themeBeforeBody = root.get('data-theme');
+    documentEvents.get('DOMContentLoaded')!();
+    expect(button.hidden).toBe(false);
+    return {
+      themeBeforeBody,
+      click: () => buttonEvents.get('click')!(),
+      state: () => [root.get('data-theme'), button.textContent, attributes.get('aria-pressed')],
+    };
+  }
+
+  it.each([
+    { darkPreference: false, initial: ['day', 'Night mode', 'false'], chosen: ['night', 'Day mode', 'true'] },
+    { darkPreference: true, initial: ['night', 'Day mode', 'true'], chosen: ['day', 'Night mode', 'false'] },
+  ])('switches theme, label and pressed state with a dark preference of $darkPreference, then restores the choice on reload', ({ darkPreference, initial, chosen }) => {
+    const saved = new Map<string, string>();
+    const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: saved.set.bind(saved) };
+    const page = loadTheme(darkPreference, storage);
+    expect(page.themeBeforeBody).toBe(initial[0]);
+    expect(page.state()).toEqual(initial);
+    page.click();
+    expect(page.state()).toEqual(chosen);
+    expect(saved.get('loomvale-dev-theme')).toBe(chosen[0]);
+    const reload = loadTheme(darkPreference, storage);
+    expect(reload.themeBeforeBody).toBe(chosen[0]);
+    expect(reload.state()).toEqual(chosen);
+    reload.click();
+    expect(reload.state()).toEqual(initial);
+  });
+
+  it('still switches when browser storage is blocked', () => {
+    const blocked = () => { throw new Error('storage blocked'); };
+    const page = loadTheme(true, { getItem: blocked, setItem: blocked });
+    expect(page.state()).toEqual(['night', 'Day mode', 'true']);
+    page.click();
+    expect(page.state()).toEqual(['day', 'Night mode', 'false']);
   });
 });
 

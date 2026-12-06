@@ -25,7 +25,7 @@ A character grows in **schools**: each trade is a school (foraging, woodcraft, d
 | Crafting is a road, not the road; a recipe's level is no wall; the screen never shows a chance or a level a recipe wants | G38, G40, CR-17 | The workshop screen keeps the kernel's own refusal line (section 7) |
 | The world shows its values; the player's own things keep their counts | G77 proposed; F29 | The skill screen may show the player's level, points, pips and slots; never a chance or a rate as a world number |
 | The lean opens doors, never closes them: past a threshold a belief's own people, places and quests open; `lean {belief, min}` in a `requires` | DECISIONS 2026-10-19 "Six open ends", answer 4; STORY section 4 | A school's door may be a lean (section 5.3) |
-| A tree on two axes, the starter's nature against the trades, corner nodes per pair; major nodes change a verb; small nodes carry the percentages; attributes become keys; books teach nodes outside one's wings; points trained at the camp's fire or by Maru; combat wings reserved; checks against convergence; the kernel stays the judge | GAP_DIMRAETH_DRAKANTOS section 4, proposed on 19.10 | Taken as the frame, with the owner's direction on top (slots, a build, combining) |
+| A tree on two axes, the starter's nature against the trades, corner nodes per pair; major nodes change a verb; small nodes carry the percentages; attributes become keys; books teach nodes outside one's wings; points trained at the camp's fire or by Maru; combat wings reserved; checks against convergence; the kernel stays the judge | a comparison study (kept private) section 4, proposed on 19.10 | Taken as the frame, with the owner's direction on top (slots, a build, combining) |
 | Races later, perhaps by other developers, as the vertical axis of the tree | DECISIONS 2026-10-19 ⏸ "Races to widen the starters" | The trunk is the starter's nature today; a race would be a second trunk later (section 3.1) |
 | Pets with a skill each: a stage-3 candidate that waits on the tree's format; gear slots, salvage and sets with combat | GAP section 9 | Out of this page; the format leaves them a place (section 8) |
 | The threat telegraph and senses: a predator's cone shown for a beat when it turns | NEXT 12 c; GAP section 4 | The example of a senses key opening a major node |
@@ -215,7 +215,7 @@ Numbers provisional (G87 onward, after G86 of COMBAT.md); the rules pull request
 ## Sources
 
 - The Witcher 3 (CD Projekt Red, 2015): four skill groups, ability slots that grow with level, mutagens that make neighbours combine; the build is the character panel.
-- Dimraeth (2025): the tree of wings, three node sizes, attributes as keys, books that teach across the class, free respec at first (GAP_DIMRAETH_DRAKANTOS section 4 and its sources).
+- A comparison study (kept private) informed the tree of wings, three node sizes, attributes as keys, books that teach across the class, and an initial free respec.
 - Drakantos (2025): heroes with a few active abilities each, swapped in town.
 - Path of Exile (Grinding Gear Games, 2013): the passive tree as one picture, and its cost on a small screen (the reason the ladder tests a list and a board too).
 - Old School RuneScape: skills to 99 by doing, the model the owner set aside for the tree while the professions keep it.

@@ -1,8 +1,8 @@
 /**
- * Proves the phone's landscape layout in a real browser (the owner, 30.10: landscape play with a floating stick and
- * buttons in the Wild Rift grammar). A phone on its side, 800 by 360 CSS px: the body wears `landscape`, the portrait
+ * Proves the phone's landscape layout in a real browser (the owner, 30.10: play with
+ * a floating-stick landscape layout). A phone on its side, 800 by 360 CSS px: the body wears `landscape`, the portrait
  * pad is gone, the HUD stands in one band along the top and clear of every button, every button keeps its floor
- * (A 60 px, B and Sneak 48, the column 44: Wild Rift's size and density, the owner through the manager, 30.10)
+ * (A 60 px, B and Sneak 48, the column 44: sizes approved by the owner through the manager, 30.10)
  * and in the right half, no two overlap, nothing reads under 12 px; a thumb landing in the left half raises the
  * stick at that point (a ring of 96 px or more), its push walks the player, its lift lets the stick fade and the
  * walk stop; the column's Menu opens the menu (a window covers the buttons, as in portrait, so B arrives as the controls' press). Every check waits on a condition, never on a fixed time.
@@ -159,8 +159,8 @@ async function main(): Promise<void> {
     let walked = '';
     for (const [dx, dy, way] of [[1, 0, 'right'], [0, 1, 'down'], [-1, 0, 'left'], [0, -1, 'up']] as const) {
       await page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + dx * 60, y: at.y + dy * 60, id: 1 }] });
-      const v = await page.eval<[number, number]>(`__game.controls.vector()`);
-      if (Math.abs(v[0] - dx) > 1e-9 || Math.abs(v[1] - dy) > 1e-9) throw new Error(`a push ${way} of 60 px reads ${v.join(',')}, not full speed ${way}`);
+      // the stick follows the thumb on the next input frame: wait for it to read the push (the first way is not always open from the wake, and the next one is read right after the thumb moves)
+      await page.waitFor(`(() => { const v = __game.controls.vector(); return Math.abs(v[0] - ${dx}) <= 1e-9 && Math.abs(v[1] - ${dy}) <= 1e-9; })()`, `a push ${way} of 60 px to read full speed ${way}`, 3000);
       const moved = await page
         .waitFor<boolean>(`(() => { const p = __game.session.pos; return p[0] !== ${from[0]} || p[1] !== ${from[1]}; })()`, `a walk ${way}`, 2500)
         .catch(() => false);

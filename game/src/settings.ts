@@ -61,6 +61,14 @@ export interface SettingsStorage {
   removeItem?(key: string): void;
 }
 
+export function settingsStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 const QUALITIES: readonly Quality[] = ['auto', 'low', 'medium', 'high'];
 const CAPS: readonly FrameCap[] = ['auto', 30, 60, 120, 'max'];
 export const TEXT_SIZES: readonly TextSize[] = [16, 18, 20];

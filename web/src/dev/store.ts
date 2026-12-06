@@ -1,7 +1,7 @@
 // The developers' area store (public issue 727, stage 2). One small interface over a key-value store, so the accounts can move to
 // the game's own database later by writing one adapter (DECISIONS.md, 2026-11-29). The adapter here is the Upstash Redis the
 // site already links for the stage-1 counters. Without its two environment names there is no store: sign-in is closed.
-import { Redis } from '@upstash/redis';
+import { Redis, errors } from '@upstash/redis';
 
 export interface DevStore {
   get(key: string): Promise<string | null>;
@@ -36,7 +36,15 @@ export function upstashDevStore(env: Record<string, string | undefined> = proces
   const url = env['UPSTASH_REDIS_REST_URL'] ?? env['KV_REST_API_URL'];
   const token = env['UPSTASH_REDIS_REST_TOKEN'] ?? env['KV_REST_API_TOKEN'];
   if (!url || !token) return null;
-  const redis = new Redis({ url, token, automaticDeserialization: false });
+  let redis: Redis;
+  try {
+    redis = new Redis({ url, token, automaticDeserialization: false });
+  } catch (error) {
+    if (!(error instanceof errors.UrlError)) throw error;
+    // The SDK includes the configured URL in its error message.
+    console.warn('Developers’ area Redis REST URL is invalid. The store is unavailable.');
+    return null;
+  }
   return {
     async get(key) {
       return (await redis.get<string | null>(key)) ?? null;

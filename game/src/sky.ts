@@ -15,7 +15,7 @@ export const AIR_DENSITY = 4;
 /** How the patch drifts, world units a second: a slow cross-wind, the same one the fire leans with. */
 export const CLOUD_DRIFT = { x: 1.7, y: 0.55 } as const;
 
-const INK = [0x17, 0x2a, 0x52] as const;
+export const CLOUD_INK = [0x17, 0x2a, 0x52] as const;
 
 /** The three tones of a bank, at the pale end of the grey ramp: a light rim and a near-white body. */
 export const BANK_RGB = { rim: [0xc6, 0xca, 0xd6], body: [0xf5, 0xf4, 0xef], crest: [0xf5, 0xf4, 0xef] } as const;
@@ -77,9 +77,9 @@ export function cloudRows(out: Uint8ClampedArray, size: number, cover: number, y
       const edge = Math.min(1, Math.max(0, (f - bar) / 0.02));
       if (edge <= 0) continue;
       const i = 4 * (y * size + x);
-      out[i] = INK[0];
-      out[i + 1] = INK[1];
-      out[i + 2] = INK[2];
+      out[i] = CLOUD_INK[0];
+      out[i + 1] = CLOUD_INK[1];
+      out[i + 2] = CLOUD_INK[2];
       out[i + 3] = Math.round(CLOUD_ALPHA * edge);
     }
   }

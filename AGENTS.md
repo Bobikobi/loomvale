@@ -12,6 +12,8 @@ Read [docs/creators/README.md](docs/creators/README.md) before changing content.
 
 Learned on the first three days of building, each line from a real cost.
 
+- Research, studies and comparisons with other games live only in the private research repo. Public docs, code comments and pull request text describe Loomvale and name no other game, studio or publisher. Asset credits or licence lines listed in `tools/src/other-games-allow.json` are the exception.
+
 - Every branch starts from `origin/develop` and every pull request targets `develop`; a release is `develop` into `main`. Never stack a pull request on another branch: it lands there, not in `develop`, and CI refuses a different base.
 - Several sessions build at once. Read [docs/team/PARALLEL.md](docs/team/PARALLEL.md) before you start and run `pnpm streams` to see the other streams; generated files (`schema/json`, `content/values.lock.json`, `CREDITS.md`, `content/board.json`) are taken from `develop` and regenerated, never merged by hand (`CREDITS.md` and `content/board.json` are regenerated only by a release's prep pull request; CI refuses a board changed to anything but what the merged history gives), and a change to a shared file lands as its own small pull request first.
 - Before taking GRUNT item P-n, check that P-(n-1) is closed on `develop`. The P items build on each other.

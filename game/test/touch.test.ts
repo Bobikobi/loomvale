@@ -80,7 +80,7 @@ describe('the floating stick', () => {
 /** The gap between two round buttons' edges. */
 const gap = (p: Placed, q: Placed) => Math.hypot(p.right - q.right, p.bottom - q.bottom) - (p.d + q.d) / 2;
 
-describe('the landscape controls in Wild Rift\'s size and density', () => {
+describe('a floating-stick landscape layout', () => {
   it('cuts a 2400x1080 phone (H 360) to the measured shares', () => {
     const at = controlsLayout(360);
     expect(at.a).toEqual({ right: 68, bottom: 68, d: 68 }); // 0.19 H across, its center 0.19 H from both edges

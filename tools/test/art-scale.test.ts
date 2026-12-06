@@ -1,8 +1,8 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { describe, expect, test } from 'vitest';
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { runCheck } from '../src/check.js';
 import { ADULT_FRAME, ADULT_SPRITE, counts, declareScales, distanceOf, drawnHeight, isAdvisory, knownShort, measureKits, opaqueHeight, rangeOf, renderScale, verdictOf } from '../src/art/scale.js';
@@ -121,9 +121,27 @@ describe('the shipped kits', () => {
   });
 });
 
+/** The temp folders of this file's tests; `/tmp` is memory, and 394 of them (2.8 GB) once piled up because nothing removed them. */
+const made: string[] = [];
+const roots: string[] = [];
+function tempRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), 'scale-'));
+  made.push(root);
+  roots.push(root);
+  return root;
+}
+
 describe('declaring', () => {
+  afterEach(() => {
+    for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  });
+  afterAll(() => {
+    // only this file's own folders are looked at: other runs on the machine make their own at the same time
+    expect(made.filter((r) => existsSync(r))).toEqual([]);
+  });
+
   test('writes the measure on a sprite with none and leaves a declared one alone', () => {
-    const root = mkdtempSync(join(tmpdir(), 'scale-'));
+    const root = tempRoot();
     cpSync(join(CONTENT_DIR, 'kit'), root, { recursive: true });
     const path = join(root, 'core', 'kit.json');
     const kit = JSON.parse(readFileSync(path, 'utf8')) as { kit: { sprites: Record<string, { scale?: number }> } };
@@ -138,7 +156,7 @@ describe('declaring', () => {
   });
 
   test('redeclare writes the measure over a declared one, and only where it differs', () => {
-    const root = mkdtempSync(join(tmpdir(), 'scale-'));
+    const root = tempRoot();
     cpSync(join(CONTENT_DIR, 'kit'), root, { recursive: true });
     const path = join(root, 'core', 'kit.json');
     const kit = JSON.parse(readFileSync(path, 'utf8')) as { kit: { sprites: Record<string, { scale?: number }> } };
