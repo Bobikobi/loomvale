@@ -68,8 +68,8 @@ export class KitAtlas {
   }
 }
 
-/** Reads `kit/<name>.json` and starts its sheets, or undefined when the build has none. `atlas-cast` is the painted lands' (the cast reduced, painted-scale.ts), `atlas` the pixel ground's. */
-export async function kitAtlasOf(search: string, name: 'atlas' | 'atlas-cast' = 'atlas'): Promise<KitAtlas | undefined> {
+/** Reads `kit/<name>.json` and starts its sheets, or undefined when the build has none. One atlas serves both grounds: the painted lands draw the kit's own sheets (painted-scale.ts). */
+export async function kitAtlasOf(search: string, name = 'atlas'): Promise<KitAtlas | undefined> {
   if (new URLSearchParams(search).has('loose')) return undefined;
   try {
     const res = await fetch(`kit/${name}.json`);

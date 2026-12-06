@@ -46,7 +46,8 @@ import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf }
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
-import { FIGURE_ART_H, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { frameNow } from './view';
 
 /** the layers of a river course's water (the river shader's); a still-water land loads none of them */
 export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n'] as const;
@@ -193,7 +194,8 @@ export interface PaintedScene {
   /** round 12, optional: how thick the fog lies in this land's frame (look.ts FogData numbers) when the switch `fogland` asks for fog on a land whose hours say none; absent = the bone moor's noon numbers */
   fogland?: { bottom: number; top: number };
   /** order v11, optional: the land's own word on how deep its water runs, a factor on the geometry's depth (waterfield.ts RAMP): below 1 shallower, above 1 deeper; absent = 1 */
-  water?: { slope?: number };
+  /** `smooth`: a box in scene px (x0, y0, x1, y1) where the still water's outline is cut at scene resolution (waterstill.ts uSmooth), absent = nowhere */
+  water?: { slope?: number; smooth?: [number, number, number, number] };
   /** the land's units when it streams (written by the exporter); absent for a land laid whole */
   tiles?: PaintedTiles;
 }
@@ -3294,12 +3296,27 @@ export class PaintedMount {
     return packRgb([0, 1, 2].map((c) => b[c]! / (b[c]! + add[c]!)));
   }
 
-  /** The camera zoom: 3 screen pixels per art pixel (PAINTED_SCREEN_PX_PER_ART_PX, owner 11.11) unless the query says `figzoom=N` (for tests) */
-  zoom(screen?: { cssHeight: number; canvasPerCss: number }): number {
+  /**
+   * The camera zoom. The camera's own pick (`zoom=auto`, the players' camera, or the fixed 3 screen pixels per art pixel, PAINTED_SCREEN_PX_PER_ART_PX, owner 11.11) is drawn
+   * by the frame rule (view.ts frameRule, the owner's pick of 06.12): at the next whole 4 device pixels per art pixel, reduced onto the canvas where that is more than it has.
+   * A zoom a query sets by hand (`zoom=N`, `figzoom=N`, for the measures) is drawn as asked, straight onto the canvas. `deviceRatio` is the canvas's device pixels per CSS pixel.
+   */
+  zoom(screen?: { cssHeight: number; deviceRatio: number }): number {
     if (this.zoomValue > 0) return this.zoomValue;
-    if (this.zoomAuto && this.figZoom === 0 && screen) return phoneCameraZoom(ART, screen.cssHeight, screen.canvasPerCss);
+    const p = screen ? this.artPx(screen.cssHeight, screen.deviceRatio) : 0;
+    // the rule the canvas was sized by (view.ts bindDeviceCanvas); a renderer that cannot reduce left it at none, and the camera's own pick is drawn as it was
+    if (p > 0) return ART * (frameNow().draw || p);
     return paintedCameraZoom(ART, this.figZoom);
   }
+
+  /** The device pixels the camera's own pick gives one art pixel on a screen (the phone camera's or the fixed 3), or 0 where a query sets the zoom by hand. */
+  artPx(cssHeight: number, deviceRatio: number): number {
+    if (this.zoomValue > 0 || this.figZoom > 0) return 0;
+    return this.zoomAuto ? phoneCameraZoom(ART, cssHeight, deviceRatio) / ART : PAINTED_SCREEN_PX_PER_ART_PX;
+  }
+
+  /** `reduce=0`: the camera's own p drawn straight onto the canvas, never by D (game.ts sends the frame straight from the start, as the load fallback would; a measure of the frame as it was before the rule, and the 1080 card's S and F). */
+  directFrame = false;
 
   /** The camera's zoom for this run: a measure asks for the game's own zoom 3 with `?zoom=3`; 0 (the default) leaves the standard's (`figzoom=N` or 3 screen px per art px). */
   private zoomValue = 0;
@@ -3949,7 +3966,8 @@ export class PaintedMount {
     const [sx, sy0] = this.soleOf(p);
     const feet = this.feetOf(p);
     // the middle of the drawn feet across, mirrored with the sprite; the frame's own sole down (soleOf is the idle frame's)
-    const off = feet.x * (p.flipX ? -1 : 1);
+    // feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit (06.12), the painted figure's 1
+    const off = feet.x * Math.abs(p.scaleX) * ART * (p.flipX ? -1 : 1);
     const sy = sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128);
     const ax = Math.round(sx * ART + off), ay = Math.round(sy * ART);
     if (cfg.adapt) {
@@ -4434,5 +4452,6 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const zoom = zoomOf(search);
   mount.setZoomValue(zoom.value);
   mount.zoomAuto = zoom.auto;
+  mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
   return mount;
 }

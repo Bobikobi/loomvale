@@ -1,8 +1,8 @@
 /**
- * The cast and the kit objects at the painted lands' size (DECISIONS 2026-11-29): `pnpm bundle` reduces every figure, animal, prop and item from its native sheet to the
- * figure's painted height (tools/src/kit/cast-scale.ts, one factor from contact.ts `FIGURE_ART_H`) and writes where each reduced sheet lies and what changes in its entry
- * (`generated/cast-scale.json`). A painted land lays that over its copy of the bundle's sprites, so the world draws the reduced sheets one sheet pixel to one art pixel;
- * the pixel ground never reads this file and keeps the bundle as it is.
+ * The cast and the kit objects at the painted lands' size, from their NATIVE sheets (the owner's pick of 06.12 11:12, hub card camera-scale-0612; until then reduced at
+ * build time, DECISIONS 2026-11-29): `pnpm bundle` writes for every figure, animal, prop and item the density it is shown at (`generated/cast-scale.json`, from
+ * tools/src/kit/cast-scale.ts): one sheet pixel at contact.ts `KIT_ART_PX` (3/4) of an art pixel, or the hand-cut height's own factor. A painted land lays that over its
+ * copy of the bundle's sprites; the sheets, their frames and their points stay the kit's own. The pixel ground never reads this file and keeps the bundle as it is.
  */
 import type { SpriteInfo } from '@game/kernel';
 import { FIGURE_ART_H } from './contact';
@@ -31,12 +31,32 @@ export function smallPersonFit(rows: number): number {
   return Math.round((FIGURE_ART_H * 1000) / (rows * ART_PX_PER_SMALL_PX));
 }
 
-/** `sprites` with the reduced cast laid over it (in place); the entries the page's own pictures need as drawn are kept in `uiOriginals`. */
+/** The art pixels one sheet pixel of a cast sprite stands at on a painted land (its density's share, before a clip's fit), by ref; absent for every other sprite. */
+export const castFactor = new Map<string, number>();
+
+/** The share of a frame box kept from before 06.12, by ref (see `frameBoxShare`); absent where it is 1. */
+const boxShare = new Map<string, number>();
+
+/**
+ * The share a cast sprite's frame box (its frame at its density and fit) has of the box it had while the cast was reduced (before 06.12). A figure's, an animal's and an
+ * item's frame was kept then and its drawing shrank inside it, at fit 1: the box was the frame at density 4; it is now the factor times the clip's fit of that. A prop's
+ * frame shrank with its drawing, so its box is what it was (1). For the few reads that measure from the frame's edge, not the drawing (where the fight words rise, how deep
+ * a fall sinks, how large a dropped item is laid), so they keep their distance.
+ */
+export function frameBoxShare(ref: string): number {
+  return boxShare.get(ref) ?? 1;
+}
+
+/** `sprites` with the cast's density laid over it (in place); the entries the page's own pictures need as drawn are kept in `uiOriginals`. */
 export function castScaled<T extends Record<string, SpriteInfo>>(sprites: T): T {
   for (const [ref, change] of Object.entries(overlay as Record<string, Entry>)) {
     const was = sprites[ref];
     if (!was) continue;
     uiOriginals.set(ref, was);
+    const factor = 4 / (change.density as number);
+    castFactor.set(ref, factor);
+    const info = was as SpriteInfo & { clip?: { fit_permille?: number }; creature_clip?: { fit_permille?: number } };
+    if (!/(^|:)props\//.test(ref)) boxShare.set(ref, (factor * (info.clip?.fit_permille ?? info.creature_clip?.fit_permille ?? 1000)) / 1000);
     (sprites as Record<string, SpriteInfo>)[ref] = { ...was, ...change } as SpriteInfo;
   }
   for (const [ref, rows] of Object.entries(SMALL_PEOPLE_ROWS)) {

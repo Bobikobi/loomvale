@@ -59,6 +59,8 @@ export interface App {
   kitAtlas?: KitAtlas;
   /** what the renderer's uniform trim did and may do, for the debug door (render-trim.ts) */
   trim?: Trim;
+  /** the frame rule the canvas was sized by and the D stage's state, for the debug door (view.ts frameRule, frame-reduce.ts) */
+  frame?: () => unknown;
 }
 
 export const app = {} as App;
