@@ -49,6 +49,7 @@ import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
+import { checkTwins } from './twins';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
 import { checkMapPlan } from './mapplan';
@@ -112,6 +113,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
+    issues.push(...checkTwins(b, assembled.origin));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
