@@ -71,7 +71,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { PaintedPool, type PoolLight } from '../painted-pool';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
-import { HOLE, LIGHT_POOL, READ, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, LIGHT_POOL, PAINTED_LAMPS, READ, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
@@ -733,6 +733,8 @@ export class WorldScene extends Phaser.Scene {
     this.player = kitSprite(this, 0, 0, firstKey, standingFrame(this.b.sprites[firstKey], 1)).setOrigin(0.5, footOrigin(firstKey)).setVisible(false);
     performance.mark('boot:painted');
     app.painted?.build(this);
+    // lamps painted into the ground have no prop to light them: the table in light.ts gives each its pool and its head
+    if (this.light && app.painted) for (const l of PAINTED_LAMPS) this.light.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head } });
     performance.mark('boot:painted-built');
     if (RICH.detail) this.buildCasters();
     app.painted?.afterCasters();

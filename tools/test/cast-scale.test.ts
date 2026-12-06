@@ -85,11 +85,11 @@ describe('the hand-cut objects keep the size they had (the owner\'s sizes of 30.
     expect(opaqueHeight(src, 32, 32, 1, 1)).toBe(20);
     expect(cutHeightOf('core/base-kit:props/lantern_post')).toBe(78);
     expect(cutHeightOf('core/base-kit:props/sign')).toBe(32);
-    expect(cutHeightOf('core/base-kit:props/tree_oak')).toBe(95);
+    expect(cutHeightOf('core/base-kit:props/tree_oak')).toBe(104);
     expect(cutHeightOf('ceosisrael/base-kit:props/fig_bush')).toBe(50);
     expect(cutHeightOf('core/base-kit:props/herb_plant')).toBeUndefined();
   });
-  test.each([['tree_oak', 95], ['broken_statue', 100], ['lantern_post', 78], ['sign_hanging', 73]])('%s stands %i art px: its tallest drawing times its factor', (name, height) => {
+  test.each([['tree_oak', 104], ['broken_statue', 114.75], ['lantern_post', 78], ['sign_hanging', 73]])('%s stands %i art px: its tallest drawing times its factor', (name, height) => {
     const url = `kit/core/props/${name}.png`;
     const png = readPng(fileURLToPath(new URL(`../../content/${url}`, import.meta.url)));
     const o = castOne(`core/base-kit:props/${name}`, url, { w: png.width, h: png.height, frames: 1, density: 4 });

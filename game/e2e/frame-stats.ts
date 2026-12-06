@@ -31,6 +31,7 @@ export interface FrameSummary {
   mean: number;
   p50: number;
   p95: number;
+  p99: number;
   over20: number;
   over50: number;
   max: number;
@@ -74,6 +75,7 @@ export function summarize(log: FrameLog, dayMs: number, worstCount = 5): FrameSu
     mean: round(t.reduce((a, b) => a + b, 0) / Math.max(t.length, 1), 2),
     p50: round(median(sorted), 1),
     p95: round(sorted[Math.floor(sorted.length * 0.95)] ?? 0, 1),
+    p99: round(sorted[Math.floor(sorted.length * 0.99)] ?? 0, 1),
     over20: t.filter((v) => v > 20).length,
     over50: t.filter((v) => v > 50).length,
     max: round(sorted[sorted.length - 1] ?? 0, 1),
