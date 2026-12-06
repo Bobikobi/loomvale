@@ -286,8 +286,8 @@ export class CastLayer {
       }
       const x = Math.round((left - ox) * this.density);
       // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
-      // the standard's shadow starts a little under the feet, by 3% of the piece's height
-      const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply ? Math.trunc(frame.cutHeight * 0.03) : 0);
+      // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density)
+      const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply ? Math.trunc(height * this.density * 0.03) : 0);
       draws[caster.layer].push({ layer: caster.layer, shadow, x, y });
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
       nightAlpha = Math.max(nightAlpha, sun.alpha);

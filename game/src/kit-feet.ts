@@ -18,7 +18,8 @@ export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: n
   let bottom = -1;
   let left = w;
   let right = 0;
-  const rows = Math.max(1, Math.ceil(4 / scale));
+  // a kit sheet shown at its native size on a painted land is 3/4 of an art pixel a pixel (06.12): 4 / scale is then not whole, and its last bit of float is not a row
+  const rows = Math.max(1, Math.ceil(4 / scale - 1e-9));
   for (let y = h - 1; y >= 0 && (bottom < 0 || bottom - y < rows); y--) {
     for (let x = 0; x < w; x++) {
       if (pixels[(y * w + x) * 4 + 3] !== 255) continue;
