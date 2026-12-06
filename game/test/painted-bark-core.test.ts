@@ -140,17 +140,17 @@ describe('tree kinds: one signature each, apart from one another and inside the 
     for (const piece of Object.keys(BARK_PLANS)) expect(kindOf(set, piece)).toBeDefined();
     expect(set.pieces['standing_stone']).toBeUndefined();
     for (const k of Object.values(set.kinds)) {
-      expect(Math.abs(k.bark[0])).toBeLessThanOrEqual(10);
+      expect(Math.abs(k.bark[0])).toBeLessThanOrEqual(14);
       expect(Math.abs(k.bark[1])).toBeLessThanOrEqual(10);
       expect(k.spread).toBeGreaterThanOrEqual(0);
       expect(k.spread).toBeLessThanOrEqual(1);
     }
   });
 
-  it('a kind\'s own offset plus its widest variant stays within 12 L* and 10 degrees of the plate\'s bark', () => {
+  it('a kind\'s own offset plus its widest variant stays within 18 L* and 10 degrees of the ramp\'s own (the oak is set down so its trunk reads in the plate oaks\' lit range)', () => {
     for (const k of Object.values(set.kinds)) for (let v = 0; v < 9; v++) {
       const { dL, dHue: dH } = trunkShift(k, v);
-      expect(Math.abs(dL)).toBeLessThanOrEqual(12);
+      expect(Math.abs(dL)).toBeLessThanOrEqual(18);
       expect(Math.abs(dH)).toBeLessThanOrEqual(10);
     }
   });
