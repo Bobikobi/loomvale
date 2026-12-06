@@ -2,8 +2,8 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 478,
-  "in game": 238,
-  "draft only": 66,
+  "in game": 233,
+  "draft only": 71,
   "missing": 174,
   "asked": 344,
   "askedMissing": 84
@@ -183,8 +183,8 @@
    "body": "sparrow",
    "verb": "alert",
    "views": 3,
-   "inGame": 3,
-   "draftOnly": 0
+   "inGame": 0,
+   "draftOnly": 3
   },
   {
    "gap": "B7",
@@ -271,8 +271,8 @@
    "body": "sparrow",
    "verb": "graze",
    "views": 3,
-   "inGame": 2,
-   "draftOnly": 1
+   "inGame": 0,
+   "draftOnly": 3
   },
   {
    "gap": "B7",
@@ -8414,10 +8414,10 @@
      "body": "sparrow",
      "verb": "alert",
      "view": "front",
-     "state": "in game",
+     "state": "draft only",
      "asked": true,
-     "frames": 5,
-     "file": "content/kit/core/creatures/sparrow_alert_front.png",
+     "frames": null,
+     "file": null,
      "takes": 2,
      "groups": []
     },
@@ -8425,10 +8425,10 @@
      "body": "sparrow",
      "verb": "alert",
      "view": "back",
-     "state": "in game",
+     "state": "draft only",
      "asked": true,
-     "frames": 5,
-     "file": "content/kit/core/creatures/sparrow_alert_back.png",
+     "frames": null,
+     "file": null,
      "takes": 3,
      "groups": []
     },
@@ -8436,10 +8436,10 @@
      "body": "sparrow",
      "verb": "alert",
      "view": "side",
-     "state": "in game",
+     "state": "draft only",
      "asked": true,
-     "frames": 5,
-     "file": "content/kit/core/creatures/sparrow_alert_left.png",
+     "frames": null,
+     "file": null,
      "takes": 2,
      "groups": []
     },
@@ -8491,10 +8491,10 @@
      "body": "sparrow",
      "verb": "graze",
      "view": "back",
-     "state": "in game",
+     "state": "draft only",
      "asked": true,
-     "frames": 8,
-     "file": "content/kit/core/creatures/sparrow_graze_back.png",
+     "frames": null,
+     "file": null,
      "takes": 3,
      "groups": []
     },
@@ -8502,10 +8502,10 @@
      "body": "sparrow",
      "verb": "graze",
      "view": "side",
-     "state": "in game",
+     "state": "draft only",
      "asked": true,
-     "frames": 8,
-     "file": "content/kit/core/creatures/sparrow_graze_left.png",
+     "frames": null,
+     "file": null,
      "takes": 2,
      "groups": []
     }
