@@ -145,7 +145,8 @@ def make_garment(sc, root, arms, meshes, name, spec, mat):
         row = []
         for i in range(n):
             th = 2 * math.pi * i / n
-            row.append(bm.verts.new((rx * math.sin(th), cy - ry * math.cos(th), z)))   # th = 0 is the front (-y)
+            f = 1.0 + spec.get("folds", 0.0) * math.sin(7 * th) * (len(rows) / max(1, len(rings) - 1))   # folds deepen towards the hem
+            row.append(bm.verts.new((rx * f * math.sin(th), cy - ry * f * math.cos(th), z)))   # th = 0 is the front (-y)
         rows.append(row)
     sl = spec.get("slit")
     for r in range(len(rows) - 1):

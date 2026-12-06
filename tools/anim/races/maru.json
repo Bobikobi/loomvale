@@ -1,0 +1,111 @@
+{
+ "about": "STILLS ONLY, not picked: Elder Maru on the shared rig (decisions 26, 41): the CC0 ranger outfit, white hair and beard, the stoop as a body figure.",
+ "sources": {
+  "body": "Quaternius Universal Base Characters [Standard], CC0",
+  "outfit": "Quaternius Modular Character Outfits - Fantasy [Standard], CC0",
+  "cloak": "own geometry, garments.py"
+ },
+ "common": {
+  "head_only": true,
+  "hair_flat": [
+   0.3,
+   0.33,
+   0.4
+  ],
+  "stoop": 18,
+  "id_class": {
+   "Hair": "cool",
+   "Eyebrows": "cool",
+   "Beard": "cool",
+   "Cloak": "leaf"
+  },
+  "k_force": 0.84
+ },
+ "bodies": {
+  "a": {
+   "models": [
+    "$MODELS/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf",
+    "$MODELS/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Regular.gltf"
+   ],
+   "hide": [
+    "Male_Ranger_Head_Hood"
+   ]
+  },
+  "b": {
+   "models": [
+    "$MODELS/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf",
+    "$MODELS/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Regular.gltf"
+   ]
+  },
+  "c": {
+   "models": [
+    "$MODELS/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf",
+    "$MODELS/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Regular.gltf"
+   ],
+   "hide": [
+    "Male_Ranger_Head_Hood"
+   ],
+   "garments": {
+    "Cloak": {
+     "rgb": [
+      0.22,
+      0.14,
+      0.07
+     ],
+     "rings": [
+      [
+       1.56,
+       0.12,
+       0.11,
+       0.03
+      ],
+      [
+       1.5,
+       0.25,
+       0.18,
+       0.05
+      ],
+      [
+       1.4,
+       0.32,
+       0.21,
+       0.06
+      ],
+      [
+       1.15,
+       0.32,
+       0.23,
+       0.09
+      ],
+      [
+       0.8,
+       0.35,
+       0.25,
+       0.12
+      ],
+      [
+       0.25,
+       0.4,
+       0.28,
+       0.14
+      ]
+     ],
+     "slit": [
+      1.45,
+      42
+     ],
+     "thigh": 0.6
+    }
+   }
+  }
+ }
+}

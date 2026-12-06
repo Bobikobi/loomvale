@@ -119,6 +119,15 @@ def tint_hair(rgb):
             mix.inputs[6].default_value = b.inputs["Base Color"].default_value
         nt.links.new(mix.outputs[2], b.inputs["Base Color"])
 
+def flat_hair(rgb):
+    """Hair in one flat colour: a tint only darkens the texture, so white hair needs the texture off."""
+    for m in bpy.data.materials:
+        if "Hair" not in m.name or not m.use_nodes: continue
+        nt = m.node_tree; b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is None: continue
+        for l in [l for l in nt.links if l.to_socket == b.inputs["Base Color"]]: nt.links.remove(l)
+        b.inputs["Base Color"].default_value = (*rgb, 1)
+
 def pull_ears(meshes, ears, ears_dir):
     """Stretch the base head's ears out and up: the vertices beyond 6.8 cm of the middle, between 1.60 and 1.76 m, in the ear's box."""
     if not ears: return
@@ -153,6 +162,7 @@ def build(race, sc, root, importer):
     meshes[:] = [m for m in meshes if m.name in bpy.data.objects]
     if race.get("head_only"): head_only(meshes)
     if race.get("hair_tint"): tint_hair(race["hair_tint"])
+    if race.get("hair_flat"): flat_hair(race["hair_flat"])
     if race.get("pieces"): fit_pieces(race["pieces"])
     if race.get("thin"): garments.thin_rest(arms, meshes, race["thin"])
     if race.get("build"): garments.ubc_build(arms, meshes, race["build"])

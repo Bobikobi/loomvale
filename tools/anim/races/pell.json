@@ -1,0 +1,302 @@
+{
+ "about": "STILLS ONLY, not picked: Pell the trader on the shared rig (decision 41), a woman: the CC0 peasant outfit, hair in buns.",
+ "sources": {
+  "body": "Quaternius Universal Base Characters [Standard], CC0",
+  "outfit": "Quaternius Modular Character Outfits - Fantasy [Standard], CC0",
+  "extras": "own geometry"
+ },
+ "common": {
+  "head_only": true,
+  "hair_tint": [
+   0.16,
+   0.08,
+   0.05
+  ],
+  "id_class": {
+   "Shawl": "leaf",
+   "Goods": "leaf"
+  },
+  "k_force": 0.87,
+  "chin": 22
+ },
+ "bodies": {
+  "a": {
+   "models": [
+    "$MODELS/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf",
+    "$MODELS/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Female.gltf"
+   ],
+   "garments": {
+    "Skirt": {
+     "rgb": [
+      0.27,
+      0.15,
+      0.07
+     ],
+     "rings": [
+      [
+       1.07,
+       0.15,
+       0.12,
+       0.02
+      ],
+      [
+       0.98,
+       0.2,
+       0.16,
+       0.02
+      ],
+      [
+       0.75,
+       0.24,
+       0.2,
+       0.02
+      ],
+      [
+       0.38,
+       0.28,
+       0.24,
+       0.02
+      ]
+     ],
+     "thigh": 0.55,
+     "folds": 0.09,
+     "n": 56
+    }
+   }
+  },
+  "b": {
+   "models": [
+    "$MODELS/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf",
+    "$MODELS/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Female.gltf"
+   ],
+   "garments": {
+    "Basket": {
+     "rgb": [
+      0.34,
+      0.2,
+      0.07
+     ],
+     "rings": [
+      [
+       1.68,
+       0.31,
+       0.19,
+       0.3
+      ],
+      [
+       1.62,
+       0.32,
+       0.2,
+       0.3
+      ],
+      [
+       1.4,
+       0.3,
+       0.19,
+       0.29
+      ],
+      [
+       1.1,
+       0.22,
+       0.15,
+       0.26
+      ],
+      [
+       1.06,
+       0.001,
+       0.001,
+       0.26
+      ]
+     ],
+     "thigh": 0.0,
+     "folds": 0.05,
+     "n": 48
+    },
+    "BasketRim": {
+     "rgb": [
+      0.8,
+      0.6,
+      0.25
+     ],
+     "rings": [
+      [
+       1.71,
+       0.33,
+       0.21,
+       0.3
+      ],
+      [
+       1.66,
+       0.33,
+       0.21,
+       0.3
+      ]
+     ],
+     "thigh": 0.0
+    },
+    "Goods": {
+     "rgb": [
+      0.5,
+      0.06,
+      0.04
+     ],
+     "pouch": {
+      "c": [
+       0.12,
+       0.3,
+       1.7
+      ],
+      "r": [
+       0.13,
+       0.1,
+       0.1
+      ]
+     }
+    },
+    "Bread": {
+     "rgb": [
+      0.8,
+      0.6,
+      0.28
+     ],
+     "pouch": {
+      "c": [
+       -0.14,
+       0.3,
+       1.71
+      ],
+      "r": [
+       0.13,
+       0.1,
+       0.1
+      ]
+     }
+    },
+    "Skirt": {
+     "rgb": [
+      0.27,
+      0.15,
+      0.07
+     ],
+     "rings": [
+      [
+       1.07,
+       0.15,
+       0.12,
+       0.02
+      ],
+      [
+       0.98,
+       0.2,
+       0.16,
+       0.02
+      ],
+      [
+       0.75,
+       0.24,
+       0.2,
+       0.02
+      ],
+      [
+       0.38,
+       0.28,
+       0.24,
+       0.02
+      ]
+     ],
+     "thigh": 0.55,
+     "folds": 0.09,
+     "n": 56
+    }
+   }
+  },
+  "c": {
+   "models": [
+    "$MODELS/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf",
+    "$MODELS/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf",
+    "$MODELS/ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Female.gltf"
+   ],
+   "garments": {
+    "Shawl": {
+     "rgb": [
+      0.45,
+      0.05,
+      0.04
+     ],
+     "rings": [
+      [
+       1.55,
+       0.09,
+       0.09,
+       0.03
+      ],
+      [
+       1.48,
+       0.19,
+       0.13,
+       0.03
+      ],
+      [
+       1.38,
+       0.26,
+       0.17,
+       0.03
+      ],
+      [
+       1.24,
+       0.27,
+       0.18,
+       0.03
+      ]
+     ],
+     "slit": [
+      1.5,
+      22
+     ],
+     "thigh": 0.0
+    },
+    "Skirt": {
+     "rgb": [
+      0.27,
+      0.15,
+      0.07
+     ],
+     "rings": [
+      [
+       1.07,
+       0.15,
+       0.12,
+       0.02
+      ],
+      [
+       0.98,
+       0.2,
+       0.16,
+       0.02
+      ],
+      [
+       0.75,
+       0.24,
+       0.2,
+       0.02
+      ],
+      [
+       0.38,
+       0.28,
+       0.24,
+       0.02
+      ]
+     ],
+     "thigh": 0.55,
+     "folds": 0.09,
+     "n": 56
+    }
+   }
+  }
+ }
+}

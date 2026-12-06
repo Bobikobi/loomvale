@@ -279,6 +279,21 @@ def native_pose(sample):
     sc.frame_set(int(math.floor(fr)), subframe=fr - math.floor(fr))
     bpy.context.view_layer.update()
 
+def stoop(a):
+    """A stoop as a body figure: the upper back leans forward over every pose, the neck and head come back up, the arms hang."""
+    turn_bones([("spine_02", 0.55), ("spine_03", 0.45), ("neck_01", -0.5), ("Head", -1.25), ("upperarm_l", -0.8), ("upperarm_r", -0.8)], a)
+
+def turn_bones(turns, a):
+    """Turn posed bones about the body's left-right axis, each by its share of a; positive leans forward."""
+    for arm in TARMS:
+        axis = (arm.matrix_world.inverted().to_3x3() @ Vector((1, 0, 0))).normalized()
+        for name, k in turns:
+            pb = arm.pose.bones.get(name)
+            if pb is None: continue
+            h = pb.head.copy()
+            pb.matrix = Matrix.Translation(h) @ Matrix.Rotation(a * k, 4, axis) @ Matrix.Translation(-h) @ pb.matrix
+            bpy.context.view_layer.update()
+
 def retarget():
     if NATIVE: return
     if IS_UAL:   # the race stands on the libraries' own skeleton: every bone takes the library bone's local pose
@@ -287,6 +302,8 @@ def retarget():
                 sb = smix.pose.bones.get(pb.name)
                 if sb is not None: pb.matrix_basis = sb.matrix_basis.copy()
         bpy.context.view_layer.update()
+        if cfg["race"].get("stoop"): stoop(math.radians(cfg["race"]["stoop"]))
+        if cfg["race"].get("chin"): turn_bones([("Head", -1.0)], math.radians(cfg["race"]["chin"]))
         return
     for pb in tarm.pose.bones:
         pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
