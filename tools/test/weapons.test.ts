@@ -85,7 +85,7 @@ describe('the default variant', () => {
     const report = run(source);
     expect(report.errors).toEqual([]);
     expect(report.notes.checksRun).toHaveLength(35);
-    expect(report.notes.builtCompared).toBe(13);
+    expect(report.notes.builtCompared).toBe(anchored(source).length);
     expect(report.notes.builtRecipes).toBe(33);
     expect(report.notes.hitTies).toBe(44);
     expect(report.notes.launcherPairs).toBe(732);
@@ -388,7 +388,7 @@ describe('a mutation fails its own check', () => {
     const { params } = JSON.parse(copy) as { params: Built['params'] };
     const report = weaponsOutputs(source, { ...built, params });
     expect(report.errors).toEqual([]);
-    expect(report.notes.builtCompared).toBe(13);
+    expect(report.notes.builtCompared).toBe(anchored(source).length);
 
     const changed = JSON.parse(copy.replace(/("strike_noise":\s*\{\s*"value":\s*)4/, (_match, prefix: string) => prefix + '5')) as { params: Built['params'] };
     expect(weaponsOutputs(source, { ...built, params: changed.params }).errors).toContain(
