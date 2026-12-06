@@ -15,10 +15,12 @@
  */
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
+import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
+import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
@@ -45,7 +47,8 @@ import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf }
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
-import { FIGURE_ART_H, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { frameNow } from './view';
 
 /** the layers of a river course's water (the river shader's); a still-water land loads none of them */
 export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n'] as const;
@@ -192,7 +195,8 @@ export interface PaintedScene {
   /** round 12, optional: how thick the fog lies in this land's frame (look.ts FogData numbers) when the switch `fogland` asks for fog on a land whose hours say none; absent = the bone moor's noon numbers */
   fogland?: { bottom: number; top: number };
   /** order v11, optional: the land's own word on how deep its water runs, a factor on the geometry's depth (waterfield.ts RAMP): below 1 shallower, above 1 deeper; absent = 1 */
-  water?: { slope?: number };
+  /** `smooth`: a box in scene px (x0, y0, x1, y1) where the still water's outline is cut at scene resolution (waterstill.ts uSmooth), absent = nowhere */
+  water?: { slope?: number; smooth?: [number, number, number, number] };
   /** the land's units when it streams (written by the exporter); absent for a land laid whole */
   tiles?: PaintedTiles;
 }
@@ -1035,12 +1039,22 @@ export class PaintedMount {
   /** The trunk discs in the world's art pixels, where the body's point stands when the drawn feet meet a trunk (walking.ts trunkDiscsOf), or none: the walker passes between trunks and round them (pushOutOfDiscs). */
   get trunkDiscs(): readonly Disc[] {
     if (!this.discs) {
-      this.discs = trunkDiscsOf(this.scene.feet ?? [], this.x0, this.y0);
+      this.discs = trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : [])], this.x0, this.y0);
     }
     return this.discs;
   }
 
   private discs?: Disc[];
+
+  /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
+  private woodsLoad?: WoodsLoad;
+  private woods?: PaintedWoods;
+
+  /** The land's woods, once read: their trunks refuse the body like the plate's own, so the discs are made again. */
+  setWoods(load: WoodsLoad | undefined): void {
+    this.woodsLoad = load;
+    this.discs = undefined;
+  }
 
   get coversGround(): boolean {
     return this.baseMode && !this.link;
@@ -1213,11 +1227,17 @@ export class PaintedMount {
       this.stepHalo();
       this.stepStrips();
       this.stepFooting();
+      this.stepWoods();
     });
     const scene = this.scene;
     const x = this.x0 * T;
     const y = this.y0 * T;
     const textures = w.textures;
+    if (this.woodsLoad) {
+      this.woods = new PaintedWoods(this.woodsLoad, ART);
+      this.woods.build(w, x, y);
+      this.woods.shadePlate(scene.objects, x, y);
+    }
     if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
       this.buildStream(x, y);
@@ -3121,6 +3141,7 @@ export class PaintedMount {
       if (this.massOf(this.spriteObj[k]!)) return;
       cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn');
     });
+    this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
     if (this.animal) cast.add(this.animal, 'standing', 'moving');
     cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
     this.world.player.setLighting(true);
@@ -3139,6 +3160,7 @@ export class PaintedMount {
       if (!(o instanceof Phaser.GameObjects.Image) && !(o instanceof Phaser.GameObjects.Sprite)) continue;
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
+      if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
     }
   }
 
@@ -3148,7 +3170,7 @@ export class PaintedMount {
    * its own place). `nocover` keeps the old reading, so the lever returns the old picture whole.
    */
   castDensity(key: string): number | undefined {
-    if (key.startsWith('painted:objects@') || key.startsWith('painted:wind-low@')) return 4;
+    if (key.startsWith('painted:objects@') || key.startsWith('painted:wind-low@') || key === WOODS_KEY) return 4;
     return (key === 'painted:wind' || key.startsWith('painted:wind@')) && !this.hold.has('nocover') ? 4 : undefined;
   }
 
@@ -3293,12 +3315,27 @@ export class PaintedMount {
     return packRgb([0, 1, 2].map((c) => b[c]! / (b[c]! + add[c]!)));
   }
 
-  /** The camera zoom: 3 screen pixels per art pixel (PAINTED_SCREEN_PX_PER_ART_PX, owner 11.11) unless the query says `figzoom=N` (for tests) */
-  zoom(screen?: { cssHeight: number; canvasPerCss: number }): number {
+  /**
+   * The camera zoom. The camera's own pick (`zoom=auto`, the players' camera, or the fixed 3 screen pixels per art pixel, PAINTED_SCREEN_PX_PER_ART_PX, owner 11.11) is drawn
+   * by the frame rule (view.ts frameRule, the owner's pick of 06.12): at the next whole 4 device pixels per art pixel, reduced onto the canvas where that is more than it has.
+   * A zoom a query sets by hand (`zoom=N`, `figzoom=N`, for the measures) is drawn as asked, straight onto the canvas. `deviceRatio` is the canvas's device pixels per CSS pixel.
+   */
+  zoom(screen?: { cssHeight: number; deviceRatio: number }): number {
     if (this.zoomValue > 0) return this.zoomValue;
-    if (this.zoomAuto && this.figZoom === 0 && screen) return phoneCameraZoom(ART, screen.cssHeight, screen.canvasPerCss);
+    const p = screen ? this.artPx(screen.cssHeight, screen.deviceRatio) : 0;
+    // the rule the canvas was sized by (view.ts bindDeviceCanvas); a renderer that cannot reduce left it at none, and the camera's own pick is drawn as it was
+    if (p > 0) return ART * (frameNow().draw || p);
     return paintedCameraZoom(ART, this.figZoom);
   }
+
+  /** The device pixels the camera's own pick gives one art pixel on a screen (the phone camera's or the fixed 3), or 0 where a query sets the zoom by hand. */
+  artPx(cssHeight: number, deviceRatio: number): number {
+    if (this.zoomValue > 0 || this.figZoom > 0) return 0;
+    return this.zoomAuto ? phoneCameraZoom(ART, cssHeight, deviceRatio) / ART : PAINTED_SCREEN_PX_PER_ART_PX;
+  }
+
+  /** `reduce=0`: the camera's own p drawn straight onto the canvas, never by D (game.ts sends the frame straight from the start, as the load fallback would; a measure of the frame as it was before the rule, and the 1080 card's S and F). */
+  directFrame = false;
 
   /** The camera's zoom for this run: a measure asks for the game's own zoom 3 with `?zoom=3`; 0 (the default) leaves the standard's (`figzoom=N` or 3 screen px per art px). */
   private zoomValue = 0;
@@ -3342,6 +3379,7 @@ export class PaintedMount {
       shade.setPosition(this.x0 * T + dx / ART, this.y0 * T + dy / ART).setTint(tint).setVisible(!this.hold.has('shadow'));
     }
     this.shadeLook = { dx: Math.trunc(l.wall * 0.7 * 3), dy: Math.trunc(l.wall * 3), tint };
+    this.woods?.light(tint, !this.hold.has('shadow'));
     for (const im of this.shadeImgs.values()) this.lightShade(im);
     // the water takes its hour from the world's table through the ground's own light: its noon look (the 13:00 row) times the flat ground's light now over the flat ground's light at 13:00, per
     // channel, so the water keeps its world's hue and follows the day exactly as the ground beside it (bar W1); at 13:00 the factor is 1 and the old look is untouched (bar W2)
@@ -3831,13 +3869,7 @@ export class PaintedMount {
     const f0 = names.length ? tex.get(names[0]!) : undefined;
     if (f0) {
       const apf = (p.displayHeight * ART) / 128;
-      let bot = -1;
-      for (let y = 0; y < f0.cutHeight; y++) for (let x = 0; x < f0.cutWidth; x++) if ((px[((f0.cutY + y) * c.width + f0.cutX + x) * 4 + 3] ?? 0) > 0) bot = y;
-      for (let y = bot; y >= 0; y -= SEE_SAMPLE) {
-        for (let x = SEE_SAMPLE / 2; x < f0.cutWidth; x += SEE_SAMPLE) {
-          if ((px[((f0.cutY + y) * c.width + f0.cutX + x) * 4 + 3] ?? 0) > 0) this.figPts.push([(x - f0.cutWidth / 2) * apf, (bot - y) * apf]);
-        }
-      }
+      this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
     }
     for (const n of names) {
       const f = tex.get(n);
@@ -3954,7 +3986,8 @@ export class PaintedMount {
     const [sx, sy0] = this.soleOf(p);
     const feet = this.feetOf(p);
     // the middle of the drawn feet across, mirrored with the sprite; the frame's own sole down (soleOf is the idle frame's)
-    const off = feet.x * (p.flipX ? -1 : 1);
+    // feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit (06.12), the painted figure's 1
+    const off = feet.x * Math.abs(p.scaleX) * ART * (p.flipX ? -1 : 1);
     const sy = sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128);
     const ax = Math.round(sx * ART + off), ay = Math.round(sy * ART);
     if (cfg.adapt) {
@@ -4035,6 +4068,16 @@ export class PaintedMount {
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
    * the figure leaves. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
+  /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
+  private stepWoods(): void {
+    const stream = this.stream;
+    this.woods?.step((sx, sy) => {
+      if (!stream) return true;
+      const u = stream.unitAt([sx, sy]);
+      return !!u && stream.isLit(u);
+    });
+  }
+
   private stepSeeThrough(delta: number): void {
     this.seeAmount = 0;
     const sprites = this.sprites;
@@ -4053,20 +4096,25 @@ export class PaintedMount {
     const mx = sx;
     const my = sy - (SEE_LOCAL.figH * fk) / 2 / ART;
     const step = delta * SEE_LOCAL.perMs;
-    for (let k = 0; k < sprites.length; k++) {
-      const s = sprites[k]!;
+    // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
+    const woods = this.woods?.sprites ?? [];
+    for (let k = 0; k < sprites.length + woods.length; k++) {
+      const piece = k < sprites.length;
+      const s = piece ? sprites[k]! : woods[k - sprites.length]!;
       let want = 0;
-      const o = this.spriteObj[k]!;
-      const left = s.x - s.displayWidth / 2;
-      const top = s.y - s.displayHeight;
+      const o = piece ? this.spriteObj[k]! : undefined;
+      const ow = o ? o.w : this.woods!.sizeOf(s)[0];
+      const oh = o ? o.h : this.woods!.sizeOf(s)[1];
+      const left = s.x - s.displayWidth * s.originX;
+      const top = s.y - s.displayHeight * s.originY;
       if (s.visible && s.depth > p.depth) {
         let n = 0;
         for (const [px, py] of pts) {
           let lx = Math.floor((px - left) * ART);
           const ly = Math.floor((py - top) * ART);
-          if (lx < 0 || ly < 0 || lx >= o.w || ly >= o.h) continue;
-          if (s.flipX) lx = o.w - 1 - lx;
-          if (this.alphaAt(o, ly, lx) > 0) n++;
+          if (lx < 0 || ly < 0 || lx >= ow || ly >= oh) continue;
+          if (s.flipX) lx = ow - 1 - lx;
+          if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 0) n++;
         }
         if (n >= SEE_THROUGH.cover) want = 1;
       }
@@ -4426,6 +4474,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the three small files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
+  const woods = readWoods(base, q.has('nowoods'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
   // a land cut into units streams (scene.json's `tiles`); `?whole` lays it whole
   const tiles = !q.has('whole') && scene.tiles?.format === 1 ? scene.tiles : undefined;
@@ -4433,11 +4482,13 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
+  mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
   // the land's pictures start now, beside the boot, not behind the kit in the loader's queue (V5b); the first frame's first, the relief after
   if (!tiles && !q.has('late')) mount.early.want(EARLY_ORDER.filter((n) => mount.bundle.sprites[n]?.url).map((n) => ({ key: n, url: mount.bundle.sprites[n]!.url })));
   const zoom = zoomOf(search);
   mount.setZoomValue(zoom.value);
   mount.zoomAuto = zoom.auto;
+  mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
   return mount;
 }

@@ -1,0 +1,19 @@
+{
+  "id": "painted-woods",
+  "what": "The valley's woods: 21 whole trees (18 oaks, 3 pines) cut out of the valley plate's own objects and set again as data (game/painted/valley-v1.woods.png + .woods.json), young and mid ones the same drawing reduced",
+  "decided_by": "the owner picked the thinned natural forest (S3) on 06.12 09:54 ('the small trees look relatively good; not necessarily raise them toward the town, too much'; the round fruit bush too big and over the trees); the manager ruled route A on 06.12 14:46 (cut the plate's own tree pixels into a small sheet, placements as data)",
+  "route": "reuse of our own material (docs/art/REUSE.md, step 3): no drawing, no image model, no outside source",
+  "source": {
+    "scene": "valley-v1 (game/painted/valley-v1.json, the painted store)",
+    "pieces": "scene.json objects 106, 184, 212, 248, 255, 288, 356, 421, 455 (oak) and 395, 628 (pine), each by its own alpha, the largest connected part only (no stray bit of a neighbour); place.py also lists 349 and 388, which the chosen placement did not use",
+    "left_out": "97, 36, 341, 312, 448 (a cut-off crown, a bush or a barrel or a second tree in the piece)"
+  },
+  "made": [
+    "valley-v1.woods.png: the cuts, reduced by premultiplied Lanczos with the alpha cut at 110/255 (the way the figure is reduced at build time), no recolour, no flip (a lit-left painted tree mirrored turns its sun the wrong way: DECISIONS 2026-12-06 S1b)",
+    "valley-v1.woods.json: where each tree stands (scene px, its foot), its place on the sheet, its crown width, its trunk disc"
+  ],
+  "tools": "docs/art/reuse/painted-woods/place.py (seeded placement from the plate's own ground, objects and walls), pack.py (cut and pack), woodlib.py",
+  "palette": "the plate's own colours, unchanged",
+  "status": "keep",
+  "note": "trees stand still (the plate's own trees lean 1 to 3 art px in the wind; these do not)"
+}

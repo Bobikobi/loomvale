@@ -127,9 +127,10 @@ describe('R4: the raw text never reaches the store', () => {
         return original(...a);
       };
     }
-    await held(store);
+    const id = await held(store);
     expect(writes.length).toBeGreaterThan(0);
-    for (const w of writes) for (const needle of ['ada.l', 'example.com', '054', '123 45', '4567']) expect(w, needle).not.toContain(needle);
+    // the entry's id is random and may hold any digits ("054" showed up in one run in a few dozen): the needles are looked for in what is written around it
+    for (const w of writes) for (const needle of ['ada.l', 'example.com', '054', '123 45', '4567']) expect(w.split(id).join('<id>'), needle).not.toContain(needle);
     const entryWrite = writes.find((w) => w.startsWith(`${feedKeys.entry('')}`))!;
     const stored = JSON.parse(entryWrite.slice(entryWrite.indexOf('|', feedKeys.entry('').length) + 1, entryWrite.lastIndexOf('|'))) as FeedEntry;
     expect(stored.text).toBe('Lovely game, write to [removed] or call [removed], I am 11');

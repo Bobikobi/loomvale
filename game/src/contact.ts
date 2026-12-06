@@ -31,22 +31,31 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
 }
 
 /**
- * The figure's height in art pixels on a painted land: the one number the cast is reduced to (tools/src/kit/cast-scale.ts) and the yardstick the lantern's pool and the
- * contact patch's ring are sized in. 50 is the owner's pick of 29.11 19:55 ("Smaller: Gemini's 50"; he first saw 59 as the manager's reading of "between 67 and 51"); he
+ * The figure's height in art pixels on a painted land: the yardstick the lantern's pool, the contact patch's ring and the 16 px people are sized in (until 06.12 also the
+ * number the cast was reduced to; the kit's native sheets now stand at KIT_ART_PX, the adult at 50.25). 50 is the owner's pick of 29.11 19:55 ("Smaller: Gemini's 50"; he first saw 59 as the manager's reading of "between 67 and 51"); he
  * corrects it at the end, so it is the only place it is written.
  */
 export const FIGURE_ART_H = 50;
 
-/** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); the cast is reduced by `FIGURE_ART_H` over this. */
+/**
+ * The kit's native sheets on a painted land (the owner's pick of 06.12 11:12, hub card camera-scale-0612): one sheet pixel is 3/4 of an art pixel, so with the painting drawn
+ * at 4 device pixels an art pixel (view.ts DRAW_STEP) a sheet pixel is 3, a whole block, and no sheet is reduced at build time. It stands where the cast used to be reduced to
+ * the figure's height (`FIGURE_ART_H` over `FIGURE_DRAWN_ART_H`, 50/67 = 0.746): the adult now stands 67 x 0.75 = 50.25 art px. A clip's own fit (`fit_permille`) still
+ * comes on top of it. The hand-cut objects below keep the size they had.
+ */
+export const KIT_ART_PX = 3 / 4;
+
+/** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); until 06.12 the cast was reduced by `FIGURE_ART_H` over this. */
 export const FIGURE_DRAWN_ART_H = 67;
 
 /**
- * Placed kit objects that do NOT follow the figure's factor (FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art pixels of the opaque drawing each is
- * reduced to. The painting is not reduced, so an object that stands beside a painted twin must match the twin, not the figure; the table (lane valley-scale-59, 29.11, from the owner's
+ * Placed kit objects that do NOT follow the kit's factor (KIT_ART_PX; before 06.12 the figure's, FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art
+ * pixels the opaque drawing of each stands at (its native sheet shown at that height over its own, nearest: not a whole number of device pixels a sheet pixel, an open
+ * question for the owner, 06.12). The painting is not reduced, so an object that stands beside a painted twin must match the twin, not the figure; the table (lane valley-scale-59, 29.11, from the owner's
  * "objects too small or too big in every picture") names the twin or the real proportion of each. The lantern post (78, the small painted lamp posts) and the old sign (32) are
  * the owner's own cuts of 29.11 19:55; every other path here is the table's proposal. A path left out follows the factor. The camp fires and rubble heap keep their pre-table
  * heights this way.
- * Read by the cast reduction (tools/src/kit/cast-scale.ts).
+ * Read by the cast step (tools/src/kit/cast-scale.ts).
  */
 export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   // owner's cuts (29.11 19:55)
@@ -59,8 +68,8 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/sapling': 55,
   'props/standing_stone': 60,
   'props/broken_statue': 100,
-  // bushes: the painted bushes are 55-60 wide x 35-45 tall
-  'props/bush_berry': 50,
+  // bushes: the painted bushes are 55-60 wide x 35-45 tall; the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big", 50 against the young trees' 29-45)
+  'props/bush_berry': 36,
   'props/bush_empty': 36,
   'props/fig_bush': 50,
   'props/fig_bush_empty': 50,
