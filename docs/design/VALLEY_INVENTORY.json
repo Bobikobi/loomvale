@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 272 drawn clip, 115 code-drawn, 0 missing",
+  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 276 drawn clip, 111 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 306,
-    "drawn clip": 272,
-    "code-drawn": 115,
+    "drawn clip": 276,
+    "code-drawn": 111,
     "missing": 0,
     "n/a": 59
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 50,
-      "code-drawn": 58,
+      "drawn clip": 54,
+      "code-drawn": 54,
       "missing": 0,
       "n/a": 0
     },
@@ -1403,11 +1403,11 @@
       "id": "core/hare:drink:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_drink_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_drink_back.png"
     },
     {
       "id": "core/hare:drink:front",
@@ -1423,21 +1423,21 @@
       "id": "core/hare:drink:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 10,
+      "note": "core/base-kit:creatures/hare_drink_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_drink_left.png"
     },
     {
       "id": "core/hare:graze:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_graze_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_graze_back.png"
     },
     {
       "id": "core/hare:graze:front",
@@ -1453,11 +1453,11 @@
       "id": "core/hare:graze:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 10,
+      "note": "core/base-kit:creatures/hare_graze_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_graze_left.png"
     },
     {
       "id": "core/hare:idle:back",
