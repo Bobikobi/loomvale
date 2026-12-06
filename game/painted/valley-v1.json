@@ -71,7 +71,7 @@
     {
       "path": "scene.json",
       "bytes": 86714,
-      "sha256": "d58c91d10405c0b3a0c428487e7fbe24a2ba658610d12a30d274135375028d73"
+      "sha256": "7beb55baaef90da313fdc89c0b42e37e28a3072ddc8f41b381724db17e947f1e"
     },
     {
       "path": "tiles/alpha-0-0.bin",
@@ -125,8 +125,8 @@
     },
     {
       "path": "tiles/fog-wall.png",
-      "bytes": 55314,
-      "sha256": "beebb4832285b7e8e16e387ecab298b8b03348de088546af28686b90718394bc"
+      "bytes": 53557,
+      "sha256": "55e4a88a4bb52dbf6e88473b9a67c6344912f485dd4792de0639d5f601833d69"
     },
     {
       "path": "tiles/grass-0-0.png",
@@ -191,7 +191,7 @@
     {
       "path": "tiles/index.json",
       "bytes": 11219,
-      "sha256": "396f662b403ca0951d6e29d172140efe05ff3e8fd3a3f11ebe77373c712b38d7"
+      "sha256": "5e1bbd01377174b160e50ed33c8625e786b9612adb9705660a15ab5589ca73b6"
     },
     {
       "path": "tiles/objects-0-0.webp",
@@ -240,23 +240,23 @@
     },
     {
       "path": "tiles/still-field.png",
-      "bytes": 41139,
-      "sha256": "03ba1b0de089f32b885646d160ca90c6388a9eace620ba08fe5fa9cfcc17ff2e"
+      "bytes": 30418,
+      "sha256": "c72536afa0c2738bb9051a3f588bc1b4303cc1c02ba0a092c992b1fd04a748a5"
     },
     {
       "path": "tiles/still-ramp.png",
-      "bytes": 23719,
-      "sha256": "9e6955cb986b2a1601f4ecfb640c0797bbddda156b9e115db74591199d5c5d4d"
+      "bytes": 22642,
+      "sha256": "9141c9f4010d4bda3c97897c19e27ef2862bfde4bbf35c2ad4af759e5424c72e"
     },
     {
       "path": "tiles/still-tone-0-0.png",
-      "bytes": 55053,
-      "sha256": "70cd10711341ad5592ffab705559bbac83f18cb2602361b3830c0e757cc0a925"
+      "bytes": 91463,
+      "sha256": "5c6c5c1f3435fc7383d9ed9e152dffab9a5c09206e0d1b539acb38b9cad357f8"
     },
     {
       "path": "tiles/still-tone-0-1.png",
-      "bytes": 130778,
-      "sha256": "350b6da28f0e49d4872e149aba8f2a6f638a35598187285ae67d82d48b72b167"
+      "bytes": 132499,
+      "sha256": "18ffc6c01f7fcaa7badc1980a91a00fe584c6f8f4122af4d55c4e343c969562e"
     },
     {
       "path": "tiles/still-tone-1-0.png",
