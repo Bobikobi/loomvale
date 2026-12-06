@@ -21,3 +21,9 @@ To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat s
 ## The range
 
 `tools/src/angles/range.json` holds the accepted range. It is provisional (25 to 45, around the 35 degrees of the figure camera) until the owner sets it.
+
+## The head as a second cue (a clue, not a measure)
+
+A figure has no flat round part, but its head shows the camera: low, the face is whole and the top of the head is a thin band of hair; higher, the crown and the parting show and the face is shortened. The owner reports that a figure session rejected many drafts because the face and the hair did not fit the camera angle; that session's notes were not found when this was written, so its rules are not copied here. The audit of DECISIONS 2026-11-04 (`docs/design/FOUNDATIONS_ALIGNMENT.md`) used the same cue, head share and crown visibility against a body rendered at 20, 35, 50 and 65 degrees, and read 20 to 25 degrees in three games and about 45 in Graveyard Keeper 2. The ruler read the floor discs of the same game at 53, so the two methods disagree by 8 degrees there; the head method has no ground truth, and neither number is final.
+
+PixelLab ring test (DECISIONS 2026-12-06): all three figures were drawn from behind although the wording said "facing the viewer", with crown and parting in view. A drawn figure's head must be checked against the camera by eye as well as the ring by the ruler.
