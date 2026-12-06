@@ -6,8 +6,7 @@
  * prints the rows, counts, errors and notes instead of the text. Exit 1 when a check fails, 2 on a bad flag. The
  * package.json script waits for the first weapon content (WEAPONS 5.5).
  */
-import { readFileSync } from 'node:fs';
-import { PARAMS_FILE, VARIANTS, builtFromWorld, isVariant, readSource, weaponsOutputs } from './weapons';
+import { VARIANTS, builtFromWorld, isVariant, readSource, weaponsOutputs } from './weapons';
 import { loadWorld } from './world';
 
 const args = process.argv.slice(2);
@@ -18,7 +17,7 @@ if (!isVariant(variant)) {
   process.exitCode = 2;
 } else {
   const { bundle, params } = loadWorld();
-  const built = builtFromWorld(bundle, params, readFileSync(PARAMS_FILE, 'utf8'));
+  const built = builtFromWorld(bundle, params);
   const report = weaponsOutputs(readSource(), built, { variant, tables: args.includes('--tables') });
   if (args.includes('--json')) {
     const rows = report.rows.map(({ src: _src, inputs, ...rest }) => {

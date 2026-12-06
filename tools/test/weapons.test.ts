@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Built,
-  PARAMS_FILE,
   VARIANTS,
   WEAPON_PAGE_FILE,
   WEAPON_SOURCE_FILE,
@@ -30,7 +29,7 @@ let built: Built;
 let source: WeaponSource;
 const raw = (): WeaponSource => JSON.parse(readFileSync(WEAPON_SOURCE_FILE, 'utf8')) as WeaponSource;
 const run = (src: WeaponSource, variant: Variant = 'default', tables = false) => weaponsOutputs(loadSource(src), built, { variant, tables });
-const anchored = (src: WeaponSource): string[] => Object.entries(src.params.built).filter(([, s]) => s.at.startsWith('content/core/params.json:')).map(([k]) => k);
+const anchored = (src: WeaponSource): string[] => Object.entries(src.params.built).filter(([, s]) => s.at.startsWith('content/core/params.json#')).map(([k]) => k);
 /** The mutation's own message is among the errors (other checks may fail beside it). */
 function expectError(src: WeaponSource, re: RegExp, variant: Variant = 'default'): void {
   const { errors } = run(src, variant);
@@ -48,7 +47,7 @@ const VERDICT_LINES: Record<Variant, string> = {
 
 beforeAll(() => {
   const { bundle, params } = loadWorld();
-  built = builtFromWorld(bundle, params, readFileSync(PARAMS_FILE, 'utf8'));
+  built = builtFromWorld(bundle, params);
   source = readSource();
 });
 
@@ -77,8 +76,6 @@ describe('the source', () => {
     const ctx = makeCtx(source, 'default', built);
     for (const name of anchored(source)) {
       expect(JSON.stringify(builtRaw(ctx, name)), name).toBe(JSON.stringify(source.params.built[name]!.value));
-      const line = Number(/:(\d+)/.exec(source.params.built[name]!.at)![1]);
-      expect(built.lines[line - 1], `${name} at line ${line}`).toContain(`"${name}"`);
     }
   });
 });
@@ -373,13 +370,30 @@ describe('a mutation fails its own check', () => {
     expectError(src, /^WM-BUILT: bare_base: the source says 9, content says 8$/);
   });
 
-  it('WM-BUILT: a copied bound and an anchor that names another line', () => {
+  it('WM-BUILT: a copied bound and a missing key path', () => {
     const src = raw();
     src.params.built.bare_base!.max = 20;
     expectError(src, /^WM-BUILT: bare_base: max 20 in the source, 16 in content$/);
     const src2 = raw();
-    src2.params.built.bare_base!.at = 'content/core/params.json:1142';
-    expectError(src2, /^WM-BUILT: bare_base: content\/core\/params\.json:1142 does not name it \(the line reads: .*\)$/);
+    src2.params.built.strike_noise!.at = 'content/core/params.json#combat.strike_noise';
+    expectError(src2, /^WM-BUILT: strike_noise: no value at content\/core\/params\.json#combat\.strike_noise$/);
+  });
+
+  it('WM-BUILT: accepts a new param above the cited keys and rejects a changed value', () => {
+    const paramsFile = new URL('../../content/core/params.json', import.meta.url);
+    const original = readFileSync(paramsFile, 'utf8');
+    // Add a same-named param above the real one to also catch a recursive name search.
+    const copy = original.replace('"params": {', '"params": {\n    "bare_base": 99,');
+    expect(copy).not.toBe(original);
+    const { params } = JSON.parse(copy) as { params: Built['params'] };
+    const report = weaponsOutputs(source, { ...built, params });
+    expect(report.errors).toEqual([]);
+    expect(report.notes.builtCompared).toBe(13);
+
+    const changed = JSON.parse(copy.replace(/("strike_noise":\s*\{\s*"value":\s*)4/, (_match, prefix: string) => prefix + '5')) as { params: Built['params'] };
+    expect(weaponsOutputs(source, { ...built, params: changed.params }).errors).toContain(
+      'WM-BUILT: strike_noise: the source says 4, content says 5',
+    );
   });
 
   it('WM-COUNT', () => {
