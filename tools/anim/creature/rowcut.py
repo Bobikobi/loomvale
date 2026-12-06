@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """A creature's drawn row of figures -> its kit frames, for a clip that leaves the ground or rears up (public #1118).
 
-  rowcut.py KIND GRID VIEW VERB OUT [--flip]     (run from the repo root)
+  rowcut.py KIND GRID VIEW VERB OUT [--flip] [--n N]     (run from the repo root)
 
-KIND is hare or roe, VIEW left, front or back, VERB run or alert; GRID is one row of figures on flat grey. OUT gets KIND_VERB_VIEW_fNN.png
-(128x128 kit frames) and numbers.json. rc.py stands every figure on the ground row and sizes it against the idle; a bound has frames in
+KIND is hare or roe, VIEW left, front or back, VERB run or alert; GRID is one row of figures on flat grey, N of them (8 for a run, 5 for an
+alert when left out), and any other count stops the cut. --flip mirrors each figure of a row drawn facing right and keeps their order.
+OUT gets KIND_VERB_VIEW_fNN.png (128x128 kit frames, replacing an earlier cut's) and numbers.json. rc.py stands every figure on the ground row and sizes it against the idle; a bound has frames in
 the air and a rearing animal grows taller than its idle, so this cutter differs from it in two things and draws no pixel either way:
   - one scale for the whole row. run: the square root of the shipped walk's median opaque area over the row's. alert: halfway (geometric)
     between "as tall as the standing animal" and "as big as it", read off the row's first figure, which repeats the idle pose;
@@ -12,6 +13,7 @@ the air and a rearing animal grows taller than its idle, so this cutter differs 
     the ground row, and a figure drawn above it keeps its height above it. alert: every figure on the idle's ground row; from the side the
     rear edge of the lowest rows on the idle's, from the front and back the middle of the lowest rows on the idle's.
 Colours are taken to the nearest colour (CIELAB) of the kind's walk and idle sheets, all views."""
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -28,6 +30,8 @@ import packclips as pc  # noqa: E402
 K = ROOT / "content/kit/core/creatures"
 FRAME = 128
 FLOOR_ROWS = 6  # the lowest rows of a figure: its haunch and feet
+KINDS, VIEWS = ("hare", "roe"), ("left", "front", "back")
+FIGURES = {"run": 8, "alert": 5}
 
 
 def colours_of(kind):
@@ -38,11 +42,10 @@ def colours_of(kind):
     return np.array(sorted(cols), np.uint8)
 
 
-def figures(grid, flip=False):
-    """The figures of a row, left to right: RGBA crops with the grey around and between the legs cleared."""
+def figures(grid, count, flip=False):
+    """The `count` figures of a row, left to right: RGBA crops with the grey around and between the legs cleared, mirrored with `flip`.
+    A piece too small to be a figure but more than a speck (a loose ear or leg), or another count of figures, stops the cut."""
     im = np.array(Image.open(grid).convert("RGB")).astype(int)
-    if flip:
-        im = im[:, ::-1]
     bg = np.median(np.concatenate([im[:4].reshape(-1, 3), im[-4:].reshape(-1, 3)]), axis=0)
     fg = np.abs(im - bg).max(2) > 30
     lab, _ = label(~fg)
@@ -57,12 +60,19 @@ def figures(grid, flip=False):
     size = np.bincount(lab.ravel(), minlength=k + 1)
     size[0] = 0
     big = sorted((c for c in range(1, k + 1) if size[c] >= 0.35 * size.max()), key=lambda c: np.nonzero(lab == c)[1].mean())
+    loose = [int(size[c]) for c in range(1, k + 1) if c not in big and size[c] >= 0.01 * size.max()]
+    if loose:
+        raise SystemExit(f"{grid}: loose pieces beside the figures ({loose} px): a part of a figure would be dropped")
+    if len(big) != count:
+        raise SystemExit(f"{grid}: {len(big)} figures, {count} expected (two that touch read as one)")
     out = []
     for c in big:
         m = lab == c
         ys, xs = np.nonzero(m)
         box = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
         px = np.dstack([im[box].astype(np.uint8), (m[box] * 255).astype(np.uint8)])
+        if flip:
+            px = px[:, ::-1]
         out.append({"px": px, "bottom": int(ys.max()), "h": int(ys.max() - ys.min() + 1), "area": int(m.sum())})
     return out
 
@@ -102,11 +112,15 @@ def place_x(m, view, verb, idle, walk):
     return int(round((theirs.min() + theirs.max()) / 2 - (mine.min() + mine.max()) / 2))
 
 
-def cut(kind, grid, view, verb, out, flip=False):
+def cut(kind, grid, view, verb, out, flip=False, count=None):
+    if kind not in KINDS or view not in VIEWS or verb not in FIGURES:
+        raise SystemExit(f"KIND is one of {KINDS}, VIEW of {VIEWS}, VERB of {tuple(FIGURES)}; got {kind} {view} {verb}")
+    colours = colours_of(kind)
+    figs = figures(grid, count or FIGURES[verb], flip)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    colours = colours_of(kind)
-    figs = figures(grid, flip)
+    for old in out.glob(f"{kind}_{verb}_{view}_f*.png"):
+        old.unlink()
     idle = sheet_frames(K / f"{kind}_idle_{view}.png")[0][..., 3] > 0
     walk = [f[..., 3] > 0 for f in sheet_frames(K / f"{kind}_walk_{view}.png")]
     _, _, top, floor = bounds(idle)
@@ -123,7 +137,10 @@ def cut(kind, grid, view, verb, out, flip=False):
         lift = max(0, round((ground - f["bottom"]) * s)) if verb == "run" else 0
         ys, xs = np.nonzero(m)
         c = np.zeros((FRAME, FRAME, 4), np.uint8)
-        c[ys + floor - lift - bounds(m)[3], xs + place_x(m, view, verb, idle, walk)] = a[ys, xs]
+        ys_at, xs_at = ys + floor - lift - bounds(m)[3], xs + place_x(m, view, verb, idle, walk)
+        if ys_at.min() < 0 or xs_at.min() < 0 or ys_at.max() >= FRAME or xs_at.max() >= FRAME:
+            raise SystemExit(f"{grid}: figure {n} lands outside the {FRAME} px frame (x {xs_at.min()}..{xs_at.max()}, y {ys_at.min()}..{ys_at.max()})")
+        c[ys_at, xs_at] = a[ys, xs]
         lab, k = label(c[..., 3] > 0)
         if k > 1:  # specks the downscale left beside the figure
             size = np.bincount(lab.ravel(), minlength=k + 1)
@@ -139,8 +156,18 @@ def cut(kind, grid, view, verb, out, flip=False):
     return numbers
 
 
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("kind", choices=KINDS)
+    ap.add_argument("grid")
+    ap.add_argument("view", choices=VIEWS)
+    ap.add_argument("verb", choices=tuple(FIGURES))
+    ap.add_argument("out")
+    ap.add_argument("--flip", action="store_true")
+    ap.add_argument("--n", type=int, help="figures in the row")
+    a = ap.parse_args(argv)
+    print(json.dumps(cut(a.kind, a.grid, a.view, a.verb, a.out, flip=a.flip, count=a.n)))
+
+
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--flip"]
-    if len(args) != 5:
-        raise SystemExit(__doc__)
-    print(json.dumps(cut(*args, flip="--flip" in sys.argv)))
+    main(sys.argv[1:])
