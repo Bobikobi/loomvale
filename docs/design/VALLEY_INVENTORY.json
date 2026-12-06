@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 276 drawn clip, 111 code-drawn, 0 missing",
+  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 281 drawn clip, 106 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 306,
-    "drawn clip": 276,
-    "code-drawn": 111,
+    "drawn clip": 281,
+    "code-drawn": 106,
     "missing": 0,
     "n/a": 59
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 54,
-      "code-drawn": 54,
+      "drawn clip": 59,
+      "code-drawn": 49,
       "missing": 0,
       "n/a": 0
     },
@@ -1733,31 +1733,31 @@
       "id": "core/sparrow:alert:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/sparrow_alert_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_alert_back.png"
     },
     {
       "id": "core/sparrow:alert:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/sparrow_alert_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_alert_front.png"
     },
     {
       "id": "core/sparrow:alert:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/sparrow_alert_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_alert_left.png"
     },
     {
       "id": "core/sparrow:drink:back",
@@ -1793,11 +1793,11 @@
       "id": "core/sparrow:graze:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/sparrow_graze_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_graze_back.png"
     },
     {
       "id": "core/sparrow:graze:front",
@@ -1813,11 +1813,11 @@
       "id": "core/sparrow:graze:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/sparrow_graze_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_graze_left.png"
     },
     {
       "id": "core/sparrow:idle:back",

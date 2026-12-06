@@ -291,5 +291,42 @@ class RefusalTest(unittest.TestCase):
                 rc.cut(str(Path(tmp) / "grid.png"), "left", tmp, flip=False)
 
 
+class LabelTest(unittest.TestCase):
+    def test_label_numbers_the_same_components_as_a_plain_flood_fill(self):
+        from collections import deque
+
+        def plain(mask):
+            h, w = mask.shape
+            lab = np.zeros((h, w), np.int32)
+            k = 0
+            for y0, x0 in zip(*np.nonzero(mask)):
+                if lab[y0, x0]:
+                    continue
+                k += 1
+                q = deque([(y0, x0)])
+                lab[y0, x0] = k
+                while q:
+                    y, x = q.popleft()
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            ny, nx = y + dy, x + dx
+                            if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not lab[ny, nx]:
+                                lab[ny, nx] = k
+                                q.append((ny, nx))
+            return lab, k
+
+        rng = np.random.RandomState(3)
+        masks = [rng.rand(40, 37) < p for p in (0.2, 0.5, 0.8)]
+        edge = np.zeros((9, 9), bool)
+        edge[0, :] = edge[:, 8] = edge[8, 0] = True  # touching every border, and a lone corner pixel
+        masks += [edge, np.ones((1, 12), bool), np.ones((12, 1), bool), np.zeros((5, 5), bool)]
+        for m in masks:
+            want, n = plain(m)
+            got, k = rc.label(m)
+            self.assertEqual(k, n)
+            self.assertTrue((got == want).all())
+            self.assertEqual(got.dtype, np.int32)
+
+
 if __name__ == "__main__":
     unittest.main()
