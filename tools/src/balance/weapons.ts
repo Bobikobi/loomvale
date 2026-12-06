@@ -13,16 +13,13 @@
  * before combat.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Bundle, durationTicks, idiv, idivUp } from '@game/kernel';
 import type { ParamsBody } from '@game/schema';
-import { REPO_ROOT } from '../load';
 
 export const WEAPON_SOURCE_FILE = fileURLToPath(new URL('./weapon-matrix.json', import.meta.url));
 export const WEAPON_PAGE_FILE = fileURLToPath(new URL('../../../docs/design/WEAPON_MATRIX.md', import.meta.url));
-/** The raw params file: WM-BUILT reads the anchored line's text, which the bundle no longer carries. */
-export const PARAMS_FILE = join(REPO_ROOT, 'content', 'core', 'params.json');
+const PARAMS_REFERENCE = 'content/core/params.json#';
 
 export const VARIANTS = ['default', 'stop-at-9', 'no-crossbows', 'rate-10-3000', 'all-to-10', 'freeze-at-5'] as const;
 export type Variant = (typeof VARIANTS)[number];
@@ -156,14 +153,12 @@ export interface Built {
   tops: Map<string, number>;
   /** the params file's body as written: `{value, min, max}` wrappers and bare values */
   params: ParamsBody;
-  /** the params file's lines, for the anchors of WM-BUILT */
-  lines: string[];
 }
 
 const shortId = (id: string): string => id.slice(id.indexOf('/') + 1);
 const isCore = (id: string): boolean => id.startsWith('core/');
 
-export function builtFromWorld(bundle: Bundle, params: ParamsBody, paramsText: string): Built {
+export function builtFromWorld(bundle: Bundle, params: ParamsBody): Built {
   const items = new Map<string, number>();
   for (const [id, item] of Object.entries(bundle.items)) {
     if (isCore(id) && typeof item.tier === 'number') items.set(shortId(id), item.tier);
@@ -181,19 +176,19 @@ export function builtFromWorld(bundle: Bundle, params: ParamsBody, paramsText: s
     }));
   const tops = new Map<string, number>();
   for (const [id, p] of Object.entries(bundle.professions)) tops.set(shortId(id), p.xp_levels.length + 1);
-  return { items, recipes, tops, params, lines: paramsText.split('\n') };
+  return { items, recipes, tops, params };
 }
 
-/** The first value under key `name` anywhere in a nested params object (lists are not entered), or undefined. */
-export function findKey(x: unknown, name: string): unknown {
-  if (typeof x !== 'object' || x === null || Array.isArray(x)) return undefined;
-  const o = x as Record<string, unknown>;
-  if (name in o) return o[name];
-  for (const v of Object.values(o)) {
-    const got = findKey(v, name);
-    if (got !== undefined) return got;
+const paramReference = (at: string): string => at.split(/[;\s]/, 1)[0]!;
+
+/** Follow the cited key path relative to the file's params object. */
+function readParam(params: ParamsBody, reference: string): unknown {
+  let value: unknown = params;
+  for (const key of reference.slice(PARAMS_REFERENCE.length).split('.')) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value) || !Object.hasOwn(value, key)) return undefined;
+    value = (value as Record<string, unknown>)[key];
   }
-  return undefined;
+  return value;
 }
 
 const unwrap = (got: unknown): unknown => (typeof got === 'object' && got !== null && !Array.isArray(got) && 'value' in got ? (got as { value: unknown }).value : got);
@@ -261,9 +256,12 @@ function must<T>(v: T | undefined, what: string): T {
   return v;
 }
 
-/** A built value of the content under `name` (the bundle's params), unwrapped. */
+/** A built value at its cited content key path, unwrapped. */
 export function builtRaw(ctx: Ctx, name: string): unknown {
-  if (!ctx.values.has(name)) ctx.values.set(name, unwrap(findKey(ctx.built.params, name)));
+  if (!ctx.values.has(name)) {
+    const reference = paramReference(ctx.src.params.built[name]?.at ?? '');
+    ctx.values.set(name, reference.startsWith(PARAMS_REFERENCE) ? unwrap(readParam(ctx.built.params, reference)) : undefined);
+  }
   return ctx.values.get(name);
 }
 
@@ -850,6 +848,7 @@ export function runChecks(ctx: Ctx, recs: Row[]): Checks {
       'duals',
       'Q-5 coverage per tier',
       'built recipes in the extended bands',
+      // Keep the published report wording for byte compatibility.
       'WM-BUILT: every built value of the source equals content/core/params.json at its line',
       'WM-COUNT: counts in the direction, this variant',
     ],
@@ -860,30 +859,24 @@ export function runChecks(ctx: Ctx, recs: Row[]): Checks {
 
 /**
  * WM-BUILT: every `built` value of the source whose anchor is content/core/params.json equals the content's value
- * under that key (value, and min/max where the source carries them), and the anchored line names the key. Returns
- * how many were compared.
+ * at the cited key path, including min/max where the source carries them. Returns how many were compared.
  */
 export function checkBuilt(ctx: Ctx, errors: string[]): number {
-  const { lines, params } = ctx.built;
   let n = 0;
   for (const [name, spec] of Object.entries(ctx.src.params.built)) {
-    const at = spec.at;
-    const mt = /^content\/core\/params\.json:(\d+)/.exec(at);
-    if (!mt) continue;
+    const reference = paramReference(spec.at);
+    if (!reference.startsWith(PARAMS_REFERENCE)) continue;
     n += 1;
-    const lineNo = Number(mt[1]);
-    const line = lineNo <= lines.length ? must(lines[lineNo - 1], 'line') : '';
-    if (!line.includes(`"${name}"`)) errors.push(`WM-BUILT: ${name}: ${at.split(' ')[0]} does not name it (the line reads: ${line.trim()})`);
-    const got = findKey(params, name);
+    const got = readParam(ctx.built.params, reference);
     if (got === undefined || got === null) {
-      errors.push(`WM-BUILT: ${name}: not in content/core/params.json`);
+      errors.push(`WM-BUILT: ${name}: no value at ${reference}`);
       continue;
     }
     const value = unwrap(got);
     if (JSON.stringify(value) !== JSON.stringify(spec.value)) errors.push(`WM-BUILT: ${name}: the source says ${pyAtom(spec.value)}, content says ${pyAtom(value)}`);
     const wrapped = typeof got === 'object' && !Array.isArray(got) ? (got as Record<string, unknown>) : undefined;
     for (const bound of ['min', 'max'] as const) {
-      if (spec[bound] !== undefined && wrapped && wrapped[bound] !== spec[bound]) errors.push(`WM-BUILT: ${name}: ${bound} ${spec[bound]} in the source, ${pyAtom(wrapped[bound])} in content`);
+      if (spec[bound] !== undefined && wrapped?.[bound] !== spec[bound]) errors.push(`WM-BUILT: ${name}: ${bound} ${spec[bound]} in the source, ${pyAtom(wrapped?.[bound])} in content`);
     }
   }
   return n;
@@ -1343,7 +1336,10 @@ export function loadSource(raw: unknown): WeaponSource {
   const params = obj(top.params, 'params');
   for (const [name, spec] of Object.entries(obj(params.built, 'params.built'))) {
     const s = obj(spec, `params.built.${name}`);
-    str(s.at, `params.built.${name}.at`);
+    const at = str(s.at, `params.built.${name}.at`);
+    if (at.startsWith('content/core/params.json') && !at.startsWith(PARAMS_REFERENCE)) {
+      fail(`params.built.${name}.at`, 'expected a params.json key path');
+    }
     if (typeof s.value !== 'number' && !Array.isArray(s.value)) fail(`params.built.${name}.value`, 'must be a number or a list');
   }
   const weapons = obj(params.weapons, 'params.weapons');
