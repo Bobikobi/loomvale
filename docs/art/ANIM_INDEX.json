@@ -1,14 +1,14 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 478,
+  "cells": 482,
   "in game": 229,
-  "draft only": 64,
-  "missing": 185,
+  "draft only": 65,
+  "missing": 188,
   "asked": 344,
   "askedMissing": 95
  },
- "tagged_drafts": 12443,
+ "tagged_drafts": 12457,
  "required": [
   {
    "gap": "B4",
@@ -3618,6 +3618,50 @@
     {
      "body": "human",
      "verb": "slash",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 1,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
      "view": "three-quarter",
      "state": "missing",
      "asked": false,

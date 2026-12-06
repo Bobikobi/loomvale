@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 478; in game 229, draft only 64, missing 185. Cells the game asks for: 344, of which missing 95. Tagged drafts counted: 12443.
+Cells: 482; in game 229, draft only 65, missing 188. Cells the game asks for: 344, of which missing 95. Tagged drafts counted: 12457.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 13 in game, 6 draft only, 91 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -66,6 +66,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `kick` | missing | missing | draft only (1 take, groups 0648e835c5e184da 4192668b3a844ec1 5d658d26e733eba5 +1) | missing |
 | `punch` | missing | missing | draft only (6 takes, groups 01a2b09fc24721e4 02a1a2317baa73c7 034cea5a7743ea28 +8) | missing |
 | `slash` | draft only (1 take, groups bda6ed7689aefa58) | draft only (1 take, groups fc0e30b3a346ab30) | draft only (1 take, groups 7f4597ecfb868140) | missing |
+| `stand` | draft only (1 take) | missing | missing | missing |
 | `talk` | draft only (1 take, groups 2ae521e55643946c 5a4b5b50240d07ca) | missing | missing | missing |
 | `thrust` | missing | missing | draft only (1 take, groups 3ee8178a9af369ec) | missing |
 
