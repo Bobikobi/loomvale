@@ -9,7 +9,10 @@ import { trimRenderer } from './render-trim';
 import { BootScene } from './scenes/boot';
 import { RoomScene } from './scenes/room';
 import { WorldScene } from './scenes/world';
-import { bindDeviceCanvas, firstSize } from './view';
+import { canReduce, reduceFrame, reduceState } from './frame-reduce';
+import { COUNTS } from './counters';
+import { kitSmoothNow, smoothKit } from './kit-smooth';
+import { type FrameRule, FrameLoad, bindDeviceCanvas, deviceRatio, firstSize, frameNow, frameStraight, kitSmoothWanted, pixelRatio } from './view';
 
 export function startGame(perf: Perf, query: string): void {
   const first = firstSize();
@@ -30,7 +33,45 @@ export function startGame(perf: Perf, query: string): void {
   });
   app.perf = perf;
   app.game = game;
+  app.frame = () => ({ rule: frameNow(), device: deviceRatio(), drawing: pixelRatio(), stage: reduceState(game), kitSmooth: kitSmoothNow(game) });
   watchPerf(game, perf);
   if (new URLSearchParams(query).get('stats') === '1') showStats(game, perf);
-  bindDeviceCanvas(game, document.getElementById('game')!);
+  // a painted land draws its frame by the screen's rule (view.ts frameRule): straight onto the canvas, or larger and reduced onto it (frame-reduce.ts)
+  const painted = app.painted;
+  // `?kitsmooth=1` samples the kit smooth at its seams where the frame is drawn straight at an uneven size (the 1080 card's F; nearest otherwise, the owner's S)
+  const kitSmooth = new URLSearchParams(query).get('kitsmooth') === '1';
+  const frame = painted && {
+    artPx: (cssHeight: number, ratio: number) => (canReduce(game) ? painted.artPx(cssHeight, ratio) : 0),
+    reduce: (g: Phaser.Game, canvas: { w: number; h: number }, rule: FrameRule) => {
+      reduceFrame(g, canvas, rule);
+      smoothKit(g, kitSmoothWanted(rule, kitSmooth));
+    },
+  };
+  // `?reduce=0`: straight at the screen's own p from the start (painted.ts directFrame)
+  if (painted?.directFrame) frameStraight(true);
+  // the reduction's shader needs the renderer's nodes, made at boot: a painted land binds the canvas at READY (before the loop's first frame)
+  if (frame && !game.isRunning) game.events.once(Phaser.Core.Events.READY, () => bindDeviceCanvas(game, document.getElementById('game')!, frame));
+  else bindDeviceCanvas(game, document.getElementById('game')!, frame || undefined);
+  // the D frame's load fallback (view.ts FrameLoad): once the land has loaded, a median frame time past the budget tries the straight frame for a window, and keeps it only
+  // if it is faster by the gate's 20%. `?reduce=1` holds D (the stills and the cost probes, on a machine whose load is not the game's)
+  if (painted && new URLSearchParams(query).get('reduce') !== '1') {
+    const load = new FrameLoad();
+    let trial = '';
+    game.events.on('poststep', (_time: number, delta: number) => {
+      if (load.state === 'straight' || load.state === 'kept') return;
+      if (load.state === 'watch' && (frameNow().branch !== 'D' || !painted.deferredDone())) return;
+      const hz = perf.effective.frameCap || perf.device.refreshHz || 60;
+      const step = load.push(delta, 1000 / hz);
+      if (!step) return;
+      if (step === 'try') {
+        const r = frameNow();
+        trial = `D (drawn at x${r.draw}) median ${load.dMedian.toFixed(1)} ms against ${(1000 / hz).toFixed(1)} ms: straight at x${Math.round((r.draw / r.scale) * 100) / 100}`;
+        frameStraight(true);
+        return;
+      }
+      COUNTS.frameSwitch = `${trial} median ${load.straightMedian.toFixed(1)} ms, ${step === 'stay' ? 'kept straight' : 'back to D'}`;
+      if (step === 'back') frameStraight(false);
+      console.info(`[frame] ${COUNTS.frameSwitch}`);
+    });
+  }
 }
