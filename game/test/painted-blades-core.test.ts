@@ -2,19 +2,18 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   LEAN,
+  NC,
+  NE,
+  ORIGIN,
   SHIFT,
   SHORT_CELL,
   TALL_CELL,
   blocks,
   cellSpec,
-  combos,
-  compose,
   fieldAt,
-  lattice,
-  layout,
   lean,
+  pieceRgba,
   poolsOf,
-  sizeOfParts,
   type BladesData,
   type Spec,
 } from '../src/painted-blades-core';
@@ -35,28 +34,21 @@ function cells(kind: 'T' | 'S', w: number, h: number, meadow: (x: number, y: num
   return out;
 }
 
-describe('the pool and its lattice', () => {
-  it('has tall sprouts and low ones, each piece inside the sheet', () => {
-    expect(pools.tall.length).toBeGreaterThan(1000);
-    expect(pools.short.length).toBeGreaterThan(100);
+describe('the drawings', () => {
+  it('are three clumps at two sizes and a tuft, each inside the sheet', () => {
+    expect(data.format).toBe(2);
+    expect(pools.tall[0]).toHaveLength(3);
+    expect(pools.tall[1]).toHaveLength(3);
+    expect(pools.short).toHaveLength(1);
     for (const p of data.pieces) {
       expect(p.sx + p.w).toBeLessThanOrEqual(data.sheet.w);
       expect(p.sy + p.h).toBeLessThanOrEqual(data.sheet.h);
-      expect(p.fy).toBeLessThanOrEqual(p.h);
     }
   });
-  it('keeps one combination of sprouts at least 6 tiles from itself among the tall clumps and 3 among the tufts', () => {
-    expect(pools.minTall).toBeGreaterThanOrEqual(6 * 64);
-    expect(pools.minShort).toBeGreaterThanOrEqual(3 * 64);
-  });
-  it('lattice: the shortest vector of a small case is the one the search reports', () => {
-    const { a, min } = lattice(7, 1, 1, 7);
-    let m = 1e9;
-    for (let dx = 0; dx <= 7; dx++) for (let dy = -7; dy <= 7; dy++) if ((dx || dy) && (((a * dx + dy) % 7) + 7) % 7 === 0) m = Math.min(m, Math.hypot(dx, dy));
-    expect(min).toBeCloseTo(m, 5);
-  });
-  it('combos: every pair and triple once', () => {
-    expect(combos([0, 1, 2, 3]).length).toBe(6 + 4);
+  it('a patch\'s edge takes the smaller drawing of the same clump, a clump is taller than a tuft', () => {
+    for (let i = 0; i < 3; i++) expect(data.pieces[pools.tall[1]![i]!]!.h).toBeLessThan(data.pieces[pools.tall[0]![i]!]!.h);
+    const tuft = data.pieces[pools.short[0]!]!;
+    for (const i of pools.tall[0]!) expect(data.pieces[i]!.h).toBeGreaterThan(tuft.h + 5);
   });
 });
 
@@ -67,44 +59,34 @@ describe('placing', () => {
     expect(cells('S', 600, 400, none)).toHaveLength(0);
   });
   it('tall clumps follow the field, tufts stand outside its patches', () => {
-    for (const s of cells('T', 900, 600, all)) expect(fieldAt(s.ax, s.ay)).toBeGreaterThanOrEqual(0.51);
-    for (const s of cells('S', 900, 600, all)) expect(fieldAt(s.ax, s.ay)).toBeLessThan(0.51);
+    for (const s of cells('T', 900, 600, all)) expect(fieldAt(s.ax + ORIGIN, s.ay + ORIGIN)).toBeGreaterThanOrEqual(NE);
+    for (const s of cells('S', 900, 600, all)) expect(fieldAt(s.ax + ORIGIN, s.ay + ORIGIN)).toBeLessThan(NE);
   });
-  it('has no twin: no combination of sprouts twice within 3 tiles, none among the tall within 6', () => {
-    const W = data.sheet.w; // any frame will do, only the pool is read
-    expect(W).toBeGreaterThan(0);
-    const place = (kind: 'T' | 'S') => cells(kind, 2483, 1792, all);
-    for (const [kind, reach] of [['T', 6 * 64], ['S', 3 * 64]] as const) {
-      const list = place(kind);
-      const key = (s: Spec) => s.parts.map((p) => p.p).sort((a, b) => a - b).join(',');
-      const by = new Map<string, Spec[]>();
-      for (const s of list) {
-        const k = key(s);
-        by.set(k, [...(by.get(k) ?? []), s]);
-      }
-      let pairs = 0;
-      for (const l of by.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (Math.hypot(l[i]!.ax - l[j]!.ax, l[i]!.ay - l[j]!.ay) < reach - 16) pairs++; // 16 px: the hash's jitter
-      expect({ kind, pairs, n: list.length }).toEqual({ kind, pairs: 0, n: list.length });
-    }
+  it('a clump on the patch edge is the smaller drawing, one in the middle the full one', () => {
+    for (const s of cells('T', 900, 600, all)) expect(data.pieces[s.piece]!.edge).toBe(fieldAt(s.ax + ORIGIN, s.ay + ORIGIN) < NC);
   });
-  it('a clump is taller than a tuft', () => {
-    const h = (s: Spec) => sizeOfParts(pools.pieces, s.parts).h;
-    const med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]!;
-    expect(med(cells('T', 900, 600, all).map(h))).toBeGreaterThan(med(cells('S', 900, 600, all).map(h)) + 6);
+  it('turns about half of them round, and uses every clump drawing', () => {
+    const list = cells('T', 2483, 1792, all);
+    const flipped = list.filter((s) => s.flip).length / list.length;
+    expect(flipped).toBeGreaterThan(0.4);
+    expect(flipped).toBeLessThan(0.6);
+    expect(new Set(list.filter((s) => !s.edge).map((s) => s.piece)).size).toBe(3);
+  });
+  it('a foot needs the meadow on both sides: a one-px strip gives nothing', () => {
+    const strip = (x: number, y: number) => Math.abs(x - 300) < 1 && y > 0;
+    expect(cells('T', 600, 400, strip)).toHaveLength(0);
   });
 });
 
-describe('the clump and its lean frames', () => {
+describe('the lean frames', () => {
   const sheet = { w: data.sheet.w, h: data.sheet.h, data: new Uint8ClampedArray(data.sheet.w * data.sheet.h * 4) };
   for (const p of data.pieces) for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const o = ((p.sy + y) * sheet.w + p.sx + x) * 4; sheet.data[o] = 90; sheet.data[o + 1] = 160; sheet.data[o + 2] = 30; sheet.data[o + 3] = 255; }
-  const spec = cells('T', 900, 600, all)[3]!;
-  const img = compose(sheet, pools.pieces, spec.parts);
-  it('stands on its foot: the last row has px and the frame is as tall as the tallest sprout', () => {
-    const last = Array.from({ length: img.w }, (_, x) => img.data[((img.h - 1) * img.w + x) * 4 + 3]).filter(Boolean).length;
-    expect(last).toBeGreaterThan(0);
-    expect(img.h).toBeGreaterThanOrEqual(Math.max(...spec.parts.map((q) => pools.pieces[q.p]!.h)) - 1);
+  const img = pieceRgba(sheet, data.pieces[pools.tall[0]![0]!]!);
+  it('a piece is cut whole: same size, hard alpha', () => {
+    expect(img.w).toBe(data.pieces[pools.tall[0]![0]!]!.w);
+    expect(Array.from({ length: img.w * img.h }, (_, i) => img.data[i * 4 + 3]).every((v) => v === 0 || v === 255)).toBe(true);
   });
-  it('the rest frame is the composed one; the foot row never moves; the top moves at most LEAN x 2 px', () => {
+  it('the rest frame is the piece itself; the foot row never moves; the top moves at most LEAN x 2 px', () => {
     const rest = lean(img, 0);
     for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) expect(rest.data[(y * rest.w + x + SHIFT) * 4 + 3]).toBe(img.data[(y * img.w + x) * 4 + 3]);
     const bent = lean(img, LEAN);
@@ -112,9 +94,6 @@ describe('the clump and its lean frames', () => {
     expect(row(bent, img.h - 1)).toBe(row(rest, img.h - 1));
     const left = (r: { w: number; data: Uint8ClampedArray }, y: number) => Array.from({ length: r.w }, (_, x) => r.data[(y * r.w + x) * 4 + 3]).findIndex((v) => v);
     expect(Math.abs(left(bent, 0) - left(rest, 0))).toBeLessThanOrEqual(LEAN * 2);
-  });
-  it('layout never mirrors: a part keeps its own pixels (the pieces carry no flip)', () => {
-    expect(Object.keys(layout(pools.pieces, pools.tall[0]!, 1)[0]!)).toEqual(['p', 'dx', 'dy']);
   });
 });
 

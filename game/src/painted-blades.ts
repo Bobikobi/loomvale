@@ -1,9 +1,9 @@
 /**
- * The valley's blades (the owner's pick of 06.12, "grass LIKE", and his note that the trunks round the camp fire float): the world-fixed field of tall clumps and short tufts over the
- * meadow, made of the plate's own leaf sprouts (painted-blades-core.ts has the field, the clumps, the lean frames and the rule that keeps a blade off what stands in it; the cuts are
- * `valley-v1.grass.png` with `valley-v1.grass.json`, read beside the scene like the woods). This file is the thin Phaser part: it lays the sprites a view needs, leans them with the gust and
- * away from the walker (the ground cover's BEND), shades them where the shadows lie, and keeps them off the figure's feet and what stands in the grass. It also seats the fallen logs with a
- * soft shade ellipse under them, in the shadow's own tint (a log casts nothing, `FLAT_PROPS`, so it stood over the ground).
+ * The valley's blades (the owner's pick of 06.12, "grass LIKE", and his note that the trunks round the camp fire float): the world-fixed field of tall clumps and short tufts over the meadow
+ * (painted-blades-core.ts has the field, the lean frames and the rule that keeps a blade off what stands in it; the drawings are `valley-v1.grass.png` with `valley-v1.grass.json`, read beside
+ * the scene like the woods). This file is the thin Phaser part: it lays the sprites a view needs, leans them with the gust and away from the walker (the ground cover's BEND), shades them where
+ * the shadows lie, and keeps them off the figure's feet and what stands in the grass. It also seats the fallen logs with a soft shade ellipse under them, in the shadow's own tint (a log casts
+ * nothing, `FLAT_PROPS`, so it stood over the ground).
  */
 import * as Phaser from 'phaser';
 
@@ -11,16 +11,16 @@ import { leanSignalAt, type Wind } from './wind';
 import {
   LEAN,
   NE,
+  ORIGIN,
   SHORT_CELL,
   SHIFT,
   TALL_CELL,
   blocks,
   cellSpec,
-  compose,
   fieldAt,
   lean,
+  pieceRgba,
   poolsOf,
-  sizeOfParts,
   type BladesData,
   type Pools,
   type Rgba,
@@ -32,7 +32,8 @@ export const BLADES_KEY = 'painted:blades';
 const SEAT_KEY = 'painted:log-seat';
 /** the bend away from the walker (painted.ts BEND): reach, the time to go over and to come back */
 const BEND = { rx: 64, ry: 40, over: 0.07, back: 0.2 } as const;
-/** the sun's share a shadow takes off a blade (the rule trial's), and the margin round the view (art px) cells are made in */
+/** the rule trial's tint: a base so a lit tip is not brighter than the ground it stands on, and the sun's share a shadow takes off a blade; the margin round the view (art px) cells are made in */
+const BASE = 0.88;
 const SHADE_K = 0.5;
 const MARGIN = 96;
 /** the seat under a log: under everything that stands, over the ground and its shade */
@@ -89,7 +90,6 @@ interface Blade {
   /** its place in scene px */
   fx: number;
   fy: number;
-  size: { w: number; h: number; fx: number };
   push: number;
   shown: number;
   key: string;
@@ -106,7 +106,6 @@ export class PaintedBlades {
   private pools?: Pools;
   private readonly cells = new Map<string, Blade | null>();
   private readonly live: Blade[] = [];
-  private readonly texUse = new Map<string, number>();
   private readonly frames = new Map<string, Rgba>();
   private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number }>();
   private readonly seats: Phaser.GameObjects.Image[] = [];
@@ -180,16 +179,15 @@ export class PaintedBlades {
     world.textures.addCanvas(SEAT_KEY, c)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
 
-  /** The texture of one lean frame of a clump, made once and shared by every blade of that combination. */
-  private tex(spec: Spec, k: number): string {
-    const key = `${BLADES_KEY}:${spec.kind}${spec.combo}:${k}`;
+  /** The texture of one lean frame of a drawing, made once (there are seven drawings and five frames). */
+  private tex(piece: number, k: number): string {
+    const key = `${BLADES_KEY}:${piece}:${k}`;
     const world = this.world!;
     if (!world.textures.exists(key)) {
-      const ck = `${spec.kind}${spec.combo}`;
-      let base = this.frames.get(ck);
+      let base = this.frames.get(String(piece));
       if (!base) {
-        base = compose(this.sheet!, this.pools!.pieces, spec.parts);
-        this.frames.set(ck, base);
+        base = pieceRgba(this.sheet!, this.pools!.pieces[piece]!);
+        this.frames.set(String(piece), base);
       }
       const f = lean(base, k);
       const canvas = document.createElement('canvas');
@@ -201,33 +199,24 @@ export class PaintedBlades {
       ctx.putImageData(id, 0, 0);
       world.textures.addCanvas(key, canvas)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
-    this.texUse.set(key, (this.texUse.get(key) ?? 0) + 1);
     return key;
   }
 
-  private release(key: string): void {
-    const n = (this.texUse.get(key) ?? 1) - 1;
-    if (n > 0) {
-      this.texUse.set(key, n);
-      return;
-    }
-    this.texUse.delete(key);
-    this.world?.textures.remove(key);
-  }
-
   private drop(b: Blade): void {
-    this.release(b.key);
     b.spr.destroy();
   }
 
   private make(spec: Spec): Blade {
     const world = this.world!;
-    const size = sizeOfParts(this.pools!.pieces, spec.parts);
-    const key = this.tex(spec, 0);
-    const spr = world.add.image(this.x + spec.ax / this.art, this.y + spec.ay / this.art, key).setOrigin((size.fx + SHIFT) / (size.w + 2 * SHIFT), 1).setScale(1 / this.art).setLighting(true);
+    const p = this.pools!.pieces[spec.piece]!;
+    const key = this.tex(spec.piece, 0);
+    const spr = world.add.image(this.x + spec.ax / this.art, this.y + spec.ay / this.art, key).setOrigin(0.5, 1).setScale(1 / this.art).setFlipX(spec.flip).setLighting(true);
     spr.name = 'blade';
     world.noCast.add(spr);
-    return { spec, spr, bw: size.w / 2 + SHIFT / 2, gh: size.h, fx: spec.ax, fy: spec.ay, size, push: 0, shown: 0, key, shade: -1, vis: true };
+    const shade = this.host.shade(spec.ax, spec.ay);
+    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
+    spr.setTint((v << 16) | (v << 8) | v);
+    return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true };
   }
 
   /** The cells the view needs, made when the view moves to another cell and not each frame. */
@@ -236,10 +225,10 @@ export class PaintedBlades {
     const v = world.cameras.main.worldView;
     const ox = this.x;
     const oy = this.y;
-    const x0 = (v.x - ox) * this.art - MARGIN;
-    const x1 = (v.x + v.width - ox) * this.art + MARGIN;
-    const y0 = (v.y - oy) * this.art - MARGIN;
-    const y1 = (v.y + v.height - oy) * this.art + MARGIN;
+    const x0 = (v.x - ox) * this.art - MARGIN + ORIGIN;
+    const x1 = (v.x + v.width - ox) * this.art + MARGIN + ORIGIN;
+    const y0 = (v.y - oy) * this.art - MARGIN + ORIGIN;
+    const y1 = (v.y + v.height - oy) * this.art + MARGIN + ORIGIN;
     const grids = [['T', TALL_CELL.w, TALL_CELL.h], ['S', SHORT_CELL.w, SHORT_CELL.h]] as const;
     const range = grids.map(([, gw, gh]) => `${Math.floor(x0 / gw)},${Math.floor(x1 / gw)},${Math.floor(y0 / gh)},${Math.floor(y1 / gh)}`).join('|');
     if (range === this.range) return;
@@ -359,7 +348,7 @@ export class PaintedBlades {
     this.shadeAt = now;
     for (const b of this.live) {
       b.shade = this.host.shade(b.fx, b.fy);
-      const k = Math.round(255 * (1 - SHADE_K * Math.max(0, b.shade)));
+      const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
       b.spr.setTint((k << 16) | (k << 8) | k);
     }
   }
@@ -398,10 +387,8 @@ export class PaintedBlades {
       const k = Math.max(-LEAN, Math.min(LEAN, Math.round(gust(b) + b.push)));
       if (k !== b.shown) {
         b.shown = k;
-        const key = this.tex(b.spec, k);
-        this.release(b.key);
-        b.key = key;
-        b.spr.setTexture(key);
+        b.key = this.tex(b.spec.piece, b.spec.flip ? -k : k);
+        b.spr.setTexture(b.key);
       }
     }
   }
@@ -409,7 +396,7 @@ export class PaintedBlades {
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */
   tallUnderFoot(): boolean {
     const f = this.fig;
-    return !!f && fieldAt(f.ax, f.ay) >= NE;
+    return !!f && fieldAt(f.ax + ORIGIN, f.ay + ORIGIN) >= NE;
   }
 
   /** Blades alive and the ones kept off, for a measure. */

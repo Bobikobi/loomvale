@@ -1057,8 +1057,16 @@ export class PaintedMount {
     this.bladesLoad = load;
   }
 
-  /** whether the meadow's mask holds at a scene px (false where its unit's mask has not come in) */
+  /** whether the meadow holds at a scene px: the mask's vote over the 5 x 5 px round it (13 of 25), so a ragged edge does not scatter feet (false where its unit's mask has not come in) */
   private meadowAt(sx: number, sy: number): boolean {
+    const x = Math.round(sx);
+    const y = Math.round(sy);
+    let n = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (this.maskAt(x + i, y + j)) n++;
+    return n >= 13;
+  }
+
+  private maskAt(sx: number, sy: number): boolean {
     for (const u of this.meadowUnits) {
       if (sx < u.x || sy < u.y || sx >= u.x + u.w || sy >= u.y + u.h) continue;
       const q = (Math.floor((sy - u.y) * u.k) * u.W + Math.floor((sx - u.x) * u.k)) * 4;

@@ -1,12 +1,11 @@
 /**
- * The valley's blades, the pure part (no Phaser): the world-fixed field, the clumps built out of the plate's own leaf sprouts, the lean frames, the twin lattice and the rule that
- * keeps a blade off what stands in it. The look is the owner's pick of 06.12 ("grass LIKE", the clip of the rule trial): tall clumps in value-noise patches over the meadow, sparse
- * short tufts beside them, four lean frames by the gust and by the walker, bare feet on a path. The clumps are the plate's own pixels (docs/art/reuse/painted-grass/, no drawing, no model):
- * a clump is two or three sprouts of the pool on one foot, a tuft one or two, never mirrored (a lit-left painted piece turned round has its sun on the wrong side) and never scaled off the art grid.
- * Units are scene px (art px from the picture's corner) unless a name says world.
+ * The valley's blades, the pure part (no Phaser): the world-fixed field, the lean frames and the rule that keeps a blade off what stands in it. The look is the owner's pick of 06.12
+ * ("grass LIKE", the clip of the rule trial): tall clumps in value-noise patches over the meadow, sparse short tufts beside them, four lean frames by the gust and by the walker, bare feet on
+ * a path. The drawings are the liked trial's own blade sheets (docs/art/reuse/painted-grass/sources/, drawn by script in the trial, reused as they were picked), laid in the meadow's own greens
+ * and reduced once, offline, by docs/art/reuse/painted-grass/blades.py into `valley-v1.grass.png`. Units are scene px (art px from the picture's corner) unless a name says world.
  */
 
-/** the lean steps either way, and the room the sheared top needs at each side of a clump */
+/** the lean steps either way, and the room the sheared top needs at each side of a blade */
 export const LEAN = 2;
 export const SHIFT = 4;
 /** the field's edge (a patch starts) and core (full density) */
@@ -15,34 +14,26 @@ export const NC = 0.58;
 /** a tall clump's cell and a short tuft's cell, scene px */
 export const TALL_CELL = { w: 13, h: 7 } as const;
 export const SHORT_CELL = { w: 24, h: 14 } as const;
-/** the pool's split: a sprout this tall (px) or more goes in tall clumps, a lower one in tufts */
-export const TALL_FROM = 14;
+/** the share of the short cells that carry a tuft */
+export const TUFT_SHARE = 0.45;
 
 export interface BladePiece {
   id: string;
-  /** the plate object it was cut from (a record, not read by the game) */
-  src: number;
+  /** a clump (tall) or the tuft */
+  tall: boolean;
+  /** the smaller drawing a patch's edge takes */
+  edge: boolean;
   sx: number;
   sy: number;
   w: number;
   h: number;
-  /** the foot inside the cut: the middle of its last rows and the first row under it */
-  fx: number;
-  fy: number;
 }
 
 export interface BladesData {
-  format: 1;
+  format: 2;
   scene: string;
   sheet: { w: number; h: number };
   pieces: BladePiece[];
-}
-
-/** One sprout of a clump: its pool index and where its foot stands against the clump's foot (px; dy 0 is the same row) */
-export interface Part {
-  p: number;
-  dx: number;
-  dy: number;
 }
 
 export interface Rgba {
@@ -61,11 +52,12 @@ export interface Spec {
   ax: number;
   ay: number;
   tall: boolean;
-  /** a clump on the patch's edge: thinned out, the same drawings (nothing is scaled off the art grid) */
+  /** a clump on the patch's edge: thinned out and drawn smaller */
   edge: boolean;
-  /** which combination of sprouts (the twin lattice's number) */
-  combo: number;
-  parts: Part[];
+  /** the drawing: an index into the data's pieces */
+  piece: number;
+  /** drawn turned round (the drawings are grass, lit from no side) */
+  flip: boolean;
   /** a hair of depth to keep two feet on one row apart */
   tie: number;
 }
@@ -91,152 +83,68 @@ export function vnoise(x: number, y: number, s: number): number {
 }
 
 /** The field the tall clumps follow: 0 to 1, patches of about 150 x 95 px with finer ones in them. */
+/** The liked trial counted from the picture's corner minus 64 (body art px); the field and the cells are laid on that grid so the patches stand where they stood in the liked clip. */
+export const ORIGIN = 64;
+
 export function fieldAt(ax: number, ay: number): number {
   return 0.7 * vnoise(ax / 150, ay / 95, 21) + 0.3 * vnoise(ax / 55, ay / 36, 22);
 }
 
-/**
- * The twin lattice: a combination number for each cell, (a x cx + cy) mod n, with the multiplier a chosen so that two cells with one number are as far apart as a lattice of n cells can
- * put them (the shortest vector, in px). It is what lets a field of hundreds of clumps keep any one combination of sprouts at least `min` px from itself (docs/STANDARDS.md "No twin in sight").
- */
-export function lattice(n: number, cw: number, ch: number, reach = 120): { a: number; min: number } {
-  if (n <= 1) return { a: 1, min: 0 };
-  let best = { a: 1, min: 0 };
-  for (let a = 1; a < n; a++) {
-    let m = n * ch;
-    for (let dx = 1; dx <= reach; dx++) {
-      const dy0 = (((-a * dx) % n) + n) % n;
-      const d = Math.min(Math.hypot(dx * cw, dy0 * ch), Math.hypot(dx * cw, (dy0 - n) * ch));
-      if (d < m) m = d;
-      if (dx * cw >= m) break;
-    }
-    if (m > best.min) best = { a, min: m };
-  }
-  return best;
-}
-
-/** Every pair and then every triple of `m` pool indexes, in a fixed order: the combinations a lattice number picks from. */
-export function combos(ids: number[], withTriples = true): number[][] {
-  const out: number[][] = [];
-  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push([ids[i]!, ids[j]!]);
-  if (withTriples) for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (let k = j + 1; k < ids.length; k++) out.push([ids[i]!, ids[j]!, ids[k]!]);
-  return out;
-}
-
+/** The pieces a kind draws from: the clumps (by drawing, at their size for a patch's middle or its edge) or the tuft. */
 export interface Pools {
   pieces: BladePiece[];
   tall: number[][];
-  short: number[][];
-  aTall: number;
-  aShort: number;
-  minTall: number;
-  minShort: number;
+  short: number[];
 }
 
-/** The pools of a land's sprouts: tall clumps from the taller sprouts, tufts from the low ones (one sprout or two), and each pool's lattice. */
 export function poolsOf(pieces: BladePiece[]): Pools {
-  const tallIds: number[] = [];
-  const shortIds: number[] = [];
-  pieces.forEach((p, i) => (p.h >= TALL_FROM ? tallIds : shortIds).push(i));
-  const tall = combos(tallIds);
-  const short = [...shortIds.map((i) => [i]), ...combos(shortIds, false)];
-  const lt = lattice(tall.length, TALL_CELL.w, TALL_CELL.h);
-  const ls = lattice(short.length, SHORT_CELL.w, SHORT_CELL.h);
-  return { pieces, tall, short, aTall: lt.a, aShort: ls.a, minTall: lt.min, minShort: ls.min };
-}
-
-/** Where each sprout of a combination stands against the clump's foot: the tallest in the middle, the others to its sides, feet on one row or one above. */
-export function layout(pieces: BladePiece[], ids: number[], seed: number): Part[] {
-  const order = [...ids].sort((a, b) => pieces[b]!.h - pieces[a]!.h || a - b);
-  const parts: Part[] = [{ p: order[0]!, dx: 0, dy: 0 }];
-  let left = 0;
-  let right = 0;
-  order.slice(1).forEach((p, k) => {
-    const w = pieces[p]!.w;
-    const side = hash(seed, k, 41) < 0.5 ? -1 : 1;
-    const wide = side < 0 ? left : right;
-    const dx = side * Math.round((pieces[order[0]!]!.w / 2 + w / 2) * 0.55 + wide);
-    if (side < 0) left += Math.round(w * 0.4);
-    else right += Math.round(w * 0.4);
-    parts.push({ p, dx, dy: hash(seed, k, 42) < 0.5 ? 0 : -1 });
+  const tall: number[][] = [[], []];
+  const short: number[] = [];
+  pieces.forEach((p, i) => {
+    if (p.tall) tall[p.edge ? 1 : 0]!.push(i);
+    else short.push(i);
   });
-  return parts;
-}
-
-/** The sprout's own box in the clump's frame: where it is drawn against the clump's foot. */
-function boxOf(pieces: BladePiece[], part: Part): { x0: number; y0: number; x1: number; y1: number } {
-  const p = pieces[part.p]!;
-  const x0 = Math.round(part.dx - p.fx);
-  const y0 = part.dy - p.fy;
-  return { x0, y0, x1: x0 + p.w, y1: y0 + p.h };
-}
-
-/** A clump's size: the frame its sprouts fill and where its foot is inside it (the row under the lowest sprout, the middle of the box). */
-export function sizeOfParts(pieces: BladePiece[], parts: Part[]): { w: number; h: number; fx: number } {
-  let x0 = 1e9;
-  let x1 = -1e9;
-  let y0 = 1e9;
-  for (const part of parts) {
-    const b = boxOf(pieces, part);
-    x0 = Math.min(x0, b.x0);
-    x1 = Math.max(x1, b.x1);
-    y0 = Math.min(y0, b.y0);
-  }
-  return { w: x1 - x0, h: -y0, fx: -x0 };
+  return { pieces, tall, short };
 }
 
 /**
- * The cell's clump or tuft, or null: the cell's place (jittered by a hash), whether the field is up there, whether the foot stands on the meadow, which combination (the lattice's) and how
- * its sprouts lie. `meadow` is the land's own mask read at scene px; a cell it does not name gets nothing.
+ * The cell's clump or tuft, or null: the cell's place (jittered by a hash), whether the field is up there, whether the foot stands on the meadow, which drawing and whether it is turned round.
+ * `meadow` is the land's own mask read at scene px; a cell it does not name gets nothing.
  */
 export function cellSpec(pools: Pools, kind: 'T' | 'S', cx: number, cy: number, meadow: (x: number, y: number) => boolean): Spec | null {
-  const { pieces } = pools;
   if (kind === 'T') {
-    if (!pools.tall.length) return null;
     const ax = Math.round(cx * TALL_CELL.w + (cy & 1) * (TALL_CELL.w / 2) + (hash(cx, cy, 5) - 0.5) * 5);
     const ay = Math.round(cy * TALL_CELL.h + (hash(cx, cy, 6) - 0.5) * 3);
     const n = fieldAt(ax, ay);
     if (n < NE) return null;
     const edge = n < NC;
     if (edge && hash(cx, cy, 11) < 0.3) return null;
-    if (![-8, 0, 8].every((o) => meadow(ax + o, ay - 2))) return null;
-    const combo = (((pools.aTall * cx + cy) % pools.tall.length) + pools.tall.length) % pools.tall.length;
-    return { kind, cx, cy, ax, ay, tall: true, edge, combo, parts: layout(pieces, pools.tall[combo]!, combo), tie: hash(cx, cy, 9) * 0.001 };
+    if (![-8, 0, 8].every((o) => meadow(ax - ORIGIN + o, ay - ORIGIN - 2))) return null;
+    const set = pools.tall[edge ? 1 : 0]!;
+    if (!set.length) return null;
+    return { kind, cx, cy, ax: ax - ORIGIN, ay: ay - ORIGIN, tall: true, edge, piece: set[Math.floor(hash(cx, cy, 8) * set.length)]!, flip: hash(cx, cy, 10) < 0.5, tie: hash(cx, cy, 9) * 0.001 };
   }
   if (!pools.short.length) return null;
   const ax = Math.round(cx * SHORT_CELL.w + hash(cx, cy, 31) * 12);
   const ay = Math.round(cy * SHORT_CELL.h + hash(cx, cy, 32) * 6);
   const n = fieldAt(ax, ay);
-  if (n >= NE - 0.02 || hash(cx, cy, 33) > 0.45) return null;
-  if (![-4, 4].every((o) => meadow(ax + o, ay - 2))) return null;
-  const combo = (((pools.aShort * cx + cy) % pools.short.length) + pools.short.length) % pools.short.length;
-  return { kind, cx, cy, ax, ay, tall: false, edge: false, combo, parts: layout(pieces, pools.short[combo]!, combo), tie: hash(cx, cy, 35) * 0.001 };
+  if (n >= NE - 0.02 || hash(cx, cy, 33) > TUFT_SHARE) return null;
+  if (![-4, 4].every((o) => meadow(ax - ORIGIN + o, ay - ORIGIN - 2))) return null;
+  return { kind, cx, cy, ax: ax - ORIGIN, ay: ay - ORIGIN, tall: false, edge: false, piece: pools.short[0]!, flip: hash(cx, cy, 34) < 0.5, tie: hash(cx, cy, 35) * 0.001 };
 }
 
-/** The clump drawn on one frame from the sheet's px (hard alpha; a later sprout over an earlier one; the lowest and the widest first so the tall one stands in front). */
-export function compose(sheet: Rgba, pieces: BladePiece[], parts: Part[]): Rgba & { fx: number } {
-  const { w, h, fx } = sizeOfParts(pieces, parts);
-  const out = new Uint8ClampedArray(w * h * 4);
-  const order = [...parts].sort((a, b) => pieces[a.p]!.h - pieces[b.p]!.h);
-  for (const part of order) {
-    const p = pieces[part.p]!;
-    const b = boxOf(pieces, part);
-    for (let y = 0; y < p.h; y++) {
-      for (let x = 0; x < p.w; x++) {
-        const s = ((p.sy + y) * sheet.w + p.sx + x) * 4;
-        if ((sheet.data[s + 3] ?? 0) < 128) continue;
-        const ox = b.x0 + x + fx;
-        const oy = b.y0 + y + h;
-        if (ox < 0 || oy < 0 || ox >= w || oy >= h) continue;
-        const o = (oy * w + ox) * 4;
-        out[o] = sheet.data[s]!;
-        out[o + 1] = sheet.data[s + 1]!;
-        out[o + 2] = sheet.data[s + 2]!;
-        out[o + 3] = 255;
-      }
-    }
+/** A piece cut out of the sheet. */
+export function pieceRgba(sheet: Rgba, p: BladePiece): Rgba {
+  const out = new Uint8ClampedArray(p.w * p.h * 4);
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const s = ((p.sy + y) * sheet.w + p.sx + x) * 4;
+    const o = (y * p.w + x) * 4;
+    out[o] = sheet.data[s]!;
+    out[o + 1] = sheet.data[s + 1]!;
+    out[o + 2] = sheet.data[s + 2]!;
+    out[o + 3] = (sheet.data[s + 3] ?? 0) >= 128 ? 255 : 0;
   }
-  return { w, h, data: out, fx };
+  return { w: p.w, h: p.h, data: out };
 }
 
 /** One lean frame: the top shears sideways by up to `lean` x 2 px, the foot never moves; every frame is drawn on the same box (the clump's width and `SHIFT` at each side). */
