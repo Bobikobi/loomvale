@@ -1,0 +1,74 @@
+{
+ "format": 2,
+ "scene": "valley-v1",
+ "sheet": {
+  "w": 135,
+  "h": 20
+ },
+ "ramp": 19938,
+ "pieces": [
+  {
+   "id": "clump_a",
+   "tall": true,
+   "edge": false,
+   "sx": 0,
+   "sy": 0,
+   "w": 22,
+   "h": 19
+  },
+  {
+   "id": "clump_a_e",
+   "tall": true,
+   "edge": true,
+   "sx": 24,
+   "sy": 0,
+   "w": 15,
+   "h": 13
+  },
+  {
+   "id": "clump_b",
+   "tall": true,
+   "edge": false,
+   "sx": 41,
+   "sy": 0,
+   "w": 22,
+   "h": 16
+  },
+  {
+   "id": "clump_b_e",
+   "tall": true,
+   "edge": true,
+   "sx": 65,
+   "sy": 0,
+   "w": 15,
+   "h": 12
+  },
+  {
+   "id": "clump_c",
+   "tall": true,
+   "edge": false,
+   "sx": 82,
+   "sy": 0,
+   "w": 22,
+   "h": 20
+  },
+  {
+   "id": "clump_c_e",
+   "tall": true,
+   "edge": true,
+   "sx": 106,
+   "sy": 0,
+   "w": 15,
+   "h": 14
+  },
+  {
+   "id": "tuft",
+   "tall": false,
+   "edge": false,
+   "sx": 123,
+   "sy": 0,
+   "w": 10,
+   "h": 9
+  }
+ ]
+}
