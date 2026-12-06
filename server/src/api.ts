@@ -252,6 +252,9 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'item', 'at', 'qty']) && typeof value.item === 'string' && isTile(value.at) && (value.qty === undefined || Number.isSafeInteger(value.qty));
     case 'takepack':
       return hasOnlyKeys(value, ['t', 'pack', 'at']) && Number.isSafeInteger(value.pack) && isTile(value.at);
+    case 'takepackitem':
+      return hasOnlyKeys(value, ['t', 'pack', 'index', 'at']) && Number.isSafeInteger(value.pack)
+        && typeof value.index === 'number' && Number.isSafeInteger(value.index) && value.index >= 0 && isTile(value.at);
     case 'lift':
       return hasOnlyKeys(value, ['t', 'kind', 'at', 'qty']) && typeof value.kind === 'string' && isTile(value.at) && (value.qty === undefined || Number.isSafeInteger(value.qty));
     case 'setdown':
