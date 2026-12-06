@@ -8737,6 +8737,126 @@
         },
         "scale": 0.23
       },
+      "creatures/crow_graze_left": {
+        "file": "creatures/crow_graze_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "left",
+          "verb": "graze",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            66,
+            110
+          ],
+          "fit_permille": 470,
+          "head": [
+            66,
+            97
+          ]
+        },
+        "scale": 0.15
+      },
+      "creatures/crow_alert_left": {
+        "file": "creatures/crow_alert_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "left",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            66,
+            110
+          ],
+          "fit_permille": 470,
+          "head": [
+            66,
+            97
+          ]
+        },
+        "scale": 0.19
+      },
+      "creatures/crow_alert_front": {
+        "file": "creatures/crow_alert_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "front",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 573,
+          "head": [
+            64,
+            77
+          ]
+        },
+        "scale": 0.21
+      },
+      "creatures/crow_alert_back": {
+        "file": "creatures/crow_alert_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "back",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 494,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.24
+      },
       "creatures/sparrow_walk_left": {
         "file": "creatures/sparrow_walk_left.png",
         "w": 128,

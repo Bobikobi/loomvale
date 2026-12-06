@@ -1,14 +1,14 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 478,
-  "in game": 238,
-  "draft only": 66,
-  "missing": 174,
+  "cells": 482,
+  "in game": 242,
+  "draft only": 69,
+  "missing": 171,
   "asked": 344,
-  "askedMissing": 84
+  "askedMissing": 78
  },
- "tagged_drafts": 12563,
+ "tagged_drafts": 12603,
  "required": [
   {
    "gap": "B4",
@@ -159,7 +159,7 @@
    "body": "crow",
    "verb": "alert",
    "views": 3,
-   "inGame": 0,
+   "inGame": 3,
    "draftOnly": 0
   },
   {
@@ -247,8 +247,8 @@
    "body": "crow",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 1,
+   "draftOnly": 2
   },
   {
    "gap": "B7",
@@ -3417,6 +3417,50 @@
     {
      "body": "human",
      "verb": "crouch",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "face",
+     "view": "front",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "face",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "face",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "face",
      "view": "three-quarter",
      "state": "missing",
      "asked": false,
@@ -7708,33 +7752,33 @@
      "body": "crow",
      "verb": "alert",
      "view": "front",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_front.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "alert",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_back.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "alert",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_left.png",
+     "takes": 2,
      "groups": []
     },
     {
@@ -7774,33 +7818,33 @@
      "body": "crow",
      "verb": "graze",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "graze",
      "view": "back",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_graze_left.png",
+     "takes": 2,
      "groups": []
     }
    ]
