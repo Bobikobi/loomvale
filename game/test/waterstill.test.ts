@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { STILL, STILL_CELL, STILL_FS, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { STILL, STILL_CELL, STILL_FS, smoothBoxOf, stillFs, type StillNumbers } from '../src/waterstill.js';
 import { StillWater } from '../src/waterstill-layers.js';
 
 vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 1, ADD: 2 } }));
@@ -122,5 +122,28 @@ describe('the water hue family and the midday glare (order v11b)', () => {
     expect(glare.max).toBeLessThanOrEqual(3);
     expect(glare.k).toBeGreaterThan(0);
     expect(STILL_FS).toContain('uNoon');
+  });
+});
+
+describe('the smoothed outline of a land\'s box (scene.json water.smooth)', () => {
+  test('the box reaches the shader in scene px with its rows counted from the bottom, and a land without one gets nowhere', () => {
+    expect(smoothBoxOf({ height: 1792, water: { smooth: [544, 520, 736, 1640] } })).toEqual([544, 152, 736, 1272]);
+    expect(smoothBoxOf({ height: 1792, water: { slope: 1 } })).toEqual([0, 0, 0, 0]);
+    expect(smoothBoxOf({ height: 1792 })).toEqual([0, 0, 0, 0]);
+  });
+
+  test('the shader takes the water\'s coverage smoothly inside the box only, and keeps the texel\'s own test everywhere else', () => {
+    expect(STILL_FS).toContain('uniform vec4 uSmooth;');
+    expect(STILL_FS).toContain('if (centre.x >= uSmooth.x && centre.x < uSmooth.z && centre.y >= uSmooth.y && centre.y < uSmooth.w) {');
+    expect(STILL_FS).toContain('float wk = bspline(kx, ff.x) * bspline(ky, ff.y);');
+    expect(STILL_FS).toContain('if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
+    expect(STILL_FS).toContain('} else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
+  });
+
+  test('the cubic B-spline weights of the four texels sum to one', () => {
+    const w = (o: number, t: number) => (o < 0 ? (1 - t) ** 3 / 6 : o === 0 ? (3 * t ** 3 - 6 * t ** 2 + 4) / 6 : o === 1 ? (-3 * t ** 3 + 3 * t ** 2 + 3 * t + 1) / 6 : t ** 3 / 6);
+    for (const t of [0, 0.25, 0.5, 0.9]) expect([-1, 0, 1, 2].reduce((n, o) => n + w(o, t), 0)).toBeCloseTo(1, 12);
+    expect(STILL_FS).toContain('(3.0 * t * t * t - 6.0 * t * t + 4.0) / 6.0');
+    expect(STILL_FS).toContain('(-3.0 * t * t * t + 3.0 * t * t + 3.0 * t + 1.0) / 6.0');
   });
 });
