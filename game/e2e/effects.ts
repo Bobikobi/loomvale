@@ -104,14 +104,18 @@ interface Live {
   scale: number;
 }
 
-/** Samples the live one-shots every frame from now until none is left (or the time is up); returns each one's frames in the order seen. */
-async function watch(page: Page, id: string, ms: number): Promise<{ frames: number[]; at: Live | null }> {
+/**
+ * Samples the live one-shots every frame the page draws, from now until none is left (or the time is up); returns each one's frames in the order seen and `drawn`, the
+ * number of page frames the effect was on screen for (the most frames of it anyone could have seen).
+ */
+async function watch(page: Page, id: string, ms: number): Promise<{ frames: number[]; drawn: number; at: Live | null }> {
   return page.eval(`new Promise((ok) => {
-    const frames = []; let at = null; const t0 = performance.now();
+    const frames = []; let at = null; let drawn = 0; const t0 = performance.now();
     const tick = () => {
       const now = ${LIVE}.filter((e) => e.id === ${JSON.stringify(id)});
+      if (now.length > 0) drawn++;
       for (const e of now) { if (at === null) at = e; if (frames[frames.length - 1] !== e.frame) frames.push(e.frame); }
-      if ((frames.length > 0 && now.length === 0) || performance.now() - t0 > ${ms}) ok({ frames, at });
+      if ((frames.length > 0 && now.length === 0) || performance.now() - t0 > ${ms}) ok({ frames, drawn, at });
       else requestAnimationFrame(tick);
     };
     tick();
@@ -123,11 +127,14 @@ const outcomeAt = (at: readonly number[]) => ({ kind: 'attack', number: 0, at: [
 
 const isAscending = (frames: number[]): boolean => frames.every((f, i) => i === 0 || f > frames[i - 1]!);
 /**
- * Whether the frames seen are an effect's `count` frames played in order. A slow runner may hold a frame back and skip one, so the
- * page is sampled, not counted: the order must hold and at least half the frames must have been seen (test/effects.test.ts holds
- * the exact sequence at every age).
+ * Whether an effect of `count` frames played in order on the page's own frames. The effect is stepped by the scene clock, so a runner that draws few frames (software
+ * rendering: 3 to 12 a second) shows few of them: "0,3,6" and "0,4" went red on #1164 for a runner that drew 3 and 2 frames of it. What must hold on any runner: the frames
+ * are in range and strictly ascending, and none is repeated. Where the page drew as many frames as the effect has
+ * (`drawn` is `count` or more) the effect must also start at its beginning, end near its last frame and show at least half its frames (test/effects.test.ts holds the exact sequence at every age).
  */
-const steps = (frames: number[], count: number): boolean => isAscending(frames) && frames.length >= count / 2 && frames[0]! <= 2 && frames.at(-1)! >= count - 3;
+const steps = (frames: number[], count: number, drawn: number): boolean =>
+  frames.length > 0 && isAscending(frames) && frames.every((f) => f >= 0 && f < count)
+  && (drawn < count || (frames.length >= count / 2 && frames[0]! <= 2 && frames.at(-1)! >= count - 3));
 
 async function main(): Promise<void> {
   const remote = process.env.E2E_URL;
@@ -152,7 +159,7 @@ async function main(): Promise<void> {
     await page.eval(`window.__game.session.emit('events', [{ e: 'hit', player: 'p', by: 'player', harm: 4, kind: 'attack', number: 4, at: ${JSON.stringify(foeTile)}, move: 'attack', striker: { side: 'player', id: 'p' }, struck: { side: 'foe', id: 'w' } }])`);
     const spark = await watch(page, 'hit-spark', 4000);
     if (!spark.at) throw new Error('a landed hit played no spark');
-    if (!steps(spark.frames, 8)) throw new Error(`the spark did not step through its 8 frames in order: ${spark.frames.join(',')}`);
+    if (!steps(spark.frames, 8, spark.drawn)) throw new Error(`the spark did not step through its 8 frames in order: ${spark.frames.join(',')} (${spark.drawn} page frames)`);
     if (Math.abs(spark.at.x - (foeTile[0]! + 0.5) * 16) > 0.01) throw new Error(`the spark is at x=${spark.at.x}, not on the foe's tile`);
     if (Math.abs(spark.at.scale - 0.25) > 1e-6) throw new Error(`the spark's scale is ${spark.at.scale}, not the rich 0.25 (64 art px a tile)`);
     await page.waitFor(`${LIVE}.length === 0`, 'the spark to clear', 2000);
@@ -162,7 +169,7 @@ async function main(): Promise<void> {
     await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
     const burst = await watch(page, 'crit-hit', 4000);
     if (!burst.at) throw new Error('a bite played no starburst');
-    if (!steps(burst.frames, 11)) throw new Error(`the starburst did not step through its 11 frames in order: ${burst.frames.join(',')}`);
+    if (!steps(burst.frames, 11, burst.drawn)) throw new Error(`the starburst did not step through its 11 frames in order: ${burst.frames.join(',')} (${burst.drawn} page frames)`);
     await page.waitFor(`${LIVE}.length === 0`, 'the starburst to clear', 2000);
     console.log(`effects: a bite played crit-hit on the player: frames ${burst.frames.join(',')}, then cleared`);
     await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
@@ -186,7 +193,7 @@ async function main(): Promise<void> {
     const dry = ['path', 'riverbank', 'town', 'ruin'].includes(tag);
     if (dry) {
       if (!dust.at) throw new Error(`a jump onto ${tag} ground raised no dust`);
-      if (!steps(dust.frames, 12)) throw new Error(`the dust did not step through its 12 frames in order: ${dust.frames.join(',')}`);
+      if (!steps(dust.frames, 12, dust.drawn)) throw new Error(`the dust did not step through its 12 frames in order: ${dust.frames.join(',')} (${dust.drawn} page frames)`);
       await page.waitFor(`${LIVE}.length === 0`, 'the dust to clear', 2000);
       console.log(`effects: a jump onto ${tag} ground (${HIGH.join(',')}) raised landing-dust: frames ${dust.frames.join(',')}, then cleared`);
     } else {
