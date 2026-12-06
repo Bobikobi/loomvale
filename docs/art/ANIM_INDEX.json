@@ -2,13 +2,13 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 478,
-  "in game": 229,
-  "draft only": 64,
-  "missing": 185,
+  "in game": 233,
+  "draft only": 65,
+  "missing": 180,
   "asked": 344,
-  "askedMissing": 95
+  "askedMissing": 90
  },
- "tagged_drafts": 12443,
+ "tagged_drafts": 12481,
  "required": [
   {
    "gap": "B4",
@@ -255,8 +255,8 @@
    "body": "hare",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -7986,10 +7986,10 @@
      "body": "hare",
      "verb": "drink",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_drink_back.png",
      "takes": 0,
      "groups": []
     },
@@ -7997,10 +7997,10 @@
      "body": "hare",
      "verb": "drink",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 10,
+     "file": "content/kit/core/creatures/hare_drink_left.png",
      "takes": 0,
      "groups": []
     },
@@ -8008,33 +8008,33 @@
      "body": "hare",
      "verb": "graze",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "graze",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/hare_graze_back.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "hare",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 10,
+     "file": "content/kit/core/creatures/hare_graze_left.png",
+     "takes": 4,
      "groups": []
     }
    ]

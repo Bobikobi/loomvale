@@ -141,8 +141,14 @@ describe('a creature that stops to eat or look up stays where it stood', () => {
   });
 
   test.each(led.map((x) => [x.key, x] as const))('a lead frame of %s drawn 5 placed pixels aside is caught, to either side', (_key, { dir, s }) => {
-    // the bar is in placed pixels, so the move is too: a sheet shown small (the hare, at 616) moves more of its own pixels
-    const aside = Math.ceil((5 * 1000) / (s.creature_clip!.fit_permille ?? 1000));
+    // the bar is in placed pixels, so the move is too: a sheet shown small (the hare, at 616) moves more of its own pixels. Seen from the
+    // side the place of a lead frame is a band between two rear hooves, so the move is 5 placed pixels past the band's width: a crouched
+    // hare lays its whole hind foot down, and its loop's rear hoof stands 2 placed pixels behind the standing one's (the hind feet match)
+    const idle = idleOf(s);
+    const spread = s.creature_clip!.view === 'left'
+      ? Math.abs(placed(idle.s, rearHoof(framesOf(idle.dir, idle.s)[0]!)) - placed(s, rearHoof(framesOf(dir, s)[s.creature_clip!.lead!]!)))
+      : 0;
+    const aside = Math.ceil(((5 + spread) * 1000) / (s.creature_clip!.fit_permille ?? 1000));
     for (const dx of [-aside, aside]) {
       const frames = framesOf(dir, s).map((f, i) => (i === 1 ? f.map(([x, y]): Pixel => [x + dx, y]) : f));
       expect(leadOutside(s, frames, idleOf(s)), `moved ${dx}`).toBeGreaterThan(0);
