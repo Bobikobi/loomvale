@@ -132,6 +132,12 @@ export class PaintedBlades {
   /** the foot skirt of the walker (see SKIRT) and whether the rule is on (the stills switch it to compare) */
   private readonly skirt: Blade[] = [];
   rule = true;
+  /** the share of the skirt's own blade height that is cut off the walker's bottom (the rest of the hide is the blades' own, ragged); the stills try values */
+  cutK = 0.75;
+  /** the rows of the walker's bottom the grass hides now, in art px (eased); read by the footing pass that crops her */
+  hide = 0;
+  /** where `hide` is heading (art px), for the stills to wait on */
+  hideGoal = 0;
   /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
   private keeps: Occluder[] = [];
   private occ: Occluder[] = [];
@@ -582,6 +588,8 @@ export class PaintedBlades {
       b.spr.setVisible(false);
       this.skirt.push(b);
     }
+    let sum = 0;
+    let count = 0;
     this.skirt.forEach((b, slot) => {
       const on = show && slot < n;
       if (!on) {
@@ -605,6 +613,8 @@ export class PaintedBlades {
         b.gh = p.h;
         b.shown = 99;
       }
+      sum += b.gh;
+      count++;
       b.fx = fx;
       b.fy = fy;
       b.spr.setPosition(this.x + fx / this.art, this.y + fy / this.art);
@@ -613,6 +623,10 @@ export class PaintedBlades {
       b.spr.setDepth(dc + fy / this.art + 0.02 + b.spec.tie);
       this.sway(b, ft.ax, ft.ay, t, dt, wind);
     });
+    const goal = count > 0 ? (sum / count) * this.cutK : 0;
+    this.hideGoal = goal;
+    this.hide += (goal - this.hide) * (1 - Math.exp(-dt / 0.1));
+    if (goal === 0 && this.hide < 0.5) this.hide = 0;
   }
 
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */

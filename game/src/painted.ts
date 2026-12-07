@@ -1740,7 +1740,12 @@ export class PaintedMount {
     const p = this.world.player;
     const [ox, oy] = this.origin;
     const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
-    const row = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
+    const foot = (p.depth - oy) * ART;
+    const wall = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, foot - 1) : undefined;
+    // the grass hides her bottom by its own height (blades.hide, art px): the same crop, at the higher of the two rows
+    const hide = Math.round(this.blades?.hide ?? 0);
+    const grass = hide > 0 && !this.world.falling && (this.footed || !p.isCropped) ? foot - hide : undefined;
+    const row = wall === undefined ? grass : grass === undefined ? wall : Math.min(wall, grass);
     if (row === undefined) {
       if (this.footed) {
         p.setCrop();
@@ -1753,7 +1758,7 @@ export class PaintedMount {
       const step = s.scaleY * ART;
       s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
     }
-    this.contact?.setVisible(false);
+    if (wall !== undefined) this.contact?.setVisible(false);
     this.footed = true;
   }
 
