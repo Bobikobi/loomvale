@@ -27,6 +27,18 @@ export const LEAP_COVERS_MS = 1500;
 /** How long the eye's trail lasts on the leap, ms (the owner's liked demo: gone within about 250). */
 export const TRAIL_MS = 250;
 
+/**
+ * How much of the head's rise the eye trail shows. The head climbs more than it travels in the leap, so a streak along its true path
+ * hangs down from the eye across the muzzle; this share of it runs back from the eye and still leans the way the head came.
+ */
+export const TRAIL_RISE = 0.2;
+
+/** The streak as drawn: where the eye has been, oldest first, with all but `TRAIL_RISE` of the height difference to the newest taken out. */
+export function trailShape<P extends { x: number; y: number }>(points: readonly P[]): P[] {
+  const head = points[points.length - 1];
+  return head ? points.map((p) => ({ ...p, y: head.y + (p.y - head.y) * TRAIL_RISE })) : [];
+}
+
 /** The shadow while the body is up: this share of its size and of its strength at the top of the arc (it grows back at the landing). */
 export const SHADOW_AT_PEAK = { size: 0.7, strength: 0.55 } as const;
 

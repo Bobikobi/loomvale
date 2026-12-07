@@ -1,7 +1,7 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape } from '../src/bite-plan';
 
 const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
@@ -102,3 +102,17 @@ describe('the feint', () => {
   });
 });
 
+
+describe('the eye trail runs back from the eye, it does not hang from it', () => {
+  test('on the sheet\'s own path with the arc, every drawn piece runs more along than down', () => {
+    // the eye in game px at each frame of the way in: the sheet's own, at its scale, lifted by the arc
+    const path = [];
+    for (let f = BITE_FRAMES.crouch; f <= Math.floor(BITE_FRAMES.contact); f++) path.push({ x: BITE_EYE[f]![0] * 0.1875, y: BITE_EYE[f]![1] * 0.1875 - leapLift(f) });
+    const drawn = trailShape(path);
+    expect(drawn.at(-1)).toEqual(path.at(-1));
+    for (let i = 1; i < drawn.length; i++) expect(Math.abs(drawn[i]!.y - drawn[i - 1]!.y)).toBeLessThanOrEqual(Math.abs(drawn[i]!.x - drawn[i - 1]!.x) + 1e-9);
+    // and the whole of it drops less than half of what it runs
+    expect(Math.abs(drawn[0]!.y - drawn.at(-1)!.y)).toBeLessThan(Math.abs(drawn[0]!.x - drawn.at(-1)!.x) / 2);
+    expect(trailShape([])).toEqual([]);
+  });
+});
