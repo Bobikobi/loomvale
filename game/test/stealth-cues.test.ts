@@ -40,6 +40,7 @@ import {
   bangAt,
   firstStep,
   flareAt,
+  DRAWN_EYE,
   GLOW_REACH,
   glowAt,
   glowPixels,
@@ -195,15 +196,15 @@ describe("the bank wolf's eyes", () => {
   });
 
   test('the glow is soft and round: bright by the eyes, fading to nothing, no more than 4 art px out, the eyes clear', () => {
-    for (const [rings, eyes] of [[WOLF_EYES.halo, 2], [WOLF_EYES.flare, 2], [WOLF_EYES.halo, 1], [WOLF_EYES.flare, 1]] as const) {
-      const g = glowPixels(rings, eyes);
-      const r = Math.min(rings.length, GLOW_REACH);
-      const eyeBoxes = (eyes === 2 ? [r, r + WOLF_EYES.size + WOLF_EYES.gap] : [r]).map((x) => ({ x0: x, y0: r }));
+    for (const [rings, eyes, size] of [[WOLF_EYES.halo, 2, 2], [WOLF_EYES.flare, 2, 2], [DRAWN_EYE.halo, 1, DRAWN_EYE.size], [DRAWN_EYE.flare, 1, DRAWN_EYE.size]] as const) {
+      const g = glowPixels(rings, eyes, size);
+      const r = rings.length;
+      const eyeBoxes = (eyes === 2 ? [r, r + size + WOLF_EYES.gap] : [r]).map((x) => ({ x0: x, y0: r }));
       const dist = (p: { x: number; y: number }) =>
-        Math.min(...eyeBoxes.map((e) => Math.hypot(Math.max(e.x0 - (p.x + 0.5) / g.sub, 0, (p.x + 0.5) / g.sub - e.x0 - WOLF_EYES.size), Math.max(e.y0 - (p.y + 0.5) / g.sub, 0, (p.y + 0.5) / g.sub - e.y0 - WOLF_EYES.size))));
+        Math.min(...eyeBoxes.map((e) => Math.hypot(Math.max(e.x0 - (p.x + 0.5) / g.sub, 0, (p.x + 0.5) / g.sub - e.x0 - size), Math.max(e.y0 - (p.y + 0.5) / g.sub, 0, (p.y + 0.5) / g.sub - e.y0 - size))));
       for (const p of g.px) {
         expect(dist(p)).toBeGreaterThan(0); // the eye itself is clear
-        expect(dist(p)).toBeLessThanOrEqual(GLOW_REACH);
+        expect(dist(p)).toBeLessThanOrEqual(rings.length);
         expect(p.a).toBeGreaterThan(0);
         expect(p.a).toBeLessThanOrEqual(rings[0]!);
       }
@@ -231,10 +232,24 @@ describe("the bank wolf's eyes", () => {
     }
   });
 
-  test('the flare is one ring wider than the glow, brighter ring for ring, and still within 4 art px', () => {
-    expect(WOLF_EYES.flare.length).toBe(WOLF_EYES.halo.length + 1);
-    expect(WOLF_EYES.flare.length).toBeLessThanOrEqual(GLOW_REACH);
+  test('the flare is wider than the glow, and brighter ring for ring', () => {
+    expect([glowPixels(WOLF_EYES.flare).w, glowPixels(WOLF_EYES.flare).h]).toEqual([16, 12]);
     WOLF_EYES.halo.forEach((a, i) => expect(WOLF_EYES.flare[i]).toBeGreaterThan(a));
+  });
+
+  test("the drawn wolf's eye is 2 art px of the rich sheets, a quarter game px each, and its glow reaches at most 4 art px from it", () => {
+    expect(DRAWN_EYE.unit).toBe(0.25);
+    expect(DRAWN_EYE.size).toBeLessThanOrEqual(2);
+    expect(DRAWN_EYE.halo.length).toBeLessThanOrEqual(GLOW_REACH);
+    expect(DRAWN_EYE.flare.length).toBeLessThanOrEqual(GLOW_REACH);
+    expect(DRAWN_EYE.flare.length).toBeGreaterThan(DRAWN_EYE.halo.length);
+    DRAWN_EYE.halo.forEach((a, i) => expect(DRAWN_EYE.flare[i]).toBeGreaterThan(a));
+    // the strongest light on the drawn wolf stays a soft one: a share of the full red, never the full red
+    expect(DRAWN_EYE.flare[0]).toBeLessThanOrEqual(0.8);
+    const halo = glowPixels(DRAWN_EYE.halo, 1, DRAWN_EYE.size);
+    expect([halo.w, halo.h]).toEqual([DRAWN_EYE.size + 2 * DRAWN_EYE.halo.length, DRAWN_EYE.size + 2 * DRAWN_EYE.halo.length]);
+    // across the whole texture, in game px: a pixel is `unit` game px, and the glow spans no more than eye + 2 * 4 art px
+    expect(halo.w * DRAWN_EYE.unit).toBeLessThanOrEqual((DRAWN_EYE.size + 2 * GLOW_REACH) * DRAWN_EYE.unit);
   });
 
   test('no other light, eye pair or prop takes the red: it is written in one place', () => {

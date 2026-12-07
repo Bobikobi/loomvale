@@ -101,7 +101,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -975,8 +975,9 @@ export class WorldScene extends Phaser.Scene {
       px(red, 0, 0, 1, size);
       px(red, 2, 0, 1, size);
     });
-    for (const [tex, rings, eyes] of [['fx-wolf-halo', WOLF_EYES.halo, 2], ['fx-wolf-flare', WOLF_EYES.flare, 2], ['fx-wolf-halo1', WOLF_EYES.halo, 1], ['fx-wolf-flare1', WOLF_EYES.flare, 1]] as const) {
-      const glow = glowPixels(rings, eyes);
+    // the drawn wolf's glow is in the rich sheets' art px (a quarter of a game px), the fallback still's in game px
+    for (const [tex, rings, eyes, eye] of [['fx-wolf-halo', WOLF_EYES.halo, 2, size], ['fx-wolf-flare', WOLF_EYES.flare, 2, size], ['fx-wolf-halo1', DRAWN_EYE.halo, 1, DRAWN_EYE.size], ['fx-wolf-flare1', DRAWN_EYE.flare, 1, DRAWN_EYE.size]] as const) {
+      const glow = glowPixels(rings, eyes, eye);
       make(tex, glow.w * glow.sub, glow.h * glow.sub, () => {
         for (const p of glow.px) g.fillStyle(red, p.a).fillRect(p.x, p.y, 1, 1);
       });
@@ -1393,14 +1394,14 @@ export class WorldScene extends Phaser.Scene {
         const spr = kitSprite(this, cx, bottom, p.sprite, 0).setOrigin(0.5, 1).setDepth(p.solid ? bottom : DEPTH.flat);
         const rule = p.id === undefined ? undefined : hazardsOf(this.b).find((h) => h.id === p.id);
         // a walking wolf shows only its eyes at night: the pair over its glow, and the flare as it sees the player
-        const glow = (tex: string, depth: number) =>
-          this.add.image(cx, bottom - unit.h / 2, tex).setOrigin(0.5).setScale(1 / GLOW_SUB).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        const glow = (tex: string, depth: number, art = 1) =>
+          this.add.image(cx, bottom - unit.h / 2, tex).setOrigin(0.5).setScale(art / GLOW_SUB).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
         // a wolf with all its drawn sheets is drawn from them (#847) and keeps one glow point on its own eye; with any sheet missing it stays the 16 px still and its pair
         const creature = p.hazard.kind === 'predator' ? this.drawnCreature(p.sprite) : undefined;
         const eyes = rule?.round && !creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eyes').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const halo = rule?.round ? glow(creature ? 'fx-wolf-halo1' : 'fx-wolf-halo', DEPTH.glow - 0.5) : undefined;
-        const flare = rule?.round ? glow(creature ? 'fx-wolf-flare1' : 'fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
+        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(DEPTH.glow).setVisible(false) : undefined;
+        const halo = rule?.round ? glow(creature ? 'fx-wolf-halo1' : 'fx-wolf-halo', DEPTH.glow - 0.5, creature ? DRAWN_EYE.unit : 1) : undefined;
+        const flare = rule?.round ? glow(creature ? 'fx-wolf-flare1' : 'fx-wolf-flare', DEPTH.glow - 0.25, creature ? DRAWN_EYE.unit : 1) : undefined;
         // its den and its tracks stay by day (denMarks): flat on the ground under everything that walks
         const marks: Phaser.GameObjects.Image[] = [];
         if (rule && p.hazard.kind === 'predator') {
@@ -4159,10 +4160,12 @@ export class WorldScene extends Phaser.Scene {
           continue;
         }
         // one red point on the side wolf's eye, two close ones between the front wolf's; none from behind
-        h.gaze?.setTexture(found.view === 'front' ? 'fx-wolf-eye2' : 'fx-wolf-eye1').setPosition(Math.round(head.x), Math.round(head.y)).setVisible(wolfGlowShown(awake, false));
-        halo?.setPosition(Math.round(head.x), Math.round(head.y)).setAngle(0).setVisible(wolfGlowShown(awake, false));
+        const hx4 = Math.round(head.x * 4) / 4;
+        const hy4 = Math.round(head.y * 4) / 4;
+        h.gaze?.setTexture(found.view === 'front' ? 'fx-wolf-eye2' : 'fx-wolf-eye1').setPosition(hx4, hy4).setVisible(wolfGlowShown(awake, false));
+        halo?.setPosition(hx4, hy4).setAngle(0).setVisible(wolfGlowShown(awake, false));
         const flared = awake && hunting ? flareAt(since) : 0;
-        flare?.setPosition(Math.round(head.x), Math.round(head.y)).setAngle(0).setAlpha(flared).setVisible(flared > 0);
+        flare?.setPosition(hx4, hy4).setAngle(0).setAlpha(flared).setVisible(flared > 0);
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));

@@ -9,7 +9,7 @@ import { ROOT_EASE_MS, WalkWatch, biteStand, creatureClipFor, creatureOf, creatu
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
-import { glowPixels, WOLF_EYES, wolfGlowShown } from '../src/predator';
+import { DRAWN_EYE, glowPixels, WOLF_EYES, wolfGlowShown } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -163,15 +163,13 @@ describe('where a wolf rests before a bite', () => {
 });
 
 describe('the glow on the drawn eye', () => {
-  test('one glow point has the pair its rings and one eye wide, the same strengths', () => {
-    const pair = glowPixels(WOLF_EYES.halo);
-    const one = glowPixels(WOLF_EYES.halo, 1);
-    expect(one.h).toBe(pair.h);
-    expect(one.w).toBe(WOLF_EYES.size + 2 * WOLF_EYES.halo.length);
-    expect(Math.max(...one.px.map((p) => p.a))).toBeLessThanOrEqual(WOLF_EYES.halo[0]!);
-    // the eye itself is left clear
-    const from = WOLF_EYES.halo.length * one.sub;
-    const to = from + WOLF_EYES.size * one.sub;
+  test("one glow point is the drawn eye's own 2 art px with its rings, and leaves the eye clear", () => {
+    const one = glowPixels(DRAWN_EYE.halo, 1, DRAWN_EYE.size);
+    expect(one.w).toBe(DRAWN_EYE.size + 2 * DRAWN_EYE.halo.length);
+    expect(one.h).toBe(one.w);
+    expect(Math.max(...one.px.map((p) => p.a))).toBeLessThanOrEqual(DRAWN_EYE.halo[0]!);
+    const from = DRAWN_EYE.halo.length * one.sub;
+    const to = from + DRAWN_EYE.size * one.sub;
     expect(one.px.some((p) => p.x >= from && p.x < to && p.y >= from && p.y < to)).toBe(false);
   });
 });

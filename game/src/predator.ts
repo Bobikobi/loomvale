@@ -41,11 +41,24 @@ export const WOLF_EYES = {
   gap: 2,
   /** the steady glow: the red added as light at these strengths, in rings 1, 2 and 3 px out */
   halo: [0.4, 0.2, 0.08],
-  /** the flare as the wolf sees the player: one ring wider, and every ring brighter (it never reaches past GLOW_REACH) */
-  flare: [0.9, 0.6, 0.32, 0.14],
+  /** the flare as the wolf sees the player: two rings wider, and every ring brighter */
+  flare: [0.9, 0.65, 0.45, 0.28, 0.12],
 } as const;
 
-/** The most art px a glow reaches from the eye's own 2x2 (the manager's check on the leap clip, 07.12); the rings are no longer than this. */
+/**
+ * The glow on the drawn wolf's own eye (the manager's check on the leap clip, 07.12), in art px of the rich sheets (`unit` game px
+ * each, a quarter): the eye itself 2 art px, lit red, in a soft round fall-off that reaches at most `GLOW_REACH` art px from it. The
+ * 16 px fallback still keeps `WOLF_EYES` and its game px.
+ */
+export const DRAWN_EYE = {
+  size: 2,
+  unit: 0.25,
+  halo: [0.5, 0.28, 0.1],
+  /** one ring wider, and every ring brighter */
+  flare: [0.8, 0.5, 0.28, 0.12],
+} as const;
+
+/** The most art px the drawn eye's glow reaches from the eye's own 2x2 (the manager's check on the leap clip, 07.12); the drawn rings are no longer than this. */
 export const GLOW_REACH = 4;
 
 /** Texture pixels to the art px in a glow texture: the falloff is drawn finer than the game's grid so it has no stair-step edge. */
@@ -70,12 +83,12 @@ export function glowAt(d: number, rings: readonly number[]): number {
 /**
  * A soft round glow around the eye (or the pair) as a texture, `GLOW_SUB` texture pixels to the art px: each pixel takes `glowAt` of
  * its distance (in art px, from the pixel's middle) to the nearer eye box, so the light is round, fades to nothing at the last ring
- * and never reaches more than `GLOW_REACH` art px from an eye. The eyes themselves are left clear (the sheet or the eye image draws them).
+ * and never reaches past the last ring from an eye box of `size` art px. The eyes themselves are left clear (the sheet or the eye image draws them).
  * `w` and `h` are in art px; `px` are in texture pixels.
  */
-export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2): { w: number; h: number; sub: number; px: { x: number; y: number; a: number }[] } {
-  const { size, gap } = WOLF_EYES;
-  const r = Math.min(rings.length, GLOW_REACH);
+export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2, size: number = WOLF_EYES.size): { w: number; h: number; sub: number; px: { x: number; y: number; a: number }[] } {
+  const { gap } = WOLF_EYES;
+  const r = rings.length;
   const sub = GLOW_SUB;
   // the drawn wolf (#847) shows one eye from the side, and its two eyes sit closer than the old pair: one glow point, `eyes` 1
   const starts = eyes === 2 ? [r, r + size + gap] : [r];
@@ -86,7 +99,7 @@ export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2): { w: numb
   for (let y = 0; y < h * sub; y++) {
     for (let x = 0; x < w * sub; x++) {
       const d = Math.min(...starts.map((ex) => Math.hypot(out((x + 0.5) / sub, ex), out((y + 0.5) / sub, r))));
-      const a = d > 0 ? glowAt(d, rings.slice(0, r)) : 0;
+      const a = d > 0 ? glowAt(d, rings) : 0;
       if (a > 0) px.push({ x, y, a });
     }
   }
