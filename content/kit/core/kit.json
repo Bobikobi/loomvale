@@ -54,16 +54,30 @@
     "sprites": {
       "chars/elder": {
         "file": "chars/elder.png",
-        "w": 16,
-        "h": 24,
-        "scale": 1.25
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "skin",
+          "grey"
+        ],
+        "scale": 0.92
       },
       "chars/elder_blink": {
         "file": "chars/elder_blink.png",
-        "w": 16,
-        "h": 24,
+        "w": 128,
+        "h": 128,
         "frames": 2,
-        "scale": 1.25
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "skin",
+          "grey"
+        ],
+        "scale": 0.92
       },
       "chars/player_idle_down": {
         "file": "chars/player_idle_down.png",
@@ -88,16 +102,30 @@
       },
       "chars/trader": {
         "file": "chars/trader.png",
-        "w": 16,
-        "h": 24,
-        "scale": 1.37
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "red",
+          "skin"
+        ],
+        "scale": 1.0
       },
       "chars/trader_blink": {
         "file": "chars/trader_blink.png",
-        "w": 16,
-        "h": 24,
+        "w": 128,
+        "h": 128,
         "frames": 2,
-        "scale": 1.37
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "red",
+          "skin"
+        ],
+        "scale": 1.0
       },
       "chars/woman_idle_down": {
         "file": "chars/woman_idle_down.png",

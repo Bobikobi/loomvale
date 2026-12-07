@@ -527,6 +527,8 @@ export class WorldScene extends Phaser.Scene {
   private litBy = new Map<string, string>();
   private tops = new Map<string, number>();
   private npcAt = new Map<string, string>();
+  /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
+  readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
   private doors = new Map<string, string>();
   /** the shop the player is inside, while they are */
@@ -1922,6 +1924,7 @@ export class WorldScene extends Phaser.Scene {
       const drawn = (unitOf(npc.sprite)?.h ?? 24) * fitOf(npc.sprite);
       if (RICH.motion) this.breathers.push({ imgs: cut ? [img, cut] : [img], id, height: drawn * (ART_PX / T), dh: 0 });
       this.npcAt.set(key(t[0], t[1]), id);
+      this.people.push(img);
       this.tops.set(key(t[0], t[1]), drawn);
     }
   }
