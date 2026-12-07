@@ -113,6 +113,54 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   return r;
 }
 
+/**
+ * A sprite drawn in front of a caster: its bounds and frame as a caster's (CasterView, no feet), and its frame's alpha (`aw` x `ah`, the frame's own cut at 0, 0): one byte a
+ * pixel, or with `step` 4 the alpha byte of RGBA pixels.
+ */
+export interface CasterCover {
+  view: Omit<CasterView, 'footY'>;
+  alpha: ArrayLike<number>;
+  aw: number;
+  ah: number;
+  step?: 1 | 4;
+}
+
+/**
+ * Takes out of a laid caster every pixel a sprite drawn in front of it covers (its alpha 128 and up under the pixel's centre), so what stands before a lit body (a bush, the
+ * grass over her feet) keeps the ground's light and does not take the body's. Run after readyLights, so the body's mean shade is still its whole body's. How many it took.
+ */
+export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art: number, ox: number, oy: number): number {
+  let taken = 0;
+  for (const c of covers) {
+    const v = c.view;
+    const step = c.step ?? 1;
+    const at = step - 1;
+    const i0 = Math.max(0, Math.floor((v.bx - ox) * art) - r.x);
+    const j0 = Math.max(0, Math.floor((v.by - oy) * art) - r.y);
+    const i1 = Math.min(r.w, Math.ceil((v.bx + v.bw - ox) * art) - r.x + 1);
+    const j1 = Math.min(r.h, Math.ceil((v.by + v.bh - oy) * art) - r.y + 1);
+    for (let j = j0; j < j1; j++) {
+      const fv = (oy + (r.y + j + 0.5) / art - v.by) / v.bh;
+      if (fv < 0 || fv >= 1) continue;
+      const py = Math.floor(v.cutY + fv * v.cutH);
+      if (py < 0 || py >= c.ah) continue;
+      for (let i = i0; i < i1; i++) {
+        const k = j * r.w + i;
+        if (!r.mask[k]) continue;
+        let fu = (ox + (r.x + i + 0.5) / art - v.bx) / v.bw;
+        if (fu < 0 || fu >= 1) continue;
+        if (v.flipX) fu = 1 - fu;
+        const px = Math.floor(v.cutX + fu * v.cutW);
+        if (px < 0 || px >= c.aw) continue;
+        if (c.alpha[(py * c.aw + px) * step + at]! < 128) continue;
+        r.mask[k] = 0;
+        taken++;
+      }
+    }
+  }
+  return taken;
+}
+
 /** The smooth level at every quarter art px of the distance, per radius (poolSmoothLevel, made once per radius). */
 const SMOOTH = new Map<number, Float32Array>();
 function smoothOf(R: number): Float32Array {

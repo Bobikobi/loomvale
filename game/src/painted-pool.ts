@@ -20,7 +20,7 @@
 import * as Phaser from 'phaser';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type CasterLight, type CasterRaster, type CasterView, type SheetMaps, lightCaster, rasterCaster, readyLights } from './pool-casters';
+import { type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, coverCaster, lightCaster, rasterCaster, readyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit. */
@@ -63,6 +63,8 @@ export interface PoolCaster {
   key: string;
   view: CasterView;
   maps: SheetMaps;
+  /** the sprites drawn in front of it over its bounds, each with a key that names its frame and where it stands (they keep the ground's light) */
+  covers?: readonly (CasterCover & { key: string })[];
 }
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
@@ -169,7 +171,7 @@ interface Box {
 
 export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterMs: 0, covered: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -314,7 +316,7 @@ export class PaintedPool {
     const castKey = casters
       .map((c) => {
         const v = c.view;
-        return `${c.key},${Math.floor((v.bx - landOx) * ART)},${Math.floor((v.by - landOy) * ART)},${Math.ceil(v.bw * ART)},${Math.ceil(v.bh * ART)},${Math.round((v.footY - landOy) * ART)}`;
+        return `${c.key},${Math.floor((v.bx - landOx) * ART)},${Math.floor((v.by - landOy) * ART)},${Math.ceil(v.bw * ART)},${Math.ceil(v.bh * ART)},${Math.round((v.footY - landOy) * ART)}${(c.covers ?? []).map((o) => `+${o.key}`).join('')}`;
       })
       .join('|');
     const key = `${castKey};${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}`;
@@ -390,6 +392,8 @@ export class PaintedPool {
     if (this.casterLevels.length < lights.length) this.casterLevels = new Float32Array(lights.length);
     const levels = this.casterLevels;
     const ready = readyLights(r, lights);
+    // what stands in front of her keeps the ground's light (taken out after her mean is read, so her shading is her whole body's)
+    if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
     const out = ct.u32;
     out.fill(0);
     for (let j = 0; j < r.h; j++) {

@@ -86,3 +86,39 @@ export class NormalMaps {
     this.counts.ready++;
   }
 }
+
+/**
+ * The alpha of a texture's frame (one byte a pixel, the frame's own cut), read once through a canvas and kept: what the night's pool needs of a sprite drawn in front of a lit
+ * body (pool-casters.ts `coverCaster`). undefined where the frame has no picture the page can read (a render texture, a picture from elsewhere).
+ */
+export class FrameAlpha {
+  private readonly seen = new Map<string, { alpha: Uint8Array; w: number; h: number } | undefined>();
+
+  of(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
+    const key = `${frame.texture.key}#${frame.name}`;
+    if (this.seen.has(key)) return this.seen.get(key);
+    let got: { alpha: Uint8Array; w: number; h: number } | undefined;
+    const src = frame.source.image as unknown;
+    const w = frame.cutWidth;
+    const h = frame.cutHeight;
+    if (w > 0 && h > 0 && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        ctx.drawImage(src, frame.cutX, frame.cutY, w, h, 0, 0, w, h);
+        try {
+          const d = ctx.getImageData(0, 0, w, h).data;
+          const alpha = new Uint8Array(w * h);
+          for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3]!;
+          got = { alpha, w, h };
+        } catch {
+          got = undefined;
+        }
+      }
+    }
+    this.seen.set(key, got);
+    return got;
+  }
+}
