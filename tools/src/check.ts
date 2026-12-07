@@ -1156,7 +1156,8 @@ export function checkKits(a: Assembled): Issue[] {
       }
       // A sprite the normal maps cover carries a current one (tools/src/kit/normals.ts; the depth track, public #1204)
       if (normalsCover(kitId, name)) {
-        normalsLock ??= readNormalsLock(join(kit.dir, '..', '..', '..'));
+        // the lock is the repository's, wherever the content was read from (a test reads a copy of it)
+        normalsLock ??= readNormalsLock(REPO_ROOT);
         const nf = normalFileOf(s.file);
         const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs));
         if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
