@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { ROOT_EASE_MS, WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { glowPixels, WOLF_EYES } from '../src/predator';
@@ -39,8 +39,8 @@ describe('the wolf finds its sheet by its heading', () => {
     expect(hazardsOf(b).filter((h) => h.kind === 'predator').length).toBeGreaterThanOrEqual(3);
   });
 
-  test('every verb and facing finds a sheet: six sheets, eight frames each, the left one for both sides', () => {
-    expect(creatureSheets(sprites, 'core/wolf')).toHaveLength(6);
+  test('every verb and facing finds a sheet: six sheets of walk and idle, eight frames each, the left one for both sides (and the bite, below)', () => {
+    expect(creatureSheets(sprites, 'core/wolf')).toHaveLength(7);
     const faces: [Dir, string, boolean][] = [['left', 'left', false], ['right', 'left', true], ['down', 'front', false], ['up', 'back', false]];
     for (const verb of ['walk', 'idle'] as const) {
       for (const [dir, view, flip] of faces) {
@@ -143,5 +143,47 @@ describe('the roe in the shipped kit grazes, drinks and stands on guard', () => 
     expect(led).toEqual(['core/base-kit:creatures/roe_graze_left']);
     for (const dir of ['left', 'right'] as const) expect(wildSheet(sprites, 'core/roe', 'lowered', 'GRAZE', dir).found, dir).toMatchObject({ lead: 3, frames: 10 });
     expect(wildSheet(sprites, 'core/roe', 'lowered', 'GRAZE', 'down').found).toMatchObject({ lead: 0, frames: 8 });
+  });
+});
+
+describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)', () => {
+  test('one side sheet of 13 frames at 70 ms on a 160 px canvas, for both sides; the front and the back keep the code lunge', () => {
+    const left = creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!;
+    const right = creatureClipFor(sprites, 'core/wolf', 'bite', 'right')!;
+    expect(left).toMatchObject({ key: 'core/base-kit:creatures/wolf_bite_left', view: 'left', flip: false, frames: 13, frame_ms: 70, w: 160, h: 128, fit: 1, root_dx: -24 });
+    expect(right).toMatchObject({ key: left.key, flip: true, root_dx: -24 });
+    expect(creatureClipFor(sprites, 'core/wolf', 'bite', 'down')).toBeUndefined();
+    expect(creatureClipFor(sprites, 'core/wolf', 'bite', 'up')).toBeUndefined();
+    expect(creatureClipFor(sprites, 'core/wolf', 'walk', 'left')!.root_dx).toBe(0);
+  });
+
+  test('its first frame stands where the idle does: the same ground point and eye, 56 px in from the sheet\'s left', () => {
+    const bite = creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!;
+    const idle = creatureClipFor(sprites, 'core/wolf', 'idle', 'left')!;
+    expect(bite.anchor).toEqual([idle.anchor[0] + 56, idle.anchor[1]]);
+    expect(bite.head).toEqual([idle.head![0] + 56, idle.head![1]]);
+  });
+
+  test('a one-shot clip plays each frame once and then is over', () => {
+    const c = { frames: 13, frame_ms: 70 };
+    expect(oneShotFrame(0, c)).toBe(0);
+    expect(oneShotFrame(69, c)).toBe(0);
+    expect(oneShotFrame(70, c)).toBe(1);
+    expect(oneShotFrame(12 * 70 + 69, c)).toBe(12);
+    expect(oneShotFrame(13 * 70, c)).toBeUndefined();
+    expect(oneShotFrame(-5, c)).toBe(0);
+  });
+
+  test('the root shift is the sheet\'s own pixels at its scale, toward the left of the sheet and mirrored for the flipped side', () => {
+    expect(rootShift({ root_dx: -24, flip: false }, 0.25)).toBeCloseTo(-6, 9);
+    expect(rootShift({ root_dx: -24, flip: true }, 0.25)).toBeCloseTo(6, 9);
+    expect(rootShift({ root_dx: 0, flip: true }, 0.25)).toBe(0);
+  });
+
+  test('the shift holds while the wolf stands and eases out over the ease time once it walks', () => {
+    expect(rootHeld(0)).toBe(1);
+    expect(rootHeld(ROOT_EASE_MS / 2)).toBeCloseTo(0.5, 9);
+    expect(rootHeld(ROOT_EASE_MS)).toBe(0);
+    expect(rootHeld(ROOT_EASE_MS * 3)).toBe(0);
   });
 });

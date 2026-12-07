@@ -4,7 +4,7 @@
   "name": "wolf",
   "fit_permille": 1000,
   "which": {
-    "left": "the final side wolf with the owner's red eye E4b: walk and idle of the 22.11 angle trial (#820)",
+    "left": "the final side wolf with the owner's red eye E4b: walk and idle of the 22.11 angle trial (#820); the bite is the leap the owner liked on 22.11 (wolf-bite-leap-card-2211): 13 frames on a 160 px canvas, the stand 56 px in from the left, the wolf 24 px further forward at the end",
     "front": "the second tries of the walk and idle (seed 302), #832",
     "back": "version A, the first back still turned grey, second tries with last_frame (seed 303), #832 and #834"
   },
@@ -83,6 +83,35 @@
         "42f8ffb84297c0a7",
         "d3fcf6c4907b1123",
         "c0aefea9d5a8d6bd"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "bite",
+      "frame_ms": 70,
+      "canvas": [
+        160,
+        128
+      ],
+      "offset": [
+        56,
+        0
+      ],
+      "root_dx": -24,
+      "frames": [
+        "9e095bec7fdcb18c",
+        "b4c19f9a5ca78656",
+        "3e2b06557223f04f",
+        "75043f2bd46e07b5",
+        "b22d23300391f94e",
+        "f103f5d5103ce582",
+        "8fa8f3dccef4ba9c",
+        "821cebf0302d52ca",
+        "51b434d9981f0361",
+        "6af3a6cde431e918",
+        "2f462d3a1b7c8b7a",
+        "0212c64b32151b0b",
+        "387143ac2ca6b51a"
       ]
     },
     {

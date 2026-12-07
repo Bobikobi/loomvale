@@ -9147,6 +9147,36 @@
         },
         "scale": 0.7
       },
+      "creatures/wolf_bite_left": {
+        "file": "creatures/wolf_bite_left.png",
+        "w": 160,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "wolf-fur-1",
+          "wolf-fur-2",
+          "wolf-fur-3",
+          "wolf-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/wolf",
+          "view": "left",
+          "verb": "bite",
+          "frame_ms": 70,
+          "anchor": [
+            110,
+            91
+          ],
+          "root_dx": -24,
+          "fit_permille": 1000,
+          "head": [
+            77,
+            59
+          ]
+        },
+        "scale": 0.75
+      },
       "creatures/wolf_walk_front": {
         "file": "creatures/wolf_walk_front.png",
         "w": 128,
