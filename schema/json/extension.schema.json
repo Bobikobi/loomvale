@@ -25071,7 +25071,7 @@
                           ]
                         },
                         "verb": {
-                          "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) or run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster).",
+                          "description": "What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster) or bite (one play, from the bite the kernel tells: the creature leaps and bites, then stands where it landed, see `root_dx`).",
                           "anyOf": [
                             {
                               "const": "walk",
@@ -25095,6 +25095,10 @@
                             },
                             {
                               "const": "run",
+                              "type": "string"
+                            },
+                            {
+                              "const": "bite",
                               "type": "string"
                             }
                           ]
@@ -25134,6 +25138,12 @@
                           "minimum": 100,
                           "maximum": 4000,
                           "description": "The factor the clip shows at on top of its density's base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.",
+                          "type": "integer"
+                        },
+                        "root_dx": {
+                          "minimum": -128,
+                          "maximum": 128,
+                          "description": "Root motion of a one-shot clip (bite), in pixels of the frame along its x: how far the creature has moved from its first frame to its last, negative toward the left of the sheet. When the clip ends the world moves the creature by it (mirrored for the flipped right view) and draws the stand there, so the creature does not slide back to where the leap began; the shift eases out once it walks. Left out, 0.",
                           "type": "integer"
                         },
                         "head": {
