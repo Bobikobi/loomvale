@@ -201,8 +201,8 @@ export interface Occluder {
   m: Uint8Array;
 }
 
-/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down; with `lower` it is, per column, that many rows up from the column's own bottom. */
-export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number): Occluder | null {
+/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down, or what `band(first and last column of the lowest row, that row, rows spanned)` says; with `lower` it is, per column, that many rows up from the column's own bottom. */
+export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number, band?: (left: number, right: number, bottom: number, span: number) => number): Occluder | null {
   const m = new Uint8Array(w * h);
   let top = -1;
   let bot = -1;
@@ -229,8 +229,34 @@ export function occluderOf(x: number, y: number, w: number, h: number, solid: (i
     }
     return { x, y, w, h, m };
   }
-  const band = Math.floor((bot - top + 1) * FOOT_BAND);
-  for (let j = bot - band + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
+  let rows = Math.floor((bot - top + 1) * FOOT_BAND);
+  if (band) {
+    // the band the grass's own height gives: read at the silhouette's lowest row, which is where the thing stands
+    let l = -1;
+    let r = -1;
+    for (let i = 0; i < w; i++) {
+      if (!m[bot * w + i]) continue;
+      if (l < 0) l = i;
+      r = i;
+    }
+    rows = Math.max(0, Math.floor(band(l, r, bot, bot - top + 1)));
+  }
+  if (band) {
+    // what stands: the band rises from each column's own bottom, and only in columns that reach down into it (the trunk, the foot); a crown that overhangs higher than the band is no ground
+    for (let i = 0; i < w; i++) {
+      let b = -1;
+      for (let j = h - 1; j >= 0; j--) {
+        if (m[j * w + i]) {
+          b = j;
+          break;
+        }
+      }
+      if (b <= bot - rows) continue;
+      for (let j = b - rows + 1; j <= b; j++) m[j * w + i] = 0;
+    }
+    return { x, y, w, h, m };
+  }
+  for (let j = bot - rows + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
   return { x, y, w, h, m };
 }
 
@@ -291,4 +317,40 @@ export function isWoodColour(r: number, g: number, b: number): boolean {
   const hue = 60 * (((g - b) / (max - min)) % 6);
   const h = hue < 0 ? hue + 360 : hue;
   return h >= 24 && h <= 42;
+}
+
+/**
+ * The most of a creature's body the grass may hide, by kind (share of the body's drawn height, 0 to 1): a hare or a sparrow is small, so tall grass up to the mask's edge would swallow it and its pose
+ * (alert, graze) would stop reading; a roe and a wolf are tall enough to stand in it. The walker is not capped (the owner's bar for her is the solid hide of 11 art px in tall grass).
+ */
+export const HIDE_SHARE = { small: 0.35, medium: 0.45, large: 0.5 } as const;
+
+/** The share of a creature kit key's body the grass may hide: small (sparrow, crow, hare), large (roe, wolf, lynx), medium otherwise. */
+export function hideShareOf(key: string): number {
+  if (/creatures\/(sparrow|crow|hare)/.test(key)) return HIDE_SHARE.small;
+  if (/creatures\/(roe|wolf)|lynx/.test(key)) return HIDE_SHARE.large;
+  return HIDE_SHARE.medium;
+}
+
+/** The row (land art y) the mask's edge may not go above: the foot row less `share` of the body's height. A tip above it is brought down to it. */
+export function capTip(tip: number, footY: number, bodyH: number, share: number): number {
+  return Math.max(tip, footY - bodyH * share);
+}
+
+/**
+ * The first masked row in each column of a sprite's frame, from the edge's tips (land art px per column from `x0`): per frame column `c` (0 to w - 1) the land column it shows at (the sprite's frame
+ * drawn `sx` land px per frame px from `left`, mirrored when `flip`), the tip there brought to the cap, as a frame row from `top` at `sy` land px per row; `h` where the column has no tip (nothing
+ * hidden). The pure part of the grass mask on a sprite (painted.ts stepGrassCut).
+ */
+export function maskRows(tips: ArrayLike<number>, x0: number, left: number, sx: number, top: number, sy: number, w: number, h: number, flip: boolean, cap?: number): Int32Array {
+  const out = new Int32Array(w).fill(h);
+  for (let c = 0; c < w; c++) {
+    const col = flip ? w - 1 - c : c;
+    let tip = tips[Math.floor(left + (col + 0.5) * sx) - x0];
+    if (tip === undefined || !Number.isFinite(tip)) continue;
+    if (cap !== undefined) tip = Math.max(tip, cap);
+    const row = Math.max(0, Math.round((tip - top) / sy));
+    if (row < h) out[c] = row;
+  }
+  return out;
 }
