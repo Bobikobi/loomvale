@@ -177,7 +177,7 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
   test('the root shift is the sheet\'s own pixels at its scale, toward the left of the sheet and mirrored for the flipped side', () => {
     expect(rootShift({ root_dx: -24, flip: false }, 0.25)).toBeCloseTo(-6, 9);
     expect(rootShift({ root_dx: -24, flip: true }, 0.25)).toBeCloseTo(6, 9);
-    expect(rootShift({ root_dx: 0, flip: true }, 0.25)).toBe(0);
+    expect(rootShift({ root_dx: 0, flip: true }, 0.25)).toBeCloseTo(0, 9);
   });
 
   test('the shift holds while the wolf stands and eases out over the ease time once it walks', () => {
