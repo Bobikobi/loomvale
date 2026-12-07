@@ -120,8 +120,11 @@ async function main(): Promise<void> {
 
     // the box's words, read line by line with A as the stone's lines are
     const said: string[] = [];
+    // a line is read once it is typed (its arrow shows): the box types 70 characters a second and a tap on a typing line only finishes it, so a read of half a line
+    // ("Your pac") taken beside a slow tap lost the line, or the tap came after the last line was typed and closed the box (develop red, 06.12, jump-phone)
     for (let i = 0; i < 8 && (await page.eval<boolean>(`!!document.querySelector('.dialog')`)); i++) {
-      said.push(await page.eval<string>(`document.querySelector('.dialog')?.textContent ?? ''`));
+      await page.waitFor(`(() => { const d = document.querySelector('.dialog'); return !d || !d.querySelector('.dialog-arrow')?.hidden; })()`, 'the line to be typed', 10_000);
+      said.push(await page.eval<string>(`document.querySelector('.dialog .dialog-text')?.textContent ?? ''`));
       if (i === 0) await page.screenshot(join(OUT, 'pack-box.png'));
       await page.tap('.tbtn.a');
       await page.waitFor(`true`, 'a frame');
