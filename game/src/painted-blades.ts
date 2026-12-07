@@ -127,7 +127,7 @@ interface Blade {
 const LYING = /props\/log_(fallen|mossy)$/;
 const LYING_SHARE = 0.45;
 /** the blades stood along a lying thing's lower edge: a foot every LOG_STEP art px of its length, a hair of depth over the thing */
-const LOG_STEP = 7;
+const LOG_STEP = 9;
 /** a lying thing thinner than this (rows in a column, art px) gets no blades: the tuft would bury it */
 const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
