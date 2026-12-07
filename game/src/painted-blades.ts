@@ -10,6 +10,7 @@ import * as Phaser from 'phaser';
 import { leanSignalAt, type Wind } from './wind';
 import {
   LEAN,
+  NC,
   NE,
   ORIGIN,
   SHORT_CELL,
@@ -19,6 +20,7 @@ import {
   cellSpec,
   clipFrame,
   fieldAt,
+  hash,
   keepOut,
   lean,
   meets,
@@ -43,6 +45,12 @@ const SHADE_K = 0.5;
 const MARGIN = 96;
 /** the seat under a log: under everything that stands, over the ground and its shade */
 const SEAT_DEPTH = 0.546;
+/**
+ * The grass hides the bottom of what stands in it (STYLE 7 cue 2, owner order 05.12): a skirt of blades, drawn over the walker, spaced across the feet and a little beyond. Each blade is the drawing the
+ * field gives at its own foot (a tall clump, the smaller clump at a patch's edge, the short tuft), so the height it hides is that drawing's own and follows the grass under the foot; a bare foot (a
+ * path, a stone) gets none. The skirt leans with the gust and parts round the walker like every blade.
+ */
+const SKIRT = { step: 6, reach: 7, front: 2, rows: 2 } as const;
 
 export interface BladesLoad {
   data: BladesData;
@@ -121,6 +129,9 @@ export class PaintedBlades {
   private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number }>();
   private readonly seats: Phaser.GameObjects.Image[] = [];
   private things: Thing[] = [];
+  /** the foot skirt of the walker (see SKIRT) and whether the rule is on (the stills switch it to compare) */
+  private readonly skirt: Blade[] = [];
+  rule = true;
   /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
   private keeps: Occluder[] = [];
   private occ: Occluder[] = [];
@@ -492,7 +503,7 @@ export class PaintedBlades {
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
-    for (const b of this.live) {
+    for (const b of [...this.live, ...this.skirt]) {
       b.shade = this.host.shade(b.fx, b.fy);
       const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
       b.spr.setTint((k << 16) | (k << 8) | k);
@@ -518,7 +529,6 @@ export class PaintedBlades {
     const wind = this.host.wind();
     const fx = ft.ax;
     const fy = ft.ay;
-    const gust = (b: Blade) => LEAN * leanSignalAt(b.fx, b.fy, t, wind);
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
       const sup = things.some((th) => blocks(th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh }));
@@ -526,18 +536,83 @@ export class PaintedBlades {
       b.spr.setVisible(!sup);
       if (sup) continue;
       b.spr.setDepth(dc + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02) + b.spec.tie);
-      const dx = b.fx - fx;
-      const q = 1 - Math.hypot(dx / BEND.rx, (b.fy - fy) / BEND.ry);
-      const target = q > 0 ? (dx >= 0 ? 1 : -1) * LEAN * Math.min(1, q * 1.5) : 0;
-      b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
-      if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
-      const k = Math.max(-LEAN, Math.min(LEAN, Math.round(gust(b) + b.push)));
-      if (k !== b.shown) {
-        b.shown = k;
-        b.key = this.bladeTex(b, k);
-        b.spr.setTexture(b.key);
-      }
+      this.sway(b, fx, fy, t, dt, wind);
     }
+    this.skirtStep(ft, dc, t, dt, wind);
+  }
+
+  /** A blade's lean now: the gust, plus the bend away from the walker that comes and goes by its own time. */
+  private sway(b: Blade, fx: number, fy: number, t: number, dt: number, wind: Wind): void {
+    const dx = b.fx - fx;
+    const q = 1 - Math.hypot(dx / BEND.rx, (b.fy - fy) / BEND.ry);
+    const target = q > 0 ? (dx >= 0 ? 1 : -1) * LEAN * Math.min(1, q * 1.5) : 0;
+    b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
+    if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
+    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(LEAN * leanSignalAt(b.fx, b.fy, t, wind) + b.push)));
+    if (k !== b.shown) {
+      b.shown = k;
+      b.key = this.bladeTex(b, k);
+      b.spr.setTexture(b.key);
+    }
+  }
+
+  /** The drawing the field gives at a foot: the tall clump in a patch, the smaller one at its edge, the short tuft outside. */
+  private skirtPiece(slot: number, ax: number, ay: number): { piece: number; tall: boolean; edge: boolean } {
+    const pools = this.pools!;
+    const n = fieldAt(ax + ORIGIN, ay + ORIGIN);
+    const tall = n >= NE && pools.tall[n < NC ? 1 : 0]!.length > 0;
+    if (!tall) return { piece: pools.short[0]!, tall: false, edge: false };
+    const set = pools.tall[n < NC ? 1 : 0]!;
+    return { piece: set[Math.floor(hash(slot, 3, 81) * set.length)]!, tall: true, edge: n < NC };
+  }
+
+  /** The skirt: made once, laid at the walker's feet each frame, shown only while the foot is on grass and the walker is. */
+  private skirtStep(ft: Thing, dc: number, t: number, dt: number, wind: Wind): void {
+    const world = this.world!;
+    const show = this.rule && ft.on && world.player.visible && world.player.alpha > 0.05;
+    const half = ft.hw + SKIRT.reach;
+    const cols = Math.ceil((2 * half) / SKIRT.step) + 1;
+    const n = cols * SKIRT.rows;
+    while (this.skirt.length < n) {
+      const slot = this.skirt.length;
+      const first = this.skirtPiece(slot, 0, 0);
+      const spec: Spec = { kind: 'T', cx: slot, cy: -1, ax: 0, ay: 0, tall: first.tall, edge: first.edge, piece: first.piece, flip: hash(slot, 4, 82) < 0.5, tie: hash(slot, 5, 83) * 0.001 };
+      const b = this.make(spec);
+      b.vis = false;
+      b.spr.setVisible(false);
+      this.skirt.push(b);
+    }
+    this.skirt.forEach((b, slot) => {
+      const on = show && slot < n;
+      if (!on) {
+        if (b.vis) {
+          b.vis = false;
+          b.spr.setVisible(false);
+        }
+        return;
+      }
+      const row = slot % SKIRT.rows;
+      const col = Math.floor(slot / SKIRT.rows);
+      const fx = ft.ax - half + col * SKIRT.step + (row * SKIRT.step) / SKIRT.rows + (hash(slot, 6, 84) - 0.5) * 2 + (2 * half - (cols - 1) * SKIRT.step) / 2;
+      const fy = ft.ay + row * 2 + Math.floor(hash(slot, 7, 85) * SKIRT.front);
+      const pc = this.skirtPiece(slot, fx, fy);
+      if (pc.piece !== b.spec.piece) {
+        const p = this.pools!.pieces[pc.piece]!;
+        b.spec.piece = pc.piece;
+        b.spec.tall = pc.tall;
+        b.spec.edge = pc.edge;
+        b.bw = (p.w + 1) / 2 + SHIFT / 2;
+        b.gh = p.h;
+        b.shown = 99;
+      }
+      b.fx = fx;
+      b.fy = fy;
+      b.spr.setPosition(this.x + fx / this.art, this.y + fy / this.art);
+      b.vis = true;
+      b.spr.setVisible(true);
+      b.spr.setDepth(dc + fy / this.art + 0.02 + b.spec.tie);
+      this.sway(b, ft.ax, ft.ay, t, dt, wind);
+    });
   }
 
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */
