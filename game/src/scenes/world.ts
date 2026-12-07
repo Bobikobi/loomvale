@@ -2922,7 +2922,9 @@ export class WorldScene extends Phaser.Scene {
       // a gathered node lies flat and faded, the way over it open; a tree is a stump, a sapling and a young tree on its way back, upright
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick);
       // the texture is set only when it changes, so a frame the sway picked stays
-      if (img.texture.key !== look.sprite) retex(img, look.sprite);
+      // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
+      const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
+      if (img.texture.key !== ref) retex(img, ref);
       if (look.flat) img.setAlpha(look.alpha).setDepth(DEPTH.flat);
       else img.setAlpha(ready && !inHours ? 0.55 : look.alpha).setDepth(img.y);
       const caster = this.cast?.of(img);
