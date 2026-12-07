@@ -955,7 +955,7 @@ export class PaintedMount {
   seeEdge: number = SEE_LOCAL.edge;
   private seeCam?: Phaser.Cameras.Scene2D.Camera;
   /** the grass's cut on the figure: a mask in the figure's own frame pixels (white where the grass hides her), see grassCut */
-  private grassMask?: { img: Phaser.GameObjects.Image; ctrl: unknown; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number };
+  private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; on: Map<Phaser.GameObjects.Sprite, unknown> };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
   private seeMasks = new Map<Phaser.GameObjects.Sprite, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number }>();
@@ -1747,10 +1747,8 @@ export class PaintedMount {
     const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
     const foot = (p.depth - oy) * ART;
     const wall = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, foot - 1) : undefined;
-    // the grass's edge on her (blades.edge): her sprite is masked along the blades' tips (stepGrassCut); her eight rim copies, which a mask would cost nine filters for, are cut flat at the highest tip
-    const high = this.blades?.edge?.high;
-    const grass = high !== undefined && !this.world.falling && (this.footed || !p.isCropped) ? high : undefined;
-    if (wall === undefined && grass === undefined) {
+    const row = wall;
+    if (row === undefined) {
       if (this.footed) {
         p.setCrop();
         for (const e of this.edge) e.setCrop();
@@ -1758,17 +1756,11 @@ export class PaintedMount {
       }
       return;
     }
-    [p, ...this.edge].forEach((s, i) => {
-      const g = i > 0 ? grass : undefined;
-      const row = wall === undefined ? g : g === undefined ? wall : Math.min(wall, g);
-      if (row === undefined) {
-        s.setCrop();
-        return;
-      }
+    for (const s of [p, ...this.edge]) {
       const step = s.scaleY * ART;
       s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
-    });
-    if (wall !== undefined) this.contact?.setVisible(false);
+    }
+    this.contact?.setVisible(false);
     this.footed = true;
   }
 
@@ -4337,15 +4329,23 @@ export class PaintedMount {
   grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
     const w = this.world;
     const p = w.player;
-    if (!fill) {
+    const sprites = [p, ...this.edge];
+    const drop = (): void => {
       const m = this.grassMask;
-      if (!m) return undefined;
-      const list = p.filters?.internal;
-      if (list) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
+      if (!m) return;
+      for (const [s, ctrl] of m.on) {
+        const list = s.filters?.internal;
+        if (list) list.remove(ctrl as Parameters<typeof list.remove>[0]);
+      }
       m.img.destroy();
       this.grassMask = undefined;
+    };
+    if (!fill) {
+      drop();
       return undefined;
     }
+    // her frame changed size (another sheet): the mask is made again for it
+    if (this.grassMask && (this.grassMask.w !== p.width || this.grassMask.h !== p.height)) drop();
     if (!this.grassMask) {
       const fw = p.width;
       const fh = p.height;
@@ -4354,16 +4354,24 @@ export class PaintedMount {
       const tex = w.textures.createCanvas(key, fw, fh);
       if (!tex) return undefined;
       const img = new Phaser.GameObjects.Image(w, 0, 0, key);
-      p.enableFilters();
-      const list = p.filters?.internal;
-      if (!list) return undefined;
       this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
-      const ctrl = list.addMask(img, true, this.seeCam, 'local');
-      const [padX, padY] = bucketFilter(p);
-      img.setPosition(fw / 2 + padX, fh / 2 + padY);
-      this.grassMask = { img, ctrl, tex, padX, padY, w: fw, h: fh };
+      this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, on: new Map() };
     }
     const m = this.grassMask;
+    // her sprite and her eight rim copies wear the same mask (a copy is the same frame, a quarter world px off)
+    for (const s of sprites) {
+      if (m.on.has(s)) continue;
+      s.enableFilters();
+      const list = s.filters?.internal;
+      if (!list) continue;
+      m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
+      const [padX, padY] = bucketFilter(s);
+      if (s === p) {
+        m.padX = padX;
+        m.padY = padY;
+        m.img.setPosition(m.w / 2 + padX, m.h / 2 + padY);
+      }
+    }
     const ctx = m.tex.getContext();
     ctx.clearRect(0, 0, m.w, m.h);
     fill(ctx, m.w, m.h);

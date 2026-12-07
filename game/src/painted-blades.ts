@@ -51,7 +51,9 @@ const SEAT_DEPTH = 0.546;
  * path, a stone) gets none. The skirt leans with the gust and parts round the walker like every blade.
  */
 /** columns each way a blade's top is spread over, so the gaps between a tuft's strands close under its tips */
-const EDGE_SPREAD = 3;
+const EDGE_SPREAD = 2;
+/** art px the mask's edge lies below the blades' topmost pixels, so the tips stand above it and break the line (the owner's note on tall grass, 07.12) */
+const EDGE_DROP = 3;
 const SKIRT = { step: 6, reach: 7, front: 2, rows: 2 } as const;
 
 export interface BladesLoad {
@@ -672,8 +674,8 @@ export class PaintedBlades {
     for (let x = 0; x < w; x++) {
       let m = Infinity;
       for (let d = -EDGE_SPREAD; d <= EDGE_SPREAD; d++) m = Math.min(m, raw[x + d] ?? Infinity);
-      tips[x] = m;
-      if (m < high) high = m;
+      tips[x] = m + EDGE_DROP;
+      if (m + EDGE_DROP < high) high = m + EDGE_DROP;
     }
     return Number.isFinite(high) ? { x0, tips, high } : undefined;
   }
