@@ -68,7 +68,10 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, sunAt, sunTableOf } from '../cast';
 import { CastLayer } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
-import { PaintedPool, type PoolLight } from '../painted-pool';
+import { FrameAlpha, NormalMaps } from '../normal-maps';
+import { PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
+import type { CasterCover, SheetMaps } from '../pool-casters';
+import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
 import { HOLE, LIGHT_POOL, PAINTED_LAMPS, READ, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
@@ -626,6 +629,12 @@ export class WorldScene extends Phaser.Scene {
   private lantern: Phaser.GameObjects.Image | undefined;
   /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
   private pool: PaintedPool | undefined;
+  /** the sprites' normal maps, fetched when a lit sprite first shows its sheet (normal-maps.ts) */
+  private normals: NormalMaps | undefined;
+  /** the alpha of the frames drawn in front of a lit body, read once each (the pool keeps their ground light, #1204) */
+  private frameAlpha: FrameAlpha | undefined;
+  /** what stands within a few tiles of her, listed again as she goes (coversOf) */
+  private coverNear: { x: number; y: number; at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
@@ -3027,6 +3036,8 @@ export class WorldScene extends Phaser.Scene {
     this.dimInCover(s);
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
+    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and by day no lantern has made a pool
+    this.askNormals();
     this.placeLantern(s);
     if (RICH.motion && !app.painted) this.idle(s, time);
     if (app.painted) this.takeUpBaseStand(s);
@@ -4246,6 +4257,79 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /**
+   * Asks for the map of the sheet she shows (the first ask of a sheet fetches it, normal-maps.ts) and gives it once it has come. Called every frame from update, not only from the
+   * night's pool: the day's sun reads the same map, and a day with no lantern lit has no pool (review of #1213).
+   */
+  private askNormals(): SheetMaps | undefined {
+    this.normals ??= new NormalMaps(this.textures, this.b.sprites);
+    return this.normals.of(this.player.texture.key);
+  }
+
+  /**
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, once her sheet's map is here (`askNormals`).
+   */
+  private poolCasters(): PoolCaster[] {
+    const p = this.player;
+    const maps = this.askNormals();
+    if (!maps || !p.visible) return [];
+    const b = p.getBounds();
+    const fr = p.frame;
+    return [{ key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y }, maps, covers: this.coversOf(p, b) }];
+  }
+
+  /**
+   * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
+   * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
+   */
+  private coversOf(p: Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle): NonNullable<PoolCaster['covers']> {
+    const out: (CasterCover & { key: string })[] = [];
+    const alphas = (this.frameAlpha ??= new FrameAlpha());
+    const lo = p.depth;
+    const hi = Math.min(DEPTH.mist, p.depth + 8 * T);
+    // the scene holds thousands of things: the ones within a few tiles of her are listed again when she has gone two tiles or every half second, and only they are read a frame
+    const near = this.coverNear;
+    if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
+      const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+      for (const g of this.children.list) {
+        if (g === p || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
+        // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
+        if (Math.abs(g.x - p.x) <= 6 * T && g.y >= p.y - 3 * T && g.y <= p.y + 7 * T) list.push(g);
+      }
+      this.coverNear = { x: p.x, y: p.y, at: this.time.now, list };
+    }
+    for (const o of this.coverNear!.list) {
+      const d = o.depth;
+      if (d <= lo || d >= hi || !o.visible || !o.active) continue;
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
+      // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
+      const bw = Math.abs(o.displayWidth);
+      const bh = Math.abs(o.displayHeight);
+      const bx = o.x - o.originX * bw;
+      const by = o.y - o.originY * bh;
+      if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
+      const ob = { x: bx, y: by, width: bw, height: bh };
+      const fr = o.frame;
+      // a window of the painting drawn again over her: its pixels as they are now (its canvas is not where they go)
+      const cut = frontCutOf(o);
+      if (cut) {
+        const px = cut.pixels();
+        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(ob.x * 4)},${Math.round(ob.y * 4)}`, view: { bx: ob.x, by: ob.y, bw: ob.width, bh: ob.height, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
+        continue;
+      }
+      const a = alphas.of(fr);
+      if (!a) continue;
+      out.push({
+        key: `${o.texture.key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(ob.x * 4)},${Math.round(ob.y * 4)},${Math.round(ob.width * 4)},${Math.round(ob.height * 4)}`,
+        view: { bx: ob.x, by: ob.y, bw: ob.width, bh: ob.height, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
+        alpha: a.alpha,
+        aw: a.w,
+        ah: a.h,
+      });
+    }
+    return out;
+  }
+
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
     if (!this.lantern && !this.pool) return;
@@ -4289,7 +4373,8 @@ export class WorldScene extends Phaser.Scene {
       }
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out)
       lights.push(...this.fireLights(s));
-      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing() });
+      const casters = q.get('normals') === '0' ? [] : this.poolCasters();
+      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters });
       return;
     }
     if (lit && this.lantern) {
