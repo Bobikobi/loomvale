@@ -247,16 +247,25 @@ export class PaintedBlades {
    * hour's shadow tint under the log. Baked once per drawing from its alpha; it follows a tilted log's edge where the old round ellipse stood under its middle only, and stopped short of the sheet's
    * empty rows (the log floated, owner 07.12).
    */
-  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }): void {
     const world = this.world;
     if (!world) return;
     const f = o.frame;
-    const m = this.maskOf(f);
-    if (!m) return;
+    let m = this.maskOf(f);
+    if (!m || this.seats.has(o)) return;
+    // a standing tree on stone: only its root band casts the line (the crown's underside gets none), and the shade lies under its faded base px too
+    if (under) {
+      const d = m.d.slice();
+      d.fill(0, 0, under.from * m.w);
+      for (const i of under.open) d[i] = 0;
+      m = { w: m.w, h: m.h, d };
+    }
     const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
     if (!world.textures.exists(key)) this.makeSeat(world, key, m);
     const h = m.h + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * m.h) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    // a tree's seat shows only while the tree stands in that drawing: a stump after the axe casts none
+    im.setData('of', f.texture.key);
     world.noCast.add(im);
     this.seats.set(o, im);
   }
@@ -647,7 +656,7 @@ export class PaintedBlades {
     }
     for (const [a, im] of this.seats) {
       if (a.active) {
-        im.setVisible(this.on && a.visible && a.alpha > 0.02);
+        im.setVisible(this.on && a.visible && a.alpha > 0.02 && a.texture.key === im.getData('of'));
         continue;
       }
       im.destroy();

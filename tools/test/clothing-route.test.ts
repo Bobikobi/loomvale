@@ -35,13 +35,13 @@ describe('the clothing route', () => {
     expect(run.failed).toBeUndefined();
     const [piece, kit, set] = run.milestones.map((m) => m.at / MIN);
     expect(run.milestones.map((m) => m.what)).toHaveLength(3);
-    // CLOTHING_BALANCE 3, pinned to the tenth of a minute: 4.9, 9.3 and 25.8 minutes passed from the morning after the opening on the painted valley V1 (the hand-drawn land, 05.12; 4.9, 9.5 and 25.9 on the first painted valley) at the pace of the owner's pick c, 29.11 (364 ms a tile empty-handed; 4.5, 8.7 and 24.4 at the jog of 170 ms) (the pixel valley's walks were 4.4, 8.7 and 24.3; the page's re-measure of 28.11 gives both)
+    // CLOTHING_BALANCE 3, pinned to the tenth of a minute: 4.9, 9.4 and 25.8 minutes passed from the morning after the opening on the painted valley V1 (the hand-drawn land, 05.12; the kit 9.3 before the roe and hare spots left their shared columns, 07.12; 4.9, 9.5 and 25.9 on the first painted valley) at the pace of the owner's pick c, 29.11 (364 ms a tile empty-handed; 4.5, 8.7 and 24.4 at the jog of 170 ms) (the pixel valley's walks were 4.4, 8.7 and 24.3; the page's re-measure of 28.11 gives both)
     // (the set passes a night: the route sets out only by day, the bank wolf walks the road after dark)
     const tenth = (ms: number) => Math.round(ms / MIN * 10) / 10;
-    expect([piece, kit, set].map((m) => tenth(m! * MIN))).toEqual([4.9, 9.3, 25.8]);
-    // and the same three as active play: passed minus the waits on nodes and the night, 4.1, 8.1 and 14.6 on V1 (4.1, 8.3 and 14.8 on the first painted valley) at the pick c pace (3.6, 7.5 and 13.2 at the jog; 13.1 before the faster return of #963)
+    expect([piece, kit, set].map((m) => tenth(m! * MIN))).toEqual([4.9, 9.4, 25.8]);
+    // and the same three as active play: passed minus the waits on nodes and the night, 4.1, 8.2 and 14.6 on V1 (4.1, 8.3 and 14.8 on the first painted valley) at the pick c pace (3.6, 7.5 and 13.2 at the jog; 13.1 before the faster return of #963)
     const active = run.milestones.map((m) => tenth(m.at - m.split.wait - m.split.night));
-    expect(active).toEqual([4.1, 8.1, 14.6]);
+    expect(active).toEqual([4.1, 8.2, 14.6]);
     expect(formatRoute([run])).toContain('first set worn');
   }, 60_000);
 

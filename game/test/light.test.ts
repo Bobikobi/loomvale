@@ -466,8 +466,21 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
     expect(rob('torch') / rob('lantern')).toBeGreaterThanOrEqual(1.1);
   });
 
+  test('a fire lights warmer than the lantern and at least as strong as a torch, and needs no bigger box than the table had (#1204)', () => {
+    const base = PAINTED_POOL.nominalBase;
+    const rob = (k: 'lantern' | 'fire') => {
+      const g = poolGain(base, PAINTED_LIGHTS[k].strength, PAINTED_LIGHTS[k].lamp);
+      return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
+    };
+    expect(rob('fire') / rob('lantern')).toBeGreaterThanOrEqual(1.1);
+    expect(PAINTED_LIGHTS.fire.strength).toBeGreaterThanOrEqual(PAINTED_LIGHTS.torch.strength);
+    // the pool's boxes are as big as the biggest reach of the table: a fire must not grow every light's box (and its fill)
+    const reach = (r: { reach: number; flicker: { radius: number } }) => r.reach * (1 + r.flicker.radius);
+    expect(reach(PAINTED_LIGHTS.fire)).toBeLessThanOrEqual(reach(PAINTED_LIGHTS.torch));
+  });
+
   test('switching the kind sends the table\'s numbers to the light (F3)', () => {
-    for (const k of ['lantern', 'torch', 'lamp'] as const) {
+    for (const k of ['lantern', 'torch', 'lamp', 'fire'] as const) {
       const row = PAINTED_LIGHTS[k];
       const now = lightNow(row, 0);
       expect(now.radius).toBe(Math.round(poolRadiusArt() * row.reach));
