@@ -70,7 +70,7 @@ import { CastLayer } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps } from '../normal-maps';
 import { PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import type { CasterCover } from '../pool-casters';
+import type { CasterCover, SheetMaps } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -3035,6 +3035,8 @@ export class WorldScene extends Phaser.Scene {
     this.dimInCover(s);
     this.stillReports.frame(this.b, s, this.hazards, !this.body.moving && !this.falling, app.ui.blocking);
     this.playSong(s);
+    // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and by day no lantern has made a pool
+    this.askNormals();
     this.placeLantern(s);
     if (RICH.motion && !app.painted) this.idle(s, time);
     if (app.painted) this.takeUpBaseStand(s);
@@ -4255,13 +4257,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, once her sheet's map is here. Asking for it every frame is what fetches
-   * a sheet's map the first time she shows it, and hands it to the day's sun as well (normal-maps.ts).
+   * Asks for the map of the sheet she shows (the first ask of a sheet fetches it, normal-maps.ts) and gives it once it has come. Called every frame from update, not only from the
+   * night's pool: the day's sun reads the same map, and a day with no lantern lit has no pool (review of #1213).
+   */
+  private askNormals(): SheetMaps | undefined {
+    this.normals ??= new NormalMaps(this.textures, this.b.sprites);
+    return this.normals.of(this.player.texture.key);
+  }
+
+  /**
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, once her sheet's map is here (`askNormals`).
    */
   private poolCasters(): PoolCaster[] {
-    this.normals ??= new NormalMaps(this.textures, this.b.sprites);
     const p = this.player;
-    const maps = this.normals.of(p.texture.key);
+    const maps = this.askNormals();
     if (!maps || !p.visible) return [];
     const b = p.getBounds();
     const fr = p.frame;

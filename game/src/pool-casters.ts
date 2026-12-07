@@ -270,3 +270,29 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   if (wsum <= 1e-6) return top;
   return top * Math.max(T.low, Math.min(T.high, 1 + T.gain * (ssum / wsum - 1)));
 }
+
+/**
+ * The colour of a lit body's pixel (0xAABBGGRR, opaque) from its share (`lightCaster`) and each light's level there (`levels`, the first `n`): every light that reaches
+ * it coloured at its own level, turned by the same factor the share turns the brightest level by, the brightest per channel (the MAX the pool's boxes are laid with).
+ * `luts[l]` is light l's colour per 1/255 of a share, three bytes a step, up to `lutMax`. A fire that barely reaches a body lit by a lantern's core gives its faint outer
+ * colour there, as on the ground beside it, never its core's (review of #1213).
+ */
+export function casterTexel(share: number, levels: Float32Array, n: number, luts: readonly Uint8Array[], lutMax: number): number {
+  let top = 0;
+  for (let l = 0; l < n; l++) if (levels[l]! > top) top = levels[l]!;
+  if (top <= 0) return 0xff000000;
+  const turn = share / top;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  for (let l = 0; l < n; l++) {
+    const lev = levels[l]!;
+    if (lev <= 0) continue;
+    const q = Math.round(Math.min(lutMax, lev * turn) * 255) * 3;
+    const lut = luts[l]!;
+    red = Math.max(red, lut[q]!);
+    green = Math.max(green, lut[q + 1]!);
+    blue = Math.max(blue, lut[q + 2]!);
+  }
+  return (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0;
+}

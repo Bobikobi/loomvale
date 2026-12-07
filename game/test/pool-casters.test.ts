@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { PAINTED_POOL, paintedPoolTexel, poolRadiusArt, poolSmoothLevel } from '../src/light';
-import { type CasterLight, type SheetMaps, coverCaster, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, casterTexel, coverCaster, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -192,5 +192,39 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
       ms = Math.min(ms, performance.now() - t0);
     }
     expect(ms).toBeLessThan(3);
+  });
+});
+
+describe('a lit body takes each light\'s colour at that light\'s own level (review of #1213)', () => {
+  // two lights of plain colours, linear in the share: a red one and a blue one, up to twice the core
+  const MAX = 2;
+  const lut = (c: number) => {
+    const t = new Uint8Array((Math.ceil(255 * MAX) + 1) * 3);
+    for (let i = 0; i * 3 < t.length; i++) t[i * 3 + c] = Math.min(255, i);
+    return t;
+  };
+  const luts = [lut(0), lut(2)];
+  const rgb = (v: number) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff];
+
+  test('a light that barely reaches a body in another light\'s core gives its faint colour there, not its core\'s', () => {
+    const levels = new Float32Array([1, 0.1]);
+    const [r, , b] = rgb(casterTexel(1, levels, 2, luts, MAX));
+    expect(r).toBe(255);
+    expect(b).toBe(26);
+  });
+
+  test('the body\'s turn toward or away from the light scales every light by the same factor', () => {
+    const levels = new Float32Array([0.8, 0.4]);
+    // the pixel takes 0.6 where the brightest level is 0.8: three quarters of each
+    const [r, , b] = rgb(casterTexel(0.6, levels, 2, luts, MAX));
+    expect(r).toBe(153);
+    expect(b).toBe(77);
+  });
+
+  test('no light reaching the pixel leaves it dark and opaque; a light past its reach adds nothing', () => {
+    expect(casterTexel(0, new Float32Array([0, 0]), 2, luts, MAX) >>> 0).toBe(0xff000000);
+    const [r, , b] = rgb(casterTexel(0.5, new Float32Array([0.5, 0]), 2, luts, MAX));
+    expect(r).toBe(128);
+    expect(b).toBe(0);
   });
 });

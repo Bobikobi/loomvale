@@ -20,7 +20,7 @@
 import * as Phaser from 'phaser';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, coverCaster, lightCaster, rasterCaster, readyLights } from './pool-casters';
+import { type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterTexel, coverCaster, lightCaster, rasterCaster, readyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit. */
@@ -378,8 +378,8 @@ export class PaintedPool {
   }
 
   /**
-   * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightCaster`), coloured, per channel, as the
-   * brightest of the lights that reach it would colour that share (the MAX the boxes are laid with); every other texel clear. undefined when the body shows no pixel.
+   * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightCaster`), coloured by each light
+   * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
   private fillCaster(c: number, cs: PoolCaster, lights: readonly CasterLight[], luts: readonly Uint8Array[], landOx: number, landOy: number): CasterTex | undefined {
     const r = rasterCaster(cs.view, cs.maps, ART, landOx, landOy, this.casterTex[c]?.raster);
@@ -400,18 +400,7 @@ export class PaintedPool {
       for (let i = 0; i < r.w; i++) {
         const k = j * r.w + i;
         if (!r.mask[k]) continue;
-        const q = Math.round(Math.min(LUT_MAX, lightCaster(r, k, ready, levels)) * 255) * 3;
-        let red = 0;
-        let green = 0;
-        let blue = 0;
-        for (let l = 0; l < lights.length; l++) {
-          if (levels[l]! <= 0) continue;
-          const lut = luts[l]!;
-          red = Math.max(red, lut[q]!);
-          green = Math.max(green, lut[q + 1]!);
-          blue = Math.max(blue, lut[q + 2]!);
-        }
-        out[j * ct.w + i] = 0xff000000 | (blue << 16) | (green << 8) | red;
+        out[j * ct.w + i] = casterTexel(lightCaster(r, k, ready, levels), levels, lights.length, luts, LUT_MAX);
       }
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);
