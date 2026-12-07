@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 281 drawn clip, 106 code-drawn, 0 missing",
+  "summary": "775 rows (716 with art, 59 n/a): 1 16px, 310 rich, 281 drawn clip, 124 code-drawn, 0 missing",
   "counts": {
-    "16px": 5,
-    "rich": 306,
+    "16px": 1,
+    "rich": 310,
     "drawn clip": 281,
-    "code-drawn": 106,
+    "code-drawn": 124,
     "missing": 0,
     "n/a": 59
   },
@@ -38,7 +38,7 @@
       "16px": 0,
       "rich": 0,
       "drawn clip": 59,
-      "code-drawn": 49,
+      "code-drawn": 67,
       "missing": 0,
       "n/a": 0
     },
@@ -91,16 +91,16 @@
       "n/a": 0
     },
     "npc": {
-      "16px": 2,
-      "rich": 0,
+      "16px": 0,
+      "rich": 2,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
       "n/a": 0
     },
     "npc clip": {
-      "16px": 2,
-      "rich": 0,
+      "16px": 0,
+      "rich": 2,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -156,8 +156,8 @@
     }
   },
   "sixteen_px_left": {
-    "total": 21,
-    "reached": 6,
+    "total": 17,
+    "reached": 2,
     "not_reached": [
       "chars/player_idle_down",
       "chars/player_left",
@@ -1220,6 +1220,36 @@
       "sheet": null
     },
     {
+      "id": "core/crow:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/crow:drink:back",
       "kind": "creature clip",
       "where": "-",
@@ -1398,6 +1428,36 @@
       "note": "core/base-kit:creatures/hare_alert_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/hare_alert_left.png"
+    },
+    {
+      "id": "core/hare:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/hare:drink:back",
@@ -1580,6 +1640,36 @@
       "sheet": "content/kit/core/creatures/roe_alert_left.png"
     },
     {
+      "id": "core/roe:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/roe:drink:back",
       "kind": "creature clip",
       "where": "-",
@@ -1758,6 +1848,36 @@
       "note": "core/base-kit:creatures/sparrow_alert_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/sparrow_alert_left.png"
+    },
+    {
+      "id": "core/sparrow:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/sparrow:drink:back",
@@ -1940,6 +2060,36 @@
       "sheet": null
     },
     {
+      "id": "core/trout:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/trout:drink:back",
       "kind": "creature clip",
       "where": "-",
@@ -2116,6 +2266,36 @@
       "state": "code-drawn",
       "frames": null,
       "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
       "source": "content/core/map.json",
       "sheet": null
     },
@@ -5652,7 +5832,7 @@
     {
       "id": "core/berry-bushes#0",
       "kind": "node",
-      "where": "14,8",
+      "where": "12,10",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5662,7 +5842,7 @@
     {
       "id": "core/berry-bushes#1",
       "kind": "node",
-      "where": "12,8",
+      "where": "10,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5672,7 +5852,7 @@
     {
       "id": "core/berry-bushes#2",
       "kind": "node",
-      "where": "16,8",
+      "where": "12,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5682,7 +5862,7 @@
     {
       "id": "core/berry-bushes#3",
       "kind": "node",
-      "where": "15,9",
+      "where": "11,11",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -6253,7 +6433,7 @@
       "id": "core/elder",
       "kind": "npc",
       "where": "13,2",
-      "state": "16px",
+      "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/elder",
       "source": "content/core/npcs/elder.json",
@@ -6263,7 +6443,7 @@
       "id": "core/trader",
       "kind": "npc",
       "where": "17,1",
-      "state": "16px",
+      "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/trader",
       "source": "content/core/npcs/trader.json",
@@ -6273,7 +6453,7 @@
       "id": "core/elder:blink",
       "kind": "npc clip",
       "where": "13,2",
-      "state": "16px",
+      "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/elder_blink",
       "source": "content/core/npcs/elder.json",
@@ -6283,7 +6463,7 @@
       "id": "core/trader:blink",
       "kind": "npc clip",
       "where": "17,1",
-      "state": "16px",
+      "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/trader_blink",
       "source": "content/core/npcs/trader.json",
