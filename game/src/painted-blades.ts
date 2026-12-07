@@ -157,7 +157,7 @@ function grassHeightAt(ax: number, ay: number): number {
 
 /** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
 const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
-const CREATURES = /creatures\/(sparrow|crow|hare|roe)/;
+const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
 /** how many creatures near the walker stand in the grass with a skirt and a mask of their own at once */
 const SKIRTED = 8;
 
