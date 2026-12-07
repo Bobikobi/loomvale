@@ -128,38 +128,75 @@ def composite(tiles, ground_dir):
     return np.array(full)[..., :3]
 
 
-def overgrow_plan(rgb, region, R=5, pmax=0.8, seed=7, minsize=300):
-    """[(y, x, from_y, from_x)]: slab pixels that take a nearby grass pixel's colour"""
+def overgrow_plan(rgb, region, R=4, spacing=6, seed=7, minsize=300):
+    """[(y, x, from_y, from_x)]: slab pixels that take a nearby grass pixel's colour, in tufts.
+
+    A tuft is one blob (an ellipse a little taller than wide, the plate's grass clumps are 4 to 8 px) laid on the slab's rim, and every pixel of it is copied from ONE translated place on the
+    grass beside the slab, so it carries the plate's own blades as drawn and never stands as a loose dot. Seeds go along the rim every `spacing` px, jittered up to R px inward."""
     x0, y0, x1, y1 = region
     S = box2(lab(rgb[y0:y1, x0:x1]), 3)
     slab = (S[..., 1] > -12) & (S[..., 0] > 52)     # pale and not green
-    comps = components(slab, minsize)
+    green = (S[..., 1] < -8) & ~slab
+    near_slab = dilate(dilate(slab))
+    Lg = lab(rgb[y0:y1, x0:x1])[..., 0]
+    H, W = slab.shape
     rng = np.random.default_rng(seed)
-    plan = []
-    for pts in comps:
+    plan, taken = [], np.zeros(slab.shape, bool)
+    for pts in components(slab, minsize):
         M = np.zeros(slab.shape, bool)
         M[pts[:, 0], pts[:, 1]] = True
         depth = np.zeros(slab.shape, np.int32)
         cur, d = M.copy(), 0
-        while cur.any() and d < R:
+        while cur.any() and d < R + 1:
             d += 1
             nxt = erode(cur)
             depth[cur & ~nxt] = d
             cur = nxt
-        grown, ring = M.copy(), np.zeros_like(M)
-        for k in range(1, 7):
-            g2 = dilate(grown)
-            if k >= 2:
-                ring |= g2 & ~grown
-            grown = g2
-        ry, rx = np.nonzero(ring & ~slab)
-        for y, x in zip(*np.nonzero(depth > 0)):
-            d = depth[y, x]
-            if rng.random() < pmax * (1 - (d - 1) / R) ** 1.5:
-                near = np.nonzero((ry - y) ** 2 + (rx - x) ** 2 <= (d + 4) ** 2)[0]
-                if len(near):
-                    j = near[rng.integers(len(near))]
-                    plan.append((y0 + y, x0 + x, y0 + ry[j], x0 + rx[j]))
+        rim = np.argwhere(depth == 1)
+        # outward direction of the rim at each point: away from the slab's mass, from a blurred mask
+        gy, gx = np.gradient(box2(M.astype(np.float64)[..., None], 9)[..., 0])
+        order = rng.permutation(len(rim))
+        placed = []
+        for i in order:
+            y, x = rim[i]
+            if any((y - py) ** 2 + (x - px) ** 2 < spacing ** 2 for py, px in placed):
+                continue
+            placed.append((y, x))
+            nrm = np.array([gy[y, x], gx[y, x]])
+            nl = np.hypot(*nrm)
+            out = nrm / nl if nl > 1e-6 else np.array([-1.0, 0.0])
+            out = -out   # gradient points into the slab; out points to the grass
+            rx = rng.uniform(2.4, 3.6)
+            ry = rx * rng.uniform(1.1, 1.5)
+            inward = rng.uniform(0, R - 2)
+            cy, cx = y - out[0] * inward, x - out[1] * inward
+            yy, xx = np.mgrid[0:H, 0:W]
+            blob = (((yy - cy) / ry) ** 2 + ((xx - cx) / rx) ** 2 <= 1) & M & ~taken
+            if blob.sum() < 8:
+                continue
+            by, bx = np.nonzero(blob)
+            # the grass beside this tuft: its own brightness is the one the copy must match (a tuft on the shaded side must not come from the sunlit side)
+            ring = green & (np.hypot(yy - cy, xx - cx) <= max(rx, ry) + 6) & ~blob
+            if ring.sum() < 6:
+                continue
+            want = Lg[ring].mean()
+            src, best = None, 6.0
+            for mag in (7, 9, 11, 13, 15, 18):
+                for turn in (0, 25, -25, 50, -50, 80, -80, 120, -120, 180):
+                    ang = np.arctan2(out[0], out[1]) + np.radians(turn)
+                    dy, dx = int(round(np.sin(ang) * mag)), int(round(np.cos(ang) * mag))
+                    sy, sx = by + dy, bx + dx
+                    if sy.min() < 1 or sx.min() < 1 or sy.max() >= H - 1 or sx.max() >= W - 1:
+                        continue
+                    if green[sy, sx].all() and not near_slab[sy, sx].any():
+                        d = abs(Lg[sy, sx].mean() - want)
+                        if d < best:
+                            src, best = (dy, dx), d
+            if not src:
+                continue
+            taken |= blob
+            for yb, xb in zip(by, bx):
+                plan.append((y0 + yb, x0 + xb, y0 + yb + src[0], x0 + xb + src[1]))
     return plan
 
 
