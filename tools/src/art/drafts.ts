@@ -850,6 +850,9 @@ export function fetchDrafts(index: DraftIndex, ids: readonly string[] | null, op
   for (const [tag, files] of wanted) {
     for (let i = 0; i < files.length; i += 40) {
       const batch = files.slice(i, i + 40);
+      // each downloaded asset is one core API call (the file is fetched through the asset endpoint), so a batch is
+      // admitted only while the shared quota keeps the floor after paying for it; else wait for the reset
+      waitForQuota(gh, QUOTA_FLOOR + batch.length + 1);
       opts.say?.(`fetch ${tag}: ${i + batch.length}/${files.length}`);
       const got = retry(gh, ['release', 'download', tag, '--repo', DRAFTS_REPO, '--dir', cache, ...batch.flatMap((f) => ['-p', f.asset])]);
       for (const f of batch) {

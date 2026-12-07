@@ -613,3 +613,37 @@ describe('the quota guard before an upload batch', () => {
     expect(waitForQuota(gh)).toBe(0);
   });
 });
+
+describe('verify and fetch spend the shared core quota (one call per downloaded asset)', () => {
+  test('a download batch is admitted only while the floor survives it; below, it waits for the reset first', () => {
+    const { gh: store } = fakeGh();
+    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
+    pushCollected([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((seed) => collected(runFolder({ seed }))), index, { gh: store });
+    let remaining = 1520;
+    let lowest = Number.POSITIVE_INFINITY;
+    let spent = 0;
+    const metered: Gh = (args) => {
+      if (args[0] === 'api' && args[1] === 'rate_limit') return { status: 0, stdout: `${remaining} 99999999999\n`, stderr: '' };
+      if (args[1] === 'download') {
+        const cost = 1 + args.filter((a) => a === '-p').length;
+        remaining -= cost;
+        spent += cost;
+        lowest = Math.min(lowest, remaining);
+      }
+      return store(args);
+    };
+    const waits: number[] = [];
+    const real = pacing.sleep;
+    pacing.sleep = (seconds) => { waits.push(seconds); remaining = 5000; };
+    try {
+      const report = verifyDrafts(index, null, { gh: metered, cache: folder('cache-metered') });
+      expect(report).toMatchObject({ ok: 45, missing: [], mismatched: [] });
+    } finally {
+      pacing.sleep = real;
+    }
+    expect(waits.length).toBeGreaterThan(0);
+    expect(lowest).toBeGreaterThanOrEqual(1500);
+    // downloads cost the number of assets plus one listing per batch of 40
+    expect(spent).toBeLessThanOrEqual(45 + 2 * Math.ceil(45 / 40));
+  });
+});
