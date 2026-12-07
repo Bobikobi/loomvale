@@ -13,6 +13,7 @@
 import type * as Phaser from 'phaser';
 
 import { CLOUD_ALPHA, CLOUD_DRIFT, CLOUD_INK } from './sky';
+import { LIFT, cloudDepth } from './painted-sun';
 import { WIND_NONE, type Wind } from './wind';
 
 /** Where the layer stands: over the ground (0.5) and its wall shade (0.53 is the next), under the walls (0.55) and everything that stands. */
@@ -174,6 +175,7 @@ export class CloudShade {
   /** One frame: bake a little more of the patch while it is unbaked, then drift it on the wind and fade it with the sun. `elev` is the hour's sun height. */
   step(dtMs: number, wind: Wind, elev: number): void {
     const strength = shadeStrength(elev);
+    this.strength = strength;
     // a second mount of the land finds the patch already in the texture manager
     if (!this.baked && this.scene.textures.exists('painted:cloud-shade')) this.baked = true;
     if (!this.baked) {
@@ -182,7 +184,7 @@ export class CloudShade {
       return;
     }
     this.off = driftStep(this.off, wind, dtMs);
-    const cells = strength > 0 ? shadeCells(this.rect, this.off) : [];
+    const cells = strength > 0 && this.on ? shadeCells(this.rect, this.off) : [];
     for (let k = 0; k < Math.max(cells.length, this.images.length); k++) {
       const cell = cells[k];
       if (!cell) {
@@ -193,6 +195,106 @@ export class CloudShade {
       // one pixel in, past the texture's border
       img.setCrop(cell.cx + 1, cell.cy + 1, cell.cw, cell.ch).setPosition(cell.px - SHADE_TEXEL, cell.py - SHADE_TEXEL).setAlpha(strength).setVisible(true);
     }
+  }
+
+  /** False under an overcast sky or on a clear day: no patch is drawn and none lifts a shadow (one even light). */
+  private on = true;
+  /** The sun's cloud strength at the last step (shadeStrength of the hour), 0 to 1. */
+  private strength = 0;
+  /** The patch's alpha at each baked pixel, kept for the point reads and the lift (read from the texture, so a second mount reads what the first baked). */
+  private alpha?: Uint8ClampedArray;
+  /** The patch as a white mask on a canvas of its own, its alpha the cloud's whole depth (0 to 255 for 0 to CLOUD_ALPHA): what cuts a shadow's alpha where a cloud lies. */
+  private mask?: HTMLCanvasElement;
+
+  /** Turns the patches on or off with the sky (weather and the day's cover): off, every image hides and the depth reads 0. */
+  setOn(on: boolean): void {
+    if (this.on === on) return;
+    this.on = on;
+    if (!on) for (const img of this.images) img.setVisible(false);
+  }
+
+  /** Whether any cloud lies over the land now. */
+  get active(): boolean {
+    return this.on && this.strength > 0 && this.baked;
+  }
+
+  /** The patch's alpha, read once from the baked texture. */
+  private read(): Uint8ClampedArray | undefined {
+    if (this.alpha) return this.alpha;
+    const tex = this.scene.textures.exists('painted:cloud-shade') ? (this.scene.textures.get('painted:cloud-shade') as Phaser.Textures.CanvasTexture) : undefined;
+    const ctx = tex?.getContext?.();
+    if (!tex || !ctx) return undefined;
+    const data = ctx.getImageData(0, 0, SHADE_TEX, SHADE_TEX).data;
+    const a = new Uint8ClampedArray(SHADE_TEX * SHADE_TEX);
+    for (let i = 0; i < a.length; i++) a[i] = data[4 * i + 3]!;
+    this.alpha = a;
+    return a;
+  }
+
+  /**
+   * The depth of the cloud over a world point now, 0 to 1 (painted-sun.ts cloudDepth): the patch read at the point, filtered the way the layer draws it. 0 where no cloud is drawn.
+   * The patch repeats every SHADE_TILE units from the drift's offset; baked pixel i (the texture's border is pixel 0) covers the SHADE_TEXEL units from i x SHADE_TEXEL, its centre half a pixel in.
+   */
+  depthAt(x: number, y: number): number {
+    if (!this.active) return 0;
+    const a = this.read();
+    if (!a) return 0;
+    const wrap = (v: number): number => ((v % SIDE) + SIDE) % SIDE;
+    const u = wrap(x - this.off[0]) / SHADE_TEXEL - 0.5;
+    const v = wrap(y - this.off[1]) / SHADE_TEXEL - 0.5;
+    const i0 = Math.floor(u);
+    const j0 = Math.floor(v);
+    const fx = u - i0;
+    const fy = v - j0;
+    const at = (i: number, j: number): number => a[(((j % TEX) + TEX) % TEX + 1) * SHADE_TEX + (((i % TEX) + TEX) % TEX + 1)]!;
+    const top = at(i0, j0) * (1 - fx) + at(i0 + 1, j0) * fx;
+    const bottom = at(i0, j0 + 1) * (1 - fx) + at(i0 + 1, j0 + 1) * fx;
+    return cloudDepth(top * (1 - fy) + bottom * fy, this.strength);
+  }
+
+  /** What changes the lift: the patch's offset on a half unit and the sun's strength on a twentieth. A shadow canvas is cut again only when this moves. */
+  liftKey(): string {
+    return this.active ? `${Math.round(this.off[0] * 2)},${Math.round(this.off[1] * 2)},${Math.round(this.strength * 20)}` : '';
+  }
+
+  /**
+   * Cuts the clouds' depth out of a shadow canvas: where a cloud lies the shadow's alpha is multiplied by 1 - LIFT x depth (destination-out of the mask at that alpha), so a shadow fades under a cloud
+   * to the overcast floor and nothing else on the canvas is touched. `ctx` is the canvas of a plane laid at world (x0, y0), `density` canvas pixels a world unit.
+   */
+  paintLift(ctx: CanvasRenderingContext2D, x0: number, y0: number, density: number): void {
+    if (!this.active) return;
+    const a = this.read();
+    if (!a) return;
+    if (!this.mask) {
+      const c = document.createElement('canvas');
+      c.width = TEX;
+      c.height = TEX;
+      const m = c.getContext('2d')!;
+      const img = m.createImageData(TEX, TEX);
+      for (let j = 0; j < TEX; j++) {
+        for (let i = 0; i < TEX; i++) {
+          const k = 4 * (j * TEX + i);
+          img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
+          img.data[k + 3] = Math.round((255 * Math.min(CLOUD_ALPHA, a[(j + 1) * SHADE_TEX + i + 1]!)) / CLOUD_ALPHA);
+        }
+      }
+      m.putImageData(img, 0, 0);
+      this.mask = c;
+    }
+    const w = ctx.canvas.width / density;
+    const h = ctx.canvas.height / density;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalAlpha = LIFT * this.strength;
+    ctx.imageSmoothingEnabled = true;
+    const i0 = Math.floor((x0 - this.off[0]) / SIDE);
+    const j0 = Math.floor((y0 - this.off[1]) / SIDE);
+    for (let j = j0; this.off[1] + j * SIDE < y0 + h; j++) {
+      for (let i = i0; this.off[0] + i * SIDE < x0 + w; i++) {
+        ctx.drawImage(this.mask, (this.off[0] + i * SIDE - x0) * density, (this.off[1] + j * SIDE - y0) * density, SIDE * density, SIDE * density);
+      }
+    }
+    ctx.restore();
   }
 
   private makeImage(): Phaser.GameObjects.Image {
