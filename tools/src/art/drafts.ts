@@ -649,6 +649,21 @@ export const pacing = {
 
 const RATE_LIMITED = /rate limit exceeded/i;
 
+/** The shared core quota (5000 an hour, every session and the lander draw on it) keeps this much untouched by an upload batch. */
+export const QUOTA_FLOOR = 1500;
+
+/** Before an upload batch: read the core quota; below the floor, wait for its reset and say so. Returns the seconds waited. A failed read lets the batch go on (the retry still covers a hard limit). */
+export function waitForQuota(gh: Gh, floor = QUOTA_FLOOR, now: () => number = () => Date.now() / 1000): number {
+  const got = gh(['api', 'rate_limit', '--jq', '.resources.core | [.remaining, .reset] | join(" ")']);
+  if (got.status !== 0) return 0;
+  const [remaining = Number.NaN, reset = Number.NaN] = got.stdout.trim().split(/\s+/).map(Number);
+  if (!Number.isFinite(remaining) || !Number.isFinite(reset) || remaining >= floor) return 0;
+  const seconds = Math.max(1, Math.ceil(reset - now()) + 5);
+  process.stderr.write(`GitHub core quota low (${remaining} left, floor ${floor}); waiting ${seconds}s for its reset before the next upload batch\n`);
+  pacing.sleep(seconds);
+  return seconds;
+}
+
 /** Retry a gh call; a rate-limited answer waits and asks again (the window of the asset endpoint is its own, so poll rather than trust a reported reset). */
 export function retry(gh: Gh, args: readonly string[], times = 3): GhResult {
   let last: GhResult = { status: null, stdout: '', stderr: '' };
@@ -776,6 +791,7 @@ export function pushCollected(items: readonly Collected[], index: DraftIndex, op
             symlinkSync(resolve(u.path), link);
             return link;
           });
+          waitForQuota(gh);
           const sent = retry(gh, ['release', 'upload', tag, '--repo', repo, ...names]);
           if (sent.status !== 0) throw new Error(`upload to ${tag} failed: ${sent.stderr.trim()}`);
           for (const u of batch) {

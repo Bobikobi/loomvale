@@ -62,6 +62,37 @@ export function shadeBox(footX: number, footY: number, width: number): { x: numb
   return { x: footX + width * 0.06, y: footY - width * 0.06, w: width * 1.25, h: width * 0.62 };
 }
 
+/** The sun's reach for a crown's shade: the cast shadow's shear (art px right and toward the viewer per art px of height) and its length as a share of the height (cast.ts `Sun`). */
+export interface CrownSun {
+  sx: number;
+  sy: number;
+  length: number;
+}
+
+/** The reference sun a plain `shadeBox` is drawn for: the land's 13:00 (the standard's noon row), which the caller reads from the land's own table; the valley's default table at 12:00 where it gives none. */
+export const CROWN_NOON: CrownSun = { sx: 0, sy: -0.11, length: 0.11 };
+/** how far a crown's shade slides along the sun's change from the reference (crown widths per unit of shear), and how much longer its long side grows per unit of the shadow's length */
+const SLIDE = 0.6;
+const STRETCH = 1.0;
+/** the growth of the shadow's length (as a share of the height) over which the long side turns fully along the shadow's slope */
+const TURN = 0.5;
+
+/**
+ * The crown's shade at the sun's hour (light rule L12: it slides with the sun's direction and stretches toward evening, like the cast shadows). At the reference sun it is `shadeBox` and level;
+ * the morning's pushes it left, the evening's right and long, its long side turning toward the shadow's own slope as the shadow lengthens (`rot`, radians, clockwise on screen). The same two
+ * numbers the cast shadows are drawn by, so a crown's shade and a trunk's shadow lean one way at every hour. A shadow shorter than the reference's never shrinks the shade below the plain one.
+ */
+export function shadeBoxAt(footX: number, footY: number, width: number, sun: CrownSun = CROWN_NOON, ref: CrownSun = CROWN_NOON): { x: number; y: number; w: number; h: number; rot: number } {
+  const b = shadeBox(footX, footY, width);
+  const dx = sun.sx - ref.sx;
+  const dy = sun.sy - ref.sy;
+  const grow = Math.max(0, sun.length - ref.length);
+  const s = sun.sx < 0 ? -1 : 1;
+  const slope = Math.atan2(s * sun.sy, Math.abs(sun.sx));
+  const rot = slope * Math.min(1, grow / TURN) + 0;
+  return { x: b.x + dx * SLIDE * width, y: b.y + dy * SLIDE * width, w: b.w + grow * STRETCH * width, h: b.h, rot };
+}
+
 /**
  * The woods of a land, or undefined for a land that has none (the file is absent) or when the page asks for the plain land (`nowoods`). A land whose `woods.json` is there
  * but whose sheet is not has none either: it draws as it did.
@@ -90,7 +121,9 @@ type Host = Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> };
 
 export class PaintedWoods {
   readonly sprites: Phaser.GameObjects.Sprite[] = [];
-  private readonly shades: Phaser.GameObjects.Image[] = [];
+  private readonly shades: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }[] = [];
+  private sun: CrownSun = CROWN_NOON;
+  private ref: CrownSun = CROWN_NOON;
   private readonly feetOf: WoodsTree[] = [];
   /** each tree's alpha, for the see-through window (the figure behind a crown is seen through it, as through the plate's own trees) */
   private readonly alphas = new Map<Phaser.GameObjects.Sprite, { w: number; h: number; a: Uint8Array }>();
@@ -146,11 +179,16 @@ export class PaintedWoods {
     this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85);
   }
 
-  /** The hour's shadow colour (the multiply tint the walls' shade has) and whether the sun is up: no shade at night, none with the shadows held off. */
-  light(tint: number, visible: boolean): void {
+  /** The hour's shadow colour (the multiply tint the walls' shade has), whether the sun is up (no shade at night, none with the shadows held off), the sun's reach now and the land's 13:00 one the plain shade was drawn for: the shade slides and stretches with the difference. */
+  light(tint: number, visible: boolean, sun: CrownSun = CROWN_NOON, ref: CrownSun = CROWN_NOON): void {
     this.tint = tint;
     this.on = visible;
-    for (const im of this.shades) im.setTint(tint).setVisible(visible);
+    this.sun = sun;
+    this.ref = ref;
+    for (const q of this.shades) {
+      this.place(q);
+      q.im.setTint(tint).setVisible(visible);
+    }
   }
 
   /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */
@@ -178,10 +216,16 @@ export class PaintedWoods {
   }
 
   private shade(world: Host, wx: number, wy: number, width: number): void {
-    const b = shadeBox(wx, wy, width);
-    const im = world.add.image(b.x, b.y, SHADE_KEY).setDisplaySize(b.w, b.h).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    const im = world.add.image(wx, wy, SHADE_KEY).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     world.noCast.add(im);
-    this.shades.push(im);
+    const q = { im, x: wx, y: wy, width };
+    this.place(q);
+    this.shades.push(q);
+  }
+
+  private place(q: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }): void {
+    const b = shadeBoxAt(q.x, q.y, q.width, this.sun, this.ref);
+    q.im.setPosition(b.x, b.y).setDisplaySize(b.w, b.h).setRotation(b.rot);
   }
 
   /** A white soft disc: its alpha is the share of the shadow's tint laid over the ground (full in the middle, fading to nothing at the rim). */
