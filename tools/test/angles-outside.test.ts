@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { runCheck } from '../src/check';
+import { angleOutsideIssues, changedFlatRound, changedKitPictures, outsideIssues, sheetOfKey, type GitLines } from '../src/angles/outside';
+import { buildAngles } from '../src/angles/valley-angles';
+
+const KEYS = ['core/props/campfire_lit', 'core/props/campfire_unlit', 'core/props/hazard_pit'] as const;
+
+describe('the angle ruler warning of pnpm check', () => {
+  const r = runCheck();
+  const x = buildAngles(r.assembled);
+  const row = (key: string) => x.rows.find((p) => p.sprite === key)!;
+
+  it("pins today's pictures the ruler reads outside the range", () => {
+    expect(row(KEYS[0]).pitch).toBeCloseTo(62.6, 1);
+    expect(row(KEYS[1]).pitch).toBeCloseTo(51.8, 1);
+    expect(row(KEYS[2]).pitch).toBeCloseTo(67, 1);
+    for (const k of KEYS) expect(row(k).verdict).toBe('outside');
+  });
+
+  it('names a changed flat round picture that reads outside, as a warning only', () => {
+    const issues = outsideIssues(x, new Set([sheetOfKey(KEYS[1])]));
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ file: 'content/kit/core/props/campfire_unlit.png', level: 'warning', where: 'art.angle:core/props/campfire_unlit' });
+    expect(issues[0]!.message).toContain('51.8');
+    expect(issues[0]!.message).toContain('docs/art/ANGLE_RULER.md');
+  });
+
+  it('is silent for a picture that did not change, however far outside it is', () => {
+    expect(outsideIssues(x, new Set(['content/kit/core/props/stump.png']))).toEqual([]);
+    expect(outsideIssues(x, new Set())).toEqual([]);
+  });
+
+  it('is silent for a changed picture that reads inside the range', () => {
+    const inside = { range: x.range, rows: x.rows.map((p) => (p.sprite === KEYS[0] ? { ...p, verdict: 'inside' as const } : p)) };
+    expect(outsideIssues(inside, new Set([sheetOfKey(KEYS[0])]))).toEqual([]);
+  });
+
+  it('reads the changed and the new pictures from git, and only flat round ones count', () => {
+    const git: GitLines = (args) => (args[0] === 'diff'
+      ? 'content/kit/core/props/campfire_lit.png\ncontent/kit/core/props/tree_oak.png\ncontent/kit/core/props/readme.md\n'
+      : 'content/kit/core/props/hazard_pit.png\n');
+    const changed = changedKitPictures('base', '.', git);
+    expect([...changed].sort()).toEqual(['content/kit/core/props/campfire_lit.png', 'content/kit/core/props/hazard_pit.png', 'content/kit/core/props/tree_oak.png']);
+    expect(changedFlatRound(changed)).toEqual(['core/props/campfire_lit', 'core/props/hazard_pit']);
+  });
+
+  it('runs the ruler only when a flat round picture changed, and says nothing without a base', () => {
+    const none: GitLines = () => '';
+    const treeOnly: GitLines = (args) => (args[0] === 'diff' ? 'content/kit/core/props/tree_oak.png\n' : '');
+    const pit: GitLines = (args) => (args[0] === 'diff' ? 'content/kit/core/props/hazard_pit.png\n' : '');
+    expect(angleOutsideIssues(r.assembled, null, '.', pit)).toEqual([]);
+    expect(angleOutsideIssues(r.assembled, 'base', '.', none)).toEqual([]);
+    expect(angleOutsideIssues(r.assembled, 'base', '.', treeOnly)).toEqual([]);
+    const got = angleOutsideIssues(r.assembled, 'base', '.', pit);
+    expect(got.map((i) => i.where)).toEqual(['art.angle:core/props/hazard_pit']);
+    expect(got.every((i) => i.level === 'warning')).toBe(true);
+  });
+});

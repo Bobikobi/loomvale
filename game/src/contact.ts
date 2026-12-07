@@ -83,6 +83,11 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/log_fallen': 40,
   'props/log_mossy': 35,
   'props/hazard_pit': 40,
+  // the town's people (the owner's pick of 07.12, hub card people-town-0712b): drawn at the figure's own 96 rows a 50 art px adult, the elder an old man a little shorter, 46 (88 rows); the figure's edge is drawn round each on a painted land
+  'chars/elder': 46,
+  'chars/elder_blink': 46,
+  'chars/trader': 50,
+  'chars/trader_blink': 50,
   // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
   'props/sign_hanging': 73,
   'props/sign_hanging_r': 73,

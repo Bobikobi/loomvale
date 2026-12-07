@@ -213,6 +213,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
+  people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
@@ -792,6 +794,30 @@ const WALK_BUDGET_MS = 8;
  * and the sprite's focus keeps the frame's centre. Returns the margin on each side (frame pixels) the mask's place must add. Held off by `nobucket4b`.
  */
 const FILTER_BUCKET = 128;
+/** whether the grass mask's columns are the frame's own (true) or the mirrored sprite's (false); read off a rig's still */
+const GRASSCUT_FLIP_IN_FRAME = false;
+
+/**
+ * A mirrored sprite (flipX) with a filter is drawn through a filter camera whose horizontal zoom is negative, and a lit sprite reads that camera's `zoom` (the mean of both axes: 0 when mirrored)
+ * as the scale of its light, so the sun fell out and the figure facing right came out at 0.62 of her brightness (measured 70.6 against 113.1). The camera is made to read the size of its zoom,
+ * the sign stays in the camera's own matrix where the mirror is wanted.
+ */
+function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
+  const c = s.filterCamera as (Phaser.Cameras.Scene2D.Camera & { _zoomX: number; _zoomY: number; mirrorSafe?: boolean }) | undefined;
+  if (!c || c.mirrorSafe) return;
+  c.mirrorSafe = true;
+  Object.defineProperty(c, 'zoom', {
+    configurable: true,
+    get(this: { _zoomX: number; _zoomY: number }) {
+      return (Math.abs(this._zoomX) + Math.abs(this._zoomY)) / 2;
+    },
+    set(this: { _zoomX: number; _zoomY: number; dirty: boolean }, v: number) {
+      this._zoomX = v;
+      this._zoomY = v;
+      this.dirty = true;
+    },
+  });
+}
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
 function bucketUp(n: number): number {
@@ -971,6 +997,8 @@ export class PaintedMount {
   seeGrow: number = SEE_LOCAL.grow;
   seeEdge: number = SEE_LOCAL.edge;
   private seeCam?: Phaser.Cameras.Scene2D.Camera;
+  /** the grass's cut on the figure: a mask in the figure's own frame pixels (white where the grass hides her), see grassCut */
+  private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; on: Map<Phaser.GameObjects.Sprite, unknown> };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
   private seeMasks = new Map<Phaser.GameObjects.Sprite, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number }>();
@@ -1170,6 +1198,8 @@ export class PaintedMount {
   private edgeGround?: { w: number; h: number; px: Uint8ClampedArray };
   private edgeFoot = '';
   private edgeRgb: [number, number, number] = [0, 0, 0];
+  /** the town people's edges: eight flat copies each, and the ground their feet stand on, read again when they move (they do not yet) */
+  private folkEdge = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
   private animal?: Phaser.GameObjects.Sprite;
   private animalAt: [number, number] = [0, 0];
   private animalRoute: [number, number][] = [];
@@ -1310,6 +1340,7 @@ export class PaintedMount {
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
+      this.stepGrassCut();
       this.stepWoods();
     });
     const scene = this.scene;
@@ -1365,7 +1396,7 @@ export class PaintedMount {
       const spr = w.add.sprite(cx, bottom, lean ? (castPad(o.kind, o.h) > 0 ? windKeys.tall : windKeys.low) : 'painted:objects', name);
       // with a foot-line map the mass lies under everything that stands; what stands in front of the figure is drawn again over her (stepFront)
       const low = !!this.footline && isMassPiece(o, scene);
-      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth(low ? Math.max(y + 0.5, 3.6) : (o.fy + 1) / ART + y).setLighting(true).setData('rest', lean ? `${o.i}:r` : name);
+      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth(low ? Math.max(y + 0.5, 3.6) : (o.fy + 1) / ART + y).setLighting(true).setData('rest', lean ? `${o.i}:r` : name).setData('kind', o.kind);
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
@@ -1443,7 +1474,7 @@ export class PaintedMount {
     this.origin = [x, y];
     for (const o of this.scene.objects) {
       const spr = w.add.sprite(x + (o.x0 + o.w / 2) / ART, y + (o.y0 + o.h) / ART, '__DEFAULT');
-      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth((o.fy + 1) / ART + y).setLighting(true).setVisible(false).setData('rest', `${o.i}:0`);
+      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth((o.fy + 1) / ART + y).setLighting(true).setVisible(false).setData('rest', `${o.i}:0`).setData('kind', o.kind);
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
@@ -3332,7 +3363,6 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       this.bark?.dress(o);
-      if (/props\/log_(fallen|mossy)$/.test(o.texture.key)) this.blades?.seat(o);
       if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
     }
   }
@@ -3994,6 +4024,7 @@ export class PaintedMount {
    * figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
+    this.stepFolkEdge();
     if (!this.edgeOn) {
       for (const e of this.edge) e.setVisible(false);
       return;
@@ -4014,15 +4045,58 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    const tints = edgeTintsFromHour(this.lit, this.edgeRgb, null);
+    this.layEdge(p, this.edge, edgeTintsFromHour(this.lit, this.edgeRgb, null));
+  }
+
+  /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tints: readonly number[]): void {
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
-    this.edge.forEach((e, i) => {
+    copies.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
       e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
     });
+  }
+
+  /**
+   * The town people's edge (the owner's pick of 07.12, hub card people-town-0712b: "each townsperson wears the figure's own edge"): the same eight flat copies and the same tint
+   * rule as the figure's, in the ground under each one's own feet, behind them. Follows what the scene does to them (the breath's scale, the blink's frame, the fire's hiding).
+   */
+  private stepFolkEdge(): void {
+    const w = this.world;
+    const people = w.people ?? [];
+    // a person the scene no longer holds (rebuilt or destroyed) leaves its eight copies behind otherwise
+    for (const [p, e] of this.folkEdge) {
+      if (people.includes(p) && p.scene) continue;
+      for (const c of e.copies) c.destroy();
+      this.folkEdge.delete(p);
+    }
+    for (const p of people) {
+      let e = this.folkEdge.get(p);
+      if (!e) {
+        e = { copies: [], foot: '', rgb: [0, 0, 0] };
+        for (let i = 0; i < 8; i++) {
+          const c = w.add.image(p.x, p.y, p.texture.key, p.frame.name);
+          c.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+          e.copies.push(c);
+        }
+        this.folkEdge.set(p, e);
+      }
+      if (!this.edgeOn) {
+        for (const c of e.copies) c.setVisible(false);
+        continue;
+      }
+      const fx = Math.round((p.x - this.x0 * T) * ART);
+      const fy = Math.round((p.y - this.y0 * T) * ART);
+      const foot = `${fx},${fy}`;
+      if (foot !== e.foot) {
+        e.foot = foot;
+        e.rgb = this.groundUnder(fx, fy);
+      }
+      this.layEdge(p, e.copies, edgeTintsFromHour(this.lit, e.rgb, null));
+    }
   }
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
@@ -4412,6 +4486,92 @@ export class PaintedMount {
     const m = { img, ctrl, k: 0, padX, padY };
     this.seeMasks.set(s, m);
     return m;
+  }
+
+  /**
+   * The mask on her sprite along the grass's edge: per column of her frame, white from the topmost pixel of the blades standing there down (blades.edge, in land art px), so what covers her
+   * body is the grass already drawn round her. Off while there is no edge, the figure is hidden, or a fall crops her (the wall's footing crop is a separate crop of the sprite and the two sit together).
+   */
+  private stepGrassCut(): void {
+    const p = this.world.player;
+    const e = this.blades?.edge;
+    if (!e || !p.visible || this.world.falling) {
+      this.grassCut(undefined);
+      return;
+    }
+    const [ox, oy] = this.origin;
+    this.grassCut((ctx, w, h) => {
+      const sx = p.scaleX * ART;
+      const sy = p.scaleY * ART;
+      const left = (p.x - ox) * ART - p.originX * w * sx;
+      const top = (p.y - oy) * ART - p.originY * h * sy;
+      ctx.fillStyle = '#fff';
+      for (let c = 0; c < w; c++) {
+        const col = p.flipX && !GRASSCUT_FLIP_IN_FRAME ? w - 1 - c : c;
+        const tip = e.tips[Math.floor(left + (col + 0.5) * sx) - e.x0];
+        if (tip === undefined || !Number.isFinite(tip)) continue;
+        const row = Math.max(0, Math.round((tip - top) / sy));
+        if (row < h) ctx.fillRect(c, row, 1, h - row);
+      }
+    });
+  }
+
+  /**
+   * The grass hides the figure's bottom: an inverted mask in her frame's own pixels, white where the grass hides her (the see-through window's way, on the figure). `fill` paints the white
+   * on the mask's canvas (frame pixels, 0 to w across, 0 to h down); undefined takes the mask off.
+   */
+  grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
+    const w = this.world;
+    const p = w.player;
+    const sprites = [p, ...this.edge];
+    const drop = (): void => {
+      const m = this.grassMask;
+      if (!m) return;
+      for (const [s, ctrl] of m.on) {
+        const list = s.filters?.internal;
+        if (list) list.remove(ctrl as Parameters<typeof list.remove>[0]);
+      }
+      m.img.destroy();
+      this.grassMask = undefined;
+    };
+    if (!fill) {
+      drop();
+      return undefined;
+    }
+    // her frame changed size (another sheet): the mask is made again for it
+    if (this.grassMask && (this.grassMask.w !== p.width || this.grassMask.h !== p.height)) drop();
+    if (!this.grassMask) {
+      const fw = p.width;
+      const fh = p.height;
+      const key = 'painted:grasscut';
+      if (w.textures.exists(key)) w.textures.remove(key);
+      const tex = w.textures.createCanvas(key, fw, fh);
+      if (!tex) return undefined;
+      const img = new Phaser.GameObjects.Image(w, 0, 0, key);
+      this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
+      this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, on: new Map() };
+    }
+    const m = this.grassMask;
+    // her sprite and her eight rim copies wear the same mask (a copy is the same frame, a quarter world px off)
+    for (const s of sprites) {
+      if (m.on.has(s)) continue;
+      s.enableFilters();
+      const list = s.filters?.internal;
+      if (!list) continue;
+      mirrorSafe(s);
+      m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
+      const [padX, padY] = bucketFilter(s);
+      if (s === p) {
+        m.padX = padX;
+        m.padY = padY;
+        m.img.setPosition(m.w / 2 + padX, m.h / 2 + padY);
+      }
+    }
+    const ctx = m.tex.getContext();
+    ctx.clearRect(0, 0, m.w, m.h);
+    fill(ctx, m.w, m.h);
+    m.tex.refresh();
+    return { w: m.w, h: m.h, padX: m.padX, padY: m.padY };
   }
 
   private dropSeeMask(s: Phaser.GameObjects.Sprite): void {

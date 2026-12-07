@@ -201,8 +201,8 @@ export interface Occluder {
   m: Uint8Array;
 }
 
-/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down. */
-export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean): Occluder | null {
+/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down; with `lower` it is, per column, that many rows up from the column's own bottom. */
+export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number): Occluder | null {
   const m = new Uint8Array(w * h);
   let top = -1;
   let bot = -1;
@@ -213,6 +213,22 @@ export function occluderOf(x: number, y: number, w: number, h: number, solid: (i
     bot = j;
   }
   if (top < 0) return null;
+  if (lower) {
+    // a thing lying on the ground (a log): the grass reaches up its own lower edge, column by column, as far as `lower(i, bottom row, rows from the column's top)` says
+    for (let i = 0; i < w; i++) {
+      let t = -1;
+      let b = -1;
+      for (let j = 0; j < h; j++) {
+        if (!m[j * w + i]) continue;
+        if (t < 0) t = j;
+        b = j;
+      }
+      if (t < 0) continue;
+      const n = Math.max(0, Math.floor(lower(i, b, b - t + 1)));
+      for (let j = b - n + 1; j <= b; j++) m[j * w + i] = 0;
+    }
+    return { x, y, w, h, m };
+  }
   const band = Math.floor((bot - top + 1) * FOOT_BAND);
   for (let j = bot - band + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
   return { x, y, w, h, m };
@@ -260,4 +276,19 @@ export function clipFrame(img: Rgba, left: number, top: number, flip: boolean, o
     }
   }
   return out ? { w: img.w, h: img.h, data: out } : null;
+}
+
+/**
+ * Whether a piece's mean colour (0-255 per channel, over its opaque px) is dead wood: the warm brown the valley's logs and snags are drawn in (hue 24 to 42 degrees, saturation from 0.55, not
+ * dark and not pale). The painting's pieces carry a kind ('rock', 'snag'...), and its fallen logs are kind 'rock', so the colour is what tells a log from a stone until the exporter tags it.
+ */
+export function isWoodColour(r: number, g: number, b: number): boolean {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max <= 0 || r !== max) return false;
+  const sat = (max - min) / max;
+  if (sat < 0.55 || max < 80 || max > 190) return false;
+  const hue = 60 * (((g - b) / (max - min)) % 6);
+  const h = hue < 0 ? hue + 360 : hue;
+  return h >= 24 && h <= 42;
 }
