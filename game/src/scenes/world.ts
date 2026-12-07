@@ -101,7 +101,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { DRAWN_EYE, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, DRAWN_EYE_AT, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -136,7 +136,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, 
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { KEPT_IN_PAINTED } from '../idle-air';
+import { keptInPainted } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
@@ -4273,7 +4273,8 @@ export class WorldScene extends Phaser.Scene {
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
         // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
         const inBiteSheet = h.art.bite !== undefined || (h.art.feint !== undefined && found === h.art.feint.found);
-        const head = found?.head && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y, found, found.head, baseOf(spr)) : undefined;
+        const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
+        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y, found, eye, baseOf(spr)) : undefined;
         if (!head || !found) {
           h.gaze?.setVisible(false);
           continue;
@@ -4402,7 +4403,12 @@ export class WorldScene extends Phaser.Scene {
           leap.landed = true;
           sound.sfx('thud', { gain: 0.5, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
           // the sheet is drawn at the rich pixel size, so a painted land keeps it (it hides the 16 px air: painted.ts `hideAir`)
-          this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now, y + 0.5)?.setAlpha(0.9).setData(KEPT_IN_PAINTED, true);
+          const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now, y + 0.5)?.setAlpha(0.9);
+          // in a painted land it takes the hour's light from its first frame: unlit it glowed in the night
+          if (dust && app.painted) {
+            keptInPainted.add(dust);
+            dust.setLighting(true);
+          }
         }
       }
     }

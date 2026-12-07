@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import { DRAWN_EYE } from '../../game/src/predator';
+import { DRAWN_EYE, DRAWN_EYE_AT } from '../../game/src/predator';
 import { REPO_ROOT } from '../src/load.js';
 
 /**
- * The red glow is drawn over the night on top of the sheet's own eye, so it has to sit on that eye: a glow beside it reads as a red
- * blob on the muzzle. For every frame of the side and front walk and idle, each drawn eye is near the point the world lights.
+ * The red point is drawn over the night on top of the sheet's own eye, so it has to sit on that eye: a point beside it reads as a red
+ * smear. For every frame of the side and front walk and idle, the point the world lights is within one art px of the drawn eye's middle.
  */
 interface Row {
   file: string;
@@ -34,22 +34,25 @@ const eyesOf = (png: PNG, row: Row, f: number): { x: number; y: number }[] => {
   return red;
 };
 
-describe('the wolf glow sits on the drawn eyes', () => {
+describe('the wolf eye point sits on the drawn eyes', () => {
   for (const name of ['idle_left', 'walk_left', 'idle_front', 'walk_front']) {
     test(name, () => {
       const row = sprites[`creatures/wolf_${name}`]!;
       const png = PNG.sync.read(readFileSync(join(core, row.file)));
-      const [hx, hy] = row.creature_clip.head;
-      // a sheet px in world px, and the lit points in sheet px: one from the side, a pair either side of `head` from the front
+      const table = DRAWN_EYE_AT[`wolf_${name}`]!;
+      expect(table).toHaveLength(row.frames);
+      // a sheet px in world px, and the half of the pair from the front in sheet px
       const sheet = ART * row.scale;
       const half = (((DRAWN_EYE.size + DRAWN_EYE.frontGap) / 2) * ART) / sheet;
-      const lit = name.endsWith('front') ? [hx - half, hx + half] : [hx];
       for (let f = 0; f < row.frames; f++) {
-        const eyes = eyesOf(png, row, f);
-        expect(eyes.length).toBeGreaterThan(0);
-        for (const e of eyes) {
-          const away = Math.min(...lit.map((x) => Math.hypot(e.x - x, e.y - hy)));
-          expect((away * sheet) / ART).toBeLessThanOrEqual(3);
+        const red = eyesOf(png, row, f);
+        const [x, y] = table[f]!;
+        const lit = name.endsWith('front') ? [x - half, x + half] : [x];
+        for (const at of lit) {
+          const own = red.filter((e) => Math.abs(e.x - at) < 3);
+          expect(own.length, `frame ${f}`).toBeGreaterThan(0);
+          const mid = { x: own.reduce((n, e) => n + e.x, 0) / own.length, y: own.reduce((n, e) => n + e.y, 0) / own.length };
+          expect((Math.hypot(mid.x - at, mid.y - y) * sheet) / ART, `frame ${f}`).toBeLessThanOrEqual(1);
         }
       }
     });

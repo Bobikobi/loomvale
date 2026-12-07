@@ -60,6 +60,18 @@ export const DRAWN_EYE = {
   seenGap: 3,
 } as const;
 
+/**
+ * Where the drawn eye is in each frame of the wolf's walk and idle sheets, in sheet px (the middle of the pair from the front): the
+ * head bobs, so a point fixed on the sheet's one `head` stood beside the drawn eye and the two read as one red smear. Measured on the
+ * pictures; `tools/test/wolf-eye-glow.test.ts` holds them. A sheet not listed is lit at its `head`.
+ */
+export const DRAWN_EYE_AT: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  wolf_idle_left: [[21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 58.25], [21.75, 57.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
+  wolf_walk_left: [[21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
+  wolf_idle_front: [[65, 80.5], [65, 79.5], [65, 79.5], [65, 78.5], [65, 77.5], [65, 78.5], [65, 79.5], [65, 81.5]],
+  wolf_walk_front: [[64, 80.5], [63, 79.5], [63, 79.5], [64, 80.25], [66, 80.5], [67, 80.5], [67.25, 79.5], [66, 80.5]],
+};
+
 /** Texture pixels to the art px in a glow texture: the falloff is drawn finer than the game's grid so it has no stair-step edge. */
 export const GLOW_SUB = 4;
 
