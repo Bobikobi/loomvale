@@ -2,7 +2,7 @@
  * The valley's blades (the owner's pick of 06.12, "grass LIKE", and his note that the trunks round the camp fire float): the world-fixed field of tall clumps and short tufts over the meadow
  * (painted-blades-core.ts has the field, the lean frames and the rule that keeps a blade off what stands in it; the drawings are `valley-v1.grass.png` with `valley-v1.grass.json`, read beside
  * the scene like the woods). This file is the thin Phaser part: it lays the sprites a view needs, leans them with the gust and away from the walker (the ground cover's BEND), shades them where
- * the shadows lie, and keeps them off the figure's feet and what stands in the grass. It also seats the fallen logs with a soft shade ellipse under them, in the shadow's own tint (a log casts
+ * the shadows lie, and keeps them off the figure's feet and what stands in the grass. It also seats the fallen logs with a dark line along their lower edge that fades into the grass, in the shadow's own tint (a log casts
  * nothing, `FLAT_PROPS`, so it stood over the ground).
  */
 import * as Phaser from 'phaser';
@@ -10,6 +10,7 @@ import * as Phaser from 'phaser';
 import { leanSignalAt, type Wind } from './wind';
 import {
   LEAN,
+  NC,
   NE,
   ORIGIN,
   SHORT_CELL,
@@ -19,6 +20,8 @@ import {
   cellSpec,
   clipFrame,
   fieldAt,
+  hash,
+  isWoodColour,
   keepOut,
   lean,
   meets,
@@ -43,6 +46,18 @@ const SHADE_K = 0.5;
 const MARGIN = 96;
 /** the seat under a log: under everything that stands, over the ground and its shade */
 const SEAT_DEPTH = 0.546;
+/** the seat's numbers, in sheet px (art px): the reach of the shade from the log's edge, its strongest alpha at the edge, the curve it falls by, the grey it multiplies in, the empty rows added under the sheet */
+const SEAT = { reach: 4.5, alpha: 0.75, curve: 1.5, grey: 0.45, pad: 6 } as const;
+/** columns each way a blade's top is spread over, so the gaps between a tuft's strands close under its tips */
+const EDGE_SPREAD = 2;
+/** art px the mask's edge lies below the blades' topmost pixels, so the tips stand above it and break the line (the owner's note on tall grass, 07.12) */
+const EDGE_DROP = 5;
+/**
+ * The grass hides the bottom of what stands in it (STYLE 7 cue 2, owner order 05.12): a skirt of blades, drawn over the walker, spaced across the feet and a little beyond. Each blade is the drawing the
+ * field gives at its own foot (a tall clump, the smaller clump at a patch's edge, the short tuft), so the height it hides is that drawing's own and follows the grass under the foot; a bare foot (a
+ * path, a stone) gets none. The skirt leans with the gust and parts round the walker like every blade.
+ */
+const SKIRT = { step: 6, reach: 7, front: 2, rows: 2 } as const;
 
 export interface BladesLoad {
   data: BladesData;
@@ -107,6 +122,20 @@ interface Blade {
   plain: Set<number>;
 }
 
+/** What lies on the grass rather than stands in it: the grass reaches up its lower edge by its own height (short 9, tall 16 art px), up to LYING_SHARE of the column's rows (the owner's one rule, 05.12; see occluderOf's `lower`). */
+const LYING = /props\/log_(fallen|mossy)$/;
+const LYING_SHARE = 0.45;
+/** the blades stood along a lying thing's lower edge: a foot every LOG_STEP art px of its length, a hair of depth over the thing */
+const LOG_STEP = 9;
+/** a lying thing thinner than this (rows in a column, art px) gets no blades: the tuft would bury it */
+const LOG_MIN = 14;
+const GRASS_H = { tall: 16, short: 9 } as const;
+
+/** The grass's own height at a scene px: the tall clump's where the field is tall, the tuft's elsewhere. */
+function grassHeightAt(ax: number, ay: number): number {
+  return fieldAt(ax + ORIGIN, ay + ORIGIN) >= NE ? GRASS_H.tall : GRASS_H.short;
+}
+
 /** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
 const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe)/;
@@ -119,8 +148,21 @@ export class PaintedBlades {
   private readonly live: Blade[] = [];
   private readonly frames = new Map<string, Rgba>();
   private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number }>();
-  private readonly seats: Phaser.GameObjects.Image[] = [];
+  private readonly seats = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
+  private readonly woodOf = new Map<string, boolean>();
+  /** the lower edge of each lying thing, per column (scene art px: the foot row), and the blades stood along it */
+  private readonly edgeOf = new WeakMap<object, { sig: string; feet: [number, number, number][] }>();
+  private readonly logBlades = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { feet: [number, number, number][]; blades: Blade[] }>();
   private things: Thing[] = [];
+  /** the foot skirt of the walker (see SKIRT) and whether the rule is on (the stills switch it to compare) */
+  private readonly skirt: Blade[] = [];
+  rule = true;
+  /**
+   * The edge of what the grass hides on the walker, read by the footing pass: per land art column from `x0`, the row (land art y) of the topmost drawn pixel of the skirt's blades, spread
+   * `EDGE_SPREAD` columns each way so the gaps between a tuft's strands close; `high` is the highest such row. undefined while there is no skirt (a bare foot, the rule off).
+   */
+  edge: { x0: number; tips: Float32Array; high: number } | undefined;
+  private readonly topsOf = new Map<string, Int16Array>();
   /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
   private keeps: Occluder[] = [];
   private occ: Occluder[] = [];
@@ -163,40 +205,112 @@ export class PaintedBlades {
     this.live.length = 0;
     this.cells.clear();
     this.range = '';
+    // the tufts along the logs read the meadow's mask too: made again at the next look
+    for (const set of this.logBlades.values()) for (const b of set.blades) this.drop(b);
+    this.logBlades.clear();
   }
 
   /** The hour's shadow colour and whether the sun is up: the seats under the logs take it. */
   light(tint: number, visible: boolean): void {
     this.tint = tint;
     this.on = visible;
-    for (const s of this.seats) s.setTint(tint).setVisible(visible);
+    for (const s of this.seats.values()) s.setTint(tint).setVisible(visible);
   }
 
-  /** A fallen log's seat: a soft ellipse in the shadow's tint under its foot, as wide as the log. */
+  /**
+   * A fallen log's seat: the log's own lower edge drawn again, one px of the sheet at a time, as a dark line that fades into the grass (SEAT: darkest at the edge, gone in a few px), multiplied in the
+   * hour's shadow tint under the log. Baked once per drawing from its alpha; it follows a tilted log's edge where the old round ellipse stood under its middle only, and stopped short of the sheet's
+   * empty rows (the log floated, owner 07.12).
+   */
   seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
     const world = this.world;
     if (!world) return;
-    if (!world.textures.exists(SEAT_KEY)) this.makeSeat(world);
-    const b = o.getBounds();
-    const im = world.add.image(b.centerX, b.bottom - 0.5, SEAT_KEY).setDisplaySize(b.width * 0.95, Math.max(1.6, b.width * 0.17)).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    const f = o.frame;
+    const m = this.maskOf(f);
+    if (!m) return;
+    const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
+    if (!world.textures.exists(key)) this.makeSeat(world, key, m);
+    const h = m.h + SEAT.pad;
+    const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * m.h) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     world.noCast.add(im);
-    this.seats.push(im);
+    this.seats.set(o, im);
   }
 
-  private makeSeat(world: World): void {
+  /** Whether a placed thing lies on the ground like a log: a kit log, or one of the painting's pieces drawn in dead wood's brown (a stone or a snag in the painting is kind 'rock' or 'snag'). Read once per drawing. */
+  private lying(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): boolean {
+    const tk = a.texture.key;
+    if (LYING.test(tk)) return true;
+    if (!/^painted:(objects|wind)/.test(tk)) return false;
+    const kind = a.getData('kind') as string | undefined;
+    if (kind !== 'rock' && kind !== 'snag') return false;
+    const f = a.frame;
+    const id = `${tk}|${f.name}`;
+    const had = this.woodOf.get(id);
+    if (had !== undefined) return had;
+    let wood = false;
+    const img = f.source.image as CanvasImageSource | undefined;
+    if (img && f.cutWidth >= 8) {
+      const c = document.createElement('canvas');
+      c.width = f.cutWidth;
+      c.height = f.cutHeight;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      if (x) {
+        x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+        const d = x.getImageData(0, 0, c.width, c.height).data;
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let n = 0;
+        for (let q = 0; q < d.length; q += 4) {
+          if ((d[q + 3] ?? 0) < 200) continue;
+          r += d[q]!;
+          g += d[q + 1]!;
+          b += d[q + 2]!;
+          n++;
+        }
+        wood = n > 0 && isWoodColour(r / n, g / n, b / n);
+      }
+    }
+    this.woodOf.set(id, wood);
+    return wood;
+  }
+
+  private makeSeat(world: World, key: string, m: { w: number; h: number; d: Uint8Array }): void {
+    const w = m.w;
+    const h = m.h + SEAT.pad;
     const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 16;
+    c.width = w;
+    c.height = h;
     const x = c.getContext('2d')!;
-    x.translate(32, 8);
-    x.scale(1, 0.25);
-    const g = x.createRadialGradient(0, 0, 4, 0, 0, 31);
-    g.addColorStop(0, 'rgba(255,255,255,0.85)');
-    g.addColorStop(0.7, 'rgba(255,255,255,0.6)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    x.fillRect(-32, -32, 64, 64);
-    world.textures.addCanvas(SEAT_KEY, c)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const id = x.createImageData(w, h);
+    const g = Math.round(255 * SEAT.grey);
+    const r = Math.ceil(SEAT.reach);
+    for (let y = 0; y < h; y++) {
+      for (let px = 0; px < w; px++) {
+        if (y < m.h && m.d[y * w + px]) continue;
+        // the distance to the nearest drawn px of the log level with it or above it (the grass is shaded where the log stands over it, not where it is behind)
+        let best: number = SEAT.reach;
+        for (let dy = 0; dy <= r; dy++) {
+          const sy = y - dy;
+          if (sy < 0 || sy >= m.h) continue;
+          for (let dx = -r; dx <= r; dx++) {
+            const sx = px + dx;
+            if (sx < 0 || sx >= w || !m.d[sy * w + sx]) continue;
+            const d = Math.hypot(dx, dy);
+            if (d < best) best = d;
+          }
+        }
+        if (best >= SEAT.reach) continue;
+        const a = SEAT.alpha * Math.pow(1 - best / SEAT.reach, SEAT.curve);
+        const q = (y * w + px) * 4;
+        id.data[q] = g;
+        id.data[q + 1] = g;
+        id.data[q + 2] = g;
+        id.data[q + 3] = Math.round(255 * a);
+      }
+    }
+    x.putImageData(id, 0, 0);
+    world.textures.addCanvas(key, c)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
   /** One lean frame of a drawing, pixels. */
@@ -404,7 +518,7 @@ export class PaintedBlades {
     const sh = f.cutHeight * sy * this.art;
     const left = (a.x - a.originX * f.cutWidth * sx - this.x) * this.art;
     const top = (a.y - a.originY * f.cutHeight * sy - this.y) * this.art;
-    const sig = `${a.texture.key}|${f.name}|${Math.round(left * 2)},${Math.round(top * 2)}|${Math.round(sw * 2)}|${a.flipX}`;
+    const sig = `${a.texture.key}|${f.name}|${Math.round(left * 2)},${Math.round(top * 2)}|${Math.round(sw * 2)}|${a.flipX}|${this.rule}`;
     const had = this.occOf.get(a);
     if (had?.sig === sig) return had.occ;
     const m = this.maskOf(f);
@@ -415,6 +529,8 @@ export class PaintedBlades {
     const gh = Math.ceil(top + sh) + 1 - gy;
     if (m && gw > 0 && gh > 0 && gw * gh < 400000) {
       // a scene px is the thing's where any part of it, or of the scene px round it, is (the screen draws three times finer and a sprite stands between its px, so a blade's edge px never lands on the thing's rim)
+      const lying = this.rule && this.lying(a);
+      const feet: [number, number, number][] = [];
       occ = occluderOf(gx, gy, gw, gh, (i, j) => {
         for (let sj = -3; sj <= 5; sj++) for (let si = -3; si <= 5; si++) {
           let u = Math.floor(((gx + i + (si + 0.5) / 3 - left) / sw) * m.w);
@@ -424,7 +540,11 @@ export class PaintedBlades {
           if (m.d[v * m.w + u] === 1) return true;
         }
         return false;
-      });
+      }, lying ? (i, bottom, span) => {
+        feet.push([gx + i, gy + bottom + 1, span]);
+        return Math.min(grassHeightAt(gx + i, gy + bottom), Math.floor(span * LYING_SHARE));
+      } : undefined);
+      if (lying) this.edgeOf.set(a, { sig, feet });
     }
     this.occOf.set(a, { sig: occ ? sig : `${sig}!`, occ });
     return occ;
@@ -443,11 +563,53 @@ export class PaintedBlades {
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
+      if (this.lying(a)) {
+        if (!this.seats.has(a)) this.seat(a);
+        this.stand_log(a);
+      }
+    }
+    for (const [a, im] of this.seats) {
+      if (a.active) {
+        im.setVisible(this.on && a.visible && a.alpha > 0.02);
+        continue;
+      }
+      im.destroy();
+      this.seats.delete(a);
+    }
+    for (const [a, set] of this.logBlades) {
+      if (a.active) continue;
+      for (const b of set.blades) this.drop(b);
+      this.logBlades.delete(a);
     }
     const same = out.length === this.occ.length && out.every((o, i) => o === this.occ[i]);
     if (same) return;
     this.occ = out;
     this.occV++;
+  }
+
+  /** The blades along a lying thing's lower edge (a log): a foot every LOG_STEP columns of its length, each the drawing the field gives there, drawn a hair over the thing so the grass stands over its lower edge. Made once for an edge. */
+  private stand_log(a: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const e = this.edgeOf.get(a);
+    if (!e) return;
+    const had = this.logBlades.get(a);
+    if (had?.feet === e.feet) return;
+    if (had) for (const b of had.blades) this.drop(b);
+    const blades: Blade[] = [];
+    // one offset for the whole log, so the tufts stand at an even step along its edge
+    const offset = e.feet.length ? Math.floor(hash(e.feet[0]![0], e.feet[0]![1], 91) * LOG_STEP) : 0;
+    e.feet.forEach(([fx, fy, span], k) => {
+      if (span < LOG_MIN) return;
+      if (k % LOG_STEP !== offset) return;
+      const jx = fx + (hash(fx, fy, 92) - 0.5) * 2;
+      if (!this.host.meadow(jx, fy)) return;
+      // a log lies, it does not stand: the short tuft along its edge whatever the field, so the grass never covers more of it than the tuft's height
+      const pc = { piece: this.pools!.short[0]!, tall: false, edge: false };
+      const spec: Spec = { kind: 'T', cx: 1e6 + fx, cy: fy, ax: jx, ay: fy, tall: pc.tall, edge: pc.edge, piece: pc.piece, flip: hash(fx, fy, 93) < 0.5, tie: hash(fx, fy, 94) * 0.001 };
+      const b = this.make(spec);
+      b.spr.setDepth(a.depth + 0.002 + spec.tie);
+      blades.push(b);
+    });
+    this.logBlades.set(a, { feet: e.feet, blades });
   }
 
   /** What stands in the grass besides the walker: the creatures, looked up twice a second; the placed things are looked up with them. */
@@ -492,7 +654,7 @@ export class PaintedBlades {
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
-    for (const b of this.live) {
+    for (const b of [...this.live, ...this.skirt, ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
       b.shade = this.host.shade(b.fx, b.fy);
       const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
       b.spr.setTint((k << 16) | (k << 8) | k);
@@ -518,7 +680,6 @@ export class PaintedBlades {
     const wind = this.host.wind();
     const fx = ft.ax;
     const fy = ft.ay;
-    const gust = (b: Blade) => LEAN * leanSignalAt(b.fx, b.fy, t, wind);
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
       const sup = things.some((th) => blocks(th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh }));
@@ -526,18 +687,150 @@ export class PaintedBlades {
       b.spr.setVisible(!sup);
       if (sup) continue;
       b.spr.setDepth(dc + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02) + b.spec.tie);
-      const dx = b.fx - fx;
-      const q = 1 - Math.hypot(dx / BEND.rx, (b.fy - fy) / BEND.ry);
-      const target = q > 0 ? (dx >= 0 ? 1 : -1) * LEAN * Math.min(1, q * 1.5) : 0;
-      b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
-      if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
-      const k = Math.max(-LEAN, Math.min(LEAN, Math.round(gust(b) + b.push)));
-      if (k !== b.shown) {
-        b.shown = k;
-        b.key = this.bladeTex(b, k);
-        b.spr.setTexture(b.key);
+      this.sway(b, fx, fy, t, dt, wind);
+    }
+    this.skirtStep(ft, dc, t, dt, wind);
+    for (const [a, set] of this.logBlades) {
+      const show = this.rule && this.on && a.active && a.visible && a.alpha > 0.02;
+      for (const b of set.blades) {
+        if (b.vis !== show) {
+          b.vis = show;
+          b.spr.setVisible(show);
+        }
+        if (!show) continue;
+        b.spr.setDepth(a.depth + 0.002 + b.spec.tie);
+        this.sway(b, fx, fy, t, dt, wind);
       }
     }
+  }
+
+  /** A blade's lean now: the gust, plus the bend away from the walker that comes and goes by its own time. */
+  private sway(b: Blade, fx: number, fy: number, t: number, dt: number, wind: Wind): void {
+    const dx = b.fx - fx;
+    const q = 1 - Math.hypot(dx / BEND.rx, (b.fy - fy) / BEND.ry);
+    const target = q > 0 ? (dx >= 0 ? 1 : -1) * LEAN * Math.min(1, q * 1.5) : 0;
+    b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
+    if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
+    const k = Math.max(-LEAN, Math.min(LEAN, Math.round(LEAN * leanSignalAt(b.fx, b.fy, t, wind) + b.push)));
+    if (k !== b.shown) {
+      b.shown = k;
+      b.key = this.bladeTex(b, k);
+      b.spr.setTexture(b.key);
+    }
+  }
+
+  /** The drawing the field gives at a foot: the tall clump in a patch, the smaller one at its edge, the short tuft outside. */
+  private skirtPiece(slot: number, ax: number, ay: number): { piece: number; tall: boolean; edge: boolean } {
+    const pools = this.pools!;
+    const n = fieldAt(ax + ORIGIN, ay + ORIGIN);
+    const tall = n >= NE && pools.tall[n < NC ? 1 : 0]!.length > 0;
+    if (!tall) return { piece: pools.short[0]!, tall: false, edge: false };
+    const set = pools.tall[n < NC ? 1 : 0]!;
+    return { piece: set[Math.floor(hash(slot, 3, 81) * set.length)]!, tall: true, edge: n < NC };
+  }
+
+  /** The skirt: made once, laid at the walker's feet each frame, shown only while the foot is on grass and the walker is. */
+  private skirtStep(ft: Thing, dc: number, t: number, dt: number, wind: Wind): void {
+    const world = this.world!;
+    const show = this.rule && ft.on && world.player.visible && world.player.alpha > 0.05;
+    const half = ft.hw + SKIRT.reach;
+    const cols = Math.ceil((2 * half) / SKIRT.step) + 1;
+    const n = cols * SKIRT.rows;
+    while (this.skirt.length < n) {
+      const slot = this.skirt.length;
+      const first = this.skirtPiece(slot, 0, 0);
+      const spec: Spec = { kind: 'T', cx: slot, cy: -1, ax: 0, ay: 0, tall: first.tall, edge: first.edge, piece: first.piece, flip: hash(slot, 4, 82) < 0.5, tie: hash(slot, 5, 83) * 0.001 };
+      const b = this.make(spec);
+      b.vis = false;
+      b.spr.setVisible(false);
+      this.skirt.push(b);
+    }
+    this.skirt.forEach((b, slot) => {
+      const on = show && slot < n;
+      if (!on) {
+        if (b.vis) {
+          b.vis = false;
+          b.spr.setVisible(false);
+        }
+        return;
+      }
+      const row = slot % SKIRT.rows;
+      const col = Math.floor(slot / SKIRT.rows);
+      const fx = ft.ax - half + col * SKIRT.step + (row * SKIRT.step) / SKIRT.rows + (hash(slot, 6, 84) - 0.5) * 2 + (2 * half - (cols - 1) * SKIRT.step) / 2;
+      const fy = ft.ay + row * 2 + Math.floor(hash(slot, 7, 85) * SKIRT.front);
+      const pc = this.skirtPiece(slot, fx, fy);
+      if (pc.piece !== b.spec.piece) {
+        const p = this.pools!.pieces[pc.piece]!;
+        b.spec.piece = pc.piece;
+        b.spec.tall = pc.tall;
+        b.spec.edge = pc.edge;
+        b.bw = (p.w + 1) / 2 + SHIFT / 2;
+        b.gh = p.h;
+        b.shown = 99;
+      }
+      b.fx = fx;
+      b.fy = fy;
+      b.spr.setPosition(this.x + fx / this.art, this.y + fy / this.art);
+      b.vis = true;
+      b.spr.setVisible(true);
+      b.spr.setDepth(dc + fy / this.art + 0.02 + b.spec.tie);
+      this.sway(b, ft.ax, ft.ay, t, dt, wind);
+    });
+    this.edge = show ? this.skirtEdge(ft, n) : undefined;
+  }
+
+  /** A frame's topmost opaque row in each of its columns, -1 where a column is empty (read once per frame of a texture). */
+  private topsFor(f: Phaser.Textures.Frame): Int16Array | null {
+    const key = `${f.texture.key}|${f.name}`;
+    const had = this.topsOf.get(key);
+    if (had) return had;
+    const m = this.maskOf(f);
+    if (!m) return null;
+    const tops = new Int16Array(m.w).fill(-1);
+    for (let x = 0; x < m.w; x++) {
+      for (let y = 0; y < m.h; y++) {
+        if (m.d[y * m.w + x]) {
+          tops[x] = y;
+          break;
+        }
+      }
+    }
+    this.topsOf.set(key, tops);
+    return tops;
+  }
+
+  /** The topmost pixel of the skirt's blades as drawn this frame, per land art column (see `edge`). */
+  private skirtEdge(ft: Thing, n: number): { x0: number; tips: Float32Array; high: number } | undefined {
+    const reach = Math.ceil(ft.hw + SKIRT.reach) + 8;
+    const x0 = Math.floor(ft.ax) - reach;
+    const w = 2 * reach + 1;
+    const raw = new Float32Array(w).fill(Infinity);
+    for (let slot = 0; slot < n; slot++) {
+      const b = this.skirt[slot]!;
+      if (!b.vis) continue;
+      const f = b.spr.frame;
+      const tops = this.topsFor(f);
+      if (!tops) continue;
+      const cw = f.cutWidth;
+      const left = Math.round(b.fx - cw / 2);
+      for (let c = 0; c < cw; c++) {
+        const r = tops[b.spec.flip ? cw - 1 - c : c]!;
+        if (r < 0) continue;
+        const x = left + c - x0;
+        if (x < 0 || x >= w) continue;
+        const y = b.fy - f.cutHeight + r;
+        if (y < raw[x]!) raw[x] = y;
+      }
+    }
+    const tips = new Float32Array(w).fill(Infinity);
+    let high = Infinity;
+    for (let x = 0; x < w; x++) {
+      let m = Infinity;
+      for (let d = -EDGE_SPREAD; d <= EDGE_SPREAD; d++) m = Math.min(m, raw[x + d] ?? Infinity);
+      tips[x] = m + EDGE_DROP;
+      if (m + EDGE_DROP < high) high = m + EDGE_DROP;
+    }
+    return Number.isFinite(high) ? { x0, tips, high } : undefined;
   }
 
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */

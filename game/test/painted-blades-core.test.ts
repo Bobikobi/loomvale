@@ -14,6 +14,7 @@ import {
   fieldAt,
   keepOut,
   lean,
+  isWoodColour,
   occluderOf,
   pieceRgba,
   poolsOf,
@@ -113,6 +114,18 @@ describe('what a blade keeps off', () => {
   });
 });
 
+describe('dead wood among the painting\'s pieces', () => {
+  it('a log\'s brown is wood; a stone, a bush, a pale sand and a dark brown are not', () => {
+    expect(isWoodColour(124, 85, 42)).toBe(true); // the camp's logs
+    expect(isWoodColour(113, 86, 39)).toBe(true);
+    expect(isWoodColour(62, 117, 33)).toBe(false); // green
+    expect(isWoodColour(120, 120, 120)).toBe(false); // grey stone
+    expect(isWoodColour(200, 170, 120)).toBe(false); // pale sand
+    expect(isWoodColour(60, 40, 20)).toBe(false); // too dark
+    expect(isWoodColour(0, 0, 0)).toBe(false);
+  });
+});
+
 describe('grass under what is placed', () => {
   const solidBox = (x: number, y: number, w: number, h: number) => occluderOf(x, y, w, h, () => true)!;
   it('the silhouette leaves its bottom 15 percent free for blades, rounded down', () => {
@@ -121,6 +134,18 @@ describe('grass under what is placed', () => {
     expect(o.m.slice(17 * 4).every((v) => v === 0)).toBe(true);
     expect(solidBox(0, 0, 3, 5).m.every((v) => v === 1)).toBe(true);
     expect(occluderOf(0, 0, 3, 3, () => false)).toBeNull();
+  });
+  it('a thing lying on the ground (a log) lets the grass up its own lower edge, column by column, up to the share the caller allows', () => {
+    // a slanted bar: column i is solid from row i to row i + 9, so its bottom rises to the left
+    const o = occluderOf(0, 0, 10, 20, (i, j) => j >= i && j <= i + 9, (_i, _bottom, span) => Math.min(6, Math.floor(span * 0.45)))!;
+    const free = (i: number) => { let n = 0; for (let j = 0; j < 20; j++) if (j >= i && j <= i + 9 && !o.m[j * 10 + i]) n++; return n; };
+    expect(free(0)).toBe(4); // 10 rows, 45 percent: 4 free from the column's own bottom
+    expect(free(9)).toBe(4);
+    expect(o.m[(0 + 9) * 10 + 0]).toBe(0); // column 0's bottom row (9) is free
+    expect(o.m[(0 + 5) * 10 + 0]).toBe(1); // above the 4 free rows it stays a silhouette
+    expect(o.m[(9 + 9) * 10 + 9]).toBe(0); // column 9's own bottom row (18) is free: the band follows the edge, not the sheet's last row
+    const bar = occluderOf(0, 0, 4, 12, () => true, () => 99)!;
+    expect(bar.m.every((v) => v === 0)).toBe(true); // a caller that allows everything frees everything
   });
   const img = (w: number, h: number) => ({ w, h, data: new Uint8ClampedArray(w * h * 4).fill(255) });
   it('a blade loses the px inside the silhouette above the band and keeps the ones in the band or outside', () => {
