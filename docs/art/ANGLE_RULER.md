@@ -20,7 +20,7 @@ To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat s
 
 ## The range
 
-`tools/src/angles/range.json` holds the accepted range. It is provisional (25 to 45, around the 35 degrees of the figure camera) until the owner sets it.
+The game's camera is 30 degrees, one number for the ground and for what stands on it: the owner's decision of 2026-12-07 (DECISIONS). `tools/src/angles/range.json` holds the accepted range, 24 to 36: 30 with the ruler's own band of 6. The figures' Blender camera (35, `tools/anim/anim.json`) is inside it. A reading is `inside` when it is in the range, `near` when only its band reaches it and `outside` when not even the band does; `outside` is the blatant case.
 
 ## The head as a second cue (a clue, not a measure)
 
