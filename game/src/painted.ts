@@ -794,6 +794,27 @@ const WALK_BUDGET_MS = 8;
 const FILTER_BUCKET = 128;
 /** whether the grass mask's columns are the frame's own (true) or the mirrored sprite's (false); read off a rig's still */
 const GRASSCUT_FLIP_IN_FRAME = false;
+
+/**
+ * A mirrored sprite (flipX) with a filter is drawn through a filter camera whose horizontal zoom is negative, and a lit sprite reads that camera's `zoom` (the mean of both axes: 0 when mirrored)
+ * as the scale of its light, so the sun fell out and the figure facing right came out at 0.62 of her brightness (measured 70.6 against 113.1). The camera is made to read the size of its zoom,
+ * the sign stays in the camera's own matrix where the mirror is wanted.
+ */
+function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
+  const c = s.filterCamera as (Phaser.Cameras.Scene2D.Camera & { _zoomX: number; _zoomY: number; mirrorSafe?: boolean }) | undefined;
+  if (!c || c.mirrorSafe) return;
+  c.mirrorSafe = true;
+  Object.defineProperty(c, 'zoom', {
+    configurable: true,
+    get(this: { _zoomX: number; _zoomY: number }) {
+      return (Math.abs(this._zoomX) + Math.abs(this._zoomY)) / 2;
+    },
+    set(this: { _zoomX: number; _zoomY: number }, v: number) {
+      this._zoomX = v;
+      this._zoomY = v;
+    },
+  });
+}
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
 function bucketUp(n: number): number {
@@ -1370,7 +1391,7 @@ export class PaintedMount {
       const spr = w.add.sprite(cx, bottom, lean ? (castPad(o.kind, o.h) > 0 ? windKeys.tall : windKeys.low) : 'painted:objects', name);
       // with a foot-line map the mass lies under everything that stands; what stands in front of the figure is drawn again over her (stepFront)
       const low = !!this.footline && isMassPiece(o, scene);
-      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth(low ? Math.max(y + 0.5, 3.6) : (o.fy + 1) / ART + y).setLighting(true).setData('rest', lean ? `${o.i}:r` : name);
+      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth(low ? Math.max(y + 0.5, 3.6) : (o.fy + 1) / ART + y).setLighting(true).setData('rest', lean ? `${o.i}:r` : name).setData('kind', o.kind);
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
@@ -1448,7 +1469,7 @@ export class PaintedMount {
     this.origin = [x, y];
     for (const o of this.scene.objects) {
       const spr = w.add.sprite(x + (o.x0 + o.w / 2) / ART, y + (o.y0 + o.h) / ART, '__DEFAULT');
-      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth((o.fy + 1) / ART + y).setLighting(true).setVisible(false).setData('rest', `${o.i}:0`);
+      spr.setOrigin(0.5, 1).setScale(1 / ART).setDepth((o.fy + 1) / ART + y).setLighting(true).setVisible(false).setData('rest', `${o.i}:0`).setData('kind', o.kind);
       w.noCast.add(spr);
       this.sprites.push(spr);
       this.spriteObj.push(o);
@@ -3339,7 +3360,6 @@ export class PaintedMount {
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
       this.bark?.dress(o);
-      if (/props\/log_(fallen|mossy)$/.test(o.texture.key)) this.blades?.seat(o);
       if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
     }
   }
@@ -4491,6 +4511,7 @@ export class PaintedMount {
       s.enableFilters();
       const list = s.filters?.internal;
       if (!list) continue;
+      mirrorSafe(s);
       m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
       const [padX, padY] = bucketFilter(s);
       if (s === p) {
