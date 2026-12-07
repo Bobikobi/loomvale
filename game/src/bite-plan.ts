@@ -3,8 +3,9 @@
  * arc with its height, a hold at the jaws' contact, and the reach that puts the jaws on the figure's body. Pure: no Phaser. The kernel
  * decides the bite; everything here is drawn around its clock (`nextBiteAt`), so the contact frame falls on the kernel's `hurt`.
  *
- * Times are game ms. The bite sheet (`wolf_bite_left`, 13 frames, `frame_ms` each): frames 0-1 sink, frame 2 is the crouch, 3-7 the paws
- * are off the ground, the jaws shut between frames 6 and 7, 8-12 the landing and the stand.
+ * Times are game ms and come from the sheet's own data by phase (kit `creature_clip.phase_ms`: tell, strike, recover). The bite sheet
+ * (`wolf_bite_left`, 13 frames): frames 0-1 sink, frame 2 is the crouch, 3-7 the paws are off the ground, the jaws shut half way
+ * through frame 6, 8-12 the landing and the stand. A place in the clip is counted in frames (`leapAt`).
  */
 import { seed } from './feel';
 
@@ -18,7 +19,7 @@ export const BITE_FRAMES = { crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
 export const LEAP_PEAK_PX = 3;
 
 /** After its last frame the wolf stands this long where it landed, then backs off to where it rests (it never stays over the figure). */
-export const LAND_HOLD_MS = 200;
+export const LAND_HOLD_MS = 120;
 
 /** How long the eye's trail lasts on the leap, ms (the owner's liked demo: gone within about 250). */
 export const TRAIL_MS = 250;
@@ -49,11 +50,33 @@ export function restBeside(scale: number): number {
   return BITE_REACH.tipSheetPx * scale + BITE_REACH.bodyHalf - BITE_REACH.overlap;
 }
 
-/** One bite's shape: a plain leap or a feint first, how long the crouch is held, and the feint's wait and circle (varied by the bite, not a template). */
+/** The time of each phase of a bite, ms (kit `creature_clip.phase_ms`). */
+export interface BiteTiming {
+  /** the wind-up from the clip's start to the paws leaving the ground: the shortest and the longest */
+  tell: readonly [number, number];
+  /** from the takeoff to the jaws' contact */
+  strike: number;
+  /** from the contact to the clip's end, the hit-stop not counted */
+  recover: number;
+}
+
+/** A sheet's timing: its own by phase, or for a sheet without one, what its `frame_ms` gives with the crouch held `CROUCH_MIN_MS`. */
+export function timingOf(clip: { phase_ms?: BiteTiming; frame_ms: number; frames: number }): BiteTiming {
+  if (clip.phase_ms) return clip.phase_ms;
+  const tell = BITE_FRAMES.crouch * clip.frame_ms + CROUCH_MIN_MS;
+  return { tell: [tell, tell], strike: (BITE_FRAMES.contact - BITE_FRAMES.up) * clip.frame_ms, recover: (clip.frames - BITE_FRAMES.contact) * clip.frame_ms };
+}
+
+/** How long the two sinking frames take at the start of the tell, before the crouch holds: they move at the strike's own pace. */
+export function sinkMs(timing: Pick<BiteTiming, 'strike'>): number {
+  return (BITE_FRAMES.crouch * timing.strike) / (BITE_FRAMES.contact - BITE_FRAMES.up);
+}
+
+/** One bite's shape: a plain leap or a feint first, how long its tell is, and the feint's wait and circle (varied by the bite, not a template). */
 export interface BitePlan {
   variant: 'leap' | 'feint';
-  /** the crouch held before the leap, ms (at least `CROUCH_MIN_MS`) */
-  hold: number;
+  /** from the leap's start to the takeoff, ms: the sink and the held crouch */
+  tell: number;
   /** a feint: crouch, then this long standing and waiting, then the circle, then the leap */
   feintCrouch: number;
   wait: number;
@@ -64,44 +87,46 @@ export interface BitePlan {
 }
 
 /** The plan of the `n`th bite of a hunt by threat `id`: the same id and number always give the same plan; every third bite is a feint. */
-export function planFor(id: string, n: number): BitePlan {
+export function planFor(id: string, n: number, timing: BiteTiming): BitePlan {
   const r = (k: number, lo: number, hi: number) => lo + (seed(id, n * 7 + k) / 0xffff) * (hi - lo);
   const feint = n % 3 === 1;
   return {
     variant: feint ? 'feint' : 'leap',
-    hold: Math.round(r(1, CROUCH_MIN_MS, 450)),
-    feintCrouch: Math.round(r(2, 300, 450)),
-    wait: Math.round(r(3, 250, 600)),
-    circle: Math.round(r(4, 450, 650)),
+    tell: Math.round(r(1, timing.tell[0], timing.tell[1])),
+    feintCrouch: Math.round(r(2, CROUCH_MIN_MS, 350)),
+    wait: Math.round(r(3, 150, 400)),
+    circle: Math.round(r(4, 350, 500)),
     side: seed(id, n * 7 + 5) % 2 === 0 ? 1 : -1,
     circlePx: Math.round(r(6, 5, 8)),
   };
 }
 
-/** From the start of the feint (or the leap, for a plain one) to the contact frame, ms: the whole of what the player sees before the bite lands. */
-export function biteLead(plan: BitePlan, frameMs: number): number {
-  const leap = plan.hold + BITE_FRAMES.contact * frameMs;
+/** From the start of the feint (or the leap, for a plain one) to the contact, ms: the whole of what the player sees before the bite lands. */
+export function biteLead(plan: BitePlan, timing: Pick<BiteTiming, 'strike'>): number {
+  const leap = plan.tell + timing.strike;
   return plan.variant === 'feint' ? plan.feintCrouch + plan.wait + plan.circle + leap : leap;
 }
 
 /**
- * The sheet's own time (ms into its frames) `elapsed` ms after the leap began: the two sinking frames play, the crouch holds for
- * `plan.hold`, the sheet plays on, and at the jaws' contact it holds again for `stop` (the hit-stop, feel.ts `hitstopMs`).
+ * Where the clip is, counted in frames, `elapsed` ms after the leap began: the two sinking frames play, the crouch holds until the tell is
+ * over, the paws leave the ground and the jaws shut `strike` later, they hold there for `stop` (the hit-stop, feel.ts `hitstopMs`), and the
+ * rest of the sheet plays over `recover`. At `frames` or more the clip is over.
  */
-export function leapClock(elapsed: number, plan: Pick<BitePlan, 'hold'>, stop: number, frameMs: number): number {
-  // the first two frames sink, then the crouch holds, then the sheet plays on; at the contact it holds again
-  const lead = (BITE_FRAMES.crouch) * frameMs;
-  const afterHold = elapsed < lead ? elapsed : elapsed < lead + plan.hold ? lead : elapsed - plan.hold;
-  const contact = BITE_FRAMES.contact * frameMs;
-  return afterHold < contact ? afterHold : afterHold < contact + stop ? contact : afterHold - stop;
+export function leapAt(elapsed: number, tell: number, timing: Pick<BiteTiming, 'strike' | 'recover'>, stop: number, frames: number): number {
+  const sink = sinkMs(timing);
+  if (elapsed < sink) return (elapsed / sink) * BITE_FRAMES.crouch;
+  if (elapsed < tell) return BITE_FRAMES.crouch;
+  const air = elapsed - tell;
+  if (air < timing.strike) return BITE_FRAMES.up + (air / timing.strike) * (BITE_FRAMES.contact - BITE_FRAMES.up);
+  const after = air - timing.strike;
+  if (after < stop) return BITE_FRAMES.contact;
+  return BITE_FRAMES.contact + ((after - stop) / timing.recover) * (frames - BITE_FRAMES.contact);
 }
 
-/** How high the body is over the ground at sheet time `sheetMs`: a half sine over the airborne frames, 0 on the ground. */
-export function leapLift(sheetMs: number, frameMs: number, peak: number = LEAP_PEAK_PX): number {
-  const from = BITE_FRAMES.up * frameMs;
-  const to = BITE_FRAMES.down * frameMs;
-  if (sheetMs <= from || sheetMs >= to) return 0;
-  return peak * Math.sin((Math.PI * (sheetMs - from)) / (to - from));
+/** How high the body is over the ground at a place in the clip (frames): a half sine over the airborne frames, 0 on the ground. */
+export function leapLift(at: number, peak: number = LEAP_PEAK_PX): number {
+  if (at <= BITE_FRAMES.up || at >= BITE_FRAMES.down) return 0;
+  return peak * Math.sin((Math.PI * (at - BITE_FRAMES.up)) / (BITE_FRAMES.down - BITE_FRAMES.up));
 }
 
 /** The shadow's size and strength at a lift: full on the ground, `SHADOW_AT_PEAK` at the top of the arc. */

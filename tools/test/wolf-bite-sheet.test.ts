@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import { BITE_EYE, BITE_REACH, restBeside } from '../../game/src/bite-plan';
+import { BITE_EYE, BITE_REACH, CROUCH_MIN_MS, restBeside, sinkMs } from '../../game/src/bite-plan';
 import { REPO_ROOT } from '../src/load.js';
 
 /**
@@ -98,5 +98,29 @@ describe('the reach and the eye on the sheet', () => {
     expect(rest - BITE_REACH.tipSheetPx * base).toBeCloseTo(BITE_REACH.bodyHalf - BITE_REACH.overlap, 9);
     // after the root motion (24 sheet px) the foot still stands outside the tile beside the player (half of 16)
     expect(rest - 24 * base).toBeGreaterThanOrEqual(8);
+  });
+});
+
+/** The bands the bite's phases were fitted to on 07.12 (ms): a time outside its band reads as slow, or cannot be read at all. */
+const BANDS = { tell: [67, 400], strike: [33, 300], recover: [133, 567] } as const;
+
+describe('the bite\'s phase times, as the kit ships them', () => {
+  const kit = JSON.parse(readFileSync(join(REPO_ROOT, 'content', 'kit', 'core', 'kit.json'), 'utf8')) as { kit: { sprites: Record<string, { creature_clip?: { phase_ms?: { tell: [number, number]; strike: number; recover: number } } }> } };
+  const phases = kit.kit.sprites['creatures/wolf_bite_left']!.creature_clip!.phase_ms!;
+
+  test('whole milliseconds, each inside its band', () => {
+    const all = [...phases.tell, phases.strike, phases.recover];
+    expect(all.every(Number.isInteger)).toBe(true);
+    for (const t of phases.tell) expect(t).toBeGreaterThanOrEqual(BANDS.tell[0]);
+    for (const t of phases.tell) expect(t).toBeLessThanOrEqual(BANDS.tell[1]);
+    expect(phases.strike).toBeGreaterThanOrEqual(BANDS.strike[0]);
+    expect(phases.strike).toBeLessThanOrEqual(BANDS.strike[1]);
+    expect(phases.recover).toBeGreaterThanOrEqual(BANDS.recover[0]);
+    expect(phases.recover).toBeLessThanOrEqual(BANDS.recover[1]);
+    expect(phases.tell[0]).toBeLessThanOrEqual(phases.tell[1]);
+  });
+
+  test('the shortest tell still holds the crouch long enough to be seen', () => {
+    expect(phases.tell[0] - sinkMs(phases)).toBeGreaterThanOrEqual(CROUCH_MIN_MS);
   });
 });

@@ -107,7 +107,7 @@ import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, TRAIL_MS, type BitePlan, SNAP, biteLead, feintAt, leapClock, leapLift, planFor, restBeside } from '../bite-plan';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, TRAIL_MS, type BitePlan, SNAP, biteLead, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf } from '../bite-plan';
 import { flashFrames, hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -125,7 +125,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, oneShotFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -3753,11 +3753,14 @@ export class WorldScene extends Phaser.Scene {
     if (!h || !art || !RICH.motion) return false;
     const now = this.time.now;
     if (art.bite || art.feint || (art.lastLeap !== undefined && now - art.lastLeap < 1500)) return true;
-    return this.startBite(h, { ...planFor(id, 0), variant: 'leap', hold: 0 }, now);
+    return this.startBite(h, undefined, now);
   }
 
-  /** Starts the leap's sheet on the side the player is on, from where the wolf stands; false when no sheet fits (a player above or below). */
-  private startBite(h: (typeof this.hazards)[number], plan: BitePlan, now: number): boolean {
+  /**
+   * Starts the leap's sheet on the side the player is on, from where the wolf stands; false when no sheet fits (a player above or below).
+   * With no plan the kernel has told the bite already: no crouch, the sink and straight into the strike.
+   */
+  private startBite(h: (typeof this.hazards)[number], plan: BitePlan | undefined, now: number): boolean {
     const art = h.art;
     if (!art?.foot || !h.creature) return false;
     const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
@@ -3765,7 +3768,9 @@ export class WorldScene extends Phaser.Scene {
     const found = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir);
     if (!found) return false;
     art.dir = dir;
-    art.bite = { found, start: now, plan, stop: hitstopMs(RICH.motion, true) };
+    const timing = timingOf(found);
+    const shape = plan ?? { ...planFor(h.rule?.id ?? '', 0, timing), tell: sinkMs(timing) };
+    art.bite = { found, start: now, plan: shape, stop: hitstopMs(RICH.motion, true) };
     art.lastLeap = now;
     art.trail = [];
     delete art.root;
@@ -3775,7 +3780,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * Plans the drawn bite ahead of the kernel's: while a hunt runs, `lead` ms before the kernel's next bite (nextBiteAt) the wolf begins its
    * crouch or its feint, so the jaws shut on the bite's own tick and the player sees the wind-up. Each bite of the hunt gets its own plan
-   * (`planFor`: a leap or a feint, the crouch held 250 to 450 ms, the waits varied). A feint with too little time left is a plain leap.
+   * (`planFor`: a leap or a feint, the tell between the sheet's two lengths, the waits varied). A feint with too little time left is a plain leap.
    */
   private planBite(h: (typeof this.hazards)[number], s: GameSession, now: number): void {
     const art = h.art;
@@ -3785,10 +3790,11 @@ export class WorldScene extends Phaser.Scene {
     const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
     const found = dir ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
     if (!dir || !found) return;
-    let plan = planFor(h.rule.id, chase.bites);
+    const timing = timingOf(found);
+    let plan = planFor(h.rule.id, chase.bites, timing);
     const left = nextBiteAt(this.b, chase) - s.tick;
-    if (plan.variant === 'feint' && left < biteLead(plan, found.frame_ms)) plan = { ...plan, variant: 'leap' };
-    if (left > biteLead(plan, found.frame_ms)) return;
+    if (plan.variant === 'feint' && left < biteLead(plan, timing)) plan = { ...plan, variant: 'leap' };
+    if (left > biteLead(plan, timing)) return;
     art.planned = chase.bites;
     if (plan.variant === 'feint') art.feint = { found, start: now, plan };
     else this.startBite(h, plan, now);
@@ -4315,14 +4321,14 @@ export class WorldScene extends Phaser.Scene {
     }
     // a feint first: the crouch, then standing and waiting, then the circle (the wolf paces out and back, a walk), then the leap
     let circle = 0;
-    let crouch: { found: FoundCreature; ms: number } | undefined;
+    let crouch: { found: FoundCreature; frame: number } | undefined;
     if (art.feint) {
       const f = art.feint;
       const ph = feintAt(now - f.start, f.plan);
       if (ph.phase === 'done') {
         art.feint = undefined;
         this.startBite(h, f.plan, now);
-      } else if (ph.phase === 'crouch') crouch = { found: f.found, ms: Math.min(now - f.start, BITE_FRAMES.crouch * f.found.frame_ms) };
+      } else if (ph.phase === 'crouch') crouch = { found: f.found, frame: Math.min(BITE_FRAMES.crouch, Math.floor(((now - f.start) / sinkMs(timingOf(f.found))) * BITE_FRAMES.crouch)) };
       else circle = ph.offset;
     }
     y += circle;
@@ -4335,20 +4341,19 @@ export class WorldScene extends Phaser.Scene {
     let frame: number | undefined;
     let lift = 0;
     if (leap) {
-      const fm = leap.found.frame_ms;
-      const sheetMs = leapClock(now - leap.start, leap.plan, leap.stop, fm);
-      frame = oneShotFrame(sheetMs, leap.found);
-      if (frame === undefined) {
+      const at = leapAt(now - leap.start, leap.plan.tell, timingOf(leap.found), leap.stop, leap.found.frames);
+      if (at >= leap.found.frames) {
         art.root = { shift: rootShift(leap.found, baseOf(h.spr)), freed: now + LAND_HOLD_MS };
         art.bite = leap = undefined;
       } else {
-        lift = leapLift(sheetMs, fm);
+        frame = Math.floor(at);
+        lift = leapLift(at);
         // the jaws shut: the snap; the paws land: the thud and a puff of dust where they come down
-        if (!leap.contact && sheetMs >= BITE_FRAMES.contact * fm) {
+        if (!leap.contact && at >= BITE_FRAMES.contact) {
           leap.contact = true;
           sound.sfx('snap', { gain: 0.6, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
         }
-        if (!leap.landed && sheetMs >= BITE_FRAMES.down * fm) {
+        if (!leap.landed && at >= BITE_FRAMES.down) {
           leap.landed = true;
           sound.sfx('thud', { gain: 0.5, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
           this.burst('fx-dust', x + rootShift(leap.found, baseOf(h.spr)) * 0.5, y - 1, 6);
@@ -4367,7 +4372,7 @@ export class WorldScene extends Phaser.Scene {
       h.spr.setOrigin(0.5, found.anchor[1] / found.h);
       art.key = found.key;
     }
-    h.spr.setFrame((leap ? frame : crouch ? oneShotFrame(crouch.ms, found) : clipFrame(now - art.start, found.frames, found.frame_ms, Infinity)) ?? 0).setFlipX(found.flip);
+    h.spr.setFrame((leap ? frame : crouch ? crouch.frame : clipFrame(now - art.start, found.frames, found.frame_ms, Infinity)) ?? 0).setFlipX(found.flip);
     // the stand after a leap sits where the leap landed for a beat, then the wolf backs off to where it rests (the shift eases out)
     if (art.root && !leap) {
       const held = rootHeld(now - art.root.freed);

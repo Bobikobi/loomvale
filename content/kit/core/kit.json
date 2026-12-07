@@ -9169,6 +9169,14 @@
             91
           ],
           "root_dx": -24,
+          "phase_ms": {
+            "tell": [
+              330,
+              400
+            ],
+            "strike": 140,
+            "recover": 240
+          },
           "fit_permille": 1000,
           "head": [
             77,

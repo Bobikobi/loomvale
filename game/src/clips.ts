@@ -319,6 +319,8 @@ export interface FoundCreature {
   fit: number;
   /** root motion of a one-shot clip (kit `creature_clip.root_dx`), in sheet pixels along x, negative toward the sheet's left; 0 without one */
   root_dx: number;
+  /** a bite's time by phase (kit `creature_clip.phase_ms`); none on every other clip */
+  phase_ms?: { tell: readonly [number, number]; strike: number; recover: number };
   /** the sheet pixel the eye (or the middle of the eyes) is at, where the view shows one; the middle top of the figure from behind */
   head?: readonly [number, number];
 }
@@ -337,20 +339,13 @@ export function creatureClipFor(sprites: CreatureSprites, creature: string, verb
   const info = key === undefined ? undefined : sprites[key];
   const c = info?.creature_clip;
   if (key === undefined || !info || !c) return undefined;
-  return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, root_dx: c.root_dx ?? 0, ...(c.head ? { head: c.head } : {}) };
+  return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, root_dx: c.root_dx ?? 0, ...(c.phase_ms ? { phase_ms: c.phase_ms } : {}), ...(c.head ? { head: c.head } : {}) };
 }
 
 /** The frame of a creature's sheet `elapsed` ms after it entered the verb: the lead's frames once, then a loop of the frames after them. */
 export function creatureFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
   const n = Math.max(0, Math.floor(elapsed / c.frame_ms));
   return n < c.frames ? n : c.lead + ((n - c.lead) % (c.frames - c.lead));
-}
-
-/** The frame of a one-shot creature clip (the bite) `elapsed` ms after it began, or nothing once its last frame has had its time. */
-export function oneShotFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 'frame_ms'>): number | undefined {
-  if (!(elapsed >= 0)) return 0;
-  const n = Math.floor(elapsed / c.frame_ms);
-  return n < c.frames ? n : undefined;
 }
 
 /**

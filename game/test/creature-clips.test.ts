@@ -5,7 +5,8 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { ROOT_EASE_MS, WalkWatch, biteStand, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { ROOT_EASE_MS, WalkWatch, biteStand, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { leapAt, timingOf } from '../src/bite-plan';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
@@ -210,16 +211,6 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     expect(bite.head).toEqual([idle.head![0] + 56, idle.head![1]]);
   });
 
-  test('a one-shot clip plays each frame once and then is over', () => {
-    const c = { frames: 13, frame_ms: 70 };
-    expect(oneShotFrame(0, c)).toBe(0);
-    expect(oneShotFrame(69, c)).toBe(0);
-    expect(oneShotFrame(70, c)).toBe(1);
-    expect(oneShotFrame(12 * 70 + 69, c)).toBe(12);
-    expect(oneShotFrame(13 * 70, c)).toBeUndefined();
-    expect(oneShotFrame(-5, c)).toBe(0);
-  });
-
   test('the root shift is the sheet\'s own pixels at its scale, toward the left of the sheet and mirrored for the flipped side', () => {
     expect(rootShift({ root_dx: -24, flip: false }, 0.25)).toBeCloseTo(-6, 9);
     expect(rootShift({ root_dx: -24, flip: true }, 0.25)).toBeCloseTo(6, 9);
@@ -246,12 +237,13 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
 describe('the wolf\'s eye glow stays off for the whole leap', () => {
   test('no glow sample from the crouch to the last frame; it is back the moment the clip is over, and only while awake', () => {
     const bite = creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!;
-    const over = bite.frames * bite.frame_ms;
+    const timing = timingOf(bite);
+    const over = timing.tell[0] + timing.strike + timing.recover;
     for (let ms = 0; ms < over + 200; ms += 8) {
-      const leaping = oneShotFrame(ms, bite) !== undefined;
+      const leaping = leapAt(ms, timing.tell[0], timing, 0, bite.frames) < bite.frames;
       expect(wolfGlowShown(true, leaping), `${ms} ms`).toBe(ms >= over);
     }
-    expect(oneShotFrame(over - 1, bite)).toBe(bite.frames - 1);
+    expect(Math.floor(leapAt(over - 1, timing.tell[0], timing, 0, bite.frames))).toBe(bite.frames - 1);
     expect(wolfGlowShown(false, false)).toBe(false);
   });
 

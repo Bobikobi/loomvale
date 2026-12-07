@@ -1,64 +1,73 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, feintAt, leapClock, leapLift, planFor, shadowAtLift } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf } from '../src/bite-plan';
 
-const FM = 70;
+const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
 describe('the plan of a bite', () => {
-  test('the crouch is held at least 250 ms, whatever the bite', () => {
-    for (let n = 0; n < 40; n++) expect(planFor('core/bank-wolf', n).hold).toBeGreaterThanOrEqual(CROUCH_MIN_MS);
+  test('the tell is between the two lengths, and the crouch inside it is held at least 250 ms', () => {
+    for (let n = 0; n < 40; n++) {
+      const plan = planFor('core/bank-wolf', n, T);
+      expect(plan.tell).toBeGreaterThanOrEqual(T.tell[0]);
+      expect(plan.tell).toBeLessThanOrEqual(T.tell[1]);
+      expect(plan.tell - sinkMs(T)).toBeGreaterThanOrEqual(CROUCH_MIN_MS);
+    }
   });
 
   test('not a template: the waits differ from bite to bite, and a third of the bites are feints', () => {
-    const plans = Array.from({ length: 9 }, (_, n) => planFor('core/bank-wolf', n));
-    expect(new Set(plans.map((p) => p.hold)).size).toBeGreaterThan(4);
+    const plans = Array.from({ length: 9 }, (_, n) => planFor('core/bank-wolf', n, T));
+    expect(new Set(plans.map((p) => p.tell)).size).toBeGreaterThan(4);
     expect(plans.filter((p) => p.variant === 'feint').length).toBe(3);
-    expect(planFor('core/bank-wolf', 4)).toEqual(planFor('core/bank-wolf', 4));
+    expect(planFor('core/bank-wolf', 4, T)).toEqual(planFor('core/bank-wolf', 4, T));
     const feints = plans.filter((p) => p.variant === 'feint');
     expect(new Set(feints.map((p) => p.wait)).size).toBeGreaterThan(1);
   });
 
-  test('the lead is what the player sees before the contact: the hold and the frames to the jaws, and for a feint its crouch, wait and circle too', () => {
-    const leap = { ...planFor('x', 0), variant: 'leap' as const, hold: 300 };
-    expect(biteLead(leap, FM)).toBe(300 + BITE_FRAMES.contact * FM);
+  test('the lead is what the player sees before the contact: the tell and the strike, and for a feint its crouch, wait and circle too', () => {
+    const leap = { ...planFor('x', 0, T), variant: 'leap' as const, tell: 340 };
+    expect(biteLead(leap, T)).toBe(340 + 140);
     const feint = { ...leap, variant: 'feint' as const, feintCrouch: 300, wait: 400, circle: 500 };
-    expect(biteLead(feint, FM)).toBe(300 + 400 + 500 + 300 + BITE_FRAMES.contact * FM);
+    expect(biteLead(feint, T)).toBe(300 + 400 + 500 + 340 + 140);
+  });
+
+  test('a sheet with no phase times is timed by its frames, the crouch still held', () => {
+    expect(timingOf({ frame_ms: 70, frames: 13 })).toEqual({ tell: [390, 390], strike: 245, recover: 455 });
+    expect(timingOf({ frame_ms: 70, frames: 13, phase_ms: T })).toBe(T);
   });
 });
 
 describe('the clock of the leap', () => {
-  const plan = { hold: 300 };
-  test('the crouch holds for its time, then the sheet plays on, and the contact holds for the stop', () => {
-    expect(leapClock(0, plan, 100, FM)).toBe(0);
-    expect(leapClock(2 * FM, plan, 100, FM)).toBe(2 * FM);
-    expect(leapClock(2 * FM + 299, plan, 100, FM)).toBe(2 * FM);
-    expect(leapClock(2 * FM + 300 + 70, plan, 100, FM)).toBe(2 * FM + 70);
-    const contactAt = 300 + BITE_FRAMES.contact * FM;
-    expect(leapClock(contactAt, plan, 100, FM)).toBe(BITE_FRAMES.contact * FM);
-    expect(leapClock(contactAt + 99, plan, 100, FM)).toBe(BITE_FRAMES.contact * FM);
-    expect(leapClock(contactAt + 100 + 70, plan, 100, FM)).toBe(BITE_FRAMES.contact * FM + 70);
+  const at = (ms: number, stop = 100) => leapAt(ms, 340, T, stop, 13);
+  test('the two sinking frames, the held crouch, the strike from takeoff to contact, the hold, and the rest of the sheet', () => {
+    expect(sinkMs(T)).toBe(80);
+    expect(Math.floor(at(0))).toBe(0);
+    expect(Math.floor(at(40))).toBe(1);
+    expect(at(80)).toBe(BITE_FRAMES.crouch);
+    expect(at(339)).toBe(BITE_FRAMES.crouch);
+    expect(at(340)).toBe(BITE_FRAMES.up);
+    expect(at(340 + 140)).toBe(BITE_FRAMES.contact);
+    expect(at(340 + 140 + 99)).toBe(BITE_FRAMES.contact);
+    expect(at(340 + 140 + 100 + 240)).toBeCloseTo(13, 9);
   });
 
-  test('the clock never runs back', () => {
+  test('it never goes back', () => {
     let last = -1;
-    for (let e = 0; e < 2500; e += 7) {
-      const t = leapClock(e, plan, 100, FM);
-      expect(t).toBeGreaterThanOrEqual(last);
-      last = t;
+    for (let ms = 0; ms < 900; ms += 4) {
+      expect(at(ms)).toBeGreaterThanOrEqual(last);
+      last = at(ms);
     }
   });
 });
 
 describe('the arc and the shadow', () => {
   test('the body is on the ground before the paws leave and after they land, and rides to the peak between', () => {
-    expect(leapLift(0, FM)).toBe(0);
-    expect(leapLift(BITE_FRAMES.up * FM, FM)).toBe(0);
-    expect(leapLift(BITE_FRAMES.down * FM, FM)).toBe(0);
-    expect(leapLift(13 * FM, FM)).toBe(0);
-    const mid = (BITE_FRAMES.up + BITE_FRAMES.down) / 2 * FM;
-    expect(leapLift(mid, FM)).toBeCloseTo(LEAP_PEAK_PX, 9);
-    for (let t = 0; t < 13 * FM; t += 5) expect(leapLift(t, FM)).toBeLessThanOrEqual(LEAP_PEAK_PX + 1e-9);
+    expect(leapLift(0)).toBe(0);
+    expect(leapLift(BITE_FRAMES.up)).toBe(0);
+    expect(leapLift(BITE_FRAMES.down)).toBe(0);
+    expect(leapLift(13)).toBe(0);
+    expect(leapLift((BITE_FRAMES.up + BITE_FRAMES.down) / 2)).toBeCloseTo(LEAP_PEAK_PX, 9);
+    for (let f = 0; f < 13; f += 0.1) expect(leapLift(f)).toBeLessThanOrEqual(LEAP_PEAK_PX + 1e-9);
   });
 
   test('the shadow is whole on the ground, smaller and lighter at the top, and grows back', () => {
@@ -71,7 +80,7 @@ describe('the arc and the shadow', () => {
 });
 
 describe('the feint', () => {
-  const plan = { ...planFor('core/bank-wolf', 1), variant: 'feint' as const, feintCrouch: 300, wait: 400, circle: 500, side: 1 as const, circlePx: 6 };
+  const plan = { ...planFor('core/bank-wolf', 1, T), variant: 'feint' as const, feintCrouch: 300, wait: 400, circle: 500, side: 1 as const, circlePx: 6 };
   test('crouch, wait, circle, done, with the circle out and back along one side', () => {
     expect(feintAt(0, plan).phase).toBe('crouch');
     expect(feintAt(299, plan).phase).toBe('crouch');
