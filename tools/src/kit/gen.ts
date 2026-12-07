@@ -57,6 +57,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFil
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { writeNormalBeside } from './normals-cli';
 import { PNG } from 'pngjs';
 
 import { colourCount, gridPrompt, parseGrid, pngToGrid, renderGrid, seamWarnings } from './gengrid.js';
@@ -650,6 +651,8 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
       });
       // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge
       writeFileSync(outPath, entry.style === 'rich' ? applyInk(result.png, entry.width) : result.png);
+      // its normal map beside it, the same generator the kit's covered sprites carry (normals.ts), so the gallery shows the depth it will have
+      writeNormalBeside(outPath, entry.width, entry.height);
       line.grid = result.grid;
       line.logical = result.logical;
       line.colors = result.colors;

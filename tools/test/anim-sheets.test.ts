@@ -120,7 +120,8 @@ describe('the wind leaves a body alone', () => {
     const found: string[] = [];
     for (const dir of ['chars', 'creatures']) {
       const root = join(SHEET_DIR, '..', dir);
-      for (const file of readdirSync(root).filter((f) => f.endsWith('.png'))) {
+      // a normal map (`_n.png`, tools/src/kit/normals.ts) is data the light reads, never drawn on screen
+      for (const file of readdirSync(root).filter((f) => f.endsWith('.png') && !f.endsWith('_n.png'))) {
         const png = PNG.sync.read(readFileSync(join(root, file)));
         let hits = 0;
         for (let i = 0; i < png.data.length; i += 4) if ((png.data[i + 3] ?? 0) >= 128 && near(png.data[i] ?? 0, png.data[i + 1] ?? 0, png.data[i + 2] ?? 0)) hits += 1;

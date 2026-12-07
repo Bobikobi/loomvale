@@ -35,7 +35,8 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { edgeTintsFromHour } from './painted-sun-edge';
+import { nightAt } from './light';
+import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import haloData from './painted-halo.json';
 import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
@@ -4051,7 +4052,12 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, edgeTintsFromHour(this.lit, this.edgeRgb, null));
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
+  }
+
+  /** The eight tints of an edge over this ground now: the hour's by day, the dark outline in the night's light after dark. */
+  private edgeNow(ground: [number, number, number]): number[] {
+    return nightEdge(edgeTintsFromHour(this.lit, ground, null), ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
   /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
@@ -4101,7 +4107,7 @@ export class PaintedMount {
         e.foot = foot;
         e.rgb = this.groundUnder(fx, fy);
       }
-      this.layEdge(p, e.copies, edgeTintsFromHour(this.lit, e.rgb, null));
+      this.layEdge(p, e.copies, this.edgeNow(e.rgb));
     }
   }
 
