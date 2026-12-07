@@ -9,7 +9,7 @@ import { ROOT_EASE_MS, WalkWatch, biteStand, creatureClipFor, creatureOf, creatu
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
-import { DRAWN_EYE, glowPixels, WOLF_EYES, wolfGlowShown } from '../src/predator';
+import { DRAWN_EYE, glowPixels, wolfGlowShown } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
