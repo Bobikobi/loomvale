@@ -125,7 +125,7 @@ function smoothOf(R: number): Float32Array {
   return t;
 }
 
-/** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, and its smooth level's table. */
+/** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, its smooth level's table, and the body's mean shade under it. */
 export interface ReadyLight {
   x: number;
   y: number;
@@ -134,41 +134,76 @@ export interface ReadyLight {
   gh: number;
   dc: number;
   table: Float32Array;
+  /** the mean over the body's opaque pixels of what each takes from this light (`shadeOf`): the share a pixel's own shade is measured against */
+  mean: number;
 }
 
-/** The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT). */
+/** The night's relief normal of pixel `k` (the map's slope times CASTER_LIGHT.relief), into `out`. */
+function reliefOf(r: CasterRaster, k: number, out: Float64Array): void {
+  const rx = r.n[k * 3]! * CASTER_LIGHT.relief;
+  const ry = r.n[k * 3 + 1]! * CASTER_LIGHT.relief;
+  const rz = r.n[k * 3 + 2]!;
+  const rl = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1;
+  out[0] = rx / rl;
+  out[1] = ry / rl;
+  out[2] = rz / rl;
+}
+
+/**
+ * What pixel (sx, sy) of a caster with the relief normal `n` takes from light `L`: a Lambert wrapped by CASTER_LIGHT.wrap (so a light beside or a little behind still reaches
+ * the side that faces it), times the light's fall-off across the body (the square of the body centre's distance to it over this pixel's, clamped).
+ */
+function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Omit<ReadyLight, 'mean' | 'table' | 'x' | 'y'>): number {
+  const T = CASTER_LIGHT;
+  // its direction from this pixel in the sprite's frame: right, up, toward the viewer (a light standing south of the feet is in front)
+  const lx = L.gx - sx;
+  const ly = L.gh - (r.foot - sy);
+  const lz = L.gy - r.foot;
+  const d = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
+  const q = L.dc / d;
+  const fo = Math.max(T.foLow, Math.min(T.foHigh, q * q));
+  return (fo * Math.max(0, (n[0]! * lx + n[1]! * ly + n[2]! * lz) / d + T.wrap)) / (1 + T.wrap);
+}
+
+const NORMAL = new Float64Array(3);
+
+/**
+ * The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT); and under each,
+ * the body's mean shade (every other opaque pixel read). A pixel's light is its own shade against that mean, so the body keeps the pool's light on the whole and only
+ * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her.
+ */
 export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): ReadyLight[] {
   const T = CASTER_LIGHT;
-  return lights.map((L) => {
-    const gx = L.x;
-    const gy = L.held ? L.y + T.heldCentreUp + T.heldAhead : L.y;
-    const gh = L.held ? T.heldHigh : T.groundHigh;
+  return lights.map((Lt) => {
+    const gx = Lt.x;
+    const gy = Lt.held ? Lt.y + T.heldCentreUp + T.heldAhead : Lt.y;
+    const gh = Lt.held ? T.heldHigh : T.groundHigh;
     const ex = gx - r.cx;
     const ey = gh - (r.foot - r.cy);
     const ez = gy - r.foot;
-    return { x: L.x, y: L.y, gx, gy, gh, dc: Math.sqrt(ex * ex + ey * ey + ez * ez) || 1, table: smoothOf(L.R) };
+    const L = { gx, gy, gh, dc: Math.sqrt(ex * ex + ey * ey + ez * ez) || 1 };
+    let sum = 0;
+    let n = 0;
+    for (let k = 0; k < r.w * r.h; k += 2) {
+      if (!r.mask[k]) continue;
+      reliefOf(r, k, NORMAL);
+      sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
+      n++;
+    }
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
   });
 }
 
 /**
  * The share of the core's light the opaque pixel `k` of a caster takes from all the lights (0 where none reaches it), and in `levels` each light's smooth level there (the
- * pool colours the share by the lights that reach the pixel). `lights` from readyLights for this caster. A flat normal at the body's centre gives the brightest light's
- * smooth level exactly; away from it the light falls off across the body.
+ * pool colours the share by the lights that reach the pixel). `lights` from readyLights for this caster: the brightest light's smooth level times the pixel's shade over
+ * the body's mean shade, each light weighted by its level there, clamped to CASTER_LIGHT.low..high.
  */
 export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array): number {
   const T = CASTER_LIGHT;
   const sx = r.x + (k % r.w);
   const sy = r.y + Math.floor(k / r.w);
-  // the night's relief: the normal's slope times T.relief
-  const rx = r.n[k * 3]! * T.relief;
-  const ry = r.n[k * 3 + 1]! * T.relief;
-  const rz = r.n[k * 3 + 2]!;
-  const rl = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1;
-  const nx = rx / rl;
-  const ny = ry / rl;
-  const nz = rz / rl;
-  const wrap = T.wrap;
-  const wn = 1 / (1 + wrap);
+  reliefOf(r, k, NORMAL);
   let top = 0;
   let wsum = 0;
   let ssum = 0;
@@ -181,20 +216,9 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     levels[i] = lev;
     if (lev <= 0) continue;
     if (lev > top) top = lev;
-    // its direction from this pixel in the sprite's frame: right, up, toward the viewer (a light standing south of the feet is in front)
-    let lx = L.gx - sx;
-    let ly = L.gh - (r.foot - sy);
-    let lz = L.gy - r.foot;
-    const d = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
-    // the light falls off across the body: the square of the body centre's distance to it over this pixel's
-    const ratio = L.dc / d;
-    const fo = Math.max(T.foLow, Math.min(T.foHigh, ratio * ratio));
-    lx /= d;
-    ly /= d;
-    lz /= d;
-    wsum += lev * Math.max(0, (lz + wrap) * wn);
-    ssum += lev * fo * Math.max(0, (nx * lx + ny * ly + nz * lz + wrap) * wn);
+    wsum += lev * L.mean;
+    ssum += lev * shadeOf(r, sx, sy, NORMAL, L);
   }
-  if (wsum <= 0) return top;
+  if (wsum <= 1e-6) return top;
   return top * Math.max(T.low, Math.min(T.high, ssum / wsum));
 }

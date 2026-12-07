@@ -84,12 +84,49 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
   const levels = new Float32Array(4);
   const at = (r: ReturnType<typeof rasterCaster>, i: number, j: number) => j * r.w + i;
 
+  /** A body whose left half faces left and right half faces right (both a little toward the viewer). */
+  const split = () => {
+    const maps = sheet(20, 50, [0, 0, 1]);
+    for (let y = 0; y < 25; y++) {
+      for (let x = 0; x < 10; x++) {
+        const q = (y * 10 + x) * 4;
+        maps.normal[q] = Math.round(((x < 5 ? -0.7 : 0.7) + 1) * 127.5);
+        maps.normal[q + 2] = Math.round((0.714 + 1) * 127.5);
+      }
+    }
+    return rasterCaster(view(20, 50, 100, 200), maps, 4, 0, 0);
+  };
+
   test('a side that faces a light beside the body takes more than a side that faces away', () => {
-    const toward = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.7, 0, 0.714]), 4, 0, 0);
-    const away = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [-0.7, 0, 0.714]), 4, 0, 0);
+    const r = split();
     const fire = [light(140, 200)];
-    const k = at(toward, 10, 25);
-    expect(lightCaster(toward, k, fire, levels)).toBeGreaterThan(lightCaster(away, k, fire, levels) * 1.3);
+    expect(lightCaster(r, at(r, 16, 25), fire, levels)).toBeGreaterThan(lightCaster(r, at(r, 3, 25), fire, levels) * 1.3);
+  });
+
+  test('a light behind her and to one side still turns the body: the edge that faces it takes more than the edge that faces away', () => {
+    // a fire behind the body (north) and to the left
+    const r = split();
+    const fire = [light(70, 150)];
+    const left = lightCaster(r, at(r, 3, 25), fire, levels);
+    const right = lightCaster(r, at(r, 16, 25), fire, levels);
+    expect(left).toBeGreaterThan(right * 1.3);
+  });
+
+  test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the brightest light\'s smooth level at its centre', () => {
+    const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
+    for (const fire of [[light(140, 200)], [light(100, 240)], [light(70, 150)], [light(100, 160, true)]]) {
+      const ready = readyLights(r, fire);
+      let sum = 0;
+      let n = 0;
+      for (let k = 0; k < r.w * r.h; k++) {
+        if (!r.mask[k]) continue;
+        sum += lightRaw(r, k, ready, levels);
+        n++;
+      }
+      lightRaw(r, at(r, 10, 25), ready, levels);
+      const centre = levels[0]!;
+      expect(Math.abs(sum / n - centre) / centre).toBeLessThan(0.1);
+    }
   });
 
   test('the light falls off across the body: the near side of a flat card takes more than the far side', () => {
