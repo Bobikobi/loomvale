@@ -37,7 +37,8 @@ export { litAt, lightRowsOf };
 import { nightAt } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import haloData from './painted-halo.json';
-import { sunAt, sunTableOf } from './cast';
+import { FALLOFF, sunAt, sunTableOf } from './cast';
+import { type Rests, cutLip, restOf } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { FrontCut, frontStats } from './painted-front';
@@ -221,8 +222,10 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
-    add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean): unknown;
+    add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
     multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift };
+    /** the one flat shadow of 20.10, for a measure's before (`hold=flatcast`) */
+    flat: boolean;
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
@@ -1061,6 +1064,8 @@ export class PaintedMount {
   private unitImgs = new Map<string, Phaser.GameObjects.Image>();
   /** the land's occluders (painted-occlude.ts), read beside the scene; absent for a land that has none or with `?noocc` */
   private occ?: OccIndex<StreamUnitMeta>;
+  /** which pieces lie along the ground or are sunk into it (painted-rests.ts), read beside the occluders */
+  private rests?: Rests;
   /** the land's footings (painted-occlude.ts), read beside the occluders; `footed` is true while the figure is cut by one */
   private footings?: Footings;
   private footed = false;
@@ -1685,7 +1690,10 @@ export class PaintedMount {
       if (this.keepsFlipped()) textures.get(colourKey).setDataSource((relief.glTexture as unknown as BandTex).pixels as HTMLImageElement);
       else this.shareStorage(textures.get(colourKey), relief.glTexture as unknown as BandTex);
     }
-    if (relief) return;
+    if (relief) {
+      if (layer.name === 'objects-n') this.lipUnit(unit);
+      return;
+    }
     if (layer.name === 'ground' || layer.name === 'walls') {
       const im = w.add.image(x + unit.x / ART, y + unit.y / ART, key).setOrigin(0).setScale(1 / ART).setDepth(layer.name === 'ground' ? 0.5 : 0.55).setLighting(true);
       w.noCast.add(im);
@@ -1705,6 +1713,7 @@ export class PaintedMount {
       const spr = this.sprites[i];
       if (spr) spr.setTexture(key, name).setVisible(true);
     });
+    this.lipUnit(unit);
     this.alphaQueue.push(unit);
     this.litMinute = -1;
   }
@@ -1790,6 +1799,73 @@ export class PaintedMount {
   /** The land's footings, once read (a land without them draws every figure whole). */
   setFootings(data: Footings | undefined): void {
     this.footings = data;
+  }
+
+  /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
+  setRests(data: Rests | undefined): void {
+    this.rests = data && data.scene === this.scene.id ? data : undefined;
+  }
+
+  /**
+   * The ground lip of a unit's sunk pieces (L16, painted-rests.ts): once the unit's pieces and their relief are both whole, each sunk piece is drawn from a sheet of its own,
+   * its picture and relief copied from the unit's and its bottom 1 to 3 art px cut, so the land's own ground shows over its lower edge, with the seam darkened above the cut.
+   * Made once a unit (a few dozen small pieces), dropped with the unit. `hold=nolip` keeps the pieces whole (a measure's before). A land laid whole has no lip.
+   */
+  private lipUnit(unit: StreamUnitMeta): void {
+    const rests = this.rests;
+    if (!rests || rests.embedded.length === 0 || !this.tiles || this.hold.has('nolip')) return;
+    const textures = this.world.textures;
+    const ck = layerKey(unit, 'objects');
+    const nk = layerKey(unit, 'objects-n');
+    if (!textures.exists(ck) || !textures.exists(nk) || this.bandJobs.has(ck) || this.bandJobs.has(nk)) return;
+    const ui = this.tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy);
+    const mine: { k: number; o: PaintedObject; sx: number; sy: number }[] = [];
+    for (const i of rests.embedded) {
+      const at = this.tiles.pieces[i];
+      const k = this.spriteObj.findIndex((o) => o.i === i);
+      const spr = this.sprites[k];
+      if (!at || at[0] !== ui || k < 0 || !spr || spr.texture.key !== ck) continue;
+      mine.push({ k, o: this.spriteObj[k]!, sx: at[1], sy: at[2] });
+    }
+    if (mine.length === 0) return;
+    const key = lipKey(unit);
+    if (!textures.exists(key)) {
+      const W = mine.reduce((n, m) => n + m.o.w + 1, 0);
+      const H = Math.max(...mine.map((m) => m.o.h));
+      const sheet = (name: string): CanvasRenderingContext2D => {
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        let x = 0;
+        for (const m of mine) {
+          ctx.drawImage(textures.get(name).getSourceImage() as CanvasImageSource, m.sx, m.sy, m.o.w, m.o.h, x, 0, m.o.w, m.o.h);
+          x += m.o.w + 1;
+        }
+        return ctx;
+      };
+      const colour = sheet(ck);
+      const normal = sheet(nk);
+      let x = 0;
+      for (const m of mine) {
+        const c = colour.getImageData(x, 0, m.o.w, m.o.h);
+        const n = normal.getImageData(x, 0, m.o.w, m.o.h);
+        cutLip(c.data, m.o.w, m.o.h, m.o.i, n.data);
+        colour.putImageData(c, x, 0);
+        normal.putImageData(n, x, 0);
+        x += m.o.w + 1;
+      }
+      const tex = textures.addCanvas(key, colour.canvas);
+      if (!tex) return;
+      tex.setDataSource(normal.canvas);
+      x = 0;
+      for (const m of mine) {
+        tex.add(`${m.o.i}:0`, 0, x, 0, m.o.w, m.o.h);
+        x += m.o.w + 1;
+      }
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+    for (const m of mine) this.sprites[m.k]!.setTexture(key, `${m.o.i}:0`);
   }
 
   /**
@@ -2020,6 +2096,8 @@ export class PaintedMount {
         this.standingStale = true;
       });
       this.dropUnitWind(unit, ui);
+      const lip = lipKey(unit);
+      if (textures.exists(lip)) textures.remove(lip);
       this.tiles!.pieces.forEach(() => {
       });
     }
@@ -3335,11 +3413,13 @@ export class PaintedMount {
   afterCasters(): void {
     const cast = this.world.cast;
     if (!cast) return;
+    cast.flat = this.hold.has('flatcast');
     const leaning = new Set<Phaser.GameObjects.GameObject>(this.leaners.map((l) => l.spr));
     // a piece that fills the picture is the painting's whole wood: it has no foot of its own to throw a shadow from, and a wood shades its floor by its cover (lightCover)
     this.sprites.forEach((spr, k) => {
       if (this.massOf(this.spriteObj[k]!)) return;
-      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn');
+      // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
+      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.spriteObj[k]!.i));
     });
     this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
     if (this.animal) cast.add(this.animal, 'standing', 'moving');
@@ -3374,7 +3454,7 @@ export class PaintedMount {
    * its own place). `nocover` keeps the old reading, so the lever returns the old picture whole.
    */
   castDensity(key: string): number | undefined {
-    if (key.startsWith('painted:objects@') || key.startsWith('painted:wind-low@') || key === WOODS_KEY) return 4;
+    if (key.startsWith('painted:objects@') || key.startsWith('painted:wind-low@') || key.startsWith('painted:lip@') || key === WOODS_KEY) return 4;
     return (key === 'painted:wind' || key.startsWith('painted:wind@')) && !this.hold.has('nocover') ? 4 : undefined;
   }
 
@@ -3603,7 +3683,11 @@ export class PaintedMount {
     // the shadow's depth is the hour's own (the rows) times the weather's share of the sun; the clouds cut their share out of the shadows' alpha (cast-layer.ts), and the edge softens as the sun goes
     const al = l.al * this.sunWeather;
     const tint = packRgb(shadeTint(l, 1 - al));
-    if (w.cast) w.cast.multiply = { tint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift };
+    // the cast's own tint is its depth at the contact, FALLOFF.deep times the hour's (L15): its bands lay a share of it, lighter as the shadow runs from the contact
+    // (`hold=flatcast`, or the cast's `flat` lever, keeps the one flat shadow of 20.10 for a measure's before)
+    const deep = w.cast?.flat ? 1 : FALLOFF.deep;
+    const castTint = packRgb(shadeTint(l, 1 - Math.min(0.92, al * deep)));
+    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift };
     const shade = this.wallShade;
     if (shade) {
       const dx = Math.trunc(l.wall * 0.7 * 3);
@@ -4842,6 +4926,11 @@ export const EARLY_ORDER = ['painted:ground', 'painted:walls', 'painted:objects'
  */
 export const PAINTED_BASE = 'painted';
 
+/** The sheet of a unit's sunk pieces with their ground lip (lipUnit). */
+function lipKey(unit: { ux: number; uy: number }): string {
+  return `painted:lip@${unit.ux},${unit.uy}`;
+}
+
 export async function mountPainted(raw: Bundle, search: string): Promise<PaintedMount> {
   const q = new URLSearchParams(search);
   const id = q.get('painted') ?? '';
@@ -4854,6 +4943,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the three small files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
+  const rests = read<Rests>('rests.json').catch(() => undefined);
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const woods = readWoods(base, q.has('nowoods'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
@@ -4863,6 +4953,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the land's occluders, when it has them: walls cover what stands behind them (a land without the file draws as it did; `?noocc` is the lever to see it so)
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
+  mount.setRests(await rests);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));

@@ -82,6 +82,201 @@ export const SUN_TODAY: SunTable = {
 /** The decided contact line and ink (STYLE section 4); the cast alpha and cap come from the table. */
 export const SHADOW = { contact: 0.45, ink: 0x1b1a2e } as const;
 
+/**
+ * How a caster meets the ground (the owner, 07.12, light rules L15 and L16): it stands on its feet (a figure, a tree, a
+ * post), lies along the ground (a fallen log, a branch), or is sunk into it (a half-buried stone, a root). A standing
+ * thing's rows are heights over its feet; a lying thing's rows are the ground it covers, each a little height over its
+ * own column's bottom; a sunk thing is almost all below the ground and casts next to nothing.
+ */
+export type Rest = 'standing' | 'lying' | 'embedded';
+
+/**
+ * A shadow's strength and blur follow the height of what casts it (L15, the owner 07.12 19:5x): darkest and sharpest at
+ * the contact, lighter and softer as the shadow runs away from it. Each shadow pixel keeps the height (`z`, the layer's
+ * pixels over the ground) of the point that throws it, and the pass draws it in the band that height falls in:
+ * `s` the share of the shadow's full depth, `blur` the share of the layer's edge blur (the clear sky's 1.8 px). The
+ * depth at the contact is `deep` times the hour's shadow depth, so the near band is darker than the flat cast of
+ * 20.10 and the far end lighter. `lie` and `sunk`: a lying or sunk thing's height over its column's bottom, as a
+ * share of the rows it shows.
+ */
+export const FALLOFF = {
+  bands: [
+    { to: 2, s: 1, blur: 0 },
+    { to: 8, s: 0.84, blur: 0.4 },
+    { to: 24, s: 0.7, blur: 0.8 },
+    { to: Number.POSITIVE_INFINITY, s: 0.58, blur: 1.25 },
+  ],
+  deep: 1.25,
+  lie: 0.6,
+  sunk: 0.15,
+} as const;
+
+/** The band a height falls in (FALLOFF.bands), 0 at the contact. */
+export function bandOf(z: number): number {
+  // the bands are few (each is a blur of the layer's canvas when it is painted), so a plain walk
+  const bands = FALLOFF.bands;
+  for (let i = 0; i < bands.length; i++) if (z <= bands[i]!.to) return i;
+  return bands.length - 1;
+}
+
+/** The radii of `n` box blurs in a row that together come close to a gaussian of `sigma` (the usual box-for-gauss split); a radius 0 pass is no pass. */
+export function boxRadii(sigma: number, n = 3): number[] {
+  if (sigma <= 0) return [];
+  const ideal = Math.sqrt((12 * sigma * sigma) / n + 1);
+  let wl = Math.floor(ideal);
+  if (wl % 2 === 0) wl--;
+  const wu = wl + 2;
+  const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = ((i < m ? wl : wu) - 1) / 2;
+    if (r > 0) out.push(r);
+  }
+  return out;
+}
+
+/** One caster's runs as the band painter takes them: the shadow and where its row 0, column 0 lie on the canvas. */
+export interface BandDraw {
+  x: number;
+  y: number;
+  shadow: Shadow;
+}
+
+/**
+ * Lays shadows in bands of the height that throws them (L15, FALLOFF) into a strength per pixel (0..1), in plain arrays: each band's runs are filled, blurred by box
+ * passes (a gaussian of the band's share of `blur`, in pixels), and laid at the band's strength. The farthest band goes first and each nearer one takes the place of
+ * what lies under it by its cover (a lerp to its strength), so where two bands meet the ground holds the nearer, stronger one. `flat`: every run in one band at the
+ * full depth and the whole `blur` (the cast of 20.10, a measure's before). For a small picture (a moving caster's own shadow): on a layer's whole canvas the
+ * graphics card's blur is cheaper (cast-layer.ts paintBands). The buffers are kept between paints.
+ */
+export class BandPainter {
+  private cov = new Float32Array(0);
+  private tmp = new Float32Array(0);
+  private acc = new Float32Array(0);
+  /** the strength per pixel of the last paint, `w * h` of it read */
+  out = new Float32Array(0);
+
+  paint(draws: readonly BandDraw[], w: number, h: number, blur: number, flat = false): Float32Array {
+    const n = w * h;
+    if (this.out.length < n) {
+      this.out = new Float32Array(n);
+      this.cov = new Float32Array(n);
+      this.tmp = new Float32Array(n);
+    }
+    if (this.acc.length < w) this.acc = new Float32Array(w);
+    const out = this.out;
+    out.fill(0, 0, n);
+    const bands = FALLOFF.bands;
+    const nb = flat ? 1 : bands.length;
+    const runs: number[][] = [];
+    const box: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    for (let b = 0; b < nb; b++) {
+      runs.push([]);
+      box.push({ x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+    }
+    for (const d of draws) {
+      const spans = d.shadow.spans;
+      const zs = d.shadow.z;
+      for (let i = 0; i < spans.length; i++) {
+        const sp = spans[i]!;
+        const y = d.y + sp.y;
+        if (y < 0 || y >= h) continue;
+        const xa = Math.max(0, d.x + sp.x);
+        const xb = Math.min(w, d.x + sp.x + sp.w);
+        if (xb <= xa) continue;
+        const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
+        runs[b]!.push(y * w + xa, xb - xa);
+        const bx = box[b]!;
+        if (xa < bx.x0) bx.x0 = xa;
+        if (xb > bx.x1) bx.x1 = xb;
+        if (y < bx.y0) bx.y0 = y;
+        if (y + 1 > bx.y1) bx.y1 = y + 1;
+      }
+    }
+    for (let b = nb - 1; b >= 0; b--) {
+      const list = runs[b]!;
+      if (list.length === 0) continue;
+      const radii = boxRadii(flat ? blur : bands[b]!.blur * blur);
+      const m = radii.reduce((a, r) => a + r, 0);
+      const bx = box[b]!;
+      const x0 = Math.max(0, bx.x0 - m);
+      const y0 = Math.max(0, bx.y0 - m);
+      const x1 = Math.min(w, bx.x1 + m);
+      const y1 = Math.min(h, bx.y1 + m);
+      let src = this.cov;
+      let dst = this.tmp;
+      for (let y = y0; y < y1; y++) src.fill(0, y * w + x0, y * w + x1);
+      for (let i = 0; i < list.length; i += 2) src.fill(1, list[i]!, list[i]! + list[i + 1]!);
+      for (const r of radii) {
+        boxRows(src, dst, w, x0, y0, x1, y1, r);
+        [src, dst] = [dst, src];
+      }
+      for (const r of radii) {
+        boxCols(src, dst, w, x0, y0, x1, y1, r, this.acc);
+        [src, dst] = [dst, src];
+      }
+      const s = flat ? 1 : bands[b]!.s;
+      for (let y = y0; y < y1; y++) {
+        const row = y * w;
+        for (let i = row + x0, e = row + x1; i < e; i++) {
+          const c = src[i]!;
+          if (c > 0.002) out[i] = out[i]! + (s - out[i]!) * c;
+        }
+      }
+    }
+    return out;
+  }
+}
+
+/** One box blur of radius `r` along the rows of the rectangle (what lies outside it counts as clear). */
+function boxRows(src: Float32Array, dst: Float32Array, w: number, x0: number, y0: number, x1: number, y1: number, r: number): void {
+  const k = 1 / (2 * r + 1);
+  for (let y = y0; y < y1; y++) {
+    const row = y * w;
+    let acc = 0;
+    for (let x = x0; x <= Math.min(x1 - 1, x0 + r); x++) acc += src[row + x]!;
+    for (let x = x0; x < x1; x++) {
+      dst[row + x] = acc * k;
+      const add = x + r + 1;
+      const sub = x - r;
+      if (add < x1) acc += src[row + add]!;
+      if (sub >= x0) acc -= src[row + sub]!;
+    }
+  }
+}
+
+/** One box blur of radius `r` along the columns of the rectangle, walked a row at a time (a sum per column in `acc`) so it reads the memory in order. */
+function boxCols(src: Float32Array, dst: Float32Array, w: number, x0: number, y0: number, x1: number, y1: number, r: number, acc: Float32Array): void {
+  const k = 1 / (2 * r + 1);
+  acc.fill(0, x0, x1);
+  for (let y = y0; y <= Math.min(y1 - 1, y0 + r); y++) for (let x = x0, i = y * w + x0; x < x1; x++, i++) acc[x] = acc[x]! + src[i]!;
+  for (let y = y0; y < y1; y++) {
+    const row = y * w;
+    const add = y + r + 1 < y1 ? (y + r + 1) * w : -1;
+    const sub = y - r >= y0 ? (y - r) * w : -1;
+    for (let x = x0; x < x1; x++) {
+      dst[row + x] = acc[x]! * k;
+      if (add >= 0) acc[x] = acc[x]! + src[add + x]!;
+      if (sub >= 0) acc[x] = acc[x]! - src[sub + x]!;
+    }
+  }
+}
+
+/** Props from the kit that lie along the ground or are sunk into it, by sprite name; the rest stand. */
+export const KIT_RESTS: Readonly<Record<string, Rest>> = {
+  log_fallen: 'lying',
+  log_mossy: 'lying',
+  fallen_branches: 'lying',
+  rock_mossy: 'embedded',
+  rock_stones: 'embedded',
+};
+
+/** How the sprite behind a texture key meets the ground (KIT_RESTS), its variant letter stripped; standing unless listed. */
+export function kitRest(key: string): Rest {
+  const name = key.split('/').pop() ?? key;
+  return KIT_RESTS[variantBase(name)] ?? 'standing';
+}
+
 /** A run of solid pixels in one row, inclusive at both ends. */
 export type Span = readonly [number, number];
 
@@ -118,6 +313,8 @@ export interface Shadow {
   height: number;
   /** the runs at the feet, for the contact line */
   contact: Row;
+  /** per run, the height (layer px over the ground) of what throws it: the run's band of strength and blur (FALLOFF); absent, every run is drawn at the full depth */
+  z?: readonly number[];
   /**
    * The feet row, in rows from the frame's bottom edge (negative: up). A sprite stands on its bottom edge, so its
    * lowest solid row is the row above that edge, -1 when nothing is clear below the feet. The shadow's row 0 is
@@ -209,9 +406,11 @@ export function maskOfAlpha(alpha: Uint8Array, w: number, h: number): Mask {
  * The shadow a mask casts at one sun: every solid run of every row above the feet, moved by
  * the run's height. Rows below the feet are clear by definition and cast nothing.
  */
-export function shadowOf(mask: Mask, sun: Sun): Shadow {
-  if (!sun.up || mask.feet < 0) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: mask.feet - mask.h };
+export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow {
+  if (!sun.up || mask.feet < 0) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: mask.feet - mask.h, z: [] };
+  if (rest !== 'standing') return lyingShadowOf(mask, sun, rest === 'lying' ? FALLOFF.lie : FALLOFF.sunk);
   const spans: ShadowSpan[] = [];
+  const zs: number[] = [];
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let height = 0;
@@ -227,13 +426,78 @@ export function shadowOf(mask: Mask, sun: Sun): Shadow {
     for (const [a, b] of row) {
       for (let k = k0; k <= k1; k++) {
         spans.push({ x: a + dx, y: dy + k, w: b - a + 1 });
+        zs.push(z);
         height = Math.max(height, dy + k + 1);
       }
       minX = Math.min(minX, a + dx);
       maxX = Math.max(maxX, b + dx);
     }
   }
-  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h };
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+}
+
+/**
+ * The shadow of a thing lying along the ground or sunk into it (L15, L16): its rows are the ground it covers, so each
+ * pixel stays on its own row and is swept away from the sun by its height over its column's bottom row (`share` of the
+ * rows between them, FALLOFF.lie or .sunk). The shadow hugs the side away from the sun, short and near the contact; at
+ * every swept point the height is the lowest that reaches it, so the strength is the nearest occluder's.
+ */
+function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
+  const bottom = new Int32Array(mask.w).fill(-1);
+  for (let y = 0; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) bottom[x] = y;
+  let reach = 0;
+  for (let y = 0; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) reach = Math.max(reach, (bottom[x]! - y) * share);
+  const pad = Math.ceil(reach * Math.max(Math.abs(sun.sx), Math.abs(sun.sy))) + 1;
+  const gw = mask.w + 2 * pad;
+  const gh = mask.feet + 1 + 2 * pad;
+  const zAt = new Float32Array(gw * gh).fill(Number.POSITIVE_INFINITY);
+  for (let y = 0; y <= mask.feet; y++) {
+    for (const [a, b] of mask.rows[y] ?? []) {
+      for (let x = a; x <= b; x++) {
+        const hgt = (bottom[x]! - y) * share;
+        const steps = Math.ceil(hgt);
+        for (let i = 0; i <= steps; i++) {
+          const t = Math.min(hgt, i);
+          const gx = x + roundHalf(t * sun.sx) + pad;
+          const gy = y + roundHalf(t * sun.sy) + pad;
+          if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) continue;
+          const at = gy * gw + gx;
+          if (t < zAt[at]!) zAt[at] = t;
+        }
+      }
+    }
+  }
+  const spans: ShadowSpan[] = [];
+  const zs: number[] = [];
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let height = 0;
+  for (let gy = 0; gy < gh; gy++) {
+    let gx = 0;
+    while (gx < gw) {
+      const z = zAt[gy * gw + gx]!;
+      if (z === Number.POSITIVE_INFINITY) {
+        gx++;
+        continue;
+      }
+      const start = gx;
+      const band = bandOf(z);
+      let zMin = z;
+      while (gx < gw) {
+        const zz = zAt[gy * gw + gx]!;
+        if (zz === Number.POSITIVE_INFINITY || bandOf(zz) !== band) break;
+        zMin = Math.min(zMin, zz);
+        gx++;
+      }
+      const y = gy - pad - mask.feet;
+      spans.push({ x: start - pad, y, w: gx - start });
+      zs.push(zMin);
+      minX = Math.min(minX, start - pad);
+      maxX = Math.max(maxX, gx - 1 - pad);
+      height = Math.max(height, y + 1);
+    }
+  }
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
 }
 
 /**
@@ -349,13 +613,13 @@ export function shadowBox(shadow: Shadow): { x: number; y: number; w: number; h:
 }
 
 /**
- * Props that lie on the ground and cast no shadow, by sprite name. Plants are not here: a flower, a reed bed, a tuft
+ * Props that lie on the ground and cast no shadow, by sprite name (a fallen log or branch casts its short lying shadow since 07.12: KIT_RESTS). Plants are not here: a flower, a reed bed, a tuft
  * of tall grass and a herb stand up from the ground and carry their shadow like a stone does (wave 2b; the
  * ground-level volume wave 1 lacked, DECISIONS 2026-10-30).
  */
 export const FLAT_PROPS: ReadonlySet<string> = new Set([
-  'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'rubble', 'pebbles', 'fallen_branches',
-  'log_fallen', 'log_mossy', 'dig_spot', 'fog', 'fence', 'fence_post', 'campfire_lit', 'campfire_unlit',
+  'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'rubble', 'pebbles',
+  'dig_spot', 'fog', 'fence', 'fence_post', 'campfire_lit', 'campfire_unlit',
 ]);
 
 /** "props/grass_tall_b" -> "grass_tall": a drawn variant (_b, _c, _d) follows its base prop's rule, not its own. */

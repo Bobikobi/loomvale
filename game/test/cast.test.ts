@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { SUN_TODAY, castsShadow, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
+import { BandPainter, FALLOFF, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
 
 /**
  * STYLE section 4, the shadow the owner picked on 18.10: the caster's silhouette laid on
@@ -273,9 +273,18 @@ describe('what casts (wave 2b)', () => {
     for (const name of ['flowers', 'flowers_white', 'flowers_blue', 'reeds', 'grass_tall', 'herb_plant', 'bush_berry']) {
       expect(castsShadow(`core/base-kit:props/${name}`), name).toBe(true);
     }
-    for (const name of ['pebbles', 'fallen_branches', 'fence', 'campfire_lit', 'fog']) {
+    for (const name of ['pebbles', 'fence', 'campfire_lit', 'fog']) {
       expect(castsShadow(`core/base-kit:props/${name}`), name).toBe(false);
     }
+  });
+
+  test('a fallen log casts, as a thing lying along the ground; a mossy rock sits sunk; the rest stand (L15, L16)', () => {
+    for (const name of ['log_fallen', 'log_mossy', 'fallen_branches']) {
+      expect(castsShadow(`core/base-kit:props/${name}`), name).toBe(true);
+      expect(kitRest(`core/base-kit:props/${name}`), name).toBe('lying');
+    }
+    expect(kitRest('core/base-kit:props/rock_mossy_b')).toBe('embedded');
+    expect(kitRest('core/base-kit:props/tree_oak')).toBe('standing');
   });
 
   test('a drawn variant follows its base prop, not its own name', () => {
@@ -315,5 +324,104 @@ describe('a mask cut from a whole sheet', () => {
 
   test('a pixel is solid at alpha 128 and clear at 127', () => {
     expect([...solidOfRgba(new Uint8Array([0, 0, 0, 127, 0, 0, 0, 128]), 2)]).toEqual([0, 1]);
+  });
+});
+
+/**
+ * L15 (the owner, 07.12): a shadow is darkest and sharpest where the thing meets the ground and lighter and softer as it runs away. Every run keeps the
+ * height that throws it, and the bands lay the near ones strong and sharp, the far ones light and soft.
+ */
+describe('strength and blur by the height that throws the shadow (L15)', () => {
+  const column = (h: number): ReturnType<typeof maskOfAlpha> => maskOfAlpha(new Uint8Array(h).fill(1), 1, h);
+  const morning = sunAt(SUN_TODAY, 8 * 60);
+
+  test('the bands weaken and soften with height, and start at full depth', () => {
+    const b = FALLOFF.bands;
+    expect(b[0]!.s).toBe(1);
+    for (let i = 1; i < b.length; i++) {
+      expect(b[i]!.s).toBeLessThan(b[i - 1]!.s);
+      expect(b[i]!.blur).toBeGreaterThan(b[i - 1]!.blur);
+    }
+    expect(bandOf(0)).toBe(0);
+    expect(bandOf(1e6)).toBe(b.length - 1);
+    expect(FALLOFF.deep).toBeGreaterThan(1);
+  });
+
+  test("a standing post's runs carry their height: 0 at the feet, the post's height at the far end", () => {
+    const shadow = shadowOf(column(20), morning);
+    expect(shadow.z).toHaveLength(shadow.spans.length);
+    const near = shadow.spans.findIndex((s) => s.y === 0 && s.x === 0);
+    expect(shadow.z![near]).toBe(0);
+    expect(Math.max(...shadow.z!)).toBe(19);
+    // the far end of the shadow is thrown by the top of the post
+    const far = shadow.z!.indexOf(19);
+    expect(Math.abs(shadow.spans[far]!.x)).toBe(Math.max(...shadow.spans.map((s) => Math.abs(s.x))));
+  });
+
+  test('a lying log casts a short shadow hugging its side away from the sun, near the contact, and it moves with the hour', () => {
+    // a log 12 wide and 4 rows deep
+    const log = maskOfAlpha(new Uint8Array(12 * 4).fill(1), 12, 4);
+    const standing = shadowOf(log, morning);
+    const lying = shadowOf(log, morning, 'lying');
+    const reach = (s: ReturnType<typeof shadowOf>) => Math.max(...s.spans.map((sp) => -sp.x));
+    // the morning shadow leans left past the log's left edge, a few px only, and much shorter than if the log stood
+    expect(reach(lying)).toBeGreaterThan(0);
+    expect(reach(lying)).toBeLessThanOrEqual(3);
+    expect(reach(lying)).toBeLessThan(reach(standing));
+    // every run is thrown from low: the strong bands
+    expect(Math.max(...lying.z!)).toBeLessThanOrEqual(FALLOFF.bands[1]!.to);
+    // the evening's leans right instead
+    const evening = shadowOf(log, sunAt(SUN_TODAY, 16 * 60 + 30), 'lying');
+    expect(Math.max(...evening.spans.map((sp) => sp.x + sp.w - 1))).toBeGreaterThan(11);
+    expect(Math.min(...evening.spans.map((sp) => sp.x))).toBeGreaterThanOrEqual(0);
+    // its rows stay where the log lies, not laid onto the feet row
+    expect(Math.min(...lying.spans.map((sp) => sp.y))).toBeLessThanOrEqual(-3);
+  });
+
+  test('a sunk stone casts next to nothing past itself', () => {
+    const stone = maskOfAlpha(new Uint8Array(8 * 6).fill(1), 8, 6);
+    const sunk = shadowOf(stone, morning, 'embedded');
+    expect(Math.max(...sunk.spans.map((sp) => -sp.x))).toBeLessThanOrEqual(1);
+  });
+});
+
+/** A moving caster's own shadow is banded in plain arrays (cast.ts BandPainter): full and sharp at the feet, lighter and softer at the far end (L15). */
+describe('the band painter (L15)', () => {
+  test('box radii come close to the gaussian they stand for', () => {
+    for (const sigma of [0.8, 1.7, 2.9, 7.2]) {
+      const v = boxRadii(sigma).reduce((a, r) => a + (r * (r + 1)) / 3, 0);
+      expect(Math.sqrt(v), String(sigma)).toBeGreaterThan(sigma * 0.75);
+      expect(Math.sqrt(v), String(sigma)).toBeLessThan(sigma * 1.25);
+    }
+    expect(boxRadii(0)).toEqual([]);
+  });
+
+  test("a post's shadow is full and sharp at its feet, lighter and softer at its far end", () => {
+    const h = 40;
+    const shadow = shadowOf(maskOfAlpha(new Uint8Array(12 * h).fill(1), 12, h), sunAt(SUN_TODAY, 8 * 60));
+    const box = shadowBox(shadow);
+    const W = box.w + 40;
+    const H = box.h + 40;
+    const d = { x: 20 - box.x, y: 20 - box.y, shadow };
+    const a = new BandPainter().paint([d], W, H, 1.8);
+    const at = (x: number, y: number): number => a[(d.y + y) * W + d.x + x]!;
+    expect(at(5, 0)).toBeCloseTo(1, 2);
+    const far = shadow.spans[shadow.z!.indexOf(Math.max(...shadow.z!))]!;
+    expect(at(far.x, far.y)).toBeLessThanOrEqual(FALLOFF.bands[FALLOFF.bands.length - 1]!.s + 0.01);
+    // the edge across a row: pixels between 5% and 95% of the row's peak, within 8 px of a point on the shadow's edge
+    const ramp = (y: number, x0: number): number => {
+      const row = Array.from({ length: 16 }, (_, k) => at(x0 - 8 + k, y));
+      const peak = Math.max(...row);
+      return row.filter((v) => v > 0.05 * peak && v < 0.95 * peak).length;
+    };
+    expect(ramp(0, 0)).toBeLessThanOrEqual(3);
+    expect(ramp(far.y, far.x)).toBeGreaterThanOrEqual(5);
+  });
+
+  test('flat keeps one band at the full depth (the measure before)', () => {
+    const shadow = shadowOf(maskOfAlpha(new Uint8Array(30).fill(1), 1, 30), sunAt(SUN_TODAY, 8 * 60));
+    const box = shadowBox(shadow);
+    const a = new BandPainter().paint([{ x: 10 - box.x, y: 10 - box.y, shadow }], box.w + 20, box.h + 20, 0, true);
+    expect([...new Set(Array.from(a).filter((v) => v > 0))]).toEqual([1]);
   });
 });
