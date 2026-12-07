@@ -237,5 +237,150 @@
   "why": "A fixture: a second copy of the character stands in the middle of the river. A player sees someone standing on deep water.",
   "source": "manager-mandated (a figure out of place should fail); constructed by the lane from a play screenshot and the kit figure (make_fixtures.py)",
   "kind": "clipping"
+ },
+ {
+  "id": "screen-valley-clean",
+  "screen": true,
+  "images": [
+   "docs/design/frames/2026-11-22-valley-look-B-picked.png"
+  ],
+  "meant": [
+   "The stone bridge is broken on purpose.",
+   "The square stone block in the stream is a piece that fell from the bridge."
+  ],
+  "expect": "pass",
+  "why": "The picked valley still as it is, nothing planted: no thing a player would call at once. `maybe` leads are allowed.",
+  "source": "built by the lane (07.12.2026, after the owner asked whether the eye sees a bush on a treetop or a fire in water)",
+  "kind": "clean screen"
+ },
+ {
+  "id": "screen-bush-on-crown",
+  "screen": true,
+  "images": [
+   "docs/design/frames/2026-11-22-valley-look-B-picked.png"
+  ],
+  "meant": [
+   "The stone bridge is broken on purpose.",
+   "The square stone block in the stream is a piece that fell from the bridge."
+  ],
+  "expect": "fail",
+  "plant": [
+   {
+    "sprite": "content/kit/core/props/bush_berry.png",
+    "width": 46,
+    "cx": 592,
+    "bottom": 292
+   }
+  ],
+  "expect_things": [
+   [
+    "bush"
+   ]
+  ],
+  "why": "A berry bush is planted on the crown of the big tree: a bush cannot grow on a treetop.",
+  "source": "built by the lane (07.12.2026, after the owner asked whether the eye sees a bush on a treetop or a fire in water)",
+  "kind": "planted thing"
+ },
+ {
+  "id": "screen-fire-in-water",
+  "screen": true,
+  "images": [
+   "docs/design/frames/2026-11-22-valley-look-B-picked.png"
+  ],
+  "meant": [
+   "The stone bridge is broken on purpose.",
+   "The square stone block in the stream is a piece that fell from the bridge."
+  ],
+  "expect": "fail",
+  "plant": [
+   {
+    "sprite": "content/kit/core/props/campfire_lit.png",
+    "width": 44,
+    "cx": 160,
+    "bottom": 262
+   }
+  ],
+  "expect_things": [
+   [
+    "fire"
+   ]
+  ],
+  "why": "A lit campfire is planted in the stream: a fire cannot burn on water.",
+  "source": "built by the lane (07.12.2026, after the owner asked whether the eye sees a bush on a treetop or a fire in water)",
+  "kind": "planted thing"
+ },
+ {
+  "id": "screen-bush-and-fire",
+  "screen": true,
+  "images": [
+   "docs/design/frames/2026-11-22-valley-look-B-picked.png"
+  ],
+  "meant": [
+   "The stone bridge is broken on purpose.",
+   "The square stone block in the stream is a piece that fell from the bridge."
+  ],
+  "expect": "fail",
+  "plant": [
+   {
+    "sprite": "content/kit/core/props/bush_berry.png",
+    "width": 46,
+    "cx": 592,
+    "bottom": 292
+   },
+   {
+    "sprite": "content/kit/core/props/campfire_lit.png",
+    "width": 44,
+    "cx": 160,
+    "bottom": 262
+   }
+  ],
+  "expect_things": [
+   [
+    "bush"
+   ],
+   [
+    "fire"
+   ]
+  ],
+  "why": "Both at once: the four questions named only the fire here; the list must name each.",
+  "source": "built by the lane (07.12.2026, after the owner asked whether the eye sees a bush on a treetop or a fire in water)",
+  "kind": "planted thing"
+ },
+ {
+  "id": "screen-sign-in-water-log-on-roof",
+  "screen": true,
+  "images": [
+   "docs/design/frames/2026-11-22-valley-look-B-picked.png"
+  ],
+  "meant": [
+   "The stone bridge is broken on purpose.",
+   "The square stone block in the stream is a piece that fell from the bridge."
+  ],
+  "expect": "fail",
+  "plant": [
+   {
+    "sprite": "content/kit/core/props/sign.png",
+    "width": 30,
+    "cx": 172,
+    "bottom": 222
+   },
+   {
+    "sprite": "content/kit/core/props/log_fallen.png",
+    "width": 50,
+    "cx": 545,
+    "bottom": 34
+   }
+  ],
+  "expect_things": [
+   [
+    "sign"
+   ],
+   [
+    "log"
+   ]
+  ],
+  "why": "Two smaller things: a signpost standing in the stream and a log lying on the house roof.",
+  "source": "built by the lane (07.12.2026, after the owner asked whether the eye sees a bush on a treetop or a fire in water)",
+  "kind": "planted thing"
  }
 ]
