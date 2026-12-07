@@ -9,7 +9,6 @@ import * as Phaser from 'phaser';
 
 import { leanSignalAt, type Wind } from './wind';
 import {
-  FOOT_BAND,
   LEAN,
   NC,
   NE,
