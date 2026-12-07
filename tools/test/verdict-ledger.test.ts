@@ -132,7 +132,8 @@ describe('pnpm verdict add and list', () => {
 
 describe('the pick table', () => {
   test('every wording of the people-town-0712 card is mapped (strict, no policy)', () => {
-    for (const [key, w] of [['elder', 'A - long robe, hands free'], ['elder', 'B - long robe, leaning on a staff'], ['pell', 'A - straw hat and coat, no pack'], ['pell', 'B - the same with a wicker basket pack']]) {
+    const wordings: [string, string][] = [['elder', 'A - long robe, hands free'], ['elder', 'B - long robe, leaning on a staff'], ['pell', 'A - straw hat and coat, no pack'], ['pell', 'B - the same with a wicker basket pack']];
+    for (const [key, w] of wordings) {
       expect(pickVerdict(w, 'people-town-0712', key, false)).toBe('best');
     }
     expect(pickVerdict('None of these - write', 'people-town-0712', 'elder', false)).toBe('rejected');
