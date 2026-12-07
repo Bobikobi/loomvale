@@ -1,0 +1,123 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PNG } from 'pngjs';
+import { afterEach, describe, expect, test } from 'vitest';
+import { NORMALS, normalFrame, normalProblem, normalSheet, normalsCover, readNormalsLock } from '../src/kit/normals';
+import { refreshNormals } from '../src/kit/normals-cli';
+
+/** A w x h picture with an opaque disc of radius r in the middle, one flat colour. */
+function disc(w: number, h: number, r: number): PNG {
+  const p = new PNG({ width: w, height: h });
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const inside = Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) <= r;
+      p.data[i] = 180;
+      p.data[i + 1] = 120;
+      p.data[i + 2] = 90;
+      p.data[i + 3] = inside ? 255 : 0;
+    }
+  }
+  return p;
+}
+
+const dec = (v: number) => v / 127.5 - 1;
+
+describe('a normal map from the silhouette', () => {
+  const w = 40;
+  const n = normalFrame(disc(w, w, 15).data, w, w);
+  const at = (x: number, y: number) => [dec(n[(y * w + x) * 4]!), dec(n[(y * w + x) * 4 + 1]!), dec(n[(y * w + x) * 4 + 2]!)] as const;
+
+  test('the middle of a disc faces the viewer', () => {
+    const [x, y, z] = at(20, 20);
+    expect(Math.abs(x)).toBeLessThan(0.1);
+    expect(Math.abs(y)).toBeLessThan(0.1);
+    expect(z).toBeGreaterThan(0.95);
+  });
+
+  test('its rim faces out: right on the right, up at the top (y up, as the light reads it)', () => {
+    expect(at(33, 20)[0]).toBeGreaterThan(0.3);
+    expect(at(6, 20)[0]).toBeLessThan(-0.3);
+    expect(at(20, 6)[1]).toBeGreaterThan(0.3);
+    expect(at(20, 33)[1]).toBeLessThan(-0.3);
+  });
+
+  test('a transparent pixel is the flat normal at alpha 0', () => {
+    expect([...n.subarray(0, 4)]).toEqual([128, 128, 255, 0]);
+  });
+
+  test('painted detail inside the body makes no bump: a one-pixel dark line moves the normals beside it by little', () => {
+    const plain = disc(w, w, 15);
+    const lined = disc(w, w, 15);
+    for (let y = 12; y < 28; y++) {
+      const i = (y * w + 17) * 4;
+      lined.data[i] = 20;
+      lined.data[i + 1] = 15;
+      lined.data[i + 2] = 10;
+    }
+    const a = normalFrame(plain.data, w, w);
+    const b = normalFrame(lined.data, w, w);
+    let most = 0;
+    for (let y = 12; y < 28; y++) for (const x of [16, 17, 18]) most = Math.max(most, Math.abs(dec(a[(y * w + x) * 4]!) - dec(b[(y * w + x) * 4]!)));
+    expect(most).toBeLessThan(0.12);
+  });
+});
+
+describe('a sheet map', () => {
+  test('is half the sheet each side, each frame measured on its own', () => {
+    const sheet = new PNG({ width: 80, height: 40 });
+    const one = disc(40, 40, 15);
+    for (let y = 0; y < 40; y++) for (let f = 0; f < 2; f++) one.data.copy(sheet.data, (y * 80 + f * 40) * 4, y * 40 * 4, (y + 1) * 40 * 4);
+    const m = normalSheet(sheet, 40, 40);
+    expect([m.width, m.height]).toEqual([40, 20]);
+    // the two frames' maps are the same: no dome leans on the neighbour
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) for (let c = 0; c < 3; c++) expect(m.data[(y * 40 + x) * 4 + c]).toBe(m.data[(y * 40 + x + 20) * 4 + c]);
+  });
+});
+
+describe('the maps the kit carries', () => {
+  let root = '';
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = '';
+  });
+
+  test('cover the figure and the three races first, nothing else yet', () => {
+    expect(normalsCover('core/base-kit', 'chars/human_down')).toBe(true);
+    expect(normalsCover('core/base-kit', 'chars/elf_jog_front')).toBe(true);
+    expect(normalsCover('core/base-kit', 'chars/skeleton_left')).toBe(true);
+    expect(normalsCover('core/base-kit', 'chars/elder')).toBe(false);
+    expect(normalsCover('core/base-kit', 'props/tree_oak')).toBe(false);
+    expect(normalsCover('ceosisrael/kit', 'chars/human_down')).toBe(false);
+  });
+
+  test('are written beside each covered sprite with the lock, kept while current, and a changed sprite is stale until written again', () => {
+    root = mkdtempSync(join(tmpdir(), 'normals-'));
+    const kit = join(root, 'content', 'kit', 'core');
+    mkdirSync(join(kit, 'chars'), { recursive: true });
+    mkdirSync(join(root, 'tools', 'src', 'kit'), { recursive: true });
+    writeFileSync(join(kit, 'kit.json'), JSON.stringify({ id: 'core/base-kit', kit: { sprites: { 'chars/human_down': { file: 'chars/human_down.png', w: 40, h: 40, frames: 1 }, 'props/rock': { file: 'props/rock.png', w: 40, h: 40 } } } }));
+    writeFileSync(join(kit, 'chars', 'human_down.png'), PNG.sync.write(disc(40, 40, 15)));
+    mkdirSync(join(kit, 'props'));
+    writeFileSync(join(kit, 'props', 'rock.png'), PNG.sync.write(disc(40, 40, 10)));
+
+    expect(refreshNormals({ root })).toEqual({ written: 1, current: 0 });
+    const map = PNG.sync.read(readFileSync(join(kit, 'chars', 'human_down_n.png')));
+    expect([map.width, map.height]).toEqual([20, 20]);
+    const lock = readNormalsLock(root);
+    expect(lock.version).toBe(NORMALS.version);
+    expect(Object.keys(lock.maps)).toEqual(['core/base-kit:chars/human_down']);
+    const problem = () => normalProblem(readNormalsLock(root), 'core/base-kit:chars/human_down', join(kit, 'chars', 'human_down.png'), join(kit, 'chars', 'human_down_n.png'), 'chars/human_down_n.png', { width: 40, height: 40 });
+    expect(problem()).toBeUndefined();
+    expect(refreshNormals({ root })).toEqual({ written: 0, current: 1 });
+
+    writeFileSync(join(kit, 'chars', 'human_down.png'), PNG.sync.write(disc(40, 40, 12)));
+    expect(problem()).toMatch(/changed after its normal map was made/);
+    expect(refreshNormals({ root })).toEqual({ written: 1, current: 0 });
+    expect(problem()).toBeUndefined();
+
+    rmSync(join(kit, 'chars', 'human_down_n.png'));
+    expect(problem()).toMatch(/has no normal map/);
+  });
+});
