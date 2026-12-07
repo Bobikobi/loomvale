@@ -257,7 +257,7 @@ async function run(browser: Browser, base: string, viewport: Viewport, name: str
     if (ask === 'ask') await page.tap('.title-screen button', 'Start a new game');
     await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards');
     await page.tap('.card.race', viewport.mobile ? 'Elf' : 'Human');
-    if (!viewport.mobile) await page.tap('.look-toggle button', 'Female');
+    // the Female tab is hidden while the valley is built (owner 2026-12-07): the made character keeps the first look
     await page.tap('.title-screen button', 'Wake up');
     await page.waitFor('!!window.__game.session && window.__game.session.started', 'the game to start');
     // the name is cut at the bridge's stone, and this script is not about the stone: it is cut here
