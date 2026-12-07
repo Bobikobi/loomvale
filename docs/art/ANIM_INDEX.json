@@ -1,12 +1,12 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 478,
+  "cells": 493,
   "in game": 248,
   "draft only": 62,
-  "missing": 168,
-  "asked": 344,
-  "askedMissing": 78
+  "missing": 183,
+  "asked": 362,
+  "askedMissing": 93
  },
  "tagged_drafts": 12735,
  "required": [
@@ -7739,6 +7739,39 @@
     },
     {
      "body": "crow",
+     "verb": "bite",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "bite",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
+     "verb": "bite",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "crow",
      "verb": "drink",
      "view": "front",
      "state": "missing",
@@ -7973,6 +8006,39 @@
     },
     {
      "body": "hare",
+     "verb": "bite",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "bite",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
+     "verb": "bite",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "hare",
      "verb": "drink",
      "view": "front",
      "state": "missing",
@@ -8197,6 +8263,39 @@
      "frames": 8,
      "file": "content/kit/core/creatures/roe_alert_left.png",
      "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "bite",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "bite",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "roe",
+     "verb": "bite",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
      "groups": []
     },
     {
@@ -8441,6 +8540,39 @@
      "frames": 5,
      "file": "content/kit/core/creatures/sparrow_alert_left.png",
      "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "bite",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "bite",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "sparrow",
+     "verb": "bite",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
      "groups": []
     },
     {
@@ -8810,6 +8942,39 @@
     {
      "body": "trout",
      "verb": "alert",
+     "view": "side",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "bite",
+     "view": "front",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "bite",
+     "view": "back",
+     "state": "missing",
+     "asked": true,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "trout",
+     "verb": "bite",
      "view": "side",
      "state": "missing",
      "asked": true,
@@ -9270,7 +9435,7 @@
      "verb": "bite",
      "view": "front",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 1,
@@ -9284,7 +9449,7 @@
      "verb": "bite",
      "view": "back",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 1,
@@ -9300,7 +9465,7 @@
      "verb": "bite",
      "view": "side",
      "state": "draft only",
-     "asked": false,
+     "asked": true,
      "frames": null,
      "file": null,
      "takes": 20,
