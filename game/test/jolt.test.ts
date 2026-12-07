@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 
 import type { GameEvent } from '@game/kernel';
-import { HURT_EDGE, SUCCESS_LIGHT_MS, edgeAlpha, joltOf } from '../src/jolt';
+import { HURT_EDGE, SUCCESS_LIGHT_MS, edgeAlpha, joltOf, shakeIntensity } from '../src/jolt';
 
 const ev = (e: object): GameEvent => e as GameEvent;
 
@@ -27,6 +27,13 @@ describe('joltOf', () => {
     expect(edgeAlpha(HURT_EDGE.corner)).toBeCloseTo(0.35, 9);
     // the middle of the picture does not change: alpha 0 over its whole middle
     for (let d = 0; d <= 0.25; d += 0.01) expect(edgeAlpha(d)).toBe(0);
+  });
+
+  test('a shake moves the picture by the same share of the screen at any zoom', () => {
+    expect(shakeIntensity(0.005, 1)).toBe(0.005);
+    // Phaser throws the picture intensity * width * zoom: with the intensity divided by the zoom that is intensity * width
+    for (const zoom of [1, 3, 6, 12]) expect(shakeIntensity(0.005, zoom) * zoom).toBeCloseTo(0.005, 12);
+    expect(shakeIntensity(0.005, 0)).toBe(0.005);
   });
 
   test('being seen jolts, and is left out under reduced motion', () => {

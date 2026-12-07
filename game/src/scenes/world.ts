@@ -102,7 +102,7 @@ import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLAN
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
-import { edgeAlpha, joltOf } from '../jolt';
+import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
@@ -2529,6 +2529,12 @@ export class WorldScene extends Phaser.Scene {
     img.setTexture('fx-frame').setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom);
   }
 
+  /** A camera shake of the share of the screen `intensity` names, at any zoom (`shakeIntensity`). */
+  private shakeCamera(ms: number, intensity: number): void {
+    const cam = this.cameras.main;
+    cam.shake(ms, shakeIntensity(intensity, cam.zoom));
+  }
+
   /**
    * A wound's red as an edge tint: clear in the middle and at most `HURT_EDGE.peak` at the corners, fading out over `ms` (the camera's own
    * flash covered the whole screen at full strength for its first frame). One screen-sized image on a small gradient texture, made once.
@@ -4664,7 +4670,7 @@ export class WorldScene extends Phaser.Scene {
     this.burst('fx-chip', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
     this.burst('fx-spark', x, y - 4, 4);
-    this.cameras.main.shake(90, 0.002);
+    this.shakeCamera(90, 0.002);
   }
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
@@ -4677,7 +4683,7 @@ export class WorldScene extends Phaser.Scene {
       sound.sfx('thud', { gain: 1 });
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
-      this.cameras.main.shake(140, 0.003);
+      this.shakeCamera(140, 0.003);
       this.tweens.add({ targets: ghost, alpha: 0, delay: 400, duration: 350, onComplete: () => ghost.destroy() });
     };
     if (dir === 'left' || dir === 'right') {
@@ -4722,7 +4728,7 @@ export class WorldScene extends Phaser.Scene {
       const landsIn = e.e === 'hurt' && e.by === 'fall' ? this.hopLeft() : 0;
       const shock = () => {
         if (jolt?.flash) this.edgeTint(jolt.flash.ms, jolt.flash.rgb);
-        if (jolt?.shake) this.cameras.main.shake(jolt.shake.ms, jolt.shake.intensity);
+        if (jolt?.shake) this.shakeCamera(jolt.shake.ms, jolt.shake.intensity);
       };
       if (landsIn > 0) this.time.delayedCall(landsIn, shock);
       else shock();

@@ -12,6 +12,15 @@ export interface Jolt {
 }
 
 /**
+ * Phaser scales a camera shake by the camera's zoom, so the same intensity throws the picture `zoom` times as far at the game's close
+ * zoom (12 on a desktop screen: the whole view jumped some tiles at each bite). The intensity handed to the camera is divided by the
+ * zoom, so a shake moves the picture by the share of the screen its intensity names, at any zoom.
+ */
+export function shakeIntensity(intensity: number, zoom: number): number {
+  return zoom > 0 ? intensity / zoom : intensity;
+}
+
+/**
  * The red of a wound is an edge tint, never a full-screen flash (the manager's check after the leap bite, 07.12): clear in the middle,
  * rising toward the corners to at most `peak`, for `ms`. `edgeAlpha` is its curve over the distance from the middle of the screen
  * (0 at the middle, about 0.71 at a corner, in shares of the screen's width and height).
