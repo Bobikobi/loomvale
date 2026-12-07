@@ -1,7 +1,7 @@
 /**
  * The cast and the kit objects at the painted lands' size, from their NATIVE sheets (the owner's pick of 06.12 11:12, hub card camera-scale-0612; until then reduced at
  * build time, DECISIONS 2026-11-29): `pnpm bundle` writes for every figure, animal, prop and item the density it is shown at (`generated/cast-scale.json`, from
- * tools/src/kit/cast-scale.ts): one sheet pixel at contact.ts `KIT_ART_PX` (3/4) of an art pixel, or the hand-cut height's own factor. A painted land lays that over its
+ * tools/src/kit/cast-scale.ts): one sheet pixel at contact.ts `KIT_ART_PX` (1) of an art pixel, or the hand-cut height's own factor. A painted land lays that over its
  * copy of the bundle's sprites; the sheets, their frames and their points stay the kit's own. The pixel ground never reads this file and keeps the bundle as it is.
  */
 import type { SpriteInfo } from '@game/kernel';

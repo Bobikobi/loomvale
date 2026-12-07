@@ -1,7 +1,7 @@
 /**
  * The cast and the kit objects on the painted lands (the owner's pick of 06.12 11:12, hub card camera-scale-0612): every figure, animal, prop and item is drawn from its NATIVE
  * sheet, never reduced. This step only says how large each stands: the painted mount lays a `density` over the sprite's entry (game/src/painted-scale.ts) so the engine shows
- * one sheet pixel at `KIT_ART_PX` (3/4) of an art pixel, 3 device pixels where the painting is drawn at 4 (game/src/view.ts frameRule). A clip's own fit comes on top.
+ * one sheet pixel at `KIT_ART_PX` (1) of an art pixel, as many device pixels as the painting's own pixel (game/src/view.ts frameRule). A clip's own fit comes on top.
  * Until 06.12 this step reduced each sheet by area to the figure's height (50/67 = 0.746) at bundle time, which kept 24-45 % of the library's one-pixel detail (task#005).
  *
  * The hand-cut objects (`CAST_OBJECT_ART_H` in contact.ts) keep the size they had: their factor is the height they are cut to over the tallest drawing of their sheet, read here

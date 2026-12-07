@@ -79,7 +79,7 @@ describe('the phone camera (zoom=auto)', () => {
     expect(Number.isInteger(phoneCameraZoom(4, 413, 2.75) / 4)).toBe(true);
     expect(phoneCameraZoom(4, 390, 0)).toBe(4);
   });
-  test('the figure keeps her share of the height at every phone height (FIGURE_ART_H art px of 1080 at zoom 3: 50 = 13.9%)', () => {
+  test('the figure keeps her share of the height at every phone height (FIGURE_ART_H art px of 1080 at zoom 3: 67 = 18.6%)', () => {
     const share = (cssH: number): number => (FIGURE_ART_H * phoneArtPx(cssH)) / cssH;
     const ref = share(1080);
     for (const h of [360, 390, 412, 600, 720, 1080, 1440]) expect(Math.abs(share(h) - ref)).toBeLessThan(0.05);

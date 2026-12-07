@@ -6,7 +6,6 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
-import { FIGURE_ART_H } from './contact';
 import { BANK_NIGHT_LIFT } from './sky';
 
 /** A minute of the day, 0 to 1439. */
@@ -24,12 +23,12 @@ export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const
  * the ground inside the pool shows `albedo x (base + lamp x f)`, which is the night's picture times `1 + lamp x f / base`: a gain per channel, the same on every
  * ground, never a colour of its own. The gain is drawn as a multiply-and-add over the scene (dst x (1 + k), see painted-pool.ts), `passes` times because one pass
  * reaches only x2. `f` falls in `steps` whole-art-pixel steps from the core to nothing (never a smooth gradient), and two steps meet in an ordered dither (a 4 x 4
- * Bayer cell) `band` art px wide, so no edge is a circle. The full radius is `reach` figure heights (P6: between 2.2 and 3); the figure stands whole in the core.
+ * Bayer cell) `band` art px wide, so no edge is a circle. The full radius is `radius` art px, a distance in the world (P6, restated 07.12: it was 2.5 figure heights while the figure was 50, and did not grow with her); the figure stands whole in the core.
  * One texel is one art pixel (`grain` to the world pixel), so the pattern is the texture's own and travels with the figure to the texel.
  */
 export const PAINTED_POOL = {
   grain: 4,
-  reach: 2.5,
+  radius: 125,
   /**
    * step edges as shares of the full radius, and the share of the core's light each step keeps. Round four (13.11): seven steps of 0.14 to 0.18 of the core instead of six of
    * up to 0.23, a dither band of 8 art px, and every boundary wanders: its radius is the nominal one plus `jitter` (a sum of three smooth waves of the angle, a phase of its
@@ -47,9 +46,9 @@ export const PAINTED_POOL = {
   nominalBase: [0.172, 0.195, 0.396],
 } as const;
 
-/** The pool's full radius in art pixels: `reach` figure heights. */
+/** The pool's full radius in art pixels. */
 export function poolRadiusArt(): number {
-  return Math.round(PAINTED_POOL.reach * FIGURE_ART_H);
+  return PAINTED_POOL.radius;
 }
 
 const BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]] as const;
