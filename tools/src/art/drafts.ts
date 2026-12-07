@@ -18,7 +18,8 @@
  *                       [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--subject <s>] [--verb <v>] [--view <w>]
  *                       [--recursive] [--no-upload] [--dry]
  *   pnpm art:drafts fetch [<id> ...] [--all]
- *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict] [--only <folder> ...] [--listing]
+ *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict] [--only <folder> ...] [--listing] [--full]
+ *     --strict with no --only and no ids refuses (exit 2) unless --full: it would download every draft.
  *     --only: download and hash only the drafts whose picture file sits under these folders (matched by SHA-256; a picture there
  *     with no draft is only counted: a screenshot or a crop is no draft); --listing: every other draft is checked by name and size from the release listing, no download.
  *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
@@ -1172,6 +1173,10 @@ export function runCli(argv: readonly string[]): number {
       return report.missing.length > 0 ? 1 : 0;
     }
     case 'verify': {
+      if (flags.has('strict') && !flags.has('only') && !flags.has('full') && !flags.has('no-fetch') && positional.length === 0) {
+        say('drafts verify: a full strict verify downloads every draft and drains the shared GitHub quota: pass --only <folder>..., or --full if the manager asked for it');
+        return 2;
+      }
       const base = flags.get('base');
       if (typeof base === 'string') {
         const shown = spawnSync('git', ['show', `${base}:tools/kit-gen/drafts.jsonl`], { encoding: 'utf8', maxBuffer: 1 << 28 });

@@ -709,3 +709,17 @@ describe('a retry passes the quota floor again', () => {
     expect(reads).toBe(3);
   });
 });
+
+describe('a strict verify of everything is refused', () => {
+  test('verify --strict with no scope exits 2 and downloads nothing; --only and --full are the ways in', () => {
+    const lines: string[] = [];
+    const real = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: string | Uint8Array): boolean => { lines.push(String(chunk)); return true; }) as typeof process.stdout.write;
+    try {
+      expect(runCli(['verify', '--strict'])).toBe(2);
+    } finally {
+      process.stdout.write = real;
+    }
+    expect(lines.join('\n')).toMatch(/--only <folder>/);
+  });
+});
