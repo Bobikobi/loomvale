@@ -15,6 +15,7 @@
  */
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
+import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
@@ -1106,6 +1107,8 @@ export class PaintedMount {
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
   private woodsLoad?: WoodsLoad;
   private woods?: PaintedWoods;
+  /** the kit's pieces in the painting's colours (painted-bark.ts), made when the kit is lit; read by a rig */
+  bark?: PaintedBark;
 
   /** The land's woods, once read: their trunks refuse the body like the plate's own, so the discs are made again. */
   setWoods(load: WoodsLoad | undefined): void {
@@ -3232,10 +3235,14 @@ export class PaintedMount {
    * does under the standard's night shade.
    */
   private lightKit(): void {
+    // the kit's oaks, logs, dead tree and berry bush stand in the painting's own colours (S2b); `hold=nobark` keeps the kit's own and `hold=barkflat` gives every oak the same trunk (measures' levers)
+    const set = this.hold.has('nobark') ? undefined : barkSetOf(this.scene.id);
+    if (set && !this.bark) this.bark = new PaintedBark(this.world.textures, set, this.hold.has('barkflat') ? 0 : undefined);
     for (const o of this.world.children.list) {
       if (!(o instanceof Phaser.GameObjects.Image) && !(o instanceof Phaser.GameObjects.Sprite)) continue;
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
+      this.bark?.dress(o);
       if (/props\/log_(fallen|mossy)$/.test(o.texture.key)) this.blades?.seat(o);
       if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
     }
@@ -4422,6 +4429,11 @@ export class PaintedMount {
     if (!s) return NOON;
     const day = this.bundle.params.day_length_ms;
     return (((s.tick + day / 2) % day) * 1440) / day;
+  }
+
+  /** The key a kit piece is drawn from at a place on this land: the painting's own colours for a tree kind (painted-bark.ts), else the ref itself. */
+  skinOf(ref: string, x: number, y: number): string {
+    return this.bark ? this.bark.skin(ref, x, y) : ref;
   }
 
   /** The cell the mount put the figure on. */

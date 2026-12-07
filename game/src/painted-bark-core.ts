@@ -1,0 +1,297 @@
+/**
+ * The kit's bark and leaf on a painted land, pure (no Phaser, no browser). The owner's pick of 06.12 22:12 (S2b, "Take 2"): the kit's oaks, logs, dead tree and berry bush stand in the
+ * painting's own colours. Each pixel of a kit piece is ranked by its own lightness (blended with its neighbours') among the pixels of its class, and drawn in the plate's colour at the
+ * same rank (`painted-bark.json`: the plate's own leaf and wood ramps, harvested by docs/art/reuse/painted-bark/ramps.py). Alpha is never touched, so the piece's silhouette, and the
+ * shadow it casts, stay what they were. The standing stone and the statue keep their own grey (the manager's ruling of 06.12 22:09); no kit piece is changed on a land with no ramps.
+ *
+ * The owner's notes on that pick (06.12 22:12 and 22:4x): "an oak trunk has a colour slightly different from other trees; it needs variety, not full uniformity, and no extreme gaps" and "it is
+ * part of the geography that tree kinds have their own tones: not realism, a difference between the kinds". So a place names its tree kinds (`painted-bark.json`, `kinds`: each one's bark
+ * position inside the place's wood ramp, a small lightness and hue offset, stylised and never outside the ramp), which kit piece is which kind (`pieces`), and the measured trunk of each kind
+ * the painting itself shows (`plate`). Inside a kind each tree takes one of nine small shifts of its trunk (`VARIANTS`: at most 4 L* and 5 degrees, half the painting's own oaks' spread),
+ * chosen by the tree's place, so the same tree is the same on every run, and its leaves, its outline and its shadow are the kit's. Leaves take no kind offset: a crown differs between kinds
+ * only where the plate's own does (none this round).
+ */
+
+export type Rgb = readonly [number, number, number];
+export type Ramp = readonly Rgb[];
+export interface BarkRamps {
+  leaf: Ramp;
+  wood: Ramp;
+}
+/** A place's bark data as the file holds it: the ramps as hex strings, rrggbb a step. */
+export interface RawBarkSet extends Omit<BarkSet, 'ramps'> {
+  ramps: { leaf: string; wood: string };
+}
+
+/** The ramp a hex string holds (rrggbb a step). */
+export function decodeRamp(hex: string): Ramp {
+  const out: Rgb[] = [];
+  for (let i = 0; i + 6 <= hex.length; i += 6) out.push([parseInt(hex.slice(i, i + 2), 16), parseInt(hex.slice(i + 2, i + 4), 16), parseInt(hex.slice(i + 4, i + 6), 16)]);
+  return out;
+}
+
+/** One tree kind's signature in a place: its bark's offset inside the place's wood ramp ([L*, hue degrees]), the share of the ramp its ranks span, a final dim, and how much of the per-tree spread it takes. */
+export interface Kind {
+  bark: readonly [number, number];
+  /** a multiplier on the bark's chroma (1 keeps the ramp's; a young tree's smooth bark is greyer) */
+  chroma: number;
+  scale: number;
+  dim: number;
+  spread: number;
+  /** the plate's own kind this one stands beside and is drawn to match (a kit oak among the painting's oaks): the one kind it need not sit apart from */
+  plate?: string;
+}
+/** A place's bark data: its ramps, its tree kinds, which kit piece is which kind, and the trunks the painting itself shows (a record, measured by ramps.py: L*, hue, chroma of each plate kind's trunk). */
+export interface BarkSet {
+  ramps: BarkRamps;
+  kinds: Record<string, Kind>;
+  pieces: Record<string, string>;
+  plate?: Record<string, { L: number; hue: number; C: number }>;
+}
+export type BarkClass = 'leaf' | 'wood';
+
+const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const delin = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+const finv = (t: number): number => (t > 0.206893 ? t * t * t : (t - 16 / 116) / 7.787);
+
+/** CIELAB (D65) of an sRGB colour, 0 to 255 per channel. */
+export function labOf(r: number, g: number, b: number): [number, number, number] {
+  const R = lin(r / 255);
+  const G = lin(g / 255);
+  const B = lin(b / 255);
+  const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
+  const y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
+  const z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+/** sRGB (0 to 255, rounded, clamped) of a CIELAB colour. */
+export function rgbOf(L: number, a: number, b: number): [number, number, number] {
+  const y = (L + 16) / 116;
+  const X = finv(y + a / 500) * 0.95047;
+  const Y = finv(y);
+  const Z = finv(y - b / 200) * 1.08883;
+  const ch = (v: number): number => Math.max(0, Math.min(255, Math.round(delin(Math.max(0, Math.min(1, v))) * 255)));
+  return [ch(3.2406 * X - 1.5372 * Y - 0.4986 * Z), ch(-0.9689 * X + 1.8758 * Y + 0.0415 * Z), ch(0.0557 * X - 0.204 * Y + 1.057 * Z)];
+}
+
+/** What a pixel is by its colour: the plate's reading (red fruit, a leaf's green, a wood's brown, a stone's grey, else other). */
+export function classOf(r: number, g: number, b: number): 'red' | 'leaf' | 'wood' | 'stone' | 'other' {
+  const [, a, bb] = labOf(r, g, b);
+  const C = Math.hypot(a, bb);
+  const h = ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360;
+  if (C > 30 && (h < 40 || h > 340)) return 'red';
+  if (C > 10 && h >= 85 && h < 200) return 'leaf';
+  if (C > 8 && h >= 30 && h < 85) return 'wood';
+  if (C <= 16) return 'stone';
+  return 'other';
+}
+
+type Pick = (cls: ReturnType<typeof classOf>, L: number, y: number) => BarkClass | null;
+
+/** Which pixels of a kit piece are leaf and which are wood (the plate's reading); the kind's signature (`Kind`) says where in the ramps they land. */
+const oakPick: Pick = (k, L, y) => (k === 'leaf' ? 'leaf' : k === 'wood' || (L < 14 && y > 0.68) ? 'wood' : 'leaf');
+export const BARK_PLANS: Readonly<Record<string, Pick>> = {
+  tree_oak: oakPick,
+  young_tree: oakPick,
+  sapling: oakPick,
+  stump: () => 'wood',
+  log_fallen: () => 'wood',
+  dead_tree: () => 'wood',
+  bush_berry: (k) => (k === 'red' ? null : 'leaf'),
+};
+
+/** A place's bark data from the file's own form. */
+export function readBarkSet(raw: RawBarkSet): BarkSet {
+  return { ...raw, ramps: { leaf: decodeRamp(raw.ramps.leaf), wood: decodeRamp(raw.ramps.wood) } };
+}
+
+/** The plan's name for a texture key ("core/base-kit:props/tree_oak" -> "tree_oak"), or undefined for a piece that keeps its own colours. */
+export function barkNameOf(key: string): string | undefined {
+  const name = key.slice(key.lastIndexOf('/') + 1);
+  return Object.prototype.hasOwnProperty.call(BARK_PLANS, name) && key.includes('props/') ? name : undefined;
+}
+
+/** The kind a kit piece is in a place, with its signature; undefined where the place names none (the piece keeps its own colours). */
+export function kindOf(set: BarkSet, piece: string): Kind | undefined {
+  const k = set.pieces[piece];
+  return k ? set.kinds[k] : undefined;
+}
+
+export interface Recoloured {
+  data: Uint8ClampedArray;
+  /** the pixels (indices, not offsets) drawn from the wood ramp: the ones a kind's offset and a tree's variant shift */
+  trunk: Int32Array;
+}
+
+/**
+ * The piece in the painting's colours. `data` is RGBA, w x h; the result is a new array, alpha untouched. `trunk` lists the pixels drawn from the wood ramp.
+ */
+export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: string, set: BarkSet): Recoloured {
+  const pick = BARK_PLANS[piece];
+  const kind = kindOf(set, piece);
+  if (!pick || !kind) return { data: data.slice(), trunk: new Int32Array(0) };
+  const out = data.slice();
+  const L0 = new Float32Array(w * h).fill(-1);
+  for (let i = 0; i < w * h; i++) if (data[i * 4 + 3]! >= 8) L0[i] = labOf(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!)[0];
+  const group: Record<BarkClass, [number, number][]> = { leaf: [], wood: [] };
+  for (let i = 0; i < w * h; i++) {
+    if (L0[i]! < 0) continue;
+    const p = i * 4;
+    const k = pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h);
+    if (!k) continue;
+    const X = i % w;
+    const Y = Math.floor(i / w);
+    let sum = 0;
+    let n = 0;
+    for (let yy = -1; yy <= 1; yy++) {
+      for (let xx = -1; xx <= 1; xx++) {
+        const u = X + xx;
+        const v = Y + yy;
+        if (u < 0 || v < 0 || u >= w || v >= h) continue;
+        const q = L0[v * w + u]!;
+        if (q < 0) continue;
+        sum += q;
+        n++;
+      }
+    }
+    group[k].push([0.65 * L0[i]! + (0.35 * sum) / n, i]);
+  }
+  const trunk: number[] = [];
+  for (const k of ['leaf', 'wood'] as const) {
+    const g = group[k].sort((a, b) => a[0] - b[0]);
+    const ramp = set.ramps[k];
+    let i = 0;
+    while (i < g.length) {
+      let j = i;
+      while (j < g.length && g[j]![0] - g[i]![0] < 0.01) j++;
+      let q = 0.03 + (0.94 * (i + j)) / 2 / g.length;
+      if (k === 'leaf') q *= 0.88;
+      else q *= kind.scale;
+      const m = ramp[Math.min(ramp.length - 1, Math.floor(q * ramp.length))]!;
+      const dim = k === 'wood' ? kind.dim : 1;
+      for (let n = i; n < j; n++) {
+        const px = g[n]![1];
+        out[px * 4] = m[0] * dim;
+        out[px * 4 + 1] = m[1] * dim;
+        out[px * 4 + 2] = m[2] * dim;
+        if (k === 'wood') trunk.push(px);
+      }
+      i = j;
+    }
+  }
+  return { data: out, trunk: Int32Array.from(trunk) };
+}
+
+/** The ramp's own reach, in L* and in hue (the 2nd to 98th percentile of its steps): a trunk is never drawn outside it. */
+export function rampBounds(ramp: Ramp): { L: [number, number]; hue: [number, number] } {
+  const Ls = ramp.map((c) => labOf(c[0], c[1], c[2])[0]).sort((a, b) => a - b);
+  const hs = ramp.map((c) => {
+    const [, a, b] = labOf(c[0], c[1], c[2]);
+    return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  }).sort((a, b) => a - b);
+  const at = (xs: number[], q: number): number => xs[Math.min(xs.length - 1, Math.floor(q * xs.length))]!;
+  return { L: [Ls[0]!, Ls[Ls.length - 1]!], hue: [at(hs, 0.02), at(hs, 0.98)] };
+}
+
+/**
+ * The nine shifts a tree's trunk takes inside its kind: [lightness in L*, hue in degrees]. The largest is 4 L* and 5 degrees; the spread over the nine is sd 2.6 L* and 3.3 degrees,
+ * about half of the painting's own oaks' (sd 5.6 to 6.9 L*, 7 to 8 degrees, measured on 101 plate oaks). One of them is no shift at all. A kind takes a share of it (`Kind.spread`).
+ */
+export const VARIANTS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [3, -4],
+  [-3, 4],
+  [4, 2],
+  [-4, -2],
+  [2, 5],
+  [-2, -5],
+  [1, -2],
+  [-1, 2],
+];
+/** a measure's lever: the table's size (1 is the table, 0 gives every tree of a kind the same trunk) */
+export const SPREAD = 1;
+
+/** Which of the nine a tree takes, from where it stands (world units): the same tree takes the same one on every run, a streamed load and a respawn alike. */
+export function variantOf(x: number, y: number): number {
+  const a = Math.round(x * 100) | 0;
+  const b = Math.round(y * 100) | 0;
+  let h = Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  return (h >>> 0) % VARIANTS.length;
+}
+
+/** A trunk's shift: lightness added (L*), hue turned (degrees), chroma multiplied. */
+export interface Shift {
+  dL: number;
+  dHue: number;
+  chroma: number;
+}
+
+/** The total shift of a tree of a kind: the kind's own offset plus its share of the variant's. */
+export function trunkShift(kind: Kind, v: number, spread = SPREAD): Shift {
+  const [dL, dH] = VARIANTS[v % VARIANTS.length]!;
+  return { dL: kind.bark[0] + dL * kind.spread * spread, dHue: kind.bark[1] + dH * kind.spread * spread, chroma: kind.chroma };
+}
+
+/** The piece with its trunk shifted: lightness added, the colour's hue turned about the neutral axis, chroma multiplied (1 keeps it), then held inside the wood ramp's reach. Everything outside the trunk is as it was. */
+export function shiftTrunk(base: Recoloured, shift: Shift, wood: Ramp): Uint8ClampedArray {
+  const out = base.data.slice();
+  const { dL, dHue: dH, chroma: k } = shift;
+  if (!dL && !dH && k === 1) return out;
+  const bounds = rampBounds(wood);
+  const rad = (dH * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  for (const i of base.trunk) {
+    const p = i * 4;
+    const [L, a, b] = labOf(out[p]!, out[p + 1]!, out[p + 2]!);
+    let na = (a * c - b * s) * k;
+    let nb = (a * s + b * c) * k;
+    const chroma = Math.hypot(na, nb);
+    if (chroma > 1) {
+      const hue = ((Math.atan2(nb, na) * 180) / Math.PI + 360) % 360;
+      const hh = Math.min(bounds.hue[1], Math.max(bounds.hue[0], hue));
+      if (hh !== hue) {
+        na = chroma * Math.cos((hh * Math.PI) / 180);
+        nb = chroma * Math.sin((hh * Math.PI) / 180);
+      }
+    }
+    const [r, g, bl] = rgbOf(Math.min(bounds.L[1], Math.max(bounds.L[0], L + dL)), na, nb);
+    out[p] = r;
+    out[p + 1] = g;
+    out[p + 2] = bl;
+  }
+  return out;
+}
+
+/** The mean trunk of a recoloured piece in CIELAB: lightness, hue and chroma of the mean a*, b* over its trunk pixels (the number a kind's gap is stated in). */
+export function trunkMean(data: Uint8ClampedArray, trunk: Int32Array): { L: number; hue: number; C: number } | undefined {
+  if (!trunk.length) return undefined;
+  let L = 0;
+  let a = 0;
+  let b = 0;
+  for (const i of trunk) {
+    const c = labOf(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!);
+    L += c[0];
+    a += c[1];
+    b += c[2];
+  }
+  const n = trunk.length;
+  return { L: L / n, hue: ((Math.atan2(b / n, a / n) * 180) / Math.PI + 360) % 360, C: Math.hypot(a / n, b / n) };
+}
+
+/** The distance between two kinds' trunks, CIE76 on (L*, a*, b*) of their means. */
+export function kindGap(x: { L: number; hue: number; C: number }, y: { L: number; hue: number; C: number }): number {
+  const ax = x.C * Math.cos((x.hue * Math.PI) / 180);
+  const bx = x.C * Math.sin((x.hue * Math.PI) / 180);
+  const ay = y.C * Math.cos((y.hue * Math.PI) / 180);
+  const by = y.C * Math.sin((y.hue * Math.PI) / 180);
+  return Math.hypot(x.L - y.L, ax - ay, bx - by);
+}
+
+/** The least gap between two kinds' mean trunks (CIE76): a kind's trunks span about 4.5 either side of its mean, so nine keeps one kind's range off the next's. */
+export const KIND_GAP_MIN = 9;
