@@ -18,6 +18,7 @@ import {
   capTip,
   hideShareOf,
   maskRows,
+  isFoliageColour,
   occluderOf,
   pieceRgba,
   poolsOf,
@@ -168,6 +169,21 @@ describe('grass under what is placed', () => {
     expect(flat.m[25 * 6 + 2]).toBe(1);
     const none = occluderOf(0, 0, 6, 30, solid, undefined, () => 0)!;
     expect(none.m[29 * 6 + 2]).toBe(1); // bare ground: nothing is let through
+  });
+  it('a standing thing can be left to the flat band (a negative ask) or have a column left out (foliage at its base)', () => {
+    const solid = (i: number, j: number) => (i >= 2 && i <= 3 ? true : j < 15);
+    const flat = occluderOf(0, 0, 6, 30, solid, undefined, () => -1)!;
+    expect(flat.m[26 * 6 + 2]).toBe(0); // the flat 15 percent, 4 rows
+    expect(flat.m[25 * 6 + 2]).toBe(1);
+    const some = occluderOf(0, 0, 6, 30, solid, undefined, () => 9, (i) => i !== 3)!;
+    expect(some.m[29 * 6 + 2]).toBe(0); // the trunk column the caller allows
+    expect(some.m[29 * 6 + 3]).toBe(1); // the column it does not stays a silhouette to its bottom
+  });
+  it('foliage is a green that leads red and blue; a trunk, a stone and a post are not', () => {
+    expect(isFoliageColour(60, 140, 50)).toBe(true);
+    expect(isFoliageColour(120, 80, 40)).toBe(false); // bark
+    expect(isFoliageColour(150, 150, 140)).toBe(false); // stone
+    expect(isFoliageColour(40, 40, 50)).toBe(false); // dark iron
   });
   const img = (w: number, h: number) => ({ w, h, data: new Uint8ClampedArray(w * h * 4).fill(255) });
   it('a blade loses the px inside the silhouette above the band and keeps the ones in the band or outside', () => {

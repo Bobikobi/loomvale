@@ -24,6 +24,7 @@ import {
   capTip,
   hash,
   hideShareOf,
+  isFoliageColour,
   isWoodColour,
   keepOut,
   lean,
@@ -518,6 +519,29 @@ export class PaintedBlades {
     return [[-t.hw / 2, 0], [t.hw / 2, 0], [0, 0], [0, -3], [0, 2]].filter(([dx, dy]) => this.host.meadow(t.ax + dx!, t.ay + dy!)).length >= 3;
   }
 
+  private rgbaOf = new Map<string, Uint8ClampedArray | null>();
+
+  /** A frame's pixels (RGBA, the frame's cut size), read once per frame. */
+  private pixelsOf(f: Phaser.Textures.Frame): Uint8ClampedArray | null {
+    const key = `${f.texture.key}|${f.name}`;
+    const had = this.rgbaOf.get(key);
+    if (had !== undefined) return had;
+    const img = f.source.image as CanvasImageSource | undefined;
+    let out: Uint8ClampedArray | null = null;
+    if (img) {
+      const c = document.createElement('canvas');
+      c.width = f.cutWidth;
+      c.height = f.cutHeight;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      if (x) {
+        x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+        out = x.getImageData(0, 0, c.width, c.height).data;
+      }
+    }
+    this.rgbaOf.set(key, out);
+    return out;
+  }
+
   /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
   private maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
     const img = f.source.image as CanvasImageSource | undefined;
@@ -583,9 +607,20 @@ export class PaintedBlades {
         const on = [l, Math.floor((l + r) / 2), r].map((c) => this.host.meadow(gx + c, y));
         if (on.some((v) => !v)) {
           if (on.some((v) => v)) this.straddle.add(a.texture.key);
-          return span * FOOT_BAND;
+          return -1;
         }
         return Math.min(grassHeightAt(gx + Math.floor((l + r) / 2), gy + bottom), span * PROP_SHARE);
+      } : undefined, stands ? (i: number, bottom: number) => {
+        // only where the thing's base is not foliage: a bush or a crown reaching the ground has no foot to hide, and blades over its leaves read as noise
+        const px = this.pixelsOf(f);
+        if (!px || !m) return true;
+        const cx = gx + i + 0.5;
+        let u = Math.min(m.w - 1, Math.max(0, Math.floor(((cx - left) / sw) * m.w)));
+        if (a.flipX) u = m.w - 1 - u;
+        let v = Math.min(m.h - 1, Math.max(0, Math.floor(((gy + bottom + 0.5 - top) / sh) * m.h)));
+        while (v > 0 && (px[(v * m.w + u) * 4 + 3] ?? 0) < 128) v--;
+        const q = (v * m.w + u) * 4;
+        return !isFoliageColour(px[q] ?? 0, px[q + 1] ?? 0, px[q + 2] ?? 0);
       } : undefined);
       if (lying) this.edgeOf.set(a, { sig, feet });
     }
@@ -780,10 +815,10 @@ export class PaintedBlades {
   }
 
   /** The drawing the field gives at a foot: the tall clump in a patch, the smaller one at its edge, the short tuft outside. */
-  private skirtPiece(slot: number, ax: number, ay: number, small = false): { piece: number; tall: boolean; edge: boolean } {
+  private skirtPiece(slot: number, ax: number, ay: number): { piece: number; tall: boolean; edge: boolean } {
     const pools = this.pools!;
     const n = fieldAt(ax + ORIGIN, ay + ORIGIN);
-    const tall = !small && n >= NE && pools.tall[n < NC ? 1 : 0]!.length > 0;
+    const tall = n >= NE && pools.tall[n < NC ? 1 : 0]!.length > 0;
     if (!tall) return { piece: pools.short[0]!, tall: false, edge: false };
     const set = pools.tall[n < NC ? 1 : 0]!;
     return { piece: set[Math.floor(hash(slot, 3, 81) * set.length)]!, tall: true, edge: n < NC };
@@ -797,7 +832,7 @@ export class PaintedBlades {
     const n = cols * SKIRT.rows;
     while (pool.length < n) {
       const slot = pool.length;
-      const first = this.skirtPiece(slot, 0, 0, small);
+      const first = this.skirtPiece(slot, 0, 0);
       const spec: Spec = { kind: 'T', cx: slot, cy: -1, ax: 0, ay: 0, tall: first.tall, edge: first.edge, piece: first.piece, flip: hash(slot, 4, 82) < 0.5, tie: hash(slot, 5, 83) * 0.001 };
       const b = this.make(spec);
       b.vis = false;
@@ -817,7 +852,7 @@ export class PaintedBlades {
       const col = Math.floor(slot / SKIRT.rows);
       const fx = ft.ax - half + col * SKIRT.step + (row * SKIRT.step) / SKIRT.rows + (hash(slot, 6, 84) - 0.5) * 2 + (2 * half - (cols - 1) * SKIRT.step) / 2;
       let fy = ft.ay + row * 2 + Math.floor(hash(slot, 7, 85) * SKIRT.front);
-      const pc = this.skirtPiece(slot, fx, fy, small);
+      const pc = this.skirtPiece(slot, fx, fy);
       if (pc.piece !== b.spec.piece) {
         const p = this.pools!.pieces[pc.piece]!;
         b.spec.piece = pc.piece;
@@ -827,8 +862,8 @@ export class PaintedBlades {
         b.gh = p.h;
         b.shown = 99;
       }
-      // a small creature is hidden up to its kind's share only: a clump taller than that stands that much further in front of its feet, so only its top reaches over the body (the tips stand EDGE_DROP above the mask's edge, as on the walker; SMALL_DROP on a body too small to spare five); a creature that small gets the short tuft only
-      if (capH !== undefined) fy += Math.max(0, this.visibleHeight(b) - capH - drop);
+      // a small creature is hidden up to its kind's share only: a clump taller than that stands that much further in front of its feet, so only its top reaches over the body, in the drawing the field gives there (its own blade tips, a pixel up or down by the slot so the line is not ruled); the tips stand EDGE_DROP above the mask's edge as on the walker, SMALL_DROP on a body too small to spare five
+      if (capH !== undefined) fy += Math.max(0, this.visibleHeight(b) - capH - drop) + (small ? Math.floor(hash(slot, 9, 86) * 3) - 1 : 0);
       b.fx = fx;
       b.fy = fy;
       b.spr.setPosition(this.x + fx / this.art, this.y + fy / this.art);

@@ -201,8 +201,8 @@ export interface Occluder {
   m: Uint8Array;
 }
 
-/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down, or what `band(first and last column of the lowest row, that row, rows spanned)` says; with `lower` it is, per column, that many rows up from the column's own bottom. */
-export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number, band?: (left: number, right: number, bottom: number, span: number) => number): Occluder | null {
+/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down, or what `band(first and last column of the lowest row, that row, rows spanned)` says (and then only in the columns `bandCol(column, its bottom row)` allows); with `lower` it is, per column, that many rows up from the column's own bottom. */
+export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number, band?: (left: number, right: number, bottom: number, span: number) => number, bandCol?: (column: number, bottom: number) => boolean): Occluder | null {
   const m = new Uint8Array(w * h);
   let top = -1;
   let bot = -1;
@@ -239,7 +239,9 @@ export function occluderOf(x: number, y: number, w: number, h: number, solid: (i
       if (l < 0) l = i;
       r = i;
     }
-    rows = Math.max(0, Math.floor(band(l, r, bot, bot - top + 1)));
+    const asked = band(l, r, bot, bot - top + 1);
+    if (asked < 0) band = undefined; // the caller leaves this one to the flat band
+    else rows = Math.floor(asked);
   }
   if (band) {
     // what stands: the band rises from each column's own bottom, and only in columns that reach down into it (the trunk, the foot); a crown that overhangs higher than the band is no ground
@@ -251,7 +253,7 @@ export function occluderOf(x: number, y: number, w: number, h: number, solid: (i
           break;
         }
       }
-      if (b <= bot - rows) continue;
+      if (b <= bot - rows || (bandCol && !bandCol(i, b))) continue;
       for (let j = b - rows + 1; j <= b; j++) m[j * w + i] = 0;
     }
     return { x, y, w, h, m };
@@ -353,4 +355,9 @@ export function maskRows(tips: ArrayLike<number>, x0: number, left: number, sx: 
     if (row < h) out[c] = row;
   }
   return out;
+}
+
+/** Whether a colour (0-255 per channel) is foliage: a green that leads red and blue clearly. A trunk, a stone and a post are not. */
+export function isFoliageColour(r: number, g: number, b: number): boolean {
+  return g >= 60 && g > r * 1.08 && g > b * 1.2;
 }
