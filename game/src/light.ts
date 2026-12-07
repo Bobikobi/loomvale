@@ -117,11 +117,11 @@ export function poolTexelValue(f: number, cap = true): number {
 
 /**
  * The kinds of light a painted land carries (13.11, round four, order 3): ONE table, and every light on a painted land reads its row, the lantern she holds, a torch (held or standing on the
- * ground), a lamp, and the dev test light. A row is the light's own `lamp` colour (what it adds to the ground's flat light, per channel: the lantern's warm, the torch's redder and the lamp's
+ * ground), a lamp, a fire (a camp's or one on the ground), and the dev test light. A row is the light's own `lamp` colour (what it adds to the ground's flat light, per channel: the lantern's warm, the torch's redder and the lamp's
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -132,6 +132,8 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   lantern: { lamp: PAINTED_POOL.lamp, reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
   torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
+  // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
+  fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
 };
 
 /** The five levels a flame stands at, from -2 (low) to 2 (high); a steady light stands at 0. */

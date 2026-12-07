@@ -34,6 +34,8 @@ export interface PoolLight {
   seed?: number;
   /** the one she holds: it lights her and her ground and casts no shadow of hers */
   held?: boolean;
+  /** a share of the row's strength, 0 to 1 (a fire's last wood dims it); 1 when left out */
+  share?: number;
 }
 
 /** What the lights need to know of the world to be drawn. */
@@ -273,8 +275,8 @@ export class PaintedPool {
       const now = lightNow(row, level);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(now.radius);
-      gains.push(poolGain(world.base, world.night * now.strength, row.lamp));
-      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength, level, x: l.x, y: l.y, held: l.held });
+      gains.push(poolGain(world.base, world.night * now.strength * (l.share ?? 1), row.lamp));
+      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
     const key = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}`;
