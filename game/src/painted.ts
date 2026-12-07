@@ -811,9 +811,10 @@ function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
     get(this: { _zoomX: number; _zoomY: number }) {
       return (Math.abs(this._zoomX) + Math.abs(this._zoomY)) / 2;
     },
-    set(this: { _zoomX: number; _zoomY: number }, v: number) {
+    set(this: { _zoomX: number; _zoomY: number; dirty: boolean }, v: number) {
       this._zoomX = v;
       this._zoomY = v;
+      this.dirty = true;
     },
   });
 }
@@ -1799,9 +1800,7 @@ export class PaintedMount {
     const p = this.world.player;
     const [ox, oy] = this.origin;
     const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
-    const foot = (p.depth - oy) * ART;
-    const wall = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, foot - 1) : undefined;
-    const row = wall;
+    const row = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
     if (row === undefined) {
       if (this.footed) {
         p.setCrop();
@@ -4491,7 +4490,7 @@ export class PaintedMount {
 
   /**
    * The mask on her sprite along the grass's edge: per column of her frame, white from the topmost pixel of the blades standing there down (blades.edge, in land art px), so what covers her
-   * body is the grass already drawn round her. Off while there is no edge, and while a fall or the wall's footing crops her.
+   * body is the grass already drawn round her. Off while there is no edge, the figure is hidden, or a fall crops her (the wall's footing crop is a separate crop of the sprite and the two sit together).
    */
   private stepGrassCut(): void {
     const p = this.world.player;

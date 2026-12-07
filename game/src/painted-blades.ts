@@ -48,15 +48,15 @@ const MARGIN = 96;
 const SEAT_DEPTH = 0.546;
 /** the seat's numbers, in sheet px (art px): the reach of the shade from the log's edge, its strongest alpha at the edge, the curve it falls by, the grey it multiplies in, the empty rows added under the sheet */
 const SEAT = { reach: 4.5, alpha: 0.75, curve: 1.5, grey: 0.45, pad: 6 } as const;
+/** columns each way a blade's top is spread over, so the gaps between a tuft's strands close under its tips */
+const EDGE_SPREAD = 2;
+/** art px the mask's edge lies below the blades' topmost pixels, so the tips stand above it and break the line (the owner's note on tall grass, 07.12) */
+const EDGE_DROP = 5;
 /**
  * The grass hides the bottom of what stands in it (STYLE 7 cue 2, owner order 05.12): a skirt of blades, drawn over the walker, spaced across the feet and a little beyond. Each blade is the drawing the
  * field gives at its own foot (a tall clump, the smaller clump at a patch's edge, the short tuft), so the height it hides is that drawing's own and follows the grass under the foot; a bare foot (a
  * path, a stone) gets none. The skirt leans with the gust and parts round the walker like every blade.
  */
-/** columns each way a blade's top is spread over, so the gaps between a tuft's strands close under its tips */
-const EDGE_SPREAD = 2;
-/** art px the mask's edge lies below the blades' topmost pixels, so the tips stand above it and break the line (the owner's note on tall grass, 07.12) */
-const EDGE_DROP = 5;
 const SKIRT = { step: 6, reach: 7, front: 2, rows: 2 } as const;
 
 export interface BladesLoad {
@@ -122,7 +122,6 @@ interface Blade {
   plain: Set<number>;
 }
 
-/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
 /** What lies on the grass rather than stands in it: the grass reaches up its lower edge by its own height (short 9, tall 16 art px), up to LYING_SHARE of the column's rows (the owner's one rule, 05.12; see occluderOf's `lower`). */
 const LYING = /props\/log_(fallen|mossy)$/;
 const LYING_SHARE = 0.45;
@@ -137,6 +136,7 @@ function grassHeightAt(ax: number, ay: number): number {
   return fieldAt(ax + ORIGIN, ay + ORIGIN) >= NE ? GRASS_H.tall : GRASS_H.short;
 }
 
+/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
 const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe)/;
 
@@ -205,6 +205,9 @@ export class PaintedBlades {
     this.live.length = 0;
     this.cells.clear();
     this.range = '';
+    // the tufts along the logs read the meadow's mask too: made again at the next look
+    for (const set of this.logBlades.values()) for (const b of set.blades) this.drop(b);
+    this.logBlades.clear();
   }
 
   /** The hour's shadow colour and whether the sun is up: the seats under the logs take it. */
@@ -592,9 +595,11 @@ export class PaintedBlades {
     if (had?.feet === e.feet) return;
     if (had) for (const b of had.blades) this.drop(b);
     const blades: Blade[] = [];
+    // one offset for the whole log, so the tufts stand at an even step along its edge
+    const offset = e.feet.length ? Math.floor(hash(e.feet[0]![0], e.feet[0]![1], 91) * LOG_STEP) : 0;
     e.feet.forEach(([fx, fy, span], k) => {
       if (span < LOG_MIN) return;
-      if (k % LOG_STEP !== Math.floor(hash(fx, fy, 91) * LOG_STEP)) return;
+      if (k % LOG_STEP !== offset) return;
       const jx = fx + (hash(fx, fy, 92) - 0.5) * 2;
       if (!this.host.meadow(jx, fy)) return;
       // a log lies, it does not stand: the short tuft along its edge whatever the field, so the grass never covers more of it than the tuft's height
