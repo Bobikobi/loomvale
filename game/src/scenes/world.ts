@@ -1895,6 +1895,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNpcs(): void {
+    this.people.length = 0;
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
       const t = npcTile(this.b, id);

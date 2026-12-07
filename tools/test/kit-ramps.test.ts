@@ -70,7 +70,7 @@ describe('which colours a sprite may use', () => {
 
 describe('the shared ramps of palette v2 (DECISIONS 2026-10-21)', () => {
   test('every shared ramp is a ramp by the rule: six steps, rising light, moving hue', () => {
-    expect(CORE_RAMPS.length).toBe(13);
+    expect(CORE_RAMPS.length).toBe(14);
     for (const ramp of CORE_RAMPS) {
       expect(ramp.steps, ramp.id).toHaveLength(6);
       expect(rampProblems(ramp), ramp.id).toEqual([]);
@@ -93,8 +93,8 @@ describe('the shared ramps of palette v2 (DECISIONS 2026-10-21)', () => {
     expect(paletteWithRamps([])).toEqual(CORE_PALETTE);
     expect(paletteWithRamps(['plum'])).toHaveLength(32 + 4);
     expect(paletteWithRamps(['grey'])).toEqual(CORE_PALETTE);
-    expect(DEEP_PALETTE).toHaveLength(78);
-    expect(new Set(DEEP_PALETTE).size).toBe(78);
+    expect(DEEP_PALETTE).toHaveLength(84);
+    expect(new Set(DEEP_PALETTE).size).toBe(84);
     expect(() => paletteWithRamps(['neon'])).toThrow(/not a shared ramp/);
   });
 });

@@ -1173,7 +1173,7 @@ export class PaintedMount {
   private edgeFoot = '';
   private edgeRgb: [number, number, number] = [0, 0, 0];
   /** the town people's edges: eight flat copies each, and the ground their feet stand on, read again when they move (they do not yet) */
-  private folkEdge = new Map<Phaser.GameObjects.GameObject, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
+  private folkEdge = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
   private animal?: Phaser.GameObjects.Sprite;
   private animalAt: [number, number] = [0, 0];
   private animalRoute: [number, number][] = [];
@@ -4040,7 +4040,14 @@ export class PaintedMount {
    */
   private stepFolkEdge(): void {
     const w = this.world;
-    for (const p of w.people ?? []) {
+    const people = w.people ?? [];
+    // a person the scene no longer holds (rebuilt or destroyed) leaves its eight copies behind otherwise
+    for (const [p, e] of this.folkEdge) {
+      if (people.includes(p) && p.scene) continue;
+      for (const c of e.copies) c.destroy();
+      this.folkEdge.delete(p);
+    }
+    for (const p of people) {
       let e = this.folkEdge.get(p);
       if (!e) {
         e = { copies: [], foot: '', rgb: [0, 0, 0] };

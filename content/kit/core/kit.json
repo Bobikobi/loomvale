@@ -60,8 +60,8 @@
         "ramps": [
           "wood",
           "bark",
-          "skin",
-          "grey"
+          "linen",
+          "skin"
         ],
         "scale": 1.31
       },
@@ -74,8 +74,8 @@
         "ramps": [
           "wood",
           "bark",
-          "skin",
-          "grey"
+          "linen",
+          "skin"
         ],
         "scale": 1.31
       },
@@ -108,7 +108,7 @@
         "ramps": [
           "wood",
           "bark",
-          "red",
+          "linen",
           "skin"
         ],
         "scale": 1.43
@@ -122,7 +122,7 @@
         "ramps": [
           "wood",
           "bark",
-          "red",
+          "linen",
           "skin"
         ],
         "scale": 1.43
