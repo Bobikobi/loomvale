@@ -278,9 +278,29 @@ describe('the packed kit', () => {
       const right = gaitPose(real, gait, HUMAN, 'right', 0)!;
       expect(right.key).toBe(gaitPose(real, gait, HUMAN, 'left', 0)?.key);
       expect(right.flip).toBe(true);
-      expect(gaitPose(real, gait, 'core/elf', 'left', 0)).toBeUndefined();
     },
   );
+
+  test('the elf and the skeleton walk on the B body: the normal pace has a sheet in each view, and a gait with none of its own takes those poses by distance', () => {
+    for (const race of ['core/elf', 'core/skeleton']) {
+      for (const view of CLIP_VIEWS) {
+        const jog = gaitPose(real, 'walk', race, FACING[view], 0)!;
+        expect(jog.key, `${race} ${view}`).toBe(`core/base-kit:chars/${race.slice(5)}_jog_${view}`);
+        expect(jog.poseTravel).toBeGreaterThan(0);
+        // the slow walk has no sheet of its own for these two races: the same poses, laid by the distance walked
+        const slow = gaitPose(real, 'slow_walk', race, FACING[view], jog.poseTravel! * 1.5)!;
+        expect(slow.key).toBe(jog.key);
+        expect(slow.frame).toBe(1);
+        // so has the sneak, except the skeleton's own from the side
+        const sneak = gaitPose(real, 'sneak', race, FACING[view], 0)!;
+        expect(sneak.key.includes('_sneak_') || sneak.key === jog.key, `${race} ${view} sneak`).toBe(true);
+        // a run is its own sheet where one was kept, else the jog poses
+        const run = gaitPose(real, 'run', race, FACING[view], 0)!;
+        expect(run.key.includes('_run_') || run.key === jog.key, `${race} ${view} run`).toBe(true);
+      }
+    }
+    expect(gaitPose(real, 'sneak', 'core/skeleton', 'left', 0)!.key).toBe('core/base-kit:chars/skeleton_sneak_left');
+  });
 
   test('71 sheets: each (race, view, verb) finds its own sheet, with a frame time, a feet anchor and a display fit', () => {
     let found = 0;
@@ -345,7 +365,7 @@ describe('the packed kit', () => {
       expect(own.length, race).toBeGreaterThanOrEqual(23);
       all += own.length;
     }
-    expect(all).toBe(171);
+    expect(all).toBe(181);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 

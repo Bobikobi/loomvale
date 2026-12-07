@@ -74,6 +74,9 @@
     "chars/elf_dig_left": "chars/elf_hit_left",
     "chars/elf_idle_back": "chars/elf_hit_back",
     "chars/elf_idle_front": "chars/elf_hit_front",
+    "chars/elf_jog_back": "chars/elf_hit_back",
+    "chars/elf_jog_front": "chars/elf_hit_front",
+    "chars/elf_jog_left": "chars/elf_hit_left",
     "chars/elf_jump_back": "chars/elf_hit_back",
     "chars/elf_jump_front": "chars/elf_hit_front",
     "chars/elf_jump_left": "chars/elf_hit_left",
@@ -83,6 +86,8 @@
     "chars/elf_land_hard_front": "chars/elf_hit_front",
     "chars/elf_land_hard_left": "chars/elf_hit_left",
     "chars/elf_land_left": "chars/elf_hit_left",
+    "chars/elf_run_back": "chars/elf_hit_back",
+    "chars/elf_run_left": "chars/elf_hit_left",
     "chars/human_die_back": "chars/human_hit_back",
     "chars/human_die_front": "chars/human_hit_front",
     "chars/human_die_left": "chars/human_hit_left",
@@ -128,7 +133,12 @@
     "chars/skeleton_die_front": "chars/skeleton_hit_front",
     "chars/skeleton_dig_left": "chars/skeleton_hit_left",
     "chars/skeleton_idle_front": "chars/skeleton_hit_front",
+    "chars/skeleton_jog_back": "chars/skeleton_hit_back",
+    "chars/skeleton_jog_front": "chars/skeleton_hit_front",
+    "chars/skeleton_jog_left": "chars/skeleton_hit_left",
     "chars/skeleton_jump_left": "chars/skeleton_hit_left",
+    "chars/skeleton_run_back": "chars/skeleton_hit_back",
+    "chars/skeleton_run_front": "chars/skeleton_hit_front",
     "chars/skeleton_sneak_left": "chars/skeleton_hit_left"
   }
 }

@@ -9708,6 +9708,249 @@
           "fit_permille": 698
         },
         "scale": 1
+      },
+      "chars/elf_jog_left": {
+        "file": "chars/elf_jog_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 14250
+        },
+        "scale": 1.25
+      },
+      "chars/elf_jog_front": {
+        "file": "chars/elf_jog_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790,
+          "travel_mpx": 14250
+        },
+        "scale": 1.18
+      },
+      "chars/elf_jog_back": {
+        "file": "chars/elf_jog_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 14250
+        },
+        "scale": 1.25
+      },
+      "chars/elf_run_left": {
+        "file": "chars/elf_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 32750
+        },
+        "scale": 1.25
+      },
+      "chars/elf_run_back": {
+        "file": "chars/elf_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 32750
+        },
+        "scale": 1.25
+      },
+      "chars/skeleton_jog_left": {
+        "file": "chars/skeleton_jog_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "left",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562,
+          "travel_mpx": 16500
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_jog_front": {
+        "file": "chars/skeleton_jog_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "front",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562,
+          "travel_mpx": 16500
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_jog_back": {
+        "file": "chars/skeleton_jog_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "back",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 562,
+          "travel_mpx": 16500
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_run_front": {
+        "file": "chars/skeleton_run_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "front",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_run_back": {
+        "file": "chars/skeleton_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
       }
     },
     "ramps": [

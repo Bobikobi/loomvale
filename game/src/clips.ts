@@ -175,9 +175,13 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
 
-/** The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. */
+/**
+ * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
+ * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
+ * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
+ */
 export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number): (Found & { frame: number }) | undefined {
-  const found = clipFor(sprites, GAIT_VERB[gait], race, dir);
+  const found = clipFor(sprites, GAIT_VERB[gait], race, dir) ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
   if (!found) return undefined;
   if (found.poseTravel !== undefined) return { ...found, frame: runFrame(walked, found.poseTravel * found.frames, found.frames) };
   if (gait !== 'run' && gait !== 'sneak') return undefined;
