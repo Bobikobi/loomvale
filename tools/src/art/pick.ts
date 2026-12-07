@@ -17,6 +17,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { CACHE_DIR, type Draft, DraftIndex, isRemoved, pngDims } from './drafts.js';
 import { ROOT } from './queue.js';
+import { refreshNormals } from '../kit/normals-cli.js';
 import { POOLS, type PoolEntry, type PoolName, readPool } from './status.js';
 
 export const PICKERS_PATH = 'tools/kit-gen/pickers/owner.json';
@@ -166,6 +167,8 @@ export function applyPicks(file: PicksFile, steps: readonly Step[], ctx: PickCon
         source: { spec: `tools/kit-gen/pools/${pool}.json`, manifest: `${PICKS_MANIFEST}:${number}` },
       };
       writeFileSync(kitPath, withSprite(readFileSync(kitPath, 'utf8'), kitId, sprite));
+      // a picked sprite the maps cover gets its normal map beside it (tools/src/kit/normals.ts)
+      refreshNormals({ root, names: [kitId] });
       index.amend({ id: draft.id, amend: true, review: 'keep', review_by: by, review_note: action.note ?? `picked ${today}` });
     } else if (action.action === 'again') {
       index.amend({ id: draft.id, amend: true, review: 'rework', review_by: by, review_note: action.note ?? `again, ${today}` });

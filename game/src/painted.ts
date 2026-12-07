@@ -34,7 +34,9 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { edgeTintsFromHour } from './painted-sun-edge';
+import { nightAt } from './light';
+import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
+import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { sunAt, sunTableOf } from './cast';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
@@ -1332,6 +1334,7 @@ export class PaintedMount {
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
     w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
+      this.stepSeats();
       this.stepContact(this.lastDelta);
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
@@ -3364,7 +3367,76 @@ export class PaintedMount {
       o.setLighting(true);
       this.bark?.dress(o);
       if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
+      if (/props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.kitTrees.push(o);
     }
+    this.stepSeats(true);
+  }
+
+  /** The kit's oaks and dead trees on stone take their seat once the ground under them can be read (a streamed unit comes late): looked at twice a second. */
+  private stepSeats(now = false): void {
+    if (!now && this.world.time.now - this.seatsAt < 500) return;
+    this.seatsAt = this.world.time.now;
+    for (const o of this.kitTrees) if (o.active && /props\/(tree_oak|dead_tree)$/.test(o.texture.key)) this.seatOnStone(o);
+  }
+
+  /**
+   * A kit tree that stands on stone is seated (owner 07.12: "the trees on the stone look pasted on"): the lowest px of its own roots fade into the paving and the grass's seat shade lies under the
+   * root flare. The faded drawing is a copy under a key of its own, as the bark's recolour is; no px is drawn. This gives the key, and where the shade may fall, or undefined off the stone.
+   */
+  private stoneSkin(key: string, x: number, y: number): { key: string; from: number; open: number[] } | undefined {
+    if (this.hold.has('noseat') || !(key.endsWith('props/tree_oak') || key.endsWith('props/dead_tree'))) return undefined;
+    if (!this.onStone(x, y)) return undefined;
+    const plain = key.replace(/^stone:/, '');
+    const nk = `stone:${plain}`;
+    const had = this.seated.get(nk);
+    if (had) return had;
+    const textures = this.world.textures;
+    const frame = textures.get(plain).get('__BASE');
+    const img = frame?.source.image as CanvasImageSource | undefined;
+    if (!img || frame.cutX !== 0 || frame.cutY !== 0) return undefined;
+    const w = frame.cutWidth;
+    const h = frame.cutHeight;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0);
+    const rgba = ctx.getImageData(0, 0, w, h).data;
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3]!;
+    const band = rootBand(alpha, w, h);
+    if (!band) return undefined;
+    const { data, faded } = fadeBase(rgba, w, h, band);
+    ctx.putImageData(new ImageData(data, w, h), 0, 0);
+    textures.addCanvas(nk, c)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    const sprites = this.bundle.sprites as Record<string, unknown>;
+    if (sprites[plain] && !sprites[nk]) sprites[nk] = sprites[plain];
+    const made = { key: nk, from: band.top, open: faded };
+    this.seated.set(nk, made);
+    return made;
+  }
+
+  /** Whether the painting is stone under a trunk's foot (world units), read from the ground plate once a place: the map's own ground chars call painted grass ruin floor. */
+  private onStone(x: number, y: number): boolean {
+    const at = `${x},${y}`;
+    let is = this.stoneAt.get(at);
+    if (is === undefined) {
+      const g = this.groundUnder(Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART));
+      // a streamed land's plate is flat grey until the unit there has been lit: not an answer yet
+      if (g[0] === 128 && g[1] === 128 && g[2] === 128) return false;
+      is = isStone(g);
+      this.stoneAt.set(at, is);
+    }
+    return is;
+  }
+
+  private seatOnStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const s = this.stoneSkin(o.texture.key, o.x, o.y);
+    if (!s || !this.blades) return;
+    const { scaleX, scaleY, originX, originY } = o;
+    o.setTexture(s.key);
+    o.setOrigin(originX, originY).setScale(scaleX, scaleY);
+    this.blades.seat(o, { from: s.from, open: s.open });
   }
 
   /**
@@ -4045,7 +4117,12 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, edgeTintsFromHour(this.lit, this.edgeRgb, null));
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
+  }
+
+  /** The eight tints of an edge over this ground now: the hour's by day, the dark outline in the night's light after dark. */
+  private edgeNow(ground: [number, number, number]): number[] {
+    return nightEdge(edgeTintsFromHour(this.lit, ground, null), ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
   /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
@@ -4095,7 +4172,7 @@ export class PaintedMount {
         e.foot = foot;
         e.rgb = this.groundUnder(fx, fy);
       }
-      this.layEdge(p, e.copies, edgeTintsFromHour(this.lit, e.rgb, null));
+      this.layEdge(p, e.copies, this.edgeNow(e.rgb));
     }
   }
 
@@ -4712,9 +4789,16 @@ export class PaintedMount {
     return (((s.tick + day / 2) % day) * 1440) / day;
   }
 
+  private readonly stoneAt = new Map<string, boolean>();
+  private readonly kitTrees: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+  private seatsAt = 0;
+  /** the stone-seated copies made so far, by key */
+  private readonly seated = new Map<string, { key: string; from: number; open: number[] }>();
+
   /** The key a kit piece is drawn from at a place on this land: the painting's own colours for a tree kind (painted-bark.ts), else the ref itself. */
   skinOf(ref: string, x: number, y: number): string {
-    return this.bark ? this.bark.skin(ref, x, y) : ref;
+    const barked = this.bark ? this.bark.skin(ref, x, y) : ref;
+    return this.stoneSkin(barked, x, y)?.key ?? barked;
   }
 
   /** The cell the mount put the figure on. */
