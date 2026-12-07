@@ -4178,7 +4178,10 @@ export class WorldScene extends Phaser.Scene {
         const awake = rule !== undefined && windowOpen(this.b, rule, s.tick);
         spr.setVisible(this.wolfShown(h, s));
         eyes?.setVisible(awake);
-        halo?.setVisible(wolfGlowShown(awake, h.art?.bite !== undefined));
+        // a drawn wolf's glow is shown by `placePredators`, which knows whether this frame has an eye to light and where: here it is only
+        // put out, or it showed for a frame where the eye had last been
+        const lit = wolfGlowShown(awake, h.art?.bite !== undefined);
+        if (!h.art || !lit) halo?.setVisible(lit);
       } else {
         spr.setAlpha(night ? 0.12 : 1);
       }

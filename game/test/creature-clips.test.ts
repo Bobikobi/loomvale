@@ -270,5 +270,7 @@ describe('the wolf\'s eye glow stays off for the whole leap', () => {
     expect(src).not.toMatch(/halo\?\.setVisible\(awake\)/);
     expect(src).not.toMatch(/head\.[xy]\)[^;\n]*setVisible\(awake\)/);
     expect(src.match(/wolfGlowShown\(/g)?.length).toBeGreaterThanOrEqual(3);
+    // and the pass that does not know where the eye is never lights a drawn wolf
+    expect(src).toMatch(/if \(!h\.art \|\| !lit\) halo\?\.setVisible\(lit\);/);
   });
 });
