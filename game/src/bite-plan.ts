@@ -17,6 +17,9 @@ export const BITE_FRAMES = { crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
 /** How high the body rides over the ground at the top of the leap, in game px (the sheet's own rise is on top of this). */
 export const LEAP_PEAK_PX = 3;
 
+/** How long the eye's trail lasts on the leap, ms (the owner's liked demo: gone within about 250). */
+export const TRAIL_MS = 250;
+
 /** The shadow while the body is up: this share of its size and of its strength at the top of the arc (it grows back at the landing). */
 export const SHADOW_AT_PEAK = { size: 0.7, strength: 0.55 } as const;
 
@@ -31,6 +34,12 @@ export const BITE_REACH = { bodyHalf: 2, overlap: 1.5, tipSheetPx: 70 } as const
 export const BITE_EYE: readonly (readonly [number, number])[] = [
   [77.2, 59.8], [77.2, 68.8], [69.2, 55.8], [58.2, 56.8], [54.5, 57.7], [52.6, 58.5], [51.5, 58.5], [55.0, 56.5], [56.6, 64.6], [57.2, 69.8], [56.2, 64.8], [54.2, 60.8], [53.2, 59.8],
 ];
+
+/**
+ * The quick front snap, which has no sheet (a wolf above or below the player): the code lunge reaches `px` toward the figure, so the jaws
+ * reach her body, and out again; the wolf rests `rest` px past the edge of the tile beside her, so it never ends on hers.
+ */
+export const SNAP = { px: 10, rest: 4 } as const;
 
 /** The nearest the foot rests to the player's middle, beside them, so the jaws shut on the body's edge: the tip's reach less the overlap, plus the body. */
 export function restBeside(scale: number): number {

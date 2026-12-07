@@ -66,7 +66,7 @@ import { BLOW_GAIN } from '../audio/heard';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, sunAt, sunTableOf } from '../cast';
-import { CastLayer } from '../cast-layer';
+import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { PaintedPool, type PoolLight } from '../painted-pool';
 import { herSuns } from '../her-shadow';
@@ -106,7 +106,9 @@ import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
-import { Bites, HOWL_LINE, Telegraph, type Threat } from '../telegraph';
+import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
+import { BITE_EYE, BITE_FRAMES, TRAIL_MS, type BitePlan, SNAP, biteLead, feintAt, leapClock, leapLift, planFor, restBeside } from '../bite-plan';
+import { flashFrames, hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -616,7 +618,16 @@ export class WorldScene extends Phaser.Scene {
     art?: {
       watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
       /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until the wolf walks off at `freed` */
-      bite?: { found: FoundCreature; start: number };
+      bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; contact?: boolean; landed?: boolean };
+      /** a feint under way before the leap: its crouch, its wait and its circle (bite-plan.ts) */
+      feint?: { found: FoundCreature; start: number; plan: BitePlan };
+      /** the number of the bite already planned in this hunt, and when the last leap began (the kernel's hurt starts a leap only when none was planned) */
+      planned?: number;
+      lastLeap?: number;
+      /** the hold at the figure's blow: nothing of the wolf moves until then (feel.ts hitstopMs) */
+      freezeUntil?: number;
+      /** where the leap's eye has been, for its trail: world px and when */
+      trail?: { x: number; y: number; t: number }[];
       root?: { shift: number; freed?: number };
       /** how far the wolf is held back from the kernel's place while it hunts, so its bite ends at the player's neighbour tile (`biteStand`), easing out after */
       back?: [number, number];
@@ -627,6 +638,10 @@ export class WorldScene extends Phaser.Scene {
   /** the threat telegraph's far and near beats, and its drawn bites (NEXT.md 12 c); made with the session's bundle */
   private telegraph: Telegraph | undefined;
   private bites: Bites | undefined;
+  /** the leap's eye trail is drawn on one layer, cleared each frame (`trailEye`) */
+  private trailGfx: Phaser.GameObjects.Graphics | undefined;
+  /** the shadow casters of the drawn wolves, by their image: a leap raises the body and the shadow stays down (`Caster.lift`) */
+  private readonly wolfCast = new Map<Phaser.GameObjects.GameObject, Caster>();
   /** the player's flinch at a bite, in game px, folded into the feet's origin */
   private flinch: [number, number] = [0, 0];
   /** the reports a player standing still owes the kernel while a predator watches or a hunt runs */
@@ -1824,7 +1839,8 @@ export class WorldScene extends Phaser.Scene {
       // a dig spot and a puff lie at 3 and 3.5; the props and the people stand at their own feet
       if (depth > DEPTH.flat && depth <= DEPTH.puff) continue;
       // the people carry STYLE 4's body light, as the player does
-      this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', key.includes(':chars/'));
+      const caster = this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', key.includes(':chars/'));
+      if (walks.has(obj)) this.wolfCast.set(obj, caster);
     }
     const her = this.cast.add(this.player, 'standing', 'moving', !app.painted);
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
@@ -2619,6 +2635,7 @@ export class WorldScene extends Phaser.Scene {
       }),
       session.on('events', (events) => {
         this.biteDrawn(events);
+        this.hitBeat(events);
         this.fightClips(events);
         this.fightEffects(events);
         this.momentEffects(events);
@@ -3722,27 +3739,72 @@ export class WorldScene extends Phaser.Scene {
     const fresh = this.bites.take(events, this.time.now);
     if (fresh.length === 0) return;
     app.ui.meterHit(t.hit_ms);
-    for (const bite of fresh) this.leap(bite.id);
+    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55, pan: 0 });
   }
 
   /**
-   * The drawn wolf's leap at a bite the kernel tells (DECISIONS 2026-11-22): the bite sheet of the side the player is on, played once
-   * from the wolf's place. Only the side sheets exist, so a player more above or below the wolf than beside it, a wolf with no bite
-   * sheet and reduced motion keep the code lunge (`Bites.pose`). Display only.
+   * The drawn wolf's leap at a bite the kernel tells (DECISIONS 2026-11-22), when none was planned ahead (`planBite` starts it early, so
+   * its contact falls on this `hurt`). Only the side sheets exist, so a player more above or below the wolf than beside it, a wolf with no
+   * bite sheet and reduced motion keep the code lunge (`Bites.pose`). Display only. Returns whether a leap plays now or is under way.
    */
-  private leap(id: string): void {
+  private leap(id: string): boolean {
     const h = this.hazards.find((x) => x.rule?.id === id);
     const art = h?.art;
-    if (!h || !art || !art.foot || !h.creature || !RICH.motion) return;
-    const dx = this.player.x - art.foot.x;
-    const dy = this.player.y - art.foot.y;
-    const dir = leapSide(dx, dy);
-    if (!dir) return;
+    if (!h || !art || !RICH.motion) return false;
+    const now = this.time.now;
+    if (art.bite || art.feint || (art.lastLeap !== undefined && now - art.lastLeap < 1500)) return true;
+    return this.startBite(h, { ...planFor(id, 0), variant: 'leap', hold: 0 }, now);
+  }
+
+  /** Starts the leap's sheet on the side the player is on, from where the wolf stands; false when no sheet fits (a player above or below). */
+  private startBite(h: (typeof this.hazards)[number], plan: BitePlan, now: number): boolean {
+    const art = h.art;
+    if (!art?.foot || !h.creature) return false;
+    const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
+    if (!dir) return false;
     const found = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir);
-    if (!found) return;
+    if (!found) return false;
     art.dir = dir;
-    art.bite = { found, start: this.time.now };
+    art.bite = { found, start: now, plan, stop: hitstopMs(RICH.motion, true) };
+    art.lastLeap = now;
+    art.trail = [];
     delete art.root;
+    return true;
+  }
+
+  /**
+   * Plans the drawn bite ahead of the kernel's: while a hunt runs, `lead` ms before the kernel's next bite (nextBiteAt) the wolf begins its
+   * crouch or its feint, so the jaws shut on the bite's own tick and the player sees the wind-up. Each bite of the hunt gets its own plan
+   * (`planFor`: a leap or a feint, the crouch held 250 to 450 ms, the waits varied). A feint with too little time left is a plain leap.
+   */
+  private planBite(h: (typeof this.hazards)[number], s: GameSession, now: number): void {
+    const art = h.art;
+    const chase = s.state.player.chase;
+    if (!art?.foot || !h.creature || !h.rule || !chase || chase.hazard !== h.rule.id || !RICH.motion) return;
+    if (art.bite || art.feint || art.planned === chase.bites) return;
+    const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
+    const found = dir ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
+    if (!dir || !found) return;
+    let plan = planFor(h.rule.id, chase.bites);
+    const left = nextBiteAt(this.b, chase) - s.tick;
+    if (plan.variant === 'feint' && left < biteLead(plan, found.frame_ms)) plan = { ...plan, variant: 'leap' };
+    if (left > biteLead(plan, found.frame_ms)) return;
+    art.planned = chase.bites;
+    if (plan.variant === 'feint') art.feint = { found, start: now, plan };
+    else this.startBite(h, plan, now);
+  }
+
+  /** The figure's blow on a drawn wolf: its picture holds for the hit-stop and shows white for the flash frames (feel.ts, fights only). */
+  private hitBeat(events: readonly GameEvent[]): void {
+    if (!RICH.motion) return;
+    for (const e of events) {
+      if (e.e !== 'hit' || e.striker.side !== 'player' || e.struck.side !== 'foe') continue;
+      const h = this.hazards.find((x) => x.rule?.id === e.struck.id);
+      if (!h?.art || !h.spr.visible) continue;
+      const now = this.time.now;
+      h.art.freezeUntil = now + hitstopMs(RICH.motion, e.kind === 'critical');
+      this.effects.flash(h.spr, (flashFrames(RICH.motion) * 1000) / 60, now);
+    }
   }
 
   /** Draws B2's mist for the places the save leaves clear (src/mist.ts); a new texture only when they change, and a growing one in steps. */
@@ -4128,10 +4190,13 @@ export class WorldScene extends Phaser.Scene {
     let alarmed: (typeof this.hazards)[number] | undefined;
     let flinch: [number, number] = [0, 0];
     const now = this.time.now;
+    this.trailGfx?.clear();
     for (const h of this.hazards) {
       const { spr, rule, eyes, halo, flare } = h;
       const hunting = chase !== null && chase.hazard === rule?.id;
       if (hunting && bangAt(since)) alarmed = h;
+      if (hunting && h.art) this.planBite(h, s, now);
+      else if (h.art && h.art.planned !== undefined) h.art.planned = undefined;
       if (!rule?.round) {
         // a wolf that keeps its den stands where it was put, in its idle (it faces the way its still did: left)
         if (h.art && h.home) this.dressWolf(h, now, [rule?.rect.x ?? 0, rule?.rect.y ?? 0], [0, 0], h.home.x, h.home.y);
@@ -4148,8 +4213,9 @@ export class WorldScene extends Phaser.Scene {
       const [ux, uy] = this.towardPlayer(x, y);
       if (pose) flinch = [ux * pose.flinch, uy * pose.flinch];
       // the leap is the sheet's own: no code lunge over it
-      const lx = pose && !h.art?.bite ? ux * pose.lunge : 0;
-      const ly = pose && !h.art?.bite ? uy * pose.lunge : 0;
+      const snap = SNAP.px / Math.max(1, this.b.params.hazard.predator.telegraph?.lunge_px ?? SNAP.px);
+      const lx = pose && !h.art?.bite ? ux * pose.lunge * snap : 0;
+      const ly = pose && !h.art?.bite ? uy * pose.lunge * snap : 0;
       const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
       const px = Math.round((x + 0.5) * T + bx + lx);
       const py = Math.round(bottom + by + ly);
@@ -4214,13 +4280,22 @@ export class WorldScene extends Phaser.Scene {
     }
     const dx = fx - this.player.x;
     const dy = fy - this.player.y;
-    const lunge = RICH.motion ? (this.b.params.hazard.predator.telegraph?.lunge_px ?? 0) : 0;
     const dir = leapSide(-dx, -dy);
     const sheet = dir && h.creature && RICH.motion ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
-    // beside the player: half a tile, the head's reach past the feet and the travel of the bite; above or below: a tile and the lunge
-    const reach = sheet?.head ? Math.max(0, Math.abs(sheet.anchor[0] - sheet.head[0]) * baseOf(h.spr)) : 0;
-    const travel = sheet ? Math.abs(rootShift(sheet, baseOf(h.spr))) : lunge;
-    art.back = biteStand(dx, dy, T / 2 + reach + 1 + travel, T + lunge, T, heading);
+    if (sheet && Math.abs(dy) < T) {
+      // beside the player: the foot rests where the jaws, at the contact frame, shut on the body's edge (restBeside); the kernel's own place
+      // is a tile off, so the wolf is drawn the small step nearer as it comes in (over the last 8 px), and never nearer than that
+      const rest = restBeside(baseOf(h.spr));
+      const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+      const near = Math.min(1, Math.max(0, (24 - Math.abs(dx)) / 8));
+      const f = Math.max(rest, Math.abs(dx) - Math.max(0, T - rest) * near);
+      art.back = [sign * f - dx, 0];
+      return art.back;
+    }
+    // above or below, or with no sheet: the code snap rests a tile and `SNAP.rest` off and reaches `SNAP.px` toward her; beside her with no sheet
+    // it rests half a tile and the reach of the lunge off
+    const lunge = RICH.motion ? SNAP.px : 0;
+    art.back = biteStand(dx, dy, T / 2 + 2 + lunge, T + SNAP.rest, T, heading);
     return art.back;
   }
 
@@ -4232,16 +4307,53 @@ export class WorldScene extends Phaser.Scene {
   private dressWolf(h: (typeof this.hazards)[number], now: number, at: readonly [number, number], heading: readonly [number, number], x: number, y: number): FoundCreature | undefined {
     const art = h.art;
     if (!art || !h.creature) return undefined;
-    const verb = art.watch.walking(now, at) ? 'walk' : 'idle';
+    // the hold at the figure's blow: the wolf's picture stays as it is until it is over
+    if (art.freezeUntil !== undefined) {
+      if (now < art.freezeUntil && art.found) return art.found;
+      art.freezeUntil = undefined;
+    }
+    // a feint first: the crouch, then standing and waiting, then the circle (the wolf paces out and back, a walk), then the leap
+    let circle = 0;
+    let crouch: { found: FoundCreature; ms: number } | undefined;
+    if (art.feint) {
+      const f = art.feint;
+      const ph = feintAt(now - f.start, f.plan);
+      if (ph.phase === 'done') {
+        art.feint = undefined;
+        this.startBite(h, f.plan, now);
+      } else if (ph.phase === 'crouch') crouch = { found: f.found, ms: Math.min(now - f.start, BITE_FRAMES.crouch * f.found.frame_ms) };
+      else circle = ph.offset;
+    }
+    y += circle;
+    const verb = art.watch.walking(now, [at[0], at[1] + circle / T]) ? 'walk' : 'idle';
     const face = viewOfHeading(heading, art.dir);
     // a bite playing keeps the side it began on; once its last frame has had its time the wolf stands where it landed (root motion)
     let leap = art.bite;
-    if (leap && oneShotFrame(now - leap.start, leap.found) === undefined) {
-      art.root = { shift: rootShift(leap.found, baseOf(h.spr)) };
-      art.bite = leap = undefined;
+    let frame: number | undefined;
+    let lift = 0;
+    if (leap) {
+      const fm = leap.found.frame_ms;
+      const sheetMs = leapClock(now - leap.start, leap.plan, leap.stop, fm);
+      frame = oneShotFrame(sheetMs, leap.found);
+      if (frame === undefined) {
+        art.root = { shift: rootShift(leap.found, baseOf(h.spr)) };
+        art.bite = leap = undefined;
+      } else {
+        lift = leapLift(sheetMs, fm);
+        // the jaws shut: the snap; the paws land: the thud and a puff of dust where they come down
+        if (!leap.contact && sheetMs >= BITE_FRAMES.contact * fm) {
+          leap.contact = true;
+          sound.sfx('snap', { gain: 0.6, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
+        }
+        if (!leap.landed && sheetMs >= BITE_FRAMES.down * fm) {
+          leap.landed = true;
+          sound.sfx('thud', { gain: 0.5, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
+          this.burst('fx-dust', x + rootShift(leap.found, baseOf(h.spr)) * 0.5, y - 1, 6);
+        }
+      }
     }
-    if (face && !leap) art.dir = face.dir;
-    const found = leap ? leap.found : creatureClipFor(this.b.sprites as CreatureSprites, h.creature, verb, art.dir);
+    if (face && !leap && !crouch) art.dir = face.dir;
+    const found = leap ? leap.found : crouch ? crouch.found : creatureClipFor(this.b.sprites as CreatureSprites, h.creature, verb, art.dir);
     if (!found) return undefined;
     if (verb !== art.verb) {
       art.verb = verb;
@@ -4252,7 +4364,7 @@ export class WorldScene extends Phaser.Scene {
       h.spr.setOrigin(0.5, found.anchor[1] / found.h);
       art.key = found.key;
     }
-    h.spr.setFrame((leap ? oneShotFrame(now - leap.start, found) : clipFrame(now - art.start, found.frames, found.frame_ms, Infinity)) ?? 0).setFlipX(found.flip);
+    h.spr.setFrame((leap ? frame : crouch ? oneShotFrame(crouch.ms, found) : clipFrame(now - art.start, found.frames, found.frame_ms, Infinity)) ?? 0).setFlipX(found.flip);
     // the stand after a leap sits where the leap landed until the wolf walks off, then the shift eases out
     if (art.root && !leap) {
       if (verb === 'walk') art.root.freed ??= now;
@@ -4260,12 +4372,40 @@ export class WorldScene extends Phaser.Scene {
       if (held <= 0) delete art.root;
       else x += art.root.shift * held;
     }
-    // a quarter of a world unit is one art pixel: the image is placed on that grid
+    // a quarter of a world unit is one art pixel: the image is placed on that grid; in the leap the body rides over the ground and the shadow stays on it
     const at4 = (v: number) => Math.round(v * 4) / 4;
-    h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y);
+    h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y - lift);
+    const caster = this.wolfCast.get(h.spr);
+    if (caster) caster.lift = lift;
+    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);
     art.found = found;
     art.foot = { x, y };
     return found;
+  }
+
+  /**
+   * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
+   * within `TRAIL_MS`, never a square. Points are taken while the paws are off the ground and a frame either side.
+   */
+  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
+    const art = h.art;
+    if (!art) return;
+    const trail = (art.trail ??= []);
+    const eye = BITE_EYE[frame];
+    if (eye && frame >= BITE_FRAMES.crouch && frame <= BITE_FRAMES.down) {
+      const p = creaturePoint(x, y, found, eye, baseOf(h.spr));
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 0.05) trail.push({ x: p.x, y: p.y, t: now });
+    }
+    while (trail.length > 0 && now - trail[0]!.t > TRAIL_MS) trail.shift();
+    this.trailGfx ??= this.add.graphics().setDepth(DEPTH.glow + 0.25).setBlendMode(Phaser.BlendModes.ADD);
+    for (let i = 1; i < trail.length; i++) {
+      const a = trail[i - 1]!;
+      const b = trail[i]!;
+      const age = (now - b.t) / TRAIL_MS;
+      this.trailGfx.lineStyle(0.4, WOLF_EYES.red, 0.85 * (1 - age));
+      this.trailGfx.lineBetween(a.x, a.y, b.x, b.y);
+    }
   }
 
   /**
