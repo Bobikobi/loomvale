@@ -41,7 +41,7 @@ export interface CoreRamp extends RampLike {
  * The world's shared ramps, the depth of palette v2. Each passes the ramp rule of `ramps.ts`
  * (`kit-ramps.test.ts` holds it to that), and a ramp of a core family carries that family's core
  * colours as its own steps, so a sprite drawn in the core wood sits inside the `wood` ramp.
- * 46 colours beyond the core: 78 in all.
+ * 52 colours beyond the core: 84 in all (`linen` joined on 07.12 for the town people's cloth: the owner, "colourful clothing is natural").
  */
 export const CORE_RAMPS: readonly CoreRamp[] = [
   { id: 'grey', for: 'stone', steps: ['#1b1a2e', '#3a3554', '#5d6177', '#8f94a8', '#c6cad6', '#f5f4ef'] },
@@ -55,6 +55,7 @@ export const CORE_RAMPS: readonly CoreRamp[] = [
   { id: 'teal', for: 'water', steps: ['#122b2c', '#1c4a49', '#2a6c66', '#3f8f84', '#62b3a2', '#93d6c2'] },
   { id: 'red', for: 'cloth', steps: ['#3d1220', '#5e1c28', '#a8302f', '#e2533f', '#f6a07f', '#fbcaa6'] },
   { id: 'plum', for: 'cloth', steps: ['#241238', '#43204a', '#5b3373', '#7c4593', '#9a5bb0', '#c28bc9'] },
+  { id: 'linen', for: 'cloth', steps: ['#44301f', '#644a2e', '#7e5d3c', '#a8834f', '#d6ae62', '#ece0b4'] },
   { id: 'fire', for: 'light', steps: ['#6e2d14', '#b8661f', '#e08a2a', '#eda83a', '#f8de62', '#fff3a8'] },
   { id: 'skin', for: 'skin', steps: ['#5a3528', '#8a5540', '#b4764f', '#d38c66', '#f3c7a0', '#fae3c8'] },
 ];
@@ -84,7 +85,7 @@ export function paletteWithRamps(named: readonly string[]): readonly string[] {
   return colours;
 }
 
-/** The whole of palette v2: the 32 and every shared ramp's steps, 78 colours. */
+/** The whole of palette v2: the 32 and every shared ramp's steps, 84 colours. */
 export const DEEP_PALETTE: readonly string[] = paletteWithRamps(CORE_RAMPS.map((ramp) => ramp.id));
 
 /**
