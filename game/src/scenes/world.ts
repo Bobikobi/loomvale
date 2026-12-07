@@ -2922,7 +2922,9 @@ export class WorldScene extends Phaser.Scene {
       // a gathered node lies flat and faded, the way over it open; a tree is a stump, a sapling and a young tree on its way back, upright
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick);
       // the texture is set only when it changes, so a frame the sway picked stays
-      if (img.texture.key !== look.sprite) retex(img, look.sprite);
+      // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
+      const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
+      if (img.texture.key !== ref) retex(img, ref);
       if (look.flat) img.setAlpha(look.alpha).setDepth(DEPTH.flat);
       else img.setAlpha(ready && !inHours ? 0.55 : look.alpha).setDepth(img.y);
       const caster = this.cast?.of(img);
@@ -3771,6 +3773,8 @@ export class WorldScene extends Phaser.Scene {
     const look = skyLook(this.skyForce ?? s.sky(), card);
     const k = this.cloudForce ?? (look.overcast ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)));
     this.cloudDay = k;
+    // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
+    app.painted?.setSky(look.overcast, k > 0);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
       if (this.textures.exists(`fx-cloud-${k}`)) {
