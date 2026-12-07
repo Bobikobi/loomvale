@@ -1,10 +1,10 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 57 sprites, 3 measured (4 of 275 placements), 3 outside 25-45 degrees (range provisional), 0 unclassified",
+ "summary": "valley angles: 57 sprites, 3 measured (4 of 275 placements), 3 outside 24-36 degrees, 0 unclassified",
  "range": {
-  "lo": 25,
-  "hi": 45,
-  "provisional": true
+  "lo": 24,
+  "hi": 36,
+  "provisional": false
  },
  "measured": {
   "sprites": 3,
