@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readWoods, shadeBox, woodsFeet, type WoodsData } from '../src/painted-woods';
+import { readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData } from '../src/painted-woods';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
 vi.mock('phaser', () => {
@@ -70,6 +70,29 @@ describe('the pure parts', () => {
 
   it('the shade under a crown is one ellipse for every tree: wider than the crown, low, a little toward the sun', () => {
     expect(shadeBox(100, 50, 20)).toEqual({ x: 101.2, y: 48.8, w: 25, h: 12.4 });
+  });
+
+  it('L12: at the reference sun a crown\'s shade is exactly the plain one and level; the morning slides it left, the evening right and long, turned along the shadow', () => {
+    const plain = shadeBox(100, 50, 20);
+    expect(shadeBoxAt(100, 50, 20)).toEqual({ ...plain, rot: 0 });
+    // the valley's own sun (the shadow's shear at 13:00, 09:00 and 17:00 as the game's table gives it)
+    const ref = { sx: 0.13, sy: -0.3, length: Math.hypot(0.13, 0.3) };
+    const am = { sx: -0.35, sy: -0.395, length: Math.hypot(0.35, 0.395) };
+    const pm = { sx: 0.76, sy: -0.41, length: Math.hypot(0.76, 0.41) };
+    expect(shadeBoxAt(100, 50, 20, ref, ref)).toEqual({ ...plain, rot: 0 });
+    const a = shadeBoxAt(100, 50, 20, am, ref);
+    const p = shadeBoxAt(100, 50, 20, pm, ref);
+    expect(a.x).toBeLessThan(plain.x);
+    expect(p.x).toBeGreaterThan(plain.x);
+    // longer toward evening than at noon, the same height, and the long side leans with the shadow (clockwise in the morning, counter-clockwise in the evening)
+    expect(p.w).toBeGreaterThan(plain.w * 1.3);
+    expect(p.w).toBeGreaterThan(a.w);
+    expect(a.w).toBeGreaterThanOrEqual(plain.w);
+    expect(p.h).toBe(plain.h);
+    expect(a.rot).toBeGreaterThan(0);
+    expect(p.rot).toBeLessThan(0);
+    // a shadow shorter than the reference's never shrinks the shade
+    expect(shadeBoxAt(100, 50, 20, { sx: 0, sy: -0.1, length: 0.1 }, ref).w).toBe(plain.w);
   });
 
   it('a land with no woods, or a page that asks for the plain land, reads none', async () => {
