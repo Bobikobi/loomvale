@@ -91,6 +91,42 @@ export function paintedPoolTexel(x: number, y: number, c: number, R: number = po
 }
 
 /**
+ * The pool's level as a smooth curve of the distance `d` from its centre, for the texels under a sprite lit by its own normal map (painted-pool.ts casters): the steps' levels
+ * joined straight from the middle of one ring to the middle of the next (each ring between its nominal edges), with no wander and no dither, so the body takes the light as
+ * a slope and not as the ground's rings and checker, and across a ring it keeps the ring's light. 1 at the core, 0 at the outer edge and beyond; `R` the pool's full radius, art px.
+ */
+export function poolSmoothLevel(d: number, R: number = poolRadiusArt()): number {
+  const { edges, levels } = PAINTED_POOL;
+  const n = edges.length;
+  if (d <= 0) return levels[0]!;
+  let prev = 0;
+  let prevMid = 0;
+  let prevLevel: number = levels[0]!;
+  for (let i = 0; i < n; i++) {
+    const e = edges[i]! * R;
+    const mid = i === 0 ? e / 2 : (prev + e) / 2;
+    if (d <= mid) return i === 0 ? levels[0]! : prevLevel + ((levels[i]! - prevLevel) * (d - prevMid)) / Math.max(1e-6, mid - prevMid);
+    prev = e;
+    prevMid = mid;
+    prevLevel = levels[i]!;
+  }
+  // past the last ring's middle the light runs out as far beyond the last boundary as that middle lies inside it
+  const end = Math.min(R, prev + (prev - prevMid));
+  if (d >= end) return 0;
+  return prevLevel * (1 - (d - prevMid) / Math.max(1e-6, end - prevMid));
+}
+
+/**
+ * How a sprite with a normal map takes the pool's light (the depth track, #1204; the trial's pick C, DECISIONS 2026-12-07). Each light stands somewhere in three dimensions:
+ * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool's centre is drawn `heldCentreUp` above them), one on the ground `groundHigh` up. A texel's
+ * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
+ * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
+ * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
+ * stands, and the light only adds form on top of the drawing.
+ */
+export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, heldCentreUp: 40, groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+
+/**
  * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
  * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes.
  */
