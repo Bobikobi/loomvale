@@ -29,6 +29,14 @@ export function smallPersonFit(rows: number): number {
 /** The art pixels one sheet pixel of a cast sprite stands at on a painted land (its density's share, before a clip's fit), by ref; absent for every other sprite. */
 export const castFactor = new Map<string, number>();
 
+/** The share of its size an item is drawn at where it lies on the ground (contact.ts GROUND_FIND), by ref; absent where it is 1. */
+const groundShare = new Map<string, number>();
+
+/** The share of its size the sprite is drawn at as a find on the ground; 1 for anything the cast does not cap, and on the pixel ground. */
+export function groundFit(ref: string): number {
+  return groundShare.get(ref) ?? 1;
+}
+
 /** The share of a frame box kept from before 06.12, by ref (see `frameBoxShare`); absent where it is 1. */
 const boxShare = new Map<string, number>();
 
@@ -50,6 +58,7 @@ export function castScaled<T extends Record<string, SpriteInfo>>(sprites: T, sma
     uiOriginals.set(ref, was);
     const factor = 4 / (change.density as number);
     castFactor.set(ref, factor);
+    if (change.ground_permille !== undefined) groundShare.set(ref, (change.ground_permille as number) / 1000);
     const info = was as SpriteInfo & { clip?: { fit_permille?: number }; creature_clip?: { fit_permille?: number } };
     if (!/(^|:)props\//.test(ref)) boxShare.set(ref, (factor * (info.clip?.fit_permille ?? info.creature_clip?.fit_permille ?? 1000)) / 1000);
     (sprites as Record<string, SpriteInfo>)[ref] = { ...was, ...change } as SpriteInfo;

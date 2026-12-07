@@ -94,6 +94,12 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/sign_hanging_r': 73,
 };
 
+/**
+ * A find lying on the ground (fallen fruit, a half-buried find, what was dropped or put down) is drawn at most this share of the berry bush's width (the manager, 07.12: with the kit one to one a
+ * fallen cluster came out wider than the bush it fell from). The item in the bag, in a shop and in the hand keeps its own size, and so does what is lifted as it lies (the stones).
+ */
+export const GROUND_FIND = { ofWidth: 0.5, source: 'props/bush_berry' } as const;
+
 /** The camera zoom of a painted land: `figzoom` (a whole number of screen px per art px, for tests) when asked, else the default above. */
 export function paintedCameraZoom(artPxWorld: number, figZoom = 0): number {
   const k = figZoom > 0 ? Math.round(figZoom) : PAINTED_SCREEN_PX_PER_ART_PX;

@@ -2,8 +2,8 @@
 import type * as Phaser from 'phaser';
 import { packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
 import { T } from '../config';
-import { kitImage } from '../kitart';
-import { frameBoxShare } from '../painted-scale';
+import { baseScale, kitImage } from '../kitart';
+import { frameBoxShare, groundFit } from '../painted-scale';
 import { dropMotion, scatterPack, type ScatterSpot } from '../pack-scatter';
 import type { Motion } from '../stone-art';
 
@@ -162,7 +162,10 @@ export class PackLayer {
     const info = ref ? this.b.sprites[ref] : undefined;
     if (!ref || !info) return { drop };
     // the frame is laid at the drop's size; a painted land's item is drawn from its native sheet, which fills the frame the reduced one sat in at the kit's factor (painted-scale.ts frameBoxShare)
-    const scale = (drop.size * T / Math.max(info.w, info.h)) * frameBoxShare(ref);
+    const laid = (drop.size * T / Math.max(info.w, info.h)) * frameBoxShare(ref);
+    // and never over the ground's cap for a find (painted-scale.ts groundFit; a lifted thing keeps its size)
+    const lifted = Object.values(this.b.params.liftables).some((l) => l.sprite === ref);
+    const scale = lifted || groundFit(ref) === 1 ? laid : Math.min(laid, baseScale(ref) * groundFit(ref));
     const x = drop.x * T;
     const y = drop.y * T;
     const image = kitImage(this.scene, x, y, ref).setOrigin(0.5)

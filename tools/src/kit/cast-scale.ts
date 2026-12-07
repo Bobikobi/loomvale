@@ -11,7 +11,7 @@
  * Pure parts are tested alone (tools/test/cast-scale.test.ts); `buildCast` reads the kit files `pnpm bundle` has copied (the hand-cut ones only) and returns the overlay.
  */
 import { join } from 'node:path';
-import { CAST_OBJECT_ART_H, KIT_ART_PX } from '../../../game/src/contact';
+import { CAST_OBJECT_ART_H, GROUND_FIND, KIT_ART_PX } from '../../../game/src/contact';
 import { readPng } from '../pngcache';
 
 /** the one factor: art pixels per native sheet pixel (contact.ts KIT_ART_PX) */
@@ -44,6 +44,20 @@ export function opaqueHeight(src: Rgba, cw: number, ch: number, cols: number, fr
   return best;
 }
 
+/** The widest opaque drawing of any frame of a sheet, in columns. */
+export function opaqueWidth(src: Rgba, cw: number, ch: number, cols: number, frames: number): number {
+  let best = 0;
+  for (let f = 0; f < frames; f++) {
+    const x0 = (f % cols) * cw;
+    const y0 = Math.floor(f / cols) * ch;
+    let lo = cw;
+    let hi = -1;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if ((src.data[((y0 + y) * src.width + x0 + x) * 4 + 3] ?? 0) > 0) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    best = Math.max(best, hi - lo + 1);
+  }
+  return best;
+}
+
 /** What the bundle's sprite entry holds of a cast sprite (the fields this step reads and the ones it replaces). */
 export interface CastSprite {
   url: string;
@@ -65,6 +79,8 @@ export interface CastOverlay {
   stride?: NonNullable<CastSprite['stride']>;
   /** a clip's own travel, carried the same way */
   clip?: NonNullable<CastSprite['clip']>;
+  /** an item only: the share of its size it is drawn at when it lies on the ground (contact.ts GROUND_FIND); absent where it is 1 */
+  ground_permille?: number;
 }
 
 /** the kit-relative path of a bundle ref (`core/base-kit:chars/human_down` is `chars/human_down`) */
@@ -99,6 +115,20 @@ export interface CastReport {
 export function buildCast(sprites: Record<string, CastSprite>, publicDir: string): { overlay: Record<string, CastOverlay>; report: CastReport } {
   const overlay: Record<string, CastOverlay> = {};
   const cut: Record<string, number> = {};
+  const sheetOf = (s: CastSprite) => ({ png: readPng(join(publicDir, s.url)), cols: s.cols ?? s.frames });
+  const widthOf = (s: CastSprite): number => {
+    const { png, cols } = sheetOf(s);
+    return opaqueWidth(png, s.w, s.h, cols, s.frames);
+  };
+  const source = Object.entries(sprites).find(([ref, s]) => inCast(ref, s) && pathOf(ref) === GROUND_FIND.source);
+  // art px: the source plant's width as it stands, times the share a find may have of it
+  let cap: number | undefined;
+  if (source) {
+    const [ref, s] = source;
+    const { png, cols } = sheetOf(s);
+    const height = cutHeightOf(ref);
+    cap = widthOf(s) * (height === undefined ? CAST_SCALE : height / opaqueHeight(png, s.w, s.h, cols, s.frames)) * GROUND_FIND.ofWidth;
+  }
   for (const [ref, s] of Object.entries(sprites).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!inCast(ref, s)) continue;
     const height = cutHeightOf(ref);
@@ -112,6 +142,10 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
       cut[ref] = factor;
     }
     overlay[ref] = overlayOf(s, factor);
+    if (cap !== undefined && pathOf(ref).startsWith('items/')) {
+      const permille = Math.floor((cap * 1000) / (widthOf(s) * factor));
+      if (permille < 1000) overlay[ref]!.ground_permille = permille;
+    }
   }
   return { overlay, report: { sprites: Object.keys(overlay).length, cut } };
 }

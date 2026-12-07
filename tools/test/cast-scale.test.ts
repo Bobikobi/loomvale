@@ -9,7 +9,7 @@ import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, KIT_ART_PX } from 
 import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { DRAW_STEP } from '../../game/src/view.js';
 import { readPng } from '../src/pngcache.js';
-import { buildCast, CAST_SCALE, cutHeightOf, densityFor, inCast, opaqueHeight, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
+import { buildCast, CAST_SCALE, cutHeightOf, densityFor, inCast, opaqueHeight, opaqueWidth, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
 
 /** the cast step's overlay for one kit sheet copied into a fresh public folder */
 function castOne(ref: string, url: string, s: Omit<CastSprite, 'url'>): ReturnType<typeof buildCast>['overlay'][string] {
@@ -45,10 +45,10 @@ describe('the cast factor (the owner, 07.12: the kit one to one, the figure at 6
 
 describe('a kit picture is never reduced again on a painted land', () => {
   const generated = JSON.parse(readFileSync(fileURLToPath(new URL('../../game/src/generated/cast-scale.json', import.meta.url)), 'utf8')) as Record<string, Record<string, unknown>>;
-  test('the built overlay keeps every sheet the kit\'s own: no url, no frame size, no fit, no point of its own; only the density and a travel', () => {
+  test('the built overlay keeps every sheet the kit\'s own: no url, no frame size, no fit, no point of its own; only the density, a travel and an item\'s share on the ground', () => {
     expect(Object.keys(generated).length).toBeGreaterThan(300);
     for (const [ref, o] of Object.entries(generated)) {
-      expect(Object.keys(o).filter((k) => !['density', 'stride', 'clip'].includes(k)), ref).toEqual([]);
+      expect(Object.keys(o).filter((k) => !['density', 'stride', 'clip', 'ground_permille'].includes(k)), ref).toEqual([]);
       expect(o, ref).not.toHaveProperty('url');
     }
   });
@@ -129,6 +129,32 @@ describe('the rubble heap and the camp fires follow the kit\'s factor', () => {
     const png = readPng(fileURLToPath(new URL(`../../content/${url}`, import.meta.url)));
     const o = castOne(`core/base-kit:props/${name}`, url, { w: 64, h: 64, frames: 1, density: 4 });
     expect((opaqueHeight(png, 64, 64, 1, 1) * 4) / o.density).toBe(opaqueHeight(png, 64, 64, 1, 1));
+  });
+});
+
+describe('a find on the ground is no more than half the berry bush wide (contact.ts GROUND_FIND, 07.12)', () => {
+  const kitDir = fileURLToPath(new URL('../../content/', import.meta.url));
+  const entry = (name: string): [string, CastSprite] => [`core/base-kit:${name}`, { url: `kit/core/${name}.png`, w: 64, h: 64, frames: 1, density: 4 }];
+  const items = ['items/berry', 'items/mushroom', 'items/axe', 'items/branch'];
+  const { overlay } = buildCast(Object.fromEntries(['props/bush_berry', ...items].map(entry)), kitDir);
+  const drawnWidth = (name: string): number => {
+    const png = readPng(join(kitDir, `kit/core/${name}.png`));
+    const o = overlay[`core/base-kit:${name}`]!;
+    return (opaqueWidth(png, 64, 64, 1, 1) * 4 * (o.ground_permille ?? 1000)) / o.density / 1000;
+  };
+  test.each(items)('%s laid on the ground', (name) => {
+    const bush = drawnWidth('props/bush_berry');
+    expect(bush).toBeGreaterThan(30);
+    expect(drawnWidth(name)).toBeLessThanOrEqual(bush / 2);
+    expect(drawnWidth(name)).toBeGreaterThan(bush / 2 - 0.1);
+  });
+  test('the item itself keeps its size (the bag, the hand), and nothing but an item is capped', () => {
+    expect(overlay['core/base-kit:items/berry']?.density).toBe(4);
+    expect(overlay['core/base-kit:props/bush_berry']?.ground_permille).toBeUndefined();
+  });
+  test('every place that draws a find on the ground lays it there', () => {
+    for (const file of ['senses.ts', 'scenes/world.ts', 'scenes/piles.ts']) expect(readFileSync(fileURLToPath(new URL(`../../game/src/${file}`, import.meta.url)), 'utf8'), file).toContain('layOnGround(');
+    expect(readFileSync(fileURLToPath(new URL('../../game/src/scenes/packs.ts', import.meta.url)), 'utf8')).toContain('groundFit(ref)');
   });
 });
 
