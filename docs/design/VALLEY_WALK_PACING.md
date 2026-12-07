@@ -61,6 +61,7 @@ What the software renderer did show (a 15 s phone smoke run, CPU throttled 4x, m
 p50 2083 ms, p95/max 4733 ms, 9 over 50 ms, 10 long tasks. That is the renderer and the load, not the game, so it is not
 a bar.
 
+
 ### GPU walk of 06.12 (E2E_GPU=1, the laptop's integrated GPU, not a quiet machine)
 
 `pnpm perf:valley --systems --profile`, desktop at `--cpu 1`, phone at `--cpu 4`, the first of two runs each, on the branch with #1167, before the strips' mend:

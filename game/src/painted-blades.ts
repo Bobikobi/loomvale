@@ -1,0 +1,553 @@
+/**
+ * The valley's blades (the owner's pick of 06.12, "grass LIKE", and his note that the trunks round the camp fire float): the world-fixed field of tall clumps and short tufts over the meadow
+ * (painted-blades-core.ts has the field, the lean frames and the rule that keeps a blade off what stands in it; the drawings are `valley-v1.grass.png` with `valley-v1.grass.json`, read beside
+ * the scene like the woods). This file is the thin Phaser part: it lays the sprites a view needs, leans them with the gust and away from the walker (the ground cover's BEND), shades them where
+ * the shadows lie, and keeps them off the figure's feet and what stands in the grass. It also seats the fallen logs with a soft shade ellipse under them, in the shadow's own tint (a log casts
+ * nothing, `FLAT_PROPS`, so it stood over the ground).
+ */
+import * as Phaser from 'phaser';
+
+import { leanSignalAt, type Wind } from './wind';
+import {
+  LEAN,
+  NE,
+  ORIGIN,
+  SHORT_CELL,
+  SHIFT,
+  TALL_CELL,
+  blocks,
+  cellSpec,
+  clipFrame,
+  fieldAt,
+  keepOut,
+  lean,
+  meets,
+  occluderOf,
+  pieceRgba,
+  poolsOf,
+  type BladesData,
+  type Occluder,
+  type Pools,
+  type Rgba,
+  type Spec,
+  type Thing,
+} from './painted-blades-core';
+
+export const BLADES_KEY = 'painted:blades';
+const SEAT_KEY = 'painted:log-seat';
+/** the bend away from the walker (painted.ts BEND): reach, the time to go over and to come back */
+const BEND = { rx: 64, ry: 40, over: 0.07, back: 0.2 } as const;
+/** the rule trial's tint: a base so a lit tip is not brighter than the ground it stands on, and the sun's share a shadow takes off a blade; the margin round the view (art px) cells are made in */
+const BASE = 0.88;
+const SHADE_K = 0.5;
+const MARGIN = 96;
+/** the seat under a log: under everything that stands, over the ground and its shade */
+const SEAT_DEPTH = 0.546;
+
+export interface BladesLoad {
+  data: BladesData;
+  sheet: HTMLCanvasElement;
+}
+
+/** The blades of a land, or undefined for a land that has none (the file is absent) or when the page asks for the plain land (`noblades`). */
+export async function readBlades(base: string, name: string, off = false): Promise<BladesLoad | undefined> {
+  if (off) return undefined;
+  try {
+    const res = await fetch(`${base}/${name}.json`);
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as BladesData;
+    const png = await fetch(`${base}/${name}.png`);
+    if (!png.ok) return undefined;
+    const bmp = await createImageBitmap(await png.blob());
+    const sheet = document.createElement('canvas');
+    sheet.width = bmp.width;
+    sheet.height = bmp.height;
+    sheet.getContext('2d')?.drawImage(bmp, 0, 0);
+    bmp.close();
+    return { data, sheet };
+  } catch {
+    return undefined;
+  }
+}
+
+/** What the engine gives the layer: the land's own reads, each in scene px. */
+export interface BladesHost {
+  /** whether the meadow's mask holds at a scene px */
+  meadow(x: number, y: number): boolean;
+  /** how much of the sun a shadow takes at a scene px, 0 (full sun) to 1 */
+  shade(x: number, y: number): number;
+  /** the wind now */
+  wind(): Wind;
+}
+
+type World = Phaser.Scene & {
+  noCast: Set<Phaser.GameObjects.GameObject>;
+  player: Phaser.GameObjects.Sprite;
+  body: { x: number; y: number };
+};
+
+interface Blade {
+  spec: Spec;
+  spr: Phaser.GameObjects.Image;
+  /** half width and height of the clump, px */
+  bw: number;
+  gh: number;
+  /** its place in scene px */
+  fx: number;
+  fy: number;
+  push: number;
+  shown: number;
+  key: string;
+  shade: number;
+  vis: boolean;
+  /** the placed things its drawing meets (by the cell: they are the same objects while a thing stays), the version of the set they were taken from, the clipped textures it owns and the lean frames that needed none */
+  hit: Occluder[];
+  occV: number;
+  own: string[];
+  plain: Set<number>;
+}
+
+/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
+const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
+const CREATURES = /creatures\/(sparrow|crow|hare|roe)/;
+
+export class PaintedBlades {
+  private world?: World;
+  private sheet?: Rgba;
+  private pools?: Pools;
+  private readonly cells = new Map<string, Blade | null>();
+  private readonly live: Blade[] = [];
+  private readonly frames = new Map<string, Rgba>();
+  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number }>();
+  private readonly seats: Phaser.GameObjects.Image[] = [];
+  private things: Thing[] = [];
+  /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
+  private keeps: Occluder[] = [];
+  private occ: Occluder[] = [];
+  private occSig = '';
+  private occV = 0;
+  private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
+  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array } | null>();
+  private thingsAt = -1e9;
+  private range = '';
+  private tint = 0xffffff;
+  private on = true;
+  /** the walker's foot has been bare (on a path) for this many frames, and is on grass for this many */
+  private run = 0;
+  private stable: boolean | undefined;
+  private shadeAt = -1e9;
+  private lastTime = -1;
+
+  constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost) {}
+
+  /** The sprouts' sheet, once the scene exists. (x, y) is the land's origin in world px. */
+  build(world: World, x: number, y: number): void {
+    this.world = world;
+    this.x = x;
+    this.y = y;
+    const { sheet, data } = this.load;
+    const ctx = sheet.getContext('2d');
+    if (!ctx) return;
+    this.sheet = { w: sheet.width, h: sheet.height, data: ctx.getImageData(0, 0, sheet.width, sheet.height).data };
+    this.pools = poolsOf(data.pieces);
+    this.keeps = (data.keep ?? []).map((e) => keepOut(e)).filter((o): o is Occluder => !!o);
+    this.occ = this.keeps;
+  }
+
+  private x = 0;
+  private y = 0;
+
+  /** The meadow's mask or a shadow arrived: the cells made so far are made again. */
+  refresh(): void {
+    for (const b of this.live) this.drop(b);
+    this.live.length = 0;
+    this.cells.clear();
+    this.range = '';
+  }
+
+  /** The hour's shadow colour and whether the sun is up: the seats under the logs take it. */
+  light(tint: number, visible: boolean): void {
+    this.tint = tint;
+    this.on = visible;
+    for (const s of this.seats) s.setTint(tint).setVisible(visible);
+  }
+
+  /** A fallen log's seat: a soft ellipse in the shadow's tint under its foot, as wide as the log. */
+  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const world = this.world;
+    if (!world) return;
+    if (!world.textures.exists(SEAT_KEY)) this.makeSeat(world);
+    const b = o.getBounds();
+    const im = world.add.image(b.centerX, b.bottom - 0.5, SEAT_KEY).setDisplaySize(b.width * 0.95, Math.max(1.6, b.width * 0.17)).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    world.noCast.add(im);
+    this.seats.push(im);
+  }
+
+  private makeSeat(world: World): void {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 16;
+    const x = c.getContext('2d')!;
+    x.translate(32, 8);
+    x.scale(1, 0.25);
+    const g = x.createRadialGradient(0, 0, 4, 0, 0, 31);
+    g.addColorStop(0, 'rgba(255,255,255,0.85)');
+    g.addColorStop(0.7, 'rgba(255,255,255,0.6)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(-32, -32, 64, 64);
+    world.textures.addCanvas(SEAT_KEY, c)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  }
+
+  /** One lean frame of a drawing, pixels. */
+  private leanOf(piece: number, k: number): Rgba {
+    let base = this.frames.get(String(piece));
+    if (!base) {
+      base = pieceRgba(this.sheet!, this.pools!.pieces[piece]!);
+      this.frames.set(String(piece), base);
+    }
+    return lean(base, k);
+  }
+
+  private canvasTex(key: string, f: Rgba): void {
+    const canvas = document.createElement('canvas');
+    canvas.width = f.w;
+    canvas.height = f.h;
+    const ctx = canvas.getContext('2d')!;
+    const id = ctx.createImageData(f.w, f.h);
+    id.data.set(f.data);
+    ctx.putImageData(id, 0, 0);
+    this.world!.textures.addCanvas(key, canvas)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+
+  /** The texture of one lean frame of a drawing, made once (there are seven drawings and five frames). */
+  private tex(piece: number, k: number): string {
+    const key = `${BLADES_KEY}:${piece}:${k}`;
+    if (!this.world!.textures.exists(key)) this.canvasTex(key, this.leanOf(piece, k));
+    return key;
+  }
+
+  /** The texture a blade shows at lean k: the shared one, or its own with the px a placed thing stands in cleared (a blade reaches a thing's foot band and no higher). */
+  private bladeTex(b: Blade, k: number): string {
+    const kk = b.spec.flip ? -k : k;
+    const norm = this.tex(b.spec.piece, kk);
+    if (!b.hit.length || b.plain.has(kk)) return norm;
+    const key = `${norm}:c${b.spec.kind}${b.spec.cx}:${b.spec.cy}`;
+    if (b.own.includes(key)) return key;
+    const f = this.leanOf(b.spec.piece, kk);
+    const c = clipFrame(f, b.fx - f.w / 2, b.fy - f.h, b.spec.flip, b.hit);
+    if (!c) {
+      b.plain.add(kk);
+      return norm;
+    }
+    this.canvasTex(key, c);
+    b.own.push(key);
+    return key;
+  }
+
+  /** The placed things a blade's drawing meets now; its own textures are made again when they changed. */
+  private reclip(b: Blade): void {
+    b.occV = this.occV;
+    const p = this.pools!.pieces[b.spec.piece]!;
+    const left = b.fx - (p.w + 2 * SHIFT) / 2;
+    const top = b.fy - p.h;
+    const hit = this.occ.filter((o) => meets(o, left, top, left + p.w + 2 * SHIFT, top + p.h));
+    if (hit.length === b.hit.length && hit.every((o, i) => o === b.hit[i])) return;
+    b.hit = hit;
+    b.plain.clear();
+    b.shown = 99;
+    this.disown(b);
+  }
+
+  private disown(b: Blade): void {
+    const norm = b.spr.texture?.key ?? '';
+    if (b.own.length && b.own.includes(norm)) b.spr.setTexture(this.tex(b.spec.piece, 0));
+    for (const key of b.own) this.world!.textures.remove(key);
+    b.own.length = 0;
+  }
+
+  private drop(b: Blade): void {
+    b.spr.destroy();
+    for (const key of b.own) this.world?.textures.remove(key);
+    b.own.length = 0;
+  }
+
+  private make(spec: Spec): Blade {
+    const world = this.world!;
+    const p = this.pools!.pieces[spec.piece]!;
+    const key = this.tex(spec.piece, 0);
+    const spr = world.add.image(this.x + spec.ax / this.art, this.y + spec.ay / this.art, key).setOrigin(0.5, 1).setScale(1 / this.art).setFlipX(spec.flip).setLighting(true);
+    spr.name = 'blade';
+    world.noCast.add(spr);
+    const shade = this.host.shade(spec.ax, spec.ay);
+    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
+    spr.setTint((v << 16) | (v << 8) | v);
+    return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true, hit: [], occV: -1, own: [], plain: new Set() };
+  }
+
+  /** The cells the view needs, made when the view moves to another cell and not each frame. */
+  private manage(): void {
+    const world = this.world!;
+    const v = world.cameras.main.worldView;
+    const ox = this.x;
+    const oy = this.y;
+    const x0 = (v.x - ox) * this.art - MARGIN + ORIGIN;
+    const x1 = (v.x + v.width - ox) * this.art + MARGIN + ORIGIN;
+    const y0 = (v.y - oy) * this.art - MARGIN + ORIGIN;
+    const y1 = (v.y + v.height - oy) * this.art + MARGIN + ORIGIN;
+    const grids = [['T', TALL_CELL.w, TALL_CELL.h], ['S', SHORT_CELL.w, SHORT_CELL.h]] as const;
+    const range = grids.map(([, gw, gh]) => `${Math.floor(x0 / gw)},${Math.floor(x1 / gw)},${Math.floor(y0 / gh)},${Math.floor(y1 / gh)}`).join('|');
+    if (range === this.range) return;
+    this.range = range;
+    const want = new Set<string>();
+    for (const [kind, gw, gh] of grids) {
+      for (let cy = Math.floor(y0 / gh) - 1; cy <= Math.floor(y1 / gh) + 1; cy++) {
+        for (let cx = Math.floor(x0 / gw) - 1; cx <= Math.floor(x1 / gw) + 1; cx++) {
+          const k = `${kind}${cx}:${cy}`;
+          want.add(k);
+          if (this.cells.has(k)) continue;
+          const spec = cellSpec(this.pools!, kind, cx, cy, (x, y) => this.host.meadow(x, y));
+          this.cells.set(k, spec ? this.make(spec) : null);
+        }
+      }
+    }
+    for (const [k, b] of this.cells) {
+      if (want.has(k)) continue;
+      if (b) this.drop(b);
+      this.cells.delete(k);
+    }
+    this.live.length = 0;
+    for (const b of this.cells.values()) if (b) this.live.push(b);
+  }
+
+  /** A sprite's feet and height in scene px, by the alpha of its frame (the last twelve rows give the feet's width), the way the trial measured it. */
+  private thingOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Thing | undefined {
+    const f = a.frame;
+    const img = f.source.image as CanvasImageSource | undefined;
+    if (!img) return undefined;
+    const key = `${a.texture.key}|${f.name}`;
+    let m = this.geomOf.get(key);
+    if (!m) {
+      const c = document.createElement('canvas');
+      c.width = f.cutWidth;
+      c.height = f.cutHeight;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      if (!x) return undefined;
+      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let y0 = 1e9;
+      let y1 = -1;
+      for (let q = 3; q < d.length; q += 4) {
+        if ((d[q] ?? 0) > 128) {
+          const yy = Math.floor(q / 4 / c.width);
+          y0 = Math.min(y0, yy);
+          y1 = Math.max(y1, yy);
+        }
+      }
+      let l = 1e9;
+      let r = -1;
+      for (let yy = Math.max(0, y1 - 11); yy <= y1; yy++) {
+        for (let xx = 0; xx < c.width; xx++) {
+          if ((d[(yy * c.width + xx) * 4 + 3] ?? 0) > 128) {
+            l = Math.min(l, xx);
+            r = Math.max(r, xx);
+          }
+        }
+      }
+      m = { y0, y1, l, r };
+      this.geomOf.set(key, m);
+    }
+    if (m.y1 < 0) return undefined;
+    let l = m.l;
+    let r = m.r;
+    if (a.flipX) [l, r] = [f.cutWidth - 1 - m.r, f.cutWidth - 1 - m.l];
+    const left = a.x - a.originX * a.displayWidth;
+    const top = a.y - a.originY * a.displayHeight;
+    const s = Math.abs(a.scaleX);
+    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true };
+  }
+
+  private footing(t: Thing): boolean {
+    return [[-t.hw / 2, 0], [t.hw / 2, 0], [0, 0], [0, -3], [0, 2]].filter(([dx, dy]) => this.host.meadow(t.ax + dx!, t.ay + dy!)).length >= 3;
+  }
+
+  /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
+  private maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
+    const img = f.source.image as CanvasImageSource | undefined;
+    const key = `${f.texture.key}|${f.name}`;
+    const had = this.alphaOf.get(key);
+    if (had !== undefined) return had;
+    let out: { w: number; h: number; d: Uint8Array } | null = null;
+    const c = document.createElement('canvas');
+    c.width = f.cutWidth;
+    c.height = f.cutHeight;
+    const x = img ? c.getContext('2d', { willReadFrequently: true }) : null;
+    if (x && img) {
+      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      const px = x.getImageData(0, 0, c.width, c.height).data;
+      const d = new Uint8Array(c.width * c.height);
+      for (let q = 0; q < d.length; q++) d[q] = (px[q * 4 + 3] ?? 0) > 16 ? 1 : 0;
+      out = { w: c.width, h: c.height, d };
+    }
+    this.alphaOf.set(key, out);
+    return out;
+  }
+
+  /** A placed sprite's silhouette above its foot band in scene px, kept while the sprite stands as it did (a swaying tree is read at its first frame). */
+  private placedOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Occluder | null {
+    let f = a.frame;
+    const wind = /^(\d+):\d+$/.exec(String(f.name));
+    if (wind && a.texture.has(`${wind[1]}:0`)) f = a.texture.get(`${wind[1]}:0`);
+    const sx = Math.abs(a.scaleX);
+    const sy = Math.abs(a.scaleY);
+    const sw = f.cutWidth * sx * this.art;
+    const sh = f.cutHeight * sy * this.art;
+    const left = (a.x - a.originX * f.cutWidth * sx - this.x) * this.art;
+    const top = (a.y - a.originY * f.cutHeight * sy - this.y) * this.art;
+    const sig = `${a.texture.key}|${f.name}|${Math.round(left * 2)},${Math.round(top * 2)}|${Math.round(sw * 2)}|${a.flipX}`;
+    const had = this.occOf.get(a);
+    if (had?.sig === sig) return had.occ;
+    const m = this.maskOf(f);
+    let occ: Occluder | null = null;
+    const gx = Math.floor(left) - 1;
+    const gy = Math.floor(top) - 1;
+    const gw = Math.ceil(left + sw) + 1 - gx;
+    const gh = Math.ceil(top + sh) + 1 - gy;
+    if (m && gw > 0 && gh > 0 && gw * gh < 400000) {
+      // a scene px is the thing's where any part of it, or of the scene px round it, is (the screen draws three times finer and a sprite stands between its px, so a blade's edge px never lands on the thing's rim)
+      occ = occluderOf(gx, gy, gw, gh, (i, j) => {
+        for (let sj = -3; sj <= 5; sj++) for (let si = -3; si <= 5; si++) {
+          let u = Math.floor(((gx + i + (si + 0.5) / 3 - left) / sw) * m.w);
+          const v = Math.floor(((gy + j + (sj + 0.5) / 3 - top) / sh) * m.h);
+          if (u < 0 || v < 0 || u >= m.w || v >= m.h) continue;
+          if (a.flipX) u = m.w - 1 - u;
+          if (m.d[v * m.w + u] === 1) return true;
+        }
+        return false;
+      });
+    }
+    this.occOf.set(a, { sig: occ ? sig : `${sig}!`, occ });
+    return occ;
+  }
+
+  /** The placed things in and round the view as occluders; the set's version moves when it changes. */
+  private placed(): void {
+    const world = this.world!;
+    const v = world.cameras.main.worldView;
+    const pad = MARGIN / this.art;
+    const out: Occluder[] = [...this.keeps];
+    for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
+      const key = a.texture?.key;
+      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10)) continue;
+      const b = a.getBounds();
+      if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const o = this.placedOf(a);
+      if (o) out.push(o);
+    }
+    const same = out.length === this.occ.length && out.every((o, i) => o === this.occ[i]);
+    if (same) return;
+    this.occ = out;
+    this.occV++;
+  }
+
+  /** What stands in the grass besides the walker: the creatures, looked up twice a second; the placed things are looked up with them. */
+  private stand(now: number): Thing[] {
+    if (now - this.thingsAt < 500) return this.things;
+    this.thingsAt = now;
+    const world = this.world!;
+    const near = this.fig?.ax ?? 0;
+    this.placed();
+    const out: Thing[] = [];
+    for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
+      const key = a.texture?.key;
+      if (!key || key.startsWith('cast:') || !a.visible || !CREATURES.test(key)) continue;
+      if (Math.abs((a.x - this.x) * this.art - near) > 1200) continue;
+      const t = this.thingOf(a);
+      if (!t) continue;
+      t.on = this.footing(t);
+      out.push(t);
+    }
+    this.things = out;
+    return out;
+  }
+
+  private fig?: Thing;
+
+  /** The walker's feet: bare at once on a path, on grass again only after four frames in a row (a foot on a road's edge does not flicker the front blades). */
+  private figure(step: boolean): Thing | undefined {
+    const p = this.world!.player;
+    const t = this.thingOf(p);
+    if (!t) return undefined;
+    const raw = this.footing(t);
+    if (step) {
+      this.run = raw ? this.run + 1 : 0;
+      if (!raw) this.stable = false;
+      else if (this.run >= 4 || this.stable === undefined) this.stable = true;
+    }
+    t.on = this.stable !== false && (this.stable ?? raw);
+    return t;
+  }
+
+  /** How much of the sun is on each blade's foot: from the engine's shadows, twice a second at most. */
+  private shadeAll(now: number): void {
+    if (now - this.shadeAt < 500) return;
+    this.shadeAt = now;
+    for (const b of this.live) {
+      b.shade = this.host.shade(b.fx, b.fy);
+      const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
+      b.spr.setTint((k << 16) | (k << 8) | k);
+    }
+  }
+
+  /** Each frame: the cells, what keeps a blade off, the lean, the depth. */
+  step(time: number, delta: number): void {
+    const world = this.world;
+    if (!world || !this.pools || !this.sheet) return;
+    this.manage();
+    const t = time / 1000;
+    const dt = Math.min(0.1, delta / 1000);
+    const step = time !== this.lastTime;
+    this.lastTime = time;
+    const ft = this.figure(step);
+    if (!ft) return;
+    this.fig = ft;
+    const things = [ft, ...this.stand(time)];
+    this.shadeAll(time);
+    const p = world.player;
+    const dc = p.depth - ft.ay / this.art;
+    const wind = this.host.wind();
+    const fx = ft.ax;
+    const fy = ft.ay;
+    const gust = (b: Blade) => LEAN * leanSignalAt(b.fx, b.fy, t, wind);
+    for (const b of this.live) {
+      if (b.occV !== this.occV) this.reclip(b);
+      const sup = things.some((th) => blocks(th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh }));
+      b.vis = !sup;
+      b.spr.setVisible(!sup);
+      if (sup) continue;
+      b.spr.setDepth(dc + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02) + b.spec.tie);
+      const dx = b.fx - fx;
+      const q = 1 - Math.hypot(dx / BEND.rx, (b.fy - fy) / BEND.ry);
+      const target = q > 0 ? (dx >= 0 ? 1 : -1) * LEAN * Math.min(1, q * 1.5) : 0;
+      b.push += (target - b.push) * (1 - Math.exp(-dt / (Math.abs(target) > Math.abs(b.push) ? BEND.over : BEND.back)));
+      if (target === 0 && Math.abs(b.push) < 0.05) b.push = 0;
+      const k = Math.max(-LEAN, Math.min(LEAN, Math.round(gust(b) + b.push)));
+      if (k !== b.shown) {
+        b.shown = k;
+        b.key = this.bladeTex(b, k);
+        b.spr.setTexture(b.key);
+      }
+    }
+  }
+
+  /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */
+  tallUnderFoot(): boolean {
+    const f = this.fig;
+    return !!f && fieldAt(f.ax + ORIGIN, f.ay + ORIGIN) >= NE;
+  }
+
+  /** Blades alive and the ones kept off, for a measure. */
+  counts(): { live: number; hidden: number; tall: number } {
+    return { live: this.live.length, hidden: this.live.filter((b) => !b.vis).length, tall: this.live.filter((b) => b.spec.tall).length };
+  }
+}
