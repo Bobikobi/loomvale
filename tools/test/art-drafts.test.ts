@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import {
   type Collected, type Draft, DraftIndex, FILE_KINDS, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
-  foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, pngDims, pushCollected, waitForQuota, sha256Hex, tagFor,
+  foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, retry, pngDims, pushCollected, waitForQuota, sha256Hex, tagFor,
   scopeDrafts, verifyDrafts, verifyExitCode, verifyListing, verifyText, wrongDrawOrphans, wrongDrawsText,
 } from '../src/art/drafts.js';
 
@@ -681,5 +681,31 @@ describe('the scoped and the listing verify', () => {
     const broken = verifyListing(index, new Set(), { gh });
     expect(broken.bad.map((b) => b.kind).sort()).toEqual(['full', 'raw']);
     expect(verifyListing(index, new Set([first?.id ?? '']), { gh }).bad).toEqual([]);
+  });
+});
+
+describe('a retry passes the quota floor again', () => {
+  test('every attempt of a failing call, the retries too, waits for the floor first', () => {
+    let remaining = 3000;
+    let reads = 0;
+    const attempts: number[] = [];
+    const gh: Gh = (args) => {
+      if (args[0] === 'api') { reads += 1; return { status: 0, stdout: `${remaining} 99999999999\n`, stderr: '' }; }
+      attempts.push(remaining);
+      remaining = 100;
+      return { status: 1, stdout: '', stderr: 'boom' };
+    };
+    const waits: number[] = [];
+    const real = pacing.sleep;
+    pacing.sleep = (seconds) => { waits.push(seconds); remaining = 5000; };
+    try {
+      retry(gh, ['release', 'download', 't'], 3, () => { waitForQuota(gh, 1541); });
+    } finally {
+      pacing.sleep = real;
+    }
+    // attempt 1 at 3000; it spends the quota down to 100; attempts 2 and 3 each wait first (two waits) and run at the refilled 5000
+    expect(attempts).toEqual([3000, 5000, 5000]);
+    expect(waits).toHaveLength(2);
+    expect(reads).toBe(3);
   });
 });

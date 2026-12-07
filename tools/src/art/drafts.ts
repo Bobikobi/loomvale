@@ -667,10 +667,11 @@ export function waitForQuota(gh: Gh, floor = QUOTA_FLOOR, now: () => number = ()
 }
 
 /** Retry a gh call; a rate-limited answer waits and asks again (the window of the asset endpoint is its own, so poll rather than trust a reported reset). */
-export function retry(gh: Gh, args: readonly string[], times = 3): GhResult {
+export function retry(gh: Gh, args: readonly string[], times = 3, before?: () => void): GhResult {
   let last: GhResult = { status: null, stdout: '', stderr: '' };
   let limited = 0;
   for (let i = 0; i < times; i += 1) {
+    before?.();
     last = gh(args);
     if (last.status === 0) return last;
     if (RATE_LIMITED.test(last.stderr) && limited < 30) {
@@ -793,8 +794,8 @@ export function pushCollected(items: readonly Collected[], index: DraftIndex, op
             symlinkSync(resolve(u.path), link);
             return link;
           });
-          waitForQuota(gh);
-          const sent = retry(gh, ['release', 'upload', tag, '--repo', repo, ...names]);
+          // one attempt: a retry of a half-sent batch only collides with what already went up ("already exists") and spends the calls again; the next run resumes from the release's listing
+          const sent = retry(gh, ['release', 'upload', tag, '--repo', repo, ...names], 1, () => { waitForQuota(gh, QUOTA_FLOOR + batch.length + 1); });
           if (sent.status !== 0) throw new Error(`upload to ${tag} failed: ${sent.stderr.trim()}`);
           for (const u of batch) {
             report.files += 1;
@@ -854,9 +855,9 @@ export function fetchDrafts(index: DraftIndex, ids: readonly string[] | null, op
       const batch = files.slice(i, i + 40);
       // each downloaded asset is one core API call (the file is fetched through the asset endpoint), so a batch is
       // admitted only while the shared quota keeps the floor after paying for it; else wait for the reset
-      waitForQuota(gh, QUOTA_FLOOR + batch.length + 1);
       opts.say?.(`fetch ${tag}: ${i + batch.length}/${files.length}`);
-      const got = retry(gh, ['release', 'download', tag, '--repo', DRAFTS_REPO, '--dir', cache, ...batch.flatMap((f) => ['-p', f.asset])]);
+      // every attempt, a retry too, passes the floor check first
+      const got = retry(gh, ['release', 'download', tag, '--repo', DRAFTS_REPO, '--dir', cache, ...batch.flatMap((f) => ['-p', f.asset])], 3, () => { waitForQuota(gh, QUOTA_FLOOR + batch.length + 1); });
       for (const f of batch) {
         if (existsSync(cachePath(cache, f.id, f.kind, f.ext))) report.fetched += 1;
         else report.missing.push({ id: f.id, kind: f.kind, why: got.status === 0 ? 'the release has no such asset' : `download failed: ${got.stderr.trim().slice(0, 120)}` });
@@ -942,8 +943,7 @@ export function verifyListing(index: DraftIndex, skip: ReadonlySet<string>, opts
   }
   const report: ListingReport = { tags: wanted.size, checked: 0, ok: 0, bad: [] };
   for (const [tag, files] of wanted) {
-    waitForQuota(gh);
-    const view = retry(gh, ['release', 'view', tag, '--repo', DRAFTS_REPO, '--json', 'assets']);
+    const view = retry(gh, ['release', 'view', tag, '--repo', DRAFTS_REPO, '--json', 'assets'], 3, () => { waitForQuota(gh); });
     const sizes = new Map<string, number>();
     if (view.status === 0) for (const a of (JSON.parse(view.stdout) as { assets?: { name: string; size: number }[] }).assets ?? []) sizes.set(a.name, a.size);
     opts.say?.(`listing ${tag}: ${files.length} files`);
