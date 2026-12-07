@@ -107,7 +107,7 @@ import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, type BitePlan, SNAP, biteLead, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf } from '../bite-plan';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, type BitePlan, SNAP, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf } from '../bite-plan';
 import { flashFrames, hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -125,7 +125,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -631,6 +631,7 @@ export class WorldScene extends Phaser.Scene {
       root?: { shift: number; freed: number };
       /** how far the wolf is held back from the kernel's place while it hunts, so its bite ends at the player's neighbour tile (`biteStand`), easing out after */
       back?: [number, number];
+      beside?: boolean;
     };
     /** what stays of a predator by day: its den mouth and the prints along its round */
     marks?: Phaser.GameObjects.Image[];
@@ -986,13 +987,14 @@ export class WorldScene extends Phaser.Scene {
     });
     // the drawn wolf (#847) has its own eye in the sheet: the same rings round one point, the pair's are the fallback still's
     make('fx-wolf-eye1', size, size, () => px(red, 0, 0, size, size));
-    make('fx-wolf-eye2', 3, size, () => {
-      px(red, 0, 0, 1, size);
-      px(red, 2, 0, 1, size);
+    const { frontGap } = DRAWN_EYE;
+    make('fx-wolf-eye2', 2 * DRAWN_EYE.size + frontGap, DRAWN_EYE.size, () => {
+      px(red, 0, 0, DRAWN_EYE.size, DRAWN_EYE.size);
+      px(red, DRAWN_EYE.size + frontGap, 0, DRAWN_EYE.size, DRAWN_EYE.size);
     });
     // the drawn wolf's glow is in the rich sheets' art px (a quarter of a game px), the fallback still's in game px
-    for (const [tex, rings, eyes, eye] of [['fx-wolf-halo', WOLF_EYES.halo, 2, size], ['fx-wolf-flare', WOLF_EYES.flare, 2, size], ['fx-wolf-halo1', DRAWN_EYE.halo, 1, DRAWN_EYE.size], ['fx-wolf-flare1', DRAWN_EYE.flare, 1, DRAWN_EYE.size]] as const) {
-      const glow = glowPixels(rings, eyes, eye);
+    for (const [tex, rings, eyes, eye, gap] of [['fx-wolf-halo', WOLF_EYES.halo, 2, size], ['fx-wolf-flare', WOLF_EYES.flare, 2, size], ['fx-wolf-halo1', DRAWN_EYE.halo, 1, DRAWN_EYE.size], ['fx-wolf-flare1', DRAWN_EYE.flare, 1, DRAWN_EYE.size], ['fx-wolf-halo2', DRAWN_EYE.halo, 2, DRAWN_EYE.size, frontGap], ['fx-wolf-flare2', DRAWN_EYE.flare, 2, DRAWN_EYE.size, frontGap]] as const) {
+      const glow = glowPixels(rings, eyes, eye, gap);
       make(tex, glow.w * glow.sub, glow.h * glow.sub, () => {
         for (const p of glow.px) g.fillStyle(red, p.a).fillRect(p.x, p.y, 1, 1);
       });
@@ -2548,7 +2550,7 @@ export class WorldScene extends Phaser.Scene {
   /** A camera shake of the share of the screen `intensity` names, at any zoom (`shakeIntensity`). */
   private shakeCamera(ms: number, intensity: number): void {
     const cam = this.cameras.main;
-    cam.shake(ms, shakeIntensity(intensity, cam.zoom));
+    cam.shake(ms, shakeIntensity(intensity, cam.zoom, cam.width));
   }
 
   /**
@@ -3785,7 +3787,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * Plans the drawn bite ahead of the kernel's: while a hunt runs, `lead` ms before the kernel's next bite (nextBiteAt) the wolf begins its
    * crouch or its feint, so the jaws shut on the bite's own tick and the player sees the wind-up. Each bite of the hunt gets its own plan
-   * (`planFor`: a leap or a feint, the tell between the sheet's two lengths, the waits varied). A feint with too little time left is a plain leap.
+   * (`planFor`: a leap or a feint, the tell between the sheet's two lengths, the waits varied). `dueNow` says when.
    */
   private planBite(h: (typeof this.hazards)[number], s: GameSession, now: number): void {
     const art = h.art;
@@ -3796,13 +3798,14 @@ export class WorldScene extends Phaser.Scene {
     const found = dir ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
     if (!dir || !found) return;
     const timing = timingOf(found);
-    let plan = planFor(h.rule.id, chase.bites, timing);
     const left = nextBiteAt(this.b, chase) - s.tick;
-    if (plan.variant === 'feint' && left < biteLead(plan, timing)) plan = { ...plan, variant: 'leap' };
-    if (left > biteLead(plan, timing)) return;
+    const plan = dueNow(planFor(h.rule.id, chase.bites, timing), left, timing);
+    if (!plan) return;
     art.planned = chase.bites;
-    if (plan.variant === 'feint') art.feint = { found, start: now, plan };
-    else this.startBite(h, plan, now);
+    // found a frame or so after it fell due: it is counted from when it should have begun, so the jaws shut on the bite's tick
+    const start = now - Math.max(0, biteLead(plan, timing) - left);
+    if (plan.variant === 'feint') art.feint = { found, start, plan };
+    else this.startBite(h, plan, start);
   }
 
   /** The figure's blow on a drawn wolf: its picture holds for the hit-stop and shows white for the flash frames (feel.ts, fights only). */
@@ -4244,13 +4247,14 @@ export class WorldScene extends Phaser.Scene {
           flare?.setVisible(false);
           continue;
         }
-        // one red point on the side wolf's eye, two close ones between the front wolf's; none from behind
+        // one red point on the side wolf's eye, one on each of the front wolf's two; none from behind
         const hx4 = Math.round(head.x * 4) / 4;
         const hy4 = Math.round(head.y * 4) / 4;
         h.gaze?.setTexture(found.view === 'front' ? 'fx-wolf-eye2' : 'fx-wolf-eye1').setPosition(hx4, hy4).setVisible(wolfGlowShown(awake, false));
-        halo?.setPosition(hx4, hy4).setAngle(0).setVisible(wolfGlowShown(awake, false));
+        const pair = found.view === 'front' ? '2' : '1';
+        halo?.setTexture(`fx-wolf-halo${pair}`).setPosition(hx4, hy4).setAngle(0).setVisible(wolfGlowShown(awake, false));
         const flared = awake && hunting ? flareAt(since) : 0;
-        flare?.setPosition(hx4, hy4).setAngle(0).setAlpha(flared).setVisible(flared > 0);
+        flare?.setTexture(`fx-wolf-flare${pair}`).setPosition(hx4, hy4).setAngle(0).setAlpha(flared).setVisible(flared > 0);
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));
@@ -4285,6 +4289,7 @@ export class WorldScene extends Phaser.Scene {
     const art = h.art;
     if (!art) return [0, 0];
     if (!hunting) {
+      art.beside = false;
       if (art.back) {
         const k = Math.max(0, 1 - this.game.loop.delta / ROOT_EASE_MS);
         art.back = k < 0.02 ? undefined : [art.back[0] * k, art.back[1] * k];
@@ -4295,20 +4300,23 @@ export class WorldScene extends Phaser.Scene {
     const dy = fy - this.player.y;
     const dir = leapSide(-dx, -dy);
     const sheet = dir && h.creature && RICH.motion ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
-    if (sheet && Math.abs(dy) < T) {
+    // once beside, it stays beside while it is less than a tile off the player's row: a step of theirs does not throw it above them
+    art.beside = Math.abs(dy) < T && (sheet !== undefined || art.beside === true);
+    if (art.beside) {
       // beside the player: the foot rests where the jaws, at the contact frame, shut on the body's edge (restBeside); the kernel's own place
       // is a tile off, so the wolf is drawn the small step nearer as it comes in (over the last 8 px), and never nearer than that
       const rest = restBeside(baseOf(h.spr));
       const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
       const near = Math.min(1, Math.max(0, (24 - Math.abs(dx)) / 8));
       const f = Math.max(rest, Math.abs(dx) - Math.max(0, T - rest) * near);
-      art.back = [sign * f - dx, 0];
+      // and down or up to her own row as it comes in: a run can stop part way between two rows, and the jaws would pass over her head
+      art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, -dy * near], this.game.loop.delta);
       return art.back;
     }
     // above or below, or with no sheet: the code snap rests a tile and `SNAP.rest` off and reaches `SNAP.px` toward her; beside her with no sheet
     // it rests half a tile and the reach of the lunge off
     const lunge = RICH.motion ? SNAP.px : 0;
-    art.back = biteStand(dx, dy, T / 2 + 2 + lunge, T + SNAP.rest, T, heading);
+    art.back = easeBack(art.back ?? [0, 0], biteStand(dx, dy, T / 2 + 2 + lunge, T + SNAP.rest, T, heading), this.game.loop.delta);
     return art.back;
   }
 
@@ -4333,7 +4341,7 @@ export class WorldScene extends Phaser.Scene {
       const ph = feintAt(now - f.start, f.plan);
       if (ph.phase === 'done') {
         art.feint = undefined;
-        this.startBite(h, f.plan, now);
+        this.startBite(h, f.plan, f.start + f.plan.feintCrouch + f.plan.wait + f.plan.circle);
       } else if (ph.phase === 'crouch') crouch = { found: f.found, frame: Math.min(BITE_FRAMES.crouch, Math.floor(((now - f.start) / sinkMs(timingOf(f.found))) * BITE_FRAMES.crouch)) };
       else circle = ph.offset;
     }
@@ -4398,14 +4406,15 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
-   * within `TRAIL_MS`, never a square. Points are taken while the paws are off the ground and a frame either side.
+   * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
+   * almost straight, and a streak there stands up over it.
    */
   private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
     const art = h.art;
     if (!art) return;
     const trail = (art.trail ??= []);
     const eye = BITE_EYE[frame];
-    if (eye && frame >= BITE_FRAMES.crouch && frame <= BITE_FRAMES.down) {
+    if (eye && frame >= BITE_FRAMES.crouch && frame <= BITE_FRAMES.contact) {
       const p = creaturePoint(x, y, found, eye, baseOf(h.spr));
       const last = trail[trail.length - 1];
       if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 0.05) trail.push({ x: p.x, y: p.y, t: now });

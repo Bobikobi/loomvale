@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { ROOT_EASE_MS, WalkWatch, biteStand, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { BACK_PX_S, ROOT_EASE_MS, WalkWatch, biteStand, easeBack, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
 import { leapAt, timingOf } from '../src/bite-plan';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
@@ -231,6 +231,23 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     expect(rootHeld(ROOT_EASE_MS / 2)).toBeCloseTo(0.5, 9);
     expect(rootHeld(ROOT_EASE_MS)).toBe(0);
     expect(rootHeld(ROOT_EASE_MS * 3)).toBe(0);
+  });
+});
+
+describe('the wolf goes to a new resting place, it does not jump there', () => {
+  test('a step is at most its speed, along the line, and ends on the place', () => {
+    // a frame of 25 ms: a 20 px change of place is taken a step at a time
+    const step = (BACK_PX_S * 25) / 1000;
+    let at: [number, number] = [0, 0];
+    let frames = 0;
+    while (at[1] !== -20) {
+      const next = easeBack(at, [0, -20], 25);
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1])).toBeLessThanOrEqual(step + 1e-9);
+      at = next;
+      frames++;
+    }
+    expect(frames).toBe(Math.ceil(20 / step));
+    expect(easeBack([3, 4], [3, 4], 25)).toEqual([3, 4]);
   });
 });
 

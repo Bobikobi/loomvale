@@ -29,11 +29,12 @@ describe('joltOf', () => {
     for (let d = 0; d <= 0.25; d += 0.01) expect(edgeAlpha(d)).toBe(0);
   });
 
-  test('a shake moves the picture by the same share of the screen at any zoom', () => {
-    expect(shakeIntensity(0.005, 1)).toBe(0.005);
-    // Phaser throws the picture intensity * width * zoom: with the intensity divided by the zoom that is intensity * width
-    for (const zoom of [1, 3, 6, 12]) expect(shakeIntensity(0.005, zoom) * zoom).toBeCloseTo(0.005, 12);
-    expect(shakeIntensity(0.005, 0)).toBe(0.005);
+  test('a shake moves the picture by the share of the screen it names, and by one game px at the least', () => {
+    // the engine throws the picture intensity * width * zoom * zoom screen px, and one game px is `zoom` screen px
+    const thrown = (zoom: number, intensity: number) => shakeIntensity(intensity, zoom, 1920) * 1920 * zoom * zoom;
+    for (const zoom of [1, 3]) expect(thrown(zoom, 0.005)).toBeCloseTo(0.005 * 1920, 9);
+    for (const intensity of [0.002, 0.003, 0.005]) expect(thrown(12, intensity)).toBeCloseTo(12, 9);
+    expect(shakeIntensity(0.005, 0, 1920)).toBe(0.005);
   });
 
   test('being seen jolts, and is left out under reduced motion', () => {

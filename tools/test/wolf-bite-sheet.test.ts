@@ -77,14 +77,16 @@ describe('the reach and the eye on the sheet', () => {
     }
   });
 
-  test('the red eye is where the table says in every frame', () => {
+  test('the red eye is where the table says in every frame, and not the open mouth under it', () => {
     BITE_EYE.forEach(([ex, ey], f) => {
       let n = 0;
       let sx = 0;
       let sy = 0;
+      let top = Infinity;
+      // rows from the top: the eye is the highest red there is, and the open jaws' red starts at least 4 rows under it
       for (let y = 0; y < 128; y++) for (let x = 0; x < 160; x++) {
         const [r, g, b, a] = px(f, x, y);
-        if (a > 200 && r > 150 && g < 90 && b < 90 && r - g > 90) { n++; sx += x; sy += y; }
+        if (a > 200 && r > 150 && g < 90 && b < 90 && r - g > 90 && y <= top + 3) { top = Math.min(top, y); n++; sx += x; sy += y; }
       }
       expect(n, `frame ${f}`).toBeGreaterThan(0);
       expect(Math.abs(sx / n - ex), `frame ${f} x`).toBeLessThan(1);

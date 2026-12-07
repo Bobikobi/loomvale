@@ -39,14 +39,14 @@ export const BITE_REACH = { bodyHalf: 2, overlap: 1.5, tipSheetPx: 70 } as const
 
 /** Where the red eye is in each frame of the left sheet, in sheet px (measured on the pictures; the sheet test holds them). */
 export const BITE_EYE: readonly (readonly [number, number])[] = [
-  [77.2, 59.8], [77.2, 68.8], [69.2, 55.8], [58.2, 56.8], [54.5, 57.7], [52.6, 58.5], [51.5, 58.5], [55.0, 56.5], [56.6, 64.6], [57.2, 69.8], [56.2, 64.8], [54.2, 60.8], [53.2, 59.8],
+  [77.2, 59.8], [77.2, 68.8], [69.2, 55.8], [59.7, 51], [55.7, 50.7], [53.7, 51.7], [52.7, 51.7], [55.0, 56.5], [56.6, 64.6], [57.2, 69.8], [56.2, 64.8], [54.2, 60.8], [53.2, 59.8],
 ];
 
 /**
  * The quick front snap, which has no sheet (a wolf above or below the player): the code lunge reaches `px` toward the figure, so the jaws
  * reach her body, and out again; the wolf rests `rest` px past the edge of the tile beside her, so it never ends on hers.
  */
-export const SNAP = { px: 10, rest: 4 } as const;
+export const SNAP = { px: 13, rest: 4 } as const;
 
 /** The nearest the foot rests to the player's middle, beside them, so the jaws shut on the body's edge: the tip's reach less the overlap, plus the body. */
 export function restBeside(scale: number): number {
@@ -108,6 +108,21 @@ export function planFor(id: string, n: number, timing: BiteTiming): BitePlan {
 export function biteLead(plan: BitePlan, timing: Pick<BiteTiming, 'strike'>): number {
   const leap = plan.tell + timing.strike;
   return plan.variant === 'feint' ? plan.feintCrouch + plan.wait + plan.circle + leap : leap;
+}
+
+/** How late a feint may still start, ms: it is looked for once a frame, so it is always found a little under its full lead. */
+export const FEINT_SLACK_MS = 100;
+
+/**
+ * What to start now, `left` ms before the kernel's next bite: nothing while it is too early, else the plan; a feint found with too little
+ * time left for it (the hunt began, or a menu held the screen) waits for the leap's own lead and is a plain leap.
+ */
+export function dueNow(plan: BitePlan, left: number, timing: Pick<BiteTiming, 'strike'>): BitePlan | undefined {
+  const lead = biteLead(plan, timing);
+  if (left > lead) return undefined;
+  if (plan.variant !== 'feint' || left >= lead - FEINT_SLACK_MS) return plan;
+  const leap = { ...plan, variant: 'leap' as const };
+  return left > biteLead(leap, timing) ? undefined : leap;
 }
 
 /**

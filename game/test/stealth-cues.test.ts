@@ -196,10 +196,10 @@ describe("the bank wolf's eyes", () => {
   });
 
   test('the glow is soft and round: bright by the eyes, fading to nothing, no more than 4 art px out, the eyes clear', () => {
-    for (const [rings, eyes, size] of [[WOLF_EYES.halo, 2, 2], [WOLF_EYES.flare, 2, 2], [DRAWN_EYE.halo, 1, DRAWN_EYE.size], [DRAWN_EYE.flare, 1, DRAWN_EYE.size]] as const) {
-      const g = glowPixels(rings, eyes, size);
+    for (const [rings, eyes, size, gap = WOLF_EYES.gap] of [[WOLF_EYES.halo, 2, 2], [WOLF_EYES.flare, 2, 2], [DRAWN_EYE.halo, 1, DRAWN_EYE.size], [DRAWN_EYE.flare, 1, DRAWN_EYE.size], [DRAWN_EYE.halo, 2, DRAWN_EYE.size, DRAWN_EYE.frontGap], [DRAWN_EYE.flare, 2, DRAWN_EYE.size, DRAWN_EYE.frontGap]] as const) {
+      const g = glowPixels(rings, eyes, size, gap);
       const r = rings.length;
-      const eyeBoxes = (eyes === 2 ? [r, r + size + WOLF_EYES.gap] : [r]).map((x) => ({ x0: x, y0: r }));
+      const eyeBoxes = (eyes === 2 ? [r, r + size + gap] : [r]).map((x) => ({ x0: x, y0: r }));
       const dist = (p: { x: number; y: number }) =>
         Math.min(...eyeBoxes.map((e) => Math.hypot(Math.max(e.x0 - (p.x + 0.5) / g.sub, 0, (p.x + 0.5) / g.sub - e.x0 - size), Math.max(e.y0 - (p.y + 0.5) / g.sub, 0, (p.y + 0.5) / g.sub - e.y0 - size))));
       for (const p of g.px) {

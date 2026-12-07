@@ -12,12 +12,13 @@ export interface Jolt {
 }
 
 /**
- * Phaser scales a camera shake by the camera's zoom, so the same intensity throws the picture `zoom` times as far at the game's close
- * zoom (12 on a desktop screen: the whole view jumped some tiles at each bite). The intensity handed to the camera is divided by the
- * zoom, so a shake moves the picture by the share of the screen its intensity names, at any zoom.
+ * Phaser throws the picture `intensity * width * zoom * zoom` screen px: the shake's offset is scaled by the zoom, and then applied
+ * inside the zoomed view. At the game's close zoom (12 on a desktop screen) the whole view jumped some tiles at each bite. Divided by
+ * the zoom twice, a shake moves the picture by the share of the screen its intensity names. The picture moves in whole game px, so a
+ * shake that names less than one is raised to one, or it would not be seen at all.
  */
-export function shakeIntensity(intensity: number, zoom: number): number {
-  return zoom > 0 ? intensity / zoom : intensity;
+export function shakeIntensity(intensity: number, zoom: number, width: number): number {
+  return zoom > 0 && width > 0 ? Math.max(intensity / (zoom * zoom), 1 / (width * zoom)) : intensity;
 }
 
 /**

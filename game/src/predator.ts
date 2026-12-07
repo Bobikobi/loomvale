@@ -53,6 +53,8 @@ export const WOLF_EYES = {
 export const DRAWN_EYE = {
   size: 2,
   unit: 0.25,
+  /** between the two eyes of the front view, as the front sheets draw them: their `head` point is the middle of the two */
+  frontGap: 4,
   halo: [0.2, 0.07],
   /** one ring wider, and every ring brighter */
   flare: [0.4, 0.2, 0.08],
@@ -86,8 +88,7 @@ export function glowAt(d: number, rings: readonly number[]): number {
  * and never reaches past the last ring from an eye box of `size` art px. The eyes themselves are left clear (the sheet or the eye image draws them).
  * `w` and `h` are in art px; `px` are in texture pixels.
  */
-export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2, size: number = WOLF_EYES.size): { w: number; h: number; sub: number; px: { x: number; y: number; a: number }[] } {
-  const { gap } = WOLF_EYES;
+export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2, size: number = WOLF_EYES.size, gap: number = WOLF_EYES.gap): { w: number; h: number; sub: number; px: { x: number; y: number; a: number }[] } {
   const r = rings.length;
   const sub = GLOW_SUB;
   // the drawn wolf (#847) shows one eye from the side, and its two eyes sit closer than the old pair: one glow point, `eyes` 1

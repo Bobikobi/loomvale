@@ -390,6 +390,21 @@ export function biteStand(dx: number, dy: number, clearX: number, clearY: number
   return [0, dir * clearY - dy];
 }
 
+/**
+ * The wolf's drawn hold-back moves to a new place at most this fast, in game px a second: where it rests changes as it comes round
+ * the player, and it goes there rather than jumping.
+ */
+export const BACK_PX_S = 64;
+
+/** The hold-back `ms` later, on its way from `from` to `to`. */
+export function easeBack(from: readonly [number, number], to: readonly [number, number], ms: number): [number, number] {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const far = Math.hypot(dx, dy);
+  const step = (BACK_PX_S * ms) / 1000;
+  return far <= step ? [to[0], to[1]] : [from[0] + (dx * step) / far, from[1] + (dy * step) / far];
+}
+
 /** The share of a root shift still held `walked` ms after the creature set off: 1 while it stands, easing to 0 over `ROOT_EASE_MS`. */
 export function rootHeld(walked: number): number {
   return walked <= 0 ? 1 : walked >= ROOT_EASE_MS ? 0 : 1 - walked / ROOT_EASE_MS;

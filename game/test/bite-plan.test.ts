@@ -1,7 +1,7 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf } from '../src/bite-plan';
 
 const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
@@ -29,6 +29,15 @@ describe('the plan of a bite', () => {
     expect(biteLead(leap, T)).toBe(340 + 140);
     const feint = { ...leap, variant: 'feint' as const, feintCrouch: 300, wait: 400, circle: 500 };
     expect(biteLead(feint, T)).toBe(300 + 400 + 500 + 340 + 140);
+  });
+
+  test('a feint starts when its lead is reached, a frame late included; one found far too late is a leap at the leap\'s own lead', () => {
+    const feint = { ...planFor('x', 1, T), variant: 'feint' as const, tell: 340, feintCrouch: 300, wait: 400, circle: 500 };
+    const lead = biteLead(feint, T);
+    expect(dueNow(feint, lead + 1, T)).toBeUndefined();
+    expect(dueNow(feint, lead - 20, T)?.variant).toBe('feint');
+    expect(dueNow(feint, 900, T)).toBeUndefined();
+    expect(dueNow(feint, 480, T)?.variant).toBe('leap');
   });
 
   test('a sheet with no phase times is timed by its frames, the crouch still held', () => {
