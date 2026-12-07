@@ -3,6 +3,7 @@
   "creature": "core/wolf",
   "name": "wolf",
   "fit_permille": 1000,
+  "head": { "front": [65, 80] },
   "which": {
     "left": "the final side wolf with the owner's red eye E4b: walk and idle of the 22.11 angle trial (#820); the bite is the leap the owner liked on 22.11 (wolf-bite-leap-card-2211): 13 frames on a 160 px canvas, the stand 56 px in from the left, the wolf 24 px further forward at the end",
     "front": "the second tries of the walk and idle (seed 302), #832",
@@ -98,6 +99,7 @@
         0
       ],
       "root_dx": -24,
+      "phase_ms": { "tell": [330, 400], "strike": 140, "recover": 240 },
       "frames": [
         "9e095bec7fdcb18c",
         "b4c19f9a5ca78656",

@@ -201,3 +201,41 @@ export function feintAt(elapsed: number, plan: BitePlan): { phase: 'crouch' | 'w
   // out and back along the side once: the wolf paces round the player's front, never nearer
   return { phase: 'circle', offset: plan.side * plan.circlePx * Math.sin((Math.PI * c) / plan.circle) };
 }
+
+/** The times a drawn wolf's bite is counted from (all on the scene's clock, ms); each is there only while its part plays. */
+export interface BiteClock {
+  bite?: { start: number; plan: Pick<BitePlan, 'tell'> };
+  feint?: { start: number };
+  snap?: { start: number };
+  /** when the last leap or snap began (`LEAP_COVERS_MS`) */
+  lastLeap?: number;
+  /** the stand where a leap landed (root motion) */
+  root?: { freed: number };
+}
+
+/**
+ * Holds a bite where it is for `dt` ms: the scene's clock runs on behind a menu and the kernel's does not, so every start moves with it,
+ * or the jaws shut with no damage and the real bite comes with no wind-up.
+ */
+export function holdBite(c: BiteClock, dt: number): void {
+  if (c.bite) c.bite.start += dt;
+  if (c.feint) c.feint.start += dt;
+  if (c.snap) c.snap.start += dt;
+  if (c.lastLeap !== undefined) c.lastLeap += dt;
+  if (c.root) c.root.freed += dt;
+}
+
+/**
+ * The hunt is over (the player reached safety, or another game was loaded): what has not yet left the ground is dropped, the feint, the
+ * crouch and the snap's wind-up; a wolf already in the air or lunging finishes its move.
+ */
+export function dropUnstarted(c: BiteClock, now: number): void {
+  const feint = c.feint !== undefined;
+  const crouch = c.bite !== undefined && now - c.bite.start < c.bite.plan.tell;
+  const windup = c.snap !== undefined && now - c.snap.start < SNAP.windup;
+  if (!feint && !crouch && !windup) return;
+  if (feint) delete c.feint;
+  if (crouch) delete c.bite;
+  if (windup) delete c.snap;
+  delete c.lastLeap;
+}

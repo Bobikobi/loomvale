@@ -1,7 +1,7 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, snapAt } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, snapAt, dropUnstarted, holdBite, type BiteClock } from '../src/bite-plan';
 
 const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
@@ -130,5 +130,31 @@ describe('the front snap, which has no sheet', () => {
     expect(SNAP.px).toBeGreaterThanOrEqual((16 + SNAP.rest) / 2);
     expect(snapAt(SNAP_LEAD_MS + 100 + SNAP.recover - 1, 100)!).toBeLessThan(1);
     expect(snapAt(SNAP_LEAD_MS + 100 + SNAP.recover, 100)).toBeUndefined();
+  });
+});
+
+describe('a bite under a menu or after the hunt', () => {
+  const clock = (): BiteClock => ({ bite: { start: 1000, plan: { tell: 360 } }, lastLeap: 1000 });
+
+  test('a held bite is as far along after the menu as before it', () => {
+    const c: BiteClock = { bite: { start: 1000, plan: { tell: 360 } }, feint: { start: 900 }, snap: { start: 800 }, lastLeap: 1000, root: { freed: 700 } };
+    holdBite(c, 5000);
+    expect([c.bite?.start, c.feint?.start, c.snap?.start, c.lastLeap, c.root?.freed]).toEqual([6000, 5900, 5800, 6000, 5700]);
+  });
+
+  test('when the hunt ends, the crouch, the feint and the snap winding up are dropped, and the next bite is not taken as told', () => {
+    for (const c of [clock(), { feint: { start: 0 }, lastLeap: 0 }, { snap: { start: 1200 - SNAP.windup + 1 }, lastLeap: 0 }] as BiteClock[]) {
+      dropUnstarted(c, 1200);
+      expect(c).toEqual({});
+    }
+  });
+
+  test('a wolf already in the air or lunging finishes its move', () => {
+    const leaping = clock();
+    dropUnstarted(leaping, 1000 + 360);
+    expect(leaping).toEqual(clock());
+    const lunging: BiteClock = { snap: { start: 1000 }, lastLeap: 1000 };
+    dropUnstarted(lunging, 1000 + SNAP.windup);
+    expect(lunging).toEqual({ snap: { start: 1000 }, lastLeap: 1000 });
   });
 });

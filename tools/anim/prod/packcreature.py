@@ -244,6 +244,8 @@ def main():
         key = (c["view"], c["verb"])
         sheet = f"creatures/{man['name']}_{c['verb']}_{c['view']}"
         anchor, head = place[c["view"]]
+        # a head the manifest names for a view stands over the one read off the frames (the front wolf's is the middle of its two eyes)
+        head = man.get("head", {}).get(c["view"], head)
         # a clip drawn on a wider canvas with the stand shifted by `offset` (the bite's leap): the same ground and head point, moved with it
         dx, dy = (int(v) for v in c.get("offset", [0, 0]))
         anchor, head = [anchor[0] + dx, anchor[1] + dy], [head[0] + dx, head[1] + dy]
@@ -253,6 +255,7 @@ def main():
             "ramps": [r["id"] for r in ramps],
             "creature_clip": {"creature": man["creature"], "view": c["view"], "verb": c["verb"], "frame_ms": c["frame_ms"], **({"lead": c["lead"]} if "lead" in c else {}), "anchor": anchor,
                               **({"root_dx": c["root_dx"]} if "root_dx" in c else {}),
+                              **({"phase_ms": c["phase_ms"]} if "phase_ms" in c else {}),
                               "fit_permille": fit_of(man, c["view"]), "head": head},
         }
         strip, path = pc.strip(snapped[key]), Path(a.kit) / f"{sheet}.png"

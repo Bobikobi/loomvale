@@ -107,7 +107,7 @@ import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, type BitePlan, DUST_FROM, SNAP, SNAP_LEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SNAP, SNAP_LEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
 import { flashFrames, hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -2573,6 +2573,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * A wound's red as an edge tint: clear in the middle and at most `HURT_EDGE.peak` at the corners, fading out over `ms` (the camera's own
    * flash covered the whole screen at full strength for its first frame). One screen-sized image on a small gradient texture, made once.
+   * It lies over the night's shade and lights: wolves bite at night, and under the shade its red was multiplied to a dim blue.
    */
   private edgeTint(ms: number, rgb: readonly [number, number, number]): void {
     if (!this.textures.exists('fx-hurt-edge')) {
@@ -2597,7 +2598,7 @@ export class WorldScene extends Phaser.Scene {
       tex.refresh();
     }
     const zoom = this.cameras.main.zoom;
-    this.hurtEdge ??= this.add.image(0, 0, 'fx-hurt-edge').setScrollFactor(0).setDepth(DEPTH.fog + 4);
+    this.hurtEdge ??= this.add.image(0, 0, 'fx-hurt-edge').setScrollFactor(0).setDepth(DEPTH.fx + 10);
     this.hurtEdge.setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom).setAlpha(1).setVisible(true);
     this.tweens.killTweensOf(this.hurtEdge);
     this.tweens.add({ targets: this.hurtEdge, alpha: 0, duration: ms, onComplete: () => this.hurtEdge?.setVisible(false) });
@@ -3769,7 +3770,8 @@ export class WorldScene extends Phaser.Scene {
   private leap(id: string): boolean {
     const h = this.hazards.find((x) => x.rule?.id === id);
     const art = h?.art;
-    if (!h || !art || !RICH.motion) return false;
+    // a wolf that keeps its den never comes to the player: a leap there would shut its jaws on nothing
+    if (!h?.rule?.round || !art || !RICH.motion) return false;
     const now = this.time.now;
     if (art.bite || art.feint || art.snap || this.leaptNow(h, now)) return true;
     return this.startBite(h, undefined, now);
@@ -3809,7 +3811,7 @@ export class WorldScene extends Phaser.Scene {
   private planBite(h: (typeof this.hazards)[number], s: GameSession, now: number): void {
     const art = h.art;
     const chase = s.state.player.chase;
-    if (!art?.foot || !h.creature || !h.rule || !chase || chase.hazard !== h.rule.id || !RICH.motion) return;
+    if (!art?.foot || !h.creature || !h.rule?.round || !chase || chase.hazard !== h.rule.id || !RICH.motion) return;
     if (art.bite || art.feint || art.snap || art.planned === chase.bites) return;
     const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
     const found = dir ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
@@ -4252,8 +4254,13 @@ export class WorldScene extends Phaser.Scene {
       const { spr, rule, eyes, halo, flare } = h;
       const hunting = chase !== null && chase.hazard === rule?.id;
       if (hunting && bangAt(since)) alarmed = h;
+      // a menu holds the kernel's clock, so the drawn bite waits with it
+      if (h.art && s.paused) holdBite(h.art, this.game.loop.rawDelta);
       if (hunting && h.art) this.planBite(h, s, now);
-      else if (h.art && h.art.planned !== undefined) h.art.planned = undefined;
+      else if (h.art) {
+        dropUnstarted(h.art, now);
+        h.art.planned = undefined;
+      }
       if (!rule?.round) {
         // a wolf that keeps its den stands where it was put, in its idle (it faces the way its still did: left)
         if (h.art && h.home) this.dressWolf(h, now, [rule?.rect.x ?? 0, rule?.rect.y ?? 0], [0, 0], h.home.x, h.home.y);
@@ -4272,8 +4279,7 @@ export class WorldScene extends Phaser.Scene {
       // the leap is the sheet's own and the planned snap has its own path: no code lunge over either, nor after one for the same bite
       const leapt = h.art?.bite !== undefined || this.leaptNow(h, now);
       const snapped = this.snapNow(h, now);
-      const scale = SNAP.px / Math.max(1, this.b.params.hazard.predator.telegraph?.lunge_px ?? SNAP.px);
-      const reach = snapped ?? (pose && !leapt ? pose.lunge * scale : 0);
+      const reach = snapped ?? (pose && !leapt ? pose.lunge : 0);
       const lx = ux * reach;
       const ly = uy * reach;
       const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
@@ -4383,7 +4389,12 @@ export class WorldScene extends Phaser.Scene {
       const ph = feintAt(now - f.start, f.plan);
       if (ph.phase === 'done') {
         art.feint = undefined;
-        this.startBite(h, f.plan, f.start + f.plan.feintCrouch + f.plan.wait + f.plan.circle);
+        const from = f.start + f.plan.feintCrouch + f.plan.wait + f.plan.circle;
+        // the player stepped above or below while it feinted: the snap takes the same bite, its contact where the leap's would be
+        if (!this.startBite(h, f.plan, from)) {
+          art.snap = { start: from + f.plan.tell + timingOf(f.found).strike - SNAP_LEAD_MS, stop: hitstopMs(RICH.motion, true) };
+          art.lastLeap = now;
+        }
       } else if (ph.phase === 'crouch') crouch = { found: f.found, frame: Math.min(BITE_FRAMES.crouch, Math.floor(((now - f.start) / sinkMs(timingOf(f.found))) * BITE_FRAMES.crouch)) };
       else circle = ph.offset;
     }
