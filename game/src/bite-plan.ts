@@ -17,6 +17,9 @@ export const BITE_FRAMES = { crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
 /** How high the body rides over the ground at the top of the leap, in game px (the sheet's own rise is on top of this). */
 export const LEAP_PEAK_PX = 3;
 
+/** After its last frame the wolf stands this long where it landed, then backs off to where it rests (it never stays over the figure). */
+export const LAND_HOLD_MS = 200;
+
 /** How long the eye's trail lasts on the leap, ms (the owner's liked demo: gone within about 250). */
 export const TRAIL_MS = 250;
 

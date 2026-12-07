@@ -362,7 +362,7 @@ export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
   return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
 }
 
-/** How long a creature's drawn root motion takes to ease out once it walks off, in ms: it stands where the leap landed until then. */
+/** How long a creature's drawn root motion takes to ease out, in ms, once the creature backs off from where the leap landed. */
 export const ROOT_EASE_MS = 300;
 
 /**
