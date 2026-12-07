@@ -2093,8 +2093,8 @@ export const ClipBody = Type.Object(
   { additionalProperties: false },
 );
 
-/** The verbs a creature clip plays: a creature is seen walking, running, standing, grazing, drinking or on alert. Display only; a bite and the like join the list when their sheets are drawn. */
-export const CREATURE_CLIP_VERBS = ['walk', 'idle', 'graze', 'drink', 'alert', 'run'] as const;
+/** The verbs a creature clip plays: a creature is seen walking, running, standing, grazing, drinking, on alert or biting. Display only; a flee and the like join the list when their sheets are drawn. */
+export const CREATURE_CLIP_VERBS = ['walk', 'idle', 'graze', 'drink', 'alert', 'run', 'bite'] as const;
 
 /**
  * A creature's drawn clip (#847): one sheet that plays one verb of one creature in one view. A character clip is keyed by race
@@ -2107,7 +2107,7 @@ export const CreatureClipBody = Type.Object(
   {
     creature: Type.String({ pattern: ID_PATTERN, maxLength: 80, description: 'The id of the creature kind the clip is drawn for, a key of `map.creatures.kinds`, for example "core/wolf".' }),
     view: Type.Union(CLIP_VIEWS.map((v) => Type.Literal(v)), { description: 'left, front or back; the right side is the left one flipped.' }),
-    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) or run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster).' }),
+    verb: Type.Union(CREATURE_CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: walk (a loop while the creature moves), idle (a loop while it stands), graze (a loop while its head is down to eat), drink (a loop while it drinks), alert (a loop while it stands on guard) run (a loop while it flees or covers more ground than a walk does; left out, the walk plays faster) or bite (one play, from the bite the kernel tells: the creature leaps and bites, then stands where it landed, see `root_dx`).' }),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
     lead: Type.Optional(
       Int(1, 63, 'How many first frames play once, as the creature enters the verb (the head coming down to graze), before the loop: the loop then wraps back to the frame after them, not to the first. Less than the sheet\'s `frames`. Left out, the whole sheet loops.'),
@@ -2115,6 +2115,9 @@ export const CreatureClipBody = Type.Object(
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the creature\'s feet.' }),
     fit_permille: Type.Optional(
       Int(100, 4000, 'The factor the clip shows at on top of its density\'s base scale (1 / density), in thousandths. Left out, 1000. One value per sheet: all the sheets of a view share it, and the views of a creature are matched by it so it does not change size as it turns (a view drawn longer or wider than another takes a lower value). The feet stay on the anchor whatever the fit.'),
+    ),
+    root_dx: Type.Optional(
+      Int(-128, 128, 'Root motion of a one-shot clip (bite), in pixels of the frame along its x: how far the creature has moved from its first frame to its last, negative toward the left of the sheet. When the clip ends the world moves the creature by it (mirrored for the flipped right view) and draws the stand there, so the creature does not slide back to where the leap began; the shift eases out once it walks. Left out, 0.'),
     ),
     head: Type.Optional(
       Type.Tuple([Int(0, 384), Int(0, 384)], {
