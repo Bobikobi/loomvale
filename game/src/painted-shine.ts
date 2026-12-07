@@ -1,0 +1,126 @@
+/**
+ * The shine on the painted land (painted-shine-core.ts has the numbers): per reflective piece one ADD image over the piece, cut from its own brightest texels, at the hour's gain times the sun strength
+ * where the piece stands (the weather's share and the cloud's shade over it, painted-sun.ts). The piece's own sprite is the source, so a streamed land's piece shines once its picture is there and stops when it goes.
+ */
+import * as Phaser from 'phaser';
+import { wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
+
+const ART = 4;
+
+interface Entry {
+  piece: ShinePiece;
+  spr: Phaser.GameObjects.Sprite;
+  /** where the piece stands (world px), for the cloud over it */
+  at: [number, number];
+  /** the texture the mask was cut from, or '' when there is none, and the sun's side it was cut for */
+  built: string;
+  side?: Side;
+  /** the wet stone's top rim share (tenths) the mask was cut for */
+  top?: number;
+  tex: string;
+  img?: Phaser.GameObjects.Image;
+  failed?: boolean;
+}
+
+export class PaintedShine {
+  readonly entries: Entry[] = [];
+  /** the strongest glint alpha shown at the last step, per class, for a measurement */
+  readonly shown: Record<string, number> = {};
+
+  constructor(
+    private readonly world: Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> },
+    objects: readonly ShineObject[],
+    sprites: readonly (Phaser.GameObjects.Sprite | undefined)[],
+    origin: readonly [number, number],
+    data: ShineData | undefined,
+  ) {
+    for (const piece of piecesOf(objects, data)) {
+      const spr = sprites[piece.obj];
+      const o = objects[piece.obj];
+      if (!spr || !o) continue;
+      this.entries.push({
+        piece,
+        spr,
+        at: [origin[0] + (o.x0 + piece.rect.x + piece.rect.w / 2) / ART, origin[1] + (o.y0 + piece.rect.y + piece.rect.h / 2) / ART],
+        built: '',
+        tex: `painted:shine:${this.entries.length}`,
+      });
+    }
+  }
+
+  /**
+   * Once a frame: each glint's alpha and colour from the hour (`elev`, `sun`), and `s(x, y)` the sun strength where the piece stands. `on` false (the shine held off, or the sun down) hides them all.
+   */
+  step(on: boolean, elev: number, sun: readonly number[], sl: number, s: (x: number, y: number) => number): void {
+    const side = sideOf(sl);
+    const colour = glintColour(sun);
+    const lift = glintLift(colour);
+    const tint = Phaser.Display.Color.GetColor(Math.round(colour[0] * 255), Math.round(colour[1] * 255), Math.round(colour[2] * 255));
+    for (const k of ['glass', 'metal', 'wet']) this.shown[k] = 0;
+    for (const e of this.entries) {
+      const a = on ? Math.min(1, glintAlpha(e.piece.cls, elev, sun, s(e.at[0], e.at[1])) * lift) : 0;
+      const key = e.spr.visible ? e.spr.texture.key : '';
+      const top = e.piece.cls === 'wet' ? Math.round(wetGains(elev, sun).top * 10) / 10 : 1;
+      if (key !== e.built || side !== e.side || top !== e.top) this.rebuild(e, key, side, top);
+      if (!e.img) continue;
+      const show = a > 0.002 && !!key && e.spr.visible;
+      e.img.setVisible(show);
+      if (!show) continue;
+      e.img.setAlpha(a).setTint(tint);
+      this.shown[e.piece.cls] = Math.max(this.shown[e.piece.cls]!, a);
+    }
+  }
+
+  /** the mask is cut again from the texture the piece shows now (a streamed piece has none until its unit comes in) */
+  private rebuild(e: Entry, key: string, side: Side, rim: number): void {
+    e.built = key;
+    e.side = side;
+    e.top = rim;
+    e.img?.destroy();
+    e.img = undefined;
+    if (this.world.textures.exists(e.tex)) this.world.textures.remove(e.tex);
+    if (!key || key === '__DEFAULT' || e.failed) return;
+    const { rect, hole } = e.piece;
+    const frame = e.spr.frame;
+    const src = frame.source?.image as CanvasImageSource | undefined;
+    if (!src || rect.w < 1 || rect.h < 1) return;
+    try {
+      const c = document.createElement('canvas');
+      c.width = rect.w;
+      c.height = rect.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(src, frame.cutX + rect.x, frame.cutY + rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+      const px = ctx.getImageData(0, 0, rect.w, rect.h).data;
+      const skip = hole ? (x: number, y: number): boolean => x + rect.x >= hole.x && x + rect.x < hole.x + hole.w && y + rect.y >= hole.y && y + rect.y < hole.y + hole.h : undefined;
+      const m = shapeOf(e.piece.cls, px, rect.w, rect.h, side, { lit: e.piece.lit, skip, topScale: rim });
+      const out = ctx.createImageData(rect.w, rect.h);
+      let any = 0;
+      for (let i = 0; i < m.length; i++) {
+        out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = 255;
+        out.data[i * 4 + 3] = m[i]!;
+        if (m[i]) any++;
+      }
+      if (!any) return;
+      ctx.putImageData(out, 0, 0);
+      const tex = this.world.textures.addCanvas(e.tex, c);
+      tex?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      const o = e.spr;
+      // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there
+      const left = o.x - o.displayWidth / 2;
+      const top = o.y - o.displayHeight;
+      e.img = this.world.add.image(left + rect.x / ART, top + rect.y / ART, e.tex).setOrigin(0, 0).setScale(1 / ART).setBlendMode(Phaser.BlendModes.ADD).setDepth(o.depth + 0.01).setVisible(false);
+      this.world.noCast.add(e.img);
+    } catch (err) {
+      e.failed = true;
+      console.warn('painted: a shine mask could not be cut', err);
+    }
+  }
+
+  destroy(): void {
+    for (const e of this.entries) {
+      e.img?.destroy();
+      if (this.world.textures.exists(e.tex)) this.world.textures.remove(e.tex);
+    }
+    this.entries.length = 0;
+  }
+}

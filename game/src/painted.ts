@@ -27,6 +27,9 @@ import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } f
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
+import { PaintedShine } from './painted-shine';
+import type { ShineData } from './painted-shine-core';
+import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
@@ -861,6 +864,8 @@ export class PaintedMount {
   private lit?: Lit;
   /** the cloud shade over the ground by day (painted-cloud-shade.ts); `hold=cloud` leaves it off */
   private cloudShade?: CloudShade;
+  /** the shine of glass, metal and wet stone (painted-shine.ts) */
+  private shine?: PaintedShine;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
   private overcast = false;
   private clouds = true;
@@ -3446,6 +3451,19 @@ export class PaintedMount {
     if (this.lit) this.applyLight(true);
   }
 
+  /** The shine's step: the hour's sun and the strength of it where each piece stands (the weather's share, less the cloud over it). */
+  private stepShine(): void {
+    const l = this.lit;
+    if (!l || this.hold.has('noshine')) return;
+    // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
+    if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
+      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id]);
+    }
+    if (!this.shine) return;
+    const nosun = this.hold.has('nosun');
+    this.shine.step(true, l.elev, l.sun, l.sl, (x, y) => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y))));
+  }
+
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
   private applyLight(force = false): void {
     const minute = Math.floor(this.minuteNow());
@@ -3492,8 +3510,9 @@ export class PaintedMount {
     this.tintOfWater = look.tint;
     this.fadeOfWater = 0.5 * al;
     this.still?.setHour(l, this.hold.has('shadow') ? 0 : this.fadeOfWater);
-    this.specOfWater = l.spec;
-    this.sparkleOfWater = sparkleOf(l);
+    // the water's glitter is the sun's too: its low-sun curve times the weather's share of the sun (a cloud's local shade is the cast shadows' and the glass's, the shader takes the weather only)
+    this.specOfWater = l.spec * this.sunWeather;
+    this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
     this.fogOf = l.fog ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);
@@ -3763,6 +3782,7 @@ export class PaintedMount {
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
     this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
+    this.stepShine();
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
     this.stepFigure(time);
     this.lastDelta = delta;
