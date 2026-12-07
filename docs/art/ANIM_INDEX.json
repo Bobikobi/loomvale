@@ -8,7 +8,7 @@
   "asked": 344,
   "askedMissing": 84
  },
- "tagged_drafts": 12563,
+ "tagged_drafts": 12735,
  "required": [
   {
    "gap": "B4",
@@ -758,7 +758,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_hit_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "000a2794c3c38e3c",
       "033fd10aa8bd5dcb",
@@ -1535,7 +1535,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_pickup_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "00b5ac9e8f0c7a69",
       "056dea1c1a246f0a",
@@ -1562,7 +1562,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_pickup_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "011aa10ad2b535c1",
       "08d94c73f6cb7215",
@@ -1580,7 +1580,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_pickup_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0258fc248f465759",
       "0364646717bd5807",
@@ -1744,7 +1744,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_carry_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "2b8dee5627e026f5",
       "34d148f13d1d3eec",
@@ -1760,7 +1760,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_carry_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0cc6f52c488e7b3c",
       "108a5a3f2e6e368a",
@@ -1778,7 +1778,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_carry_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "08565df72ab7086d",
       "152ad272f71094dc",
@@ -1810,7 +1810,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_front.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "234cd47bac0d6ad4",
       "38c53f3929eea014",
@@ -1827,7 +1827,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_back.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "11bb08e23e17d423",
       "6115ef05c3153a4e",
@@ -1845,7 +1845,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_left.png",
-     "takes": 3,
+     "takes": 6,
      "groups": [
       "01104759526e99c8",
       "12f6f031789da16e",
@@ -1887,7 +1887,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_front.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "1cf8d68ea9de02e0",
       "71e8b44bd212a66f",
@@ -1903,7 +1903,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "01a12b6ea89298ea",
       "032dc2ac65f850a1",
@@ -1921,7 +1921,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_left.png",
-     "takes": 2,
+     "takes": 5,
      "groups": [
       "033eecd5ee64cc52",
       "32a6ab886e5e5e1a",
@@ -1950,7 +1950,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_lift_front.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -1961,7 +1961,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_lift_back.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -1972,7 +1972,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_lift_left.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -4345,7 +4345,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_pickup_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "011daf46f8eaf66e",
       "017d6695b1c7e3da",
@@ -4365,7 +4365,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_pickup_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "006ff592bacc72b2",
       "0856642fcc08c5ec",
@@ -4384,7 +4384,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_pickup_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "06b83b9ee566dad8",
       "0b85a7b465aea6b7",
@@ -4468,7 +4468,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_carry_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "00f88400e1832495",
       "0371e161237bef92",
@@ -4493,7 +4493,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_carry_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0cf90bec0d4fd248",
       "15c3ca1d1d90ef39",
@@ -4511,7 +4511,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_carry_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0ac99bcf1b537988",
       "0edb3f24e0af6b57",
@@ -4534,7 +4534,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_throw_front.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "03b3a82d06dd10d8",
       "118759da214879b6",
@@ -4551,7 +4551,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_throw_back.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "0432c94a2b17be7d",
       "3abd310e20f8d34f",
@@ -4567,7 +4567,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_throw_left.png",
-     "takes": 1,
+     "takes": 4,
      "groups": [
       "1846070785c1ce1d",
       "543a000396b24578",
@@ -4583,7 +4583,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0c35c943514b4414",
       "7359d402efc7e744"
@@ -4597,7 +4597,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0755f0ff87cec894",
       "13e8d29cd2057b21",
@@ -4614,7 +4614,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0cb192e29bebd8b6",
       "1b1bf35a4d30a388",
@@ -4637,7 +4637,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_lift_front.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -4648,7 +4648,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_lift_back.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -4659,7 +4659,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_lift_left.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -6584,7 +6584,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_pickup_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "01779160f1a5d6eb",
       "01a992f562194d52",
@@ -6617,7 +6617,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_pickup_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0b1d147d0a5e8476",
       "0df6c58e0d4b40af",
@@ -6648,7 +6648,7 @@
      "asked": true,
      "frames": 44,
      "file": "content/kit/core/chars/skeleton_pickup_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "04a06d9dd14dfcdf",
       "12ff2b6818795316",
@@ -6717,7 +6717,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "06dc7d9c6085ba04",
       "3f2b11a3279e7c20",
@@ -6732,7 +6732,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "05fd862191ebc27f",
       "161abd0183c55edb",
@@ -6752,7 +6752,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0e012de1b2109f86",
       "2833aaba9c303b1f",
@@ -6771,7 +6771,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_throw_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "1018623cc72f69f4",
       "187f971b47581ba1",
@@ -6793,7 +6793,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_throw_back.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "422529e76f217daf",
       "51582fcf49160733",
@@ -6810,7 +6810,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_throw_left.png",
-     "takes": 1,
+     "takes": 4,
      "groups": [
       "0cf30e670f8b8edf",
       "60e2100fd217ce3f",
@@ -6827,7 +6827,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_front.png",
-     "takes": 1,
+     "takes": 2,
      "groups": [
       "0757ab366dfa1b4a",
       "0e3af640be958587",
@@ -6846,7 +6846,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "1222d6a423412105",
       "3988b98775535f35",
@@ -6864,7 +6864,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "014b9c403d7773ab",
       "0ecd8fe4384b71b5",
@@ -6883,7 +6883,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_lift_front.png",
-     "takes": 0,
+     "takes": 3,
      "groups": []
     },
     {
@@ -6894,7 +6894,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_lift_back.png",
-     "takes": 0,
+     "takes": 3,
      "groups": []
     },
     {
@@ -6905,7 +6905,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_lift_left.png",
-     "takes": 0,
+     "takes": 3,
      "groups": []
     },
     {
