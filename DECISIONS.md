@@ -5929,3 +5929,8 @@ Not kept: the four quarters of a screen at full size, one call each (the first w
 Why: proven for these screens, and the sample is small: seven screens, things planted by the lane, the wording changed three times on the phone cases and never on the full screens. The list finds leads and is no judge: its `maybe` lines name the creatures, the markers and the tight corners of a clean screen. A fault of placement it finds is fixed in the map, and a kind that shows twice becomes a check on the map's data. The camera's angle stays with the ruler.
 Retry when: small things (under about 50 px on a phone screen) must be called `sure`: then the quarters again, with this wording.
 Model: Claude Fable 5.2 (the lane), sonnet (the judge), about 100 `ask-claude` calls. Link: #878, the pull request of this entry.
+
+## 2026-12-07 ✅ The Female look tab on the race cards is hidden while the valley is built (the owner, via the manager)
+What: `FEMALE_LOOK_SHOWN = false` in `game/src/ui/title.ts` hides the Male/Female tabs for every race; a start always sends look 0. The second sheets, `sprite_alt` and the save's `look` field stay as they are, so the tab returns by turning the one constant on.
+Why: the owner, 2026-12-07: "hide the female look; after the valley we may replace the figures, no point labouring on a temporary style". The e2e no longer taps Female (play3d) and the opening e2e expects the toggle hidden for all three races.
+Retry when: the figures are replaced after the valley, or the owner asks for the second look back. Model: sonnet. Link: public #1168.
