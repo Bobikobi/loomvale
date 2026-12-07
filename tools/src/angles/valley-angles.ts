@@ -9,7 +9,7 @@
  * What it does not do, said so the numbers are not read as more than they are: it measures only the flat round features (a ring, a
  * pit); every other sprite is `not measured` and gets no number, because a pitch cannot be read from the outline of a tree, a rock or
  * a body. The valley's painted plate and its own baked trees are not kit sprites and have no row. Whether a measured pitch is right
- * is for the range (`range.json`, provisional) and for the owner.
+ * is for the range (`range.json`: the owner's 30 degrees with the ruler's band of 6) and for the owner.
  */
 import { join } from 'node:path';
 import type { Assembled } from '../assemble';
