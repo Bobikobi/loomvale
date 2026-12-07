@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 281 drawn clip, 106 code-drawn, 0 missing",
+  "summary": "757 rows (698 with art, 59 n/a): 5 16px, 306 rich, 291 drawn clip, 96 code-drawn, 0 missing",
   "counts": {
     "16px": 5,
     "rich": 306,
-    "drawn clip": 281,
-    "code-drawn": 106,
+    "drawn clip": 291,
+    "code-drawn": 96,
     "missing": 0,
     "n/a": 59
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 183,
-      "code-drawn": 57,
+      "drawn clip": 193,
+      "code-drawn": 47,
       "missing": 0,
       "n/a": 0
     },
@@ -2813,31 +2813,31 @@
       "id": "core/elf:jog:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_jog_back",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_jog_back.png"
     },
     {
       "id": "core/elf:jog:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_jog_front",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_jog_front.png"
     },
     {
       "id": "core/elf:jog:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_jog_left",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_jog_left.png"
     },
     {
       "id": "core/elf:jump:back",
@@ -3053,11 +3053,11 @@
       "id": "core/elf:run:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_run_back",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_run_back.png"
     },
     {
       "id": "core/elf:run:front",
@@ -3073,11 +3073,11 @@
       "id": "core/elf:run:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_run_left",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_run_left.png"
     },
     {
       "id": "core/elf:slow_walk:back",
@@ -4433,31 +4433,31 @@
       "id": "core/skeleton:jog:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_jog_back",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jog_back.png"
     },
     {
       "id": "core/skeleton:jog:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_jog_front",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jog_front.png"
     },
     {
       "id": "core/skeleton:jog:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_jog_left",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jog_left.png"
     },
     {
       "id": "core/skeleton:jump:back",
@@ -4673,21 +4673,21 @@
       "id": "core/skeleton:run:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_run_back",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_run_back.png"
     },
     {
       "id": "core/skeleton:run:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_run_front",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_run_front.png"
     },
     {
       "id": "core/skeleton:run:left",
@@ -5652,7 +5652,7 @@
     {
       "id": "core/berry-bushes#0",
       "kind": "node",
-      "where": "14,8",
+      "where": "12,10",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5662,7 +5662,7 @@
     {
       "id": "core/berry-bushes#1",
       "kind": "node",
-      "where": "12,8",
+      "where": "10,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5672,7 +5672,7 @@
     {
       "id": "core/berry-bushes#2",
       "kind": "node",
-      "where": "16,8",
+      "where": "12,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5682,7 +5682,7 @@
     {
       "id": "core/berry-bushes#3",
       "kind": "node",
-      "where": "15,9",
+      "where": "11,11",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
