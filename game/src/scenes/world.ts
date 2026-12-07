@@ -3773,6 +3773,8 @@ export class WorldScene extends Phaser.Scene {
     const look = skyLook(this.skyForce ?? s.sky(), card);
     const k = this.cloudForce ?? (look.overcast ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)));
     this.cloudDay = k;
+    // the painted land takes the day's sky too: under rain, fog or a sky of cloud its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
+    app.painted?.setSky(look.overcast, k > 0);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
       if (this.textures.exists(`fx-cloud-${k}`)) {

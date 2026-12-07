@@ -191,6 +191,11 @@ export class PaintedWoods {
     }
   }
 
+  /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */
+  fade(at: ((x: number, y: number) => number) | null): void {
+    for (const q of this.shades) q.im.setAlpha(at ? 1 - at(q.im.x, q.im.y) : 1);
+  }
+
   /** A tree's size in sheet px, and its alpha at a row and column of its own frame (0 outside it). */
   sizeOf(s: Phaser.GameObjects.Sprite): [number, number] {
     const q = this.alphas.get(s);
