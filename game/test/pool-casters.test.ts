@@ -1,0 +1,120 @@
+import { describe, expect, test } from 'vitest';
+
+import { PAINTED_POOL, paintedPoolTexel, poolRadiusArt, poolSmoothLevel } from '../src/light';
+import { type CasterLight, type SheetMaps, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+
+const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
+
+/** A sheet of one `w` x `h` frame, every pixel opaque where `solid` says so, every normal `n` (right, up, toward the viewer). */
+function sheet(w: number, h: number, n: [number, number, number], solid = (_x: number, _y: number) => true): SheetMaps {
+  const nw = Math.ceil(w / 2);
+  const nh = Math.ceil(h / 2);
+  const normal = new Uint8ClampedArray(nw * nh * 4);
+  for (let i = 0; i < nw * nh; i++) {
+    normal[i * 4] = Math.round((n[0] + 1) * 127.5);
+    normal[i * 4 + 1] = Math.round((n[1] + 1) * 127.5);
+    normal[i * 4 + 2] = Math.round((n[2] + 1) * 127.5);
+    normal[i * 4 + 3] = 255;
+  }
+  const alpha = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) alpha[y * w + x] = solid(x, y) ? 255 : 0;
+  return { normal, nw, nh, alpha, aw: w, ah: h };
+}
+
+/** A body of `w` x `h` art px standing with its feet at (fx, fy) art px of the land, its sheet at one sheet pixel an art pixel. */
+const view = (w: number, h: number, fx: number, fy: number, flipX = false) => ({ bx: (fx - w / 2) / 4, by: (fy - h) / 4, bw: w / 4, bh: h / 4, cutX: 0, cutY: 0, cutW: w, cutH: h, flipX, footY: fy / 4 });
+
+describe('the pool under a lit body is a smooth slope (#1204)', () => {
+  const R = poolRadiusArt();
+  test('full at the core, none at the edge and beyond, never rising outward', () => {
+    expect(poolSmoothLevel(0, R)).toBe(1);
+    expect(poolSmoothLevel(R, R)).toBe(0);
+    expect(poolSmoothLevel(R * 2, R)).toBe(0);
+    let last = 1;
+    for (let d = 0; d <= R; d += 0.25) {
+      const v = poolSmoothLevel(d, R);
+      expect(v).toBeLessThanOrEqual(last + 1e-9);
+      expect(v).toBeGreaterThanOrEqual(0);
+      last = v;
+    }
+  });
+
+  test('it keeps the rings\' light: across each ring its mean is within 0.05 of the stepped pool\'s along the same line', () => {
+    const { edges } = PAINTED_POOL;
+    const c = R + 4;
+    let from = 0;
+    for (let i = 0; i < edges.length; i++) {
+      const to = edges[i]! * R;
+      let smooth = 0;
+      let stepped = 0;
+      let n = 0;
+      for (let d = Math.ceil(from); d < to; d++) {
+        smooth += poolSmoothLevel(d + 0.5, R);
+        // the stepped pool along the row to the right of the centre (its wander and dither average out over many rows; one row is a fair read of the level)
+        let row = 0;
+        for (let y = -8; y < 8; y++) row += paintedPoolTexel(Math.floor(c + d), Math.floor(c + y), c, R);
+        stepped += row / 16;
+        n++;
+      }
+      expect(Math.abs(smooth - stepped) / n).toBeLessThan(0.05);
+      from = to;
+    }
+  });
+});
+
+describe('a body laid on the land\'s art grid (#1204)', () => {
+  test('its opaque pixels are the sheet\'s, and a flipped body faces its normals the other way', () => {
+    const maps = sheet(8, 16, [0.6, 0, 0.8], (x) => x < 4);
+    const r = rasterCaster(view(8, 16, 100, 200), maps, 4, 0, 0);
+    expect(r.w).toBe(9);
+    expect(r.count).toBe(4 * 16);
+    const k = r.mask.indexOf(1);
+    expect(r.n[k * 3]).toBeCloseTo(0.6, 1);
+    const f = rasterCaster(view(8, 16, 100, 200, true), maps, 4, 0, 0);
+    expect(f.count).toBe(4 * 16);
+    const kf = f.mask.indexOf(1);
+    // the opaque half now lies on the right, its normals facing left
+    expect(kf % f.w).toBeGreaterThanOrEqual(4);
+    expect(f.n[kf * 3]).toBeCloseTo(-0.6, 1);
+  });
+});
+
+describe('a lit body turns toward the light (#1204, pick C)', () => {
+  const light = (x: number, y: number, held = false): CasterLight => ({ x, y, R: poolRadiusArt(), held });
+  const levels = new Float32Array(4);
+  const at = (r: ReturnType<typeof rasterCaster>, i: number, j: number) => j * r.w + i;
+
+  test('a side that faces a light beside the body takes more than a side that faces away', () => {
+    const toward = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.7, 0, 0.714]), 4, 0, 0);
+    const away = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [-0.7, 0, 0.714]), 4, 0, 0);
+    const fire = [light(140, 200)];
+    const k = at(toward, 10, 25);
+    expect(lightCaster(toward, k, fire, levels)).toBeGreaterThan(lightCaster(away, k, fire, levels) * 1.3);
+  });
+
+  test('the light falls off across the body: the near side of a flat card takes more than the far side', () => {
+    const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0, 0, 1]), 4, 0, 0);
+    const fire = [light(140, 200)];
+    expect(lightCaster(r, at(r, 18, 25), fire, levels)).toBeGreaterThan(lightCaster(r, at(r, 1, 25), fire, levels));
+  });
+
+  test('no light, no share; a body far outside every pool takes none', () => {
+    const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0, 0, 1]), 4, 0, 0);
+    expect(lightCaster(r, at(r, 10, 25), [], levels)).toBe(0);
+    expect(lightCaster(r, at(r, 10, 25), [light(1000, 1000)], levels)).toBe(0);
+  });
+
+  test('a figure-sized body under three lights is lit in under 3 ms even on a slow machine (the trial refilled every box: +6 ms)', () => {
+    const r = rasterCaster(view(40, 80, 100, 200), sheet(40, 80, [0.3, 0.2, 0.93]), 4, 0, 0);
+    const lights = [light(100, 160, true), light(150, 205), light(60, 190)];
+    const ready = readyLights(r, lights);
+    for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) lightRaw(r, k, ready, levels);
+    const t0 = performance.now();
+    for (let rep = 0; rep < 20; rep++) {
+      const now = readyLights(r, lights);
+      for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) lightRaw(r, k, now, levels);
+    }
+    const ms = (performance.now() - t0) / 20;
+    expect(ms).toBeLessThan(3);
+  });
+});

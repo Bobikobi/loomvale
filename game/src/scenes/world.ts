@@ -68,7 +68,8 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, sunAt, sunTableOf } from '../cast';
 import { CastLayer } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
-import { PaintedPool, type PoolLight } from '../painted-pool';
+import { NormalMaps } from '../normal-maps';
+import { PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
 import { HOLE, LIGHT_POOL, PAINTED_LAMPS, READ, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
@@ -626,6 +627,8 @@ export class WorldScene extends Phaser.Scene {
   private lantern: Phaser.GameObjects.Image | undefined;
   /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
   private pool: PaintedPool | undefined;
+  /** the sprites' normal maps, fetched when a lit sprite first shows its sheet (normal-maps.ts) */
+  private normals: NormalMaps | undefined;
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
@@ -4245,6 +4248,20 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /**
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, once her sheet's map is here. Asking for it every frame is what fetches
+   * a sheet's map the first time she shows it, and hands it to the day's sun as well (normal-maps.ts).
+   */
+  private poolCasters(): PoolCaster[] {
+    this.normals ??= new NormalMaps(this.textures, this.b.sprites);
+    const p = this.player;
+    const maps = this.normals.of(p.texture.key);
+    if (!maps || !p.visible) return [];
+    const b = p.getBounds();
+    const fr = p.frame;
+    return [{ key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y }, maps }];
+  }
+
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
     if (!this.lantern && !this.pool) return;
@@ -4288,7 +4305,8 @@ export class WorldScene extends Phaser.Scene {
       }
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out)
       lights.push(...this.fireLights(s));
-      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing() });
+      const casters = q.get('normals') === '0' ? [] : this.poolCasters();
+      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters });
       return;
     }
     if (lit && this.lantern) {

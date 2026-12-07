@@ -1,0 +1,88 @@
+/**
+ * The sprites' normal maps (the depth track, #1204): a sheet the bundle marks `normal` has `<name>_n.png` beside it (tools/src/kit/normals.ts makes it, half the sheet's
+ * size, RGB: right, up, toward the viewer). The map is fetched the first time a lit sprite shows that sheet, never at the boot (a race's sheets are some 2 MB together):
+ * until it is here the sprite is lit as a flat card, as before.
+ *
+ * When it comes it serves both lights: the day's sun reads it as the texture's normal data (Phaser's lights pipeline samples it at the frame's own coordinates, so half the
+ * size is the same picture), and the night's pool reads its pixels and the sheet's alpha (painted-pool.ts casters, pool-casters.ts).
+ */
+import type * as Phaser from 'phaser';
+
+import type { SheetMaps } from './pool-casters';
+
+/** A sheet's normal map's url, beside the sheet's own. */
+export function normalUrl(url: string): string {
+  return url.replace(/\.png$/, '_n.png');
+}
+
+/** The pixels of a picture, through a canvas of its own size (undefined where the page cannot read them). */
+function pixelsOf(src: CanvasImageSource & { width: number; height: number }): ImageData | undefined {
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return undefined;
+  ctx.drawImage(src, 0, 0);
+  try {
+    return ctx.getImageData(0, 0, c.width, c.height);
+  } catch {
+    return undefined;
+  }
+}
+
+export class NormalMaps {
+  private readonly asked = new Set<string>();
+  private readonly ready = new Map<string, SheetMaps>();
+  private readonly textures: Phaser.Textures.TextureManager;
+  private readonly sprites: Readonly<Record<string, { url: string; normal?: true }>>;
+  /** how many maps came and how many could not be had (a measure's counters) */
+  readonly counts = { asked: 0, ready: 0, failed: 0 };
+
+  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; normal?: true }>>) {
+    this.textures = textures;
+    this.sprites = sprites;
+  }
+
+  /** Whether the sheet under `key` has a normal map at all. */
+  has(key: string): boolean {
+    return this.sprites[key]?.normal === true;
+  }
+
+  /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). */
+  of(key: string): SheetMaps | undefined {
+    const r = this.ready.get(key);
+    if (r || this.asked.has(key)) return r;
+    this.asked.add(key);
+    const info = this.sprites[key];
+    if (!info?.normal) return undefined;
+    this.counts.asked++;
+    const img = new Image();
+    img.onload = () => this.adopt(key, img);
+    img.onerror = () => {
+      this.counts.failed++;
+    };
+    img.src = normalUrl(info.url);
+    return undefined;
+  }
+
+  private adopt(key: string, img: HTMLImageElement): void {
+    if (!this.textures.exists(key)) {
+      this.counts.failed++;
+      return;
+    }
+    const tex = this.textures.get(key);
+    const sheet = tex.getSourceImage() as unknown as CanvasImageSource & { width: number; height: number };
+    const n = pixelsOf(img);
+    const a = pixelsOf(sheet);
+    if (!n || !a) {
+      this.counts.failed++;
+      return;
+    }
+    const alpha = new Uint8Array(a.width * a.height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height });
+    // the day's sun reads the same map as the texture's normal data
+    tex.setDataSource(img);
+    this.counts.ready++;
+  }
+}
