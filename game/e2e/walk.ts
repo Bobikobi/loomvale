@@ -83,6 +83,15 @@ const IN_PAGE = `window.__walk = (() => {
   return {
     /** Let go once the feet's centre is on the tile. */
     until(tile, touch) { watch(touch, () => { const t = tileOf(); return t[0] === tile[0] && t[1] === tile[1]; }); },
+    /** Let go once the feet's centre has passed (tx, ty) along the run's way (sx, sy are -1, 0 or 1): a run of a route over the trunks is a place, not a tile. */
+    untilAt(tx, ty, sx, sy, touch) {
+      watch(touch, () => {
+        const b = bodyOf();
+        // a diagonal run is over when both its axes are, a straight one when its own is
+        const px = sx === 0 || (b.x - tx) * sx >= 0, py = sy === 0 || (b.y - ty) * sy >= 0;
+        return px && py;
+      });
+    },
     /** Let go once the player faces a direction. */
     turn(dir, touch) { watch(touch, () => facing() === dir); },
     /** True once the page has let go. */
@@ -165,6 +174,7 @@ export class FreeWalk {
 
   /** The feet's centre, in art pixels. */
   async feet(): Promise<[number, number]> {
+    await this.install();
     return this.page.eval<[number, number]>('window.__walk.feet()');
   }
 
@@ -225,6 +235,28 @@ export class FreeWalk {
    */
   holdTo(tile: readonly number[], what: string, timeoutMs = 10_000): Promise<void> {
     return timed('walk', () => (WALK_WARP > 1 ? this.page.warped(WALK_WARP, () => this.holdToTimed(tile, what, timeoutMs)) : this.holdToTimed(tile, what, timeoutMs)));
+  }
+
+  /**
+   * One run of a route over the trunks (`boxRoute`): hold the way `dir` (each of its axes -1, 0 or 1) until the feet's centre has passed the point, and let go there.
+   * Where the body ends is the caller's to read: a trunk may have slid it, and the caller plans again from where it stands.
+   */
+  async holdRun(dir: readonly [number, number], to: readonly [number, number], timeoutMs = 8_000): Promise<void> {
+    await this.install();
+    await this.page.eval(`window.__walk.untilAt(${to[0]}, ${to[1]}, ${dir[0]}, ${dir[1]}, ${this.touch})`);
+    const end = Date.now() + timeoutMs;
+    try {
+      await this.steer(dir[0], dir[1]);
+      for (;;) {
+        if (await this.page.eval<boolean>('window.__walk.done()')) return;
+        const now = await this.page.eval<Sample>('window.__walk.now()');
+        if (now.stop) return;
+        if (Date.now() > end) return;
+        await sleep(POLL);
+      }
+    } finally {
+      await this.release();
+    }
   }
 
   private async holdToTimed(tile: readonly number[], what: string, timeoutMs: number): Promise<void> {

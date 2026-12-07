@@ -55,6 +55,8 @@ import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
 import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
+import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
+import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
 
 /** the layers of a river course's water (the river shader's); a still-water land loads none of them */
 export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n'] as const;
@@ -1037,8 +1039,12 @@ export class PaintedMount {
   private stripImgs = new Map<number, { im: Phaser.GameObjects.Image; key: string }>();
   private stripPool = new Map<string, Phaser.GameObjects.Image[]>();
   /** per `texture|frame`, the box of the frame's opaque pixels (opaqueBox); null when unreadable */
-  private boxes = new Map<Phaser.Textures.Frame, [number, number, number, number] | null>();
+  private boxes = new Map<Phaser.Textures.Frame, Box | null>();
   private boxCanvas?: HTMLCanvasElement;
+  /** sheets requested by the wall strips, one sheet per idle callback */
+  private boxQueue: Phaser.Textures.Texture[] = [];
+  private boxQueued = new Set<Phaser.Textures.Texture>();
+  private boxDraining = false;
   /** per texture key, whether a sprite of it is an actor (not the painting's own piece), so the regex runs once per key */
   private actorKeys = new Map<string, boolean>();
   /** per actor, what it was last asked at and the rectangles that answered (stepStrips) */
@@ -1702,7 +1708,9 @@ export class PaintedMount {
       if (!c || c.x !== o.x || c.y !== o.y || c.f !== o.frame || c.fx !== o.flipX || c.sx !== o.scaleX || c.sy !== o.scaleY || c.d !== d) {
         const ids = c?.ids ?? [];
         ids.length = 0;
-        const ob = this.opaqueBox(o);
+        // Effects use the scene's existing fx-/senses- convention. They and the contact patch can be covered by a strip using their frame bounds.
+        const readsAlpha = o === w.player || (o !== this.contact && !key.startsWith('fx-') && !key.startsWith('senses-'));
+        const ob = readsAlpha ? this.opaqueBox(o) : undefined;
         const sx = Math.abs(o.scaleX);
         const sy = Math.abs(o.scaleY);
         const fw = o.frame.cutWidth;
@@ -1712,6 +1720,8 @@ export class PaintedMount {
         const top = (o.y - o.displayHeight * o.originY + (ob ? ob[1] : 0) * sy - oy) * ART;
         this.stripAsk.clear();
         occ.query(left, top, left + (r - l) * sx * ART, top + ((ob ? ob[3] : o.frame.cutHeight) - (ob ? ob[1] : 0)) * sy * ART, d - oy, ART, this.stripAsk);
+        // A strip that misses the whole frame cannot need a tighter box. The figure already read hers for footing.
+        if (readsAlpha && o !== w.player && this.stripAsk.size > 0 && !this.boxes.has(o.frame)) this.registerStripAlpha(o.texture);
         for (const id of this.stripAsk) ids.push(id);
         c = { x: o.x, y: o.y, f: o.frame, fx: o.flipX, sx: o.scaleX, sy: o.scaleY, d, ids };
         this.actorAsks.set(o, c);
@@ -1777,32 +1787,95 @@ export class PaintedMount {
   }
 
   /**
-   * The box of a frame's opaque pixels (frame px: left, top, right, bottom), read once per frame and kept: a bird's frame is 32 world px square round a body of a few, and asking for the
+   * The box of a frame's opaque pixels (frame px: left, top, right, bottom), read once and kept: a bird's frame is 32 world px square round a body of a few, and asking for the
    * strips over the whole square would draw dozens of them for nothing. undefined where the frame cannot be read (the whole frame is then its box). The kit's frames are whole
    * sheet cells (no trim: cut size is real size), and a frame's pixels do not change once drawn; a canvas that is redrawn keeps the box of its first frame.
+   *
+   * A frame is never read on its own: each read is a readback that stalls the frame (12 to 50 ms the first time an animation showed, a hitch every time; #1163), so a sheet is
+   * read once with all its frames, and the read is the one the shadow pass already made of the same sheet (sheet-alpha.ts) when it made one. A sheet nobody has read yet is read
+   * at once for the figure, because her footing (stepFooting) reads whether a strip lies over her. For other actors, the frame counts as whole until alpha is available. A strip
+   * that overlaps that frame can request its sheet in idle time.
    */
-  private opaqueBox(o: Phaser.GameObjects.Sprite): [number, number, number, number] | undefined {
+  private opaqueBox(o: Phaser.GameObjects.Sprite): Box | undefined {
     const f = o.frame;
     const known = this.boxes.get(f);
-    if (known !== undefined || this.boxes.has(f)) return known ?? undefined;
-    let box: [number, number, number, number] | null = null;
-    try {
-      const img = f.source.image as CanvasImageSource | undefined;
-      if (img && f.cutWidth > 0 && f.cutHeight > 0) {
-        const c = (this.boxCanvas ??= document.createElement('canvas'));
-        c.width = f.cutWidth;
-        c.height = f.cutHeight;
-        const g = c.getContext('2d', { willReadFrequently: true })!;
-        g.clearRect(0, 0, c.width, c.height);
-        g.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-        const px = g.getImageData(0, 0, c.width, c.height).data;
-        let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
-        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (px[(y * c.width + x) * 4 + 3]! >= 8) { if (x < x0) x0 = x; if (x + 1 > x1) x1 = x + 1; if (y < y0) y0 = y; if (y + 1 > y1) y1 = y + 1; }
-        box = x1 > x0 ? [x0, y0, x1, y1] : [0, 0, 0, 0];
-      }
-    } catch { box = null; }
+    if (known !== undefined) return known ?? undefined;
+    const tex = o.texture;
+    if (!tex) return undefined;
+    if (o === this.world.player) {
+      this.readSheet(tex);
+      return this.boxes.get(f) ?? undefined;
+    }
+    // A caster may already have read this source. Use its alpha for this frame without reading other sources of the texture in the frame loop.
+    const img = f.source?.image as CanvasImageSource | undefined;
+    if (!img || !alphaKnown(img)) return undefined;
+    const sheet = sheetAlpha(img);
+    if (sheet && (f.cutX + f.cutWidth > sheet.w || f.cutY + f.cutHeight > sheet.h)) return undefined;
+    const box = sheet ? opaqueBoxOf(sheet.alpha, sheet.w, f.cutX, f.cutY, f.cutWidth, f.cutHeight) : null;
     this.boxes.set(f, box);
     return box ?? undefined;
+  }
+
+  /** Registers a strip's alpha request and schedules the sheet once. Each callback takes one sheet. */
+  private registerStripAlpha(tex: Phaser.Textures.Texture): void {
+    if (this.boxQueued.has(tex)) return;
+    this.boxQueued.add(tex);
+    this.boxQueue.push(tex);
+    if (this.boxDraining) return;
+    this.boxDraining = true;
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const next = (): void => {
+      const t = this.boxQueue.shift();
+      if (t) this.readSheet(t);
+      if (this.boxQueue.length === 0) { this.boxDraining = false; return; }
+      if (idle) idle(next, { timeout: 1000 }); else setTimeout(next, 50);
+    };
+    if (idle) idle(next, { timeout: 1000 }); else setTimeout(next, 50);
+  }
+
+  /**
+   * Every frame of a sheet boxed from one read per source image: the whole source's alpha shared with the shadow pass when the source is small enough (sheet-alpha.ts),
+   * else the frames' union drawn once into a canvas kept for reading; each frame's box is cut from that one array (opaque-box.ts). A sheet that cannot be read leaves its
+   * frames whole (null), as a frame that could not be read always did.
+   */
+  private readSheet(tex: Phaser.Textures.Texture): void {
+    this.boxQueued.add(tex);
+    const bySource = new Map<unknown, Phaser.Textures.Frame[]>();
+    try {
+      for (const name of tex.getFrameNames(true)) {
+        const f = tex.get(name);
+        if (!f || this.boxes.has(f) || !(f.cutWidth > 0 && f.cutHeight > 0)) continue;
+        let list = bySource.get(f.source);
+        if (!list) bySource.set(f.source, (list = []));
+        list.push(f);
+      }
+    } catch {
+      return;
+    }
+    for (const frames of bySource.values()) {
+      try {
+        const img = frames[0]!.source.image as CanvasImageSource | undefined;
+        const r = unionRect(frames.map((f) => ({ x: f.cutX, y: f.cutY, w: f.cutWidth, h: f.cutHeight })));
+        if (!img || !r) throw new Error('unreadable');
+        const size = img as unknown as { width: number; height: number };
+        if (readsWhole(img) && r.x + r.w <= size.width && r.y + r.h <= size.height) {
+          const sheet = sheetAlpha(img);
+          if (!sheet) throw new Error('unreadable');
+          for (const f of frames) this.boxes.set(f, opaqueBoxOf(sheet.alpha, sheet.w, f.cutX, f.cutY, f.cutWidth, f.cutHeight));
+          continue;
+        }
+        const c = (this.boxCanvas ??= document.createElement('canvas'));
+        c.width = r.w;
+        c.height = r.h;
+        const g = c.getContext('2d', { willReadFrequently: true })!;
+        g.clearRect(0, 0, r.w, r.h);
+        g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+        const alpha = alphaOfRgba(g.getImageData(0, 0, r.w, r.h).data, r.w * r.h);
+        for (const f of frames) this.boxes.set(f, opaqueBoxOf(alpha, r.w, f.cutX - r.x, f.cutY - r.y, f.cutWidth, f.cutHeight));
+      } catch {
+        for (const f of frames) this.boxes.set(f, null);
+      }
+    }
   }
 
   private poolOf(key: string): Phaser.GameObjects.Image[] {
