@@ -1666,7 +1666,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 1,
-        "y": 22,
+        "y": 21,
         "w": 1,
         "h": 1,
         "solid": true
