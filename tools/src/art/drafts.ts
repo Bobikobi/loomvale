@@ -1185,11 +1185,10 @@ export function runCli(argv: readonly string[]): number {
       }
       const only = typeof flags.get('only') === 'string' ? (flags.get('only') as string).split('\n').map((f) => resolve(f)) : null;
       let scoped: string[] | null = positional.length === 0 ? null : positional;
-      let stray = 0;
       if (only !== null) {
         const found = scopeDrafts(index, only);
         scoped = [...found.ids, ...positional];
-        stray = found.unindexed.length;
+        const stray = found.unindexed.length;
         say(`drafts verify: ${only.length} folders hold ${found.ids.length} drafts; ${stray} pictures there match no draft (screenshots and crops are not drafts)${stray > 0 ? ' (first: ' + (found.unindexed[0] ?? '') + ')' : ''}`);
       }
       const report = verifyDrafts(index, scoped, { fetch: !flags.has('no-fetch'), say });
