@@ -1,0 +1,6 @@
+{
+ "about": "The pitch range, in degrees, that the valley's measured things are held to. PROVISIONAL: 35 is the figure camera (tools/anim/anim.json, DECISIONS 2026-11-04) and 10 is a little more than the ruler's own band; the owner sets the real range (issue #1169).",
+ "lo": 25,
+ "hi": 45,
+ "provisional": true
+}

@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import {
   type Collected, type Draft, DraftIndex, FILE_KINDS, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
-  foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, pngDims, pushCollected, sha256Hex, tagFor,
+  foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, pngDims, pushCollected, waitForQuota, sha256Hex, tagFor,
   verifyDrafts, verifyExitCode, verifyText, wrongDrawOrphans, wrongDrawsText,
 } from '../src/art/drafts.js';
 
@@ -586,5 +586,30 @@ describe('the committed index', () => {
       expect(sample).toHaveProperty(key);
     }
     expect(pngDims(picture(1, 6))).toEqual([6, 6]);
+  });
+});
+
+describe('the quota guard before an upload batch', () => {
+  const quotaGh = (remaining: number, reset: number): Gh => (args) => (args[0] === 'api' && args[1] === 'rate_limit'
+    ? { status: 0, stdout: `${remaining} ${reset}\n`, stderr: '' }
+    : { status: 1, stdout: '', stderr: 'unknown' });
+
+  test('below the floor it waits until the reset and says so; at or above it goes on', () => {
+    const waits: number[] = [];
+    const real = pacing.sleep;
+    pacing.sleep = (seconds) => { waits.push(seconds); };
+    try {
+      expect(waitForQuota(quotaGh(1499, 1000), 1500, () => 900)).toBe(105);
+      expect(waits).toEqual([105]);
+      expect(waitForQuota(quotaGh(1500, 1000), 1500, () => 900)).toBe(0);
+      expect(waits).toEqual([105]);
+    } finally {
+      pacing.sleep = real;
+    }
+  });
+
+  test('an unreadable quota lets the batch go on', () => {
+    const { gh } = fakeGh();
+    expect(waitForQuota(gh)).toBe(0);
   });
 });
