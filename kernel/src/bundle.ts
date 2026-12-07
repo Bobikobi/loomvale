@@ -271,6 +271,8 @@ export interface SpriteInfo {
   stride?: { travel_mpx: number; anchor: [number, number]; bob?: boolean };
   /** Frames per row when the sheet is wrapped (rows of `cols` frames, read left to right, top to bottom); left out, one row of `frames`. */
   cols?: number;
+  /** A normal map lies beside the sheet (`<name>_n.png`, half the sheet's size, RGB): the lights shade the sprite by it. Left out, the sprite is lit as a flat card. */
+  normal?: true;
 }
 
 /** The widest or tallest sheet the game accepts: 4096 px is what practically every phone's graphics card takes (WebGL 2 only guarantees 2048); a sheet wider than this must wrap (`cols`). */

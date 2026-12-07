@@ -2263,13 +2263,13 @@
         },
         {
           "kind": "core/hare",
-          "x": 31,
+          "x": 32,
           "y": 8
         },
         {
           "kind": "core/hare",
-          "x": 4,
-          "y": 9
+          "x": 3,
+          "y": 8
         },
         {
           "kind": "core/hare",
@@ -2283,13 +2283,13 @@
         },
         {
           "kind": "core/roe",
-          "x": 4,
+          "x": 1,
           "y": 6
         },
         {
           "kind": "core/roe",
-          "x": 4,
-          "y": 9
+          "x": 3,
+          "y": 6
         },
         {
           "kind": "core/sparrow",
@@ -2333,7 +2333,7 @@
         },
         {
           "kind": "core/hare",
-          "x": 31,
+          "x": 33,
           "y": 11
         },
         {

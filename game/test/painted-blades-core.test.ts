@@ -15,6 +15,10 @@ import {
   keepOut,
   lean,
   isWoodColour,
+  capTip,
+  hideShareOf,
+  maskRows,
+  isFoliageColour,
   occluderOf,
   pieceRgba,
   poolsOf,
@@ -147,6 +151,40 @@ describe('grass under what is placed', () => {
     const bar = occluderOf(0, 0, 4, 12, () => true, () => 99)!;
     expect(bar.m.every((v) => v === 0)).toBe(true); // a caller that allows everything frees everything
   });
+  it('a thing that stands gets the band its caller computes from the lowest row, one band for the whole silhouette', () => {
+    let seen: number[] = [];
+    // a crown 15 rows deep over a 2 wide trunk that reaches row 29: the lowest row is 2 columns wide
+    const solid = (i: number, j: number) => (i >= 2 && i <= 3 ? true : j < 15);
+    const o = occluderOf(0, 0, 6, 30, solid, undefined, (l, r, bottom, span) => {
+      seen = [l, r, bottom, span];
+      return Math.min(9, span * 0.4);
+    })!;
+    expect(seen).toEqual([2, 3, 29, 30]);
+    const free = (j: number) => o.m[j * 6 + 2] === 0;
+    expect(free(29) && free(21)).toBe(true); // 9 rows from the foot: 21..29
+    expect(o.m[20 * 6 + 2]).toBe(1);
+    expect(o.m[14 * 6 + 0]).toBe(1); // the crown's column ends above the band: the grass does not reach it
+    const flat = occluderOf(0, 0, 6, 30, solid)!; // no caller: the flat 15 percent (4 rows), in every column
+    expect(flat.m[26 * 6 + 2]).toBe(0);
+    expect(flat.m[25 * 6 + 2]).toBe(1);
+    const none = occluderOf(0, 0, 6, 30, solid, undefined, () => 0)!;
+    expect(none.m[29 * 6 + 2]).toBe(1); // bare ground: nothing is let through
+  });
+  it('a standing thing can be left to the flat band (a negative ask) or have a column left out (foliage at its base)', () => {
+    const solid = (i: number, j: number) => (i >= 2 && i <= 3 ? true : j < 15);
+    const flat = occluderOf(0, 0, 6, 30, solid, undefined, () => -1)!;
+    expect(flat.m[26 * 6 + 2]).toBe(0); // the flat 15 percent, 4 rows
+    expect(flat.m[25 * 6 + 2]).toBe(1);
+    const some = occluderOf(0, 0, 6, 30, solid, undefined, () => 9, (i) => i !== 3)!;
+    expect(some.m[29 * 6 + 2]).toBe(0); // the trunk column the caller allows
+    expect(some.m[29 * 6 + 3]).toBe(1); // the column it does not stays a silhouette to its bottom
+  });
+  it('foliage is a green that leads red and blue; a trunk, a stone and a post are not', () => {
+    expect(isFoliageColour(60, 140, 50)).toBe(true);
+    expect(isFoliageColour(120, 80, 40)).toBe(false); // bark
+    expect(isFoliageColour(150, 150, 140)).toBe(false); // stone
+    expect(isFoliageColour(40, 40, 50)).toBe(false); // dark iron
+  });
   const img = (w: number, h: number) => ({ w, h, data: new Uint8ClampedArray(w * h * 4).fill(255) });
   it('a blade loses the px inside the silhouette above the band and keeps the ones in the band or outside', () => {
     const o = solidBox(0, 0, 10, 20);
@@ -177,5 +215,32 @@ describe('grass under what is placed', () => {
     expect(e.m[7 * 5 + 1]).toBe(0); // the last row is the foot band
     expect(data.keep?.length).toBeGreaterThan(0);
     expect((data.keep ?? []).every((k) => keepOut(k) !== null)).toBe(true); // the file's own clumps read in this format
+  });
+});
+
+describe('the grass mask on a sprite', () => {
+  const tips = [10, 10, 12, 12, 20, Infinity, 14];
+  it('gives each frame column the row the tip of its land column falls at, h where there is no tip', () => {
+    // a 7 px frame drawn at 1 land px per frame px from land column 100 (x0 = 100), top at land row 0
+    expect([...maskRows(tips, 100, 100, 1, 0, 1, 7, 30, false)]).toEqual([10, 10, 12, 12, 20, 30, 14]);
+  });
+  it('reads the columns mirrored when the sprite is flipped', () => {
+    expect([...maskRows(tips, 100, 100, 1, 0, 1, 7, 30, true)]).toEqual([14, 30, 20, 12, 12, 10, 10]);
+  });
+  it('shifts the rows by the frame top and scales them by the row size', () => {
+    expect([...maskRows([20], 0, 0, 1, 10, 2, 1, 30, false)]).toEqual([5]);
+    // a tip above the frame's top is row 0
+    expect([...maskRows([4], 0, 0, 1, 10, 1, 1, 30, false)]).toEqual([0]);
+    // a tip below the frame's bottom hides nothing
+    expect([...maskRows([60], 0, 0, 1, 10, 1, 1, 30, false)]).toEqual([30]);
+  });
+  it('brings a tip down to the cap, so the grass never hides more of the body than its share', () => {
+    expect(capTip(5, 100, 40, 0.5)).toBe(80);
+    expect(capTip(90, 100, 40, 0.5)).toBe(90);
+    expect([...maskRows([5], 0, 0, 1, 0, 1, 1, 100, false, capTip(5, 100, 40, 0.5))]).toEqual([80]);
+  });
+  it('takes a smaller share for the small creatures than for the tall ones', () => {
+    expect(hideShareOf('core/base-kit:creatures/hare_alert_left')).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
+    expect(hideShareOf('core/base-kit:creatures/wolf_idle_left')).toBeGreaterThanOrEqual(hideShareOf('core/base-kit:creatures/sparrow_idle_left'));
   });
 });
