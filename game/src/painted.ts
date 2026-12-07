@@ -213,6 +213,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
+  people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
@@ -1170,6 +1172,8 @@ export class PaintedMount {
   private edgeGround?: { w: number; h: number; px: Uint8ClampedArray };
   private edgeFoot = '';
   private edgeRgb: [number, number, number] = [0, 0, 0];
+  /** the town people's edges: eight flat copies each, and the ground their feet stand on, read again when they move (they do not yet) */
+  private folkEdge = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { copies: Phaser.GameObjects.Image[]; foot: string; rgb: [number, number, number] }>();
   private animal?: Phaser.GameObjects.Sprite;
   private animalAt: [number, number] = [0, 0];
   private animalRoute: [number, number][] = [];
@@ -3994,6 +3998,7 @@ export class PaintedMount {
    * figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
+    this.stepFolkEdge();
     if (!this.edgeOn) {
       for (const e of this.edge) e.setVisible(false);
       return;
@@ -4014,15 +4019,58 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    const tints = edgeTintsFromHour(this.lit, this.edgeRgb, null);
+    this.layEdge(p, this.edge, edgeTintsFromHour(this.lit, this.edgeRgb, null));
+  }
+
+  /** The eight copies of `p` one art pixel out, each in its tint (the figure's edge, and the town people's). */
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tints: readonly number[]): void {
     const d = 0.25;
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
-    this.edge.forEach((e, i) => {
+    copies.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
       e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tints[i]!);
     });
+  }
+
+  /**
+   * The town people's edge (the owner's pick of 07.12, hub card people-town-0712b: "each townsperson wears the figure's own edge"): the same eight flat copies and the same tint
+   * rule as the figure's, in the ground under each one's own feet, behind them. Follows what the scene does to them (the breath's scale, the blink's frame, the fire's hiding).
+   */
+  private stepFolkEdge(): void {
+    const w = this.world;
+    const people = w.people ?? [];
+    // a person the scene no longer holds (rebuilt or destroyed) leaves its eight copies behind otherwise
+    for (const [p, e] of this.folkEdge) {
+      if (people.includes(p) && p.scene) continue;
+      for (const c of e.copies) c.destroy();
+      this.folkEdge.delete(p);
+    }
+    for (const p of people) {
+      let e = this.folkEdge.get(p);
+      if (!e) {
+        e = { copies: [], foot: '', rgb: [0, 0, 0] };
+        for (let i = 0; i < 8; i++) {
+          const c = w.add.image(p.x, p.y, p.texture.key, p.frame.name);
+          c.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+          e.copies.push(c);
+        }
+        this.folkEdge.set(p, e);
+      }
+      if (!this.edgeOn) {
+        for (const c of e.copies) c.setVisible(false);
+        continue;
+      }
+      const fx = Math.round((p.x - this.x0 * T) * ART);
+      const fy = Math.round((p.y - this.y0 * T) * ART);
+      const foot = `${fx},${fy}`;
+      if (foot !== e.foot) {
+        e.foot = foot;
+        e.rgb = this.groundUnder(fx, fy);
+      }
+      this.layEdge(p, e.copies, edgeTintsFromHour(this.lit, e.rgb, null));
+    }
   }
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */

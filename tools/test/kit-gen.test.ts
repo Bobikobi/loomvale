@@ -87,8 +87,10 @@ describe('the reference', () => {
   });
 
   test('is enlarged with hard edges onto magenta with two art pixels of margin', () => {
-    const ref = loadReference('chars/elder');
+    // a 16 x 24 person the kit still draws at 16 px (the elder and the trader are rich now)
+    const ref = loadReference('chars/woman_idle_down');
     const big = enlargeOnMagenta(ref);
+    expect([ref.width, ref.height]).toEqual([16, 24]);
     expect([big.width, big.height]).toEqual([20 * 16, 28 * 16]);
     expect([...big.data.subarray(0, 4)]).toEqual([255, 0, 255, 255]);
     // every opaque art pixel becomes a 16x16 block of its own colour
