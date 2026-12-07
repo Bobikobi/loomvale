@@ -63,10 +63,10 @@ describe('item ids', () => {
 describe('the ids of the feed the site is built from', () => {
   it('all match the pattern the server holds them to, the fixture and the data of this build alike', () => {
     const built = join(import.meta.dirname, '../public/api/hub-data.json');
+    // the fixture always holds ids; the data of a build may hold none (built without GitHub, and with no 16 px picture left to list as a gap)
+    expect([...itemsOf(fixture as never)].length).toBeGreaterThan(0);
     for (const hub of [fixture, ...(existsSync(built) ? [JSON.parse(readFileSync(built, 'utf8'))] : [])]) {
-      const ids = [...itemsOf(hub as never)];
-      expect(ids.length).toBeGreaterThan(0);
-      for (const id of ids) expect(ITEM_PATTERN.test(id), id).toBe(true);
+      for (const id of itemsOf(hub as never)) expect(ITEM_PATTERN.test(id), id).toBe(true);
     }
   });
 });
