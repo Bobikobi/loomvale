@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
+import { BITE_EYE, BITE_REACH, restBeside } from '../../game/src/bite-plan';
 import { REPO_ROOT } from '../src/load.js';
 
 /**
@@ -56,5 +57,46 @@ describe('the wolf bite sheet holds what its numbers say', () => {
       expect(b.x0, `frame ${f} left edge`).toBeGreaterThan(0);
       expect(b.x1, `frame ${f} right edge`).toBeLessThan(159);
     }
+  });
+});
+
+/** The bite plan's numbers (game/src/bite-plan.ts) held against the pictures. */
+describe('the reach and the eye on the sheet', () => {
+  const png = read('wolf_bite_left.png');
+  const px = (f: number, x: number, y: number) => {
+    const i = ((y * png.width) + f * 160 + x) * 4;
+    return [png.data[i]!, png.data[i + 1]!, png.data[i + 2]!, png.data[i + 3]!] as const;
+  };
+
+  test('the jaw tip at the contact frames is where the reach says, and the foot is at 110', () => {
+    for (const f of [6, 7]) {
+      let tip = 160;
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 160; x++) if (px(f, x, y)[3] > 128) tip = Math.min(tip, x);
+      expect(110 - tip, `frame ${f}`).toBeGreaterThanOrEqual(BITE_REACH.tipSheetPx - 4);
+      expect(110 - tip, `frame ${f}`).toBeLessThanOrEqual(BITE_REACH.tipSheetPx + 4);
+    }
+  });
+
+  test('the red eye is where the table says in every frame', () => {
+    BITE_EYE.forEach(([ex, ey], f) => {
+      let n = 0;
+      let sx = 0;
+      let sy = 0;
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 160; x++) {
+        const [r, g, b, a] = px(f, x, y);
+        if (a > 200 && r > 150 && g < 90 && b < 90 && r - g > 90) { n++; sx += x; sy += y; }
+      }
+      expect(n, `frame ${f}`).toBeGreaterThan(0);
+      expect(Math.abs(sx / n - ex), `frame ${f} x`).toBeLessThan(1);
+      expect(Math.abs(sy / n - ey), `frame ${f} y`).toBeLessThan(1);
+    });
+  });
+
+  test('the rest beside the player puts the jaws a body half minus the overlap past their middle, and the landing outside their tile', () => {
+    const base = 0.1875;
+    const rest = restBeside(base);
+    expect(rest - BITE_REACH.tipSheetPx * base).toBeCloseTo(BITE_REACH.bodyHalf - BITE_REACH.overlap, 9);
+    // after the root motion (24 sheet px) the foot still stands outside the tile beside the player (half of 16)
+    expect(rest - 24 * base).toBeGreaterThanOrEqual(8);
   });
 });
