@@ -4215,6 +4215,24 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
+  /**
+   * The fires that light a painted land's pool now: a camp's built fire, and every fire on the map or of her own that burns, dimmed with its
+   * last wood (STAGE_LOOK's glow). Their light stands on the hearth, where the fire's pool stood in the light layer.
+   */
+  private fireLights(s: GameSession): PoolLight[] {
+    const out: PoolLight[] = [];
+    let seed = 21;
+    for (const f of this.fires.values()) {
+      if (!f.spr.visible || f.stage === 'out') continue;
+      out.push({ x: f.spr.x, y: f.spr.y - 4, kind: 'fire', seed: seed++, share: STAGE_LOOK[f.stage].glow / STAGE_LOOK.full.glow });
+    }
+    for (const [id, spr] of this.campArt) {
+      if (this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
+      out.push({ x: spr.x, y: spr.y - 4, kind: 'fire', seed: seed++ });
+    }
+    return out;
+  }
+
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
     if (!this.lantern && !this.pool) return;
@@ -4246,16 +4264,18 @@ export class WorldScene extends Phaser.Scene {
           for (const [i, one] of t.split(';').entries()) {
             const [cx, cy] = one.split(',').map(Number);
             const want = kinds[Math.min(i, kinds.length - 1)] ?? '';
-            const kind = (['lantern', 'torch', 'lamp'].includes(want) ? want : 'lantern') as PaintedLightKind;
+            const kind = (['lantern', 'torch', 'lamp', 'fire'].includes(want) ? want : 'lantern') as PaintedLightKind;
             if (Number.isFinite(cx) && Number.isFinite(cy)) lights.push({ x: (painted.x0 + cx! + 0.5) * 16, y: (painted.y0 + cy! + 0.5) * 16, kind, seed: 1 + i });
           }
         }
         // the same from the page, for a measure that changes the lights between frames: window.__testlights = [{ c, r, kind }]
         for (const [i, d] of ((window as unknown as { __testlights?: { c: number; r: number; kind: string }[] }).__testlights ?? []).entries()) {
-          const kind = (['lantern', 'torch', 'lamp'].includes(d.kind) ? d.kind : 'lantern') as PaintedLightKind;
+          const kind = (['lantern', 'torch', 'lamp', 'fire'].includes(d.kind) ? d.kind : 'lantern') as PaintedLightKind;
           lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
         }
       }
+      // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out)
+      lights.push(...this.fireLights(s));
       this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing() });
       return;
     }
