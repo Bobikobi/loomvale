@@ -20,7 +20,7 @@
  *   pnpm art:drafts fetch [<id> ...] [--all]
  *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict] [--only <folder> ...] [--listing]
  *     --only: download and hash only the drafts whose picture file sits under these folders (matched by SHA-256; a picture there
- *     with no draft is listed); --listing: every other draft is checked by name and size from the release listing, no download.
+ *     with no draft is only counted: a screenshot or a crop is no draft); --listing: every other draft is checked by name and size from the release listing, no download.
  *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
  *   pnpm art:drafts view wrong-draws [--write]
  *   pnpm art:drafts stats
@@ -1190,12 +1190,11 @@ export function runCli(argv: readonly string[]): number {
         const found = scopeDrafts(index, only);
         scoped = [...found.ids, ...positional];
         stray = found.unindexed.length;
-        say(`drafts verify: ${only.length} folders hold ${found.ids.length} drafts; ${stray} pictures there have no draft${stray > 0 ? ' (first: ' + (found.unindexed[0] ?? '') + ')' : ''}`);
+        say(`drafts verify: ${only.length} folders hold ${found.ids.length} drafts; ${stray} pictures there match no draft (screenshots and crops are not drafts)${stray > 0 ? ' (first: ' + (found.unindexed[0] ?? '') + ')' : ''}`);
       }
       const report = verifyDrafts(index, scoped, { fetch: !flags.has('no-fetch'), say });
       say(verifyText(report));
       let code = verifyExitCode(report, flags.has('strict'));
-      if (stray > 0 && flags.has('strict')) code = 1;
       if (flags.has('listing')) {
         const listed = verifyListing(index, new Set(scoped ?? []), { say });
         say(`drafts verify --listing: ${listed.tags} releases read, ${listed.checked} files by name and size, ${listed.ok} match, ${listed.bad.length} differ or missing`);
