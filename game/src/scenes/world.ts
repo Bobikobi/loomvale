@@ -1600,7 +1600,7 @@ export class WorldScene extends Phaser.Scene {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
       const fit = (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
-      f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night ? DEPTH.shade + 0.8 : f.baseDepth).setVisible(true);
+      f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
       if (!RICH.motion) f.pv.setFrame(0);
       f.spr.setVisible(false);
       f.pvOn = true;
@@ -1647,9 +1647,21 @@ export class WorldScene extends Phaser.Scene {
     return f;
   }
 
+  /**
+   * Where a fire's own pieces stand at night: over the night's shade, so the light has a source; on a painted land over the lights' pool too (DEPTH.glow), so a fire's
+   * own light falls on its ring and not again on its flame and stones, whose look is already lit (#1204).
+   */
+  private fireNightDepth(): number {
+    return app.painted && this.pool ? DEPTH.glow : DEPTH.shade;
+  }
+
   /** Flames only while the kernel says the fire burns; in a burn's last minutes the embers dim and slow. */
   private refreshFires(s: GameSession): void {
     this.ensureOwnFire(s);
+    const over = this.fireNightDepth();
+    // the camp's built fire stands over the pool at night as the map's fires do
+    const nightOver = this.night > 0.15 && over !== DEPTH.shade;
+    for (const [id, spr] of this.campArt) if (this.b.camps[id]?.slot === 'fire') spr.setDepth(nightOver ? over + 0.8 : spr.y);
     for (const [id, f] of this.fires) {
       const stage = fireStage(this.b, s.state, id, s.tick);
       const l = STAGE_LOOK[stage];
@@ -1677,10 +1689,10 @@ export class WorldScene extends Phaser.Scene {
       f.flame.setAlpha(l.alpha).setScale(sx, sy);
       f.baseX = sx;
       f.baseY = sy;
-      f.spr.setDepth(night ? DEPTH.shade + 0.8 : f.baseDepth);
+      f.spr.setDepth(night ? over + 0.8 : f.baseDepth);
       this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && s.state.player.own === null);
-      f.flame.setDepth(night ? DEPTH.shade + 1 : f.baseDepth + 0.01);
-      f.sparks?.setDepth(night ? DEPTH.shade + 0.9 : f.baseDepth + 0.02);
+      f.flame.setDepth(night ? over + 1 : f.baseDepth + 0.01);
+      f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // with the light layer on, the fire's pool lights its ring; the old soft disc would light it twice
       f.nightLight.setAlpha(f.light ? 0 : NIGHT_LIGHT[stage] * this.night);
       // the last wood cools the tongue; a change from one tint to another (low to embers) is a tint too
@@ -1702,10 +1714,10 @@ export class WorldScene extends Phaser.Scene {
         const share = stage === 'full' ? 1 : stage === 'steady' ? 0.7 : 0.4;
         f.sparks.frequency = this.flicker ? emberEvery(this.flicker, share) : stage === 'full' ? 550 : stage === 'steady' ? 800 : 1300;
       }
-      f.pop?.setDepth(night ? DEPTH.shade + 0.95 : f.baseDepth + 0.03);
+      f.pop?.setDepth(night ? over + 0.95 : f.baseDepth + 0.03);
       if (f.smoke) {
         f.smoke.emitting = stage === 'full' || stage === 'steady' || stage === 'low';
-        f.smoke.setDepth(night ? DEPTH.shade + 0.7 : f.baseDepth + 0.005);
+        f.smoke.setDepth(night ? over + 0.7 : f.baseDepth + 0.005);
       }
       f.stage = stage;
     }
