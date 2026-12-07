@@ -261,7 +261,6 @@ export class PaintedBlades {
     this.seats.set(o, im);
   }
 
-  /** Whether a placed thing lies on the ground like a log: a kit log, or one of the painting's pieces drawn in dead wood's brown (a stone or a snag in the painting is kind 'rock' or 'snag'). Read once per drawing. */
   /** Whether a placed sprite stands in the grass and gets the grass's own height as its foot band: a plate bush, tree, rock or snag, or a kit prop (not a log, which lies). */
   private stands(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): boolean {
     const tk = a.texture.key;
@@ -270,6 +269,7 @@ export class PaintedBlades {
     return STANDS_KIND.has(a.getData('kind') as string) && !this.lying(a);
   }
 
+  /** Whether a placed thing lies on the ground like a log: a kit log, or one of the painting's pieces drawn in dead wood's brown (a stone or a snag in the painting is kind 'rock' or 'snag'). Read once per drawing. */
   private lying(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): boolean {
     const tk = a.texture.key;
     if (LYING.test(tk)) return true;
@@ -695,6 +695,7 @@ export class PaintedBlades {
     this.thingsAt = now;
     const world = this.world!;
     const near = this.fig?.ax ?? 0;
+    const nearY = this.fig?.ay ?? 0;
     this.placed();
     const out: Thing[] = [];
     const near_: [number, Phaser.GameObjects.Sprite][] = [];
@@ -706,7 +707,7 @@ export class PaintedBlades {
       if (!t) continue;
       t.on = this.footing(t);
       out.push(t);
-      if (t.on) near_.push([Math.abs(t.ax - near), a]);
+      if (t.on) near_.push([Math.hypot(t.ax - near, t.ay - nearY), a]);
     }
     // the nearest few stand in the grass with a skirt of their own; the rest are left as they were
     this.tracked = near_.sort((u, v) => u[0] - v[0]).slice(0, SKIRTED).map((u) => u[1]);
