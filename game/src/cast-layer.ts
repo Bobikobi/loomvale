@@ -73,6 +73,8 @@ const STANDING_KEY = 'cast-standing';
 
 /** Frames whose alpha is too faint to cast: a hidden thing, a ghost, a growing node. */
 const MIN_ALPHA = 0.02;
+/** the least time between two cuts of the clouds' lift into a plane's canvas (a drift of 1.8 units a second moves under half a unit in it) */
+const LIFT_EVERY_MS = 250;
 
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
 interface Draw {
@@ -98,6 +100,8 @@ interface Plane {
   base?: HTMLCanvasElement;
   /** the lift's key the canvas shows now */
   liftKey: string;
+  /** when the lift was last cut again (ms): a drift makes the key change a few times a second, and each cut is a whole canvas upload */
+  liftAt?: number;
   /** the corner the canvas lies at, world units */
   at: { x: number; y: number };
 }
@@ -327,7 +331,7 @@ export class CastLayer {
       if (sig[name] !== p.painted) {
         this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
         p.painted = sig[name];
-      } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey) this.relift(p, this.multiply.lift);
+      } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
       for (let i = 0; i < p.used; i++) {
         const cell = p.cells[i]!;
         if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.multiply.tint).setAlpha(1);
@@ -581,6 +585,7 @@ export class CastLayer {
     ctx.drawImage(p.base, 0, 0);
     ctx.restore();
     p.liftKey = lift.key();
+    p.liftAt = performance.now();
     if (p.liftKey) lift.paint(ctx, p.at.x, p.at.y, this.density);
     this.version++;
     p.tex.refresh();

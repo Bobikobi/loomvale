@@ -1,5 +1,5 @@
 /**
- * The shine on the painted land (painted-shine-core.ts has the numbers): per reflective piece one ADD image over the piece, cut from its own brightest texels, at the hour's gain times the sun strength
+ * The shine on the painted land (painted-shine-core.ts has the numbers): per reflective piece one ADD image over the piece, cut from its own texels (a hot spot and rim on glass, a lit line on metal, a rim and waterline on wet stone), at the hour's gain times the sun strength
  * where the piece stands (the weather's share and the cloud's shade over it, painted-sun.ts). The piece's own sprite is the source, so a streamed land's piece shines once its picture is there and stops when it goes.
  */
 import * as Phaser from 'phaser';
@@ -66,7 +66,8 @@ export class PaintedShine {
       const show = a > 0.002 && !!key && e.spr.visible;
       e.img.setVisible(show);
       if (!show) continue;
-      e.img.setAlpha(a).setTint(tint);
+      // the sprite's depth moves (a low piece sinks under the figure beside it): the glint goes with it
+      e.img.setAlpha(a).setTint(tint).setDepth(e.spr.depth + 0.01);
       this.shown[e.piece.cls] = Math.max(this.shown[e.piece.cls]!, a);
     }
   }

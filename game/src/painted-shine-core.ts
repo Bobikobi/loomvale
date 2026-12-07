@@ -2,11 +2,11 @@
  * The shine of what reflects light on the painted land (valley, public #1076; the owner, 30.11 and 06.12; light rule L14). One sun strength (painted-sun.ts) drives it together with the cast
  * shadows: the same S that deepens a shadow at noon brightens the glass, and a cloud's shade or a grey day takes both away.
  *
- * L14's four classes, no more: water (its own shader, painted.ts), glass (+12 L* at the peak), metal (+8), wet stone (+6). Polished stone and everything that only looks bright (wood, bark, leaves,
+ * L14's four classes, no more: water (its own shader, painted.ts), glass (+20 L* at the peak), metal (+14), wet stone (+10). Polished stone and everything that only looks bright (wood, bark, leaves,
  * thatch, grass, cloth, dry rock, plate metal built into a wall) is out.
  *
- * How it lies on the picture: per reflective piece one small mask cut from the piece's own pixels - the brightest tenth of its texels (the rim of a stone, the pane's own light) - drawn over the
- * piece with ADD, in the sun's colour, at the class's gain for the hour times S. No new art and no pass: a glint is the piece's own best texels made brighter.
+ * How it lies on the picture: per reflective piece one small mask cut from the piece's own pixels, in a shape per class (glass: a hot spot, a sun-side rim and a sheen on each pane; metal: a lit line along the sun-facing edge;
+ * wet stone: a lit top rim and a bright waterline) - drawn over the piece with ADD, in the sun's colour, at the class's gain for the hour times S. No new art and no pass: a glint is the piece's own texels made brighter.
  * This file is the numbers and the mask; no Phaser here.
  */
 import { OVERCAST } from './painted-sun';
