@@ -107,7 +107,7 @@ import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, TRAIL_MS, type BitePlan, SNAP, biteLead, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf } from '../bite-plan';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, type BitePlan, SNAP, biteLead, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf } from '../bite-plan';
 import { flashFrames, hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -3752,8 +3752,13 @@ export class WorldScene extends Phaser.Scene {
     const art = h?.art;
     if (!h || !art || !RICH.motion) return false;
     const now = this.time.now;
-    if (art.bite || art.feint || (art.lastLeap !== undefined && now - art.lastLeap < 1500)) return true;
+    if (art.bite || art.feint || this.leaptNow(h, now)) return true;
     return this.startBite(h, undefined, now);
+  }
+
+  /** Whether the drawn wolf's last leap is the one a `hurt` told now belongs to. */
+  private leaptNow(h: (typeof this.hazards)[number], now: number): boolean {
+    return h.art?.lastLeap !== undefined && now - h.art.lastLeap < LEAP_COVERS_MS;
   }
 
   /**
@@ -4218,10 +4223,11 @@ export class WorldScene extends Phaser.Scene {
       const pose = hunting && this.bites ? this.bites.pose(rule.id, this.time.now, RICH.motion) : undefined;
       const [ux, uy] = this.towardPlayer(x, y);
       if (pose) flinch = [ux * pose.flinch, uy * pose.flinch];
-      // the leap is the sheet's own: no code lunge over it
+      // the leap is the sheet's own: no code lunge over it, nor after it for the same bite
+      const leapt = h.art?.bite !== undefined || this.leaptNow(h, now);
       const snap = SNAP.px / Math.max(1, this.b.params.hazard.predator.telegraph?.lunge_px ?? SNAP.px);
-      const lx = pose && !h.art?.bite ? ux * pose.lunge * snap : 0;
-      const ly = pose && !h.art?.bite ? uy * pose.lunge * snap : 0;
+      const lx = pose && !leapt ? ux * pose.lunge * snap : 0;
+      const ly = pose && !leapt ? uy * pose.lunge * snap : 0;
       const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
       const px = Math.round((x + 0.5) * T + bx + lx);
       const py = Math.round(bottom + by + ly);

@@ -21,6 +21,9 @@ export const LEAP_PEAK_PX = 3;
 /** After its last frame the wolf stands this long where it landed, then backs off to where it rests (it never stays over the figure). */
 export const LAND_HOLD_MS = 120;
 
+/** A `hurt` the kernel tells this soon after a leap began is that leap's own bite: no second leap and no code lunge are drawn for it. */
+export const LEAP_COVERS_MS = 1500;
+
 /** How long the eye's trail lasts on the leap, ms (the owner's liked demo: gone within about 250). */
 export const TRAIL_MS = 250;
 
