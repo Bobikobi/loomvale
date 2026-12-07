@@ -31,7 +31,7 @@ export function predatorSpriteAt(b: Bundle, rule: Hazard, tick: number): [number
 /**
  * The bank wolf's eyes at night, the owner's pick of 2026-10-16 (still 3 of
  * docs/design/frames/2026-10-16-wolf-eyes.md): two eyes 2x2 game px, 2 px apart, steady at full
- * strength, in a soft glow of whole-pixel rings. The red is off the core palette by the owner's
+ * strength, in a soft round glow. The red is off the core palette by the owner's
  * exception to the style compass (DECISIONS.md): no other light, eye pair or prop takes it, so it
  * is written here and nowhere else.
  */
@@ -41,31 +41,56 @@ export const WOLF_EYES = {
   gap: 2,
   /** the steady glow: the red added as light at these strengths, in rings 1, 2 and 3 px out */
   halo: [0.4, 0.2, 0.08],
-  /** the flare as the wolf sees the player: two rings wider, and every ring brighter */
-  flare: [0.9, 0.65, 0.45, 0.28, 0.12],
+  /** the flare as the wolf sees the player: one ring wider, and every ring brighter (it never reaches past GLOW_REACH) */
+  flare: [0.9, 0.6, 0.32, 0.14],
 } as const;
 
+/** The most art px a glow reaches from the eye's own 2x2 (the manager's check on the leap clip, 07.12); the rings are no longer than this. */
+export const GLOW_REACH = 4;
+
+/** Texture pixels to the art px in a glow texture: the falloff is drawn finer than the game's grid so it has no stair-step edge. */
+export const GLOW_SUB = 4;
+
 /**
- * A glow around the two eyes as a texture: its size, and each pixel it lights with the strength
- * of its ring, by the distance from the pixel's middle to the nearer eye. The eyes are left clear.
+ * How strongly the glow lights a point `d` art px from the eye's box: the first ring's strength next to the eye, easing through the
+ * ring strengths (each at its ring's middle) down to nothing at `rings.length` px, and 0 beyond. A round fall-off with no edge.
  */
-export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2): { w: number; h: number; px: { x: number; y: number; a: number }[] } {
-  const { size, gap } = WOLF_EYES;
+export function glowAt(d: number, rings: readonly number[]): number {
   const r = rings.length;
+  if (d >= r) return 0;
+  if (d <= 0.5) return rings[0]!;
+  const i = Math.floor(d - 0.5);
+  const lo = rings[i]!;
+  const hi = i + 1 < r ? rings[i + 1]! : 0;
+  const hiAt = i + 1 < r ? i + 1.5 : r;
+  const loAt = i + 0.5;
+  return lo + ((hi - lo) * (d - loAt)) / (hiAt - loAt);
+}
+
+/**
+ * A soft round glow around the eye (or the pair) as a texture, `GLOW_SUB` texture pixels to the art px: each pixel takes `glowAt` of
+ * its distance (in art px, from the pixel's middle) to the nearer eye box, so the light is round, fades to nothing at the last ring
+ * and never reaches more than `GLOW_REACH` art px from an eye. The eyes themselves are left clear (the sheet or the eye image draws them).
+ * `w` and `h` are in art px; `px` are in texture pixels.
+ */
+export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2): { w: number; h: number; sub: number; px: { x: number; y: number; a: number }[] } {
+  const { size, gap } = WOLF_EYES;
+  const r = Math.min(rings.length, GLOW_REACH);
+  const sub = GLOW_SUB;
   // the drawn wolf (#847) shows one eye from the side, and its two eyes sit closer than the old pair: one glow point, `eyes` 1
   const starts = eyes === 2 ? [r, r + size + gap] : [r];
   const w = (eyes === 2 ? 2 * size + gap : size) + 2 * r;
   const h = size + 2 * r;
   const out = (v: number, lo: number) => Math.max(lo - v, 0, v - (lo + size));
   const px: { x: number; y: number; a: number }[] = [];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const d = Math.min(...starts.map((ex) => Math.hypot(out(x + 0.5, ex), out(y + 0.5, r))));
-      const ring = Math.ceil(d) - 1;
-      if (d > 0 && ring < r) px.push({ x, y, a: rings[ring]! });
+  for (let y = 0; y < h * sub; y++) {
+    for (let x = 0; x < w * sub; x++) {
+      const d = Math.min(...starts.map((ex) => Math.hypot(out((x + 0.5) / sub, ex), out((y + 0.5) / sub, r))));
+      const a = d > 0 ? glowAt(d, rings.slice(0, r)) : 0;
+      if (a > 0) px.push({ x, y, a });
     }
   }
-  return { w, h, px };
+  return { w, h, sub, px };
 }
 
 /**

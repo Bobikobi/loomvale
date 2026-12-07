@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { ROOT_EASE_MS, WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { ROOT_EASE_MS, WalkWatch, biteStand, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
@@ -117,15 +117,62 @@ describe('the feet stay where the wolf stands, in every view and flipped', () =>
   });
 });
 
+describe('where a wolf rests before a bite', () => {
+  const T = 16;
+  const rests = (dx: number, dy: number, heading: [number, number] = [0, 1]) => {
+    const [px, py] = biteStand(dx, dy, 19.7, 22, T, heading);
+    return [dx + px, dy + py];
+  };
+
+  test('beside the player it rests far enough that the leap ends at the neighbour tile, never nearer', () => {
+    const [x, y] = rests(16, 0);
+    expect(x).toBeCloseTo(19.7, 9);
+    expect(y).toBe(0);
+    // from the left the same, mirrored
+    expect(rests(-12, 3)[0]).toBeCloseTo(-19.7, 9);
+    // after the root motion (4.5 px toward the player) and the head's reach (6.2) the head is still a tile's half off the middle
+    expect(Math.abs(rests(16, 0)[0]) - 4.5 - 6.2).toBeGreaterThanOrEqual(T / 2);
+  });
+
+  test('above or below it rests a tile and the lunge off, so the lunge ends on the tile edge, never on the player\'s tile', () => {
+    expect(rests(0, -16)).toEqual([0, -22]);
+    expect(rests(3, 4)[1]).toBe(22);
+    expect(Math.abs(rests(0, -16)[1]) - 6).toBeGreaterThanOrEqual(T);
+  });
+
+  test('a wolf on the player\'s own tile is pushed back the way it came', () => {
+    expect(rests(0, 0, [0, 1])).toEqual([0, -22]);
+    expect(rests(0, 0, [0, -1])).toEqual([0, 22]);
+    expect(rests(0, 0, [-1, 0])[0]).toBeCloseTo(19.7, 9);
+  });
+
+  test('a wolf that already rests clear, or a tile off on the other axis, is left where it is', () => {
+    expect(biteStand(30, 0, 19.7, 22, T, [1, 0])).toEqual([0, 0]);
+    expect(biteStand(0, 30, 19.7, 22, T, [1, 0])).toEqual([0, 0]);
+    expect(biteStand(16, 16, 19.7, 22, T, [1, 0])).toEqual([0, 0]);
+    expect(biteStand(20, 0, 19.7, 22, T, [1, 0])).toEqual([0, 0]);
+  });
+
+  test('the push never moves the wolf toward the player, and is continuous: nearer is never rested nearer', () => {
+    for (let d = 0.5; d < 40; d += 0.5) {
+      const [px] = biteStand(d, 0, 19.7, 22, T, [1, 0]);
+      expect(px).toBeGreaterThanOrEqual(0);
+      expect(d + px).toBeGreaterThanOrEqual(19.7 - 1e-9);
+    }
+  });
+});
+
 describe('the glow on the drawn eye', () => {
   test('one glow point has the pair its rings and one eye wide, the same strengths', () => {
     const pair = glowPixels(WOLF_EYES.halo);
     const one = glowPixels(WOLF_EYES.halo, 1);
     expect(one.h).toBe(pair.h);
     expect(one.w).toBe(WOLF_EYES.size + 2 * WOLF_EYES.halo.length);
-    expect(new Set(one.px.map((p) => p.a))).toEqual(new Set(WOLF_EYES.halo));
+    expect(Math.max(...one.px.map((p) => p.a))).toBeLessThanOrEqual(WOLF_EYES.halo[0]!);
     // the eye itself is left clear
-    expect(one.px.some((p) => p.x >= WOLF_EYES.halo.length && p.x < WOLF_EYES.halo.length + WOLF_EYES.size && p.y >= WOLF_EYES.halo.length && p.y < WOLF_EYES.halo.length + WOLF_EYES.size)).toBe(false);
+    const from = WOLF_EYES.halo.length * one.sub;
+    const to = from + WOLF_EYES.size * one.sub;
+    expect(one.px.some((p) => p.x >= from && p.x < to && p.y >= from && p.y < to)).toBe(false);
   });
 });
 

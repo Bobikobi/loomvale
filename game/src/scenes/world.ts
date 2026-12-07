@@ -101,8 +101,8 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
-import { joltOf } from '../jolt';
+import { GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { edgeAlpha, joltOf } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
@@ -123,7 +123,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, oneShotFrame, raceClips, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, oneShotFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -447,6 +447,8 @@ export class WorldScene extends Phaser.Scene {
   private foeBars!: FoeBarLayer;
   /** the old picture's dark frame, drawn under the cut-out instead of as a filter over everything (WebGL) */
   private vignette: Phaser.GameObjects.Image | undefined;
+  /** the wound's edge tint (`edgeTint`), made on the first wound */
+  private hurtEdge: Phaser.GameObjects.Image | undefined;
   /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
   private grade: GradePass | undefined;
   private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
@@ -616,6 +618,8 @@ export class WorldScene extends Phaser.Scene {
       /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until the wolf walks off at `freed` */
       bite?: { found: FoundCreature; start: number };
       root?: { shift: number; freed?: number };
+      /** how far the wolf is held back from the kernel's place while it hunts, so its bite ends at the player's neighbour tile (`biteStand`), easing out after */
+      back?: [number, number];
     };
     /** what stays of a predator by day: its den mouth and the prints along its round */
     marks?: Phaser.GameObjects.Image[];
@@ -973,9 +977,11 @@ export class WorldScene extends Phaser.Scene {
     });
     for (const [tex, rings, eyes] of [['fx-wolf-halo', WOLF_EYES.halo, 2], ['fx-wolf-flare', WOLF_EYES.flare, 2], ['fx-wolf-halo1', WOLF_EYES.halo, 1], ['fx-wolf-flare1', WOLF_EYES.flare, 1]] as const) {
       const glow = glowPixels(rings, eyes);
-      make(tex, glow.w, glow.h, () => {
+      make(tex, glow.w * glow.sub, glow.h * glow.sub, () => {
         for (const p of glow.px) g.fillStyle(red, p.a).fillRect(p.x, p.y, 1, 1);
       });
+      // drawn finer than the grid and smoothed, so the light is round: no square edge (the glow's own image sits at 1/sub scale, `glow()`)
+      this.textures.get(tex).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
     // the "!" over a predator that has just seen the player: paper in a dark outline, so it reads by night and by day
     make('fx-bang', 4, 10, () => {
@@ -1388,7 +1394,7 @@ export class WorldScene extends Phaser.Scene {
         const rule = p.id === undefined ? undefined : hazardsOf(this.b).find((h) => h.id === p.id);
         // a walking wolf shows only its eyes at night: the pair over its glow, and the flare as it sees the player
         const glow = (tex: string, depth: number) =>
-          this.add.image(cx, bottom - unit.h / 2, tex).setOrigin(0.5).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+          this.add.image(cx, bottom - unit.h / 2, tex).setOrigin(0.5).setScale(1 / GLOW_SUB).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
         // a wolf with all its drawn sheets is drawn from them (#847) and keeps one glow point on its own eye; with any sheet missing it stays the 16 px still and its pair
         const creature = p.hazard.kind === 'predator' ? this.drawnCreature(p.sprite) : undefined;
         const eyes = rule?.round && !creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eyes').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
@@ -2520,6 +2526,39 @@ export class WorldScene extends Phaser.Scene {
     const zoom = this.cameras.main.zoom;
     // a fixed layer is still zoomed about the middle of the screen, so it is sized down by the zoom
     img.setTexture('fx-frame').setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom);
+  }
+
+  /**
+   * A wound's red as an edge tint: clear in the middle and at most `HURT_EDGE.peak` at the corners, fading out over `ms` (the camera's own
+   * flash covered the whole screen at full strength for its first frame). One screen-sized image on a small gradient texture, made once.
+   */
+  private edgeTint(ms: number, rgb: readonly [number, number, number]): void {
+    if (!this.textures.exists('fx-hurt-edge')) {
+      const w = 64;
+      const h = 36;
+      const tex = this.textures.createCanvas('fx-hurt-edge', w, h);
+      if (!tex) return;
+      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      const ctx = tex.getContext();
+      const data = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5);
+          const i = 4 * (y * w + x);
+          data.data[i] = rgb[0];
+          data.data[i + 1] = rgb[1];
+          data.data[i + 2] = rgb[2];
+          data.data[i + 3] = Math.round(255 * edgeAlpha(d));
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+      tex.refresh();
+    }
+    const zoom = this.cameras.main.zoom;
+    this.hurtEdge ??= this.add.image(0, 0, 'fx-hurt-edge').setScrollFactor(0).setDepth(DEPTH.fog + 4);
+    this.hurtEdge.setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom).setAlpha(1).setVisible(true);
+    this.tweens.killTweensOf(this.hurtEdge);
+    this.tweens.add({ targets: this.hurtEdge, alpha: 0, duration: ms, onComplete: () => this.hurtEdge?.setVisible(false) });
   }
 
   // ------------------------------------------------------------ session
@@ -4104,8 +4143,9 @@ export class WorldScene extends Phaser.Scene {
       // the leap is the sheet's own: no code lunge over it
       const lx = pose && !h.art?.bite ? ux * pose.lunge : 0;
       const ly = pose && !h.art?.bite ? uy * pose.lunge : 0;
-      const px = Math.round((x + 0.5) * T + lx);
-      const py = Math.round(bottom + ly);
+      const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
+      const px = Math.round((x + 0.5) * T + bx + lx);
+      const py = Math.round(bottom + by + ly);
       if (h.art) {
         // the drawn wolf (#847): the sheet of its heading, walk while it moves and idle while it stands; the glow sits on its own eye
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
@@ -4146,6 +4186,33 @@ export class WorldScene extends Phaser.Scene {
       this.flinch = flinch;
       if (!this.falling) this.standOnFeet();
     }
+  }
+
+  /**
+   * How far a drawn wolf is held back from the kernel's place while it hunts, in world px: it rests where its bite (the leap sheet's
+   * root motion and reach, or the code lunge) ends no nearer than the edge of the tile beside the player, and never on their tile
+   * (`biteStand`). Held exactly while the hunt lasts and eased out after it, so the wolf does not jump back onto its round. Display only.
+   */
+  private biteBack(h: (typeof this.hazards)[number], hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number] {
+    const art = h.art;
+    if (!art) return [0, 0];
+    if (!hunting) {
+      if (art.back) {
+        const k = Math.max(0, 1 - this.game.loop.delta / ROOT_EASE_MS);
+        art.back = k < 0.02 ? undefined : [art.back[0] * k, art.back[1] * k];
+      }
+      return art.back ?? [0, 0];
+    }
+    const dx = fx - this.player.x;
+    const dy = fy - this.player.y;
+    const lunge = RICH.motion ? (this.b.params.hazard.predator.telegraph?.lunge_px ?? 0) : 0;
+    const dir = leapSide(-dx, -dy);
+    const sheet = dir && h.creature && RICH.motion ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
+    // beside the player: half a tile, the head's reach past the feet and the travel of the bite; above or below: a tile and the lunge
+    const reach = sheet?.head ? Math.max(0, Math.abs(sheet.anchor[0] - sheet.head[0]) * baseOf(h.spr)) : 0;
+    const travel = sheet ? Math.abs(rootShift(sheet, baseOf(h.spr))) : lunge;
+    art.back = biteStand(dx, dy, T / 2 + reach + 1 + travel, T + lunge, T, heading);
+    return art.back;
   }
 
   /**
@@ -4651,7 +4718,7 @@ export class WorldScene extends Phaser.Scene {
       // a landing that hurts shows its flash and shake when the feet come down, not at the takeoff
       const landsIn = e.e === 'hurt' && e.by === 'fall' ? this.hopLeft() : 0;
       const shock = () => {
-        if (jolt?.flash) this.cameras.main.flash(jolt.flash.ms, ...jolt.flash.rgb);
+        if (jolt?.flash) this.edgeTint(jolt.flash.ms, jolt.flash.rgb);
         if (jolt?.shake) this.cameras.main.shake(jolt.shake.ms, jolt.shake.intensity);
       };
       if (landsIn > 0) this.time.delayedCall(landsIn, shock);

@@ -373,6 +373,28 @@ export function rootShift(c: Pick<FoundCreature, 'root_dx' | 'flip'>, scale: num
   return c.root_dx * scale * (c.flip ? -1 : 1);
 }
 
+/**
+ * Where a wolf rests before a bite so the bite ends no nearer the player than the edge of the tile beside them (the manager's check on
+ * the leap clip, 07.12): the kernel may put the wolf on the player's own tile, and its lunge or leap then draws it over the figure.
+ * `dx` and `dy` are the wolf's feet minus the player's feet in world px; `clearX` is how far from the player's middle a wolf beside them
+ * must rest (half a tile, the head's reach past its feet, and the travel the bite adds), `clearY` the same above or below (a tile, and
+ * the lunge). Along the axis the wolf is further on it is pushed back, away from the player, to that distance; it is left where it
+ * is when it already rests clear, and always when it is a tile or more off on the other axis. `heading` says which way it came when it
+ * stands exactly on the player. Returns the push to add to the wolf's place, in world px.
+ */
+export function biteStand(dx: number, dy: number, clearX: number, clearY: number, tile: number, heading: readonly [number, number]): [number, number] {
+  // exactly on the player's tile the wolf is pushed back along the way it came
+  const side = dx === 0 && dy === 0 ? Math.abs(heading[0]) > Math.abs(heading[1]) : Math.abs(dx) >= Math.abs(dy);
+  if (side) {
+    if (Math.abs(dy) >= tile || Math.abs(dx) >= clearX) return [0, 0];
+    const dir = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+    return [dir * clearX - dx, 0];
+  }
+  if (Math.abs(dx) >= tile || Math.abs(dy) >= clearY) return [0, 0];
+  const dir = dy !== 0 ? Math.sign(dy) : heading[1] !== 0 ? -Math.sign(heading[1]) : -1;
+  return [0, dir * clearY - dy];
+}
+
 /** The share of a root shift still held `walked` ms after the creature set off: 1 while it stands, easing to 0 over `ROOT_EASE_MS`. */
 export function rootHeld(walked: number): number {
   return walked <= 0 ? 1 : walked >= ROOT_EASE_MS ? 0 : 1 - walked / ROOT_EASE_MS;

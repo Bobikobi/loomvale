@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 
 import type { GameEvent } from '@game/kernel';
-import { SUCCESS_LIGHT_MS, joltOf } from '../src/jolt';
+import { HURT_EDGE, SUCCESS_LIGHT_MS, edgeAlpha, joltOf } from '../src/jolt';
 
 const ev = (e: object): GameEvent => e as GameEvent;
 
@@ -13,6 +13,20 @@ describe('joltOf', () => {
       expect(j?.flash).toBeDefined();
       expect(j?.shake).toBeDefined();
     }
+  });
+
+  test('a wound is an edge tint of 100-150 ms: clear in the middle, at most 0.35 at the edge, never a full-screen flash', () => {
+    for (const motion of [true, false]) {
+      const ms = joltOf(ev({ e: 'hurt' }), motion)?.flash?.ms ?? 0;
+      expect(ms).toBeGreaterThanOrEqual(100);
+      expect(ms).toBeLessThanOrEqual(150);
+    }
+    expect(edgeAlpha(0)).toBe(0);
+    expect(edgeAlpha(HURT_EDGE.clear)).toBe(0);
+    for (let d = 0; d <= 1; d += 0.01) expect(edgeAlpha(d)).toBeLessThanOrEqual(0.35);
+    expect(edgeAlpha(HURT_EDGE.corner)).toBeCloseTo(0.35, 9);
+    // the middle of the picture does not change: alpha 0 over its whole middle
+    for (let d = 0; d <= 0.25; d += 0.01) expect(edgeAlpha(d)).toBe(0);
   });
 
   test('being seen jolts, and is left out under reduced motion', () => {
