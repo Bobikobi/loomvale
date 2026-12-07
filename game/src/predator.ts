@@ -53,9 +53,9 @@ export const WOLF_EYES = {
 export const DRAWN_EYE = {
   size: 2,
   unit: 0.25,
-  halo: [0.5, 0.28, 0.1],
+  halo: [0.2, 0.07],
   /** one ring wider, and every ring brighter */
-  flare: [0.8, 0.5, 0.28, 0.12],
+  flare: [0.4, 0.2, 0.08],
 } as const;
 
 /** The most art px the drawn eye's glow reaches from the eye's own 2x2 (the manager's check on the leap clip, 07.12); the drawn rings are no longer than this. */

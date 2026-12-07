@@ -245,7 +245,9 @@ describe("the bank wolf's eyes", () => {
     expect(DRAWN_EYE.flare.length).toBeGreaterThan(DRAWN_EYE.halo.length);
     DRAWN_EYE.halo.forEach((a, i) => expect(DRAWN_EYE.flare[i]).toBeGreaterThan(a));
     // the strongest light on the drawn wolf stays a soft one: a share of the full red, never the full red
-    expect(DRAWN_EYE.flare[0]).toBeLessThanOrEqual(0.8);
+    expect(DRAWN_EYE.flare[0]).toBeLessThanOrEqual(0.4);
+    // on dark fur the glow's added red stays under the 170 of a red eye: no blob (the manager's check on the recorded frames)
+    expect(DRAWN_EYE.halo[0]! * 255 + 80).toBeLessThan(170);
     const halo = glowPixels(DRAWN_EYE.halo, 1, DRAWN_EYE.size);
     expect([halo.w, halo.h]).toEqual([DRAWN_EYE.size + 2 * DRAWN_EYE.halo.length, DRAWN_EYE.size + 2 * DRAWN_EYE.halo.length]);
     // across the whole texture, in game px: a pixel is `unit` game px, and the glow spans no more than eye + 2 * 4 art px
