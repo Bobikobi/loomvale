@@ -785,6 +785,8 @@ const WALK_BUDGET_MS = 8;
  * and the sprite's focus keeps the frame's centre. Returns the margin on each side (frame pixels) the mask's place must add. Held off by `nobucket4b`.
  */
 const FILTER_BUCKET = 128;
+/** whether the grass mask's columns are the frame's own (true) or the mirrored sprite's (false); read off a rig's still */
+const GRASSCUT_FLIP_IN_FRAME = false;
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
 function bucketUp(n: number): number {
@@ -952,6 +954,8 @@ export class PaintedMount {
   seeGrow: number = SEE_LOCAL.grow;
   seeEdge: number = SEE_LOCAL.edge;
   private seeCam?: Phaser.Cameras.Scene2D.Camera;
+  /** the grass's cut on the figure: a mask in the figure's own frame pixels (white where the grass hides her), see grassCut */
+  private grassMask?: { img: Phaser.GameObjects.Image; ctrl: unknown; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
   private seeMasks = new Map<Phaser.GameObjects.Sprite, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number }>();
@@ -1285,6 +1289,7 @@ export class PaintedMount {
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
+      this.stepGrassCut();
       this.stepWoods();
     });
     const scene = this.scene;
@@ -1742,11 +1747,10 @@ export class PaintedMount {
     const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
     const foot = (p.depth - oy) * ART;
     const wall = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, foot - 1) : undefined;
-    // the grass hides her bottom by its own height (blades.hide, art px): the same crop, at the higher of the two rows
-    const hide = Math.round(this.blades?.hide ?? 0);
-    const grass = hide > 0 && !this.world.falling && (this.footed || !p.isCropped) ? foot - hide : undefined;
-    const row = wall === undefined ? grass : grass === undefined ? wall : Math.min(wall, grass);
-    if (row === undefined) {
+    // the grass's edge on her (blades.edge): her sprite is masked along the blades' tips (stepGrassCut); her eight rim copies, which a mask would cost nine filters for, are cut flat at the highest tip
+    const high = this.blades?.edge?.high;
+    const grass = high !== undefined && !this.world.falling && (this.footed || !p.isCropped) ? high : undefined;
+    if (wall === undefined && grass === undefined) {
       if (this.footed) {
         p.setCrop();
         for (const e of this.edge) e.setCrop();
@@ -1754,10 +1758,16 @@ export class PaintedMount {
       }
       return;
     }
-    for (const s of [p, ...this.edge]) {
+    [p, ...this.edge].forEach((s, i) => {
+      const g = i > 0 ? grass : undefined;
+      const row = wall === undefined ? g : g === undefined ? wall : Math.min(wall, g);
+      if (row === undefined) {
+        s.setCrop();
+        return;
+      }
       const step = s.scaleY * ART;
       s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
-    }
+    });
     if (wall !== undefined) this.contact?.setVisible(false);
     this.footed = true;
   }
@@ -4290,6 +4300,75 @@ export class PaintedMount {
     const m = { img, ctrl, k: 0, padX, padY };
     this.seeMasks.set(s, m);
     return m;
+  }
+
+  /**
+   * The mask on her sprite along the grass's edge: per column of her frame, white from the topmost pixel of the blades standing there down (blades.edge, in land art px), so what covers her
+   * body is the grass already drawn round her. Off while there is no edge, and while a fall or the wall's footing crops her.
+   */
+  private stepGrassCut(): void {
+    const p = this.world.player;
+    const e = this.blades?.edge;
+    if (!e || !p.visible || this.world.falling) {
+      this.grassCut(undefined);
+      return;
+    }
+    const [ox, oy] = this.origin;
+    this.grassCut((ctx, w, h) => {
+      const sx = p.scaleX * ART;
+      const sy = p.scaleY * ART;
+      const left = (p.x - ox) * ART - p.originX * w * sx;
+      const top = (p.y - oy) * ART - p.originY * h * sy;
+      ctx.fillStyle = '#fff';
+      for (let c = 0; c < w; c++) {
+        const col = p.flipX && !GRASSCUT_FLIP_IN_FRAME ? w - 1 - c : c;
+        const tip = e.tips[Math.floor(left + (col + 0.5) * sx) - e.x0];
+        if (tip === undefined || !Number.isFinite(tip)) continue;
+        const row = Math.max(0, Math.round((tip - top) / sy));
+        if (row < h) ctx.fillRect(c, row, 1, h - row);
+      }
+    });
+  }
+
+  /**
+   * The grass hides the figure's bottom: an inverted mask in her frame's own pixels, white where the grass hides her (the see-through window's way, on the figure). `fill` paints the white
+   * on the mask's canvas (frame pixels, 0 to w across, 0 to h down); undefined takes the mask off.
+   */
+  grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
+    const w = this.world;
+    const p = w.player;
+    if (!fill) {
+      const m = this.grassMask;
+      if (!m) return undefined;
+      const list = p.filters?.internal;
+      if (list) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
+      m.img.destroy();
+      this.grassMask = undefined;
+      return undefined;
+    }
+    if (!this.grassMask) {
+      const fw = p.width;
+      const fh = p.height;
+      const key = 'painted:grasscut';
+      if (w.textures.exists(key)) w.textures.remove(key);
+      const tex = w.textures.createCanvas(key, fw, fh);
+      if (!tex) return undefined;
+      const img = new Phaser.GameObjects.Image(w, 0, 0, key);
+      p.enableFilters();
+      const list = p.filters?.internal;
+      if (!list) return undefined;
+      this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
+      const ctrl = list.addMask(img, true, this.seeCam, 'local');
+      const [padX, padY] = bucketFilter(p);
+      img.setPosition(fw / 2 + padX, fh / 2 + padY);
+      this.grassMask = { img, ctrl, tex, padX, padY, w: fw, h: fh };
+    }
+    const m = this.grassMask;
+    const ctx = m.tex.getContext();
+    ctx.clearRect(0, 0, m.w, m.h);
+    fill(ctx, m.w, m.h);
+    m.tex.refresh();
+    return { w: m.w, h: m.h, padX: m.padX, padY: m.padY };
   }
 
   private dropSeeMask(s: Phaser.GameObjects.Sprite): void {

@@ -50,6 +50,8 @@ const SEAT_DEPTH = 0.546;
  * field gives at its own foot (a tall clump, the smaller clump at a patch's edge, the short tuft), so the height it hides is that drawing's own and follows the grass under the foot; a bare foot (a
  * path, a stone) gets none. The skirt leans with the gust and parts round the walker like every blade.
  */
+/** columns each way a blade's top is spread over, so the gaps between a tuft's strands close under its tips */
+const EDGE_SPREAD = 3;
 const SKIRT = { step: 6, reach: 7, front: 2, rows: 2 } as const;
 
 export interface BladesLoad {
@@ -132,12 +134,12 @@ export class PaintedBlades {
   /** the foot skirt of the walker (see SKIRT) and whether the rule is on (the stills switch it to compare) */
   private readonly skirt: Blade[] = [];
   rule = true;
-  /** the share of the skirt's own blade height that is cut off the walker's bottom (the rest of the hide is the blades' own, ragged); the stills try values */
-  cutK = 0.75;
-  /** the rows of the walker's bottom the grass hides now, in art px (eased); read by the footing pass that crops her */
-  hide = 0;
-  /** where `hide` is heading (art px), for the stills to wait on */
-  hideGoal = 0;
+  /**
+   * The edge of what the grass hides on the walker, read by the footing pass: per land art column from `x0`, the row (land art y) of the topmost drawn pixel of the skirt's blades, spread
+   * `EDGE_SPREAD` columns each way so the gaps between a tuft's strands close; `high` is the highest such row. undefined while there is no skirt (a bare foot, the rule off).
+   */
+  edge: { x0: number; tips: Float32Array; high: number } | undefined;
+  private readonly topsOf = new Map<string, Int16Array>();
   /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
   private keeps: Occluder[] = [];
   private occ: Occluder[] = [];
@@ -588,8 +590,6 @@ export class PaintedBlades {
       b.spr.setVisible(false);
       this.skirt.push(b);
     }
-    let sum = 0;
-    let count = 0;
     this.skirt.forEach((b, slot) => {
       const on = show && slot < n;
       if (!on) {
@@ -613,8 +613,6 @@ export class PaintedBlades {
         b.gh = p.h;
         b.shown = 99;
       }
-      sum += b.gh;
-      count++;
       b.fx = fx;
       b.fy = fy;
       b.spr.setPosition(this.x + fx / this.art, this.y + fy / this.art);
@@ -623,10 +621,61 @@ export class PaintedBlades {
       b.spr.setDepth(dc + fy / this.art + 0.02 + b.spec.tie);
       this.sway(b, ft.ax, ft.ay, t, dt, wind);
     });
-    const goal = count > 0 ? (sum / count) * this.cutK : 0;
-    this.hideGoal = goal;
-    this.hide += (goal - this.hide) * (1 - Math.exp(-dt / 0.1));
-    if (goal === 0 && this.hide < 0.5) this.hide = 0;
+    this.edge = show ? this.skirtEdge(ft, n) : undefined;
+  }
+
+  /** A frame's topmost opaque row in each of its columns, -1 where a column is empty (read once per frame of a texture). */
+  private topsFor(f: Phaser.Textures.Frame): Int16Array | null {
+    const key = `${f.texture.key}|${f.name}`;
+    const had = this.topsOf.get(key);
+    if (had) return had;
+    const m = this.maskOf(f);
+    if (!m) return null;
+    const tops = new Int16Array(m.w).fill(-1);
+    for (let x = 0; x < m.w; x++) {
+      for (let y = 0; y < m.h; y++) {
+        if (m.d[y * m.w + x]) {
+          tops[x] = y;
+          break;
+        }
+      }
+    }
+    this.topsOf.set(key, tops);
+    return tops;
+  }
+
+  /** The topmost pixel of the skirt's blades as drawn this frame, per land art column (see `edge`). */
+  private skirtEdge(ft: Thing, n: number): { x0: number; tips: Float32Array; high: number } | undefined {
+    const reach = Math.ceil(ft.hw + SKIRT.reach) + 8;
+    const x0 = Math.floor(ft.ax) - reach;
+    const w = 2 * reach + 1;
+    const raw = new Float32Array(w).fill(Infinity);
+    for (let slot = 0; slot < n; slot++) {
+      const b = this.skirt[slot]!;
+      if (!b.vis) continue;
+      const f = b.spr.frame;
+      const tops = this.topsFor(f);
+      if (!tops) continue;
+      const cw = f.cutWidth;
+      const left = Math.round(b.fx - cw / 2);
+      for (let c = 0; c < cw; c++) {
+        const r = tops[b.spec.flip ? cw - 1 - c : c]!;
+        if (r < 0) continue;
+        const x = left + c - x0;
+        if (x < 0 || x >= w) continue;
+        const y = b.fy - f.cutHeight + r;
+        if (y < raw[x]!) raw[x] = y;
+      }
+    }
+    const tips = new Float32Array(w).fill(Infinity);
+    let high = Infinity;
+    for (let x = 0; x < w; x++) {
+      let m = Infinity;
+      for (let d = -EDGE_SPREAD; d <= EDGE_SPREAD; d++) m = Math.min(m, raw[x + d] ?? Infinity);
+      tips[x] = m;
+      if (m < high) high = m;
+    }
+    return Number.isFinite(high) ? { x0, tips, high } : undefined;
   }
 
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */
