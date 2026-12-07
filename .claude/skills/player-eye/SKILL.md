@@ -58,6 +58,36 @@ works elsewhere: judge what you can see, and put the rest in `frown`.
 After the four, one open line: **what would make me stop and frown** (`frown`), if anything not already said, in a
 sentence a player would say. It does not change the verdict; it goes to the manager with the verdict.
 
+## A whole screen
+
+A whole play screen holds many things at once. The four questions give it one answer: the loudest fault takes the line,
+a quieter one beside it can go unsaid, and a clean screen gets the same word as a broken one. So a whole screen is asked
+for a list instead (`--screen`):
+
+- **The list.** List every thing that does not make sense to a player who looks at the world: a thing standing or growing
+  where it could not stand or grow, a thing that floats or hangs on nothing, a thing inside another thing, a thing whose
+  size does not fit its neighbours, a thing cut off or drawn twice, a shadow or light that disagrees with the things
+  around it. There may be several such things, one, or none. Report each one separately, even a small one beside a big
+  one. An empty list is a good answer: never invent a fault to have something to say.
+- **Sure or maybe.** Mark a thing `sure` when it could not be so in a real place, whatever the makers meant: it rests on
+  something that could not carry it, it stands on nothing, or it takes the same space as another thing. Mark it `maybe`
+  when it is only odd, or it could be so.
+
+```bash
+python3 tools/player-eye/review.py --screen --image frame.png --meant "the bridge is broken on purpose"
+```
+
+`--meant` names what the makers meant (a broken bridge, a marker that hangs over the goal), so it is not reported; repeat
+it for each. A small screen (a phone's) goes to the judge at twice its size, each pixel doubled, so that a small thing
+in it can be seen. The answer is the list, the `sure` things first, and the verdict line.
+
+How to read the list. A `sure` thing is looked at, then fixed or answered. A `maybe` is a lead for a person's eye and
+never a verdict: the list names the creatures, the markers and the tight corners of a clean screen too. A fault of
+placement it finds (two trees on one spot, a fire in water) is fixed in the map, and a kind that shows twice becomes a
+check on the map's data, which finds every one of them every time; the list is for what no check was written for. The
+camera's angle is not the list's to judge: the ruler measures it (`docs/art/ANGLE_RULER.md`). What was measured is in
+DECISIONS.md (2026-12-07, the whole screen).
+
 ## What is NOT your job
 
 - Anything code measures: sizes in pixels, the held-size rule (#874), the scale floors, palettes, outlines, frame
@@ -98,6 +128,14 @@ Player eye: unsure - <what to ask the owner, one plain question>
 ```
 
 A pull request that touches several pictures carries one line for all, `fail` or `unsure` first.
+
+A whole screen (`--screen`) carries the same line from its list: a `sure` thing fails it, `maybe` things alone make it
+`unsure`, an empty list passes.
+
+```text
+Player eye: fail - a campfire in the middle of the stream (left, between the bridge halves); 1 more in the list
+Player eye: unsure - look at: a log with no shadow; a lamp post on the wall's edge
+```
 
 ## Route, then fix
 
