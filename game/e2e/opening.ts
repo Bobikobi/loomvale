@@ -909,9 +909,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const cards = await page.eval<number>(`document.querySelectorAll('.card.race').length`);
     if (cards !== 3) throw new Error(`${cards} race cards on the title, not three`);
     await page.tap('.card.race', run.race);
-    // the skeleton is one figure: no look to pick
+    // the second look is hidden for every race while the valley is built (owner 2026-12-07), the skeleton has one figure anyway
     const toggle = await page.eval<boolean>(`!document.querySelector('.look-toggle').hidden`);
-    if (toggle !== (run.race !== 'Skeleton')) throw new Error(`the look toggle is ${toggle ? 'shown' : 'hidden'} for the ${run.race}`);
+    if (toggle) throw new Error(`the look toggle is shown for the ${run.race}`);
     // the title has no name field: the name is chosen on the stone, the only place (DECISIONS 2026-10-25)
     if (await page.eval<boolean>(`!!document.querySelector('.title-screen input')`)) throw new Error('the title still asks for a name');
     await me.snap('choose');

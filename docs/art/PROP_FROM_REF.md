@@ -37,7 +37,7 @@ owner to confirm or correct. The confirmed words go into the spec as `seen`, the
 
 Read the object's hue families and step counts from the crop and set them against
 `tools/src/kit/palette.ts`: the 32 core colours, and the shared ramps of palette v2 (`CORE_RAMPS`,
-13 ramps of six steps; `DECISIONS.md` 2026-10-21 "The palette deepens"). Answer in one line and
+14 ramps of six steps (`linen` added 2026-12-07); `DECISIONS.md` 2026-10-21 "The palette deepens"). Answer in one line and
 write it into the spec as `palette`:
 
 - `fits`: the hues exist in the 32 with enough steps. Continue; the sprite names no ramp.

@@ -18,6 +18,10 @@ Tried and dropped (evidence kept in the private research repo): a zero-shot orie
 
 To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat stone ring on bare ground (a plain disc works too), one object, nothing else, then run `--measure` on the result. A reading far from the asked angle is the generator's, not the ruler's, when `fit` is 0.9 or more and no warning prints.
 
+## What `pnpm check` says
+
+`pnpm check` prints one `!` line for every kit picture that is new or changed against the base, is classed `flat-round` in `classes.json` (a ring, a pit, a disc, a campfire) and reads outside the range with its band. It is a warning, never an error, and it runs the ruler only when such a picture changed (`tools/src/angles/outside.ts`). A new ring not yet classed is not judged: it shows as unclassified in the index until someone classes it. Today's three outside (campfire_lit 62.6, campfire_unlit 51.8, hazard_pit 67) are pinned by `tools/test/angles-outside.test.ts` and are named only when their picture is redrawn.
+
 ## The range
 
 The game's camera is 30 degrees, one number for the ground and for what stands on it: the owner's decision of 2026-12-07 (DECISIONS). `tools/src/angles/range.json` holds the accepted range, 24 to 36: 30 with the ruler's own band of 6. The figures' Blender camera (35, `tools/anim/anim.json`) is inside it. A reading is `inside` when it is in the range, `near` when only its band reaches it and `outside` when not even the band does; `outside` is the blatant case.
