@@ -15,6 +15,7 @@
  */
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
+import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
@@ -27,6 +28,10 @@ import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } f
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
+import { PaintedShine } from './painted-shine';
+import type { ShineData } from './painted-shine-core';
+import shineData from './painted-shine.json';
+import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { edgeTintsFromHour } from './painted-sun-edge';
@@ -212,7 +217,7 @@ interface WorldShape extends Phaser.Scene {
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean): unknown;
-    multiply?: { tint: number; blur: number };
+    multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift };
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
@@ -860,6 +865,18 @@ export class PaintedMount {
   private lit?: Lit;
   /** the cloud shade over the ground by day (painted-cloud-shade.ts); `hold=cloud` leaves it off */
   private cloudShade?: CloudShade;
+  /** the shine of glass, metal and wet stone (painted-shine.ts) */
+  private shine?: PaintedShine;
+  /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
+  private overcast = false;
+  private clouds = true;
+  private sunWeather = 1;
+  /** what the clouds cut out of the shadows (cast-layer.ts ShadowLift): read from the cloud shade as it lies now */
+  private readonly lift = {
+    key: (): string => this.cloudShade?.liftKey() ?? '',
+    paint: (ctx: CanvasRenderingContext2D, x: number, y: number, density: number): void => this.cloudShade?.paintLift(ctx, x, y, density),
+    at: (x: number, y: number): number => LIFT * (this.cloudShade?.depthAt(x, y) ?? 0),
+  };
   /** the wind at the hour now (the table's field, wind.ts): the leaning pieces, the ground cover, the meadow's pass and the water's streaks read it */
   private wind: Wind = DEFAULT_WIND;
   get windNow(): Wind {
@@ -1106,6 +1123,8 @@ export class PaintedMount {
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
   private woodsLoad?: WoodsLoad;
   private woods?: PaintedWoods;
+  /** the kit's pieces in the painting's colours (painted-bark.ts), made when the kit is lit; read by a rig */
+  bark?: PaintedBark;
 
   /** The land's woods, once read: their trunks refuse the body like the plate's own, so the discs are made again. */
   setWoods(load: WoodsLoad | undefined): void {
@@ -3232,10 +3251,14 @@ export class PaintedMount {
    * does under the standard's night shade.
    */
   private lightKit(): void {
+    // the kit's oaks, logs, dead tree and berry bush stand in the painting's own colours (S2b); `hold=nobark` keeps the kit's own and `hold=barkflat` gives every oak the same trunk (measures' levers)
+    const set = this.hold.has('nobark') ? undefined : barkSetOf(this.scene.id);
+    if (set && !this.bark) this.bark = new PaintedBark(this.world.textures, set, this.hold.has('barkflat') ? 0 : undefined);
     for (const o of this.world.children.list) {
       if (!(o instanceof Phaser.GameObjects.Image) && !(o instanceof Phaser.GameObjects.Sprite)) continue;
       if (o === this.world.player || !takesHour(o.texture.key)) continue;
       o.setLighting(true);
+      this.bark?.dress(o);
       if (/props\/log_(fallen|mossy)$/.test(o.texture.key)) this.blades?.seat(o);
       if (o.texture.key.endsWith('props/tree_oak')) this.woods?.shadeKit(o);
     }
@@ -3422,6 +3445,32 @@ export class PaintedMount {
   /** The phone camera (`zoom=auto`, the preview's own query): whole screen pixels per art pixel that follow the screen's height (contact.ts phoneCameraZoom). Off in the engine's default; `zoom=N` and `figzoom=N` still win. */
   zoomAuto = false;
 
+  /**
+   * The day's sky, from the world scene's look of it: under rain, fog or a sky of cloud the sun is OVERCAST (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
+   * patches of the days that have clouds (`clouds`). A change lays the light again at once.
+   */
+  setSky(overcast: boolean, clouds: boolean): void {
+    this.cloudShade?.setOn(this.hold.has('nosun') || (!overcast && clouds));
+    if (overcast === this.overcast && clouds === this.clouds) return;
+    this.overcast = overcast;
+    this.clouds = clouds;
+    this.sunWeather = this.hold.has('nosun') ? 1 : weatherStrength(overcast);
+    if (this.lit) this.applyLight(true);
+  }
+
+  /** The shine's step: the hour's sun and the strength of it where each piece stands (the weather's share, less the cloud over it). */
+  private stepShine(): void {
+    const l = this.lit;
+    if (!l || this.hold.has('noshine')) return;
+    // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
+    if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
+      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id]);
+    }
+    if (!this.shine) return;
+    const nosun = this.hold.has('nosun');
+    this.shine.step(true, l.elev, l.sun, l.sl, (x, y) => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y))));
+  }
+
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
   private applyLight(force = false): void {
     const minute = Math.floor(this.minuteNow());
@@ -3447,8 +3496,10 @@ export class PaintedMount {
     const cy = (this.y0 * T + this.scene.height / ART / 2);
     sun.setPosition(cx + l.L3[0] * far, cy + l.L3[1] * far);
     sun.z = l.L3[2] * far;
-    const tint = packRgb(shadeTint(l, 1 - l.al));
-    if (w.cast) w.cast.multiply = { tint, blur: 1.8 };
+    // the shadow's depth is the hour's own (the rows) times the weather's share of the sun; the clouds cut their share out of the shadows' alpha (cast-layer.ts), and the edge softens as the sun goes
+    const al = l.al * this.sunWeather;
+    const tint = packRgb(shadeTint(l, 1 - al));
+    if (w.cast) w.cast.multiply = { tint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift };
     const shade = this.wallShade;
     if (shade) {
       const dx = Math.trunc(l.wall * 0.7 * 3);
@@ -3468,10 +3519,11 @@ export class PaintedMount {
     const noon = this.noonWater ?? (this.noonWater = litAt(this.rows, NOON, this.hold.has('twohours')));
     const look = waterLook(l, noon);
     this.tintOfWater = look.tint;
-    this.fadeOfWater = 0.5 * l.al;
+    this.fadeOfWater = 0.5 * al;
     this.still?.setHour(l, this.hold.has('shadow') ? 0 : this.fadeOfWater);
-    this.specOfWater = l.spec;
-    this.sparkleOfWater = sparkleOf(l);
+    // the water's glitter is the sun's too: its low-sun curve times the weather's share of the sun (a cloud's local shade is the cast shadows' and the glass's, the shader takes the weather only)
+    this.specOfWater = l.spec * this.sunWeather;
+    this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
     this.fogOf = l.fog ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);
@@ -3492,7 +3544,7 @@ export class PaintedMount {
     this.reflTint = look.refl;
     this.shadeAt = -1;
     this.waterShadeAt = -1;
-    this.lightCover(minute, packRgb(shadeTint(l, 1 - l.al).map((c) => c ** this.coverDepthOf(l))));
+    this.lightCover(minute, packRgb(shadeTint(l, 1 - al).map((c) => c ** this.coverDepthOf(l))));
     this.shadeObjects(l);
   }
 
@@ -3529,11 +3581,11 @@ export class PaintedMount {
           if (this.alphaAt(q, sy, sx) >= 128) s = 1;
         }
       }
-      let v = 1 - s * l.al * 0.85;
+      let v = 1 - s * l.al * this.sunWeather * 0.85;
       // low growth and low pieces stand in the floor's light: where the cover shades the floor they take the same share the floor does
       if (!mass[i] && (GROUND_COVER.has(o.kind) || o.h < 48)) {
         const c = this.coverShadeOf(o.fx, o.fy);
-        if (c > 0) v = v * (1 - c) + Math.min(v, Math.max(0, 1 - l.al * this.coverDepthOf(l))) * c;
+        if (c > 0) v = v * (1 - c) + Math.min(v, Math.max(0, 1 - l.al * this.sunWeather * this.coverDepthOf(l))) * c;
       }
       const spr = this.sprites[i];
       if (spr) spr.setTint(packRgb(shadeTint(l, v)));
@@ -3741,6 +3793,8 @@ export class PaintedMount {
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
     this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
+    this.stepShine();
+    this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);
@@ -3801,7 +3855,7 @@ export class PaintedMount {
     if (now - this.coverShadeAt < 500) return;
     this.coverShadeAt = now;
     this.coverShadeVersion = cast.version;
-    const share = Math.max(0.05, this.lit?.al ?? 1);
+    const share = Math.max(0.05, (this.lit?.al ?? 1) * this.sunWeather);
     for (const l of this.covers) {
       const c = l.cover as NonNullable<Leaner['cover']>;
       const u = this.tiles!.units.find((v) => l.o.fx >= v.x && l.o.fx < v.x + v.w && l.o.fy >= v.y && l.o.fy < v.y + v.h);
@@ -3834,7 +3888,7 @@ export class PaintedMount {
     this.coverShadeVersion = cast.version;
     const { width, height } = tex;
     const px = tex.getContext().getImageData(0, 0, width, height).data;
-    const share = Math.max(0.05, this.lit?.al ?? 1);
+    const share = Math.max(0.05, (this.lit?.al ?? 1) * this.sunWeather);
     for (const l of this.covers) {
       const c = l.cover as NonNullable<Leaner['cover']>;
       const x = Math.min(width - 2, Math.max(1, Math.round(l.o.fx)));
@@ -4422,6 +4476,11 @@ export class PaintedMount {
     if (!s) return NOON;
     const day = this.bundle.params.day_length_ms;
     return (((s.tick + day / 2) % day) * 1440) / day;
+  }
+
+  /** The key a kit piece is drawn from at a place on this land: the painting's own colours for a tree kind (painted-bark.ts), else the ref itself. */
+  skinOf(ref: string, x: number, y: number): string {
+    return this.bark ? this.bark.skin(ref, x, y) : ref;
   }
 
   /** The cell the mount put the figure on. */
