@@ -13,6 +13,7 @@ import { ANIM_DIR, CACHE_DIR, type Settings, type View } from './clip.js';
 import { INK_HEX } from '../kit/ink.js';
 import { CORE_PALETTE, coreRamp, hexToRgb } from '../kit/palette.js';
 import { SPECK_MAX } from '../kit/holes.js';
+import { refreshNormals } from '../kit/normals-cli.js';
 import { type ClipMeasures, type Stride, widestRow } from './measure.js';
 import type { Picture } from './snap.js';
 
@@ -255,6 +256,8 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
     for (const [path, strip] of pending) writePng(path, strip);
     writeFileSync(KIT_FILE, `${JSON.stringify(kit, null, 2)}\n`);
     writeFileSync(FEET_FILE, `${JSON.stringify(feet, null, 1)}\n`);
+    // every sheet written carries its normal map (tools/src/kit/normals.ts), so the depth the light reads moves with the drawing
+    refreshNormals({ root: join(CONTENT_DIR, '..') });
   }
   return result;
 }
