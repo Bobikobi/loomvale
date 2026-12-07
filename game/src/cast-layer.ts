@@ -158,6 +158,11 @@ export class CastLayer {
   version = 0;
   /** the layers' canvas now, in world units: a shader lying over them reads the shadow from it */
   private box: { x: number; y: number; w: number; h: number } | undefined;
+  /** the per-frame scratch of `update`, reused so the shadow pass allocates nothing a frame: the casters placed and lit, the two layers' draws, and the view's area */
+  private readonly placedSet = new Set<Caster>();
+  private readonly litSet = new Set<Caster>();
+  private readonly draws: Record<CastLayerName, Draw[]> = { under: [], standing: [] };
+  private readonly areaRect = new Phaser.Geom.Rectangle(0, 0, 0, 0);
 
   constructor(scene: Phaser.Scene, sun: SunTable, density = 1, densityOf: (key: string) => number = () => 1) {
     this.scene = scene;
@@ -237,7 +242,8 @@ export class CastLayer {
       this.ownTex.clear();
       this.shadowsSun = shear;
     }
-    const placed = new Set<Caster>();
+    const placed = this.placedSet;
+    placed.clear();
     const v = view ?? this.scene.cameras.main.worldView;
     // the corner on a step of SNAP world pixels and the canvas a step wider than the view, so the view always
     // lies inside it and a shadow keeps its pixels however the camera scrolls
@@ -245,12 +251,15 @@ export class CastLayer {
     const oy = Math.floor(v.y / SNAP) * SNAP;
     const ww = (Math.ceil(v.width / SNAP) + 1) * SNAP;
     const wh = (Math.ceil(v.height / SNAP) + 1) * SNAP;
-    const area = new Phaser.Geom.Rectangle(ox, oy, ww, wh);
+    const area = this.areaRect.setTo(ox, oy, ww, wh);
     this.box = { x: ox, y: oy, w: ww, h: wh };
-    const draws: Record<CastLayerName, Draw[]> = { under: [], standing: [] };
+    const draws = this.draws;
+    draws.under.length = 0;
+    draws.standing.length = 0;
     const head = `${shear}|${ox},${oy},${ww},${wh}`;
     const sig: Record<CastLayerName, string> = { under: head, standing: head };
-    const lit = new Set<Caster>();
+    const lit = this.litSet;
+    lit.clear();
     let nightAlpha = 0;
     for (const caster of this.casters) {
       if (!caster.enabled) continue;
