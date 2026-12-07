@@ -82,6 +82,15 @@ export function flareAt(ms: number): number {
   return (SEEN.flare - ms) / (SEEN.flare - SEEN.flareHold);
 }
 
+/**
+ * Whether a wolf's eye glow (the point and its rings) is on: while it is awake, and never while its bite sheet plays. In the leap the
+ * head is not where the stand's eye is, and the sheet draws its own red eye; the glow comes back with the stand, the frame the clip is
+ * over. Both places that switch the glow (`showHazards` and `placePredators`) ask this, so neither can turn it on in the leap.
+ */
+export function wolfGlowShown(awake: boolean, leaping: boolean): boolean {
+  return awake && !leaping;
+}
+
 /** Whether the "!" stands over the predator `ms` after the hunt began. */
 export function bangAt(ms: number): boolean {
   return ms >= 0 && ms < SEEN.bang;

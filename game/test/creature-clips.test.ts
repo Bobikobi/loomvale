@@ -8,7 +8,8 @@ import { type Bundle, hazardsOf } from '@game/kernel';
 import { ROOT_EASE_MS, WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
-import { glowPixels, WOLF_EYES } from '../src/predator';
+import { readFileSync } from 'node:fs';
+import { glowPixels, WOLF_EYES, wolfGlowShown } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -185,5 +186,26 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     expect(rootHeld(ROOT_EASE_MS / 2)).toBeCloseTo(0.5, 9);
     expect(rootHeld(ROOT_EASE_MS)).toBe(0);
     expect(rootHeld(ROOT_EASE_MS * 3)).toBe(0);
+  });
+});
+
+describe('the wolf\'s eye glow stays off for the whole leap', () => {
+  test('no glow sample from the crouch to the last frame; it is back the moment the clip is over, and only while awake', () => {
+    const bite = creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!;
+    const over = bite.frames * bite.frame_ms;
+    for (let ms = 0; ms < over + 200; ms += 8) {
+      const leaping = oneShotFrame(ms, bite) !== undefined;
+      expect(wolfGlowShown(true, leaping), `${ms} ms`).toBe(ms >= over);
+    }
+    expect(oneShotFrame(over - 1, bite)).toBe(bite.frames - 1);
+    expect(wolfGlowShown(false, false)).toBe(false);
+  });
+
+  test('both places that switch the glow ask the same rule: the world never sets the glow from `awake` alone', () => {
+    const src = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+    // the 16 px still's glow (placed by its `eyes`, no sheet and no leap) is the one that may follow `awake` alone
+    expect(src).not.toMatch(/halo\?\.setVisible\(awake\)/);
+    expect(src).not.toMatch(/head\.[xy]\)[^;\n]*setVisible\(awake\)/);
+    expect(src.match(/wolfGlowShown\(/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });
