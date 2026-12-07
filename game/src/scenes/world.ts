@@ -993,7 +993,7 @@ export class WorldScene extends Phaser.Scene {
       px(red, DRAWN_EYE.size + frontGap, 0, DRAWN_EYE.size, DRAWN_EYE.size);
     });
     // the drawn wolf's glow is in the rich sheets' art px (a quarter of a game px), the fallback still's in game px
-    for (const [tex, rings, eyes, eye, gap] of [['fx-wolf-halo', WOLF_EYES.halo, 2, size], ['fx-wolf-flare', WOLF_EYES.flare, 2, size], ['fx-wolf-halo1', DRAWN_EYE.halo, 1, DRAWN_EYE.size], ['fx-wolf-flare1', DRAWN_EYE.flare, 1, DRAWN_EYE.size], ['fx-wolf-halo2', DRAWN_EYE.halo, 2, DRAWN_EYE.size, frontGap], ['fx-wolf-flare2', DRAWN_EYE.flare, 2, DRAWN_EYE.size, frontGap]] as const) {
+    for (const [tex, rings, eyes, eye, gap] of [['fx-wolf-halo', WOLF_EYES.halo, 2, size], ['fx-wolf-flare', WOLF_EYES.flare, 2, size], ['fx-wolf-halo1', DRAWN_EYE.halo, 1, DRAWN_EYE.size], ['fx-wolf-flare1', DRAWN_EYE.flare, 1, DRAWN_EYE.size], ['fx-wolf-flare2', DRAWN_EYE.flare, 2, DRAWN_EYE.size, frontGap]] as const) {
       const glow = glowPixels(rings, eyes, eye, gap);
       make(tex, glow.w * glow.sub, glow.h * glow.sub, () => {
         for (const p of glow.px) g.fillStyle(red, p.a).fillRect(p.x, p.y, 1, 1);
@@ -4254,10 +4254,10 @@ export class WorldScene extends Phaser.Scene {
         const hx4 = Math.round(head.x * 4) / 4;
         const hy4 = Math.round(head.y * 4) / 4;
         h.gaze?.setTexture(found.view === 'front' ? 'fx-wolf-eye2' : 'fx-wolf-eye1').setPosition(hx4, hy4).setVisible(wolfGlowShown(awake, false));
-        const pair = found.view === 'front' ? '2' : '1';
-        halo?.setTexture(`fx-wolf-halo${pair}`).setPosition(hx4, hy4).setAngle(0).setVisible(wolfGlowShown(awake, false));
+        // from the front the two eyes are a few art px apart and their halos ran into one red patch over the face: the dots stand alone
+        halo?.setPosition(hx4, hy4).setAngle(0).setVisible(found.view !== 'front' && wolfGlowShown(awake, false));
         const flared = awake && hunting ? flareAt(since) : 0;
-        flare?.setTexture(`fx-wolf-flare${pair}`).setPosition(hx4, hy4).setAngle(0).setAlpha(flared).setVisible(flared > 0);
+        flare?.setTexture(found.view === 'front' ? 'fx-wolf-flare2' : 'fx-wolf-flare1').setPosition(hx4, hy4).setAngle(0).setAlpha(flared).setVisible(flared > 0);
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));
