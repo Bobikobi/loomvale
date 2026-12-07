@@ -282,6 +282,13 @@ describe('the packed kit', () => {
   );
 
   test('the elf and the skeleton walk on the B body: the normal pace has a sheet in each view, and a gait with none of its own takes those poses by distance', () => {
+    // the runs and sneaks the kit holds, by race and view; every other cell has no sheet of its own and takes the jog's
+    const OWN: Record<string, readonly string[]> = {
+      'core/elf|run': ['left', 'back'],
+      'core/skeleton|run': ['front', 'back'],
+      'core/elf|sneak': [],
+      'core/skeleton|sneak': ['left'],
+    };
     for (const race of ['core/elf', 'core/skeleton']) {
       for (const view of CLIP_VIEWS) {
         const jog = gaitPose(real, 'walk', race, FACING[view], 0)!;
@@ -291,12 +298,16 @@ describe('the packed kit', () => {
         const slow = gaitPose(real, 'slow_walk', race, FACING[view], jog.poseTravel! * 1.5)!;
         expect(slow.key).toBe(jog.key);
         expect(slow.frame).toBe(1);
-        // so has the sneak, except the skeleton's own from the side
-        const sneak = gaitPose(real, 'sneak', race, FACING[view], 0)!;
-        expect(sneak.key.includes('_sneak_') || sneak.key === jog.key, `${race} ${view} sneak`).toBe(true);
-        // a run is its own sheet where one was kept, else the jog poses
-        const run = gaitPose(real, 'run', race, FACING[view], 0)!;
-        expect(run.key.includes('_run_') || run.key === jog.key, `${race} ${view} run`).toBe(true);
+        for (const gait of ['run', 'sneak'] as const) {
+          const found = gaitPose(real, gait, race, FACING[view], 0)!;
+          const own = OWN[`${race}|${gait}`]!.includes(view);
+          expect(found.key, `${race} ${gait} ${view}`).toBe(own ? `core/base-kit:chars/${race.slice(5)}_${gait}_${view}` : jog.key);
+        }
+        // a run on the jog's poses comes at the jog's own rate: twice the distance, the same poses a second as the jog at its pace
+        if (!OWN[`${race}|run`]!.includes(view)) {
+          const at = jog.poseTravel! * 2.5;
+          expect(gaitPose(real, 'run', race, FACING[view], at * 2)?.frame).toBe(gaitPose(real, 'walk', race, FACING[view], at)?.frame);
+        }
       }
     }
     expect(gaitPose(real, 'sneak', 'core/skeleton', 'left', 0)!.key).toBe('core/base-kit:chars/skeleton_sneak_left');
