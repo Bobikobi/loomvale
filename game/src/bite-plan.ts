@@ -55,10 +55,30 @@ export const BITE_EYE: readonly (readonly [number, number])[] = [
 ];
 
 /**
- * The quick front snap, which has no sheet (a wolf above or below the player): the code lunge reaches `px` toward the figure, so the jaws
- * reach her body, and out again; the wolf rests `rest` px past the edge of the tile beside her, so it never ends on hers.
+ * The quick front snap, which has no sheet (a wolf above or below the player): the picture is moved by code. It draws `back` px away from
+ * the figure and holds there (the wind-up, `windup` ms), shoots `px` toward her in `strike` ms so the jaws reach her body, holds for the
+ * hit-stop and returns in `recover` ms. The wolf rests `rest` px past the edge of the tile beside her, so it never ends on hers. The
+ * bite sheet's own phases are not used: there is no front sheet.
  */
-export const SNAP = { px: 13, rest: 4 } as const;
+export const SNAP = { px: 13, rest: 4, back: 3, windup: 250, draw: 160, strike: 90, recover: 200 } as const;
+
+/** From the snap's start to its contact, ms: planned this long before the kernel's bite. */
+export const SNAP_LEAD_MS = SNAP.windup + SNAP.strike;
+
+/**
+ * How far toward the figure the snapping wolf is drawn `elapsed` ms after the snap began, game px (negative while it draws back);
+ * `stop` is the hold at contact. Undefined once the snap is over.
+ */
+export function snapAt(elapsed: number, stop: number): number | undefined {
+  if (elapsed < SNAP.draw) return -SNAP.back * Math.sin((Math.PI / 2) * Math.max(0, elapsed / SNAP.draw));
+  if (elapsed < SNAP.windup) return -SNAP.back;
+  const hit = elapsed - SNAP.windup;
+  // it gathers speed into the contact
+  if (hit < SNAP.strike) return -SNAP.back + (SNAP.px + SNAP.back) * (hit / SNAP.strike) ** 2;
+  const after = hit - SNAP.strike - stop;
+  if (after < 0) return SNAP.px;
+  return after < SNAP.recover ? SNAP.px * (1 - after / SNAP.recover) : undefined;
+}
 
 /** The nearest the foot rests to the player's middle, beside them, so the jaws shut on the body's edge: the tip's reach less the overlap, plus the body. */
 export function restBeside(scale: number): number {

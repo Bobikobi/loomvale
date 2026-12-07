@@ -1,7 +1,7 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, snapAt } from '../src/bite-plan';
 
 const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
@@ -114,5 +114,21 @@ describe('the eye trail runs back from the eye, it does not hang from it', () =>
     // and the whole of it drops less than half of what it runs
     expect(Math.abs(drawn[0]!.y - drawn.at(-1)!.y)).toBeLessThan(Math.abs(drawn[0]!.x - drawn.at(-1)!.x) / 2);
     expect(trailShape([])).toEqual([]);
+  });
+});
+
+describe('the front snap, which has no sheet', () => {
+  test('it draws back and holds at least 150 ms before it moves toward the figure', () => {
+    for (let t = 1; t <= SNAP.windup; t++) expect(snapAt(t, 100)!, `${t} ms`).toBeLessThan(0);
+    expect(SNAP.windup).toBeGreaterThanOrEqual(150);
+    expect(snapAt(SNAP.draw, 100)).toBe(-SNAP.back);
+  });
+
+  test('its deepest point is the contact, held for the hit-stop, more than half the way across a tile gap; then it is back and over', () => {
+    expect(snapAt(SNAP_LEAD_MS, 100)).toBe(SNAP.px);
+    expect(snapAt(SNAP_LEAD_MS + 99, 100)).toBe(SNAP.px);
+    expect(SNAP.px).toBeGreaterThanOrEqual((16 + SNAP.rest) / 2);
+    expect(snapAt(SNAP_LEAD_MS + 100 + SNAP.recover - 1, 100)!).toBeLessThan(1);
+    expect(snapAt(SNAP_LEAD_MS + 100 + SNAP.recover, 100)).toBeUndefined();
   });
 });

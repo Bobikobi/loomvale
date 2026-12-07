@@ -46,22 +46,19 @@ export const WOLF_EYES = {
 } as const;
 
 /**
- * The glow on the drawn wolf's own eye (the manager's check on the leap clip, 07.12), in art px of the rich sheets (`unit` game px
- * each, a quarter): the eye itself 2 art px, lit red, in a soft round fall-off that reaches at most `GLOW_REACH` art px from it. The
- * 16 px fallback still keeps `WOLF_EYES` and its game px.
+ * The eyes of the drawn wolf (the manager's checks on the leap clips, 07.12), in art px of the rich sheets (`unit` game px each, a
+ * quarter): one red point on the side wolf's eye, one on each of the front wolf's two, with no glow around them (a glow ran over the
+ * muzzle as one red patch). As it sees the player each point grows to `seen`, with `seenGap` between the front pair so they stay put.
+ * The 16 px fallback still keeps `WOLF_EYES`, its glow and its game px.
  */
 export const DRAWN_EYE = {
   size: 2,
   unit: 0.25,
   /** between the two eyes of the front view, as the front sheets draw them: their `head` point is the middle of the two */
   frontGap: 4,
-  halo: [0.2, 0.07],
-  /** one ring wider, and every ring brighter */
-  flare: [0.4, 0.2, 0.08],
+  seen: 3,
+  seenGap: 3,
 } as const;
-
-/** The most art px the drawn eye's glow reaches from the eye's own 2x2 (the manager's check on the leap clip, 07.12); the drawn rings are no longer than this. */
-export const GLOW_REACH = 4;
 
 /** Texture pixels to the art px in a glow texture: the falloff is drawn finer than the game's grid so it has no stair-step edge. */
 export const GLOW_SUB = 4;

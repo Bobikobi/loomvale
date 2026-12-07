@@ -1,3 +1,6 @@
+/** The mark on a sprite the painted page does not hide with the 16 px air: its sheet is drawn at the rich pixel size (the wolf's landing dust). */
+export const KEPT_IN_PAINTED = 'kept-in-painted';
+
 const idled = new WeakSet<object>();
 
 /**

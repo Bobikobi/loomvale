@@ -19,7 +19,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
-import { idleEmitter } from './idle-air';
+import { KEPT_IN_PAINTED, idleEmitter } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -4641,6 +4641,11 @@ export class PaintedMount {
   private hideAir(): void {
     for (const obj of this.world.children.list) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
+      // a kept sprite stays, in the hour's light like the kit's things beside it: unlit it glowed in the night
+      if ((obj as Phaser.GameObjects.Sprite).getData?.(KEPT_IN_PAINTED)) {
+        (obj as Phaser.GameObjects.Sprite).setLighting(true);
+        continue;
+      }
       if (key.startsWith('fx-') || key.startsWith('senses-')) {
         (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
         idleEmitter(this.world, obj);

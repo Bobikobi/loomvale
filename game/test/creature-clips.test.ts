@@ -10,7 +10,7 @@ import { leapAt, timingOf } from '../src/bite-plan';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
-import { DRAWN_EYE, glowPixels, wolfGlowShown } from '../src/predator';
+import { wolfGlowShown } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -163,18 +163,6 @@ describe('where a wolf rests before a bite', () => {
   });
 });
 
-describe('the glow on the drawn eye', () => {
-  test("one glow point is the drawn eye's own 2 art px with its rings, and leaves the eye clear", () => {
-    const one = glowPixels(DRAWN_EYE.halo, 1, DRAWN_EYE.size);
-    expect(one.w).toBe(DRAWN_EYE.size + 2 * DRAWN_EYE.halo.length);
-    expect(one.h).toBe(one.w);
-    expect(Math.max(...one.px.map((p) => p.a))).toBeLessThanOrEqual(DRAWN_EYE.halo[0]!);
-    const from = DRAWN_EYE.halo.length * one.sub;
-    const to = from + DRAWN_EYE.size * one.sub;
-    expect(one.px.some((p) => p.x >= from && p.x < to && p.y >= from && p.y < to)).toBe(false);
-  });
-});
-
 describe('the roe in the shipped kit grazes, drinks and stands on guard', () => {
   test('graze and drink from the side and the front, alert in every view; from behind graze and drink keep the code dip', () => {
     for (const dir of ['left', 'right', 'down', 'up'] as const) expect(wildSheet(sprites, 'core/roe', 'alert', 'ALERT', dir), dir).toMatchObject({ verb: 'alert', dip: false });
@@ -269,8 +257,8 @@ describe('the wolf\'s eye glow stays off for the whole leap', () => {
     // the 16 px still's glow (placed by its `eyes`, no sheet and no leap) is the one that may follow `awake` alone
     expect(src).not.toMatch(/halo\?\.setVisible\(awake\)/);
     expect(src).not.toMatch(/head\.[xy]\)[^;\n]*setVisible\(awake\)/);
-    expect(src.match(/wolfGlowShown\(/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(src.match(/wolfGlowShown\(/g)?.length).toBeGreaterThanOrEqual(2);
     // and the pass that does not know where the eye is never lights a drawn wolf
-    expect(src).toMatch(/if \(!h\.art \|\| !lit\) halo\?\.setVisible\(lit\);/);
+    expect(src).toMatch(/if \(h\.art && !lit\) h\.gaze\?\.setVisible\(false\);/);
   });
 });
