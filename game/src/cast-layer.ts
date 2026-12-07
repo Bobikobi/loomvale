@@ -24,6 +24,7 @@ import * as Phaser from 'phaser';
 
 import { type Mask, type Shadow, type Sun, type SunTable, SHADOW, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
+import { readsWhole, sheetAlpha, solidOfAlpha } from './sheet-alpha';
 import { type HerSun, composeShadows } from './her-shadow';
 
 /**
@@ -73,6 +74,8 @@ const STANDING_KEY = 'cast-standing';
 
 /** Frames whose alpha is too faint to cast: a hidden thing, a ghost, a growing node. */
 const MIN_ALPHA = 0.02;
+/** the least time between two cuts of the clouds' lift into a plane's canvas (a drift of 1.8 units a second moves under half a unit in it) */
+const LIFT_EVERY_MS = 250;
 
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
 interface Draw {
@@ -94,6 +97,24 @@ interface Plane {
   readonly contact: Phaser.GameObjects.Graphics;
   /** what the plane shows now; a frame that would paint the same leaves it as it is */
   painted: string;
+  /** a copy of the canvas before the clouds' lift: the lift is cut again from it when the clouds drift, with no shadow painted again (only a plane that has a lift keeps one) */
+  base?: HTMLCanvasElement;
+  /** the lift's key the canvas shows now */
+  liftKey: string;
+  /** when the lift was last cut again (ms): a drift makes the key change a few times a second, and each cut is a whole canvas upload */
+  liftAt?: number;
+  /** the corner the canvas lies at, world units */
+  at: { x: number; y: number };
+}
+
+/**
+ * A weather's lift of the shadows (painted-sun.ts): where a cloud lies a shadow gives up part of its alpha. `key` says what the lift shows now (empty: none); `paint` cuts it out of a plane's
+ * canvas laid at world (x, y) at `density` pixels a unit; `at` is the share of a shadow's depth a point loses, 0 to 1 (for the moving casters' own shadows).
+ */
+export interface ShadowLift {
+  key(): string;
+  paint(ctx: CanvasRenderingContext2D, x: number, y: number, density: number): void;
+  at(x: number, y: number): number;
 }
 
 /**
@@ -109,13 +130,6 @@ const SNAP = 64;
  */
 const CELL = 32;
 
-/**
- * A texture source of at most this many pixels is read whole, once, and every frame's mask is cut from it. A frame read on a canvas of its
- * own costs a flush of the source each time (3 to 5 ms for a 128 px frame on a throttled core, 450 frames in a 40 s walk); the whole sheet
- * costs about one frame's read for all its frames (public #976). A larger source is read by the frame, as before.
- */
-const SHEET_PX = 2_000_000;
-
 export class CastLayer {
   private readonly scene: Phaser.Scene;
   private readonly sun: SunTable;
@@ -127,7 +141,6 @@ export class CastLayer {
   /** alpha masks by `texture#frame`, on the layer's grid, built once and kept: a sprite's shape does not move */
   private readonly masks = new Map<string, Mask | null>();
   /** the solid bits of a whole texture source, by the source, for the frames cut from it; null when the browser refuses the pixels */
-  private readonly sheets = new WeakMap<object, { w: number; solid: Uint8Array } | null>();
   /** the shadow of each mask (and its mirror) under the sun of `shadowsSun`; a new shear empties it */
   private readonly shadows = new Map<string, Shadow>();
   private shadowsSun = '';
@@ -142,7 +155,7 @@ export class CastLayer {
   /** the lights' suns by night, when the scene has a light layer */
   night: NightSun | undefined;
   /** a painted scene's shadow (painted.ts): white shapes multiplied in at this tint, so it takes the sun away and leaves the colour of what it falls on */
-  multiply: { tint: number; blur: number } | undefined;
+  multiply: { tint: number; blur: number; lift?: ShadowLift } | undefined;
   /** the tint a shadow of a lamp's takes: what the light it adds leaves of the ground's flat light (by night, when the sun's own tint is none); set by a painted land */
   nightTint: ((add: readonly number[]) => number) | undefined;
   /**
@@ -181,6 +194,8 @@ export class CastLayer {
         used: 0,
         contact: scene.add.graphics().setDepth(depth + CAST_DEPTH.contact).setVisible(false),
         painted: '',
+        liftKey: '',
+        at: { x: 0, y: 0 },
       };
     };
     this.planes = { under: plane(UNDER_KEY, CAST_DEPTH.under), standing: plane(STANDING_KEY, CAST_DEPTH.standing) };
@@ -256,7 +271,7 @@ export class CastLayer {
     const draws = this.draws;
     draws.under.length = 0;
     draws.standing.length = 0;
-    const head = `${shear}|${ox},${oy},${ww},${wh}`;
+    const head = `${shear}|${ox},${oy},${ww},${wh}|${this.multiply?.blur ?? 0}`;
     const sig: Record<CastLayerName, string> = { under: head, standing: head };
     const lit = this.litSet;
     lit.clear();
@@ -309,7 +324,7 @@ export class CastLayer {
       if (sig[name] !== p.painted) {
         this.paint(p, draws[name], ww * this.density, wh * this.density, ox, oy);
         p.painted = sig[name];
-      }
+      } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
       for (let i = 0; i < p.used; i++) {
         const cell = p.cells[i]!;
         if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.multiply.tint).setAlpha(1);
@@ -466,7 +481,9 @@ export class CastLayer {
     // on the layer's grid, as a painted shadow would lie
     const x = Math.round(left * this.density) * scale;
     const y = footRows(Math.round(feet * this.density), shadow).shadow * scale;
-    const keep = this.multiply && this.weaken ? 1 - Math.min(1, Math.max(0, this.weaken(caster.image.x, feet))) : 1;
+    const weak = this.multiply && this.weaken ? 1 - Math.min(1, Math.max(0, this.weaken(caster.image.x, feet))) : 1;
+    // under a cloud the moving shadow fades with the painted ones (the lift is read at its foot)
+    const keep = weak * (this.multiply?.lift ? 1 - this.multiply.lift.at(caster.image.x, feet) : 1);
     own.image.setPosition(x + corner.x * scale, y + corner.y * scale).setScale(scale).setAlpha(this.multiply ? keep : alpha).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
     own.contact.setPosition(x, y).setVisible(!this.multiply);
@@ -507,6 +524,17 @@ export class CastLayer {
       ctx.drawImage(ctx.canvas, 0, 0);
       ctx.restore();
     }
+    const lift = this.multiply?.lift;
+    p.at = { x: ox, y: oy };
+    if (lift) {
+      // the canvas before the lift is kept, so a cloud that drifts cuts the lift again without painting the shadows again
+      const base = (p.base ??= document.createElement('canvas'));
+      base.width = cw;
+      base.height = ch;
+      base.getContext('2d')!.drawImage(ctx.canvas, 0, 0);
+      p.liftKey = lift.key();
+      if (p.liftKey) lift.paint(ctx, ox, oy, this.density);
+    } else if (p.base) p.base = undefined;
     this.version++;
     // the canvas was painted after it was made, so it is uploaded now
     p.tex.refresh();
@@ -539,6 +567,21 @@ export class CastLayer {
     }
     for (let i = used; i < p.cells.length; i++) p.cells[i]!.setVisible(false);
     p.used = used;
+  }
+
+  /** The canvas as it was painted, the lift cut out of it again for the clouds' new place. */
+  private relift(p: Plane, lift: ShadowLift): void {
+    if (!p.base) return;
+    const ctx = p.tex.getContext();
+    ctx.save();
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(p.base, 0, 0);
+    ctx.restore();
+    p.liftKey = lift.key();
+    p.liftAt = performance.now();
+    if (p.liftKey) lift.paint(ctx, p.at.x, p.at.y, this.density);
+    this.version++;
+    p.tex.refresh();
   }
 
   private inView(x: number, y: number, w: number, h: number, view: Phaser.Geom.Rectangle): boolean {
@@ -598,24 +641,12 @@ export class CastLayer {
     return mask;
   }
 
-  /** The frame's solid bits: cut from the whole source's, read once, or read on a canvas of the frame's own when the source is large. */
+  /** The frame's solid bits: cut from the whole source's alpha, read once and shared with the strips (sheet-alpha.ts), or read on a canvas of the frame's own when the source is large. */
   private solidOf(source: CanvasImageSource, frame: Phaser.Textures.Frame): Uint8Array | null {
     const size = source as unknown as { width: number; height: number };
-    if (size.width * size.height <= SHEET_PX && frame.cutX + frame.cutWidth <= size.width && frame.cutY + frame.cutHeight <= size.height) {
-      let sheet = this.sheets.get(source);
-      if (sheet === undefined) {
-        sheet = null;
-        const canvas = document.createElement('canvas');
-        canvas.width = size.width;
-        canvas.height = size.height;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx) {
-          ctx.drawImage(source, 0, 0);
-          sheet = { w: canvas.width, solid: solidOfRgba(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width * canvas.height) };
-        }
-        this.sheets.set(source, sheet);
-      }
-      return sheet ? cutOfSolid(sheet.solid, sheet.w, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight) : null;
+    if (readsWhole(source) && frame.cutX + frame.cutWidth <= size.width && frame.cutY + frame.cutHeight <= size.height) {
+      const sheet = sheetAlpha(source);
+      return sheet ? solidOfAlpha(cutOfSolid(sheet.alpha, sheet.w, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight)) : null;
     }
     const canvas = document.createElement('canvas');
     canvas.width = frame.cutWidth;

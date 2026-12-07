@@ -18,7 +18,10 @@
  *                       [--picks <manifest>] [--round-from-folder] [--pool <pool>] [--route <route>] [--subject <s>] [--verb <v>] [--view <w>]
  *                       [--recursive] [--no-upload] [--dry]
  *   pnpm art:drafts fetch [<id> ...] [--all]
- *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict]
+ *   pnpm art:drafts verify [--base <git ref>] [<id> ...] [--no-fetch] [--strict] [--only <folder> ...] [--listing] [--full]
+ *     --strict with no --only and no ids refuses (exit 2) unless --full: it would download every draft.
+ *     --only: download and hash only the drafts whose picture file sits under these folders (matched by SHA-256; a picture there
+ *     with no draft is only counted: a screenshot or a crop is no draft); --listing: every other draft is checked by name and size from the release listing, no download.
  *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
  *   pnpm art:drafts view wrong-draws [--write]
  *   pnpm art:drafts stats
@@ -665,10 +668,11 @@ export function waitForQuota(gh: Gh, floor = QUOTA_FLOOR, now: () => number = ()
 }
 
 /** Retry a gh call; a rate-limited answer waits and asks again (the window of the asset endpoint is its own, so poll rather than trust a reported reset). */
-export function retry(gh: Gh, args: readonly string[], times = 3): GhResult {
+export function retry(gh: Gh, args: readonly string[], times = 3, before?: () => void): GhResult {
   let last: GhResult = { status: null, stdout: '', stderr: '' };
   let limited = 0;
   for (let i = 0; i < times; i += 1) {
+    before?.();
     last = gh(args);
     if (last.status === 0) return last;
     if (RATE_LIMITED.test(last.stderr) && limited < 30) {
@@ -791,8 +795,8 @@ export function pushCollected(items: readonly Collected[], index: DraftIndex, op
             symlinkSync(resolve(u.path), link);
             return link;
           });
-          waitForQuota(gh);
-          const sent = retry(gh, ['release', 'upload', tag, '--repo', repo, ...names]);
+          // one attempt: a retry of a half-sent batch only collides with what already went up ("already exists") and spends the calls again; the next run resumes from the release's listing
+          const sent = retry(gh, ['release', 'upload', tag, '--repo', repo, ...names], 1, () => { waitForQuota(gh, QUOTA_FLOOR + batch.length + 1); });
           if (sent.status !== 0) throw new Error(`upload to ${tag} failed: ${sent.stderr.trim()}`);
           for (const u of batch) {
             report.files += 1;
@@ -850,8 +854,11 @@ export function fetchDrafts(index: DraftIndex, ids: readonly string[] | null, op
   for (const [tag, files] of wanted) {
     for (let i = 0; i < files.length; i += 40) {
       const batch = files.slice(i, i + 40);
+      // each downloaded asset is one core API call (the file is fetched through the asset endpoint), so a batch is
+      // admitted only while the shared quota keeps the floor after paying for it; else wait for the reset
       opts.say?.(`fetch ${tag}: ${i + batch.length}/${files.length}`);
-      const got = retry(gh, ['release', 'download', tag, '--repo', DRAFTS_REPO, '--dir', cache, ...batch.flatMap((f) => ['-p', f.asset])]);
+      // every attempt, a retry too, passes the floor check first
+      const got = retry(gh, ['release', 'download', tag, '--repo', DRAFTS_REPO, '--dir', cache, ...batch.flatMap((f) => ['-p', f.asset])], 3, () => { waitForQuota(gh, QUOTA_FLOOR + batch.length + 1); });
       for (const f of batch) {
         if (existsSync(cachePath(cache, f.id, f.kind, f.ext))) report.fetched += 1;
         else report.missing.push({ id: f.id, kind: f.kind, why: got.status === 0 ? 'the release has no such asset' : `download failed: ${got.stderr.trim().slice(0, 120)}` });
@@ -894,6 +901,59 @@ export function verifyDrafts(index: DraftIndex, ids: readonly string[] | null, o
       const actual = sha256Hex(file);
       if (actual === ref.sha256 && file.length === ref.bytes) report.ok += 1;
       else report.mismatched.push({ id: draft.id, kind, expected: ref.sha256, actual });
+    }
+  }
+  return report;
+}
+
+/** The drafts whose picture file lies under one of these folders (any depth), found by SHA-256 of the file against every kind of every draft; files with no draft are returned apart. */
+export function scopeDrafts(index: DraftIndex, folders: readonly string[]): { ids: string[]; unindexed: string[] } {
+  const bySha = new Map<string, string>();
+  for (const d of index.drafts.values()) for (const kind of FILE_KINDS) { const ref = d.files[kind]; if (ref !== null) bySha.set(ref.sha256, d.id); }
+  const ids = new Set<string>();
+  const unindexed: string[] = [];
+  const walk = (dir: string): void => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, e.name);
+      if (e.isDirectory()) walk(path);
+      else if (e.isFile() && (DRAFT_EXTENSIONS as readonly string[]).includes(extname(e.name).toLowerCase())) {
+        const id = bySha.get(sha256Hex(readFileSync(path)));
+        if (id === undefined) unindexed.push(path);
+        else ids.add(id);
+      }
+    }
+  };
+  for (const f of folders) if (existsSync(f)) walk(f);
+  return { ids: [...ids], unindexed };
+}
+
+export interface ListingReport { tags: number; checked: number; ok: number; bad: { id: string; kind: FileKind; why: string }[] }
+
+/** The cheap check: one `release view` per tag (its listing, names and sizes), compared with the index; nothing is downloaded. Drafts in `skip` are left to the strict check. */
+export function verifyListing(index: DraftIndex, skip: ReadonlySet<string>, opts: { gh?: Gh; say?: (t: string) => void } = {}): ListingReport {
+  const gh = opts.gh ?? realGh;
+  const wanted = new Map<string, { id: string; kind: FileKind; asset: string; bytes: number }[]>();
+  for (const d of index.drafts.values()) {
+    if (isRemoved(d) || skip.has(d.id) || d.stored == null) continue;
+    for (const kind of FILE_KINDS) {
+      const ref = d.files[kind];
+      const asset = d.stored.assets[kind];
+      if (ref === null || asset === undefined) continue;
+      wanted.set(d.stored.tag, [...(wanted.get(d.stored.tag) ?? []), { id: d.id, kind, asset, bytes: ref.bytes }]);
+    }
+  }
+  const report: ListingReport = { tags: wanted.size, checked: 0, ok: 0, bad: [] };
+  for (const [tag, files] of wanted) {
+    const view = retry(gh, ['release', 'view', tag, '--repo', DRAFTS_REPO, '--json', 'assets'], 3, () => { waitForQuota(gh); });
+    const sizes = new Map<string, number>();
+    if (view.status === 0) for (const a of (JSON.parse(view.stdout) as { assets?: { name: string; size: number }[] }).assets ?? []) sizes.set(a.name, a.size);
+    opts.say?.(`listing ${tag}: ${files.length} files`);
+    for (const f of files) {
+      report.checked += 1;
+      const size = sizes.get(f.asset);
+      if (size === undefined) report.bad.push({ id: f.id, kind: f.kind, why: view.status === 0 ? 'not in the release listing' : `release not readable: ${view.stderr.trim().slice(0, 80)}` });
+      else if (size !== f.bytes) report.bad.push({ id: f.id, kind: f.kind, why: `size ${size}, index ${f.bytes}` });
+      else report.ok += 1;
     }
   }
   return report;
@@ -1015,6 +1075,12 @@ function parseFlags(args: readonly string[]): Args {
       continue;
     }
     const next = args[i + 1];
+    if (a === '--only') {
+      const folders: string[] = [];
+      while (i + 1 < args.length && !(args[i + 1] ?? '').startsWith('--')) { folders.push(args[i + 1] ?? ''); i += 1; }
+      out.flags.set('only', folders.join('\n'));
+      continue;
+    }
     if (['--label', '--provenance', '--tag', '--picks', '--pool', '--route', '--base', '--subject', '--verb', '--view'].includes(a) && next !== undefined && !next.startsWith('--')) {
       out.flags.set(a.slice(2), next);
       i += 1;
@@ -1107,6 +1173,10 @@ export function runCli(argv: readonly string[]): number {
       return report.missing.length > 0 ? 1 : 0;
     }
     case 'verify': {
+      if (flags.has('strict') && !flags.has('only') && !flags.has('full') && !flags.has('no-fetch') && positional.length === 0) {
+        say('drafts verify: a full strict verify downloads every draft and drains the shared GitHub quota: pass --only <folder>..., or --full if the manager asked for it');
+        return 2;
+      }
       const base = flags.get('base');
       if (typeof base === 'string') {
         const shown = spawnSync('git', ['show', `${base}:tools/kit-gen/drafts.jsonl`], { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -1118,9 +1188,24 @@ export function runCli(argv: readonly string[]): number {
         }
         say(`drafts verify: the index is ${base}'s file plus new lines only`);
       }
-      const report = verifyDrafts(index, positional.length === 0 ? null : positional, { fetch: !flags.has('no-fetch'), say });
+      const only = typeof flags.get('only') === 'string' ? (flags.get('only') as string).split('\n').map((f) => resolve(f)) : null;
+      let scoped: string[] | null = positional.length === 0 ? null : positional;
+      if (only !== null) {
+        const found = scopeDrafts(index, only);
+        scoped = [...found.ids, ...positional];
+        const stray = found.unindexed.length;
+        say(`drafts verify: ${only.length} folders hold ${found.ids.length} drafts; ${stray} pictures there match no draft (screenshots and crops are not drafts)${stray > 0 ? ' (first: ' + (found.unindexed[0] ?? '') + ')' : ''}`);
+      }
+      const report = verifyDrafts(index, scoped, { fetch: !flags.has('no-fetch'), say });
       say(verifyText(report));
-      return verifyExitCode(report, flags.has('strict'));
+      let code = verifyExitCode(report, flags.has('strict'));
+      if (flags.has('listing')) {
+        const listed = verifyListing(index, new Set(scoped ?? []), { say });
+        say(`drafts verify --listing: ${listed.tags} releases read, ${listed.checked} files by name and size, ${listed.ok} match, ${listed.bad.length} differ or missing`);
+        for (const b of listed.bad.slice(0, 20)) say(`  LISTING ${b.id} ${b.kind}: ${b.why}`);
+        if (listed.bad.length > 0) code = 1;
+      }
+      return code;
     }
     case 'annotate-wrong-draws': {
       const library = readFileSync(WRONG_DRAWS_LIBRARY, 'utf8');
