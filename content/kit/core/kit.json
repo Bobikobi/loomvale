@@ -63,7 +63,7 @@
           "skin",
           "grey"
         ],
-        "scale": 0.92
+        "scale": 1.31
       },
       "chars/elder_blink": {
         "file": "chars/elder_blink.png",
@@ -77,7 +77,7 @@
           "skin",
           "grey"
         ],
-        "scale": 0.92
+        "scale": 1.31
       },
       "chars/player_idle_down": {
         "file": "chars/player_idle_down.png",
@@ -111,7 +111,7 @@
           "red",
           "skin"
         ],
-        "scale": 1.0
+        "scale": 1.43
       },
       "chars/trader_blink": {
         "file": "chars/trader_blink.png",
@@ -125,7 +125,7 @@
           "red",
           "skin"
         ],
-        "scale": 1.0
+        "scale": 1.43
       },
       "chars/woman_idle_down": {
         "file": "chars/woman_idle_down.png",

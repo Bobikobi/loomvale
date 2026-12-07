@@ -167,9 +167,10 @@ describe('the people still drawn at 16 px, on a painted land', () => {
   test('the painted copy names the factor and the bundle entry it was laid over stays as it was', () => {
     const was = { url: '', w: 16, h: 24, frames: 1, density: 1 };
     const rich = { ...was, density: 4 };
-    const bundle = { 'core/base-kit:chars/elder': was, 'core/base-kit:chars/trader': rich };
-    const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0], { 'core/base-kit:chars/elder': 21 }) as unknown as Record<string, { stand_fit_permille?: number }>;
-    expect(out['core/base-kit:chars/elder']?.stand_fit_permille).toBe(595);
+    // the elder and the trader are rich sheets now, so the 16 px sample is a person of a test's own
+    const bundle = { 'core/base-kit:chars/old_sample': was, 'core/base-kit:chars/trader': rich };
+    const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0], { 'core/base-kit:chars/old_sample': 21, 'core/base-kit:chars/trader': 23 }) as unknown as Record<string, { stand_fit_permille?: number }>;
+    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(595);
     expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
     expect(was).not.toHaveProperty('stand_fit_permille');
   });
