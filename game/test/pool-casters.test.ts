@@ -5,15 +5,16 @@ import { type CasterLight, type SheetMaps, lightCaster as lightRaw, rasterCaster
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
-/** A sheet of one `w` x `h` frame, every pixel opaque where `solid` says so, every normal `n` (right, up, toward the viewer). */
-function sheet(w: number, h: number, n: [number, number, number], solid = (_x: number, _y: number) => true): SheetMaps {
+/** A sheet of one `w` x `h` frame, every pixel opaque where `solid` says so, every normal `n` (right, up, toward the viewer), or `n` of the map's pixel (half the sheet's). */
+function sheet(w: number, h: number, n: [number, number, number] | ((mx: number, my: number) => [number, number, number]), solid = (_x: number, _y: number) => true): SheetMaps {
   const nw = Math.ceil(w / 2);
   const nh = Math.ceil(h / 2);
   const normal = new Uint8ClampedArray(nw * nh * 4);
   for (let i = 0; i < nw * nh; i++) {
-    normal[i * 4] = Math.round((n[0] + 1) * 127.5);
-    normal[i * 4 + 1] = Math.round((n[1] + 1) * 127.5);
-    normal[i * 4 + 2] = Math.round((n[2] + 1) * 127.5);
+    const v = typeof n === 'function' ? n(i % nw, Math.floor(i / nw)) : n;
+    normal[i * 4] = Math.round((v[0] + 1) * 127.5);
+    normal[i * 4 + 1] = Math.round((v[1] + 1) * 127.5);
+    normal[i * 4 + 2] = Math.round((v[2] + 1) * 127.5);
     normal[i * 4 + 3] = 255;
   }
   const alpha = new Uint8Array(w * h);
@@ -112,20 +113,33 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(left).toBeGreaterThan(right * 1.3);
   });
 
-  test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the brightest light\'s smooth level at its centre', () => {
+  test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the mean smooth level a body with no map takes over the same pixels', () => {
     const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
     for (const fire of [[light(140, 200)], [light(100, 240)], [light(70, 150)], [light(100, 160, true)]]) {
       const ready = readyLights(r, fire);
       let sum = 0;
-      let n = 0;
+      let flat = 0;
       for (let k = 0; k < r.w * r.h; k++) {
         if (!r.mask[k]) continue;
         sum += lightRaw(r, k, ready, levels);
-        n++;
+        flat += levels[0]!;
       }
-      lightRaw(r, at(r, 10, 25), ready, levels);
-      const centre = levels[0]!;
-      expect(Math.abs(sum / n - centre) / centre).toBeLessThan(0.1);
+      expect(Math.abs(sum - flat) / flat).toBeLessThan(0.1);
+    }
+  });
+
+  test('a light beside a round body turns it smoothly: brighter step by step toward the light, no seam down the middle where the normal crosses it', () => {
+    // a cylinder standing up: across its 40 art px the normal swings from facing left to facing right
+    const r = rasterCaster(view(40, 80, 100, 200), sheet(40, 80, (mx) => { const t = (mx + 0.5) / 20 * 2 - 1; return [t, 0, Math.sqrt(1 - t * t)]; }), 4, 0, 0);
+    for (const fire of [[light(190, 195)], [light(190, 170)]]) {
+      const ready = readyLights(r, fire);
+      const row = Array.from({ length: 40 }, (_, x) => lightRaw(r, at(r, x, 40), ready, levels));
+      const top = Math.max(...row);
+      for (let x = 1; x < 40; x++) {
+        expect(row[x]!).toBeGreaterThanOrEqual(row[x - 1]! - 1e-9);
+        expect(row[x]! - row[x - 1]!).toBeLessThan(0.12 * top);
+      }
+      expect(row[39]!).toBeGreaterThan(row[0]! * 1.5);
     }
   });
 

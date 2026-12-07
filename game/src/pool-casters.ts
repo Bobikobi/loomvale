@@ -150,8 +150,8 @@ function reliefOf(r: CasterRaster, k: number, out: Float64Array): void {
 }
 
 /**
- * What pixel (sx, sy) of a caster with the relief normal `n` takes from light `L`: a Lambert wrapped by CASTER_LIGHT.wrap (so a light beside or a little behind still reaches
- * the side that faces it), times the light's fall-off across the body (the square of the body centre's distance to it over this pixel's, clamped).
+ * What pixel (sx, sy) of a caster with the relief normal `n` takes from light `L`: a half Lambert (0 facing straight away, 1 facing it, so a light beside or behind turns the
+ * body smoothly with no seam where the normal crosses it), times the light's fall-off across the body (the square of the body centre's distance to it over this pixel's, clamped).
  */
 function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Omit<ReadyLight, 'mean' | 'table' | 'x' | 'y'>): number {
   const T = CASTER_LIGHT;
@@ -162,7 +162,7 @@ function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Om
   const d = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
   const q = L.dc / d;
   const fo = Math.max(T.foLow, Math.min(T.foHigh, q * q));
-  return (fo * Math.max(0, (n[0]! * lx + n[1]! * ly + n[2]! * lz) / d + T.wrap)) / (1 + T.wrap);
+  return fo * (0.5 + 0.5 * ((n[0]! * lx + n[1]! * ly + n[2]! * lz) / d));
 }
 
 const NORMAL = new Float64Array(3);
@@ -196,8 +196,8 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): Re
 
 /**
  * The share of the core's light the opaque pixel `k` of a caster takes from all the lights (0 where none reaches it), and in `levels` each light's smooth level there (the
- * pool colours the share by the lights that reach the pixel). `lights` from readyLights for this caster: the brightest light's smooth level times the pixel's shade over
- * the body's mean shade, each light weighted by its level there, clamped to CASTER_LIGHT.low..high.
+ * pool colours the share by the lights that reach the pixel). `lights` from readyLights for this caster: the brightest light's smooth level times 1 + gain x (the pixel's
+ * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..high.
  */
 export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array): number {
   const T = CASTER_LIGHT;
@@ -220,5 +220,5 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     ssum += lev * shadeOf(r, sx, sy, NORMAL, L);
   }
   if (wsum <= 1e-6) return top;
-  return top * Math.max(T.low, Math.min(T.high, ssum / wsum));
+  return top * Math.max(T.low, Math.min(T.high, 1 + T.gain * (ssum / wsum - 1)));
 }

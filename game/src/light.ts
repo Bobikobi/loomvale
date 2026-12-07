@@ -118,12 +118,13 @@ export function poolSmoothLevel(d: number, R: number = poolRadiusArt()): number 
 
 /**
  * How a sprite with a normal map takes the pool's light (the depth track, #1204; the trial's pick C, DECISIONS 2026-12-07). Each light stands somewhere in three dimensions:
- * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool's centre is drawn `heldCentreUp` above them), one on the ground `groundHigh` up. A texel of
- * the body takes the pool's smooth level times the light its normal takes over what a flat card's would (a Lambert wrapped by `wrap`, the normal's slope times `relief` at
- * night), each light falling off across the body by the square of the body centre's distance to it over the texel's (clamped to `foLow`..`foHigh`), and the ratio clamped to
- * `low`..`high`.
+ * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool's centre is drawn `heldCentreUp` above them), one on the ground `groundHigh` up. A texel's
+ * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
+ * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
+ * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
+ * stands, and the light only adds form on top of the drawing.
  */
-export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, heldCentreUp: 40, groundHigh: 12, wrap: 0.15, relief: 2.4, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, heldCentreUp: 40, groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
 
 /**
  * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
