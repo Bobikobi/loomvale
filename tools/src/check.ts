@@ -40,6 +40,7 @@ import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
 import { strayArt, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
+import { angleOutsideIssues } from './angles/outside';
 import { checkInk } from './ink-check';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
@@ -156,6 +157,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   issues.push(...strayIssue(strayArt(repo)));
   issues.push(...tagIssues(repo));
+  issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };
