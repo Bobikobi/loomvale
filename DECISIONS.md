@@ -5834,6 +5834,12 @@ Cost, counted: "No twin in sight" (STANDARDS) has no test, so same piece with sa
 **Not done / limits:** the 3D door at /play3d/ keeps its own kit (pixel-only look); no crown repaint, no leaf difference between kinds (the plate shows none).
 **Retry when:** raise or lower the oak kind's `bark` L in `painted-bark.json` (the gap test holds the rest). **Model:** Sonnet 5.5, lane valley-land. **Link:** PR (the S2b bark, after the owner's yes).
 
+## 2026-12-06 ✅ One alpha read per sheet, shared by the shadows and the walls' strips; ❌ reading each actor frame back on its own
+
+The walls' strips (`painted.ts` `opaqueBox`) read each actor frame back from the GPU the first time it showed: 293 reads in a 40 s desktop walk, 12 to 51 ms each, in one frame of eight (#1163). The shadow pass had already read the same sheets whole (public #976) but kept only solid bits. Now `game/src/sheet-alpha.ts` keeps the read alpha per source, and both passes cut from it: the shadow pass applies its 128 threshold and the strips apply 8, so neither pass changes its pixels. A sheet nobody has read yet is read at once for the figure, because her footing reads the strips over her. Any other actor's sheet waits for idle time, and its frame counts as whole until then: a strip over nothing behind it draws the plate's pixels over the same pixels of the painting.
+❌ Reading in idle time alone, with no sharing: each sheet read still cost 30 to 80 ms, because a readback stalls the next frame whenever it runs (88 reads, 3.9 s in a walk).
+**Retry when:** a sheet's opaque boxes can come from the build (the kit's metadata), which would take the last readbacks off the client. Model: claude-opus-5-5. Test: game/test/opaque-box.test.ts.
+
 ## 2026-12-06 ✅ The drafts push reads the shared GitHub quota before each upload batch and waits for the reset below 1500 (fix desk)
 Tried: the 16-folder drafts push before the merged worktrees were removed spent the whole core quota (5000 an hour, one call per asset) and starved every session and the lander until ~21:55.
 Result: `waitForQuota` in `tools/src/art/drafts.ts` reads `gh api rate_limit` before each batch of 40 uploads; under 1500 left it prints one line and waits for the reset. Tests in `tools/test/art-drafts.test.ts` (fake gh, no network): red before (no such function), 39 pass now.
