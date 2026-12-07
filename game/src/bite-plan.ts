@@ -85,6 +85,12 @@ export function restBeside(scale: number): number {
   return BITE_REACH.tipSheetPx * scale + BITE_REACH.bodyHalf - BITE_REACH.overlap;
 }
 
+/**
+ * The landing puff starts at this frame of the `landing-dust` sheet: its first three are low and flat, and with the ground line along the
+ * pivot row (cut off below) they read as a stick under the paws. From here it is rounded clumps that rise and thin.
+ */
+export const DUST_FROM = 3;
+
 /** The time of each phase of a bite, ms (kit `creature_clip.phase_ms`). */
 export interface BiteTiming {
   /** the wind-up from the clip's start to the paws leaving the ground: the shortest and the longest */
