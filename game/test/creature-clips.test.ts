@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { ROOT_EASE_MS, WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { ROOT_EASE_MS, WalkWatch, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, oneShotFrame, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
@@ -179,6 +179,15 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     expect(rootShift({ root_dx: -24, flip: false }, 0.25)).toBeCloseTo(-6, 9);
     expect(rootShift({ root_dx: -24, flip: true }, 0.25)).toBeCloseTo(6, 9);
     expect(rootShift({ root_dx: 0, flip: true }, 0.25)).toBeCloseTo(0, 9);
+  });
+
+  test('the wolf leaps to the side the player is on, and keeps the code lunge for a player above, below, level with it or under it', () => {
+    expect(leapSide(-16, 0)).toBe('left');
+    expect(leapSide(16, 3)).toBe('right');
+    expect(leapSide(2, -16)).toBeUndefined();
+    expect(leapSide(0, 16)).toBeUndefined();
+    expect(leapSide(8, 8)).toBeUndefined();
+    expect(leapSide(0, 0)).toBeUndefined();
   });
 
   test('the shift holds while the wolf stands and eases out over the ease time once it walks', () => {

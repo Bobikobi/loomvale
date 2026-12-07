@@ -353,6 +353,15 @@ export function oneShotFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 
   return n < c.frames ? n : undefined;
 }
 
+/**
+ * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
+ * above or below it, nothing otherwise (a tie, or the wolf standing on the player, included): only the side view of the bite is drawn, so
+ * the code lunge plays then.
+ */
+export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
+  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+}
+
 /** How long a creature's drawn root motion takes to ease out once it walks off, in ms: it stands where the leap landed until then. */
 export const ROOT_EASE_MS = 300;
 
