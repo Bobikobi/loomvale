@@ -5230,7 +5230,7 @@ export class WorldScene extends Phaser.Scene {
     const at: RingAt[] = [{ x: this.player.x, y: this.player.y, wide: RING.wide }];
     const hunter = s.state.player.chase?.hazard;
     const wolf = hunter === undefined ? undefined : this.hazards.find((h) => h.rule?.id === hunter && h.spr.visible);
-    if (wolf) at.push({ x: wolf.spr.x, y: wolf.spr.y - 1, wide: RING.creature });
+    if (wolf) at.push({ x: wolf.spr.x, y: wolf.spr.y - 1 - (wolf.art?.sunk ?? 0), wide: RING.creature });
     // what lies on the figure's own tile is inside the figure's ring already
     if (t && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
       at.push({ x: t.ground?.x ?? t.tile[0] * T + T / 2, y: t.ground?.y ?? (t.tile[1] + 1) * T - 1, wide: RING.wide });
