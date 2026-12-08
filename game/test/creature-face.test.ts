@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { FACE_DEPTH, HIDE_SHARE, faceFloor, hideLimit, slotJitter } from '../src/painted-blades-core';
+import { FACE_DEPTH, HIDE_SHARE, faceFloor, hideLimit } from '../src/painted-blades-core';
 
 /** A PNG (8 bit RGBA, not interlaced) as RGBA bytes: the kit's sheets are this and nothing else. */
 function png(path: string): { w: number; h: number; rgba: Uint8Array } {
@@ -74,20 +74,5 @@ describe('the face of a creature that looks at the player', () => {
     expect(hideLimit(59, HIDE_SHARE.large, 10)).toBe(10);
     expect(hideLimit(59, HIDE_SHARE.large, undefined)).toBe(29.5);
     expect(hideLimit(49, HIDE_SHARE.large, 47)).toBe(24.5);
-  });
-});
-
-describe('the lift jitter of a creature skirt', () => {
-  it('is the slot\'s own, the same every frame, within the amplitude, and spreads over the slots', () => {
-    for (const amp of [1, 2]) {
-      const seen = new Set<number>();
-      for (let slot = 0; slot < 40; slot++) {
-        const j = slotJitter(slot, amp);
-        expect(j).toBe(slotJitter(slot, amp));
-        expect(Math.abs(j)).toBeLessThanOrEqual(amp);
-        seen.add(j);
-      }
-      expect(seen.size).toBe(2 * amp + 1);
-    }
   });
 });

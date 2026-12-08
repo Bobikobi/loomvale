@@ -26,5 +26,5 @@ interface EmitterShape {
   emitParticle(count?: number, x?: number, y?: number): unknown;
 }
 
-/** The sprites whose paws are off the ground now (the leaping wolf): the painted grass lays no skirt round them, or it rose with them. */
+/** The sprites whose paws are off the ground now (the leaping wolf): the painted grass does not cut them, or the cut rose with them. */
 export const offTheGround = new WeakSet<object>();

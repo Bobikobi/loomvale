@@ -4685,9 +4685,8 @@ export class PaintedMount {
   }
 
   /**
-   * The grass hides the bottom of each creature that stands in it (the walker's rule, one rule for everything on grass): a mask in the creature's own frame, white from the edge of its skirt's
-   * blades down, capped at its kind's share of the body (painted-blades-core.ts hideShareOf). The mask's texture is drawn and uploaded only when its rows changed (the blades sway, so the tips do
-   * move, but a creature at rest with the wind still does not upload).
+   * The grass hides the bottom of each creature that stands in it (the walker's rule, one rule for everything on grass): a mask in the creature's own frame, white from the grass's edge
+   * down, capped at its kind's share of the body (painted-blades-core.ts hideShareOf). The mask's texture is drawn and uploaded only when its rows changed (a creature at rest does not upload).
    */
   private stepCreatureCuts(): void {
     const w = this.world;

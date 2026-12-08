@@ -97,6 +97,8 @@ export interface Pools {
   pieces: BladePiece[];
   tall: number[][];
   short: number[];
+  /** the widest drawing, art px */
+  maxW: number;
 }
 
 export function poolsOf(pieces: BladePiece[]): Pools {
@@ -106,7 +108,7 @@ export function poolsOf(pieces: BladePiece[]): Pools {
     if (p.tall) tall[p.edge ? 1 : 0]!.push(i);
     else short.push(i);
   });
-  return { pieces, tall, short };
+  return { pieces, tall, short, maxW: Math.max(0, ...pieces.map((p) => p.w)) };
 }
 
 /**
@@ -382,9 +384,107 @@ export function capTip(tip: number, footY: number, bodyH: number, share: number)
   return Math.max(tip, footY - bodyH * share);
 }
 
-/** The lift of a creature's skirt slot, a whole art px from -`amp` to `amp`, the slot's own and the same every frame (a creature standing still stays still): the slots' tips do not stand on one ruled line. */
-export function slotJitter(slot: number, amp: number): number {
-  return Math.floor(hash(slot, 9, 86) * (2 * amp + 1)) - amp;
+/**
+ * The grass that hides a body's foot is the meadow's own: a fine grid of slots fixed in the world, each seeded by its cell and never by the body (owner 08.12: a skirt of blades that travelled
+ * with the body read as grass walking with it). Nothing is drawn for a slot; the body is cut along the tips of the slots in a band from `behind` art px behind its feet to `depth` in front of
+ * them, so a moving body passes behind grass that stands still. A slot's height grows and shrinks over `fade` px at the band's two ends, so a body walking up or down never gains or loses a whole
+ * blade at once; `lift` px are added to a drawing's height. `spread` columns each way close the gaps between its strands; `reach` is how far past the feet's width the cut is worked out.
+ */
+export const FOOT = { w: 6, h: 2, behind: 4, depth: 12, fade: 6, lift: 2, spread: 2, reach: 15 } as const;
+
+/** The slot of a world cell: its foot, drawing and turn depend on the cell alone. */
+export function footSlot(pools: Pools, cx: number, cy: number): Spec {
+  const ax = cx * FOOT.w + (cy & 1) * (FOOT.w / 2) + (hash(cx, cy, 84) - 0.5) * 2;
+  const ay = cy * FOOT.h + Math.floor(hash(cx, cy, 85) * FOOT.h);
+  const n = fieldAt(ax + ORIGIN, ay + ORIGIN);
+  const tall = n >= NE && pools.tall[n < NC ? 1 : 0]!.length > 0;
+  const edge = tall && n < NC;
+  const set = tall ? pools.tall[edge ? 1 : 0]! : pools.short;
+  return { kind: 'T', cx, cy, ax, ay, tall, edge, piece: set[Math.floor(hash(cx, cy, 81) * set.length)]!, flip: hash(cx, cy, 82) < 0.5, tie: hash(cx, cy, 83) * 0.001 };
+}
+
+/** the slots already worked out, per land's drawings: a slot never changes, so a frame only looks it up */
+const slotsMade = new WeakMap<Pools, Map<number, Spec>>();
+
+function slotAt(pools: Pools, cx: number, cy: number): Spec {
+  let made = slotsMade.get(pools);
+  if (!made) slotsMade.set(pools, (made = new Map()));
+  const key = cy * 65536 + cx;
+  let s = made.get(key);
+  if (!s) {
+    if (made.size > 20_000) made.clear();
+    made.set(key, (s = footSlot(pools, cx, cy)));
+  }
+  return s;
+}
+
+/** A drawing's topmost opaque row in each of its columns, -1 where the column is empty. */
+export function pieceTops(sheet: Rgba, p: BladePiece): Int16Array {
+  const d = pieceRgba(sheet, p).data;
+  const tops = new Int16Array(p.w).fill(-1);
+  for (let x = 0; x < p.w; x++) {
+    for (let y = 0; y < p.h; y++) {
+      if (d[(y * p.w + x) * 4 + 3]) {
+        tops[x] = y;
+        break;
+      }
+    }
+  }
+  return tops;
+}
+
+/** The ragged tooth of the cut in a world column: 0 to `amp` px lower, by the column alone, so it stays where it is while a body passes and a cut at a body's cap is never a ruled line. */
+export function tooth(x: number, amp: number): number {
+  const cell = Math.floor(x / 3);
+  return Math.min(amp, Math.floor(hash(cell, 0, 87) * 3) + (x - cell * 3 === 1 ? 0 : 1));
+}
+
+/**
+ * Where the grass cuts a body (`ax`, `ay` its foot, `hw` half its feet's width): per world art column from `x0`, the first hidden row; Infinity where no grass stands. The line follows the slots'
+ * tips and, on a body whose hide is capped (`capH`, a creature), goes no higher than the cap; the world's teeth only lower it. undefined where no slot in the band is on the meadow.
+ */
+export function footEdge(
+  pools: Pools,
+  tops: (piece: number) => ArrayLike<number>,
+  body: { ax: number; ay: number; hw: number },
+  meadow: (x: number, y: number) => boolean,
+  capH?: number,
+): { x0: number; tips: Float32Array; high: number } | undefined {
+  if (!pools.short.length) return undefined;
+  const reach = Math.ceil(body.hw) + FOOT.reach;
+  const x0 = Math.floor(body.ax) - reach;
+  const w = 2 * reach + 1;
+  const first = x0 - FOOT.spread;
+  const raw = new Float32Array(w + 2 * FOOT.spread).fill(Infinity);
+  const maxW = pools.maxW;
+  for (let cy = Math.floor((body.ay - FOOT.behind) / FOOT.h) - 1; cy <= Math.ceil((body.ay + FOOT.depth) / FOOT.h); cy++) {
+    for (let cx = Math.floor((first - maxW) / FOOT.w) - 1; cx <= Math.ceil((first + raw.length + maxW) / FOOT.w); cx++) {
+      const s = slotAt(pools, cx, cy);
+      const d = s.ay - body.ay;
+      const k = Math.min(1, (d + FOOT.behind) / FOOT.fade, (FOOT.depth - d) / FOOT.fade);
+      if (k <= 0 || !meadow(s.ax, s.ay)) continue;
+      const p = pools.pieces[s.piece]!;
+      const t = tops(s.piece);
+      const left = Math.round(s.ax - p.w / 2);
+      for (let c = 0; c < p.w; c++) {
+        const r = t[s.flip ? p.w - 1 - c : c]!;
+        const i = left + c - first;
+        if (r >= 0 && i >= 0 && i < raw.length) raw[i] = Math.min(raw[i]!, s.ay - (p.h - r + FOOT.lift) * k);
+      }
+    }
+  }
+  const ceiling = capH === undefined ? -Infinity : body.ay - capH;
+  const amp = capH === undefined ? 3 : Math.max(1, Math.min(3, Math.floor(capH / 3)));
+  const tips = new Float32Array(w).fill(Infinity);
+  let high = Infinity;
+  for (let x = 0; x < w; x++) {
+    let m = Infinity;
+    for (let d = 0; d <= 2 * FOOT.spread; d++) m = Math.min(m, raw[x + d]!);
+    if (!Number.isFinite(m)) continue;
+    tips[x] = Math.max(m, ceiling) + tooth(x0 + x, amp);
+    high = Math.min(high, tips[x]!);
+  }
+  return Number.isFinite(high) ? { x0, tips, high } : undefined;
 }
 
 /**
