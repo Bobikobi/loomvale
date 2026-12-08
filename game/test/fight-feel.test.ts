@@ -1,6 +1,59 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '@game/kernel';
-import { STREAK_FADE_MS, blowOf, lightest, sheetPoint, streakAlpha, streakRuns } from '../src/fight-feel';
+import { SNAP_LEAD_MS, WARN_AHEAD_MS, biteLead, dropUnstarted, holdBite, planFor, type BiteClock, type BiteTiming } from '../src/bite-plan';
+import { STREAK_FADE_MS, blowOf, crouchHeld, lightest, sheetPoint, streakAlpha, streakRuns, windingUp } from '../src/fight-feel';
+
+const timing: BiteTiming = { tell: [400, 700], strike: 200, recover: 300 };
+
+/** How long a wind-up runs before the contact, counted frame by frame. */
+function warned(c: BiteClock, from: number, contact: number): number {
+  let ms = 0;
+  for (let t = from; t < contact; t += 10) if (windingUp(c, t)) ms += 10;
+  return ms;
+}
+
+describe('the wolf’s wind-up, when it snarls', () => {
+  it('runs 250 ms or more before every planned leap lands, and ends at the takeoff', () => {
+    for (let n = 0; n < 30; n++) {
+      const plan = planFor('core/bank-wolf', n, timing);
+      const c: BiteClock = { bite: { start: 1000, plan, warn: true } };
+      expect(warned(c, 1000, 1000 + plan.tell + timing.strike)).toBeGreaterThanOrEqual(250);
+      expect(windingUp(c, 1000 + plan.tell)).toBe(false);
+    }
+  });
+
+  it('runs from a snap’s planning to its contact, 250 ms or more even found well late', () => {
+    const c: BiteClock = { snap: { start: 500 } };
+    const contact = 500 + SNAP_LEAD_MS;
+    // planned a tenth of a second late: before the snap's own start, which waits for its time
+    expect(windingUp(c, contact - WARN_AHEAD_MS + 100)).toBe(true);
+    expect(warned(c, contact - WARN_AHEAD_MS + 150, contact)).toBeGreaterThanOrEqual(250);
+    expect(windingUp(c, contact)).toBe(false);
+  });
+
+  it('is none for a feint’s bluff nor for a leap drawn after the kernel has bitten', () => {
+    const plan = planFor('core/bank-wolf', 1, timing);
+    expect(plan.variant).toBe('feint');
+    expect(biteLead(plan, timing)).toBeGreaterThan(plan.tell + timing.strike);
+    expect(windingUp({ feint: { start: 0 } }, 10)).toBe(false);
+    expect(windingUp({ bite: { start: 0, plan } }, 10)).toBe(false);
+  });
+
+  it('waits with a held bite and goes with a dropped one', () => {
+    const c: BiteClock = { bite: { start: 0, plan: { tell: 400 }, warn: true } };
+    holdBite(c, 5000);
+    expect(windingUp(c, 5100)).toBe(true);
+    dropUnstarted(c, 5100);
+    expect(windingUp(c, 5100)).toBe(false);
+  });
+
+  it('of a wolf that draws no crouch is the held pose, on the kernel’s clock', () => {
+    expect(crouchHeld(WARN_AHEAD_MS + 1)).toBe(false);
+    expect(crouchHeld(WARN_AHEAD_MS)).toBe(true);
+    expect(crouchHeld(0)).toBe(false);
+    expect(WARN_AHEAD_MS).toBeGreaterThanOrEqual(250);
+  });
+});
 
 const wolf = { side: 'foe' as const, id: 'core/bank-wolf' };
 const figure = { side: 'player' as const, id: 'p1' };

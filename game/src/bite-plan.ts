@@ -64,8 +64,11 @@ export const SNAP = { px: 13, rest: 4, back: 3, windup: 250, draw: 160, strike: 
 
 /** From the snap's start to its contact, ms: planned this long before the kernel's bite. */
 export const SNAP_LEAD_MS = SNAP.windup + SNAP.strike;
-/** How far ahead of the kernel's bite the snap is planned, ms: well over its lead, since the bite's clock is sometimes read late. */
-export const SNAP_PLAN_AHEAD_MS = 500;
+/**
+ * How far ahead of the kernel's bite a warning with no crouch of its own starts, ms: a front snap's, a den wolf's, and every one with
+ * reduced motion. Well over the 250 the player needs, since the bite's clock is sometimes read late.
+ */
+export const WARN_AHEAD_MS = 500;
 
 /**
  * How far toward the figure the snapping wolf is drawn `elapsed` ms after the snap began, game px (negative while it draws back);
@@ -211,7 +214,8 @@ export function feintAt(elapsed: number, plan: BitePlan): { phase: 'crouch' | 'w
 
 /** The times a drawn wolf's bite is counted from (all on the scene's clock, ms); each is there only while its part plays. */
 export interface BiteClock {
-  bite?: { start: number; plan: Pick<BitePlan, 'tell'> };
+  /** `warn`: planned ahead of the kernel's bite, so its crouch is a warning (fight-feel.ts `windingUp`) */
+  bite?: { start: number; plan: Pick<BitePlan, 'tell'>; warn?: boolean };
   feint?: { start: number };
   snap?: { start: number };
   /** when the last leap or snap began (`LEAP_COVERS_MS`) */

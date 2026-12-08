@@ -2,10 +2,33 @@
  * How a fight reads on screen (the owner's "exciting and dangerous", 07.12): what one blow does the moment the kernel tells it, and the
  * swing streak behind the figure's fist. Pure: no Phaser. The kernel decides every outcome; combat is off (`combat.enabled`), so no
  * outcome of a fight reaches the screen in play yet. A wolf's wind-up carries no mark: its own motion and sound warn (the owner, 08.12).
+ * When that wind-up runs is here too.
  */
 import type { GameEvent } from '@game/kernel';
 import { flashFrames, hitstopMs } from './feel';
+import { SNAP_LEAD_MS, WARN_AHEAD_MS, type BiteClock } from './bite-plan';
 import type { SfxId } from './audio/sfx';
+
+/**
+ * Whether a drawn wolf is winding up now: from the start of a planned crouch to the takeoff, or from the planning of a snap (which may
+ * start later, `WARN_AHEAD_MS` before the bite) to its contact. A leap found due late warns for what is left of its crouch. A feint's
+ * bluff is none, or the player learns to read past the snarl; the leap that follows it is one. A leap with no warning ahead (`warn` off:
+ * the kernel has bitten already) is none either. Its first frame is when the snarl sounds.
+ */
+export function windingUp(c: BiteClock, now: number): boolean {
+  const bite = c.bite;
+  if (bite?.warn && now >= bite.start && now - bite.start < bite.plan.tell) return true;
+  const snap = c.snap;
+  return snap !== undefined && now - snap.start < SNAP_LEAD_MS;
+}
+
+/**
+ * A wolf that draws no crouch of its own (it keeps its den, or motion is reduced): `left` ms before the kernel's next bite it holds the
+ * sheet's crouch pose, still, and snarls as it takes it.
+ */
+export function crouchHeld(left: number): boolean {
+  return left > 0 && left <= WARN_AHEAD_MS;
+}
 
 /** One sound of the existing set and how loud. */
 export interface BlowSound {
