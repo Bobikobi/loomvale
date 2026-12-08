@@ -35,8 +35,9 @@ export function windupStill(left: number): boolean {
 /**
  * The mark's picture in art pixels: three strokes fanning up from over the head, thicker at the outer end, in a dark edge so it reads by
  * day and by night. Distinct from the "!" of a wolf that has just seen the player.
+ * Its colours are the blood red of the shared `red` ramp and the core ink: the eyes' hot red read as pink beside the drawn world.
  */
-export const WINDUP_MARK = { w: 33, h: 18 } as const;
+export const WINDUP_MARK = { w: 33, h: 18, fill: 0xa8302f, edge: 0x1b1a2e } as const;
 
 /** Each stroke from its inner end to its outer end, art px of the mark. */
 const STROKES: readonly (readonly [number, number, number, number])[] = [

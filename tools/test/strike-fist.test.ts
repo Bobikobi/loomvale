@@ -4,7 +4,8 @@ import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
 import { clipFor, type ClipSprites } from '../../game/src/clips';
-import { STRIKES, strikeOf } from '../../game/src/fight-feel';
+import { STRIKES, WINDUP_MARK, strikeOf } from '../../game/src/fight-feel';
+import { CORE_PALETTE, coreRamp } from '../src/kit/palette.js';
 import { REPO_ROOT } from '../src/load.js';
 import { loadBundle } from './helpers/world.js';
 
@@ -40,4 +41,10 @@ describe('the strike sheets', () => {
     expect(png.data[(py * png.width + px) * 4 + 3]).toBeGreaterThan(200);
     expect(x).toBeLessThan(path[0]![0]);
   });
+});
+
+test('the wind-up mark is drawn in the game’s blood red and its outline, both of the core palette', () => {
+  const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+  expect(coreRamp('red')!.steps).toContain(hex(WINDUP_MARK.fill));
+  expect(CORE_PALETTE).toContain(hex(WINDUP_MARK.edge));
 });

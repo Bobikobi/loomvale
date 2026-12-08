@@ -1040,7 +1040,7 @@ export class WorldScene extends Phaser.Scene {
       px(PALETTE.ink, 1, 9, 2);
     });
     make('fx-windup', WINDUP_MARK.w, WINDUP_MARK.h, () => {
-      for (const p of windupPixels()) px(p.fill ? WOLF_EYES.red : PALETTE.ink, p.x, p.y);
+      for (const p of windupPixels()) px(p.fill ? WINDUP_MARK.fill : WINDUP_MARK.edge, p.x, p.y);
     });
     // a pale X for each eye of a fallen player (G33): it has to read on a face in the dark
     make('fx-cross', 3, 3, () => {
