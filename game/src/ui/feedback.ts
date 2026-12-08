@@ -8,7 +8,7 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { planBatch, type Cue } from '../audio/heard';
 import { feedTooLate } from '../fires';
-import { describe, gold } from '../text';
+import { chargedOnce, describe, gold, goldCharge } from '../text';
 import { h } from './dom';
 
 /** Cues of one batch play one after another, never on top of each other. */
@@ -63,7 +63,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
   };
   let goldIn = 0;
   let goldOut = 0;
-  for (const e of events) {
+  for (const e of chargedOnce(events)) {
     let cue = Object.hasOwn(eventSounds, e.e) ? eventSounds[e.e] : undefined;
     switch (e.e) {
       case 'gold':
@@ -115,7 +115,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[]): void 
     }, i * CUE_GAP_MS),
   );
   if (goldIn > 0) coinsToPurse(root, goldIn);
-  if (goldOut > 0) purseFloat(root, `-${gold(goldOut)}`, 'spent');
+  if (goldOut > 0) purseFloat(root, `-${goldCharge(goldOut)}`, 'spent');
 }
 
 /** A word across the middle of the screen that rises and fades. */

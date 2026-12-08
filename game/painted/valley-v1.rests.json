@@ -3,5 +3,6 @@
   "scene": "valley-v1",
   "why": "How each piece meets the ground (the owner 07.12, L15 and L16), by looking at every rock and snag piece of scene.json on 07.12: logs, fallen branches and the two big rubble heaps (601, 603: low mounds, 08.12) lie; low stones, stepping stones, the fire ring, small rubble, roots and stumps cut low are sunk. Boulders over about 30 art px, walls, posts and the rocks standing in the river stand. A piece not named here stands.",
   "lying": [119, 123, 140, 143, 166, 174, 247, 278, 286, 291, 297, 324, 335, 450, 520, 601, 603],
-  "embedded": [90, 116, 124, 128, 134, 153, 157, 176, 188, 193, 197, 233, 294, 296, 303, 304, 309, 313, 317, 318, 325, 328, 331, 332, 334, 348, 423, 443, 458, 478, 500, 551, 574, 578, 582, 583, 586, 589, 593, 612]
+  "embedded": [90, 116, 124, 128, 134, 153, 157, 176, 188, 193, 197, 233, 294, 296, 303, 304, 309, 313, 317, 318, 325, 328, 331, 332, 334, 348, 423, 443, 458, 478, 500, 551, 574, 578, 582, 583, 586, 589, 593, 612],
+  "hearth": { "pieces": [317, 318], "foot": [876, 893] }
 }
