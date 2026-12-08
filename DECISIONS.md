@@ -6067,7 +6067,7 @@ Model: Claude Sonnet 5.5. Link: #1232.
 
 ## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
 
-The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays (colour and strength untouched, the skeleton's black takes the same shape).
-Result, night, glow alone: beside the body 21 levels (was 31), peak 37 (was 41), round. Retry when: the owner finds the elf's glow too faint.
+The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays: colour and alpha are unchanged, and the skeleton's black takes the same shape. Beside the body the glow reads about a third dimmer; that shade is the owner's to judge on the live site.
+Result, night, glow alone (elf): beside the body 21 levels (was 31), peak 37 (was 41), share within 90% of the peak 3% (was 11%); by day 5 beside the body (was 7). Retry when: the owner finds the elf's glow too faint.
 Model: Claude Sonnet 5.5. Data: `game/src/painted-halo.json`.
 
