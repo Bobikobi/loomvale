@@ -292,7 +292,9 @@ async function play(browser: Browser, origin: string, stranger: string, box: Sig
   assert(wire !== undefined && wire.state.player.name === '' && wire.state.player.race === firstRace, "the account's game on the server, started, with no name yet");
   log(`the new game started over the wire as ${started.race}, remote`);
   // the stone's carve is the one action that names the character; over the wire it is kept like any other
+  await page.eval(`(() => { window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: false }); window.__t0 = performance.now(); return 1; })()`);
   const carved = await page.eval<{ ok: boolean; error?: string }>(`window.__game.session.act({ t: 'carve', name: 'Tess' })`);
+  log('PROBE ' + JSON.stringify(await page.eval(`(() => ({ t0: Math.round(window.__t0), now: Math.round(performance.now()), long: window.__lt.filter((e) => e[1] > 400), res: performance.getEntriesByType('resource').filter((e) => /\\/(action|moves)$/.test(e.name)).map((e) => [e.name.split('/').pop(), Math.round(e.startTime), Math.round(e.requestStart), Math.round(e.responseStart), Math.round(e.responseEnd)]), deferred: !!window.__painted?.deferredDone?.(), wire: window.__wire }))()`)) + ' ' + JSON.stringify(carved));
   assert(carved.ok && wire!.state.player.name === 'Tess', `the carved name reaches the server, got ${JSON.stringify(carved)} and "${wire!.state.player.name}" on the wire`);
   const action = last(box, 'POST', '/action');
   assert(action.status === 200 && action.account === account!.id && action.origin === origin, `POST /action carried the session, got ${JSON.stringify(action)}`);

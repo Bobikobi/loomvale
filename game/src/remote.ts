@@ -91,7 +91,9 @@ function completeReply(value: unknown, snapshot: boolean): boolean {
 export function fetchWire(base = '', send: typeof fetch = fetch, timeoutMs = 15_000): Wire {
   const call = async (path: string, method: 'GET' | 'POST', body?: unknown): Promise<StateReply | ChangeReply> => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const P = (w: string) => ((globalThis as any).__wire ??= []).push([path, w, Math.round(performance.now())]);
+    P('send');
+    const timeout = setTimeout(() => { P('timer'); controller.abort(); }, timeoutMs);
     try {
       let response: Response;
       try {
@@ -102,9 +104,11 @@ export function fetchWire(base = '', send: typeof fetch = fetch, timeoutMs = 15_
           headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
           body: body === undefined ? undefined : JSON.stringify(body),
         });
-      } catch {
+      } catch (e) {
+        P('send threw ' + (e as Error).name);
         throw new WireGap('Waiting for the connection');
       }
+      P('headers ' + response.status);
       if (response.status === 401) throw new WireRefusal('Sign in to continue.', 401);
       // A gateway may fail after the server committed. Pause and read state; never retry the action here.
       if (response.status === 408 || response.status === 429 || response.status >= 500) {
@@ -112,8 +116,8 @@ export function fetchWire(base = '', send: typeof fetch = fetch, timeoutMs = 15_
         throw new WireGap('Waiting for the connection');
       }
       let answer: unknown;
-      try { answer = await response.json(); }
-      catch { throw new WireGap('Waiting for the connection'); }
+      try { answer = await response.json(); P('body'); }
+      catch { P('body threw'); throw new WireGap('Waiting for the connection'); }
       if (!response.ok) {
         const error = wireObject(answer) && typeof answer.error === 'string' ? answer.error : 'The game server could not complete the request.';
         const reason = wireObject(answer) && typeof answer.reason === 'string' ? answer.reason : undefined;
