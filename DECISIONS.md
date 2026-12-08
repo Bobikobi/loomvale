@@ -6053,6 +6053,16 @@ Chosen (fix desk, the manager's ask): a pick that is one of the card's own optio
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
 
+## 2026-12-08 ✅ The painted fire ring and the camp fire are one place: the fire stands on the ring, and the ring is not drawn once a fire is built (the manager; open until judged)
+
+Tried: a queue line read the pale crescent beside the fire as a fallen branch cut out wrongly. It is the right half of the stone ring the land paints (scene pieces 317 and 318), 12 art px right and 3 up of the camp fire tile.
+Result: `hearth` in `game/painted/valley-v1.rests.json` names the ring and the fire's foot (876, 893 art px); the empty ring and its blueprint share one spot, and building hides the ring. The tile, collision and reach do not move.
+Why: the offset is under a tile, so the map cannot say it; the painted land's own data does.
+Retry when: the land is exported again (piece numbers change) or the camp moves (a test holds the foot to the camp tile).
+Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ Gold shows as whole coins on every screen; the kernel keeps its thousandths (the owner, no decimals)
+
+Asked whether a price of 131.49 gold should show its fraction, the owner answered: "שאלה טיפשית בלי עשרונית" (a silly question, no decimals). Only the screen changes: the kernel still counts milli-gold (kernel-review R8). What is held or got rounds down (`gold()`), what is charged rounds up (`goldCharge()`), the same direction R8 gives the money itself, so the screen never names more than the purse holds or less than a purchase takes. No sale price is under one coin today (the lowest is 1.83), so nothing sells for "0". **Cost accepted:** a purse of 15.80 reads 15 beside a price of 15.75 that reads 16, and Buy is still open. Found on the way: the stall suggested a price in milli-gold (a berry at 2500 gold); it suggests coins now. **Retry when:** sale prices under one coin appear. **Model:** Claude Sonnet 5.5, effort high.
 ## 2026-12-08 ✅ A motion clip is measured before a person judges it (`pnpm clip:gate`); the slip bar is 10% of stride (the manager), to recalibrate after the first five real clips
 What was chosen: camera and art pixel scale from the game's code, a body's pace from the game, a field that is missing or no meta at all fails, a comparison with today's game is required. Slip is the planted foot's speed against the ground speed, 10% at most: the manager's ruling of 08.12, no measured source yet.
 Measured on today's own kit wolf walk (side view, `tools/anim/prod/footspeed.py` on `creatures/wolf_walk_left`): 6 art px a pose, 8 poses of 90 ms, so the paw travels 66.7 art px a second against the 49.9 the wolf crosses (1282 ms a tile): 34% slip, over the bar. Its walk runs on a clock, not on distance walked.
@@ -6071,6 +6081,12 @@ Model: Claude Sonnet 5.5. Link: #1232.
 **Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
 **Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (the tall-grass capture); then one picture for the whole front group would have crossed a body standing between two of its plants (review). Both fixed before landing.
 **Retry when:** the faint line is not seen on a phone.
+## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
+
+The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays: colour and alpha are unchanged, and the skeleton's black takes the same shape. Beside the body the glow reads about a third dimmer; that shade is the owner's to judge on the live site.
+Result, night, glow alone (elf): beside the body 21 levels (was 31), peak 37 (was 41), share within 90% of the peak 3% (was 11%); by day 5 beside the body (was 7). Retry when: the owner finds the elf's glow too faint.
+Model: Claude Sonnet 5.5. Data: `game/src/painted-halo.json`.
+
 ## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
 
 Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
@@ -6078,3 +6094,10 @@ Result: the pose advances with the distance the body is drawn moving (`strideOn`
 Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ Dark straight-edged blocks in the valley's grass: a tuft's shade was an old hour's; each map unit's copy of the shadows now keeps its own drawing
+- **Found:** the grass reads its shade from a copy of the shadows' sheet per map unit, with one version number for all of them, so the first unit read took it and the others kept old shadows. On a route over the camp and the bank the old build held up to 441 of 1,285 tufts stale; noon's shade read against the night's weak shadow strength is full shade, drawn at half brightness in the tuft's own shape.
+- **Fix:** each copy remembers the drawing it came from; a read costs about 12 ms, so the units take turns a quarter of a second apart and none is older than three seconds. A shaded tuft's darkness also fades with the hour's shadow strength (under 0.6), because the walls' shade stays at full alpha in the sheet after dark.
+- **Result:** no stale tuft at any step of the same route; inside one paused frame at the camp at 20:12 the black patches are gone (about 96,000 px of grass brighter).
+- ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
+- **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
