@@ -6064,3 +6064,10 @@ What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 1
 Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
+
+## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
+
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha over that plant, cut to the plant's box. Bodies still hide it.
+**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; that has not yet been captured standing in tall grass.
+**Retry when:** the faint line is not seen on a phone, or the line shows where a plant's box is empty: then mask it by the plant's pixels.
+Model: Claude Sonnet 5.5.
