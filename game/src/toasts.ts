@@ -13,7 +13,7 @@
  * them: while it is open nothing new goes up and the ones up stand still.
  */
 import type { Bundle, GameEvent, PublicState } from '@game/kernel';
-import { describe, xpLine } from './text';
+import { chargedOnce, describe, xpLine } from './text';
 
 export type Tone = 'good' | 'bad' | 'info';
 
@@ -57,6 +57,7 @@ export function urgent(t: Toast): boolean {
  * the hunt that ended stay down. A task that opens and closes in the same step is told once, as done.
  */
 export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEvent[], earned: Readonly<Record<string, number>> = {}): Toast[] {
+  events = chargedOnce(events);
   const fell = events.some((e) => e.e === 'fall');
   const lines: Line[] = [];
   // a training action's first gain carries the profession and the experience the kernel gave it, as its second line; the biggest when two came

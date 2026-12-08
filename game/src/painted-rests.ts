@@ -17,6 +17,16 @@ export interface Rests {
   scene: string;
   lying: number[];
   embedded: number[];
+  /**
+   * The fire ring the land's picture paints: its pieces, and where the camp's fire stands on it (the bottom centre of the fire's picture, in the scene's art px). The empty
+   * ring and the fire built later are one place; the painted ring steps aside once a fire stands (it has stones of its own).
+   */
+  hearth?: { pieces: number[]; foot: [number, number] };
+}
+
+/** How much a piece of the picture shows: a painted fire ring gives way to the fire built on it. */
+export function hearthAlpha(rests: Rests | undefined, piece: number, built: boolean): 0 | 1 {
+  return built && rests?.hearth?.pieces.includes(piece) ? 0 : 1;
 }
 
 /**
