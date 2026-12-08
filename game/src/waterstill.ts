@@ -360,9 +360,10 @@ ${DARK}
   vec2 turn = vec2(floor(dk) * 3.1, floor(dk) * 1.7);
   float life = clamp(fract(dk) / 0.55, 0.0, 1.0);
   vec2 mid = (dc + 0.25 + 0.5 * vec2(hash(dc + turn), hash(dc.yx + turn))) * vec2(30.0, 16.0) + vec2(5.0 * life - 2.5, 0.0);
-  float streak = 1.0 - smoothstep(0.75, 1.15, length((a + 0.5 - mid) / vec2(5.5, 1.7)));
+  vec2 off = a + 0.5 - floor(mid); // a sharp line two art px thick, its ends tapered
+  float streak = step(abs(off.y), 1.0) * clamp((6.5 - abs(off.x)) / 2.5, 0.0, 1.0);
   float room = 1.0 - 0.6 * clamp(litD, 0.0, 1.0); // brighter water has less room under white
-  add += streak * step(hash(dc * 1.9 + turn), 0.4) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.5 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   gl_FragColor = vec4(add, 1.0);
 }`;
 }

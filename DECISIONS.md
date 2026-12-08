@@ -6082,3 +6082,11 @@ Result: the pose advances with the distance the body is drawn moving (`strideOn`
 Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The shine moves: a swept sheen on glass, lamp metal and wet rock, dashes of light on the river, leaves that wink in the gust (the owner, 07.12)
+- Tried before: still highlights capped at +20 / +14 / +10 L* (glass, metal, wet stone) did not read at game size (the owner: "I see no difference").
+- Now a soft tilted band crosses each piece's own reflective texels. The view's travel and a 7 s clock drive it, so it slides as the figure walks; a piece is mid-sweep 30% of the time at most.
+- The owner's later word ("flickers with wind on water and leaves; rare and small") beats light rule L14's four classes for leaves: a few flecks on oak and bush crowns, only while the gust passes.
+- Measured on the valley at 1920 x 1080 against the still shine: window 711+ screen px lit, lamp 1134+, whole river rocks 774+, river dashes median 10 at 13:00 and 7 at 17:00, no pixel newly white. Two pebbles and rocks cut by the frame's edge stay at 160-260.
+- The valley's river is drawn by the still-water shader (waterstill.ts), not the course shader in painted.ts: water light for this land goes there.
+- **Retry when:** the owner still does not see it at game size - then not a stronger band but another method (a consult first). Model: Sonnet 5.5.
