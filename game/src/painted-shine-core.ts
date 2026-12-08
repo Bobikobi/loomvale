@@ -241,7 +241,7 @@ export function shapeOf(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: 
 
 /**
  * The sheen that moves (the owner, 07.12: a still highlight does not read at game size, a moving one does). A soft tilted band with a bright core sweeps across a piece's own reflective texels, from
- * just off one side to just off the other, eased at both ends. Its place is told by how far the view has travelled and by a slow clock, so it slides as the figure walks past and passes now and then
+ * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its place is told by how far the view has travelled and by a slow clock, so it slides as the figure walks past and passes now and then
  * while it stands; between two sweeps there is nothing.
  */
 export const SWEEP = {
@@ -268,7 +268,7 @@ export const travelOf = (scrollX: number, scrollY: number): number => scrollX + 
 export function sweepAt(travel: number, seconds: number, seed: number): number {
   const u = travel / SWEEP.travel + seconds / SWEEP.seconds + seed;
   const f = u - Math.floor(u);
-  return f < SWEEP.duty ? smooth(0, 1, f / SWEEP.duty) : -1;
+  return f < SWEEP.duty ? f / SWEEP.duty : -1;
 }
 
 /** The band's alpha for a class at an hour and a sun strength, the same terms as the still glint's. */
