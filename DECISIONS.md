@@ -6060,6 +6060,9 @@ Result: `hearth` in `game/painted/valley-v1.rests.json` names the ring and the f
 Why: the offset is under a tile, so the map cannot say it; the painted land's own data does.
 Retry when: the land is exported again (piece numbers change) or the camp moves (a test holds the foot to the camp tile).
 Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ Gold shows as whole coins on every screen; the kernel keeps its thousandths (the owner, no decimals)
+
+Asked whether a price of 131.49 gold should show its fraction, the owner answered: "שאלה טיפשית בלי עשרונית" (a silly question, no decimals). Only the screen changes: the kernel still counts milli-gold (kernel-review R8). What is held or got rounds down (`gold()`), what is charged rounds up (`goldCharge()`), the same direction R8 gives the money itself, so the screen never names more than the purse holds or less than a purchase takes. No sale price is under one coin today (the lowest is 1.83), so nothing sells for "0". **Cost accepted:** a purse of 15.80 reads 15 beside a price of 15.75 that reads 16, and Buy is still open. Found on the way: the stall suggested a price in milli-gold (a berry at 2500 gold); it suggests coins now. **Retry when:** sale prices under one coin appear. **Model:** Claude Sonnet 5.5, effort high.
 ## 2026-12-08 ✅ A motion clip is measured before a person judges it (`pnpm clip:gate`); the slip bar is 10% of stride (the manager), to recalibrate after the first five real clips
 What was chosen: camera and art pixel scale from the game's code, a body's pace from the game, a field that is missing or no meta at all fails, a comparison with today's game is required. Slip is the planted foot's speed against the ground speed, 10% at most: the manager's ruling of 08.12, no measured source yet.
 Measured on today's own kit wolf walk (side view, `tools/anim/prod/footspeed.py` on `creatures/wolf_walk_left`): 6 art px a pose, 8 poses of 90 ms, so the paw travels 66.7 art px a second against the 49.9 the wolf crosses (1282 ms a tile): 34% slip, over the bar. Its walk runs on a clock, not on distance walked.
@@ -6071,3 +6074,11 @@ What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 1
 Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
+
+## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
+
+Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
+Result: the pose advances with the distance the body is drawn moving (`strideOn`, `PLANTED_STEP` in game/src/clips.ts: wolf 6.25, deer 5 art px a pose), at most 30 poses a second; paw speed within 10% of ground speed at the hunt, fight and one and two tiles a think.
+Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
+Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
+Model: Claude Sonnet 5.5.
