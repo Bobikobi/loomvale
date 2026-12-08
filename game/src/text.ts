@@ -66,6 +66,24 @@ export function goldCharge(mg: number): string {
 }
 
 /**
+ * A purchase paid from both purses arrives as two spends side by side, starter gold then gold, and each rounded up on
+ * its own would name a coin more than the price shown. Here the pair is rounded once: the starter part down (what the
+ * screen showed was held, all of it gone), the purse the rest of the charge. A starter part under a coin says nothing.
+ */
+export function chargedOnce(events: readonly GameEvent[]): GameEvent[] {
+  const out = [...events];
+  for (let i = 0; i + 1 < out.length; i++) {
+    const bound = out[i]!;
+    const purse = out[i + 1]!;
+    if (bound.e !== 'bound' || purse.e !== 'gold' || bound.delta >= 0 || purse.delta >= 0) continue;
+    const held = Math.floor(-bound.delta / 1000) * 1000;
+    out[i] = { ...bound, delta: 0 - held };
+    out[i + 1] = { ...purse, delta: held - Math.ceil(-(bound.delta + purse.delta) / 1000) * 1000 };
+  }
+  return out.filter((e) => e.e !== 'bound' || e.delta !== 0);
+}
+
+/**
  * The second line of a gain toast: the profession and the seconds of work the kernel gave it ("Woodcutting +1", "Foraging +1.5").
  * Experience is the active time (PROGRESSION 3.6), so the number is seconds, whole when it can be.
  */
