@@ -6067,9 +6067,10 @@ Model: Claude Sonnet 5.5. Link: #1232.
 
 ## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
 
-**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha over that plant, cut to the plant's box. Bodies still hide it.
-**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; that has not yet been captured standing in tall grass.
-**Retry when:** the faint line is not seen on a phone, or the line shows where a plant's box is empty: then mask it by the plant's pixels.
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels: one picture for the plants behind the figure (drawn under it) and one for those in front. Bodies still hide it.
+**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
+**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (seen in the tall-grass capture, before landing).
+**Retry when:** the faint line is not seen on a phone.
 ## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
 
 Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.

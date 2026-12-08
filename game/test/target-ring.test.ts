@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { RING, STILL_LIGHT, coveredPart, joined, lattice, liftAt, lightAt, ringDepth, strengths } = await import('../src/target-ring.js');
+const { RING, STILL_LIGHT, coveredPart, lattice, liftAt, lightAt, lots, ringDepth, strengths } = await import('../src/target-ring.js');
 const { crossesMark } = await import('../src/painted-blades-core.js');
 
 describe('the mark on the ground', () => {
@@ -75,11 +75,9 @@ describe('the ring among plants (the owner, 08.12)', () => {
     expect(coveredPart(at, size, 4, { x: 120, y: 100, width: 10, height: 10 })).toBeUndefined();
   });
 
-  it('joins covers that meet, so the line is drawn once over a place', () => {
-    const box = (x: number, depth: number) => ({ x, y: 0, width: 10, height: 10, depth });
-    expect(joined([box(0, 1), box(30, 2), box(8, 3)])).toEqual([box(30, 2), { x: 0, y: 0, width: 18, height: 10, depth: 3 }]);
-    // a third that bridges two joins all of them
-    expect(joined([box(0, 1), box(15, 2), box(8, 3)])).toEqual([{ x: 0, y: 0, width: 25, height: 10, depth: 3 }]);
+  it('keeps the line of a plant behind the body apart from that of a plant in front, and under no plant of the floor', () => {
+    const at = (depth: number) => ({ x: 0, y: 0, width: 1, height: 1, depth });
+    expect(lots([at(90), at(101), at(110), at(125)], 100, 110)).toEqual([[at(101)], [at(110), at(125)]]);
   });
 
   it('lets grass lie under it: a blade that meets the ring, not one beside it or wholly above it', () => {

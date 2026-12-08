@@ -86,26 +86,17 @@ export interface Cover extends Rect {
   depth: number;
 }
 
-/** Covered parts that meet are joined into one box at the nearest cover's depth, so the faint line is never drawn twice over one place and does not brighten where plants overlap. */
-export function joined(parts: readonly (Rect & { depth: number })[]): (Rect & { depth: number })[] {
-  const out: (Rect & { depth: number })[] = [];
-  for (let part of parts) {
-    for (let i = 0; i < out.length; ) {
-      const o = out[i]!;
-      if (part.x >= o.x + o.width || o.x >= part.x + part.width || part.y >= o.y + o.height || o.y >= part.y + part.height) {
-        i++;
-        continue;
-      }
-      const x = Math.min(part.x, o.x);
-      const y = Math.min(part.y, o.y);
-      part = { x, y, width: Math.max(part.x + part.width, o.x + o.width) - x, height: Math.max(part.y + part.height, o.y + o.height) - y, depth: Math.max(part.depth, o.depth) };
-      out.splice(i, 1);
-      i = 0;
-    }
-    out.push(part);
-  }
-  return out;
+/**
+ * The covers of a ring that need the faint line, in two lots: those behind the body at `split` and those in front of it. Each lot is drawn once, at its own depth: the lot behind stays under the
+ * body, so the line never crosses it.
+ */
+export function lots<C extends Cover>(covers: readonly C[], ring: number, split: number): [C[], C[]] {
+  const over = covers.filter((c) => c.depth > ring);
+  return [over.filter((c) => c.depth < split), over.filter((c) => c.depth >= split)];
 }
+
+/** A plant on the scene: its box, and the picture whose own pixels cut the faint line. */
+type Plant = Cover & { of: Phaser.GameObjects.Image };
 
 /** A ring lying on the ground this frame. */
 export interface Lying {
@@ -240,9 +231,10 @@ class Ring {
   private size = '';
   private rest: number = RING.rest;
   private drawn = -1;
-  /** the faint line over each tall plant that covers the ring, as many as have been needed */
-  private readonly through: Phaser.GameObjects.Image[] = [];
-  private faintKey = '';
+  /** the faint line where tall plants cover the ring: one picture behind the body and one in front of it */
+  private readonly through: { image: Phaser.GameObjects.Image; tex?: Phaser.Textures.CanvasTexture; drawn: string }[] = [];
+  /** the whole ring as one thin line, from which each of those takes the plants' pixels */
+  private faint?: HTMLCanvasElement;
 
   constructor(private readonly scene: Phaser.Scene, private readonly id: string, private readonly seed: number) {
     this.cut = scene.add.image(0, 0, '__DEFAULT').setVisible(false);
@@ -254,29 +246,50 @@ class Ring {
   hide(): void {
     this.cut.setVisible(false);
     this.light.setVisible(false);
-    for (const line of this.through) line.setVisible(false);
+    for (const line of this.through) line.image.setVisible(false);
   }
 
-  /** The faint line over what covers the ring, cut to where each cover lies, a hair over that cover so a body further south still hides it. */
-  showThrough(at: RingAt, zoom: number, covers: readonly Cover[]): void {
-    const depth = at.depth ?? ringDepth(at.y, at.wide);
-    const parts: (Rect & { depth: number })[] = [];
-    for (const cover of covers) {
-      const part = cover.depth > depth ? coveredPart(at, this.cut, zoom, cover) : undefined;
-      if (part) parts.push({ ...part, depth: cover.depth });
-    }
-    let n = 0;
-    for (const part of joined(parts)) {
-      let line = this.through[n];
-      if (!line) {
-        line = this.scene.add.image(0, 0, this.faintKey).setAlpha(THROUGH);
-        keptInPainted.add(line);
-        this.through.push(line);
+  /** The faint line over what covers the ring, cut to each plant's own pixels, a hair over it. `split` is the body's depth. */
+  showThrough(at: RingAt, zoom: number, plants: readonly Plant[], split: number): void {
+    const { width, height } = this.cut;
+    const meet = plants.filter((p) => coveredPart(at, this.cut, zoom, p));
+    lots(meet, at.depth ?? ringDepth(at.y, at.wide), split).forEach((lot, i) => {
+      if (!lot.length || !this.faint) {
+        this.through[i]?.image.setVisible(false);
+        return;
       }
-      line.setTexture(this.faintKey).setPosition(at.x, at.y).setScale(1 / zoom).setCrop(part.x, part.y, part.width, part.height).setDepth(part.depth + 0.005).setVisible(true);
-      n++;
-    }
-    for (; n < this.through.length; n++) this.through[n]!.setVisible(false);
+      let line = this.through[i];
+      if (!line) {
+        line = this.through[i] = { image: this.scene.add.image(0, 0, '__DEFAULT').setAlpha(THROUGH), drawn: '' };
+        keptInPainted.add(line.image);
+      }
+      const place = lot.map((p) => ({ p, x: Math.round((p.x - at.x) * zoom + width / 2), y: Math.round((p.y - at.y) * zoom + height / 2) }));
+      const now = `${this.size}|${place.map(({ p, x, y }) => `${p.of.texture.key},${p.of.frame.name},${x},${y}`).join('|')}`;
+      if (now !== line.drawn) {
+        line.drawn = now;
+        const key = `fx-ring-${this.id}-through${i}-${width}x${height}`;
+        const textures = this.scene.textures;
+        line.tex = textures.exists(key) ? (textures.get(key) as Phaser.Textures.CanvasTexture) : textures.createCanvas(key, width, height)!;
+        line.tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+        const c = line.tex.getContext();
+        c.globalCompositeOperation = 'source-over';
+        c.clearRect(0, 0, width, height);
+        for (const { p, x, y } of place) {
+          const f = p.of.frame;
+          c.save();
+          c.translate(p.of.flipX ? x + p.width * zoom : x, y);
+          c.scale(p.of.flipX ? -1 : 1, 1);
+          c.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, p.width * zoom, p.height * zoom);
+          c.restore();
+        }
+        c.globalCompositeOperation = 'source-in';
+        c.drawImage(this.faint, 0, 0);
+        line.tex.refresh();
+        line.image.setTexture(key);
+      }
+      const top = Math.max(...lot.map((p) => p.depth)) + 0.005;
+      line.image.setPosition(at.x, at.y).setScale(1 / zoom).setDepth(i === 0 ? Math.min(top, split - 0.001) : top).setVisible(true);
+    });
   }
 
   show(at: RingAt, zoom: number, now: number, motion: boolean, lift: number): void {
@@ -316,17 +329,10 @@ class Ring {
     };
     this.cutTex = make('cut', this.cut);
     this.lightTex = make('light', this.light);
-    const faint = this.scene.add.image(0, 0, '__DEFAULT').setVisible(false);
-    const faintTex = make('through', faint);
-    this.faintKey = faint.texture.key;
-    faint.destroy();
-    const t = faintTex.getContext();
-    t.setTransform(1, 0, 0, 1, 0, 0);
-    t.clearRect(0, 0, w, h);
+    const [faint, t] = canvas(w, h);
+    this.faint = faint;
     t.translate(w / 2, h / 2);
-    const thin = { width: 1.2, alpha: 1 };
-    strokeAll(t, rx, u, COLOUR.core, thin, { width: 0.7, alpha: 0.6 });
-    faintTex.refresh();
+    strokeAll(t, rx, u, COLOUR.core, { width: 1.2, alpha: 1 }, { width: 0.7, alpha: 0.6 });
 
     const c = this.cutTex.getContext();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -382,13 +388,13 @@ export class TargetRings {
   private readonly rings: Ring[] = [];
   /** the rings on the ground now: the grass reads it and lies under them */
   lying: readonly Lying[] = [];
-  private covers: Cover[] = [];
+  private covers: Plant[] = [];
   private looked = -1;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
   /** The tall plants of the scene, looked up twice a second: they stand still. */
-  private tall(now: number): Cover[] {
+  private tall(now: number): Plant[] {
     if (this.looked >= 0 && now - this.looked < 500) return this.covers;
     this.looked = now;
     this.covers = [];
@@ -396,19 +402,20 @@ export class TargetRings {
       const key = o.texture?.key;
       if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(key) || o.displayHeight <= KNEE) continue;
       const b = o.getBounds();
-      this.covers.push({ x: b.x, y: b.y, width: b.width, height: b.height, depth: o.depth });
+      this.covers.push({ x: b.x, y: b.y, width: b.width, height: b.height, depth: o.depth, of: o });
     }
     return this.covers;
   }
 
   /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. */
-  show(at: readonly RingAt[], now: number, motion: boolean, lift = 0): void {
+  /** `body` is the depth of the figure the rings are read around: a plant behind it never carries the line over it. */
+  show(at: readonly RingAt[], now: number, motion: boolean, lift = 0, body = Infinity): void {
     const zoom = this.scene.cameras.main.zoom;
     const covers = this.tall(now);
     at.forEach((spot, i) => {
       const ring = (this.rings[i] ??= new Ring(this.scene, `${this.scene.scene.key}-${i}`, i + 1));
       ring.show(spot, zoom, now, motion, lift);
-      ring.showThrough(spot, zoom, covers);
+      ring.showThrough(spot, zoom, covers, body);
     });
     for (let i = at.length; i < this.rings.length; i++) this.rings[i]!.hide();
     this.lying = at.map((s) => ({ x: s.x, y: s.y, wide: s.wide, depth: s.depth ?? ringDepth(s.y, s.wide) }));
