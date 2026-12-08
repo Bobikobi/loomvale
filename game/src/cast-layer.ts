@@ -23,7 +23,7 @@
 import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
-import { type Mask, type Shadow, type Sun, type SunTable, SHADOW, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { readsWhole, sheetAlpha, solidOfAlpha } from './sheet-alpha';
 import { type HerSun, composeShadows } from './her-shadow';
@@ -50,6 +50,8 @@ export interface Caster {
   enabled: boolean;
   /** a body (the player, the people): STYLE 4's body light, one step on each side, baked per sun key */
   readonly body: boolean;
+  /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
+  readonly rest: Rest;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap) */
@@ -79,6 +81,33 @@ const STANDING_KEY = 'cast-standing';
 const MIN_ALPHA = 0.02;
 /** the least time between two cuts of the clouds' lift into a plane's canvas (a drift of 1.8 units a second moves under half a unit in it) */
 const LIFT_EVERY_MS = 250;
+
+/** A band's blur (layer px) under this is no blur: the contact stays the canvas's own sharp pixel. */
+const BLUR_MIN = 0.6;
+/** A band's blur at or over this is made at half the canvas's size (paintBands). */
+const BLUR_HALF = 1.2;
+/** A canvas of at most this many pixels (a moving caster's own shadow) is banded in plain arrays (paintBands). */
+const SMALL_BANDS = 256 * 256;
+
+/** How far the softest band's blur reaches past its runs, in layer px: the room an own texture keeps round its shadow and the squares a plane draws past its runs. */
+function bandMargin(blur: number): number {
+  return Math.ceil(FALLOFF.bands[FALLOFF.bands.length - 1]!.blur * blur * 3) + 1;
+}
+
+/**
+ * A canvas texture whose canvas lives on the graphics card: its 2D context is made before Phaser's, which asks for one kept in memory (`willReadFrequently`) and gets this
+ * one instead. The cast's canvases are only drawn and uploaded, never read, so their blurs run on the card and the upload is a copy on the card (the bands of L15
+ * cost the pass a copy back to memory each on 08.12, and the pass doubled).
+ */
+function cardCanvas(scene: Phaser.Scene, key: string, w: number, h: number): Phaser.Textures.CanvasTexture {
+  const el = document.createElement('canvas');
+  el.width = w;
+  el.height = h;
+  el.getContext('2d');
+  const tex = scene.textures.addCanvas(key, el);
+  if (!tex) throw new Error(`cast: the texture ${key} exists`);
+  return tex;
+}
 
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
 interface Draw {
@@ -168,6 +197,8 @@ export class CastLayer {
   weaken: ((x: number, y: number) => number) | undefined;
   /** a moving caster's own shadow is laid at this depth instead of its layer's (a measuring lever: S4's positive control lifts her shadow over what stands in front of her) */
   ownDepth: number | undefined;
+  /** the one flat shadow of 20.10 (a measure's before, `hold=flatcast`): every run at the full depth and the layer's blur, every caster standing */
+  flat = false;
   /** how many own shadow textures were made (each is one canvas upload): a walk among lights makes a few and then reuses them */
   ownMade = 0;
   /** counts the layers' paints, for whoever keeps a copy of them */
@@ -179,6 +210,10 @@ export class CastLayer {
   private readonly litSet = new Set<Caster>();
   private readonly draws: Record<CastLayerName, Draw[]> = { under: [], standing: [] };
   private readonly areaRect = new Phaser.Geom.Rectangle(0, 0, 0, 0);
+  /** the scratch canvases of the bands (paintBands): the bands laid, one band's runs, and the same blurred */
+  private readonly bandCanvases: CanvasRenderingContext2D[] = [];
+  /** the plain-array bands of a moving caster's own shadow (paintBands) */
+  private readonly smallBands = new BandPainter();
 
   constructor(scene: Phaser.Scene, sun: SunTable, density = 1, densityOf: (key: string) => number = () => 1) {
     this.scene = scene;
@@ -187,7 +222,7 @@ export class CastLayer {
     this.densityOf = densityOf;
     const plane = (key: string, depth: number): Plane => {
       if (scene.textures.exists(key)) scene.textures.remove(key);
-      const tex = scene.textures.createCanvas(key, 1, 1) as Phaser.Textures.CanvasTexture;
+      const tex = cardCanvas(scene, key, 1, 1);
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       return {
         key,
@@ -205,8 +240,8 @@ export class CastLayer {
   }
 
   /** Registers one thing that casts; the scene keeps the returned caster to turn it off. */
-  add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: CastLayerName, mode: CastMode = 'drawn', body = false): Caster {
-    const caster: Caster = { image, layer, mode, enabled: true, body };
+  add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: CastLayerName, mode: CastMode = 'drawn', body = false, rest: Rest = 'standing'): Caster {
+    const caster: Caster = { image, layer, mode, enabled: true, body, rest };
     this.casters.push(caster);
     return caster;
   }
@@ -274,7 +309,7 @@ export class CastLayer {
     const draws = this.draws;
     draws.under.length = 0;
     draws.standing.length = 0;
-    const head = `${shear}|${ox},${oy},${ww},${wh}|${this.multiply?.blur ?? 0}`;
+    const head = `${shear}|${ox},${oy},${ww},${wh}|${this.multiply?.blur ?? 0}${this.flat ? '|flat' : ''}`;
     const sig: Record<CastLayerName, string> = { under: head, standing: head };
     const lit = this.litSet;
     lit.clear();
@@ -290,8 +325,8 @@ export class CastLayer {
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is
-      const rest = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
-      const frame = rest !== undefined ? img.texture.get(rest) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
+      const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
+      const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
       if (!frame) continue;
       const tex = img.texture.key;
       const density = this.densityOf(tex);
@@ -304,21 +339,24 @@ export class CastLayer {
       if (!this.inView(left, feet - height, width, height, area)) continue;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
-      const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own) : this.shadowFor(maskKey, frame, density, flip, sun, own);
-      if (!shadow || shadow.spans.length === 0) continue;
+      const rest: Rest = this.flat ? 'standing' : caster.rest;
+      const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own, rest) : this.shadowFor(maskKey, frame, density, flip, sun, own, rest);
+      // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
+      if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
       if (caster.mode === 'moving') {
-        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, mine && this.nightTint ? this.nightTint(mine[0]!.add) : undefined);
+        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, mine && this.nightTint ? this.nightTint(mine[0]!.add) : undefined);
         placed.add(caster);
         continue;
       }
       const x = Math.round((left - ox) * this.density);
       // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
-      // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density)
-      const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply ? Math.trunc(height * this.density * 0.03) : 0);
+      // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density); a lying or sunk
+      // thing's shadow keeps its rows where the thing lies, so it is not moved
+      const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
       draws[caster.layer].push({ layer: caster.layer, shadow, x, y });
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
       nightAlpha = Math.max(nightAlpha, sun.alpha);
-      sig[caster.layer] += `|${maskKey}${flip ? '~' : ''}${own}@${x},${y}`;
+      sig[caster.layer] += `|${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
     }
     for (const [caster, img] of this.bodies) if (!lit.has(caster) && img.visible) img.setVisible(false);
     const alpha = day.up ? day.alpha : nightAlpha;
@@ -447,18 +485,23 @@ export class CastLayer {
    * first time it is needed and kept, so a walk only places an image and swaps among a few textures.
    */
   private placeOwn(caster: Caster, shadow: Shadow, shadowKey: string, left: number, feet: number, alpha: number, tint?: number): void {
-    const key = `cast:${shadowKey}@${this.shadowsSun}`;
+    const key = `cast:${shadowKey}@${this.shadowsSun}${this.multiply ? `~b${this.multiply.blur}${this.flat ? 'f' : ''}` : ''}`;
     let corner = this.ownTex.get(key);
     if (!corner) {
       const box = shadowBox(shadow);
+      // on a painted land the own shadow is laid in its bands of height (L15), with room round it for the softest band's edge
+      const pad = this.multiply ? bandMargin(this.multiply.blur) : 0;
       this.dropTexture(key);
-      const tex = this.scene.textures.createCanvas(key, box.w, box.h) as Phaser.Textures.CanvasTexture;
+      const tex = cardCanvas(this.scene, key, box.w + 2 * pad, box.h + 2 * pad);
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       const ctx = tex.getContext();
-      ctx.fillStyle = this.multiply ? '#ffffff' : INK;
-      for (const span of shadow.spans) ctx.fillRect(span.x - box.x, span.y - box.y, span.w, 1);
+      if (this.multiply) this.paintBands(ctx, [{ x: pad - box.x, y: pad - box.y, shadow }], box.w + 2 * pad, box.h + 2 * pad, this.multiply.blur);
+      else {
+        ctx.fillStyle = INK;
+        for (const span of shadow.spans) ctx.fillRect(span.x - box.x, span.y - box.y, span.w, 1);
+      }
       tex.refresh();
-      corner = { x: box.x, y: box.y };
+      corner = { x: box.x - pad, y: box.y - pad };
       this.ownTex.set(key, corner);
       this.ownMade++;
     }
@@ -515,22 +558,17 @@ export class CastLayer {
     }
     const ctx = p.tex.getContext();
     ctx.clearRect(0, 0, cw, ch);
-    ctx.fillStyle = this.multiply ? '#ffffff' : INK;
     p.contact.clear();
     p.contact.fillStyle(SHADOW.ink, SHADOW.contact);
     const scale = 1 / this.density;
-    for (const d of draws) {
-      for (const span of d.shadow.spans) ctx.fillRect(d.x + span.x, d.y + span.y, span.w, 1);
-      // the contact line under the feet: the decided 45%, one layer pixel deep, on the row under the feet row
-      for (const [a, b] of d.shadow.contact) p.contact.fillRect((d.x + a) * scale, (d.y + 1) * scale, (b - a + 1) * scale, scale);
+    // a painted land's shadow is laid in bands of height, each at its strength and blur (L15); the classic door's stays one flat ink, its contact line under the feet
+    if (this.multiply) this.paintBands(ctx, draws, cw, ch, this.multiply.blur);
+    else {
+      ctx.fillStyle = INK;
+      for (const d of draws) for (const span of d.shadow.spans) ctx.fillRect(d.x + span.x, d.y + span.y, span.w, 1);
     }
-    if (this.multiply?.blur) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'copy';
-      ctx.filter = `blur(${this.multiply.blur}px)`;
-      ctx.drawImage(ctx.canvas, 0, 0);
-      ctx.restore();
-    }
+    // the contact line under the feet: the decided 45%, one layer pixel deep, on the row under the feet row
+    for (const d of draws) for (const [a, b] of d.shadow.contact) p.contact.fillRect((d.x + a) * scale, (d.y + 1) * scale, (b - a + 1) * scale, scale);
     const lift = this.multiply?.lift;
     p.at = { x: ox, y: oy };
     if (lift) {
@@ -550,12 +588,14 @@ export class CastLayer {
     const cols = Math.ceil(cw / cell);
     const rows = Math.ceil(ch / cell);
     const hit = new Set<number>();
+    // a blurred band reaches past its runs: the squares take its soft edge too
+    const m = this.multiply ? bandMargin(this.multiply.blur) : 0;
     for (const d of draws) {
       const box = shadowBox(d.shadow);
-      const x0 = Math.max(0, Math.floor((d.x + box.x) / cell));
-      const x1 = Math.min(cols - 1, Math.floor((d.x + box.x + box.w - 1) / cell));
-      const y0 = Math.max(0, Math.floor((d.y + box.y) / cell));
-      const y1 = Math.min(rows - 1, Math.floor((d.y + box.y + box.h - 1) / cell));
+      const x0 = Math.max(0, Math.floor((d.x + box.x - m) / cell));
+      const x1 = Math.min(cols - 1, Math.floor((d.x + box.x + box.w - 1 + m) / cell));
+      const y0 = Math.max(0, Math.floor((d.y + box.y - m) / cell));
+      const y1 = Math.min(rows - 1, Math.floor((d.y + box.y + box.h - 1 + m) / cell));
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) hit.add(cy * cols + cx);
     }
     let used = 0;
@@ -574,6 +614,124 @@ export class CastLayer {
     }
     for (let i = used; i < p.cells.length; i++) p.cells[i]!.setVisible(false);
     p.used = used;
+  }
+
+  /**
+   * Lays shadows in bands of the height that throws them (L15, FALLOFF): each band's runs filled white on a scratch canvas, blurred by the band's share of the layer's
+   * `blur`, then laid at the band's strength. The farthest band goes first and each nearer one takes the place of what lies under it (cut out, then laid), so where two
+   * bands or two casters meet the ground holds the nearer, stronger one: overlaps stay one shadow, as with the one flat cast before.
+   */
+  private paintBands(ctx: CanvasRenderingContext2D, draws: readonly { x: number; y: number; shadow: Shadow }[], w: number, h: number, blur: number): void {
+    const bands = FALLOFF.bands;
+    const nb = this.flat ? 1 : bands.length;
+    const runs: number[][] = [];
+    const box: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    for (let b = 0; b < nb; b++) {
+      runs.push([]);
+      box.push({ x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+    }
+    for (const d of draws) {
+      const spans = d.shadow.spans;
+      const zs = d.shadow.z;
+      for (let i = 0; i < spans.length; i++) {
+        const sp = spans[i]!;
+        const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
+        const x = d.x + sp.x;
+        const y = d.y + sp.y;
+        runs[b]!.push(x, y, sp.w);
+        const bx = box[b]!;
+        if (x < bx.x0) bx.x0 = x;
+        if (y < bx.y0) bx.y0 = y;
+        if (x + sp.w > bx.x1) bx.x1 = x + sp.w;
+        if (y + 1 > bx.y1) bx.y1 = y + 1;
+      }
+    }
+    // the bands are laid straight on the canvas, which lives on the graphics card as its scratch canvases do (cardCanvas): nothing is copied back to memory
+    // a moving caster's own small shadow is banded in plain arrays and put on its canvas at once: on the graphics card each band's blur and laying are a round trip of
+    // their own (1.2 ms an own shadow, a dozen of them at each step of the sun, 08.12), in arrays a few hundred microseconds
+    if (w * h <= SMALL_BANDS) {
+      const a = this.smallBands.paint(draws, w, h, blur, this.flat);
+      const img = ctx.createImageData(w, h);
+      const px = new Uint32Array(img.data.buffer);
+      // little-endian RGBA: white, the strength in the top byte
+      for (let i = 0; i < w * h; i++) {
+        const v = a[i]!;
+        px[i] = v <= 0 ? 0 : (((v >= 1 ? 255 : (v * 255 + 0.5) | 0) << 24) | 0xffffff) >>> 0;
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+    const acc = ctx;
+    const hard = this.scratch(0, w, h);
+    const soft = this.scratch(1, w, h);
+    acc.clearRect(0, 0, w, h);
+    // the first band laid has nothing under it to cut out
+    let first = true;
+    for (let b = nb - 1; b >= 0; b--) {
+      const list = runs[b]!;
+      if (list.length === 0) continue;
+      const r = this.flat ? blur : bands[b]!.blur * blur;
+      const s = this.flat ? 1 : bands[b]!.s;
+      if (r < BLUR_MIN) {
+        // a sharp band (the contact) is filled straight onto the bands: its runs cut out what lies under them and are laid at the band's strength
+        acc.fillStyle = '#ffffff';
+        if (!first && s < 1) {
+          acc.globalCompositeOperation = 'destination-out';
+          for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        }
+        acc.globalCompositeOperation = 'source-over';
+        acc.globalAlpha = s;
+        for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        acc.globalAlpha = 1;
+        first = false;
+        continue;
+      }
+      const m = Math.ceil(r * 3) + 1;
+      const bx = box[b]!;
+      const x0 = Math.max(0, bx.x0 - m);
+      const y0 = Math.max(0, bx.y0 - m);
+      const x1 = Math.min(w, bx.x1 + m);
+      const y1 = Math.min(h, bx.y1 + m);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const bw = x1 - x0;
+      const bh = y1 - y0;
+      hard.clearRect(x0, y0, bw, bh);
+      hard.fillStyle = '#ffffff';
+      for (let i = 0; i < list.length; i += 3) hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      // the band blurred: a soft one at half its size (a quarter of the pixels and half the radius, the same softness for a fraction of the cost), laid back up smoothed
+      const half = r >= BLUR_HALF;
+      const sw = half ? Math.ceil(bw / 2) : bw;
+      const sh = half ? Math.ceil(bh / 2) : bh;
+      soft.clearRect(0, 0, sw + 2, sh + 2);
+      soft.imageSmoothingEnabled = true;
+      soft.filter = `blur(${half ? r / 2 : r}px)`;
+      soft.drawImage(hard.canvas, x0, y0, bw, bh, 0, 0, sw, sh);
+      soft.filter = 'none';
+      acc.imageSmoothingEnabled = true;
+      if (!first) {
+        acc.globalCompositeOperation = 'destination-out';
+        acc.drawImage(soft.canvas, 0, 0, sw, sh, x0, y0, bw, bh);
+      }
+      acc.globalCompositeOperation = 'source-over';
+      acc.globalAlpha = s;
+      acc.drawImage(soft.canvas, 0, 0, sw, sh, x0, y0, bw, bh);
+      acc.globalAlpha = 1;
+      first = false;
+    }
+    acc.globalAlpha = 1;
+    acc.globalCompositeOperation = 'source-over';
+  }
+
+  /** A scratch canvas of the bands (paintBands), at least `w` x `h`, kept between paints. */
+  private scratch(i: number, w: number, h: number): CanvasRenderingContext2D {
+    let c = this.bandCanvases[i];
+    if (!c) {
+      const el = document.createElement('canvas');
+      c = this.bandCanvases[i] = el.getContext('2d')!;
+    }
+    if (c.canvas.width < w) c.canvas.width = w;
+    if (c.canvas.height < h) c.canvas.height = h;
+    return c;
   }
 
   /** The canvas as it was painted, the lift cut out of it again for the clouds' new place. */
@@ -596,13 +754,13 @@ export class CastLayer {
   }
 
   /** A mask's shadows under several suns laid as one (her lights by night, her-shadow.ts), kept by the suns' keys. */
-  private shadowOfMany(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, suns: readonly HerSun[], own: string): Shadow | null {
-    const key = `${flip ? `${maskKey}~` : maskKey}${own}`;
+  private shadowOfMany(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, suns: readonly HerSun[], own: string, rest: Rest = 'standing'): Shadow | null {
+    const key = `${flip ? `${maskKey}~` : maskKey}${own}:${rest}`;
     const hit = this.shadows.get(key);
     if (hit) return hit;
     const each: Shadow[] = [];
     for (const s of suns) {
-      const one = this.shadowFor(maskKey, frame, density, flip, s, `@${sunKey(s)}`);
+      const one = this.shadowFor(maskKey, frame, density, flip, s, `@${sunKey(s)}`, rest);
       if (one) each.push(one);
     }
     if (each.length === 0) return null;
@@ -612,14 +770,14 @@ export class CastLayer {
   }
 
   /** A mask's shadow under this sun, mirrored for a flipped sprite, kept until the shear moves. */
-  private shadowFor(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, own = ''): Shadow | null {
-    const key = `${flip ? `${maskKey}~` : maskKey}${own}`;
+  private shadowFor(maskKey: string, frame: Phaser.Textures.Frame, density: number, flip: boolean, sun: Sun, own = '', rest: Rest = 'standing'): Shadow | null {
+    const key = `${flip ? `${maskKey}~` : maskKey}${own}:${rest}`;
     const hit = this.shadows.get(key);
     if (hit) return hit;
     let mask = this.maskFor(maskKey, frame, density);
     if (!mask || mask.feet < 0) return null;
     if (flip) mask = mirrorMask(mask);
-    const shadow = shadowOf(mask, sun);
+    const shadow = shadowOf(mask, sun, rest);
     this.shadows.set(key, shadow);
     return shadow;
   }
