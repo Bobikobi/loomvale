@@ -17,7 +17,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { maskRows } from './painted-blades-core';
+import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter, keptInPainted } from './idle-air';
@@ -33,13 +33,14 @@ import { PaintedShine } from './painted-shine';
 import type { ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
-import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
+import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { nightAt } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
-import { FALLOFF, sunAt, sunTableOf } from './cast';
+import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
+import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Rests, cutLip, hearthAlpha, restOf } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
@@ -225,7 +226,7 @@ interface WorldShape extends Phaser.Scene {
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
-    multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift };
+    multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift; day?: (minute: number) => number };
     /** the one flat shadow of 20.10, for a measure's before (`hold=flatcast`) */
     flat: boolean;
     weaken?: (x: number, y: number) => number;
@@ -1115,10 +1116,8 @@ export class PaintedMount {
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
-  /** the shadows' copy of each unit, read for the blades' shade at most once a second: by the unit's key */
-  private bladeShade = new Map<string, { d: Uint8ClampedArray; w: number }>();
-  private bladeShadeAt = -1e9;
-  private bladeShadeVersion = -1;
+  /** the shadows' copy of each unit, read for the blades' shade: by the unit's key */
+  private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray; w: number }>();
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1148,22 +1147,12 @@ export class PaintedMount {
     const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
     const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
     if (!cast || !u || !tex) return 0;
-    const key = `${u.ux},${u.uy}`;
-    const now = performance.now();
-    let c = this.bladeShade.get(key);
-    if (!c || (cast.version !== this.bladeShadeVersion && now - this.bladeShadeAt > 1000)) {
-      c = { d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w };
-      this.bladeShade.set(key, c);
-      if (cast.version !== this.bladeShadeVersion) {
-        this.bladeShadeVersion = cast.version;
-        this.bladeShadeAt = now;
-      }
-    }
+    const c = this.bladeShade.get(`${u.ux},${u.uy}`, this.waterShadeAt, performance.now(), () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w }));
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * 4 + 3] ?? 0);
-    return Math.min(1, a / 255 / Math.max(0.05, this.lit?.al ?? 1));
+    return bladeShade(a, this.lit?.al ?? 1);
   }
 
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
@@ -1261,14 +1250,13 @@ export class PaintedMount {
     // a race keeps its size against that race's walk. The painted figure's sheets stay loaded for a land whose races wear it.
     const races = raw.races;
     // one sun for the picture and the shadows: the standard's two hours as the shadow's shear, its wash taken off (the light is the sun's now)
-    const shear = (h: Pick<PaintedHour, 'sq' | 'sl'>) => ({ right: Math.round(h.sq * h.sl * 1.9 * 100), down: Math.round(-h.sq * 100) });
     const light = raw.params.light;
     const params = {
       ...raw.params,
       light: light && {
         ...light,
         keys: light.keys.map((k) => ({ ...k, pct: 0 })),
-        sun: { alpha: 100, cap: 400, keys: this.sunKeys(shear) },
+        sun: { alpha: 100, cap: 400, keys: this.sunKeys(shearOf) },
       },
     };
     this.bundle = { ...raw, map, sprites, races, params } as Bundle;
@@ -2367,7 +2355,7 @@ export class PaintedMount {
     const tmp = this.coverTmp;
     const data = this.coverData;
     if (!img || !m || !tex || !tmp || !data) return;
-    const d = sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute);
+    const d = this.castSun(minute);
     const on = d.up && !this.hold.has('nocover') && !this.hold.has('nocovershade') && !this.hold.has('shadow');
     img.setVisible(on);
     if (!on) return;
@@ -2396,7 +2384,7 @@ export class PaintedMount {
   coverShadeOf(ax: number, ay: number): number {
     const m = this.coverM;
     if (!m || this.hold.has('nocover') || this.hold.has('nocovershade') || this.hold.has('shadow')) return 0;
-    const d = sunAt(sunTableOf(this.bundle.params.light?.sun as never), Math.floor(this.minuteNow()));
+    const d = this.castSun(Math.floor(this.minuteNow()));
     if (!d.up) return 0;
     return coverAt(m, ax, ay, d.sx, d.sy);
   }
@@ -2435,8 +2423,8 @@ export class PaintedMount {
     const box = cast.canvasBox();
     const source = this.world.textures.get('cast-standing').getSourceImage() as CanvasImageSource;
     if (box) ctx.drawImage(source, (box.x - this.x0 * T) * ART, (box.y - this.y0 * T) * ART);
-    const l = this.lit;
-    if (this.wallCanvas && l) ctx.drawImage(this.wallCanvas, Math.trunc(l.wall * 0.7 * 3), Math.trunc(l.wall * 3));
+    const k = this.shadeLook;
+    if (this.wallCanvas && k) ctx.drawImage(this.wallCanvas, k.dx, k.dy);
     tex.refresh();
   }
 
@@ -3559,8 +3547,19 @@ export class PaintedMount {
 
   /** The shadow the cast pass draws at a minute, as the table's keys give it (a measure's read: bar B's direction): up, the shear and its direction in degrees. */
   shadowAt(minute: number): { up: boolean; sx: number; sy: number; deg: number } {
-    const d = sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute);
+    const d = this.castSun(minute);
     return { up: d.up, sx: d.sx, sy: d.sy, deg: (Math.atan2(d.sy, d.sx) * 180) / Math.PI };
+  }
+
+  /** How much of the day's look (day-light.ts) this land takes at a minute: the river world's own, from its row's sun height. `hold=noday` keeps the rows as they are, for a measure's before. */
+  private dayAt(minute: number): number {
+    if (worldOf(this.scene) !== DAY_LIGHT.world || this.hold.has('noday')) return 0;
+    return dayWeight(litAt(this.rows, minute, this.hold.has('twohours')).elev);
+  }
+
+  /** The sun everything casts from at a minute: the table's, longer by day. */
+  private castSun(minute: number): Sun {
+    return daySun(sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute));
   }
 
   /**
@@ -3748,7 +3747,8 @@ export class PaintedMount {
     const minute = Math.floor(this.minuteNow());
     if (!force && minute === this.litMinute) return;
     this.litMinute = minute;
-    const l = litAt(this.rows, minute, this.hold.has('twohours'));
+    const table = sunTableOf(this.bundle.params.light?.sun as never);
+    const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute));
     this.lit = l;
     this.wind = l.wind;
     const w = this.world;
@@ -3775,18 +3775,17 @@ export class PaintedMount {
     // (`hold=flatcast`, or the cast's `flat` lever, keeps the one flat shadow of 20.10 for a measure's before)
     const deep = w.cast?.flat ? 1 : FALLOFF.deep;
     const castTint = packRgb(shadeTint(l, 1 - Math.min(0.92, al * deep)));
-    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift };
+    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift, day: (m) => this.dayAt(m) };
     const shade = this.wallShade;
+    const [dx, dy] = wallOffset(l.wall, table, minute);
     if (shade) {
-      const dx = Math.trunc(l.wall * 0.7 * 3);
-      const dy = Math.trunc(l.wall * 3);
       shade.setPosition(this.x0 * T + dx / ART, this.y0 * T + dy / ART).setTint(tint).setVisible(!this.hold.has('shadow'));
     }
-    this.shadeLook = { dx: Math.trunc(l.wall * 0.7 * 3), dy: Math.trunc(l.wall * 3), tint };
+    this.shadeLook = { dx, dy, tint };
     this.blades?.light(tint, !this.hold.has('shadow'));
-    const table = sunTableOf(this.bundle.params.light?.sun as never);
+    // the crowns' shade follows the sun's table (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's).
+    // Not the day's longer sun (castSun): it tilted the oval at noon, and its low end then pointed against the cast shadows (08.12)
     const crownSun = sunAt(table, minute);
-    // the crowns' shade follows the cast shadows' sun (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's)
     const crownRef = sunAt(table, NOON);
     this.woods?.light(tint, !this.hold.has('shadow'), crownSun.up ? crownSun : crownRef, crownRef);
     for (const im of this.shadeImgs.values()) this.lightShade(im);
@@ -4465,7 +4464,7 @@ export class PaintedMount {
   }
 
   /**
-   * The halo: one soft glow round the figure, the size of the see-through window, its colour, blend and strength the race's (painted-halo.json),
+   * The halo: one soft round glow about the figure, a little wider than the see-through window, its colour, blend and strength the race's (painted-halo.json),
    * its strength rising as the table's light falls (one smoothstep of how dark the table is). It is drawn above the lantern's layers with the
    * figure's own pixels cut out of it, so the ring never swallows it and the figure is never veiled. The see-through window is untouched.
    */

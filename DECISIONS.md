@@ -6075,6 +6075,18 @@ Not proven: no probe ran on a failing CI run; the abort as the failing path is i
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
 
+## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
+
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels, one picture for each depth of covering plant just over it. Whatever stands nearer than that plant hides it, bodies included.
+**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
+**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (the tall-grass capture); then one picture for the whole front group would have crossed a body standing between two of its plants (review). Both fixed before landing.
+**Retry when:** the faint line is not seen on a phone.
+## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
+
+The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays: colour and alpha are unchanged, and the skeleton's black takes the same shape. Beside the body the glow reads about a third dimmer; that shade is the owner's to judge on the live site.
+Result, night, glow alone (elf): beside the body 21 levels (was 31), peak 37 (was 41), share within 90% of the peak 3% (was 11%); by day 5 beside the body (was 7). Retry when: the owner finds the elf's glow too faint.
+Model: Claude Sonnet 5.5. Data: `game/src/painted-halo.json`.
+
 ## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
 
 Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
@@ -6082,6 +6094,21 @@ Result: the pose advances with the distance the body is drawn moving (`strideOn`
 Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ Dark straight-edged blocks in the valley's grass: a tuft's shade was an old hour's; each map unit's copy of the shadows now keeps its own drawing
+- **Found:** the grass reads its shade from a copy of the shadows' sheet per map unit, with one version number for all of them, so the first unit read took it and the others kept old shadows. On a route over the camp and the bank the old build held up to 441 of 1,285 tufts stale; noon's shade read against the night's weak shadow strength is full shade, drawn at half brightness in the tuft's own shape.
+- **Fix:** each copy remembers the drawing it came from; a read costs about 12 ms, so the units take turns a quarter of a second apart and none is older than three seconds. A shaded tuft's darkness also fades with the hour's shadow strength (under 0.6), because the walls' shade stays at full alpha in the sheet after dark.
+- **Result:** no stale tuft at any step of the same route; inside one paused frame at the camp at 20:12 the black patches are gone (about 96,000 px of grass brighter).
+- ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
+- **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The day light is pick B: a darker ambient, one sun, a longer shade with a warm edge (the owner; frame `docs/design/frames/2026-12-08-day-light-B-picked.png`)
+- **Chosen** from three still sets at 13:00 (A today, B, C = B with the frame's edges falling off). B on the river world's painted land: ambient x0.55, sun x1.6, relief sun height 0.70 from straight opposite the cast shadows, cast shade x1.6, soft edge toward (255,170,105). `game/src/day-light.ts`, laid over the table's rows by a weight that is whole at 13:00 and nothing from 08:30 down and 17:30 on, so the rows themselves are untouched. ❌ The trial's switch (`elev > 0.3`) would have changed the evening and stepped.
+- **One sun** (the owner's reading): every shadow of a moment falls one way and the way turns with the hour. The walls' own shade had been laid right and down at every hour; it now falls with the cast shadows, the evening included. This amends the short-noon bar of the sun table for the river world: the 13:00 shade is 1.6 times the table's.
+- **Result:** frame median at 13:00, camp / bridgehead / meadow: 104 / 118 / 122 before, 83 / 94 / 97 after; a forced repaint of every cast shadow costs the same with the warm edge as without (65 ms both); with time held, the 19:30 and 22:00 frames differ from the day look switched off by no more than two shots of one setting differ from each other.
+- **Where:** the day look is the river world's only. The walls' shade turning with the sun is the one-sun rule and holds on every painted world. **Not carried:** the 3D door (its sun is its own).
+- ❌ **The crowns' oval does not take the longer sun** (the manager, 08.12): lengthened along the sun's line it tilted at 13:00 and its low end read down-left while the cast shadows fall up. It stays level, as before B: no shade of ours may point against the cast shadows. The picked frame had the tilt.
+- **Retry when:** the owner finds the day too dim, or another world gets its own day pick. Model: Claude Sonnet 5.5.
 
 ## 2026-12-08 ✅ The walls are asked about every moving caster's shadow, not the figure's alone: an animal's evening shadow was drawn on the wall's face from behind it (public #1047)
 **Tried:** `stepStrips` asked the occluders about the box of the figure's own shadow only (2026-12-06). It now asks for each moving caster's shown shadow, at that caster's depth (`CastLayer.eachOwnShadow`).
