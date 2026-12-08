@@ -5973,3 +5973,9 @@ Model: Claude Opus 5.5 (the depth lane). Link: track #1204; the trial branch tri
 **Result:** speckle (the Lambert term's mean departure from its own 2 px blur inside the body, ×100, over 7 sheets and two light sides) and form (lit half less far half): the trial's generator 14.66 / 36.2; v3 5.94 / 38.3. On screen (night, C, L* departure from a 4 px blur over the figure): 5.51 → 4.00; the side facing the fire +10.2 (was +9.2), noon mean 1.9 under A (was 4.3). Size: 7.0 MB of maps for 7.3 MB of sheets (full size RGBA was 20 MB).
 **Not kept:** ❌ the lightness high-pass at 2 px (the trial's): painted detail (abs, ribs, leg hatching) became bumps, the blotches of B. ❌ dark ink pixels as edges of a second dome, to part the limbs: speckle 14.4, form 29.4, worse on both. **Retry when:** a sheet carries a part mask (limb ids) of its own.
 Model: Claude Opus 5.5. Link: track #1204.
+
+## 2026-12-08 ✅ The target arrow sits over the figure's head when its spot would lie on the body (the manager)
+**What:** `game/src/target-arrow.ts`: where the arrow set over a target meets the figure's box, it moves above the head, 2 art px clear of the hair (read from the frame being shown).
+**Result:** at the wake spot, with the herb right below, the old arrow lay across the torso and read as a fault in the figure's drawing.
+**Not kept:** ❌ drawing the arrow under the figure: at the same spot it vanished whole, behind the body and the grass that hides the feet. **Retry when:** the arrow gets a shape that reads from behind the body.
+Model: Claude Sonnet 5.5 (the fix desk).
