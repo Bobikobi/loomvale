@@ -233,7 +233,7 @@ export type ClipTrace =
 
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean } | null = null;
+  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number } } | null = null;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -255,6 +255,13 @@ export class ClipPlayer {
     this.trace?.push({ e: 'start', key: found.key, at: now, frames: found.frames, frameMs: found.frame_ms, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}) });
   }
 
+  /** Begins a clip on its `frame` and holds it there `holdMs`: a blow the kernel has already landed is seen at its contact (fight-feel.ts). */
+  land(found: Found, now: number, frame: number, holdMs: number): void {
+    const at = frame * found.frame_ms;
+    this.start(found, now - at);
+    if (this.run) this.run.hold = { at, ms: holdMs };
+  }
+
   /** Ends the clip without a word: the caller puts the figure back. */
   stop(): void {
     this.run = null;
@@ -264,7 +271,9 @@ export class ClipPlayer {
   frameAt(now: number): { found: Found; frame: number } | undefined {
     const r = this.run;
     if (!r) return undefined;
-    const frame = clipFrame(now - r.start, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
+    let age = now - r.start;
+    if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
+    const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
       this.run = null;
       this.trace?.push({ e: 'end', at: now });

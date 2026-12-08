@@ -209,7 +209,8 @@ export function feintAt(elapsed: number, plan: BitePlan): { phase: 'crouch' | 'w
 
 /** The times a drawn wolf's bite is counted from (all on the scene's clock, ms); each is there only while its part plays. */
 export interface BiteClock {
-  bite?: { start: number; plan: Pick<BitePlan, 'tell'> };
+  /** `warn`: planned ahead of the kernel's bite, so its crouch is a warning (fight-feel.ts `windupShown`) */
+  bite?: { start: number; plan: Pick<BitePlan, 'tell'>; warn?: boolean };
   feint?: { start: number };
   snap?: { start: number };
   /** when the last leap or snap began (`LEAP_COVERS_MS`) */
