@@ -270,9 +270,17 @@ def save_changed(before, after, name, ext, out):
     return written
 
 
+def has_camp_cut(day, p=CAMP):
+    """Whether the plate still holds the cut the mend was written for: a second mend of a mended plate would warp the bank again."""
+    x, y0, y1 = 668, p['y0'], p['y1']
+    return any(c[0] == 'col' and abs(c[1] - x) <= 2 and c[3] > y0 and c[2] < y1 for c in cuts(day))
+
+
 def write_mend(tiles, out):
     """Every file the mend changes, into `out` under its own name; returns their names."""
     day, night = load(tiles, 'ground'), load(tiles, 'ground-n')
+    if not has_camp_cut(day):
+        return [], day
     m = camp_map(day)
     d2, n2 = apply_map(day, *m), apply_map(night, *m, relief=True)
     written = save_changed(day, d2, 'ground', 'webp', out) + save_changed(night, n2, 'ground-n', 'webp', out)
@@ -311,7 +319,7 @@ def main():
             ap.error('--mend needs --out')
         os.makedirs(a.out, exist_ok=True)
         written, day = write_mend(a.tiles, a.out)
-        print('mended: ' + ' '.join(written))
+        print('mended: ' + ' '.join(written) if written else 'nothing to mend: the camp cut is not in this plate')
     else:
         day = load(a.tiles, 'ground')
     if a.check or a.mend:

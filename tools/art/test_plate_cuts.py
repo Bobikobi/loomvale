@@ -85,6 +85,11 @@ class Mend(unittest.TestCase):
         self.assertTrue((d2[outside] == day[outside]).all())
         self.assertTrue((n2[outside] == night[outside]).all())
 
+    def test_a_mended_plate_is_not_mended_again(self):
+        day = camp()
+        self.assertTrue(pc.has_camp_cut(day))
+        self.assertFalse(pc.has_camp_cut(pc.mend(day, day.copy())[0]))
+
     def test_the_water_line_has_no_step(self):
         day = camp()
         d2, _ = pc.mend(day, day.copy())
