@@ -455,7 +455,6 @@ export function openBag(ui: UI): void {
     }, value ? 'Look' : 'Work')));
     splitBody(p, h('section', { class: 'kit-worn', 'aria-label': 'Outfit' },
       h('h2', { class: 'ui-plaque cell-title' }, 'Outfit'),
-      h('p', { class: 'kit-caption' }, 'Work clothes on one layer, a look on the other.'),
       h('div', { class: 'worn-stage' },
         h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[0]!.map(slotButton)),
         h('div', { class: 'worn-figure', 'data-figure': me.ref }, sprite(b, me.ref, density, me.frame), toggle),

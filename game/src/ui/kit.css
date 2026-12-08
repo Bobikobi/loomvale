@@ -585,10 +585,6 @@
     transform: scale(1.4);
   }
 
-  .panel.split-window.bag .kit-caption {
-    display: none;
-  }
-
   .panel.split-window.bag .window-cell {
     padding-block: 6px 8px;
   }
@@ -855,6 +851,255 @@
   .worn-stage .kit-slot {
     height: 44px;
     min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------ the carved theme (the owner's pick C of 08.12) */
+
+/* the crest, four knotted corners and a twisted cord take the place of the plain metal frame */
+.panel.split-window::after {
+  background:
+    url('/ui/window/theme-c/crest.png') center 2px / 280px 76px no-repeat,
+    url('/ui/window/theme-c/tl.png') left top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/tr.png') right top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/bl.png') left bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/br.png') right bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/cord-h.png') left top / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-h.png') left bottom / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-v.png') left top / 24px 192px repeat-y,
+    url('/ui/window/theme-c/cord-v.png') right top / 24px 192px repeat-y;
+}
+
+.panel.split-window > .panel-body {
+  padding: 0 24px;
+}
+
+.panel.split-window .window-top {
+  padding-top: 44px;
+}
+
+.panel.split-window .window-bottom {
+  padding-bottom: 22px;
+}
+
+/* the title's plate hangs in front of the crest's threads */
+.panel.split-window .window-top .cell-title {
+  position: relative;
+  z-index: 4;
+}
+
+.panel.split-window .kit-foot {
+  padding-inline: 52px;
+}
+
+/* a plate of cast metal, lit from above: raised at rest, gold when chosen, sunk when pressed */
+.panel.split-window .kit-filter,
+.panel.split-window .kit-toggle button,
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn {
+  background: none;
+  border: 0 solid transparent;
+  border-image: url('/ui/window/theme-c/button.png') 7 14 fill / 14px 12px stretch;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+.panel.split-window .kit-filter.on,
+.panel.split-window .kit-toggle button.on {
+  border-image-source: url('/ui/window/theme-c/button-on.png');
+}
+
+.panel.split-window .kit-filter:active,
+.panel.split-window .kit-toggle button:active,
+.panel.split-window .window-top .btn:not(.tab):active,
+.panel.item-plaque .actions .btn:active {
+  border-image: url('/ui/window/theme-c/button-down.png') 6 14 fill / 12px 12px stretch;
+  translate: 0 2px;
+}
+
+.panel.split-window .kit-toggle {
+  background: none;
+  border: 0;
+  gap: 2px;
+}
+
+.panel.split-window .kit-filters {
+  gap: 4px;
+}
+
+.panel.split-window .kit-filter {
+  padding-inline: 11px;
+  font-size: var(--kit-text-s);
+}
+
+.panel.item-plaque .actions .btn {
+  padding-inline: 18px;
+}
+
+/* the bag is an engraved stone grid, and a thing's grade glows round it */
+.panel.split-window .kit-grid-room {
+  --cell-gap: 4px;
+}
+
+.panel.split-window .kit-cell {
+  background: none;
+  border: 8px solid transparent;
+  border-image: url('/ui/window/theme-c/cell.png') 8 fill / 8px stretch;
+  image-rendering: pixelated;
+}
+
+.panel.split-window .kit-cell.empty {
+  opacity: 0.6;
+}
+
+.panel.split-window .kit-cell.on {
+  filter: brightness(1.35);
+}
+
+.panel.split-window :is(.kit-cell, .kit-slot).r-uncommon {
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-uncommon) 85%, transparent);
+}
+
+.panel.split-window :is(.kit-cell, .kit-slot).r-rare {
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-rare) 90%, transparent);
+}
+
+.panel.split-window :is(.kit-cell, .kit-slot).r-legendary {
+  box-shadow: 0 0 18px 5px color-mix(in srgb, var(--ui-rarity-legendary) 90%, transparent);
+}
+
+/* behind the slots, a hall of looms, held soft so the figure and the things stand in front of it */
+.panel.split-window .worn-stage {
+  background-image: url('/ui/window/theme-c/backdrop.webp');
+  background-position: center 62%;
+  background-size: cover;
+  border: 2px solid var(--ui-gold-4);
+  box-shadow: inset 0 0 24px 6px color-mix(in srgb, var(--ui-black) 80%, transparent);
+}
+
+.panel.split-window .worn-stage .kit-slot {
+  background: none;
+  border: 14px solid transparent;
+  border-image: url('/ui/window/theme-c/slot.png') 14 fill / 14px stretch;
+  image-rendering: pixelated;
+}
+
+/* the slot's name hangs under its bezel */
+.panel.split-window .worn-stage .kit-slot .lab {
+  bottom: -29px;
+}
+
+.panel.split-window .worn-stage .kit-slot[aria-expanded='true'] {
+  filter: brightness(1.35);
+}
+
+/* the card: a plain deep face (the worn surface left dark patches behind its first line), its grade round it, the corners over it */
+.panel.item-plaque {
+  background-image: none;
+  box-shadow: inset 0 0 0 2px var(--ui-black), inset 0 0 22px 4px color-mix(in srgb, var(--ui-black) 70%, transparent), 0 10px 30px color-mix(in srgb, var(--ui-black) 60%, transparent), 0 0 18px 2px color-mix(in srgb, var(--rarity) 55%, transparent);
+}
+
+.panel.item-plaque::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background:
+    url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
+    url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
+    url('/ui/window/theme-c/bl.png') left bottom / 44px 41px no-repeat,
+    url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat;
+}
+
+/* a tall desktop has the room to shape each slot for what it holds */
+@media (min-width: 900px) and (min-height: 961px) {
+  .panel.split-window .worn-stage {
+    padding-block: 10px 22px;
+  }
+
+  .panel.split-window .worn-stage .worn-slots {
+    gap: 17px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot:is([data-slot='head'], [data-slot='outfit']) {
+    height: 66px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot:is([data-slot='top'], [data-slot='legs'], [data-slot='back']) {
+    height: 88px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot:is([data-slot='feet'], [data-slot='gloves']) {
+    height: 60px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot[data-slot='hand'] {
+    height: 112px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot:is([data-slot='jewelry1'], [data-slot='jewelry2']) {
+    width: 58px;
+    height: 58px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot:is([data-slot='jewelry1'], [data-slot='jewelry2']) .sprite {
+    transform: scale(1.4);
+  }
+}
+
+/* a short desktop and a phone wear the same frame at its own pixels, once */
+@media (max-height: 960px), (max-width: 899px) {
+  .panel.split-window::after {
+    background:
+      url('/ui/window/theme-c/crest.png') center 0 / 140px 38px no-repeat,
+      url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/bl.png') left bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/cord-h.png') left top / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-h.png') left bottom / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-v.png') left top / 12px 96px repeat-y,
+      url('/ui/window/theme-c/cord-v.png') right top / 12px 96px repeat-y;
+  }
+
+  .panel.split-window > .panel-body {
+    padding: 0 12px;
+  }
+
+  .panel.split-window .window-top {
+    padding-top: 18px;
+  }
+
+  .panel.split-window .window-bottom {
+    padding-bottom: 12px;
+  }
+
+  .panel.split-window .kit-foot {
+    padding-inline: 34px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot {
+    border-width: 7px;
+    border-image-width: 7px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot .lab {
+    bottom: -22px;
+  }
+}
+
+@media (max-width: 899px) {
+  .panel.split-window .window-top {
+    padding-top: 4px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot .lab {
+    bottom: auto;
+  }
+
+  .panel.split-window .worn-stage {
+    border-width: 1px;
   }
 }
 
