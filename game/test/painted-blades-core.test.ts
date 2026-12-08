@@ -8,10 +8,15 @@ import {
   SHIFT,
   SHORT_CELL,
   TALL_CELL,
+  FOOT,
   blocks,
   cellSpec,
   clipFrame,
   fieldAt,
+  footEdge,
+  footSlot,
+  pieceTops,
+  tooth,
   keepOut,
   lean,
   isWoodColour,
@@ -242,5 +247,84 @@ describe('the grass mask on a sprite', () => {
   it('takes a smaller share for the small creatures than for the tall ones', () => {
     expect(hideShareOf('core/base-kit:creatures/hare_alert_left')).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
     expect(hideShareOf('core/base-kit:creatures/wolf_idle_left')).toBeGreaterThanOrEqual(hideShareOf('core/base-kit:creatures/sparrow_idle_left'));
+  });
+});
+
+describe("the grass that hides a body is the meadow's own, fixed in the world (owner 08.12: grass walked with the figure)", () => {
+  const all = (): boolean => true;
+  // every drawing as a comb: a different height in each column, so the cut's shape shows which grass made it
+  const tops = (piece: number): Int16Array => Int16Array.from({ length: pools.pieces[piece]!.w }, (_, x) => (x * 5 + piece) % 4);
+  const line = (ax: number, ay: number, capH?: number): Map<number, number> => {
+    const e = footEdge(pools, tops, { ax, ay, hw: 12 }, all, capH)!;
+    return new Map([...e.tips].map((t, i) => [e.x0 + i, t] as const));
+  };
+
+  it('a slot is where it is, whatever stands there: its x, y, drawing and turn come from its cell alone', () => {
+    for (let cx = 40; cx < 60; cx++) {
+      const s = footSlot(pools, cx, 200);
+      expect(footSlot(pools, cx, 200)).toEqual(s);
+      expect(Math.abs(s.ax - cx * FOOT.w - 0)).toBeLessThanOrEqual(1);
+      expect(s.ay - 200 * FOOT.h).toBeLessThan(FOOT.h);
+    }
+  });
+
+  it('a body moved up to a tile sideways leaves the cut where it was in every world column both stand in', () => {
+    for (const capH of [undefined, 9]) {
+      const before = line(300, 400, capH);
+      for (const dx of [1, 4, 9, 16, 33, 64]) {
+        let shared = 0;
+        for (const [x, t] of line(300 + dx, 400, capH)) {
+          // the ends of a window have fewer neighbours to spread from, past anything a body of this width draws
+          if (!before.has(x) || x - (300 + dx) < -24 || x - 300 > 24) continue;
+          expect(t).toBe(before.get(x));
+          shared++;
+        }
+        if (dx < 40) expect(shared).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('a body walking up or down gains or loses no whole blade at once: the hidden height of a column changes a little at a time', () => {
+    for (const ax of [300, 911, 2048]) {
+      let was: Map<number, number> | undefined;
+      for (let ay = 400; ay <= 440; ay += 0.5) {
+        const now = new Map([...line(ax, ay)].filter(([x, t]) => Math.abs(x - ax) <= 12 && Number.isFinite(t)).map(([x, t]) => [x, ay - t] as const));
+        if (was) for (const [x, h] of now) if (was.has(x)) expect(Math.abs(h - was.get(x)!)).toBeLessThanOrEqual(3);
+        was = now;
+      }
+    }
+  });
+
+  it('a capped body is cut no higher than its cap, and never along a ruled line', () => {
+    const e = footEdge(pools, tops, { ax: 300, ay: 400, hw: 14 }, all, 9)!;
+    let run = 0;
+    let longest = 0;
+    e.tips.forEach((t, i) => {
+      expect(t).toBeGreaterThanOrEqual(400 - 9);
+      run = i && t === e.tips[i - 1] ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    });
+    expect(longest).toBeLessThan(10);
+  });
+
+  it('cuts nothing where there is no meadow', () => {
+    expect(footEdge(pools, tops, { ax: 300, ay: 400, hw: 12 }, () => false)).toBeUndefined();
+  });
+
+  it('the teeth stay in their columns and only lower the cut', () => {
+    for (let x = -30; x < 30; x++) {
+      expect(tooth(x, 3)).toBeGreaterThanOrEqual(0);
+      expect(tooth(x, 3)).toBeLessThanOrEqual(3);
+      expect(tooth(x, 1)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("reads a drawing's tops column by column", () => {
+    const p = pools.pieces[0]!;
+    const sheet = { w: p.sx + p.w, h: p.sy + p.h, data: new Uint8ClampedArray((p.sx + p.w) * (p.sy + p.h) * 4) };
+    sheet.data[((p.sy + 2) * sheet.w + p.sx + 1) * 4 + 3] = 255;
+    const t = pieceTops(sheet, p);
+    expect(t[1]).toBe(2);
+    expect(t[0]).toBe(-1);
   });
 });
