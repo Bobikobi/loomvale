@@ -6126,3 +6126,8 @@ Model: Claude Opus 5.5.
 **Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
 **Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
 **Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.
+
+## 2026-12-09 ✅ The flat animal at the valley's left edge was the engine trial's stand-in: the game's valley makes none
+**What:** the painted mount made its harness animal (a two-colour shape) on every painted land, at the leftmost free tile; players saw it by the camp's reed bank. `buildStandIn` makes it on trial pages only, not with `base=1` (the game).
+**Result:** the same still before and after (tile 5,25, 13:00): the shape and its shadow are gone. **Why:** proven (the scene's object list at that point named `painted:lynx-idle-down`).
+**Retry when:** the painted valley needs an animal of its own: it comes from the kit's creatures, not from this stand-in. Model: Claude Sonnet 5.5 · branch fix/flat-animal-shapes-edge.
