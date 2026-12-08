@@ -4,7 +4,7 @@
  * (`combat.enabled`), so no outcome of a fight reaches the screen in play yet and of these only the wind-up mark is seen.
  */
 import type { GameEvent } from '@game/kernel';
-import { SNAP, type BiteClock } from './bite-plan';
+import { SNAP_LEAD_MS, type BiteClock } from './bite-plan';
 import { flashFrames, hitstopMs } from './feel';
 import type { SfxId } from './audio/sfx';
 
@@ -12,7 +12,8 @@ import type { SfxId } from './audio/sfx';
 export const STILL_MARK_MS = 500;
 
 /**
- * Whether the wind-up mark stands over the wolf: from the start of a planned crouch to the takeoff, or through a planned snap's wind-up.
+ * Whether the wind-up mark stands over the wolf: from the start of a planned crouch to the takeoff, or from a planned snap's start to its
+ * contact (its wind-up alone is 250 ms, a frame short once it is found due). A leap found due late warns for what is left of its crouch.
  * A feint's bluff shows none, or the player learns to read past the mark; the leap that follows it does. A leap with no warning ahead
  * (`warn` off: the kernel has bitten already) shows none either.
  */
@@ -20,7 +21,7 @@ export function windupShown(c: BiteClock, now: number): boolean {
   const bite = c.bite;
   if (bite?.warn && now >= bite.start && now - bite.start < bite.plan.tell) return true;
   const snap = c.snap;
-  return snap !== undefined && now >= snap.start && now - snap.start < SNAP.windup;
+  return snap !== undefined && now >= snap.start && now - snap.start < SNAP_LEAD_MS;
 }
 
 /** The reduced-motion mark: `left` ms before the kernel's next bite. */
@@ -93,7 +94,6 @@ export function blowOf(e: GameEvent, motion: boolean): Blow | undefined {
     if (landed) sounds.push({ id: 'thud', gain: heavy ? 0.9 : 0.7 });
     if (landed && heavy) sounds.push({ id: 'crack', gain: 0.45 });
   } else sounds.push(e.e === 'fight_guard' ? { id: 'strike', gain: 0.6 } : { id: 'snap', gain: 0.6 });
-  if (by === 'player' && e.e === 'fight_guard') sounds.push({ id: 'strike', gain: 0.6 });
   const foe = by === 'player' && landed && e.struck.side === 'foe' ? e.struck.id : undefined;
   return {
     by,
@@ -108,7 +108,7 @@ export function blowOf(e: GameEvent, motion: boolean): Blow | undefined {
 /**
  * Where the fist is in each strike sheet: the frame it is furthest out (`contact`, where the blow's clip starts) and three places on its way
  * there, oldest first, in sheet px of the frame (the sheets face left; a right-facing figure is flipped). The figure strikes bare-handed:
- * no sheet holds a blade. Measured on the pictures; `game/test/fight-feel.test.ts` holds them on the drawn arm.
+ * no sheet holds a blade. Measured on the pictures; `tools/test/strike-fist.test.ts` holds them on the drawn arm.
  */
 export const STRIKES: Readonly<Record<string, { contact: number; path: readonly (readonly [number, number])[] }>> = {
   'chars/elf_strike_left': { contact: 4, path: [[47, 68], [47, 46], [30, 47]] },

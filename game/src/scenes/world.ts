@@ -798,7 +798,7 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: this.marker, displayOriginY: 7, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     // drawn at art-pixel grain, so the painted land keeps it (it hides the coarse 16 px effects)
-    this.windup = this.add.image(0, 0, 'fx-windup').setOrigin(0.5, 1).setScale(0.25).setDepth(DEPTH.fx).setVisible(false);
+    this.windup = this.add.image(0, 0, 'fx-windup').setOrigin(Math.floor(WINDUP_MARK.w / 2) / WINDUP_MARK.w, 1).setScale(0.25).setDepth(DEPTH.fx).setVisible(false);
     keptInPainted.add(this.windup);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
     // the night outside the lantern's light: the hole is the light, the dark reaches past any screen
@@ -3894,8 +3894,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The figure's strike clip starts on its contact frame, held for the hit-stop: the kernel has landed the blow already, so the picture,
-   * the flash, the number and the sound share one frame. The streak behind the fist is cut from the sheet's own lightest colour there.
+   * The figure's strike clip starts on its contact frame: the kernel tells a blow when the swing is over, landed or missed, so the picture,
+   * the flash, the number and the sound share one frame, and a landed one is held there for the hit-stop. The streak behind the fist is cut from the sheet's own lightest colour there.
    */
   private landStrike(stopMs: number): void {
     const found = this.figure.current;
@@ -4339,6 +4339,8 @@ export class WorldScene extends Phaser.Scene {
       if (!rule?.round) {
         // a wolf that keeps its den stands where it was put, in its idle (it faces the way its still did: left)
         if (h.art && h.home) this.dressWolf(h, now, [rule?.rect.x ?? 0, rule?.rect.y ?? 0], [0, 0], h.home.x, h.home.y);
+        // it draws no crouch, so its warning stands on the kernel's own clock, with motion or without
+        if (hunting && spr.visible && windupStill(nextBiteAt(this.b, chase) - s.tick)) winding = h;
         continue;
       }
       const awake = windowOpen(this.b, rule, s.tick);

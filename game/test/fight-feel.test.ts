@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '@game/kernel';
-import { SNAP, SNAP_LEAD_MS, biteLead, dropUnstarted, holdBite, planFor, type BiteClock, type BiteTiming } from '../src/bite-plan';
+import { SNAP_LEAD_MS, biteLead, dropUnstarted, holdBite, planFor, type BiteClock, type BiteTiming } from '../src/bite-plan';
 import { WINDUP_MARK, STILL_MARK_MS, STREAK_FADE_MS, blowOf, lightest, windupPixels, sheetPoint, streakAlpha, streakRuns, windupShown, windupStill } from '../src/fight-feel';
 
 const timing: BiteTiming = { tell: [400, 700], strike: 200, recover: 300 };
@@ -22,10 +22,10 @@ describe('the wind-up mark', () => {
     }
   });
 
-  it('stands through a snap’s wind-up, 250 ms or more before its contact', () => {
+  it('stands from a snap’s start to its contact, even found a frame late', () => {
     const c: BiteClock = { snap: { start: 500 } };
-    expect(warned(c, 500, 500 + SNAP_LEAD_MS)).toBeGreaterThanOrEqual(250);
-    expect(windupShown(c, 500 + SNAP.windup)).toBe(false);
+    expect(warned(c, 540, 500 + SNAP_LEAD_MS)).toBeGreaterThanOrEqual(250);
+    expect(windupShown(c, 500 + SNAP_LEAD_MS)).toBe(false);
     expect(windupShown(c, 499)).toBe(false);
   });
 
@@ -84,7 +84,10 @@ describe('one blow', () => {
       expect(blow.foe).toBeUndefined();
       expect(blow.sounds.map((s) => s.id)).toEqual(['rustle']);
     }
-    expect(ids(outcome('fight_guard', 'guard'))).toEqual(['rustle', 'strike']);
+  });
+
+  it('knocks on the guard the figure holds against a bite', () => {
+    expect(ids(outcome('fight_guard', 'guard', wolf as never, figure))).toEqual(['strike']);
   });
 
   it('gives the wolf’s bite its snap and never flashes the figure', () => {
