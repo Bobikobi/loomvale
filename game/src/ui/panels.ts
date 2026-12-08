@@ -74,6 +74,8 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   const titleEl = h('div', { class: 'panel-head' }, h('h2', { class: 'ui-plaque' }, title), subtitle ? h('p', { class: 'panel-sub' }, subtitle) : null);
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
   const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title, tabindex: '-1' }, header ? h('header', null, titleEl, closeBtn) : null, body);
+  // the light that runs the carved frame (kit.css, the theme alive)
+  if (cls.includes('split-window')) box.append(h('i', { class: 'theme-light', 'aria-hidden': 'true' }));
   const el = h('div', { class: 'layer panel-layer' }, box);
   el.addEventListener('click', (e) => {
     if (e.target === el) ui.pop(layer);

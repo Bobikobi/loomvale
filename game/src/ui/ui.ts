@@ -104,6 +104,20 @@ interface HudParts {
   log: HTMLButtonElement;
 }
 
+/** A carved window slides back out the way it came and then takes itself away, with no taps while it goes. False for every other layer, and with motion off: the caller removes it at once. */
+function slidOut(layer: Layer): boolean {
+  const box = layer.el.querySelector<HTMLElement>('.split-window');
+  if (!box || typeof box.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (layer.menu) layer.menu.hidden = true;
+  layer.el.inert = true;
+  layer.el.style.pointerEvents = 'none';
+  const drop = () => layer.el.remove();
+  void box.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '28px 0' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).finished.then(drop, drop);
+  // a hidden tab may never finish an animation: the timer takes the window away all the same
+  window.setTimeout(drop, 400);
+  return true;
+}
+
 export class UI {
   readonly root: HTMLElement;
   private hud: HTMLElement;
@@ -231,7 +245,7 @@ export class UI {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
-    layer.el.remove();
+    if (!slidOut(layer)) layer.el.remove();
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = false;
     app.session?.resume();

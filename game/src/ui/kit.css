@@ -962,15 +962,15 @@
 }
 
 .panel.split-window :is(.kit-cell, .kit-slot).r-uncommon {
-  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-uncommon) 85%, transparent);
+  --grade-glow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-uncommon) 85%, transparent);
 }
 
 .panel.split-window :is(.kit-cell, .kit-slot).r-rare {
-  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-rare) 90%, transparent);
+  --grade-glow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-rare) 90%, transparent);
 }
 
 .panel.split-window :is(.kit-cell, .kit-slot).r-legendary {
-  box-shadow: 0 0 18px 5px color-mix(in srgb, var(--ui-rarity-legendary) 90%, transparent);
+  --grade-glow: 0 0 18px 5px color-mix(in srgb, var(--ui-rarity-legendary) 90%, transparent);
 }
 
 /* behind the slots, a hall of looms, held soft so the figure and the things stand in front of it */
@@ -1105,6 +1105,177 @@
 
   .panel.split-window .worn-stage {
     border-width: 1px;
+  }
+}
+
+/* ------------------------------------------------------------ the theme alive (08.12): it settles open, light runs the carved metal, a grade's glow breathes */
+
+.panel.split-window {
+  animation: window-settle 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.panel.split-window::after {
+  animation: frame-settle 300ms ease-out;
+}
+
+@keyframes window-settle {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+  70% {
+    opacity: 1;
+    translate: -3px 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes frame-settle {
+  from {
+    scale: 1.025;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+/* a band of light, seen only where the frame is: its mask is the frame's own pictures */
+.theme-light {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  mask:
+    url('/ui/window/theme-c/crest.png') center 2px / 280px 76px no-repeat,
+    url('/ui/window/theme-c/tl.png') left top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/tr.png') right top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/bl.png') left bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/br.png') right bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/cord-h.png') left top / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-h.png') left bottom / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-v.png') left top / 24px 192px repeat-y,
+    url('/ui/window/theme-c/cord-v.png') right top / 24px 192px repeat-y;
+}
+
+.theme-light::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36px;
+  translate: 0 -120px;
+  background: color-mix(in srgb, var(--ui-gold-6) 45%, transparent);
+  box-shadow: 0 0 48px 30px color-mix(in srgb, var(--ui-gold-6) 32%, transparent);
+  animation: theme-run 7.4s cubic-bezier(0.4, 0.1, 0.6, 0.9) 300ms infinite;
+}
+
+@keyframes theme-run {
+  from {
+    translate: 0 -120px;
+  }
+  62%,
+  to {
+    translate: 0 calc(100vh + 120px);
+  }
+}
+
+/* the grade's glow lies on its own layer, so only its strength moves */
+.panel.split-window :is(.kit-cell, .kit-slot):is(.r-uncommon, .r-rare, .r-legendary)::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  box-shadow: var(--grade-glow);
+  animation: grade-breathe 3.4s ease-in-out infinite alternate;
+}
+
+.panel.split-window .worn-stage .kit-slot:is(.r-uncommon, .r-rare, .r-legendary)::after {
+  inset: -14px;
+}
+
+/* not all in one breath */
+.panel.split-window :is(.kit-cell, .kit-slot):nth-child(3n)::after {
+  animation-delay: -1.3s;
+}
+
+.panel.split-window :is(.kit-cell, .kit-slot):nth-child(3n + 1)::after {
+  animation-delay: -2.6s;
+  animation-duration: 4.1s;
+}
+
+@keyframes grade-breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) {
+  .panel.split-window :is(.worn-stage .kit-slot:not([aria-expanded='true']), .kit-cell:not(.empty, .on)) {
+    transition: translate 140ms ease-out, filter 140ms ease-out;
+  }
+
+  .panel.split-window :is(.worn-stage .kit-slot:not([aria-expanded='true']), .kit-cell:not(.empty, .on)):hover {
+    translate: 0 -2px;
+    filter: brightness(1.2);
+  }
+}
+
+.panel.item-plaque {
+  animation: card-lift 180ms ease-out;
+}
+
+@keyframes card-lift {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (max-height: 960px), (max-width: 899px) {
+  .theme-light {
+    mask:
+      url('/ui/window/theme-c/crest.png') center 0 / 140px 38px no-repeat,
+      url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/bl.png') left bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/cord-h.png') left top / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-h.png') left bottom / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-v.png') left top / 12px 96px repeat-y,
+      url('/ui/window/theme-c/cord-v.png') right top / 12px 96px repeat-y;
+  }
+
+  .panel.split-window .worn-stage .kit-slot:is(.r-uncommon, .r-rare, .r-legendary)::after {
+    inset: -7px;
+  }
+}
+
+/* with motion off everything stands as it was drawn: no band of light, the glows whole */
+@media (prefers-reduced-motion: reduce) {
+  .panel.split-window,
+  .panel.split-window::after,
+  .panel.item-plaque,
+  .panel.split-window :is(.kit-cell, .kit-slot)::after {
+    animation: none;
+  }
+
+  .panel.split-window :is(.worn-stage .kit-slot, .kit-cell) {
+    transition: none;
+  }
+
+  .theme-light {
+    display: none;
   }
 }
 
