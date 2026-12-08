@@ -88,6 +88,74 @@ describe('her shadows by night', () => {
     }
     expect(Math.min(...areas)).toBeGreaterThanOrEqual(0.6 * Math.max(...areas));
   });
+  // the fade (manager ruling 08.12, amending 13.11 #16 bar H1): a share held along the whole band read as a hard checker box beside her feet
+  describe('the shadow fades along its length', () => {
+    const along = () => {
+      const mask = figure();
+      const [sun] = herSuns(120, 100, [torch(100, 100)], 1);
+      const raw = shadowOf(mask, sun!);
+      const faded = composeShadows([raw], [sun!.alpha], [sun!]);
+      const count = (sh: typeof raw) => {
+        const m = new Map<number, number>();
+        for (const c of px(sh)) {
+          const x = Number(c.split(',')[0]);
+          m.set(x, (m.get(x) ?? 0) + 1);
+        }
+        return m;
+      };
+      const a = count(raw);
+      const b = count(faded);
+      const xs = [...a.keys()].sort((p, q) => p - q);
+      const share = (from: number, to: number) => {
+        let have = 0;
+        let all = 0;
+        for (const x of xs.slice(from, to)) {
+          have += b.get(x) ?? 0;
+          all += a.get(x) ?? 0;
+        }
+        return have / all;
+      };
+      return { xs, share, alpha: sun!.alpha };
+    };
+    it('keeps the share at her feet and thins it to a quarter and less toward the tip, a step down every quarter', () => {
+      const { xs, share, alpha } = along();
+      const n = xs.length;
+      const q = [0, 1, 2, 3].map((i) => share(Math.floor((i * n) / 4), Math.floor(((i + 1) * n) / 4)));
+      expect(q[0]!).toBeGreaterThan(0.75 * alpha);
+      for (let i = 1; i < 4; i++) expect(q[i]!).toBeLessThan(q[i - 1]! - 0.05);
+      expect(q[3]!).toBeLessThanOrEqual(0.3 * alpha);
+    });
+    it('has no squared end: the last few art px are thinner than the quarter before them', () => {
+      const { xs, share } = along();
+      const n = xs.length;
+      expect(share(n - 3, n)).toBeLessThan(share(n - 8, n - 3));
+      expect(share(n - 1, n)).toBeLessThanOrEqual(0.15);
+    });
+    it('the pixels thrown by her feet keep the whole share on a slant too: the contact stays solid', () => {
+      const mask = figure();
+      const [sun] = herSuns(100 + 14, 100 + 14, [torch(100, 100)], 1);
+      const raw = shadowOf(mask, sun!);
+      const whole = composeShadows([raw], [1], [sun!]);
+      const feet = (sh: typeof raw) => {
+        const set = new Set<string>();
+        sh.spans.forEach((sp, j) => {
+          if ((sh.z?.[j] ?? 0) === 0) for (let x = sp.x; x < sp.x + sp.w; x++) set.add(`${x},${sp.y}`);
+        });
+        return set;
+      };
+      expect(feet(raw).size).toBeGreaterThan(0);
+      expect(feet(whole)).toEqual(feet(raw));
+    });
+    it('a share of one is still solid where the shadow starts', () => {
+      const mask = figure();
+      const [sun] = herSuns(120, 100, [torch(100, 100)], 1);
+      const raw = shadowOf(mask, sun!);
+      const whole = composeShadows([raw], [1], [sun!]);
+      const first = Math.min(...[...px(whole)].map((c) => Number(c.split(',')[0])));
+      const col = [...px(whole)].filter((c) => Number(c.split(',')[0]) === first).length;
+      expect(col).toBe([...px(raw)].filter((c) => Number(c.split(',')[0]) === first).length);
+    });
+  });
   it('the day sun carries no footprint depth: its shadow is unchanged', () => {
     const mask: Mask = maskOfAlpha(new Uint8Array(10 * 51).fill(1), 10, 51);
     const sun = { up: true, sx: 0.8, sy: -0.2, length: 1, alpha: 0.3 };
