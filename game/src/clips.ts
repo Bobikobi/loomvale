@@ -438,10 +438,10 @@ export class WalkWatch {
 }
 
 /**
- * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: tools/anim/prod/footspeed.py, the paws followed by hand). A walk
+ * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk
  * named here is played by the distance its body is drawn moving, so the paws hold the ground at every pace; the rest keep their frame time.
  */
-export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6, 'core/roe': 5 };
+export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': 5 };
 
 /** The most poses a second a walk shows: two screen frames a pose at 60 Hz. */
 const STRIDE_POSES_PER_S = 30;
