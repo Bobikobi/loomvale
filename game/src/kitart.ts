@@ -7,6 +7,7 @@
 import type * as Phaser from 'phaser';
 import { app } from './app';
 import type { ClipSprite, CreatureSprite } from './clips';
+import { groundFit } from './painted-scale';
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
@@ -79,13 +80,22 @@ export function kitSprite(scene: Phaser.Scene, x: number, y: number, ref: string
   return adopt(scene.add.sprite(x, y, ref, frame));
 }
 
+/** Marks an image as a find lying on the ground: it is drawn at the ground's share of its size (painted-scale.ts groundFit), through every swap of its texture. */
+export function layOnGround<T extends Art>(o: T): T {
+  o.setData('ground', true);
+  const b = baseScale(o.texture.key) * groundFit(o.texture.key);
+  o.setData('base', b);
+  o.setScale(b);
+  return o;
+}
+
 /** Swaps the texture and keeps whatever effect the scale carries (a squash, a breath) on the new base. */
 export function retex<T extends Art>(o: T, ref: string, frame?: string | number): T {
   const old = baseOf(o);
   const rx = o.scaleX / old;
   const ry = o.scaleY / old;
   o.setTexture(ref, frame);
-  const b = baseScale(ref);
+  const b = baseScale(ref) * (o.getData('ground') ? groundFit(ref) : 1);
   o.setData('base', b);
   o.setScale(rx * b, ry * b);
   return o;

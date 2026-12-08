@@ -176,6 +176,8 @@ export interface Thing {
   hw: number;
   h: number;
   on: boolean;
+  /** a creature that looks at the player: the art px from the lowest row of its face to its feet, the most the grass may hide of it without covering the muzzle (`faceFloor`) */
+  faceH?: number;
 }
 
 /**
@@ -201,8 +203,8 @@ export interface Occluder {
   m: Uint8Array;
 }
 
-/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down; with `lower` it is, per column, that many rows up from the column's own bottom. */
-export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number): Occluder | null {
+/** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down, or what `band(first and last column of the lowest row, that row, rows spanned)` says (and then only in the columns `bandCol(column, its bottom row)` allows); with `lower` it is, per column, that many rows up from the column's own bottom. */
+export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number, band?: (left: number, right: number, bottom: number, span: number) => number, bandCol?: (column: number, bottom: number) => boolean): Occluder | null {
   const m = new Uint8Array(w * h);
   let top = -1;
   let bot = -1;
@@ -229,8 +231,36 @@ export function occluderOf(x: number, y: number, w: number, h: number, solid: (i
     }
     return { x, y, w, h, m };
   }
-  const band = Math.floor((bot - top + 1) * FOOT_BAND);
-  for (let j = bot - band + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
+  let rows = Math.floor((bot - top + 1) * FOOT_BAND);
+  if (band) {
+    // the band the grass's own height gives: read at the silhouette's lowest row, which is where the thing stands
+    let l = -1;
+    let r = -1;
+    for (let i = 0; i < w; i++) {
+      if (!m[bot * w + i]) continue;
+      if (l < 0) l = i;
+      r = i;
+    }
+    const asked = band(l, r, bot, bot - top + 1);
+    if (asked < 0) band = undefined; // the caller leaves this one to the flat band
+    else rows = Math.floor(asked);
+  }
+  if (band) {
+    // what stands: the band rises from each column's own bottom, and only in columns that reach down into it (the trunk, the foot); a crown that overhangs higher than the band is no ground
+    for (let i = 0; i < w; i++) {
+      let b = -1;
+      for (let j = h - 1; j >= 0; j--) {
+        if (m[j * w + i]) {
+          b = j;
+          break;
+        }
+      }
+      if (b <= bot - rows || (bandCol && !bandCol(i, b))) continue;
+      for (let j = b - rows + 1; j <= b; j++) m[j * w + i] = 0;
+    }
+    return { x, y, w, h, m };
+  }
+  for (let j = bot - rows + 1; j <= bot; j++) m.fill(0, j * w, (j + 1) * w);
   return { x, y, w, h, m };
 }
 
@@ -291,4 +321,91 @@ export function isWoodColour(r: number, g: number, b: number): boolean {
   const hue = 60 * (((g - b) / (max - min)) % 6);
   const h = hue < 0 ? hue + 360 : hue;
   return h >= 24 && h <= 42;
+}
+
+/**
+ * The most of a creature's body the grass may hide, by kind (share of the body's drawn height, 0 to 1): a hare or a sparrow is small, so tall grass up to the mask's edge would swallow it and its pose
+ * (alert, graze) would stop reading; a roe and a wolf are tall enough to stand in it. The walker is not capped (the owner's bar for her is the solid hide of 11 art px in tall grass).
+ */
+export const HIDE_SHARE = { small: 0.35, medium: 0.45, large: 0.5 } as const;
+
+/** The share of a creature kit key's body the grass may hide: small (sparrow, crow, hare), large (roe, wolf, lynx), medium otherwise. */
+export function hideShareOf(key: string): number {
+  if (/creatures\/(sparrow|crow|hare)/.test(key)) return HIDE_SHARE.small;
+  if (/creatures\/(roe|wolf)|lynx/.test(key)) return HIDE_SHARE.large;
+  return HIDE_SHARE.medium;
+}
+
+/** How far below the eyes a face may run, as a share of its width at the eyes: a wolf's muzzle is a third of its head, so a neck or a chest is not the face. */
+export const FACE_DEPTH = 0.45;
+/** A row wider than this many times the face's width at the eyes is the chest, not the chin. */
+export const FACE_WIDEN = 1.6;
+
+/**
+ * The lowest row of the face of a creature that looks at the player, read from its own frame (`rgba`, `w` x `h`, 4 bytes a pixel) and the kit's eye point (`eyeX`, `eyeY`, frame px): from
+ * the eyes down while the drawn run through the eye's column stays opaque, no wider than `FACE_WIDEN` times the width at the eyes and no deeper than `FACE_DEPTH` of it. A front wolf's head
+ * hangs low, so its muzzle is the last thing above the paws and a grass edge a few rows high reaches it; the hide stops below this row (`hideLimit`).
+ */
+export function faceFloor(rgba: ArrayLike<number>, w: number, h: number, eyeX: number, eyeY: number): number {
+  const ex = Math.round(eyeX);
+  const ey = Math.round(eyeY);
+  const opaque = (x: number, y: number): boolean => x >= 0 && x < w && y >= 0 && y < h && (rgba[(y * w + x) * 4 + 3] ?? 0) > 128;
+  const run = (y: number): number => {
+    if (!opaque(ex, y)) return 0;
+    let l = ex;
+    let r = ex;
+    while (opaque(l - 1, y)) l--;
+    while (opaque(r + 1, y)) r++;
+    return r - l + 1;
+  };
+  let eyes = 0;
+  for (let d = -1; d <= 1; d++) eyes = Math.max(eyes, run(ey + d));
+  if (eyes === 0) return ey;
+  const reach = ey + Math.ceil(FACE_DEPTH * eyes);
+  let floor = ey;
+  for (let y = ey + 1; y <= reach && y < h; y++) {
+    const rw = run(y);
+    if (rw === 0 || rw > FACE_WIDEN * eyes) break;
+    floor = y;
+  }
+  return floor;
+}
+
+/** The most of a creature the grass may hide, art px: its kind's share of the body, and where the face is low, no more than lies under the face (`faceH`, with a pixel left for the blades' tips). */
+export function hideLimit(bodyH: number, share: number, faceH: number | undefined): number {
+  const byShare = bodyH * share;
+  return faceH === undefined ? byShare : Math.min(byShare, Math.max(0, faceH));
+}
+
+/** The row (land art y) the mask's edge may not go above: the foot row less `share` of the body's height. A tip above it is brought down to it. */
+export function capTip(tip: number, footY: number, bodyH: number, share: number): number {
+  return Math.max(tip, footY - bodyH * share);
+}
+
+/** The lift of a creature's skirt slot, a whole art px from -`amp` to `amp`, the slot's own and the same every frame (a creature standing still stays still): the slots' tips do not stand on one ruled line. */
+export function slotJitter(slot: number, amp: number): number {
+  return Math.floor(hash(slot, 9, 86) * (2 * amp + 1)) - amp;
+}
+
+/**
+ * The first masked row in each column of a sprite's frame, from the edge's tips (land art px per column from `x0`): per frame column `c` (0 to w - 1) the land column it shows at (the sprite's frame
+ * drawn `sx` land px per frame px from `left`, mirrored when `flip`), the tip there brought to the cap, as a frame row from `top` at `sy` land px per row; `h` where the column has no tip (nothing
+ * hidden). The pure part of the grass mask on a sprite (painted.ts stepGrassCut).
+ */
+export function maskRows(tips: ArrayLike<number>, x0: number, left: number, sx: number, top: number, sy: number, w: number, h: number, flip: boolean, cap?: number): Int32Array {
+  const out = new Int32Array(w).fill(h);
+  for (let c = 0; c < w; c++) {
+    const col = flip ? w - 1 - c : c;
+    let tip = tips[Math.floor(left + (col + 0.5) * sx) - x0];
+    if (tip === undefined || !Number.isFinite(tip)) continue;
+    if (cap !== undefined) tip = Math.max(tip, cap);
+    const row = Math.max(0, Math.round((tip - top) / sy));
+    if (row < h) out[c] = row;
+  }
+  return out;
+}
+
+/** Whether a colour (0-255 per channel) is foliage: a green that leads red and blue clearly. A trunk, a stone and a post are not. */
+export function isFoliageColour(r: number, g: number, b: number): boolean {
+  return g >= 60 && g > r * 1.08 && g > b * 1.2;
 }

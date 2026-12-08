@@ -43,6 +43,7 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
+import { normalFileOf, normalProblem, normalsCover, readNormalsLock } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -1115,6 +1116,7 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
  */
 export function checkKits(a: Assembled): Issue[] {
   const issues: Issue[] = [];
+  let normalsLock: ReturnType<typeof readNormalsLock> | undefined;
   const core = CORE_PALETTE.map((h) => h.toLowerCase());
   for (const [kitId, kit] of Object.entries(a.kits)) {
     const kitFile = `${kit.rel}/kit.json`;
@@ -1151,6 +1153,14 @@ export function checkKits(a: Assembled): Issue[] {
       if (!existsSync(abs)) {
         issues.push({ file: kitFile, where, message: `missing file ${kit.rel}/${s.file}`, level: 'error' });
         continue;
+      }
+      // A sprite the normal maps cover carries a current one (tools/src/kit/normals.ts; the depth track, public #1204)
+      if (normalsCover(kitId, name)) {
+        // the lock is the repository's, wherever the content was read from (a test reads a copy of it)
+        normalsLock ??= readNormalsLock(REPO_ROOT);
+        const nf = normalFileOf(s.file);
+        const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs));
+        if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
       }
       let png: PNG;
       try {

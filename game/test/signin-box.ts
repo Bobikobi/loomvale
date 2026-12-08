@@ -22,8 +22,14 @@ import { WireRefusal } from '../src/remote';
 import { FakeServer } from './fake-server';
 
 export interface SignInBoxOptions {
-  /** the server's clock, in ms: the sign-in's links, tickets and age gate, and the wire's clock checks read it */
+  /** the server's clock, in ms: the sign-in's links, tickets and age gate, and the age gate read it */
   now?: () => number;
+  /**
+   * The clock the wire's "game time ahead of the time elapsed" check reads. It runs with real time unless a test
+   * gives it one: the page's game clock runs in real ms, so a wire clock frozen on `now` would allow a page
+   * 2 s of game time in all and refuse the first action after that as ahead of the clock.
+   */
+  wireNow?: () => number;
   /** the secret seed an account's game runs under; fixed so a test can name it */
   secretSeed?: () => Seed;
 }
@@ -85,6 +91,7 @@ export class SignInBox {
 
   private signIn?: SignIn;
   private readonly now: () => number;
+  private readonly wireNow: () => number;
   private readonly secretSeed: () => Seed;
 
   constructor(
@@ -92,6 +99,7 @@ export class SignInBox {
     options: SignInBoxOptions = {},
   ) {
     this.now = options.now ?? (() => 0);
+    this.wireNow = options.wireNow ?? (() => Date.now());
     this.secretSeed = options.secretSeed ?? (() => widenSeed(7));
     this.google.clock = this.now;
   }
@@ -167,7 +175,7 @@ export class SignInBox {
     if (!wire) {
       const game = this.store.games.get(account);
       if (!game) return json(response, 404, { error: 'No game state exists for this account.' });
-      wire = new FakeServer(this.bundle, game.record.state, this.now);
+      wire = new FakeServer(this.bundle, game.record.state, this.wireNow);
       this.wires.set(account, wire);
     }
     let body: unknown = {};
