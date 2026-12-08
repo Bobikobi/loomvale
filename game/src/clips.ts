@@ -438,6 +438,30 @@ export class WalkWatch {
 }
 
 /**
+ * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: tools/anim/prod/footspeed.py, the paws followed by hand). A walk
+ * named here is played by the distance its body is drawn moving, so the paws hold the ground at every pace; the rest keep their frame time.
+ */
+export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6, 'core/roe': 5 };
+
+/** The most poses a second a walk shows: two screen frames a pose at 60 Hz. */
+const STRIDE_POSES_PER_S = 30;
+
+/** A walking body's place in its stride: where and when it was last drawn, and the poses it has gone through. */
+export interface Stride {
+  at: readonly [number, number];
+  now: number;
+  poses: number;
+}
+
+/** The stride after the body is drawn at `at` (world units; `unit` is the world units of one sheet px). A jump of more than a tile is a placing, not a walk. */
+export function strideOn(was: Stride | undefined, at: readonly [number, number], now: number, step: number, unit: number): Stride {
+  if (!was) return { at, now, poses: 0 };
+  const moved = Math.hypot(at[0] - was.at[0], at[1] - was.at[1]) / unit;
+  const poses = moved > 64 ? was.poses : was.poses + Math.min(moved / step, ((now - was.now) * STRIDE_POSES_PER_S) / 1000);
+  return { at, now, poses };
+}
+
+/**
  * Where a creature's image is placed so that its feet's column sits at `x`: the world puts the sprite's origin at the middle of its
  * frame (the shadow layer reads it so) and shifts the image by the anchor's distance from the middle, mirrored when the sheet is flipped.
  */
