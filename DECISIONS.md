@@ -6075,6 +6075,12 @@ Not proven: no probe ran on a failing CI run; the abort as the failing path is i
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
 
+## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
+
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels, one picture for each depth of covering plant just over it. Whatever stands nearer than that plant hides it, bodies included.
+**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
+**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (the tall-grass capture); then one picture for the whole front group would have crossed a body standing between two of its plants (review). Both fixed before landing.
+**Retry when:** the faint line is not seen on a phone.
 ## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
 
 The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays: colour and alpha are unchanged, and the skeleton's black takes the same shape. Beside the body the glow reads about a third dimmer; that shade is the owner's to judge on the live site.
