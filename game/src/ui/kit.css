@@ -102,6 +102,11 @@
   color: var(--kit-ink);
 }
 
+/* nothing worn adds anything: no stray rule line */
+.kit-effects:empty {
+  display: none;
+}
+
 .kit-set {
   margin-top: 4px;
   font: 400 var(--kit-text) / 1.2 var(--font);
