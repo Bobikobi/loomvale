@@ -15,7 +15,7 @@
       "rarity": "uncommon",
       "class": "garment",
       "tier": 3,
-      "sprite": "core/base-kit:items/basket",
+      "sprite": "core/base-kit:items/frame-pack",
       "weight": 4,
       "wear": {
         "slot": "back",

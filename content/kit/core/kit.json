@@ -10017,6 +10017,17 @@
           "fit_permille": 562
         },
         "scale": 0.81
+      },
+      "items/frame-pack": {
+        "file": "items/frame-pack.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "grey"
+        ]
       }
     },
     "ramps": [

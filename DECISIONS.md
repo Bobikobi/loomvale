@@ -6064,3 +6064,11 @@ Model: Claude Sonnet 5.5.
 **Why:** the colours were right but the windows lacked detail and depth (the owner). Built on the gear, trader and shop windows; the journal, skill tree, map and settings still wear the plain frame.
 **Retry when:** the other windows take the theme, or the motion pass (light along the edges, opening) is picked. Tree: none: how the windows look.
 Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The windows' chrome is one warm ramp with dark wells, items stand large in them, and the world steps back behind an open window (amends 2026-12-05 and the carved window of 08.12)
+
+**What:** the first three of a list of gaps the owner asked to close (08.12). A slot and a bag cell are near-black wells shaded from the top left, with a 1 px edge and the grade as a 3 px foot: the carved bezels, the engraved cell and the grade glow go. The item card is near-black with its grade as a band behind the name. On a tall desktop the wells are 76 px (the weapon's 76 x 152, the two jewels under the figure), the bag cells 70 px, and an item's picture shows at 64 px, its own art pixels. While a docked window is open the world is drawn at 0.45 brightness and 0.4 saturation, and the window casts a 160 px shadow on it.
+**Amends:** the 12-05 warm surface stays; only what is sunk into it, and the card, may now be near-black (never a blue one). The window test that held every fill above near-black now checks that instead for the card and the wells.
+**Why:** read against our own window, most of the colour sat in the chrome and the items were small and shared pictures. Sizes below 961 px of height are unchanged.
+**Retry when:** the owner misses the carved bezels or the glow in the stills.
+Model: Claude Sonnet 5.5.

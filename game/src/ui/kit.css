@@ -655,10 +655,9 @@
   max-height: calc(100dvh - var(--window-bar) - 16px);
   overflow: auto;
   padding: 0;
-  background: var(--ui-gold-2);
-  background-image: url('/ui/window/a2-warm.png');
-  border: 2px solid var(--rarity);
-  box-shadow: inset 0 0 0 2px var(--ui-black), 0 10px 30px color-mix(in srgb, var(--ui-black) 60%, transparent);
+  background: color-mix(in srgb, var(--chrome-well) 94%, transparent);
+  border: 1px solid var(--ui-gold-3);
+  box-shadow: inset 0 0 0 2px black, 0 10px 30px color-mix(in srgb, black 70%, transparent);
   text-align: center;
 }
 
@@ -686,8 +685,8 @@
 .item-plaque .detail-head > div {
   align-self: stretch;
   padding: 10px 12px 8px;
-  background: color-mix(in srgb, var(--rarity) 20%, var(--ui-black));
-  border-bottom: 2px solid var(--rarity);
+  background: color-mix(in srgb, var(--rarity) 24%, var(--chrome-well));
+  border-bottom: 1px solid var(--ui-gold-3);
 }
 
 .item-plaque .detail-head .item-name {
@@ -941,36 +940,46 @@
   padding-inline: 18px;
 }
 
-/* the bag is an engraved stone grid, and a thing's grade glows round it */
+/* one warm ramp for the chrome (the owner, 08.12: close the gap): near-black, deep, then the antique gold steps. Colour is left to the things and their grades */
+.panel.split-window,
+.panel.item-plaque {
+  --chrome-well: color-mix(in srgb, var(--ui-gold-1) 36%, black);
+  --chrome-deep: color-mix(in srgb, var(--ui-gold-1) 70%, black);
+}
+
+/* a slot and a bag cell are wells sunk in the surface: dark, shaded from the top left, no glow */
 .panel.split-window .kit-grid-room {
   --cell-gap: 4px;
 }
 
-.panel.split-window .kit-cell {
-  background: none;
-  border: 8px solid transparent;
-  border-image: url('/ui/window/theme-c/cell.png') 8 fill / 8px stretch;
-  image-rendering: pixelated;
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot) {
+  --well-grade: transparent;
+  background: var(--chrome-well);
+  border: 1px solid var(--ui-gold-2);
+  box-shadow:
+    inset 3px 3px 0 color-mix(in srgb, black 60%, transparent),
+    inset -1px -1px 0 color-mix(in srgb, var(--ui-gold-3) 60%, transparent),
+    inset 0 -3px 0 var(--well-grade);
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot).r-uncommon {
+  --well-grade: var(--ui-rarity-uncommon);
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot).r-rare {
+  --well-grade: var(--ui-rarity-rare);
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot).r-legendary {
+  --well-grade: var(--ui-rarity-legendary);
+}
+
+.panel.split-window :is(.kit-cell:not(.empty), .worn-stage .kit-slot:not(.empty)):is(:hover, :focus-visible, .on, [aria-expanded='true']) {
+  border-color: var(--ui-gold-5);
 }
 
 .panel.split-window .kit-cell.empty {
-  opacity: 0.6;
-}
-
-.panel.split-window .kit-cell.on {
-  filter: brightness(1.35);
-}
-
-.panel.split-window :is(.kit-cell, .kit-slot).r-uncommon {
-  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-uncommon) 85%, transparent);
-}
-
-.panel.split-window :is(.kit-cell, .kit-slot).r-rare {
-  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--ui-rarity-rare) 90%, transparent);
-}
-
-.panel.split-window :is(.kit-cell, .kit-slot).r-legendary {
-  box-shadow: 0 0 18px 5px color-mix(in srgb, var(--ui-rarity-legendary) 90%, transparent);
+  opacity: 0.7;
 }
 
 /* behind the slots, a hall of looms, held soft so the figure and the things stand in front of it */
@@ -979,31 +988,15 @@
   background-position: center 62%;
   background-size: cover;
   border: 2px solid var(--ui-gold-4);
-  box-shadow: inset 0 0 24px 6px color-mix(in srgb, var(--ui-black) 80%, transparent);
+  box-shadow: inset 0 0 24px 6px color-mix(in srgb, black 80%, transparent);
 }
 
-.panel.split-window .worn-stage .kit-slot {
-  background: none;
-  border: 14px solid transparent;
-  border-image: url('/ui/window/theme-c/slot.png') 14 fill / 14px stretch;
-  image-rendering: pixelated;
-}
-
-/* the slot's name hangs under its bezel */
+/* the slot's name hangs under its well */
 .panel.split-window .worn-stage .kit-slot .lab {
-  bottom: -29px;
+  bottom: -16px;
 }
 
-.panel.split-window .worn-stage .kit-slot[aria-expanded='true'] {
-  filter: brightness(1.35);
-}
-
-/* the card: a plain deep face (the worn surface left dark patches behind its first line), its grade round it, the corners over it */
-.panel.item-plaque {
-  background-image: none;
-  box-shadow: inset 0 0 0 2px var(--ui-black), inset 0 0 22px 4px color-mix(in srgb, var(--ui-black) 70%, transparent), 0 10px 30px color-mix(in srgb, var(--ui-black) 60%, transparent), 0 0 18px 2px color-mix(in srgb, var(--rarity) 55%, transparent);
-}
-
+/* the card's knotted corners */
 .panel.item-plaque::after {
   content: '';
   position: absolute;
@@ -1017,40 +1010,61 @@
     url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat;
 }
 
-/* a tall desktop has the room to shape each slot for what it holds */
+/* a tall desktop: wells of one size, the weapon's twice as tall, and each picture at twice its page size */
 @media (min-width: 900px) and (min-height: 961px) {
+  .panel.split-window.bag {
+    --slot: 76px;
+  }
+
   .panel.split-window .worn-stage {
     padding-block: 10px 22px;
   }
 
   .panel.split-window .worn-stage .worn-slots {
-    gap: 17px;
-  }
-
-  .panel.split-window .worn-stage .kit-slot:is([data-slot='head'], [data-slot='outfit']) {
-    height: 66px;
-  }
-
-  .panel.split-window .worn-stage .kit-slot:is([data-slot='top'], [data-slot='legs'], [data-slot='back']) {
-    height: 88px;
-  }
-
-  .panel.split-window .worn-stage .kit-slot:is([data-slot='feet'], [data-slot='gloves']) {
-    height: 60px;
+    gap: 18px;
+    align-self: start;
   }
 
   .panel.split-window .worn-stage .kit-slot[data-slot='hand'] {
-    height: 112px;
+    height: calc(2 * var(--slot));
   }
 
+  /* two jewels side by side under the figure: the right column holds the tall weapon */
   .panel.split-window .worn-stage .kit-slot:is([data-slot='jewelry1'], [data-slot='jewelry2']) {
-    width: 58px;
-    height: 58px;
+    position: absolute;
+    bottom: 22px;
+    left: calc(50% - var(--slot) - 5px);
   }
 
-  .panel.split-window .worn-stage .kit-slot:is([data-slot='jewelry1'], [data-slot='jewelry2']) .sprite {
-    transform: scale(1.4);
+  .panel.split-window .worn-stage .kit-slot[data-slot='jewelry2'] {
+    left: calc(50% + 5px);
   }
+
+  .panel.split-window .worn-stage .kit-toggle {
+    bottom: 106px;
+  }
+
+  .panel.split-window .kit-grid-room {
+    --cell-h: 70px;
+  }
+
+  .panel.split-window .kit-grid {
+    grid-template-columns: repeat(auto-fill, 70px);
+    justify-content: center;
+  }
+
+  .panel.split-window .kit-cell .sprite {
+    transform: scale(2);
+  }
+}
+
+/* while a window stands open the world steps back, and the window casts its shadow on it */
+body:has(.panel.dock-window) #game canvas {
+  filter: brightness(0.45) saturate(0.4);
+}
+
+.panel.dock-window.ui-window {
+  box-shadow: -80px 0 160px color-mix(in srgb, black 60%, transparent);
 }
 
 /* a short desktop and a phone wear the same frame at its own pixels, once */
