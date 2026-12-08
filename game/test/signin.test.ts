@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import type { Bundle } from '@game/kernel';
 import { newState, publicState, step, serialize, type Seed } from '@game/kernel';
@@ -231,6 +231,29 @@ describe('the real sign-in on one origin (NEXT 18 d handover, through createSign
     expect(w.box.store.sessions.size).toBe(0);
     // the ticket ends with the refusal
     expect(w.box.store.tickets.size).toBe(0);
+  });
+
+  test('the wire clock of the box runs with real time, so the game time the page has played is never ahead of it', async () => {
+    // the sign-in's own clock stays frozen on NOW for its links and tickets; the wire's 2 s check must not be
+    // frozen with it, or a page that has played more than 2 s of game time is refused as "ahead of the time
+    // elapsed" (the signin e2e's carved name, three red runs on 2026-12-08)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const w = await boxed();
+      await ticketFor(w, 'tess@example.com');
+      const made = await w.browser.request('/auth/signup', { method: 'POST', json: { name: 'Tess', birthDate: '2000-05-07', oneAccount: true } });
+      expect(made.status).toBe(201);
+      const joined = await w.browser.request('/session', { method: 'POST', json: {} });
+      expect(joined.status).toBe(200);
+      const { version } = (await joined.json()) as { version: number };
+      // six seconds pass on the real clock, and the page has played five of them
+      vi.setSystemTime(Date.now() + 6_000);
+      const started = await w.browser.request('/action', { method: 'POST', json: { version, tick: 5_000, action: { t: 'start', race: 'core/human' } } });
+      expect(await started.json()).not.toHaveProperty('error');
+      expect(started.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('the wire answers 401 while the browser is not signed in', async () => {
