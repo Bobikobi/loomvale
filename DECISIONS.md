@@ -6095,6 +6095,11 @@ Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at 
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
 
+## 2026-12-08 ✅ `clip:gate` also fails a planted paw that slides any way, not only along the path (amends the gate's slip ruling of the same day; the manager)
+
+The stride read the paw only along the path: a live walk with its paw lock off read 1-6% and passed while the paws slid at 54-58% of the ground speed in any direction. A new meta field, `planted_drift_art_px_per_s`, measured on the ground plane, has its own check, `foot-drift`, at the same 10% bar; a meta without it fails. With the lock on the same walk reads 3.8-9.9%, so one paw passes by a hair.
+Not taken: the worst single step (25% on one paw with the lock on). Retry when: the bar is recalibrated after five real clips.
+Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ Dark straight-edged blocks in the valley's grass: a tuft's shade was an old hour's; each map unit's copy of the shadows now keeps its own drawing
 - **Found:** the grass reads its shade from a copy of the shadows' sheet per map unit, with one version number for all of them, so the first unit read took it and the others kept old shadows. On a route over the camp and the bank the old build held up to 441 of 1,285 tufts stale; noon's shade read against the night's weak shadow strength is full shade, drawn at half brightness in the tuft's own shape.
 - **Fix:** each copy remembers the drawing it came from; a read costs about 12 ms, so the units take turns a quarter of a second apart and none is older than three seconds. A shaded tuft's darkness also fades with the hour's shadow strength (under 0.6), because the walls' shade stays at full alpha in the sheet after dark.
