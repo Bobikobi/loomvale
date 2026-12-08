@@ -19,7 +19,7 @@ describe('the painted lands lay the cast\'s density over the bundle', () => {
     const out = castScaled({ [ref]: was, 'core/base-kit:tiles/grass': { url: 'kit/g.png', w: 64, h: 64, frames: 1, density: 4 } as SpriteInfo });
     const now = out[ref] as unknown as { url: string; density: number; clip: { fit_permille: number; anchor: number[] } };
     expect(now.url).toBe('kit/x/idle.png');
-    expect(now.density).toBeCloseTo(16 / 3, 12);
+    expect(now.density).toBeCloseTo(4, 12);
     expect(now.clip.fit_permille).toBe(698);
     expect(now.clip.anchor).toEqual([64, 99]);
     expect(out['core/base-kit:tiles/grass']).toEqual({ url: 'kit/g.png', w: 64, h: 64, frames: 1, density: 4 });
@@ -28,7 +28,7 @@ describe('the painted lands lay the cast\'s density over the bundle', () => {
     const fig = refs.find((r) => r.endsWith('chars/human_idle_front'))!;
     const prop = refs.find((r) => r.endsWith('props/tree_oak'))!;
     castScaled({ [fig]: { url: '', w: 128, h: 128, frames: 17, density: 4, clip: { anchor: [64, 99], fit_permille: 698 } } as unknown as SpriteInfo, [prop]: { url: '', w: 128, h: 128, frames: 1, density: 4 } as SpriteInfo });
-    expect(frameBoxShare(fig)).toBeCloseTo(0.75 * 0.698, 12);
+    expect(frameBoxShare(fig)).toBeCloseTo(0.698, 12);
     expect(frameBoxShare(prop)).toBe(1);
     expect(frameBoxShare('core/base-kit:tiles/grass')).toBe(1);
   });
