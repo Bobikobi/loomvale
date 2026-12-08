@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "775 rows (716 with art, 59 n/a): 1 16px, 310 rich, 291 drawn clip, 114 code-drawn, 0 missing",
+  "summary": "775 rows (716 with art, 59 n/a): 1 16px, 310 rich, 292 drawn clip, 113 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 310,
-    "drawn clip": 291,
-    "code-drawn": 114,
+    "drawn clip": 292,
+    "code-drawn": 113,
     "missing": 0,
     "n/a": 59
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 59,
-      "code-drawn": 67,
+      "drawn clip": 60,
+      "code-drawn": 66,
       "missing": 0,
       "n/a": 0
     },
@@ -2293,11 +2293,11 @@
       "id": "core/wolf:bite:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "state": "drawn clip",
+      "frames": 13,
+      "note": "core/base-kit:creatures/wolf_bite_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/wolf_bite_left.png"
     },
     {
       "id": "core/wolf:drink:back",
@@ -6514,8 +6514,8 @@
       "kind": "prop",
       "where": "11,23",
       "state": "drawn clip",
-      "frames": 8,
-      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback",
+      "frames": 13,
+      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_wolf.png"
     },
@@ -6534,8 +6534,8 @@
       "kind": "prop",
       "where": "31,3",
       "state": "drawn clip",
-      "frames": 8,
-      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback",
+      "frames": 13,
+      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_wolf.png"
     },
@@ -6644,8 +6644,8 @@
       "kind": "prop",
       "where": "21,12",
       "state": "drawn clip",
-      "frames": 8,
-      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback",
+      "frames": 13,
+      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_wolf.png"
     },
@@ -6930,9 +6930,9 @@
       "sheet": "content/kit/core/props/crossing_mark.png"
     },
     {
-      "id": "props/dead_tree@1,22",
+      "id": "props/dead_tree@1,21",
       "kind": "prop",
-      "where": "1,22",
+      "where": "1,21",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",

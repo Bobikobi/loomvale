@@ -40,6 +40,8 @@ import {
   bangAt,
   firstStep,
   flareAt,
+  DRAWN_EYE,
+  glowAt,
   glowPixels,
   huntGround,
   huntSong,
@@ -185,36 +187,63 @@ function sources(): string[] {
 }
 
 describe("the bank wolf's eyes", () => {
-  test("the owner's pick: two eyes 2x2 game px, 2 px apart, in a red off the core palette, with a three-ring glow", () => {
+  test("the owner's pick: two eyes 2x2 game px, 2 px apart, in a red off the core palette, with a three-ring soft glow", () => {
     expect(WOLF_EYES.red).toBe(0xff1744);
     expect([WOLF_EYES.size, WOLF_EYES.gap]).toEqual([2, 2]);
     expect(WOLF_EYES.halo).toEqual([0.4, 0.2, 0.08]);
     expect(CORE_PALETTE.map((c) => c.toLowerCase())).not.toContain('#ff1744');
   });
 
-  test('the glow lights whole-pixel rings around both eyes and leaves the eyes clear', () => {
-    const halo = glowPixels(WOLF_EYES.halo);
-    expect([halo.w, halo.h]).toEqual([12, 8]);
-    const at = new Map(halo.px.map((p) => [`${p.x},${p.y}`, p.a]));
-    // the eyes stand at x 3-4 and 7-8, y 3-4
-    for (const x of [3, 4, 7, 8]) for (const y of [3, 4]) expect(at.has(`${x},${y}`)).toBe(false);
-    // out from the left eye along its row, one ring a pixel
-    expect([at.get('2,3'), at.get('1,3'), at.get('0,3')]).toEqual([0.4, 0.2, 0.08]);
-    // the gap between the eyes is in the first ring of both
-    expect([at.get('5,3'), at.get('6,3')]).toEqual([0.4, 0.4]);
-    // one pixel out on the diagonal is still the first ring; the corners are past the last
-    expect(at.get('2,2')).toBe(0.4);
-    expect(at.has('0,0')).toBe(false);
-    for (const p of halo.px) {
-      expect(at.get(`${halo.w - 1 - p.x},${p.y}`)).toBe(p.a);
-      expect(at.get(`${p.x},${halo.h - 1 - p.y}`)).toBe(p.a);
+  test('the glow is soft and round: bright by the eyes, fading to nothing, no more than 4 art px out, the eyes clear', () => {
+    for (const [rings, eyes, size] of [[WOLF_EYES.halo, 2, 2], [WOLF_EYES.flare, 2, 2]] as const) {
+      const gap = WOLF_EYES.gap;
+      const g = glowPixels(rings, eyes, size, gap);
+      const r = rings.length;
+      const eyeBoxes = (eyes === 2 ? [r, r + size + gap] : [r]).map((x) => ({ x0: x, y0: r }));
+      const dist = (p: { x: number; y: number }) =>
+        Math.min(...eyeBoxes.map((e) => Math.hypot(Math.max(e.x0 - (p.x + 0.5) / g.sub, 0, (p.x + 0.5) / g.sub - e.x0 - size), Math.max(e.y0 - (p.y + 0.5) / g.sub, 0, (p.y + 0.5) / g.sub - e.y0 - size))));
+      for (const p of g.px) {
+        expect(dist(p)).toBeGreaterThan(0); // the eye itself is clear
+        expect(dist(p)).toBeLessThanOrEqual(rings.length);
+        expect(p.a).toBeGreaterThan(0);
+        expect(p.a).toBeLessThanOrEqual(rings[0]!);
+      }
+      // the fall-off is monotone with the distance: nearer is never dimmer
+      const sorted = [...g.px].sort((u, v) => dist(u) - dist(v));
+      for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.a).toBeLessThanOrEqual(sorted[i - 1]!.a + 1e-9);
+      // no square edge: the strongest light at the texture's border is a faint share of the strongest light there is
+      const rim = g.px.filter((p) => p.x === 0 || p.y === 0 || p.x === g.w * g.sub - 1 || p.y === g.h * g.sub - 1);
+      for (const p of rim) expect(p.a).toBeLessThan(0.15 * rings[0]!);
+      // mirrored left to right and top to bottom
+      const at = new Map(g.px.map((p) => [`${p.x},${p.y}`, p.a]));
+      for (const p of g.px) {
+        expect(at.get(`${g.w * g.sub - 1 - p.x},${p.y}`)).toBeCloseTo(p.a, 9);
+        expect(at.get(`${p.x},${g.h * g.sub - 1 - p.y}`)).toBeCloseTo(p.a, 9);
+      }
     }
   });
 
-  test('the flare is two rings wider than the glow, and brighter ring for ring', () => {
-    const flare = glowPixels(WOLF_EYES.flare);
-    expect([flare.w, flare.h]).toEqual([16, 12]);
+  test('the glow strength eases from the first ring down to nothing at the last', () => {
+    for (const rings of [WOLF_EYES.halo, WOLF_EYES.flare]) {
+      expect(glowAt(0.01, rings)).toBe(rings[0]);
+      rings.forEach((a, i) => expect(glowAt(i + 0.5, rings)).toBeCloseTo(a, 9));
+      expect(glowAt(rings.length, rings)).toBe(0);
+      expect(glowAt(rings.length + 1, rings)).toBe(0);
+    }
+  });
+
+  test('the flare is wider than the glow, and brighter ring for ring', () => {
+    expect([glowPixels(WOLF_EYES.flare).w, glowPixels(WOLF_EYES.flare).h]).toEqual([16, 12]);
     WOLF_EYES.halo.forEach((a, i) => expect(WOLF_EYES.flare[i]).toBeGreaterThan(a));
+  });
+
+  test("the drawn wolf's eyes are bare points of the rich sheets' art px: 2 wide, 3 as it sees the player, and two apart from the front", () => {
+    expect(DRAWN_EYE.unit).toBe(0.25);
+    expect(DRAWN_EYE.size).toBe(2);
+    expect(DRAWN_EYE.seen).toBe(3);
+    // the pair never joins into one patch, and the larger points stand on the same two centres
+    expect(DRAWN_EYE.seenGap).toBeGreaterThanOrEqual(2);
+    expect(DRAWN_EYE.size + DRAWN_EYE.frontGap).toBe(DRAWN_EYE.seen + DRAWN_EYE.seenGap);
   });
 
   test('no other light, eye pair or prop takes the red: it is written in one place', () => {
