@@ -13,7 +13,8 @@ describe('her normal map is asked for by day as well as by night (#1204)', () =>
     const body = world.slice(world.indexOf('  private placeLantern('), world.indexOf('\n  }\n', world.indexOf('  private placeLantern(')));
     expect(body).not.toMatch(/askNormals|normals\.of\(/);
   });
-  test('askNormals makes the maps and asks for the sheet she shows', () => {
-    expect(world).toMatch(/private askNormals\(\)[^]*?this\.normals \?\?= new NormalMaps\([^]*?this\.normals\.of\(this\.player\.texture\.key\)/);
+  test('askNormals makes the maps and asks for the sheet she shows and the animals\' sheets (#1204, the animals)', () => {
+    expect(world).toMatch(/private askNormals\(\)[^]*?this\.normals \?\?= new NormalMaps\([^]*?\.of\(this\.player\.texture\.key\)/);
+    expect(world).toMatch(/private askNormals\(\)[^}]*?this\.wild\?\.sprites\(\)[^}]*?\.of\(a\.texture\.key\)/);
   });
 });
