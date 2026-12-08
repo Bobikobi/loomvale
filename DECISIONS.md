@@ -6108,3 +6108,8 @@ Model: Claude Sonnet 5.5.
 - **Result:** no stale tuft at any step of the same route; inside one paused frame at the camp at 20:12 the black patches are gone (about 96,000 px of grass brighter).
 - ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
 - **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
+
+## 2026-12-09 ✅ The windows' names are engraved and the outfit figure stands at 61% of its area (the owner, 08.12: the type is too flat, the figure too small)
+- Cut letters (dark above, a lit lip below) on tabs, plaques, buttons, slot names and the card's title; lines to be read stay plain. The bag filters keep their narrow font: six names in the display capitals wrapped to a second line and cost a bag row.
+- The figure is 3x its own pixels on a tall desktop and 2x on a short one (whole steps); at 3x its pixels read coarser than the frame, so a sharper one needs a larger sheet.
+- ❌ `transform: scale(3)` with a separate `translate` moved it three times too far: the build's CSS compressor folds the two into one transform with the scale first. Write one `transform: translateY() scale()`.

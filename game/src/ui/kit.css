@@ -947,6 +947,69 @@
   --chrome-deep: color-mix(in srgb, var(--ui-gold-1) 70%, black);
 }
 
+/* the windows' names, tabs, buttons and slot names are engraved; lines to be read stay plain with a soft lift (the owner, 08.12) */
+.window-entry {
+  font-weight: 700;
+  text-shadow: var(--ui-engrave-dark);
+}
+
+.window-entry.ui-plaque,
+.panel.split-window .ui-plaque {
+  font-weight: 700;
+  text-shadow: var(--ui-engrave-gold);
+}
+
+.panel.split-window .kit-toggle button,
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn,
+.panel.split-window .worn-stage .kit-slot .lab {
+  font-family: var(--ui-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* the filters keep their narrow letters, cut the same way: six names in capitals do not fit one line, and a second line costs a bag row */
+.panel.split-window .kit-filter,
+.panel.split-window .kit-toggle button,
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn,
+.panel.split-window .worn-stage .kit-slot .lab {
+  text-shadow: var(--ui-engrave-dark);
+}
+
+.panel.split-window .kit-filter:not(.on),
+.panel.split-window .kit-toggle button:not(.on),
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn,
+.panel.split-window .worn-stage .kit-slot .lab {
+  color: var(--ui-gold-6);
+}
+
+.panel.split-window .kit-filter.on,
+.panel.split-window .kit-toggle button.on {
+  text-shadow: var(--ui-engrave-gold);
+}
+
+.panel.item-plaque .detail-head .item-name {
+  font-weight: 700;
+  text-shadow: var(--ui-engrave-dark);
+}
+
+.panel.item-plaque .detail-head .item-name::after {
+  content: '';
+  display: block;
+  width: 70%;
+  height: 1px;
+  margin: 5px auto 3px;
+  background: linear-gradient(90deg, transparent, var(--ui-gold-5), transparent);
+}
+
+.panel.item-plaque p,
+.panel.split-window .kit-effects,
+.panel.split-window .kit-set {
+  text-shadow: 0 1px 2px black;
+}
+
 /* a slot and a bag cell are wells sunk in the surface: dark, shaded from the top left, no glow */
 .panel.split-window .kit-grid-room {
   --cell-gap: 4px;
@@ -1499,4 +1562,17 @@ body:has(.panel.dock-window) #game canvas {
 
 .map-row.corner .map-ico {
   background: #eda83a;
+}
+
+/* the figure takes a good half of the outfit's height, in whole steps of its own pixels (the owner, 08.12: too small) */
+@media (min-width: 900px) and (max-height: 960px) {
+  .panel.split-window .worn-figure .sprite {
+    transform: translateY(-20px) scale(2);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 961px) {
+  .panel.split-window .worn-figure .sprite {
+    transform: translateY(-34px) scale(3);
+  }
 }
