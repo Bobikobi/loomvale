@@ -136,9 +136,9 @@ describe('the load fallback (manager 06.12: a cap for load only, never by device
 
 describe('the kit smoothed at its seams (option F, 06.12; only when asked, the owner chose S)', () => {
   const straight = (p: number) => ({ branch: 'B' as const, draw: p, scale: 1 });
-  test('asked: only where the frame is drawn straight at an uneven sheet pixel (x3, x6), never under D or on the step', () => {
-    expect(kitSmoothWanted(straight(3), true)).toBe(true);
-    expect(kitSmoothWanted(frameRule(6, 1), true)).toBe(true);
+  test('asked: only where the sheet pixel is uneven, and since the kit is one to one (07.12) no straight frame has one', () => {
+    expect(kitSmoothWanted(straight(3), true)).toBe(false);
+    expect(kitSmoothWanted(frameRule(6, 1), true)).toBe(false);
     expect(kitSmoothWanted(frameRule(3, 3), true)).toBe(false);
     expect(kitSmoothWanted(frameRule(4, 1), true)).toBe(false);
     expect(kitSmoothWanted(frameRule(8, 1), true)).toBe(false);

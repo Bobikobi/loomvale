@@ -3,7 +3,8 @@
  * problem on the way: who may write which type where, duplicate ids, and
  * references to things that do not exist.
  */
-import { dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   type BoardEntry,
   type Bundle,
@@ -25,6 +26,7 @@ import {
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
+import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
 
@@ -466,7 +468,10 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
   for (const [kitId, kit] of Object.entries(kits)) {
     for (const [name, s] of Object.entries(kit.sprites)) {
       // `clip`, `creature_clip` and `still_of` ride on the entry for the client (game/src/clips.ts reads them); the kernel's SpriteInfo does not name them
-      sprites[`${kitId}:${name}`] = { url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+      // `normal`: the sheet's normal map is there for the lights (game/src/normal-maps.ts); pnpm check refuses a covered sprite without a current one
+      const normal = normalsCover(kitId, name) && existsSync(join(kit.dir, normalFileOf(s.file)));
+      sprites[`${kitId}:${name}`] = {
+        ...(normal ? { normal: true as const } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
     }
   }
 
