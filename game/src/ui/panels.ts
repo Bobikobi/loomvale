@@ -53,7 +53,8 @@ import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
 import { say } from './dialog';
-import { standingFrame } from '../work';
+import { uiOriginals } from '../cast-scale-ui';
+import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
@@ -303,11 +304,10 @@ function bagFor(s: GameSession, render: () => void, options: {
         h('div', { class: 'kit-filters' }, labels.map((label) =>
           h('button', { class: `kit-filter${filter === label ? ' on' : ''}`, type: 'button', onclick: () => { filter = label; render(); } }, label),
         )),
-        h('span', { class: 'kit-cap' }, loadChipFor(b, s.state)),
       ),
-      grid,
+      h('div', { class: 'kit-grid-room' }, grid),
       h('div', { class: 'kit-foot' },
-        h('span', null, `${used} of ${cap}`),
+        loadChipFor(b, s.state),
         h('span', { class: 'kit-bar' }, h('i', { style: `width:${Math.round((used / Math.max(1, cap)) * 100)}%` })),
         h('span', null, `${Math.max(0, cap - used)} free`),
       ),
@@ -335,7 +335,8 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     const box = p.body.getBoundingClientRect();
     const left = box.left >= w + 18 ? box.left - w - 10 : Math.max(8, Math.min(innerWidth - w - 8, r.left - w - 8));
     el.style.left = `${left}px`;
-    el.style.top = `${Math.max(box.top + 4, Math.min(innerHeight - el.offsetHeight - 8, r.top))}px`;
+    // level with the thing it reads, and wholly on the screen
+    el.style.top = `${Math.max(box.top + 4, Math.min(innerHeight - el.offsetHeight - 8, r.top + r.height / 2 - el.offsetHeight / 2))}px`;
   };
   const leave = () => {
     if (!pinned) closing = window.setTimeout(clear, 180);
@@ -364,6 +365,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     anchor = at;
     pinned = pin;
     if (pinned) at.setAttribute('aria-expanded', 'true');
+    el.dataset.rarity = app.bundle.items[id]?.rarity ?? 'common';
     el.replaceChildren(itemDetail(ui, p, s, id, render, worn));
     el.hidden = false;
     position(at);
@@ -404,7 +406,7 @@ export function openBag(ui: UI): void {
     const item = id ? b.items[id] : undefined;
     const label = SLOT_LABEL[slot];
     return h('button', {
-      class: `kit-slot${item ? '' : ' empty'}`,
+      class: `kit-slot${item ? ` r-${item.rarity}` : ' empty'}`,
       type: 'button',
       'data-slot': slot,
       'aria-label': `${label}: ${item?.name ?? 'empty'}`,
@@ -443,8 +445,9 @@ export function openBag(ui: UI): void {
   const render = () => {
     detail.clear();
     selected = undefined;
-    const race = b.races[s.state.player.race] ?? Object.entries(b.races).sort(([x], [y]) => x.localeCompare(y))[0]?.[1];
-    const ref = (s.state.player.look === 1 && race?.sprite_alt) || race?.sprite;
+    // the player as the world draws them at rest, at the sheet's own pixels
+    const me = ownFigure(b, s.state, !!app.painted, window.location.search);
+    const density = (uiOriginals.get(me.ref) ?? b.sprites[me.ref])?.density ?? 1;
     const set = kitSet(s);
     const toggle = h('div', { class: 'kit-toggle' }, [false, true].map((value) => h('button', {
       class: look === value ? 'on' : '', type: 'button', 'aria-pressed': String(look === value),
@@ -455,7 +458,7 @@ export function openBag(ui: UI): void {
       h('p', { class: 'kit-caption' }, 'Work clothes on one layer, a look on the other.'),
       h('div', { class: 'worn-stage' },
         h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[0]!.map(slotButton)),
-        h('div', { class: 'worn-figure' }, sprite(b, ref, 3, standingFrame(ref ? b.sprites[ref] : undefined, 1)), toggle),
+        h('div', { class: 'worn-figure', 'data-figure': me.ref }, sprite(b, me.ref, density, me.frame), toggle),
         h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[1]!.map(slotButton)),
       ),
       h('div', { class: 'worn-side' },
@@ -635,10 +638,8 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
     }));
   }
   const facts: string[] = [];
+  const effects = (item.wear?.effects ?? []).map((e) => `${WORN_WORDS[e.effect]} +${e.value}%.`);
   if (item.wear) {
-    for (const e of item.wear.effects ?? []) {
-      facts.push(`${WORN_WORDS[e.effect]} +${e.value}%.`);
-    }
     // the kernel picks the place; a second ring can still go on while one is worn
     const at = worn ?? wornAt(b, s.state, id);
     if (at) {
@@ -674,7 +675,6 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
     put.dataset.drop = id;
     actions.push(put);
   }
-  if (price !== undefined) facts.push(`A trader pays ${gold(price)} gold.`);
   const set = item.wear?.set
     ? (() => {
         const pieces = setPieces(b)[item.wear!.set!] ?? [];
@@ -696,12 +696,14 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
       h(
         'div',
         { class: 'detail-head' },
-        sprite(b, item.sprite, 3),
+        sprite(b, item.sprite, 4),
         h('div', null, itemTitle(item.rarity, item.name), h('div', { class: `rarity r-${item.rarity}` }, item.rarity), h('div', { class: 'muted' }, classLine(b, id))),
       ),
+      effects.map((f) => h('p', { class: 'kit-fx' }, f)),
+      set ? h('p', { class: 'kit-set-line' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
       h('p', { class: 'kit-desc' }, item.description),
       facts.map((f) => h('p', { class: 'muted' }, f)),
-      set ? h('p', { class: 'kit-set-line' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
+      price !== undefined ? h('p', { class: 'kit-price' }, `A trader pays ${gold(price)} gold.`) : null,
       h('p', { class: 'credit' }, item.creator === 'core' ? 'Added by the core team' : `Added by ${item.creator}`),
     ),
     actions.length ? h('div', { class: 'actions' }, actions) : null,
