@@ -29,6 +29,8 @@ import {
   poolsOf,
   type BladesData,
   type Spec,
+  bladeShade,
+  ShadeCopies,
 } from '../src/painted-blades-core';
 
 const data = JSON.parse(readFileSync(new URL('../painted/valley-v1.grass.json', import.meta.url), 'utf8')) as BladesData;
@@ -326,5 +328,57 @@ describe("the grass that hides a body is the meadow's own, fixed in the world (o
     const t = pieceTops(sheet, p);
     expect(t[1]).toBe(2);
     expect(t[0]).toBe(-1);
+  });
+});
+
+describe('a blade in the shade', () => {
+  it('takes the whole shade by day, as the sheet reads', () => {
+    for (const al of [0.6, 0.75, 0.9]) {
+      expect(bladeShade(255, al)).toBe(1);
+      expect(bladeShade(0, al)).toBe(0);
+    }
+    expect(bladeShade(Math.round(255 * 0.375), 0.75)).toBeCloseTo(0.5, 2);
+  });
+  it('fades with the shadows and is gone after dark, although the walls keep their full alpha in the sheet', () => {
+    expect(bladeShade(255, 0.3)).toBeCloseTo(0.5, 5);
+    expect(bladeShade(255, 0)).toBe(0);
+    let last = bladeShade(255, 0.6);
+    for (let al = 0.59; al >= 0; al -= 0.01) {
+      const v = bladeShade(255, al);
+      expect(v).toBeLessThanOrEqual(last);
+      expect(last - v).toBeLessThan(0.03);
+      last = v;
+    }
+  });
+});
+
+describe("the grass's copies of the shadows", () => {
+  it('reads every unit again after the sheets were drawn again, not only the first one asked', () => {
+    const copies = new ShadeCopies<string>();
+    let drawing = 'noon';
+    const ask = (unit: string, drawn: number, now: number): string => copies.get(unit, drawn, now, () => `${unit} ${drawing}`);
+    expect(ask('0,1', 1, 0)).toBe('0,1 noon');
+    expect(ask('0,2', 1, 0)).toBe('0,2 noon');
+    drawing = 'night';
+    expect(ask('0,1', 2, 2000)).toBe('0,1 night');
+    // the units take turns: one read a pass, the next one half a second later
+    expect(ask('0,2', 2, 2000)).toBe('0,2 noon');
+    expect(ask('0,2', 2, 2500)).toBe('0,2 night');
+  });
+  it('leaves no unit behind when the sheets are drawn again all the time', () => {
+    const copies = new ShadeCopies<number>();
+    const units = ['a', 'b', 'c', 'd', 'e'];
+    const read = new Map<string, number>();
+    for (let pass = 0; pass < 40; pass++) {
+      const now = pass * 500;
+      for (const u of units) copies.get(u, pass, now, () => (read.set(u, now), now));
+      for (const u of units) expect(now - read.get(u)!).toBeLessThanOrEqual(3000);
+    }
+  });
+  it('keeps a copy for a second, and as long as the sheets are the same', () => {
+    const copies = new ShadeCopies<number>();
+    let reads = 0;
+    const ask = (drawn: number, now: number): number => copies.get('0,1', drawn, now, () => ++reads);
+    expect([ask(1, 0), ask(2, 400), ask(2, 1001), ask(2, 9000)]).toEqual([1, 1, 2, 2]);
   });
 });
