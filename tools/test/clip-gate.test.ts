@@ -73,6 +73,12 @@ describe('the meta checks', () => {
     expect(checkCompare({}, "today's game").pass).toBe(true);
   });
 
+  test('a field of the wrong shape fails its check, it does not stop the run', () => {
+    expect(failed({ ...wolf(), stride_art_px: null, heading_samples: 'north' } as unknown as ClipMeta)).toEqual(['foot-slip', 'facing']);
+    expect(failed({ ...wolf(), heading_samples: [null] } as unknown as ClipMeta)).toEqual(['facing']);
+    expect(checkCompare({ compare: 3 } as unknown as ClipMeta, undefined).pass).toBe(false);
+  });
+
   test('size and length', () => {
     const bad = (width: number, height: number, seconds: number) => checkClip({ width, height, seconds }).filter((c) => !c.pass).map((c) => c.id);
     expect(bad(1920, 1080, 12)).toEqual([]);

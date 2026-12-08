@@ -137,14 +137,14 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
   add('poses-per-second', posesPerS !== undefined && posesPerS <= CLIP_LIMITS.POSES_PER_S_MAX + 1e-9, posesPerS === undefined ? undefined : Number(posesPerS.toFixed(2)),
     `at most ${CLIP_LIMITS.POSES_PER_S_MAX}`, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:'));
 
-  const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
+  const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
   add('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, `${ORDER}: the bar is OPEN, the manager judges`);
 
-  const samples = meta.heading_samples;
-  const errors = samples?.map(({ heading_deg: h, facing_deg: f }) => (num(h) && num(f) ? Math.abs(((((h - f) % 360) + 540) % 360) - 180) : Number.NaN));
+  const samples = Array.isArray(meta.heading_samples) ? meta.heading_samples : undefined;
+  const errors = samples?.map((s) => (num(s?.heading_deg) && num(s?.facing_deg) ? Math.abs(((((s.heading_deg - s.facing_deg) % 360) + 540) % 360) - 180) : Number.NaN));
   const worst = errors && errors.length > 0 && errors.every(num) ? Math.max(...errors) : undefined;
   const half = positive(meta.facings) ? 180 / meta.facings : undefined;
   add('facing', worst !== undefined && half !== undefined && worst <= half + 1e-9, worst === undefined ? undefined : Number(worst.toFixed(2)),
@@ -153,7 +153,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
 }
 
 export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined): Check {
-  const what = (compare ?? meta?.compare)?.trim();
+  const said: unknown = compare ?? meta?.compare;
+  const what = typeof said === 'string' ? said.trim() : '';
   return { id: 'compare', pass: Boolean(what), value: what || 'no comparison', bar: "beside today's in-game version, in the real place", source: ORDER };
 }
 
