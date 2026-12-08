@@ -292,8 +292,8 @@ async function play(browser: Browser, origin: string, stranger: string, box: Sig
   assert(wire !== undefined && wire.state.player.name === '' && wire.state.player.race === firstRace, "the account's game on the server, started, with no name yet");
   log(`the new game started over the wire as ${started.race}, remote`);
   // the stone's carve is the one action that names the character; over the wire it is kept like any other
-  const carved = await page.eval<{ ok: boolean }>(`window.__game.session.act({ t: 'carve', name: 'Tess' })`);
-  assert(carved.ok && wire!.state.player.name === 'Tess', 'the carved name reaches the server');
+  const carved = await page.eval<{ ok: boolean; error?: string }>(`window.__game.session.act({ t: 'carve', name: 'Tess' })`);
+  assert(carved.ok && wire!.state.player.name === 'Tess', `the carved name reaches the server, got ${JSON.stringify(carved)} and "${wire!.state.player.name}" on the wire`);
   const action = last(box, 'POST', '/action');
   assert(action.status === 200 && action.account === account!.id && action.origin === origin, `POST /action carried the session, got ${JSON.stringify(action)}`);
   const state = await page.eval<{ status: number; name: string }>(`fetch('/state').then(async (r) => ({ status: r.status, name: (await r.json()).state.player.name }))`);
