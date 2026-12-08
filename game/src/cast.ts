@@ -103,7 +103,8 @@ export type Rest = 'standing' | 'lying' | 'embedded';
  * 20.10 and the far end lighter. The bands' heights are shares of the figure's height (FIGURE_ART_H): a hand's breadth
  * at the contact, then to the knee, to the chest, and above (a fallen log's top lies in the second band, so its shadow
  * is strong and sharp, the owner's ask). `lie`: a lying thing's height over its column's bottom, as a share of the rows
- * it shows.
+ * it shows, and `lieMax` the most it reaches (art px): a mound or a heap is tall in its rows, yet its dark stays at its edge,
+ * a few art px past it, never a soft spread over the ground beyond (the manager's verdict on the rubble heap, 08.12).
  */
 export const FALLOFF = {
   bands: [
@@ -114,6 +115,7 @@ export const FALLOFF = {
   ],
   deep: 1.25,
   lie: 0.5,
+  lieMax: 6,
 } as const;
 
 /** The band a height falls in (FALLOFF.bands), 0 at the contact. */
@@ -452,7 +454,7 @@ function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
   const bottom = new Int32Array(mask.w).fill(-1);
   for (let y = 0; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) bottom[x] = y;
   let reach = 0;
-  for (let y = 0; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) reach = Math.max(reach, (bottom[x]! - y) * share);
+  for (let y = 0; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) reach = Math.max(reach, Math.min(FALLOFF.lieMax, (bottom[x]! - y) * share));
   const pad = Math.ceil(reach * Math.max(Math.abs(sun.sx), Math.abs(sun.sy))) + 1;
   const gw = mask.w + 2 * pad;
   const gh = mask.feet + 1 + 2 * pad;
@@ -460,7 +462,7 @@ function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
   for (let y = 0; y <= mask.feet; y++) {
     for (const [a, b] of mask.rows[y] ?? []) {
       for (let x = a; x <= b; x++) {
-        const hgt = (bottom[x]! - y) * share;
+        const hgt = Math.min(FALLOFF.lieMax, (bottom[x]! - y) * share);
         const steps = Math.ceil(hgt);
         for (let i = 0; i <= steps; i++) {
           const t = Math.min(hgt, i);

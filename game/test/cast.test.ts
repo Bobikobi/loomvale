@@ -378,6 +378,18 @@ describe('strength and blur by the height that throws the shadow (L15)', () => {
     expect(Math.min(...lying.spans.map((sp) => sp.y))).toBeLessThanOrEqual(-3);
   });
 
+  test('a tall heap lying on the ground keeps its dark at its edge: no part of it reaches more than FALLOFF.lieMax past the heap', () => {
+    // a heap 20 wide and 60 rows deep: lying, its top would throw 30 px at the share; it throws at most lieMax
+    const heap = maskOfAlpha(new Uint8Array(20 * 60).fill(1), 20, 60);
+    const lying = shadowOf(heap, morning, 'lying');
+    const left = Math.min(...lying.spans.map((sp) => sp.x));
+    // the rows count up from the feet row (0): the heap's top row is -59
+    const top = Math.min(...lying.spans.map((sp) => sp.y));
+    expect(-left).toBeLessThanOrEqual(FALLOFF.lieMax);
+    expect(top).toBeGreaterThanOrEqual(-59 - FALLOFF.lieMax);
+    expect(Math.max(...lying.z!)).toBeLessThanOrEqual(FALLOFF.lieMax);
+  });
+
   test('a sunk stone casts nothing past itself and keeps its contact (L16: the lip and the seam are its contact)', () => {
     const stone = maskOfAlpha(new Uint8Array(8 * 6).fill(1), 8, 6);
     const sunk = shadowOf(stone, morning, 'embedded');
