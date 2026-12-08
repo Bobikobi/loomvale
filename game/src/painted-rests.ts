@@ -5,6 +5,8 @@
  * A sunk piece also gets its ground lip (L16): the ground seems to rise a little over its lower edge. Its own picture loses its bottom 1 to 3 art px, ragged along
  * the edge and always through the dark outline drawn there, so the land's own ground shows, lit and shaded as the ground around it is (no second copy of the ground
  * is drawn); the top row of the lip keeps a thin see-through shade, the seam where the earth meets the stone, on the ground's side, so no hard outline is left.
+ * An outline drawn thicker than the lip is thinned where the lip stops: its rows left above the cut turn half see-through, so the ground shows through them and
+ * they are the seam.
  * Pure, so a test can hold the lip's height and the seam with no scene.
  */
 import type { Rest } from './cast';
@@ -19,9 +21,10 @@ export interface Rests {
 
 /**
  * The lip: its least and greatest height in art px, how many columns its height takes to change, the least rows a column must show to take a lip, how dark a pixel
- * is (a share of the piece's median lightness) to count as the outline the lip must cover, and the seam's shade (its alpha, black) on the lip's top row.
+ * is (a share of the piece's median lightness) to count as the outline the lip must cover, the seam's shade (its alpha, black) on the lip's top row, and how
+ * many rows of a thicker outline are thinned above the cut and to what alpha.
  */
-export const LIP = { min: 1, max: 3, every: 4, keep: 3, dark: 0.6, seam: 0.3 } as const;
+export const LIP = { min: 1, max: 3, every: 4, keep: 3, dark: 0.6, seam: 0.3, thinRows: 2, thin: 0.5 } as const;
 
 /** A piece's kind from the land's file; standing when the land has none or does not name it. */
 export function restOf(rests: Rests | undefined, i: number): Rest {
@@ -95,12 +98,19 @@ export function cutLip(rgba: Uint8ClampedArray, w: number, h: number, seed: numb
     const b = bottom[c]!;
     // the outline at the column's bottom: the dark solid pixels from the bottom up
     let o = 0;
-    while (o < LIP.max && b - o >= 0 && (rgba[((b - o) * w + c) * 4 + 3] ?? 0) >= 128 && luma(rgba, ((b - o) * w + c) * 4) < dark) o++;
+    while (o < LIP.max + LIP.thinRows && b - o >= 0 && (rgba[((b - o) * w + c) * 4 + 3] ?? 0) >= 128 && luma(rgba, ((b - o) * w + c) * 4) < dark) o++;
     const n = Math.min(Math.max(lip[c]!, o), LIP.max, Math.floor(run[c]! / 3));
     lip[c] = n;
+    // the outline goes on above the cut: its rows there turn half see-through and are the seam, so the lip's own top row takes no black
+    const thick = o > n;
+    for (let y = b - n; y > b - o && y >= 0; y--) {
+      const at = (y * w + c) * 4;
+      rgba[at + 3] = Math.round(rgba[at + 3]! * LIP.thin);
+      if (normal) normal[at + 3] = Math.round(normal[at + 3]! * LIP.thin);
+    }
     for (let y = b; y > b - n && y >= 0; y--) {
       const at = (y * w + c) * 4;
-      const seam = y === b - n + 1;
+      const seam = !thick && y === b - n + 1;
       rgba[at] = 0;
       rgba[at + 1] = 0;
       rgba[at + 2] = 0;

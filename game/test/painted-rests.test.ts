@@ -78,4 +78,18 @@ describe("a sunk piece's ground lip (L16)", () => {
       for (let y = h - 3; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBeLessThan(128);
     }
   });
+
+  test('an outline thicker than the lip is thinned above the cut, half see-through, and takes the seam', () => {
+    const w = 40;
+    const h = 20;
+    const { rgba } = piece(w, h, 5);
+    const lip = cutLip(rgba, w, h, 5);
+    for (let x = 0; x < w; x++) {
+      expect(lip[x]).toBe(3);
+      for (let y = h - 3; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
+      for (let y = h - 5; y < h - 3; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(Math.round(255 * LIP.thin));
+      // the stone above keeps its colour and stays solid
+      expect(rgba[((h - 6) * w + x) * 4 + 3]).toBe(255);
+    }
+  });
 });

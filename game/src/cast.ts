@@ -19,6 +19,8 @@
  * pin.
  */
 
+import { FIGURE_ART_H } from './contact';
+
 /** A minute of the day, 0 to 1439. */
 export type Minute = number;
 
@@ -98,16 +100,16 @@ export type Rest = 'standing' | 'lying' | 'embedded';
  * pixels over the ground) of the point that throws it, and the pass draws it in the band that height falls in:
  * `s` the share of the shadow's full depth, `blur` the share of the layer's edge blur (the clear sky's 1.8 px). The
  * depth at the contact is `deep` times the hour's shadow depth, so the near band is darker than the flat cast of
- * 20.10 and the far end lighter. The bands' heights are read against the figure's 50 art px: a hand's breadth at the
- * contact, then to the knee, to the chest, and above (a fallen log's top lies in the second band, so its shadow is
- * strong and sharp, the owner's ask). `lie`: a lying thing's height over its column's bottom, as a share of the rows
+ * 20.10 and the far end lighter. The bands' heights are shares of the figure's height (FIGURE_ART_H): a hand's breadth
+ * at the contact, then to the knee, to the chest, and above (a fallen log's top lies in the second band, so its shadow
+ * is strong and sharp, the owner's ask). `lie`: a lying thing's height over its column's bottom, as a share of the rows
  * it shows.
  */
 export const FALLOFF = {
   bands: [
-    { to: 4, s: 1, blur: 0 },
-    { to: 16, s: 0.84, blur: 0.4 },
-    { to: 40, s: 0.7, blur: 0.8 },
+    { to: Math.round(FIGURE_ART_H * 0.06), s: 1, blur: 0 },
+    { to: Math.round(FIGURE_ART_H * 0.25), s: 0.84, blur: 0.4 },
+    { to: Math.round(FIGURE_ART_H * 0.6), s: 0.7, blur: 0.8 },
     { to: Number.POSITIVE_INFINITY, s: 0.58, blur: 1.25 },
   ],
   deep: 1.25,
