@@ -2,8 +2,8 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 493,
-  "in game": 248,
-  "draft only": 62,
+  "in game": 249,
+  "draft only": 61,
   "missing": 183,
   "asked": 362,
   "askedMissing": 93
@@ -9464,10 +9464,10 @@
      "body": "wolf",
      "verb": "bite",
      "view": "side",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
+     "frames": 13,
+     "file": "content/kit/core/creatures/wolf_bite_left.png",
      "takes": 20,
      "groups": [
       "0027938e972a6cf1",

@@ -19,6 +19,10 @@ The result is printed as JSON for the manifest; the manifest then holds the ramp
 colours the core palette does not hold (the wolf's warm greys against the core's cool ones) is imported into its own ramps, not
 bent into the core's: bent, it turned from grey to blue with orange blotches (mean colour distance 14.6, 2026-11-27).
 
+A clip may be a one-shot with a root motion (the bite, DECISIONS 2026-11-22): `canvas` [w, h] when its frames are wider than 128 px,
+`offset` [x, y] where the stand sits on that canvas (the view's ground and head point move with it), and `root_dx`, how far the creature
+has moved by the last frame in canvas pixels (kit `creature_clip.root_dx`).
+
 A clip may name a `lead`: how many of its first frames play once, as the creature enters the verb, before the loop (kit
 `creature_clip.lead`). A row's keys that this tool does not write (the scale audit's `scale`) stay as they are in the kit.
 
@@ -60,14 +64,20 @@ def hexof(rgb):
     return "#%02x%02x%02x" % tuple(int(v) for v in rgb)
 
 
-def load_frame(drafts, fid):
+def canvas_of(c):
+    """A clip's frame size [w, h]: the kit's 128 x 128, or its own `canvas` (the bite's leap needs room beside the stand)."""
+    w, h = c.get("canvas", [FRAME, FRAME])
+    return int(w), int(h)
+
+
+def load_frame(drafts, fid, size=(FRAME, FRAME)):
     path = Path(drafts) / f"{fid}.png"
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest()[:16] != fid:
         raise SystemExit(f"{path}: the file is not the draft {fid} (its hash differs)")
     a = np.array(Image.open(path).convert("RGBA"))
-    if a.shape != (FRAME, FRAME, 4):
-        raise SystemExit(f"{path}: not {FRAME} x {FRAME}")
+    if a.shape != (size[1], size[0], 4):
+        raise SystemExit(f"{path}: not {size[0]} x {size[1]}")
     return a
 
 
@@ -207,7 +217,7 @@ def main():
     ap.add_argument("--write-kit", action="store_true")
     a = ap.parse_args()
     man = json.loads(Path(a.manifest).read_text())
-    raw = {(c["view"], c["verb"]): [load_frame(a.drafts, f) for f in c["frames"]] for c in man["clips"]}
+    raw = {(c["view"], c["verb"]): [load_frame(a.drafts, f, canvas_of(c)) for f in c["frames"]] for c in man["clips"]}
     core = pc.palette_of(a.palette, a.kit, [])
     if a.derive_ramps:
         if a.derive_ramps % RAMP_STEPS or a.derive_ramps > 4 * RAMP_STEPS:
@@ -234,10 +244,18 @@ def main():
         key = (c["view"], c["verb"])
         sheet = f"creatures/{man['name']}_{c['verb']}_{c['view']}"
         anchor, head = place[c["view"]]
+        # a head the manifest names for a view stands over the one read off the frames (the front wolf's is the middle of its two eyes)
+        head = man.get("head", {}).get(c["view"], head)
+        # a clip drawn on a wider canvas with the stand shifted by `offset` (the bite's leap): the same ground and head point, moved with it
+        dx, dy = (int(v) for v in c.get("offset", [0, 0]))
+        anchor, head = [anchor[0] + dx, anchor[1] + dy], [head[0] + dx, head[1] + dy]
+        cw, ch = canvas_of(c)
         rows[sheet] = {
-            "file": f"{sheet}.png", "w": FRAME, "h": FRAME, "frames": len(snapped[key]), "density": DENSITY,
+            "file": f"{sheet}.png", "w": cw, "h": ch, "frames": len(snapped[key]), "density": DENSITY,
             "ramps": [r["id"] for r in ramps],
             "creature_clip": {"creature": man["creature"], "view": c["view"], "verb": c["verb"], "frame_ms": c["frame_ms"], **({"lead": c["lead"]} if "lead" in c else {}), "anchor": anchor,
+                              **({"root_dx": c["root_dx"]} if "root_dx" in c else {}),
+                              **({"phase_ms": c["phase_ms"]} if "phase_ms" in c else {}),
                               "fit_permille": fit_of(man, c["view"]), "head": head},
         }
         strip, path = pc.strip(snapped[key]), Path(a.kit) / f"{sheet}.png"
@@ -252,13 +270,19 @@ def main():
         path = Path(a.kit) / "kit.json"
         data = json.loads(path.read_text())
         kit = data["kit"]
-        kit["ramps"] = [r for r in kit.get("ramps", []) if not r["id"].startswith(f"{man['name']}-fur-")] + [{"id": r["id"], "steps": r["steps"]} for r in ramps]
+        # the creature's ramps stay where an earlier run put them; new ones go to the end
+        new = {r["id"]: {"id": r["id"], "steps": r["steps"]} for r in ramps}
+        kept = [new.pop(r["id"]) if r["id"] in new else r for r in kit.get("ramps", []) if r["id"] in new or not r["id"].startswith(f"{man['name']}-fur-")]
+        kit["ramps"] = kept + list(new.values())
         rows = {k: keep_foreign(kit["sprites"].get(k), v, k in redrawn) for k, v in rows.items()}
         sprites = {k: v for k, v in kit["sprites"].items() if not (k.startswith(f"creatures/{man['name']}_") and "creature_clip" in v)}
         if man.get("still") in sprites:
             sprites[man["still"]]["still_of"] = man["creature"]
         keys = list(sprites)
-        at = keys.index("creatures/roe") + 1 if "creatures/roe" in keys else len(keys)
+        # the rows of an earlier run keep their place in the file (a diff shows the new sheet only); a first run puts them after the roe
+        was = [i for i, k in enumerate(kit["sprites"]) if k.startswith(f"creatures/{man['name']}_") and "creature_clip" in kit["sprites"][k]]
+        before = [k for k in list(kit["sprites"])[: was[0]] if k in sprites] if was else []
+        at = len(before) if was else (keys.index("creatures/roe") + 1 if "creatures/roe" in keys else len(keys))
         kit["sprites"] = {**{k: sprites[k] for k in keys[:at]}, **rows, **{k: sprites[k] for k in keys[at:]}}
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return 0
