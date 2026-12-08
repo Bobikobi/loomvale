@@ -20,7 +20,7 @@
 import * as Phaser from 'phaser';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterTexel, coverCaster, lightBody, rasterCaster, readyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterTexel, coverCaster, kneeTexel, lightBody, liftTable, rasterCaster, readyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -152,6 +152,8 @@ function towardOf(size: number): [Int8Array, Int8Array] {
 /** The colour a share `f` of a light's core takes in the box, per channel: poolTexelValue(f) x the light's gain on that channel, 1/255 steps of f up to the most a facing pixel or a caster's lit side takes (FACE_SHARE, CASTER_LIGHT). */
 const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high);
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
+/** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
+const LIFT = liftTable(PAINTED_POOL.passes);
 function lutOf(gain: readonly number[]): Uint8Array {
   const lut = new Uint8Array(LUT_N * 3);
   for (let i = 0; i < LUT_N; i++) {
@@ -340,7 +342,7 @@ export class PaintedPool {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true }));
       const luts = gains.map((g) => casterLut(g, LUT_N));
       for (let c = 0; c < casters.length; c++) {
-        const ct = this.fillCaster(c, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, landOx, landOy);
+        const ct = this.fillCaster(c, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, world.base, landOx, landOy);
         if (ct) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
       }
       this.counters.casters += casters.length;
@@ -380,7 +382,7 @@ export class PaintedPool {
    * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightBody`, the body kept at its pool level on the whole), coloured by each light
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
-  private fillCaster(c: number, cs: PoolCaster, shown: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], landOx: number, landOy: number): CasterTex | undefined {
+  private fillCaster(c: number, cs: PoolCaster, shown: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], landOx: number, landOy: number): CasterTex | undefined {
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
     const had = this.casterTex[c];
     if (had?.shown === shown && had.raster) {
@@ -405,7 +407,8 @@ export class PaintedPool {
       for (let i = 0; i < r.w; i++) {
         const k = j * r.w + i;
         if (!r.mask[k]) continue;
-        out[j * ct.w + i] = casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
+        const t = casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
+        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, base, LIFT, PAINTED_POOL.passes) : t;
       }
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);

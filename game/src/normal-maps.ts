@@ -80,7 +80,7 @@ export class NormalMaps {
     }
     const alpha = new Uint8Array(a.width * a.height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height });
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, rgba: a.data });
     // the day's sun reads the same map as the texture's normal data
     tex.setDataSource(img);
     this.counts.ready++;

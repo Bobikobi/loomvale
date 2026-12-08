@@ -17,6 +17,8 @@ export interface SheetMaps {
   alpha: Uint8Array;
   aw: number;
   ah: number;
+  /** the sheet's own pixels, RGBA (`aw` x `ah`): how pale each pixel is drawn, so the light never lifts it past white (`kneeTexel`); absent, no pixel is held back */
+  rgba?: Uint8ClampedArray;
 }
 
 /** What the pool reads of a sprite in a frame: its bounds in world px, its frame's rectangle in the sheet, whether it is flipped, and its feet (world px). */
@@ -55,6 +57,8 @@ export interface CasterRaster {
   cy: number;
   /** how many pixels are opaque */
   count: number;
+  /** each opaque pixel's drawn colour, 0..1 a channel (three a pixel), when the sheet's pixels are known (`SheetMaps.rgba`) */
+  c?: Float32Array;
 }
 
 /** A light as the casters read it: its pool's centre (art px of the land), its full radius now, and whether she holds it. */
@@ -85,6 +89,9 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
   r.mask.fill(0, 0, size);
+  const rgba = maps.rgba;
+  if (rgba && (!r.c || r.c.length < size * 3)) r.c = new Float32Array(Math.max(size, r.mask.length) * 3);
+  if (!rgba) r.c = undefined;
   let ax = 0;
   let ay = 0;
   let an = 0;
@@ -111,6 +118,12 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       r.n[k * 3] = v.flipX ? -sx : sx;
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;
       r.n[k * 3 + 2] = maps.normal[q + 2]! / 127.5 - 1;
+      if (rgba) {
+        const o = (py * maps.aw + px) * 4;
+        r.c![k * 3] = rgba[o]! / 255;
+        r.c![k * 3 + 1] = rgba[o + 1]! / 255;
+        r.c![k * 3 + 2] = rgba[o + 2]! / 255;
+      }
       ax += i;
       ay += j;
       an++;
@@ -304,6 +317,37 @@ export function casterTexel(share: number, levels: Float32Array, n: number, luts
     blue = Math.max(blue, lut[q + 2]!);
   }
   return (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0;
+}
+
+/** Where the roll-off starts and the most a lit pixel is let reach (0..1 of white): the shine's headroom (no glint clips to white) holds for the pool's light too. */
+export const KNEE = { from: 0.78, top: 0.96 };
+
+/** The pool's lift on one channel for each texel byte: the map is laid `passes` times with `dst x (1 + src)` (painted-pool.ts). */
+export function liftTable(passes: number): Float32Array {
+  const t = new Float32Array(256);
+  for (let i = 0; i < 256; i++) t[i] = (1 + i / 255) ** passes;
+  return t;
+}
+
+/**
+ * A lit pixel's texel held back so the pixel never passes white: the pixel shows its drawn colour `c` (0..1, three from `ci`) times the night's light `base` times the lift
+ * (`lift`, liftTable). Where the brightest channel of that would pass KNEE.from it rolls off smoothly toward KNEE.top, and every channel's lift is scaled by the same
+ * factor so the hue holds; below KNEE.from the texel is as it was. A lift is never taken under 1 (the pool only adds light).
+ */
+export function kneeTexel(texel: number, c: Float32Array, ci: number, base: readonly number[], lift: Float32Array, passes: number): number {
+  const t0 = texel & 0xff;
+  const t1 = (texel >>> 8) & 0xff;
+  const t2 = (texel >>> 16) & 0xff;
+  const l0 = lift[t0]!;
+  const l1 = lift[t1]!;
+  const l2 = lift[t2]!;
+  const m = Math.max(c[ci]! * base[0]! * l0, c[ci + 1]! * base[1]! * l1, c[ci + 2]! * base[2]! * l2);
+  if (m <= KNEE.from) return texel;
+  const room = KNEE.top - KNEE.from;
+  const want = KNEE.from + room * (1 - Math.exp(-(m - KNEE.from) / room));
+  const k = want / m;
+  const back = (l: number) => Math.min(255, Math.max(0, Math.round(255 * (Math.max(1, l * k) ** (1 / passes) - 1))));
+  return (0xff000000 | (back(l2) << 16) | (back(l1) << 8) | back(l0)) >>> 0;
 }
 
 /** A body the pool may light by its normal map: its bounds in world px and the depth it is drawn at. */
