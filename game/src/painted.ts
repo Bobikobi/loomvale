@@ -33,7 +33,7 @@ import { PaintedShine } from './painted-shine';
 import type { ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
-import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
+import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { nightAt } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
@@ -1262,14 +1262,13 @@ export class PaintedMount {
     // a race keeps its size against that race's walk. The painted figure's sheets stay loaded for a land whose races wear it.
     const races = raw.races;
     // one sun for the picture and the shadows: the standard's two hours as the shadow's shear, its wash taken off (the light is the sun's now)
-    const shear = (h: Pick<PaintedHour, 'sq' | 'sl'>) => ({ right: Math.round(h.sq * h.sl * 1.9 * 100), down: Math.round(-h.sq * 100) });
     const light = raw.params.light;
     const params = {
       ...raw.params,
       light: light && {
         ...light,
         keys: light.keys.map((k) => ({ ...k, pct: 0 })),
-        sun: { alpha: 100, cap: 400, keys: this.sunKeys(shear) },
+        sun: { alpha: 100, cap: 400, keys: this.sunKeys(shearOf) },
       },
     };
     this.bundle = { ...raw, map, sprites, races, params } as Bundle;

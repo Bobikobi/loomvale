@@ -32,6 +32,11 @@ export function windOfWorld(world: string, minute: number, season: string = WIND
   return litAt((worlds[world] ?? worlds['river']!).rows, minute, false, season).wind;
 }
 
+/** A row's shadow as the shear the cast pass reads: art px right and toward the viewer per art px of height, in hundredths. The painted land's sun table is these over the rows with a sun. */
+export function shearOf(h: { sq: number; sl: number }): { right: number; down: number } {
+  return { right: Math.round(h.sq * h.sl * 1.9 * 100), down: Math.round(-h.sq * 100) };
+}
+
 /** The rows of a land's light: its world's table, with the fields the land overrides (painted-light.json `overrides`, by land id). */
 export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[] {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: LightRow[] }>;

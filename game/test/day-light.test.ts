@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { SUN_TODAY, maskOfAlpha, shadowOf, sunAt, type Mask, type Sun } from '../src/cast.js';
+import { maskOfAlpha, shadowOf, sunAt, sunTableOf, type Mask, type Sun } from '../src/cast.js';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset, warmEdge, warmPixel } from '../src/day-light.js';
-import { litAt } from '../src/painted-table.js';
+import { litAt, shearOf } from '../src/painted-table.js';
 import lightTables from '../src/painted-light.json';
 import type { LightRow } from '../src/painted.js';
 
 const rows = (lightTables.worlds as unknown as { river: { rows: LightRow[] } }).river.rows;
 const at = (h: number, m = 0): number => h * 60 + m;
+const hm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// the sun a painted land casts from: its own rows with a sun (painted.ts sunKeys), not the default table of the tiled lands
+const TABLE = sunTableOf({ alpha: 100, cap: 400, keys: rows.filter((r) => r.sunUp).map((r) => ({ at: hm(r.minute), ...shearOf(r) })) });
 const weight = (minute: number): number => dayWeight(litAt(rows, minute).elev);
-const cast = (minute: number): Sun => daySun(sunAt(SUN_TODAY, minute), weight(minute));
-const lit = (minute: number) => dayLit(litAt(rows, minute), sunAt(SUN_TODAY, minute), weight(minute));
+const cast = (minute: number): Sun => daySun(sunAt(TABLE, minute), weight(minute));
+const lit = (minute: number) => dayLit(litAt(rows, minute), sunAt(TABLE, minute), weight(minute));
 const deg = (x: number, y: number): number => (Math.atan2(y, x) * 180) / Math.PI;
 
 describe('the day light, pick B', () => {
@@ -18,7 +21,7 @@ describe('the day light, pick B', () => {
     for (const minute of [at(0), at(6, 30), at(8, 30), at(17, 30), at(19, 30), at(22)]) {
       expect(weight(minute)).toBe(0);
       expect(lit(minute)).toEqual(litAt(rows, minute));
-      expect(cast(minute)).toEqual(sunAt(SUN_TODAY, minute));
+      expect(cast(minute)).toEqual(sunAt(TABLE, minute));
     }
   });
 
@@ -37,7 +40,7 @@ describe('the day light, pick B', () => {
     expect(after.sun[2]).toBeCloseTo(before.sun[2] * DAY_LIGHT.sun, 9);
     expect(after.elev).toBeCloseTo(0.7, 9);
     expect(Math.hypot(...after.L3)).toBeCloseTo(1, 9);
-    expect(cast(at(13)).length).toBeCloseTo(sunAt(SUN_TODAY, at(13)).length * 1.6, 9);
+    expect(cast(at(13)).length).toBeCloseTo(sunAt(TABLE, at(13)).length * 1.6, 9);
   });
 });
 
@@ -64,7 +67,7 @@ describe('one sun: every shadow of a moment falls one way, and the way turns wit
       // a tall thin caster and a short wide one
       expect(Math.abs(lean(post(2, 120), sun) - way)).toBeLessThan(4);
       expect(Math.abs(lean(post(8, 60), sun) - way)).toBeLessThan(6);
-      const [dx, dy] = wallOffset(8, SUN_TODAY, minute);
+      const [dx, dy] = wallOffset(8, TABLE, minute);
       expect(Math.abs(deg(dx, dy) - way)).toBeLessThan(4);
     }
     // by day the relief is lit from straight opposite the shadows
@@ -80,8 +83,10 @@ describe('one sun: every shadow of a moment falls one way, and the way turns wit
   });
 
   it('the walls keep the last direction after the sun sets, so nothing jumps', () => {
-    expect(wallOffset(8, SUN_TODAY, at(19, 30))).toEqual(wallOffset(8, SUN_TODAY, at(17, 59)));
-    expect(wallOffset(8, SUN_TODAY, at(3))).toEqual(wallOffset(8, SUN_TODAY, at(6)));
+    const first = TABLE.keys[0]!.at;
+    const last = TABLE.keys[TABLE.keys.length - 1]!.at;
+    expect(wallOffset(8, TABLE, last + 90)).toEqual(wallOffset(8, TABLE, last - 1));
+    expect(wallOffset(8, TABLE, first - 90)).toEqual(wallOffset(8, TABLE, first));
   });
 });
 
