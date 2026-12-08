@@ -84,6 +84,24 @@ function completeReply(value: unknown, snapshot: boolean): boolean {
     && value.events.every(event => wireObject(event) && typeof event.e === 'string');
 }
 
+/** A call's deadline in ticks: one tick that comes late, behind a long frame, still counts as one. */
+const DEADLINE_TICKS = 50;
+/** The real time a call may take, in deadlines: for a page too slow ever to read, and a hidden tab whose timers are held back. */
+const DEADLINE_CEILING = 4;
+
+/**
+ * Abort a call that goes unanswered, counting time the page was free to read the answer. A slow device draws long frames
+ * back to back and each step of reading a reply waits behind them, so a plain timer threw away a reply the browser already
+ * held (DECISIONS 2026-12-08). Returns the timer to clear.
+ */
+function abortUnanswered(controller: AbortController, timeoutMs: number): ReturnType<typeof setInterval> {
+  const began = Date.now();
+  let ticks = 0;
+  return setInterval(() => {
+    if (++ticks >= DEADLINE_TICKS || Date.now() - began >= timeoutMs * DEADLINE_CEILING) controller.abort();
+  }, timeoutMs / DEADLINE_TICKS);
+}
+
 /**
  * The wire over `fetch`, with the session cookie a signed-in player carries. Same-origin by default, so
  * the cookie is `httpOnly`, `secure` and `same-site` without the script ever touching it (NEXT 18 e).
@@ -91,7 +109,7 @@ function completeReply(value: unknown, snapshot: boolean): boolean {
 export function fetchWire(base = '', send: typeof fetch = fetch, timeoutMs = 15_000): Wire {
   const call = async (path: string, method: 'GET' | 'POST', body?: unknown): Promise<StateReply | ChangeReply> => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const timeout = abortUnanswered(controller, timeoutMs);
     try {
       let response: Response;
       try {
@@ -121,7 +139,7 @@ export function fetchWire(base = '', send: typeof fetch = fetch, timeoutMs = 15_
       }
       if (!completeReply(answer, path === '/session' || path === '/state')) throw new WireGap('Waiting for the connection');
       return answer as StateReply | ChangeReply;
-    } finally { clearTimeout(timeout); }
+    } finally { clearInterval(timeout); }
   };
   function post(path: '/session', body: unknown): Promise<StateReply>;
   function post(path: '/action' | '/moves', body: unknown): Promise<ChangeReply>;

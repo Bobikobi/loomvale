@@ -6027,6 +6027,20 @@ Model: Claude Sonnet 5.5 (the fix desk).
 **The owner on the built ring, 08.12:** "yes, but stronger by day", and of the clip, "the gold's motion is still robotic". By day (`liftAt(night)`) the line, the groove round it and the light inside are drawn stronger (`strengths`); at full night every number is as picked. The even 3.6 s turn is gone (`lightAt`): the glint eases between a tenth of that speed and that speed and swells and thins, the glow breathes unevenly and the lines flicker by under a tenth, seeded per ring; nothing is faster or brighter than before, and with motion off it all stands still.
 Model: Claude Sonnet 5.5.
 
+## 2026-12-08 ❌ The skirt of blades carried by the body: passed on stills, broke in motion
+**What was tried:** the walker's rule of 2026-12-07 ("The grass rule reaches the creatures and the standing props"): each body on grass laid its own row of blade sprites from its own x and y over its feet, and was masked 5 px under their tips.
+**Result:** the blades travelled with the wolf and the figure. The owner on the clip, 08.12: "the worst part: the grass looks like it walks WITH the figure, not the wolf simply walking through the grass". On a wolf standing front-on the same blades, lifted to its height cap, made a hard-edged block over muzzle and belly.
+**Why:** proven: a slot's x was the body's x plus its column. A still cannot show it, and no check moved a body.
+**Also not kept:** ❌ the same sprites on slots fixed in the world but cropped to a box over the body: a flat top and straight sides showed, and the cut's longest straight run was 24 columns against 25 before.
+**Retry when:** never.
+Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The grass that hides a body is the meadow's own, fixed in the world: the body is cut along its tips and carries nothing
+**What:** `footEdge` (painted-blades-core.ts): a 6 x 2 art px grid of slots seeded by world cell; the body is cut, per world art column, along the tips of the slots from 4 px behind its feet to 12 in front, each slot growing and shrinking over 6 px at the band's ends, never above a creature's hide cap, plus teeth of 0-3 px fixed to the column. No foot sprites. A field blade is never taken away any more (one that would bury a creature is drawn behind it); field blades bend away from the walker and the large creatures.
+**Measured:** a test moves a body up to a tile sideways and reads the same cut in every shared column. Walking up or down in half-pixel steps, a column's hidden height changed by more than 2 px in 0.1 percent of steps (worst 2.3; 5.5 percent and 7.5 with slots switched on and off whole). On the wolf standing front-on the longest straight run of the cut went from 25 columns to 2, mostly the teeth's own doing: whether it reads as grass is for the eye, from the 1:1 strip. The cut for nine bodies takes about 0.45 ms a frame in node.
+**Why:** a moving body passes behind grass that stands still. Limit: no drawn strand overlaps the legs except the field's own blades, so what bends and springs back is the field, not the cut.
+**Retry when:** the cut feet read as sawn off in the owner's eye: then paint the slots' pixels inside the body's silhouette only, never as sprites round it.
+Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ Her night shadow fades along its length: the whole share at her feet, a quarter at the tip, the end tapered (amends 2026-11-13 #16, bar H1)
 Tried: the band of her footprint depth (10 art px) at one held share, as built on 13.11. Seen: with a light level with her (sy 0) the sheared silhouette collapses to a flat 75 x 10 art px box, and share 0.5 is a pure 1-in-2 Bayer checkerboard, so it read as a hard checker square beside her feet (`cast:...human_hit_front#0@58:0:t10:0.5@night`, the probe's 1:1 still; it was not a ghost of the camp art, the pool, the blades or the shaders: each was hidden in turn and the strip stayed).
 Chosen (manager ruling 08.12, from the 1:1 still): `composeShadows` takes the suns and drops each pixel's share in a straight line from the whole share where her feet throw it (`z` 0) to `HER_SHADOW.tip` = a quarter of it at the tallest throw, and over the last `HER_SHADOW.taper` = 4 art px down to nothing along the shear, so the end is not squared. Shares, steps, length, depth 10 and the dither are unchanged; the contact (z 0) keeps the whole share on a slant too (the #1221 rule that it is dark and sharp).
@@ -6038,3 +6052,60 @@ Tried: every pick wording listed in `pick-verdicts.json`, any other one stops th
 Chosen (fix desk, the manager's ask): a pick that is one of the card's own options, on a card whose rule names no tool, is read from the label (today's, "no", "none": rejected; a lettered option: best; anything else: accepted) and the label is kept in `what`. The spec subjects of 08.12 are filed under `ui-hud` and `grade-light`.
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
+
+## 2026-12-08 ✅ The painted fire ring and the camp fire are one place: the fire stands on the ring, and the ring is not drawn once a fire is built (the manager; open until judged)
+
+Tried: a queue line read the pale crescent beside the fire as a fallen branch cut out wrongly. It is the right half of the stone ring the land paints (scene pieces 317 and 318), 12 art px right and 3 up of the camp fire tile.
+Result: `hearth` in `game/painted/valley-v1.rests.json` names the ring and the fire's foot (876, 893 art px); the empty ring and its blueprint share one spot, and building hides the ring. The tile, collision and reach do not move.
+Why: the offset is under a tile, so the map cannot say it; the painted land's own data does.
+Retry when: the land is exported again (piece numbers change) or the camp moves (a test holds the foot to the camp tile).
+Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ Gold shows as whole coins on every screen; the kernel keeps its thousandths (the owner, no decimals)
+
+Asked whether a price of 131.49 gold should show its fraction, the owner answered: "שאלה טיפשית בלי עשרונית" (a silly question, no decimals). Only the screen changes: the kernel still counts milli-gold (kernel-review R8). What is held or got rounds down (`gold()`), what is charged rounds up (`goldCharge()`), the same direction R8 gives the money itself, so the screen never names more than the purse holds or less than a purchase takes. No sale price is under one coin today (the lowest is 1.83), so nothing sells for "0". **Cost accepted:** a purse of 15.80 reads 15 beside a price of 15.75 that reads 16, and Buy is still open. Found on the way: the stall suggested a price in milli-gold (a berry at 2500 gold); it suggests coins now. **Retry when:** sale prices under one coin appear. **Model:** Claude Sonnet 5.5, effort high.
+## 2026-12-08 ✅ A motion clip is measured before a person judges it (`pnpm clip:gate`); the slip bar is 10% of stride (the manager), to recalibrate after the first five real clips
+What was chosen: camera and art pixel scale from the game's code, a body's pace from the game, a field that is missing or no meta at all fails, a comparison with today's game is required. Slip is the planted foot's speed against the ground speed, 10% at most: the manager's ruling of 08.12, no measured source yet.
+Measured on today's own kit wolf walk (side view, `tools/anim/prod/footspeed.py` on `creatures/wolf_walk_left`): 6 art px a pose, 8 poses of 90 ms, so the paw travels 66.7 art px a second against the 49.9 the wolf crosses (1282 ms a tile): 34% slip, over the bar. Its walk runs on a clock, not on distance walked.
+Retry when: five real clips have been gated; set the bar from what read well and what read as sliding, and decide about the kit wolf.
+Model: Claude Sonnet 5.5. Link: #1235.
+## 2026-12-08 ✅ A call's 15 s deadline counts time the page was free to read the answer (fifty ticks), with a ceiling of four deadlines of real time
+What was wrong: the sign-in play went red on develop with "Waiting for the connection" while the server had kept the carved name. The server answered in 5 to 14 ms; the page, drawing frames of 0.5 to 2.4 s back to back on a software GPU, needed 5 to 6.5 s to read the reply on passing runs and more than the 15 s on failing ones. #1222 (the test server's frozen clock) mended another cause and did not touch this one.
+What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 15 s timer. A tick that comes late counts once, so long frames stretch the wait; a page that is free waits 15 s as before. Four deadlines (60 s) bound the real time; that number is chosen, not measured. Not chosen: lighter graphics in the test, which would hide what a slow device gets.
+Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
+Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
+Model: Claude Sonnet 5.5. Link: #1232.
+
+## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
+
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels, one picture for each depth of covering plant just over it. Whatever stands nearer than that plant hides it, bodies included.
+**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
+**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (the tall-grass capture); then one picture for the whole front group would have crossed a body standing between two of its plants (review). Both fixed before landing.
+**Retry when:** the faint line is not seen on a phone.
+## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
+
+The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays: colour and alpha are unchanged, and the skeleton's black takes the same shape. Beside the body the glow reads about a third dimmer; that shade is the owner's to judge on the live site.
+Result, night, glow alone (elf): beside the body 21 levels (was 31), peak 37 (was 41), share within 90% of the peak 3% (was 11%); by day 5 beside the body (was 7). Retry when: the owner finds the elf's glow too faint.
+Model: Claude Sonnet 5.5. Data: `game/src/painted-halo.json`.
+
+## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
+
+Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
+Result: the pose advances with the distance the body is drawn moving (`strideOn`, `PLANTED_STEP` in game/src/clips.ts: wolf 6.25, deer 5 art px a pose), at most 30 poses a second; paw speed within 10% of ground speed at the hunt, fight and one and two tiles a think.
+Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
+Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
+Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ Dark straight-edged blocks in the valley's grass: a tuft's shade was an old hour's; each map unit's copy of the shadows now keeps its own drawing
+- **Found:** the grass reads its shade from a copy of the shadows' sheet per map unit, with one version number for all of them, so the first unit read took it and the others kept old shadows. On a route over the camp and the bank the old build held up to 441 of 1,285 tufts stale; noon's shade read against the night's weak shadow strength is full shade, drawn at half brightness in the tuft's own shape.
+- **Fix:** each copy remembers the drawing it came from; a read costs about 12 ms, so the units take turns a quarter of a second apart and none is older than three seconds. A shaded tuft's darkness also fades with the hour's shadow strength (under 0.6), because the walls' shade stays at full alpha in the sheet after dark.
+- **Result:** no stale tuft at any step of the same route; inside one paused frame at the camp at 20:12 the black patches are gone (about 96,000 px of grass brighter).
+- ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
+- **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The day light is pick B: a darker ambient, one sun, a longer shade with a warm edge (the owner; frame `docs/design/frames/2026-12-08-day-light-B-picked.png`)
+- **Chosen** from three still sets at 13:00 (A today, B, C = B with the frame's edges falling off). B on the river world's painted land: ambient x0.55, sun x1.6, relief sun height 0.70 from straight opposite the cast shadows, cast shade x1.6, soft edge toward (255,170,105). `game/src/day-light.ts`, laid over the table's rows by a weight that is whole at 13:00 and nothing from 08:30 down and 17:30 on, so the rows themselves are untouched. ❌ The trial's switch (`elev > 0.3`) would have changed the evening and stepped.
+- **One sun** (the owner's reading): every shadow of a moment falls one way and the way turns with the hour. The walls' own shade had been laid right and down at every hour; it now falls with the cast shadows, the evening included. This amends the short-noon bar of the sun table for the river world: the 13:00 shade is 1.6 times the table's.
+- **Result:** frame median at 13:00, camp / bridgehead / meadow: 104 / 118 / 122 before, 83 / 94 / 97 after; a forced repaint of every cast shadow costs the same with the warm edge as without (65 ms both); with time held, the 19:30 and 22:00 frames differ from the day look switched off by no more than two shots of one setting differ from each other.
+- **Where:** the day look is the river world's only. The walls' shade turning with the sun is the one-sun rule and holds on every painted world. **Not carried:** the 3D door (its sun is its own).
+- ❌ **The crowns' oval does not take the longer sun** (the manager, 08.12): lengthened along the sun's line it tilted at 13:00 and its low end read down-left while the cast shadows fall up. It stays level, as before B: no shade of ours may point against the cast shadows. The picked frame had the tilt.
+- **Retry when:** the owner finds the day too dim, or another world gets its own day pick. Model: Claude Sonnet 5.5.
