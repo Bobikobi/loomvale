@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '@game/kernel';
 import { SNAP_LEAD_MS, biteLead, dropUnstarted, holdBite, planFor, type BiteClock, type BiteTiming } from '../src/bite-plan';
-import { WINDUP_MARK, STILL_MARK_MS, STREAK_FADE_MS, blowOf, lightest, windupPixels, sheetPoint, streakAlpha, streakRuns, windupShown, windupStill } from '../src/fight-feel';
+import { WINDUP_MARK, MARK_AHEAD_MS, STREAK_FADE_MS, blowOf, lightest, windupPixels, sheetPoint, streakAlpha, streakRuns, windupShown, windupStill } from '../src/fight-feel';
 
 const timing: BiteTiming = { tell: [400, 700], strike: 200, recover: 300 };
 
@@ -22,11 +22,13 @@ describe('the wind-up mark', () => {
     }
   });
 
-  it('stands from a snap’s start to its contact, even found a frame late', () => {
+  it('stands from a snap’s planning to its contact, 250 ms or more even found well late', () => {
     const c: BiteClock = { snap: { start: 500 } };
-    expect(warned(c, 540, 500 + SNAP_LEAD_MS)).toBeGreaterThanOrEqual(250);
-    expect(windupShown(c, 500 + SNAP_LEAD_MS)).toBe(false);
-    expect(windupShown(c, 499)).toBe(false);
+    const contact = 500 + SNAP_LEAD_MS;
+    // planned a tenth of a second late: before the snap's own start, which waits for its time
+    expect(windupShown(c, contact - MARK_AHEAD_MS + 100)).toBe(true);
+    expect(warned(c, contact - MARK_AHEAD_MS + 150, contact)).toBeGreaterThanOrEqual(250);
+    expect(windupShown(c, contact)).toBe(false);
   });
 
   it('shows nothing for a feint’s bluff nor for a leap drawn after the kernel has bitten', () => {
@@ -46,10 +48,10 @@ describe('the wind-up mark', () => {
   });
 
   it('stands on the kernel’s clock when motion is reduced', () => {
-    expect(windupStill(STILL_MARK_MS + 1)).toBe(false);
-    expect(windupStill(STILL_MARK_MS)).toBe(true);
+    expect(windupStill(MARK_AHEAD_MS + 1)).toBe(false);
+    expect(windupStill(MARK_AHEAD_MS)).toBe(true);
     expect(windupStill(0)).toBe(false);
-    expect(STILL_MARK_MS).toBeGreaterThanOrEqual(250);
+    expect(MARK_AHEAD_MS).toBeGreaterThanOrEqual(250);
   });
 
   it('is a red shape wholly inside its picture, with a dark edge round it', () => {
@@ -121,11 +123,20 @@ describe('the swing streak', () => {
     expect(sheetPoint({ ...stood, flipX: true }, [24, 63])).toEqual({ x: 110, y: 190 });
   });
 
-  it('grows from the tail to the fist and takes the lightest of the figure’s colours', () => {
-    const runs = streakRuns([{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }]);
-    expect(runs[0]).toMatchObject({ x0: 0, y0: 0 });
-    expect(runs.at(-1)).toMatchObject({ x1: 8, y1: 8, k: 1 });
-    expect(runs.every((r, i) => i === 0 || r.k > runs[i - 1]!.k)).toBe(true);
+  it('trails the fist with one line over the arm and a shorter one under it, each growing toward the hand', () => {
+    for (const way of [1, -1]) {
+      const runs = streakRuns([{ x: 0, y: 0 }, { x: 10 * way, y: 0 }], 2, 8);
+      const [over, under] = [runs.slice(0, 5), runs.slice(5)];
+      expect(over.every((r) => r.y0 === -2 && r.y1 === -2)).toBe(true);
+      expect(under.every((r) => r.y0 === 2 && r.y1 === 2)).toBe(true);
+      expect(over[0]!.x0).toBeCloseTo(2 * way);
+      expect(over.at(-1)).toMatchObject({ k: 1 });
+      expect(over.at(-1)!.x1).toBeCloseTo(10 * way);
+      expect(Math.abs(under.at(-1)!.x1 - under[0]!.x0)).toBeLessThan(Math.abs(over.at(-1)!.x1 - over[0]!.x0));
+    }
+  });
+
+  it('takes the lightest of the figure’s colours', () => {
     expect(lightest([0x201008, 0xf4c8a0, 0xb06830])).toBe(0xf4c8a0);
     expect(lightest([])).toBeUndefined();
   });

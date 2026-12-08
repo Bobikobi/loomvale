@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
-import { STRIKES } from '../../game/src/fight-feel';
+import { clipFor, type ClipSprites } from '../../game/src/clips';
+import { STRIKES, strikeOf } from '../../game/src/fight-feel';
 import { REPO_ROOT } from '../src/load.js';
+import { loadBundle } from './helpers/world.js';
 
 /** The swing streak ends at the fist (fight-feel.ts STRIKES), so each sheet must hold an arm there on its contact frame. */
 const kit = JSON.parse(readFileSync(join(REPO_ROOT, 'content', 'kit', 'core', 'kit.json'), 'utf8')) as {
@@ -13,6 +15,15 @@ const kit = JSON.parse(readFileSync(join(REPO_ROOT, 'content', 'kit', 'core', 'k
 
 describe('the strike sheets', () => {
   const strikes = Object.keys(kit.kit.sprites).filter((k) => /^chars\/[a-z]+_strike_[a-z]+$/.test(k));
+
+  test('the sheet the game picks for a strike is one with a fist: the bundle’s key, not the kit file’s name', () => {
+    const sprites = loadBundle().sprites as ClipSprites;
+    for (const race of ['core/elf', 'core/human', 'core/skeleton'])
+      for (const facing of ['left', 'right', 'up', 'down'] as const) {
+        const found = clipFor(sprites, 'strike', race, facing, 0);
+        expect(found && strikeOf(found.key), `${race} ${facing}`).toBeDefined();
+      }
+  });
 
   test('each has its fist measured', () => {
     expect(Object.keys(STRIKES).sort()).toEqual(strikes.sort());

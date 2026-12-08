@@ -8,12 +8,15 @@ import { SNAP_LEAD_MS, type BiteClock } from './bite-plan';
 import { flashFrames, hitstopMs } from './feel';
 import type { SfxId } from './audio/sfx';
 
-/** With reduced motion no bite is drawn ahead, so the mark stands on the kernel's own clock this long before the bite, ms. */
-export const STILL_MARK_MS = 500;
+/**
+ * How far ahead of the kernel's bite a warning with no crouch of its own starts, ms: a front snap's, a den wolf's, and every one with
+ * reduced motion. Well over the 250 the player needs, since the bite's clock is sometimes read late.
+ */
+export const MARK_AHEAD_MS = 500;
 
 /**
- * Whether the wind-up mark stands over the wolf: from the start of a planned crouch to the takeoff, or from a planned snap's start to its
- * contact (its wind-up alone is 250 ms, a frame short once it is found due). A leap found due late warns for what is left of its crouch.
+ * Whether the wind-up mark stands over the wolf: from the start of a planned crouch to the takeoff, or from the planning of a snap (which
+ * may start later, `MARK_AHEAD_MS` before the bite) to its contact. A leap found due late warns for what is left of its crouch.
  * A feint's bluff shows none, or the player learns to read past the mark; the leap that follows it does. A leap with no warning ahead
  * (`warn` off: the kernel has bitten already) shows none either.
  */
@@ -21,12 +24,12 @@ export function windupShown(c: BiteClock, now: number): boolean {
   const bite = c.bite;
   if (bite?.warn && now >= bite.start && now - bite.start < bite.plan.tell) return true;
   const snap = c.snap;
-  return snap !== undefined && now >= snap.start && now - snap.start < SNAP_LEAD_MS;
+  return snap !== undefined && now - snap.start < SNAP_LEAD_MS;
 }
 
 /** The reduced-motion mark: `left` ms before the kernel's next bite. */
 export function windupStill(left: number): boolean {
-  return left > 0 && left <= STILL_MARK_MS;
+  return left > 0 && left <= MARK_AHEAD_MS;
 }
 
 /**
@@ -122,6 +125,11 @@ export const STRIKES: Readonly<Record<string, { contact: number; path: readonly 
   'chars/skeleton_strike_back': { contact: 24, path: [[47, 55], [28, 45], [21, 42]] },
 };
 
+/** The fist's record for a sheet by the key the game holds it under (the core kit's own sheets only: another's art has its own arm). */
+export function strikeOf(key: string): (typeof STRIKES)[string] | undefined {
+  return STRIKES[key.replace(/^core\/base-kit:/, '')];
+}
+
 /** After the hit-stop the streak fades over this long, ms (three frames of the screen). */
 export const STREAK_FADE_MS = 50;
 
@@ -151,17 +159,28 @@ export function sheetPoint(s: Stood, [px, py]: readonly [number, number]): { x: 
   return { x: s.x + (across - s.displayOriginX) * s.scaleX, y: s.y + (py - s.displayOriginY) * s.scaleY };
 }
 
-/** The streak's pieces, tail to fist: the path cut in short runs, each wider and stronger than the one behind it (`k` 0 to 1). */
-export function streakRuns(path: readonly { x: number; y: number }[], pieces = 4): { x0: number; y0: number; x1: number; y1: number; k: number }[] {
+/**
+ * The streak's pieces: two short lines trailing the fist, one over the arm and one under it (`gap` apart from it), along the way the fist
+ * travelled last; the lower one shorter, so they do not read as rails. Each grows from its tail to the hand (`k` 0 to 1). A line along
+ * the fist's whole path was tried first and read as a bent stick.
+ */
+export function streakRuns(path: readonly { x: number; y: number }[], gap: number, length: number, pieces = 5): { x0: number; y0: number; x1: number; y1: number; k: number }[] {
+  const tip = path[path.length - 1]!;
+  const from = path[path.length - 2]!;
+  const d = Math.hypot(tip.x - from.x, tip.y - from.y) || 1;
+  const ux = (tip.x - from.x) / d;
+  const uy = (tip.y - from.y) / d;
   const out: { x0: number; y0: number; x1: number; y1: number; k: number }[] = [];
-  const n = (path.length - 1) * pieces;
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1]!;
-    const b = path[i]!;
+  for (const [side, long] of [[-1, length], [1, length * 0.65]] as const) {
+    // across the way of travel: `side` -1 is over a punch to the left or to the right alike
+    const over = ux < 0 ? -1 : 1;
+    const ox = -uy * gap * side * over;
+    const oy = ux * gap * side * over;
+    const at = (t: number) => ({ x: tip.x + ox - ux * long * (1 - t), y: tip.y + oy - uy * long * (1 - t) });
     for (let j = 0; j < pieces; j++) {
-      const at = (j / pieces);
-      const to = ((j + 1) / pieces);
-      out.push({ x0: a.x + (b.x - a.x) * at, y0: a.y + (b.y - a.y) * at, x1: a.x + (b.x - a.x) * to, y1: a.y + (b.y - a.y) * to, k: ((i - 1) * pieces + j + 1) / n });
+      const p = at(j / pieces);
+      const q = at((j + 1) / pieces);
+      out.push({ x0: p.x, y0: p.y, x1: q.x, y1: q.y, k: (j + 1) / pieces });
     }
   }
   return out;

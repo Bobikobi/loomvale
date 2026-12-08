@@ -111,7 +111,7 @@ import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '.
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SNAP, SNAP_LEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
-import { WINDUP_MARK, STRIKES, blowOf, lightest, windupPixels, sheetPoint, streakAlpha, streakRuns, windupShown, windupStill } from '../fight-feel';
+import { MARK_AHEAD_MS, WINDUP_MARK, blowOf, lightest, windupPixels, sheetPoint, streakAlpha, streakRuns, strikeOf, windupShown, windupStill } from '../fight-feel';
 import { hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -691,6 +691,7 @@ export class WorldScene extends Phaser.Scene {
   /** the figure's last blow while its streak shows (`drawStreak`), and the layer it is drawn on */
   private swing?: { key: string; at: number; stopMs: number; colour: number };
   private streakGfx?: Phaser.GameObjects.Graphics;
+  private readonly fists = new Map<string, number>();
   /** the ground a drawn wolf runs on, and the mends and camp it was worked out for */
   private wolfGround: { key: string; walk: (x: number, y: number) => boolean } | undefined;
   /** the song asked for last */
@@ -3625,19 +3626,22 @@ export class WorldScene extends Phaser.Scene {
 
   private fightWordHead({ struck, at }: FightOutcome, point: FightWordPoint): boolean {
     let figure: Phaser.GameObjects.Sprite | undefined;
+    let head: { x: number; y: number } | undefined;
     if (struck.side === 'player') {
       figure = this.player;
     } else {
       for (const hazard of this.hazards) {
         if (hazard.rule?.id !== struck.id) continue;
         figure = hazard.spr;
+        // a drawn creature's frame is mostly empty over its back: the word stands over its head, as the marks do
+        if (hazard.art?.found?.head && hazard.art.foot) head = creaturePoint(hazard.art.foot.x, hazard.art.foot.y, hazard.art.found, hazard.art.found.head, baseOf(hazard.spr));
         break;
       }
     }
     // A miss's tile is the swing's reach. Use the recipient's figure whenever it is drawn.
-    const x = figure?.visible ? figure.x : (at[0] + 0.5) * T;
+    const x = figure?.visible ? (head?.x ?? figure.x) : (at[0] + 0.5) * T;
     // from the frame's top edge, at the distance it had before the kit stood at its native sheets (painted-scale.ts frameBoxShare; 1 on the pixel ground)
-    const y = figure?.visible ? figure.y - (figure.displayHeight * figure.originY) / frameBoxShare(figure.texture.key) : (at[1] - 0.5) * T;
+    const y = figure?.visible ? (head ? head.y - 4 : figure.y - (figure.displayHeight * figure.originY) / frameBoxShare(figure.texture.key)) : (at[1] - 0.5) * T;
     const cam = this.cameras.main;
     worldToPage(cam.worldView, cam.zoom, pixelRatio(), x, y, point);
     return true;
@@ -3842,11 +3846,11 @@ export class WorldScene extends Phaser.Scene {
     const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
     const found = dir ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
     if (!dir || !found) {
-      // no sheet for this side: the snap, planned the same way
+      // no sheet for this side: the snap, planned ahead so its mark warns; it starts so that its contact falls on the bite
       const left = nextBiteAt(this.b, chase) - s.tick;
-      if (left > SNAP_LEAD_MS) return;
+      if (left > MARK_AHEAD_MS) return;
       art.planned = chase.bites;
-      art.snap = { start: now - Math.max(0, SNAP_LEAD_MS - left), stop: hitstopMs(RICH.motion, true) };
+      art.snap = { start: now + left - SNAP_LEAD_MS, stop: hitstopMs(RICH.motion, true) };
       art.lastLeap = now;
       return;
     }
@@ -3900,29 +3904,41 @@ export class WorldScene extends Phaser.Scene {
    */
   private landStrike(stopMs: number): void {
     const found = this.figure.current;
-    const strike = found && STRIKES[found.key];
+    const strike = found && strikeOf(found.key);
     if (!found || !strike) return;
     const now = this.time.now;
     this.figure.land(found, now, strike.contact, stopMs);
     this.drawClip(now);
-    const [fx, fy] = strike.path[strike.path.length - 1]!;
-    const around: number[] = [];
-    for (let dy = -3; dy <= 3; dy++)
-      for (let dx = -3; dx <= 3; dx++) {
-        const c = this.textures.getPixel(fx + dx, fy + dy, found.key, strike.contact);
-        if (c && c.alpha > 200) around.push((c.red << 16) | (c.green << 8) | c.blue);
-      }
-    const colour = lightest(around);
+    const colour = this.fistColour(found.key, strike);
     if (RICH.motion && colour !== undefined) this.swing = { key: found.key, at: now, stopMs, colour };
   }
 
-  /** The swing streak under way, drawn after the figure's clip: three places of the fist, tail to hand, then gone (fight-feel.ts). */
+  /** The lightest colour of the sheet round the fist at its contact: one read of the picture, kept for the sheet. */
+  private fistColour(key: string, strike: NonNullable<ReturnType<typeof strikeOf>>): number | undefined {
+    const known = this.fists.get(key);
+    if (known !== undefined) return known;
+    const frame = this.textures.get(key).get(strike.contact);
+    const [fx, fy] = strike.path[strike.path.length - 1]!;
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 7;
+    const ctx = probe.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX + fx - 3, frame.cutY + fy - 3, 7, 7, 0, 0, 7, 7);
+    const data = ctx.getImageData(0, 0, 7, 7).data;
+    const around: number[] = [];
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 200) around.push((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+    const colour = lightest(around);
+    if (colour !== undefined) this.fists.set(key, colour);
+    return colour;
+  }
+
+  /** The swing streak under way, drawn after the figure's clip: two short lines trailing the fist, then gone (fight-feel.ts). */
   private drawStreak(now: number): void {
     this.streakGfx?.clear();
     const k = this.swing;
     if (!k) return;
     const alpha = streakAlpha(now - k.at, k.stopMs);
-    const strike = STRIKES[k.key];
+    const strike = strikeOf(k.key);
     if (!strike || alpha <= 0 || this.figure.current?.key !== k.key) {
       this.swing = undefined;
       return;
@@ -3931,8 +3947,8 @@ export class WorldScene extends Phaser.Scene {
     this.streakGfx ??= this.add.graphics();
     this.streakGfx.setDepth(p.depth + 0.1);
     const path = strike.path.map((at) => sheetPoint(p, at));
-    for (const r of streakRuns(path)) {
-      this.streakGfx.lineStyle((1 + 2 * r.k) * p.scaleX, k.colour, alpha * (0.2 + 0.65 * r.k));
+    for (const r of streakRuns(path, 6 * p.scaleX, 20 * p.scaleX)) {
+      this.streakGfx.lineStyle((0.5 + 1.5 * r.k) * p.scaleX, k.colour, alpha * (0.15 + 0.7 * r.k));
       this.streakGfx.lineBetween(r.x0, r.y0, r.x1, r.y1);
     }
   }
