@@ -89,6 +89,15 @@ function creatures(): { hazard: Hazard; sprite: string }[] {
     .map((hazard) => ({ hazard, sprite: String(map.props.find((p) => p.id === hazard.id)?.sprite ?? '') }));
 }
 
+/** A wild animal that hunts nobody (a deer, a hare) walks one tile a think. */
+function wildPace(body: string): { ms: number; source: string } | undefined {
+  const kinds = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')).map.creatures.kinds as Record<string, unknown>;
+  const kind = Object.keys(kinds).find((id) => id === body || id.split('/').pop() === body);
+  if (!kind) return undefined;
+  const think = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/params.json'), 'utf8')).params.wild.think_ms.value as number;
+  return { ms: think, source: `${kind}, one tile a think: ${at('content/core/params.json', '"think_ms"')}` };
+}
+
 /** The game's pace for a body, ms per tile, with where it came from; or why none can be named. */
 export function gamePace(body: string | undefined): { ms: number; source: string } | { why: string } {
   if (!body) return { why: 'no body named (meta "body" or --body)' };
@@ -104,6 +113,8 @@ export function gamePace(body: string | undefined): { ms: number; source: string
   let found = all.filter(({ hazard }) => hazard.id === body || hazard.id.split('/').pop() === body);
   if (found.length === 0) found = all.filter(({ sprite }) => sprite.endsWith(`/hazard_${body}`));
   const paces = [...new Set(found.map(({ hazard }) => hazard.pace))];
+  const wild = paces.length === 0 ? wildPace(body) : undefined;
+  if (wild) return wild;
   if (paces.length === 0) return { why: `no creature or figure gait "${body}" in the game` };
   if (paces.length > 1) return { why: `"${body}" walks at ${paces.join(' and ')} ms a tile: name the creature (${found.map(({ hazard }) => hazard.id).join(', ')})` };
   return { ms: paces[0]!, source: `${found.map(({ hazard }) => hazard.id).join(', ')} as ${at('kernel/src/danger.ts', 'p.hazard.pace_ms ??')}` };

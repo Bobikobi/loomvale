@@ -40,6 +40,9 @@ describe('the meta checks', () => {
     expect(gamePace('wolf')).toMatchObject({ ms: 1282 });
     expect(gamePace('figure-walk')).toMatchObject({ ms: expect.closeTo(364, 6) });
     expect(gamePace('dragon')).toHaveProperty('why');
+    // a deer hunts nobody: one tile a think
+    expect(gamePace('core/roe')).toMatchObject({ ms: 800, source: expect.stringContaining('content/core/params.json:') });
+    expect(gamePace('hare')).toMatchObject({ ms: 800 });
   });
 
   test.each([
