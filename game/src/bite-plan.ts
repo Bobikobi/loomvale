@@ -179,6 +179,11 @@ export function leapAt(elapsed: number, tell: number, timing: Pick<BiteTiming, '
   return BITE_FRAMES.contact + ((after - stop) / timing.recover) * (frames - BITE_FRAMES.contact);
 }
 
+/** Whether the paws are off the ground on this frame of the bite sheet. */
+export function airborne(frame: number | undefined): boolean {
+  return frame !== undefined && frame >= BITE_FRAMES.up && frame < BITE_FRAMES.down;
+}
+
 /** How high the body is over the ground at a place in the clip (frames): a half sine over the airborne frames, 0 on the ground. */
 export function leapLift(at: number, peak: number = LEAP_PEAK_PX): number {
   if (at <= BITE_FRAMES.up || at >= BITE_FRAMES.down) return 0;

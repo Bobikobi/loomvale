@@ -1,7 +1,7 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, snapAt, dropUnstarted, holdBite, type BiteClock } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, snapAt, dropUnstarted, holdBite, type BiteClock, airborne } from '../src/bite-plan';
 
 const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
@@ -157,4 +157,8 @@ describe('a bite under a menu or after the hunt', () => {
     dropUnstarted(lunging, 1000 + SNAP.windup);
     expect(lunging).toEqual({ snap: { start: 1000 }, lastLeap: 1000 });
   });
+});
+
+test('the paws are off the ground from the takeoff frame until the landing frame, and never outside the leap', () => {
+  expect([undefined, 0, 2, 3, 6, 7, 8, 12].map(airborne)).toEqual([false, false, false, true, true, true, false, false]);
 });
