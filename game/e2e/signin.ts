@@ -292,9 +292,21 @@ async function play(browser: Browser, origin: string, stranger: string, box: Sig
   assert(wire !== undefined && wire.state.player.name === '' && wire.state.player.race === firstRace, "the account's game on the server, started, with no name yet");
   log(`the new game started over the wire as ${started.race}, remote`);
   // the stone's carve is the one action that names the character; over the wire it is kept like any other
+  const cdp = page as unknown as { send(m: string, p?: object): Promise<any> };
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 2000 });
+  await cdp.send('Profiler.start');
+  await page.eval(`(() => { window.__loaf = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push([Math.round(e.duration), Math.round(e.renderStart - e.startTime), Math.round(e.startTime + e.duration - e.renderStart), e.scripts.map((x) => [x.invoker, x.sourceFunctionName, Math.round(x.duration)]).slice(0, 3)]); }).observe({ type: 'long-animation-frame' }); return 1; })()`);
   await page.eval(`(() => { window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: false }); window.__t0 = performance.now(); return 1; })()`);
   const carved = await page.eval<{ ok: boolean; error?: string }>(`window.__game.session.act({ t: 'carve', name: 'Tess' })`);
   log('PROBE ' + JSON.stringify(await page.eval(`(() => ({ t0: Math.round(window.__t0), now: Math.round(performance.now()), long: window.__lt.filter((e) => e[1] > 400), res: performance.getEntriesByType('resource').filter((e) => /\\/(action|moves)$/.test(e.name)).map((e) => [e.name.split('/').pop(), Math.round(e.startTime), Math.round(e.requestStart), Math.round(e.responseStart), Math.round(e.responseEnd)]), deferred: !!window.__painted?.deferredDone?.(), wire: window.__wire }))()`)) + ' ' + JSON.stringify(carved));
+  const { profile } = await cdp.send('Profiler.stop');
+  const self = new Map<string, number>();
+  const byId = new Map<number, any>(profile.nodes.map((n: any) => [n.id, n]));
+  profile.samples.forEach((id: number, i: number) => { const f = byId.get(id).callFrame; const k = `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`; self.set(k, (self.get(k) ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000); });
+  log('PROFILE total ms ' + Math.round((profile.endTime - profile.startTime) / 1000) + ' top self ' + JSON.stringify([...self].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => [k, Math.round(v)])));
+  log('LOAF [duration, before render, render, scripts] ' + JSON.stringify(await page.eval(`window.__loaf.slice(0, 20)`)));
+  log('GL ' + JSON.stringify(await page.eval(`(() => { const g = document.createElement('canvas').getContext('webgl'); const d = g && g.getExtension('WEBGL_debug_renderer_info'); const c = document.querySelector('canvas'); return [d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : null, c?.width, c?.height, innerWidth, innerHeight, devicePixelRatio]; })()`)));
   assert(carved.ok && wire!.state.player.name === 'Tess', `the carved name reaches the server, got ${JSON.stringify(carved)} and "${wire!.state.player.name}" on the wire`);
   const action = last(box, 'POST', '/action');
   assert(action.status === 200 && action.account === account!.id && action.origin === origin, `POST /action carried the session, got ${JSON.stringify(action)}`);
