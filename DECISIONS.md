@@ -6115,3 +6115,8 @@ Model: Claude Sonnet 5.5.
 - As built: a dark band 112 px high (64 px on a phone) with two gold lines and the name in spaced capitals; the HUD's corners draw over it; it stands 3.2 s, as the plaque did. Names come from the map's content.
 - Measured on the built game at 1920 x 1080, 1366 x 768 and 844 x 390 with the longest name: the text meets no HUD control.
 - Retry when: the side windows' type is settled (engraved), the banner takes the same letters.
+## 2026-12-08 ✅ The walls are asked about every moving caster's shadow, not the figure's alone: an animal's evening shadow was drawn on the wall's face from behind it (public #1047)
+**Tried:** `stepStrips` asked the occluders about the box of the figure's own shadow only (2026-12-06). It now asks for each moving caster's shown shadow, at that caster's depth (`CastLayer.eachOwnShadow`).
+**Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
+**Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
+**Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.
