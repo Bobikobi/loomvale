@@ -6109,3 +6109,9 @@ Model: Claude Sonnet 5.5.
 - **Where:** the day look is the river world's only. The walls' shade turning with the sun is the one-sun rule and holds on every painted world. **Not carried:** the 3D door (its sun is its own).
 - ❌ **The crowns' oval does not take the longer sun** (the manager, 08.12): lengthened along the sun's line it tilted at 13:00 and its low end read down-left while the cast shadows fall up. It stays level, as before B: no shade of ours may point against the cast shadows. The picked frame had the tilt.
 - **Retry when:** the owner finds the day too dim, or another world gets its own day pick. Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ A place names itself with a banner across the top (the owner, gap 7 pick B)
+- Tried: stills of A (a centred engraved plate) and B (a top banner) at the full frame; the owner picked B, to be restyled later to match the side windows.
+- As built: a dark band 112 px high (64 px on a phone) with two gold lines and the name in spaced capitals; the HUD's corners draw over it; it stands 3.2 s, as the plaque did. Names come from the map's content.
+- Measured on the built game at 1920 x 1080, 1366 x 768 and 844 x 390 with the longest name: the text meets no HUD control.
+- Retry when: the side windows' type is settled (engraved), the banner takes the same letters.
