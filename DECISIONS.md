@@ -6115,3 +6115,26 @@ Model: Claude Sonnet 5.5.
 **Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
 **Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
 **Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.
+
+## 2026-12-09 ✅ The bag is a grid, and each thing takes cells by its size; weight still sets the pace (the owner)
+
+**What:** places become cells on a grid that comes from what is on the back.
+- No bag is 4x3, the satchel 6x4, the frame pack 6x6. These are the owner's 12 / 24 / 36 of 2026-10-23 kept as areas.
+- Each item has a footprint (`size`, 1x1 by default). Only 1x1 things stack, ten to a cell.
+- Two new kernel actions: `arrange` and `sort`.
+- The spec is docs/team/NEXT.md "bag-grid-by-size".
+
+**Why:** the owner, 08.12: "a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares"; asked whether the weight bar stays, he said "כן". Weight and room keep their two jobs (DECISIONS 2026-10-23).
+
+**Defaults taken by the manager, not asked:**
+- the human's +2 places become +1 column (satchel 28, frame pack 42);
+- the storage chest's +10 becomes +1 row;
+- no rotation;
+- the footprint table in the spec.
+
+**Retry when:**
+- the opening's simulated player needs a sale at Pell's that it did not need before;
+- a playtest finds sorting by hand a chore rather than a game;
+- the human's column proves plainly stronger than the other races' facts.
+
+Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/schools/handcraft.json`). Model: claude-opus-5-5.
