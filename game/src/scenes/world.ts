@@ -4568,7 +4568,8 @@ export class WorldScene extends Phaser.Scene {
     else if (h.spr.isCropped) h.spr.setCrop();
     if ((low || (art.held && !art.sidePose)) && verb === 'idle') h.spr.setFrame(headLowAt(found.key.split('/').pop() ?? ''));
     const caster = this.wolfCast.get(h.spr);
-    if (caster) caster.lift = lift;
+    // the sink moves the picture down and not the ground: it is taken back out, as the leap's height is added back
+    if (caster) caster.lift = lift - art.sunk;
     if (airborne(frame)) offTheGround.add(h.spr);
     else offTheGround.delete(h.spr);
     if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);

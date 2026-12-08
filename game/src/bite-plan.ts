@@ -4,7 +4,7 @@
  * decides the bite; everything here is drawn around its clock (`nextBiteAt`), so the contact frame falls on the kernel's `hurt`.
  *
  * Times are game ms and come from the sheet's own data by phase (kit `creature_clip.phase_ms`: tell, strike, recover). The bite sheet
- * (`wolf_bite_left`, 13 frames): frames 0-1 sink, frame 2 is the crouch, 3-7 the paws are off the ground, the jaws shut half way
+ * (`wolf_bite_left`, 13 frames): frames 0-1 sink, frame 1 is the held low crouch, frame 2 pushes off, 3-7 the paws are off the ground, the jaws shut half way
  * through frame 6, 8-12 the landing and the stand. A place in the clip is counted in frames (`leapAt`).
  */
 import { seed } from './feel';
@@ -115,7 +115,7 @@ export function timingOf(clip: { phase_ms?: BiteTiming; frame_ms: number; frames
   return { tell: [tell, tell], strike: (BITE_FRAMES.contact - BITE_FRAMES.up) * clip.frame_ms, recover: (clip.frames - BITE_FRAMES.contact) * clip.frame_ms };
 }
 
-/** How long the two sinking frames take at the start of the tell, before the crouch holds: they move at the strike's own pace. */
+/** How long the sink takes at the start of the tell, before the low crouch holds: they move at the strike's own pace. */
 export function sinkMs(timing: Pick<BiteTiming, 'strike'>): number {
   return (BITE_FRAMES.crouch * timing.strike) / (BITE_FRAMES.contact - BITE_FRAMES.up);
 }
