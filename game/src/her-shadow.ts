@@ -99,7 +99,7 @@ export function fadeAlong(t: number, left: number): number {
 /**
  * The shadows laid as one: a pixel is in it when it lies in a shadow whose share beats the art pixel's ordered-dither threshold, so a share of 1 is solid and a quarter is one pixel in four. `shadows` and
  * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other. When the suns that cast them are given (`suns`, in the same order), each shadow's
- * share falls along its length (`fadeAlong`): the direction is the sun's shear, the length runs from its first pixel to its last.
+ * share falls along its length (`fadeAlong`): how far along it lies is the height that throws the pixel over the tallest (so her feet keep the whole share), and the end is tapered along the sun's shear.
  */
 export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy'>[]): Shadow {
   const first = shadows[0];
@@ -133,12 +133,14 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
       }
     }
     const run = hi - lo;
+    // the height that throws a pixel is how far along the shadow it lies (the shear is per art px of height): the feet are the whole share, the head's end a quarter of it
+    const zTop = Math.max(0, ...(s.z ?? []).filter(Number.isFinite));
     s.spans.forEach((span, j) => {
       const z = s.z?.[j] ?? 0;
       for (let x = span.x; x < span.x + span.w; x++) {
         const at = (span.y - y0) * w + (x - x0);
         const u = x * ux + span.y * uy;
-        const share = norm > 0 && run >= 1 ? a * fadeAlong((u - lo) / run, hi - u) : a;
+        const share = norm > 0 && run >= 1 && zTop > 0 ? a * fadeAlong(z / zTop, hi - u) : a;
         if (share > bayerAt(x & 3, span.y & 3) || share >= 1) {
           on[at] = 1;
           if (z < zAt[at]!) zAt[at] = z;

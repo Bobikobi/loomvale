@@ -131,6 +131,21 @@ describe('her shadows by night', () => {
       expect(share(n - 3, n)).toBeLessThan(share(n - 8, n - 3));
       expect(share(n - 1, n)).toBeLessThanOrEqual(0.15);
     });
+    it('the pixels thrown by her feet keep the whole share on a slant too: the contact stays solid', () => {
+      const mask = figure();
+      const [sun] = herSuns(100 + 14, 100 + 14, [torch(100, 100)], 1);
+      const raw = shadowOf(mask, sun!);
+      const whole = composeShadows([raw], [1], [sun!]);
+      const feet = (sh: typeof raw) => {
+        const set = new Set<string>();
+        sh.spans.forEach((sp, j) => {
+          if ((sh.z?.[j] ?? 0) === 0) for (let x = sp.x; x < sp.x + sp.w; x++) set.add(`${x},${sp.y}`);
+        });
+        return set;
+      };
+      expect(feet(raw).size).toBeGreaterThan(0);
+      expect(feet(whole)).toEqual(feet(raw));
+    });
     it('a share of one is still solid where the shadow starts', () => {
       const mask = figure();
       const [sun] = herSuns(120, 100, [torch(100, 100)], 1);
