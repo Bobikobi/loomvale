@@ -1123,6 +1123,122 @@
    "g_need": 5.9,
    "from": "clip.json"
   },
+  "feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 10,
+   "b_identity_max": 12.6,
+   "c_upright_dev_max": 10,
+   "e_close": 14.09,
+   "e_step_max": 13.846,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 13.1,
+   "c_upright_dev_max": 4,
+   "e_close": 6.887,
+   "e_step_max": 8.857,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2": {
+   "a_spread_after": 0,
+   "a_bob_px": 5,
+   "b_identity_max": 12.5,
+   "c_upright_dev_max": 5,
+   "e_close": 8.074,
+   "e_step_max": 8.616,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 12.7,
+   "c_upright_dev_max": 4,
+   "e_close": 8.703,
+   "e_step_max": 8.942,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 12.5,
+   "c_upright_dev_max": 4,
+   "e_close": 15.137,
+   "e_step_max": 15.547,
+   "g_art": 12.69,
+   "g_need": 5.9,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2": {
+   "a_spread_after": 0,
+   "a_bob_px": 20,
+   "b_identity_max": 11.1,
+   "c_upright_dev_max": 20,
+   "e_close": 15.91,
+   "e_step_max": 16.54,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 13,
+   "b_identity_max": 11.5,
+   "c_upright_dev_max": 13,
+   "e_close": 19.941,
+   "e_step_max": 24.938,
+   "g_art": 13.42,
+   "g_need": 11.7,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 6,
+   "b_identity_max": 11,
+   "c_upright_dev_max": 8,
+   "e_close": 9.473,
+   "e_step_max": 11.276,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 11,
+   "c_upright_dev_max": 6,
+   "e_close": 8.899,
+   "e_step_max": 11.981,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2": {
+   "a_spread_after": 0,
+   "a_bob_px": 9,
+   "b_identity_max": 10.9,
+   "c_upright_dev_max": 10,
+   "e_close": 14.936,
+   "e_step_max": 15.596,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k": {
+   "a_spread_after": 0,
+   "a_bob_px": 3,
+   "b_identity_max": 12.1,
+   "c_upright_dev_max": 3,
+   "e_close": 17.717,
+   "e_step_max": 17.649,
+   "g_art": 6.92,
+   "g_need": 5.9,
+   "from": "clip.json"
+  },
+  "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3": {
+   "a_spread_after": 0,
+   "a_bob_px": 4,
+   "b_identity_max": 11.1,
+   "c_upright_dev_max": 4,
+   "e_close": 14.751,
+   "e_step_max": 17.513,
+   "g_art": 7.55,
+   "g_need": 5.9,
+   "from": "clip.json"
+  },
   "feat-figure-moves/figure-moves/set-b/elf/die-back": {
    "a_spread_after": 0,
    "a_bob_px": 13,
