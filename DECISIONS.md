@@ -6053,6 +6053,13 @@ Chosen (fix desk, the manager's ask): a pick that is one of the card's own optio
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
 
+## 2026-12-08 ✅ The painted fire ring and the camp fire are one place: the fire stands on the ring, and the ring is not drawn once a fire is built (the manager; open until judged)
+
+Tried: a queue line read the pale crescent beside the fire as a fallen branch cut out wrongly. It is the right half of the stone ring the land paints (scene pieces 317 and 318), 12 art px right and 3 up of the camp fire tile.
+Result: `hearth` in `game/painted/valley-v1.rests.json` names the ring and the fire's foot (876, 893 art px); the empty ring and its blueprint share one spot, and building hides the ring. The tile, collision and reach do not move.
+Why: the offset is under a tile, so the map cannot say it; the painted land's own data does.
+Retry when: the land is exported again (piece numbers change) or the camp moves (a test holds the foot to the camp tile).
+Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ Gold shows as whole coins on every screen; the kernel keeps its thousandths (the owner, no decimals)
 
 Asked whether a price of 131.49 gold should show its fraction, the owner answered: "שאלה טיפשית בלי עשרונית" (a silly question, no decimals). Only the screen changes: the kernel still counts milli-gold (kernel-review R8). What is held or got rounds down (`gold()`), what is charged rounds up (`goldCharge()`), the same direction R8 gives the money itself, so the screen never names more than the purse holds or less than a purchase takes. No sale price is under one coin today (the lowest is 1.83), so nothing sells for "0". **Cost accepted:** a purse of 15.80 reads 15 beside a price of 15.75 that reads 16, and Buy is still open. Found on the way: the stall suggested a price in milli-gold (a berry at 2500 gold); it suggests coins now. **Retry when:** sale prices under one coin appear. **Model:** Claude Sonnet 5.5, effort high.
