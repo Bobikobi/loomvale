@@ -61,6 +61,15 @@ export const CARD_RULES: readonly CardRule[] = [
   { match: /^asks-|^destination-targets|^matrix-q-|^systems-q-/, subject: 'other', tool: null, policy: true },
 ];
 
+/** The subject a card's spec names for itself, for a card no rule above matches. A subject not listed here is `other`. */
+const SPEC_SUBJECTS: Readonly<Record<string, Subject>> = {
+  'target-marker-look': 'ui-hud',
+  'gap4-day-light': 'grade-light',
+  'gap5-gear-window': 'ui-hud',
+  'gap7-area-title': 'ui-hud',
+  'theme-detail-0812': 'ui-hud',
+};
+
 /* ---- pick words to a verdict ---- */
 
 const LIKED = new Set(pickVerdicts.LIKED);
@@ -94,6 +103,17 @@ function decidePick(pick: string | undefined, card: string, key: string, policy:
   throw new UnmappedPick(card, key, pick);
 }
 
+/**
+ * The verdict of a card's own option that no table lists, read from how the label is written. Used only for a card that scores no tool, so a
+ * new subject never stops the backfill; a card that moves a tool's standard still needs its wording in `pick-verdicts.json`.
+ * Keeping today's, "no" and "none" reject what was shown; a lettered option is his pick from several; anything else is a ruling.
+ */
+function ownOptionVerdict(pick: string): Verdict {
+  if (/^(?:[A-Z]\d?\s*[:-]\s*)?(?:keep )?today\b/i.test(pick) || /^(?:no|none|needs work)\b/i.test(pick)) return 'rejected';
+  if (/^[A-Z]\d?\s*[:-]\s/.test(pick)) return 'best';
+  return 'accepted';
+}
+
 /** The verdict of one pick, or null for a skipped answer. */
 export function pickVerdict(pick: string | undefined, card: string, key: string, policy: boolean, siblings: readonly string[] = []): Verdict | null {
   const decision = decidePick(pick, card, key, policy, siblings);
@@ -102,8 +122,8 @@ export function pickVerdict(pick: string | undefined, card: string, key: string,
 
 /* ---- the hub ---- */
 
-export interface HubCard { id: string; title?: string; kind?: string; img?: string[]; switch?: { items: [string, string][] }[] }
-export interface HubSpec { title?: string; cards: HubCard[] }
+export interface HubCard { id: string; title?: string; kind?: string; img?: string[]; switch?: { items: [string, string][] }[]; options?: (string | { label: string })[] }
+export interface HubSpec { title?: string; subject?: string; cards: HubCard[] }
 export interface Answer { id: string; picks: Record<string, { pick?: string; note?: string; text?: string }>; received: string; void?: boolean }
 
 export function loadSpec(hubDir: string, id: string): HubSpec | null {
@@ -179,12 +199,17 @@ export function hubRows(o: Options, report: Report['hub']): VerdictRow[] {
       const card = spec?.cards.find((c) => c.id === key);
       const text = p.pick ?? p.text;
       const policy = rule?.policy === true || (rule === undefined && cardImages(card).length === 0);
+      const scoresNothing = rule === undefined || (rule.tool === null && rule.perKey === undefined);
       let decision: PickDecision;
+      let fromLabel = false;
       try {
         decision = decidePick(p.pick, answer.id, key, policy, spec?.cards.map((c) => c.id));
       } catch (e) {
-        if (e instanceof UnmappedPick) { report.unmapped.push(e.message); continue; }
-        throw e;
+        if (!(e instanceof UnmappedPick)) throw e;
+        const own = (card?.options ?? []).some((x) => (typeof x === 'string' ? x : x.label) === e.pick);
+        if (!scoresNothing || !own) { report.unmapped.push(e.message); continue; }
+        decision = ownOptionVerdict(e.pick);
+        fromLabel = true;
       }
       if (typeof decision !== 'string') { report.skipped.push({ id: `hub:${stem}:${key}`, why: decision.why }); continue; }
       const verdict = decision;
@@ -194,12 +219,13 @@ export function hubRows(o: Options, report: Report['hub']): VerdictRow[] {
       const tool = rule?.perKey?.[key] !== undefined ? rule.perKey[key] ?? null : rule?.tool ?? null;
       const recipe = recipeFor(shown, o.drafts);
       if (recipe !== null) report.joined += 1;
-      const pickNote = verdict === 'liked' || verdict === 'rejected' ? '' : text === undefined ? '' : ` - ${clip(text, 80)}`;
+      // a verdict read from the label keeps the label, whatever it is: "rejected" alone would not say that he kept today's
+      const pickNote = !fromLabel && (verdict === 'liked' || verdict === 'rejected') ? '' : text === undefined ? '' : ` - ${clip(text, 80)}`;
       const row: VerdictRow = {
         id: `hub:${stem}:${key}`,
         at: answer.received.slice(0, 19),
         source: 'hub',
-        subject: rule?.subject ?? 'other',
+        subject: rule?.subject ?? SPEC_SUBJECTS[spec?.subject ?? ''] ?? 'other',
         verdict,
         what: clip(`${spec?.title ?? answer.id} / ${card?.title ?? key}${pickNote}`, 200),
         words: (p.note ?? '').trim(),
