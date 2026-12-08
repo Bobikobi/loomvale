@@ -5991,3 +5991,9 @@ Model: Claude Opus 5.5. Link: track #1204.
 **Open:** the doors read small beside her (figure to door opening 2.4, was 1.8): checked at the houses step. The frame rule of 06.12 (a step of 4 device px, D on dense screens) was picked for a 3/4 kit pixel and is unchanged though no kit pixel is uneven now.
 **Retry when:** the figure reads too large beside the houses once they are redone. Supersedes the 50 of 2026-11-29 and the 3/4 of 2026-12-06 for the size; the per-screen frame rule stands.
 Model: Claude Sonnet 5.5 (the fix desk).
+
+## 2026-12-08 ✅ The target arrow sits over the figure's head when its spot would lie on the body (the manager)
+**What:** `game/src/target-arrow.ts`: where the arrow set over a target meets the figure's box, it moves above the head, 2 art px clear of the hair; the figure runs from the first to the last inked row of the frame shown (the soles lie below the sprite's own y).
+**Result:** at the wake spot, with the herb right below, the old arrow lay across the torso and read as a fault in the figure's drawing.
+**Not kept:** ❌ drawing the arrow under the figure: at the same spot it vanished whole, behind the body and the grass that hides the feet. **Retry when:** the arrow gets a shape that reads from behind the body.
+Model: Claude Sonnet 5.5 (the fix desk).

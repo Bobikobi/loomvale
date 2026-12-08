@@ -142,6 +142,7 @@ import { frameBoxShare } from '../painted-scale';
 import { keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
+import { arrowSpot, inkRows, type Drawn } from '../target-arrow';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
@@ -5119,7 +5120,31 @@ export class WorldScene extends Phaser.Scene {
       app.ui.setPrompt(label);
     }
     this.marker.setVisible(!!t);
-    if (t) this.marker.setPosition(t.marker?.x ?? t.tile[0] * T + T / 2, t.marker?.y ?? (t.tile[1] + 1) * T - t.top - 1);
+    if (!t) return;
+    // never over the figure (target-arrow.ts): where the target's spot would lie on the body, over the head
+    const at = arrowSpot({ x: t.marker?.x ?? t.tile[0] * T + T / 2, y: t.marker?.y ?? (t.tile[1] + 1) * T - t.top - 1 }, this.figureDrawn());
+    this.marker.setPosition(at.x, at.y);
+  }
+
+  /** The hair and soles rows of each frame of the figure read so far. */
+  private readonly inkOfFrame = new Map<string, [number, number]>();
+
+  /** The figure as drawn now, from the first to the last row of its frame that holds anything. */
+  private figureDrawn(): Drawn {
+    const p = this.player;
+    const f = p.frame;
+    const key = `${p.texture.key}:${f.name}`;
+    let rows = this.inkOfFrame.get(key);
+    if (!rows) {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [f.cutWidth, f.cutHeight];
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      rows = inkRows(ctx.getImageData(0, 0, f.cutWidth, f.cutHeight).data, f.cutWidth, f.cutHeight);
+      this.inkOfFrame.set(key, rows);
+    }
+    const y = (row: number) => p.y + (row - f.height * p.originY) * Math.abs(p.scaleY);
+    return { x: p.x, head: y(rows[0]), soles: y(rows[1]) };
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
