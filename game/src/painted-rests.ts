@@ -3,8 +3,9 @@
  * is sunk into it. The kind is data per piece (`game/painted/<scene>.rests.json`, written by looking at the pieces), and the cast pass reads it (cast.ts Rest).
  *
  * A sunk piece also gets its ground lip (L16): the ground seems to rise a little over its lower edge. Its own picture loses its bottom 1 to 3 art px, ragged along
- * the edge, so the land's own ground shows there, lit and shaded as the ground around it is (no second copy of the ground is drawn); the row just above the cut
- * is darkened a little, the thin seam where the stone meets the earth. Pure, so a test can hold the lip's height and the seam with no scene.
+ * the edge and always through the dark outline drawn there, so the land's own ground shows, lit and shaded as the ground around it is (no second copy of the ground
+ * is drawn); the top row of the lip keeps a thin see-through shade, the seam where the earth meets the stone, on the ground's side, so no hard outline is left.
+ * Pure, so a test can hold the lip's height and the seam with no scene.
  */
 import type { Rest } from './cast';
 
@@ -16,8 +17,11 @@ export interface Rests {
   embedded: number[];
 }
 
-/** The lip: its least and greatest height in art px, how many columns its height takes to change, the seam's darkening (a share kept of the colour), and the least rows a column must show to take a lip. */
-export const LIP = { min: 1, max: 3, every: 4, seam: 0.78, keep: 3 } as const;
+/**
+ * The lip: its least and greatest height in art px, how many columns its height takes to change, the least rows a column must show to take a lip, how dark a pixel
+ * is (a share of the piece's median lightness) to count as the outline the lip must cover, and the seam's shade (its alpha, black) on the lip's top row.
+ */
+export const LIP = { min: 1, max: 3, every: 4, keep: 3, dark: 0.6, seam: 0.3 } as const;
 
 /** A piece's kind from the land's file; standing when the land has none or does not name it. */
 export function restOf(rests: Rests | undefined, i: number): Rest {
@@ -58,36 +62,55 @@ export function lipHeights(run: ArrayLike<number>, seed: number): Int8Array {
   return out;
 }
 
+/** A pixel's lightness for the outline test (0..255, the usual luma weights). */
+function luma(rgba: ArrayLike<number>, at: number): number {
+  return 0.299 * rgba[at]! + 0.587 * rgba[at + 1]! + 0.114 * rgba[at + 2]!;
+}
+
 /**
- * Cuts the lip into a piece's pixels in place (RGBA, `w` x `h`): in each column the bottom `lip` solid rows turn clear (the ground shows), and the solid pixel just
- * above them keeps LIP.seam of its colour (the seam). Returns the heights it cut, per column. `normal` (the piece's normal map, the same size) is cleared with it.
+ * Cuts the lip into a piece's pixels in place (RGBA, `w` x `h`): in each column the bottom `lip` solid rows turn to the ground, at least the dark outline drawn at
+ * the column's bottom (up to LIP.max), and the top row of the lip keeps the seam, a black at LIP.seam alpha the ground shows through. Returns the heights it cut,
+ * per column. `normal` (the piece's normal map, the same size) is cut with it, the seam's pixel facing up.
  */
 export function cutLip(rgba: Uint8ClampedArray, w: number, h: number, seed: number, normal?: Uint8ClampedArray): Int8Array {
   const bottom = new Int32Array(w).fill(-1);
   const top = new Int32Array(w).fill(-1);
+  const light: number[] = [];
   for (let c = 0; c < w; c++) {
     for (let y = 0; y < h; y++) {
-      if ((rgba[(y * w + c) * 4 + 3] ?? 0) < 128) continue;
+      const at = (y * w + c) * 4;
+      if ((rgba[at + 3] ?? 0) < 128) continue;
       if (top[c]! < 0) top[c] = y;
       bottom[c] = y;
+      light.push(luma(rgba, at));
     }
   }
+  light.sort((a, b) => a - b);
+  const dark = (light[light.length >> 1] ?? 0) * LIP.dark;
   const run = new Int32Array(w);
   for (let c = 0; c < w; c++) run[c] = bottom[c]! < 0 ? 0 : bottom[c]! - top[c]! + 1;
   const lip = lipHeights(run, seed);
   for (let c = 0; c < w; c++) {
-    const n = lip[c]!;
-    if (n <= 0) continue;
+    if (lip[c]! <= 0) continue;
     const b = bottom[c]!;
+    // the outline at the column's bottom: the dark solid pixels from the bottom up
+    let o = 0;
+    while (o < LIP.max && b - o >= 0 && (rgba[((b - o) * w + c) * 4 + 3] ?? 0) >= 128 && luma(rgba, ((b - o) * w + c) * 4) < dark) o++;
+    const n = Math.min(Math.max(lip[c]!, o), LIP.max, Math.floor(run[c]! / 3));
+    lip[c] = n;
     for (let y = b; y > b - n && y >= 0; y--) {
       const at = (y * w + c) * 4;
-      rgba[at + 3] = 0;
-      if (normal) normal[at + 3] = 0;
-    }
-    const s = b - n;
-    if (s >= 0 && (rgba[(s * w + c) * 4 + 3] ?? 0) >= 128) {
-      const at = (s * w + c) * 4;
-      for (let k = 0; k < 3; k++) rgba[at + k] = Math.round(rgba[at + k]! * LIP.seam);
+      const seam = y === b - n + 1;
+      rgba[at] = 0;
+      rgba[at + 1] = 0;
+      rgba[at + 2] = 0;
+      rgba[at + 3] = seam ? Math.round(255 * LIP.seam) : 0;
+      if (normal) {
+        normal[at] = 128;
+        normal[at + 1] = 128;
+        normal[at + 2] = 255;
+        normal[at + 3] = rgba[at + 3]!;
+      }
     }
   }
   return lip;

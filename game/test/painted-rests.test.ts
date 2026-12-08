@@ -34,28 +34,48 @@ describe("a sunk piece's ground lip (L16)", () => {
     expect(lip[3]).toBeLessThanOrEqual(2);
   });
 
-  test("the cut clears the column's bottom rows and darkens the seam above them", () => {
-    const w = 8;
-    const h = 12;
+  const piece = (w: number, h: number, outline = 0): { rgba: Uint8ClampedArray; normal: Uint8ClampedArray } => {
     const rgba = new Uint8ClampedArray(w * h * 4);
     const normal = new Uint8ClampedArray(w * h * 4);
     for (let y = 2; y < h; y++) for (let x = 0; x < w; x++) {
-      rgba.set([200, 180, 160, 255], (y * w + x) * 4);
-      normal.set([128, 128, 255, 255], (y * w + x) * 4);
+      const v = y >= h - outline ? 30 : 200;
+      rgba.set([v, v - 20, v - 40 < 0 ? 0 : v - 40, 255], (y * w + x) * 4);
+      normal.set([100, 140, 220, 255], (y * w + x) * 4);
     }
+    return { rgba, normal };
+  };
+
+  test("the cut turns the column's bottom rows to the ground, the top one a thin see-through seam, and keeps the stone above", () => {
+    const w = 8;
+    const h = 12;
+    const { rgba, normal } = piece(w, h);
     const lip = cutLip(rgba, w, h, 9, normal);
     for (let x = 0; x < w; x++) {
       const n = lip[x]!;
-      expect(n).toBeGreaterThanOrEqual(1);
-      for (let y = h - n; y < h; y++) {
+      expect(n).toBeGreaterThanOrEqual(LIP.min);
+      expect(n).toBeLessThanOrEqual(LIP.max);
+      const seam = (h - n) * w + x;
+      expect(rgba[seam * 4 + 3]).toBe(Math.round(255 * LIP.seam));
+      expect(normal[seam * 4 + 3]).toBe(Math.round(255 * LIP.seam));
+      for (let y = h - n + 1; y < h; y++) {
         expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
         expect(normal[(y * w + x) * 4 + 3]).toBe(0);
       }
-      const seam = (h - n - 1) * w + x;
-      expect(rgba[seam * 4 + 3]).toBe(255);
-      expect(rgba[seam * 4]).toBe(Math.round(200 * LIP.seam));
-      // the row above the seam keeps its colour
+      // the stone above the lip keeps its colour: no line is drawn on it
       expect(rgba[(seam - w) * 4]).toBe(200);
+      expect(rgba[(seam - w) * 4 + 3]).toBe(255);
+    }
+  });
+
+  test('the lip always covers the dark outline at the bottom, up to its greatest height', () => {
+    const w = 40;
+    const h = 20;
+    const { rgba } = piece(w, h, 3);
+    const lip = cutLip(rgba, w, h, 5);
+    for (let x = 0; x < w; x++) {
+      expect(lip[x]).toBe(3);
+      // no outline pixel is left solid
+      for (let y = h - 3; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBeLessThan(128);
     }
   });
 });

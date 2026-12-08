@@ -86,7 +86,9 @@ export const SHADOW = { contact: 0.45, ink: 0x1b1a2e } as const;
  * How a caster meets the ground (the owner, 07.12, light rules L15 and L16): it stands on its feet (a figure, a tree, a
  * post), lies along the ground (a fallen log, a branch), or is sunk into it (a half-buried stone, a root). A standing
  * thing's rows are heights over its feet; a lying thing's rows are the ground it covers, each a little height over its
- * own column's bottom; a sunk thing is almost all below the ground and casts next to nothing.
+ * own column's bottom; a sunk thing is almost all below the ground and casts nothing past itself (the owner 07.12 20:0x:
+ * "almost no cast shadow at the contact"): on a painted land the ground's lip and the seam under it are its contact
+ * (painted-rests.ts), in the classic door its contact line.
  */
 export type Rest = 'standing' | 'lying' | 'embedded';
 
@@ -96,19 +98,20 @@ export type Rest = 'standing' | 'lying' | 'embedded';
  * pixels over the ground) of the point that throws it, and the pass draws it in the band that height falls in:
  * `s` the share of the shadow's full depth, `blur` the share of the layer's edge blur (the clear sky's 1.8 px). The
  * depth at the contact is `deep` times the hour's shadow depth, so the near band is darker than the flat cast of
- * 20.10 and the far end lighter. `lie` and `sunk`: a lying or sunk thing's height over its column's bottom, as a
- * share of the rows it shows.
+ * 20.10 and the far end lighter. The bands' heights are read against the figure's 50 art px: a hand's breadth at the
+ * contact, then to the knee, to the chest, and above (a fallen log's top lies in the second band, so its shadow is
+ * strong and sharp, the owner's ask). `lie`: a lying thing's height over its column's bottom, as a share of the rows
+ * it shows.
  */
 export const FALLOFF = {
   bands: [
-    { to: 2, s: 1, blur: 0 },
-    { to: 8, s: 0.84, blur: 0.4 },
-    { to: 24, s: 0.7, blur: 0.8 },
+    { to: 4, s: 1, blur: 0 },
+    { to: 16, s: 0.84, blur: 0.4 },
+    { to: 40, s: 0.7, blur: 0.8 },
     { to: Number.POSITIVE_INFINITY, s: 0.58, blur: 1.25 },
   ],
   deep: 1.25,
-  lie: 0.6,
-  sunk: 0.15,
+  lie: 0.5,
 } as const;
 
 /** The band a height falls in (FALLOFF.bands), 0 at the contact. */
@@ -408,7 +411,8 @@ export function maskOfAlpha(alpha: Uint8Array, w: number, h: number): Mask {
  */
 export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow {
   if (!sun.up || mask.feet < 0) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: mask.feet - mask.h, z: [] };
-  if (rest !== 'standing') return lyingShadowOf(mask, sun, rest === 'lying' ? FALLOFF.lie : FALLOFF.sunk);
+  if (rest === 'embedded') return { spans: [], minX: 0, maxX: -1, height: 0, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: [] };
+  if (rest === 'lying') return lyingShadowOf(mask, sun, FALLOFF.lie);
   const spans: ShadowSpan[] = [];
   const zs: number[] = [];
   let minX = Number.POSITIVE_INFINITY;
@@ -437,9 +441,9 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
 }
 
 /**
- * The shadow of a thing lying along the ground or sunk into it (L15, L16): its rows are the ground it covers, so each
- * pixel stays on its own row and is swept away from the sun by its height over its column's bottom row (`share` of the
- * rows between them, FALLOFF.lie or .sunk). The shadow hugs the side away from the sun, short and near the contact; at
+ * The shadow of a thing lying along the ground (L15): its rows are the ground it covers, so each pixel stays on its own
+ * row and is swept away from the sun by its height over its column's bottom row (`share` of the rows between them,
+ * FALLOFF.lie). The shadow hugs the side away from the sun, short and near the contact; at
  * every swept point the height is the lowest that reaches it, so the strength is the nearest occluder's.
  */
 function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {

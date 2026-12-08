@@ -378,10 +378,11 @@ describe('strength and blur by the height that throws the shadow (L15)', () => {
     expect(Math.min(...lying.spans.map((sp) => sp.y))).toBeLessThanOrEqual(-3);
   });
 
-  test('a sunk stone casts next to nothing past itself', () => {
+  test('a sunk stone casts nothing past itself and keeps its contact (L16: the lip and the seam are its contact)', () => {
     const stone = maskOfAlpha(new Uint8Array(8 * 6).fill(1), 8, 6);
     const sunk = shadowOf(stone, morning, 'embedded');
-    expect(Math.max(...sunk.spans.map((sp) => -sp.x))).toBeLessThanOrEqual(1);
+    expect(sunk.spans).toHaveLength(0);
+    expect(sunk.contact).toEqual([[0, 7]]);
   });
 });
 

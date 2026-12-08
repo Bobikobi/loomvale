@@ -338,7 +338,8 @@ export class CastLayer {
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
       const shadow = mine ? this.shadowOfMany(maskKey, frame, density, flip, mine, own, rest) : this.shadowFor(maskKey, frame, density, flip, sun, own, rest);
-      if (!shadow || shadow.spans.length === 0) continue;
+      // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
+      if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
       if (caster.mode === 'moving') {
         this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, mine && this.nightTint ? this.nightTint(mine[0]!.add) : undefined);
         placed.add(caster);
