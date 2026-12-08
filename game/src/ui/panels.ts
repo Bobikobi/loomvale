@@ -461,7 +461,7 @@ export function openBag(ui: UI): void {
         h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[1]!.map(slotButton)),
       ),
       h('div', { class: 'worn-side' },
-        h('div', { class: 'kit-effects' }, kitEffects(s).map((e) => h('span', null, `${e.label} `, h('b', null, `+${e.value}%`)))),
+        h('div', { class: 'kit-effects' }, kitEffects(s).filter((e) => e.value !== 0).map((e) => h('span', null, `${e.label} `, h('b', null, `+${e.value}%`)))),
         set ? h('div', { class: 'kit-set' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
       ),
     ), bag());
