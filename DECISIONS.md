@@ -6116,3 +6116,8 @@ Model: Claude Sonnet 5.5.
 **Chosen:** an effect taken from a video or a picture keeps its source resolution as an alpha layer; it is recoloured into the game's warm gold family or the shared ramps, never downscaled to the art grid. Reduced motion and the frame-rate budget hold as for the ring.
 **Retry when:** an effect fights the pixel world in a frame the owner judges; that effect alone gets a card. Tree: none: how effects are drawn, nothing a player grows in.
 Model: Claude Opus 5.5.
+## 2026-12-08 ✅ The walls are asked about every moving caster's shadow, not the figure's alone: an animal's evening shadow was drawn on the wall's face from behind it (public #1047)
+**Tried:** `stepStrips` asked the occluders about the box of the figure's own shadow only (2026-12-06). It now asks for each moving caster's shown shadow, at that caster's depth (`CastLayer.eachOwnShadow`).
+**Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
+**Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
+**Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.

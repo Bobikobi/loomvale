@@ -254,11 +254,9 @@ export class CastLayer {
     return this.casters.find((c) => c.image === image);
   }
 
-  /** A moving caster's own shadow as it shows now, undefined when none does: it reaches past the caster's frame, so what stands in front of the caster is asked about its box too. */
-  ownShadowOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Phaser.GameObjects.Image | undefined {
-    const caster = this.of(image);
-    const shown = caster && this.owns.get(caster)?.image;
-    return shown?.visible ? shown : undefined;
+  /** Each moving caster's own shadow as it shows now, with the caster: it reaches past the caster's frame, so what stands in front of the caster is asked about its box too. */
+  eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void {
+    for (const [caster, own] of this.owns) if (own.image.visible) fn(caster.image, own.image);
   }
 
   /** Drops every caster, for a rescan after the scene adds or removes a kind of thing. */
