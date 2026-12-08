@@ -15,7 +15,7 @@
       "class": "core/reedwork",
       "family": "reed",
       "tier": 2,
-      "sprite": "core/base-kit:items/branch",
+      "sprite": "core/base-kit:items/reed-sandals",
       "weight": 1,
       "wear": {
         "slot": "feet",

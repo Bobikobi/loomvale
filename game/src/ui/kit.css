@@ -1041,7 +1041,8 @@
   }
 
   .panel.split-window .worn-stage .kit-toggle {
-    bottom: 106px;
+    top: 10px;
+    bottom: auto;
   }
 
   .panel.split-window .kit-grid-room {
