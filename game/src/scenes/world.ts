@@ -139,7 +139,7 @@ import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage 
 import { frameBoxShare } from '../painted-scale';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
-import { arrowSpot, topRow } from '../target-arrow';
+import { arrowSpot, inkRows, type Drawn } from '../target-arrow';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
@@ -4775,28 +4775,29 @@ export class WorldScene extends Phaser.Scene {
     this.marker.setVisible(!!t);
     if (!t) return;
     // never over the figure (target-arrow.ts): where the target's spot would lie on the body, over the head
-    const at = arrowSpot({ x: t.marker?.x ?? t.tile[0] * T + T / 2, y: t.marker?.y ?? (t.tile[1] + 1) * T - t.top - 1 }, this.player, this.figureTall());
+    const at = arrowSpot({ x: t.marker?.x ?? t.tile[0] * T + T / 2, y: t.marker?.y ?? (t.tile[1] + 1) * T - t.top - 1 }, this.figureDrawn());
     this.marker.setPosition(at.x, at.y);
   }
 
-  /** Where the hair starts in each frame of the figure read so far. */
-  private readonly hairRows = new Map<string, number>();
+  /** The hair and soles rows of each frame of the figure read so far. */
+  private readonly inkOfFrame = new Map<string, [number, number]>();
 
-  /** The figure's height as drawn now, in world pixels: from the base up to the first row of the frame that holds anything. */
-  private figureTall(): number {
+  /** The figure as drawn now, from the first to the last row of its frame that holds anything. */
+  private figureDrawn(): Drawn {
     const p = this.player;
     const f = p.frame;
     const key = `${p.texture.key}:${f.name}`;
-    let row = this.hairRows.get(key);
-    if (row === undefined) {
+    let rows = this.inkOfFrame.get(key);
+    if (!rows) {
       const c = document.createElement('canvas');
       [c.width, c.height] = [f.cutWidth, f.cutHeight];
       const ctx = c.getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-      row = topRow(ctx.getImageData(0, 0, f.cutWidth, f.cutHeight).data, f.cutWidth, f.cutHeight);
-      this.hairRows.set(key, row);
+      rows = inkRows(ctx.getImageData(0, 0, f.cutWidth, f.cutHeight).data, f.cutWidth, f.cutHeight);
+      this.inkOfFrame.set(key, rows);
     }
-    return (f.height * p.originY - row) * Math.abs(p.scaleY);
+    const y = (row: number) => p.y + (row - f.height * p.originY) * Math.abs(p.scaleY);
+    return { x: p.x, head: y(rows[0]), soles: y(rows[1]) };
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
