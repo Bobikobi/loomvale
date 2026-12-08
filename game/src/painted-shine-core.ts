@@ -248,11 +248,11 @@ export const SWEEP = {
   /** the pictures one sweep is cut into */
   frames: 16,
   /** world px of the view's travel for one cycle */
-  travel: 80,
+  travel: 200,
   /** seconds for one cycle with the view at rest */
-  seconds: 7,
-  /** the share of a cycle a piece is mid-sweep */
-  duty: 0.3,
+  seconds: 15,
+  /** the share of a cycle a piece is mid-sweep: a rare extra on top of the standing highlight */
+  duty: 0.12,
 } as const;
 
 /** What the band's core adds to a channel (0..1) at full gain, on top of the still glint. */
@@ -260,6 +260,74 @@ export const BAND_ADD: Readonly<Record<ShineClass, number>> = { glass: 0.26, met
 
 /** The band's headroom on a source texel: lower than the still glint's top, because the hour's grade lifts a sunlit texel by up to a fifth before the band is added. */
 export const BAND_TOP = 0.82;
+
+/**
+ * The standing highlight (round 2, 08.12: a light that only passes is not seen in an ordinary moment). While the sun is up every shiny piece carries a patch of its light on the sun's side: the top of a
+ * wet stone, the sunward edge of a lamp post, the sunward upper corner of a pane. It blends the piece's own pixels toward the sun's colour, never past `STAND_TOP`, so it can be strong and still not burn.
+ */
+export const STAND_ALPHA: Readonly<Record<ShineClass, number>> = { glass: 0.55, metal: 0.65, wet: 0.55 };
+export const STAND_TOP = 232 / 255;
+
+/** Where the sun stands across a piece, 0 its left edge to 1 its right, in tenths, from the table's shear: it walks over the piece with the hour. */
+export const sunAcross = (sl: number): number => Math.round(clamp(0.5 + 0.3 * sl, 0.15, 0.85) * 10) / 10;
+
+export function standAlpha(cls: ShineClass, elev: number, sun: readonly number[], s: number): number {
+  return STAND_ALPHA[cls] * faceGain(elev, sun) * clamp(s);
+}
+
+/** The standing highlight's shape on a piece's reflective texels (`bandTexels`), 0..255, for the sun standing at `at`. */
+export function standShape(cls: ShineClass, w: number, h: number, texels: Uint8Array, at: number, rgba?: ArrayLike<number>): Uint8Array {
+  const out = new Uint8Array(w * h);
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let i = 0; i < texels.length; i++) {
+    if (!texels[i]) continue;
+    const x = i % w, y = Math.floor(i / w);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (x1 < x0) return out;
+  if (cls === 'metal') {
+    for (let y = y0; y <= y1; y++) {
+      const row: number[] = [];
+      for (let x = x0; x <= x1; x++) if (texels[y * w + x]) row.push(y * w + x);
+      for (const i of at < 0.5 ? row.slice(0, 2) : row.slice(-2)) out[i] = 255;
+    }
+    return out;
+  }
+  if (cls === 'wet') {
+    for (let x = x0; x <= x1; x++) {
+      const col: number[] = [];
+      for (let y = y0; y <= y1; y++) if (texels[y * w + x]) col.push(y * w + x);
+      const d = Math.abs((x - x0) / Math.max(1, x1 - x0) - at);
+      const v = d <= 0.22 ? 255 : d < 0.4 ? Math.round((255 * (0.4 - d)) / 0.18) : 0;
+      if (v) for (const i of col.slice(0, Math.ceil(col.length * 0.45))) out[i] = v;
+    }
+    // it follows the stone's own grain: the brighter facets of the patch take it whole, the cracks and the shade a third, so it reads as wet gloss and never as a cap of snow
+    if (rgba) {
+      const patch: number[] = [];
+      for (let i = 0; i < out.length; i++) if (out[i]) patch.push(i);
+      const mid = patch.map((i) => lumaAt(rgba, i)).sort((a, b) => a - b)[Math.floor(patch.length / 2)]!;
+      for (const i of patch) if (lumaAt(rgba, i) < mid || Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!) > 215) out[i] = Math.round(out[i]! * 0.35);
+    }
+    return out;
+  }
+  for (let i = 0; i < texels.length; i++) {
+    if (!texels[i]) continue;
+    const bx = (i % w - x0) / Math.max(1, x1 - x0);
+    const d = (at < 0.5 ? bx : 1 - bx) + (Math.floor(i / w) - y0) / Math.max(1, y1 - y0);
+    out[i] = d <= 0.9 ? 255 : d <= 1.15 ? 120 : 0;
+  }
+  return out;
+}
+
+/** The piece's pixels as they stand with the highlight on them: what the sweep's headroom is measured on. */
+export function underStand(cls: ShineClass, rgba: ArrayLike<number>, stand: Uint8Array): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(rgba);
+  for (let i = 0; i < stand.length; i++) {
+    const a = (stand[i]! / 255) * STAND_ALPHA[cls];
+    if (a) for (let c = 0; c < 3; c++) out[i * 4 + c] = out[i * 4 + c]! + a * Math.max(0, STAND_TOP * 255 - out[i * 4 + c]!);
+  }
+  return out;
+}
 
 /** The view's travel that moves the sheen: sideways in whole, up and down by half (world px). */
 export const travelOf = (scrollX: number, scrollY: number): number => scrollX + 0.5 * scrollY;
@@ -276,13 +344,16 @@ export function bandAlpha(cls: ShineClass, elev: number, sun: readonly number[],
   return BAND_ADD[cls] * classGain(cls, elev, sun) * clamp(s) * afternoonLift(elev);
 }
 
-/** The texels the band may cross, 1 each: a window's panes and a lantern's glass, a post's metal past its dark outline, the upper two thirds of a wet stone. */
+/** A stone in the river is painted with its own ring of water and foam: those texels are the water's and take none of the stone's light. */
+const watery = (rgba: ArrayLike<number>, i: number): boolean => rgba[i * 4 + 2]! - rgba[i * 4]! > 24;
+
+/** The texels the band may cross, 1 each: a window's panes and a lantern's glass, a post's metal past its dark outline, the upper two thirds of a wet stone (its water ring left out). */
 export function bandTexels(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, opt: { lit?: boolean; skip?: (x: number, y: number) => boolean } = {}): Uint8Array {
   if (cls === 'glass') return glassShape(rgba, w, h, 0, opt.lit).map((v) => (v ? 1 : 0));
   const out = new Uint8Array(w * h);
   for (let x = 0; x < w; x++) {
     const col: number[] = [];
-    for (let y = 0; y < h; y++) if (opaque(rgba, y * w + x)) col.push(y * w + x);
+    for (let y = 0; y < h; y++) if (opaque(rgba, y * w + x) && !(cls === 'wet' && watery(rgba, y * w + x))) col.push(y * w + x);
     const reach = cls === 'wet' ? Math.ceil(col.length * 0.66) : col.length;
     for (const i of col.slice(0, reach)) if (lumaAt(rgba, i) > 40 && !opt.skip?.(x, Math.floor(i / w))) out[i] = 1;
   }
@@ -323,14 +394,14 @@ export function bandShape(cls: ShineClass, rgba: ArrayLike<number>, w: number, h
 export const LEAF_KINDS: ReadonlySet<string> = new Set(['oak', 'bush']);
 export const FLECK = {
   /** the most spots a crown has */
-  spots: 6,
+  spots: 7,
   /** winks a second a spot may give while the gust is over it, and the share of one it is lit */
   rate: 0.9,
-  duty: 0.22,
+  duty: 0.35,
   /** the gust's swing (leanSignal over the wind's strength) from which leaves turn to the light */
-  gust: 0.4,
-  /** what a wink adds at its peak */
-  add: 0.3,
+  gust: 0.25,
+  /** how far a wink takes its leaves toward the sun's colour at its peak */
+  alpha: 0.8,
 } as const;
 
 /** How lit a spot is now, 0 to 1. */
@@ -343,9 +414,8 @@ export function fleckAt(swing: number, seconds: number, seed: number): number {
 
 /**
  * Where a crown's leaves may wink: bright texels of its upper three quarters, well inside it (a leaning frame shifts it a few px and the spot stays on leaves), apart from one another.
- * Each carries the room it has under the headroom top.
  */
-export function leafSpots(rgba: ArrayLike<number>, w: number, h: number, seed: number): { x: number; y: number; room: number }[] {
+export function leafSpots(rgba: ArrayLike<number>, w: number, h: number, seed: number): { x: number; y: number }[] {
   const IN = 5;
   const found: { x: number; y: number; luma: number }[] = [];
   for (let y = IN; y < Math.min(h - IN, h * 0.75); y += 2) {
@@ -362,12 +432,11 @@ export function leafSpots(rgba: ArrayLike<number>, w: number, h: number, seed: n
   };
   const bright = found.filter((f) => f.luma >= floor).sort((a, b) => mix(a) - mix(b));
   const want = Math.min(FLECK.spots, 1 + Math.floor((w * h) / 2500));
-  const out: { x: number; y: number; room: number }[] = [];
+  const out: { x: number; y: number }[] = [];
   for (const f of bright) {
     if (out.length >= want) break;
     if (out.some((o) => Math.hypot(o.x - f.x, o.y - f.y) < 14)) continue;
-    const i = (f.y * w + f.x) * 4;
-    out.push({ x: f.x, y: f.y, room: Math.max(0, HEADROOM_TOP - Math.max(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!) / 255) });
+    out.push({ x: f.x, y: f.y });
   }
   return out;
 }

@@ -1,9 +1,9 @@
 /**
- * The leaves' flicker on the painted land (painted-shine-core.ts has the rule and the numbers): a few small ADD flecks on each crown in view, lit as the gust passes it. A crown's spots are read from its
+ * The leaves' flicker on the painted land (painted-shine-core.ts has the rule and the numbers): a few small flecks of the sun's colour on each crown in view, lit as the gust passes it. A crown's spots are read from its
  * own texels once, when it first comes into view, one crown a frame.
  */
 import * as Phaser from 'phaser';
-import { FLECK, LEAF_KINDS, afternoonLift, faceGain, fleckAt, glintColour, leafSpots } from './painted-shine-core';
+import { FLECK, LEAF_KINDS, STAND_TOP, faceGain, fleckAt, glintColour, leafSpots } from './painted-shine-core';
 import { leanSignal, type Wind } from './wind';
 
 const ART = 4;
@@ -14,7 +14,7 @@ interface Crown {
   spr: Phaser.GameObjects.Sprite;
   /** the texture the spots were read from */
   read: string;
-  spots: { x: number; y: number; room: number; seed: number; img?: Phaser.GameObjects.Image }[];
+  spots: { x: number; y: number; seed: number; img?: Phaser.GameObjects.Image }[];
 }
 
 export class PaintedFlecks {
@@ -32,12 +32,12 @@ export class PaintedFlecks {
       if (spr && LEAF_KINDS.has(o.kind) && o.h >= 30) this.crowns.push({ o, spr, read: '', spots: [] });
     }
     if (!world.textures.exists(TEX)) {
-      // a leaf's worth of light: 5 x 3 art px, soft at its ends
+      // a few leaves' worth of light: 7 x 5 art px, soft at its edges
       const c = document.createElement('canvas');
-      c.width = 5;
-      c.height = 3;
+      c.width = 7;
+      c.height = 5;
       const ctx = c.getContext('2d')!;
-      for (const [x, y, w, h, a] of [[1, 0, 3, 3, 0.55], [0, 1, 5, 1, 0.55], [1, 1, 3, 1, 1]] as const) {
+      for (const [x, y, w, h, a] of [[2, 0, 3, 5, 0.55], [0, 1, 7, 3, 0.55], [1, 1, 5, 3, 0.8], [2, 2, 3, 1, 1]] as const) {
         ctx.clearRect(x, y, w, h);
         ctx.fillStyle = `rgba(255,255,255,${a})`;
         ctx.fillRect(x, y, w, h);
@@ -48,9 +48,9 @@ export class PaintedFlecks {
 
   step(on: boolean, elev: number, sun: readonly number[], s: (x: number, y: number) => number, seconds: number, wind: Wind): void {
     const view = this.world.cameras.main.worldView;
-    const gain = on ? faceGain(elev, sun) * afternoonLift(elev) * FLECK.add : 0;
+    const gain = on ? faceGain(elev, sun) * FLECK.alpha : 0;
     const colour = glintColour(sun);
-    const tint = Phaser.Display.Color.GetColor(Math.round(colour[0] * 255), Math.round(colour[1] * 255), Math.round(colour[2] * 255));
+    const tint = Phaser.Display.Color.GetColor(...(colour.map((v) => Math.round(v * STAND_TOP * 255)) as [number, number, number]));
     let reads = 1;
     this.lit = 0;
     for (const c of this.crowns) {
@@ -66,13 +66,13 @@ export class PaintedFlecks {
       for (const p of c.spots) {
         const x = left + (p.x + 0.5) / ART;
         const y = top + (p.y + 0.5) / ART;
-        const a = seen ? Math.min(p.room, gain * fleckAt(swing, seconds, p.seed) * s(x, y)) : 0;
+        const a = seen ? gain * fleckAt(swing, seconds, p.seed) * s(x, y) : 0;
         if (a <= 0.02) {
           p.img?.setVisible(false);
           continue;
         }
         if (!p.img) {
-          p.img = this.world.add.image(x, y, TEX).setScale(1 / ART).setBlendMode(Phaser.BlendModes.ADD);
+          p.img = this.world.add.image(x, y, TEX).setScale(1 / ART);
           this.world.noCast.add(p.img);
         }
         p.img.setPosition(x, y).setVisible(true).setAlpha(a).setTint(tint).setDepth(c.spr.depth + 0.01);

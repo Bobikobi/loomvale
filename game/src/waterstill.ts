@@ -363,6 +363,11 @@ ${DARK}
   vec2 off = a + 0.5 - floor(mid); // a sharp line two art px thick, its ends tapered
   float streak = step(abs(off.y), 1.0) * clamp((6.5 - abs(off.x)) / 2.5, 0.0, 1.0);
   float room = 1.0 - 0.6 * clamp(litD, 0.0, 1.0); // brighter water has less room under white
+  // and the foam along the banks on the sun's side is lit while the sun is up (the field's red grows from the shore into the water; the quad's y runs up)
+  vec2 near = vec2(2.0) / uGrid;
+  vec2 into = vec2(texture2D(uField, uvA + vec2(near.x, 0.0)).r - texture2D(uField, uvA - vec2(near.x, 0.0)).r, texture2D(uField, uvA + vec2(0.0, near.y)).r - texture2D(uField, uvA - vec2(0.0, near.y)).r);
+  float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
+  add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   gl_FragColor = vec4(add, 1.0);
 }`;

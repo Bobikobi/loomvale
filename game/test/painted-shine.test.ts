@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import data from '../src/painted-shine.json';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
 const LATE = { elev: 0.54, sun: [1.1, 0.8, 0.5] };
@@ -187,8 +187,8 @@ describe('the sheen that moves', () => {
   };
   test('a piece is mid-sweep for its duty of the time and no more, and the walk alone moves it on', () => {
     let lit = 0;
-    for (let k = 0; k < 7000; k++) if (sweepAt(0, k / 1000, 0.13) >= 0) lit++;
-    expect(lit / 7000).toBeCloseTo(SWEEP.duty, 2);
+    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(0, k / 1000, 0.13) >= 0) lit++;
+    expect(lit / (SWEEP.seconds * 1000)).toBeCloseTo(SWEEP.duty, 2);
     expect(SWEEP.duty).toBeLessThanOrEqual(0.35);
     expect(sweepAt(0, 0, 0)).toBe(0);
     expect(sweepAt((SWEEP.travel * SWEEP.duty) / 2, 0, 0)).toBeCloseTo(0.5, 5);
@@ -235,5 +235,37 @@ describe('the sheen that moves', () => {
       expect(p.y).toBeLessThan(75);
     }
     for (const a of spots) for (const b of spots) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe('the standing highlight', () => {
+  test('a river stone\'s painted ring of water takes none of it', () => {
+    const px = new Uint8Array(4 * 6 * 4);
+    for (let i = 0; i < 24; i++) px.set(i < 8 ? [30, 100, 110, 255] : [120, 110, 90, 255], i * 4);
+    const t = bandTexels('wet', px, 4, 6);
+    expect(t.slice(0, 8).every((v) => v === 0)).toBe(true);
+    expect(t.slice(8, 12).every((v) => v === 1)).toBe(true);
+  });
+  const all = (w: number, h: number): Uint8Array => new Uint8Array(w * h).fill(1);
+  const share = (m: Uint8Array): number => m.filter((v) => v === 255).length / m.length;
+  test('every class carries well over 6% of its texels at full strength, at any hour of the day', () => {
+    for (const sl of [-1.4, 0.22, 1.4]) {
+      for (const cls of ['glass', 'metal', 'wet'] as const) expect(share(standShape(cls, 12, 12, all(12, 12), sunAcross(sl)))).toBeGreaterThan(0.12);
+    }
+  });
+  test('it lies on the sun\'s side and walks with the hour', () => {
+    const cx = (m: Uint8Array): number => {
+      let s = 0, n = 0;
+      m.forEach((v, i) => { s += v * (i % 12); n += v; });
+      return s / n;
+    };
+    for (const cls of ['glass', 'metal', 'wet'] as const) expect(cx(standShape(cls, 12, 12, all(12, 12), sunAcross(-1.4)))).toBeLessThan(cx(standShape(cls, 12, 12, all(12, 12), sunAcross(1.4))));
+  });
+  test('the blend never takes a channel past the top, and a pixel already past it stays', () => {
+    const px = new Uint8Array([40, 40, 60, 255, 252, 230, 200, 255]);
+    const out = underStand('wet', px, new Uint8Array([255, 255]));
+    expect(out[0]).toBeGreaterThan(40 + 0.9 * STAND_ALPHA.wet * (STAND_TOP * 255 - 40));
+    expect(out[0]).toBeLessThanOrEqual(Math.round(STAND_TOP * 255));
+    expect(out[4]).toBe(252);
   });
 });
