@@ -111,7 +111,8 @@ import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '.
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SNAP, SNAP_LEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
-import { flashFrames, hitstopMs } from '../feel';
+import { WINDUP_MARK, STRIKES, blowOf, lightest, windupPixels, sheetPoint, streakAlpha, streakRuns, windupShown, windupStill } from '../fight-feel';
+import { hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -622,7 +623,7 @@ export class WorldScene extends Phaser.Scene {
     art?: {
       watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
       /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until it backs off at `freed` */
-      bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; contact?: boolean; landed?: boolean };
+      bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; warn?: boolean; contact?: boolean; landed?: boolean };
       /** a feint under way before the leap: its crouch, its wait and its circle (bite-plan.ts) */
       feint?: { found: FoundCreature; start: number; plan: BitePlan };
       /** the number of the bite already planned in this hunt, and when the last leap or snap began (the kernel's hurt starts one only when none was planned) */
@@ -684,6 +685,11 @@ export class WorldScene extends Phaser.Scene {
   private readonly figure = new ClipPlayer();
   /** the "!" over a predator that has just seen the player */
   private bang!: Phaser.GameObjects.Image;
+  /** the mark over a wolf winding up to bite (fight-feel.ts `windupShown`) */
+  private windup!: Phaser.GameObjects.Image;
+  /** the figure's last blow while its streak shows (`drawStreak`), and the layer it is drawn on */
+  private swing?: { key: string; at: number; stopMs: number; colour: number };
+  private streakGfx?: Phaser.GameObjects.Graphics;
   /** the ground a drawn wolf runs on, and the mends and camp it was worked out for */
   private wolfGround: { key: string; walk: (x: number, y: number) => boolean } | undefined;
   /** the song asked for last */
@@ -791,6 +797,9 @@ export class WorldScene extends Phaser.Scene {
     this.marker = this.add.image(0, 0, 'fx-arrow').setOrigin(0.5, 1).setDepth(DEPTH.marker).setVisible(false);
     this.tweens.add({ targets: this.marker, displayOriginY: 7, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
+    // drawn at art-pixel grain, so the painted land keeps it (it hides the coarse 16 px effects)
+    this.windup = this.add.image(0, 0, 'fx-windup').setOrigin(0.5, 1).setScale(0.25).setDepth(DEPTH.fx).setVisible(false);
+    keptInPainted.add(this.windup);
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x172a52, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.shade);
     // the night outside the lantern's light: the hole is the light, the dark reaches past any screen
     const far = 2048;
@@ -1027,6 +1036,9 @@ export class WorldScene extends Phaser.Scene {
       px(PALETTE.paper, 1, 8, 2);
       px(PALETTE.ink, 3, 8);
       px(PALETTE.ink, 1, 9, 2);
+    });
+    make('fx-windup', WINDUP_MARK.w, WINDUP_MARK.h, () => {
+      for (const p of windupPixels()) px(p.fill ? WOLF_EYES.red : PALETTE.ink, p.x, p.y);
     });
     // a pale X for each eye of a fallen player (G33): it has to read on a face in the dark
     make('fx-cross', 3, 3, () => {
@@ -2899,7 +2911,7 @@ export class WorldScene extends Phaser.Scene {
     for (const e of events) {
       if (!('striker' in e)) continue;
       const verb = verbOfOutcome(e);
-      if (verb) this.playClip(verb);
+      if (verb && this.playClip(verb) && verb === 'strike') this.landStrike(blowOf(e, RICH.motion)?.stopMs ?? 0);
     }
   }
 
@@ -3121,6 +3133,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawFishing(s, time);
     this.drawBusy(s);
     this.drawClip(time);
+    this.drawStreak(time);
     this.gripFrame(this.time.now);
     this.updatePrompt(s);
     this.haunt(s, time);
@@ -3808,7 +3821,7 @@ export class WorldScene extends Phaser.Scene {
     art.dir = dir;
     const timing = timingOf(found);
     const shape = plan ?? { ...planFor(h.rule?.id ?? '', 0, timing), tell: sinkMs(timing) };
-    art.bite = { found, start: now, plan: shape, stop: hitstopMs(RICH.motion, true) };
+    art.bite = { found, start: now, plan: shape, stop: hitstopMs(RICH.motion, true), warn: plan !== undefined };
     art.lastLeap = now;
     art.trail = [];
     delete art.root;
@@ -3861,16 +3874,65 @@ export class WorldScene extends Phaser.Scene {
     return reach;
   }
 
-  /** The figure's blow on a drawn wolf: its picture holds for the hit-stop and shows white for the flash frames (feel.ts, fights only). */
+  /**
+   * What each outcome of a fight does the frame it is told (fight-feel.ts `blowOf`): its sounds, and for the figure's blow that lands on a
+   * drawn wolf, the wolf's picture held for the hit-stop and shown white for the flash frames. The bite's snap has one source: a leap or
+   * snap drawn for it makes its own.
+   */
   private hitBeat(events: readonly GameEvent[]): void {
-    if (!RICH.motion) return;
+    const now = this.time.now;
     for (const e of events) {
-      if (e.e !== 'hit' || e.striker.side !== 'player' || e.struck.side !== 'foe') continue;
-      const h = this.hazards.find((x) => x.rule?.id === e.struck.id);
-      if (!h?.art || !h.spr.visible) continue;
-      const now = this.time.now;
-      h.art.freezeUntil = now + hitstopMs(RICH.motion, e.kind === 'critical');
-      this.effects.flash(h.spr, (flashFrames(RICH.motion) * 1000) / 60, now);
+      const blow = blowOf(e, RICH.motion);
+      if (!blow) continue;
+      const wolf = this.hazards.find((x) => x.rule?.id === (blow.foe ?? blow.from));
+      const drawn = blow.by === 'foe' && wolf !== undefined && this.leaptNow(wolf, now);
+      for (const s of blow.sounds) if (!(drawn && s.id === 'snap')) sound.sfx(s.id, { gain: s.gain, pan: 0 });
+      if (!blow.foe || !wolf?.art || !wolf.spr.visible) continue;
+      wolf.art.freezeUntil = now + blow.stopMs;
+      if (blow.flashMs > 0) this.effects.flash(wolf.spr, blow.flashMs, now);
+    }
+  }
+
+  /**
+   * The figure's strike clip starts on its contact frame, held for the hit-stop: the kernel has landed the blow already, so the picture,
+   * the flash, the number and the sound share one frame. The streak behind the fist is cut from the sheet's own lightest colour there.
+   */
+  private landStrike(stopMs: number): void {
+    const found = this.figure.current;
+    const strike = found && STRIKES[found.key];
+    if (!found || !strike) return;
+    const now = this.time.now;
+    this.figure.land(found, now, strike.contact, stopMs);
+    this.drawClip(now);
+    const [fx, fy] = strike.path[strike.path.length - 1]!;
+    const around: number[] = [];
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) {
+        const c = this.textures.getPixel(fx + dx, fy + dy, found.key, strike.contact);
+        if (c && c.alpha > 200) around.push((c.red << 16) | (c.green << 8) | c.blue);
+      }
+    const colour = lightest(around);
+    if (RICH.motion && colour !== undefined) this.swing = { key: found.key, at: now, stopMs, colour };
+  }
+
+  /** The swing streak under way, drawn after the figure's clip: three places of the fist, tail to hand, then gone (fight-feel.ts). */
+  private drawStreak(now: number): void {
+    this.streakGfx?.clear();
+    const k = this.swing;
+    if (!k) return;
+    const alpha = streakAlpha(now - k.at, k.stopMs);
+    const strike = STRIKES[k.key];
+    if (!strike || alpha <= 0 || this.figure.current?.key !== k.key) {
+      this.swing = undefined;
+      return;
+    }
+    const p = this.player;
+    this.streakGfx ??= this.add.graphics();
+    this.streakGfx.setDepth(p.depth + 0.1);
+    const path = strike.path.map((at) => sheetPoint(p, at));
+    for (const r of streakRuns(path)) {
+      this.streakGfx.lineStyle((1 + 2 * r.k) * p.scaleX, k.colour, alpha * (0.2 + 0.65 * r.k));
+      this.streakGfx.lineBetween(r.x0, r.y0, r.x1, r.y1);
     }
   }
 
@@ -4259,6 +4321,7 @@ export class WorldScene extends Phaser.Scene {
     const chase = s.state.player.chase;
     const since = chase ? s.tick - chase.since : -1;
     let alarmed: (typeof this.hazards)[number] | undefined;
+    let winding: (typeof this.hazards)[number] | undefined;
     let flinch: [number, number] = [0, 0];
     const now = this.time.now;
     this.trailGfx?.clear();
@@ -4301,6 +4364,7 @@ export class WorldScene extends Phaser.Scene {
         // the drawn wolf (#847): the sheet of its heading, walk while it moves and idle while it stands; the glow sits on its own eye
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
+        if (hunting && spr.visible && (RICH.motion ? windupShown(h.art, now) : windupStill(nextBiteAt(this.b, chase) - s.tick))) winding = h;
         // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
         const inBiteSheet = h.art.bite !== undefined || (h.art.feint !== undefined && found === h.art.feint.found);
         const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
@@ -4326,14 +4390,9 @@ export class WorldScene extends Phaser.Scene {
       const flared = awake && hunting ? flareAt(since) : 0;
       flare?.setPosition(eyes.x, eyes.y).setAngle(eyes.angle).setAlpha(flared).setVisible(flared > 0);
     }
-    this.bang.setVisible(alarmed !== undefined);
-    if (alarmed) {
-      const found = alarmed.art?.found;
-      const head = found?.head && alarmed.art?.foot ? creaturePoint(alarmed.art.foot.x, alarmed.art.foot.y, found, found.head, baseOf(alarmed.spr)) : undefined;
-      // over the drawn head, not over the frame's empty top
-      if (head) this.bang.setPosition(Math.round(head.x), Math.round(head.y - 5));
-      else this.bang.setPosition(Math.round(alarmed.spr.x), Math.round(alarmed.spr.y - alarmed.spr.displayHeight - 2));
-    }
+    // one mark over a head: the wind-up's takes the place of the "!"
+    this.markOver(this.bang, winding === alarmed ? undefined : alarmed, 5);
+    this.markOver(this.windup, winding, 2);
     if (flinch[0] !== this.flinch[0] || flinch[1] !== this.flinch[1]) {
       this.flinch = flinch;
       if (!this.falling) this.standOnFeet();
@@ -4378,6 +4437,17 @@ export class WorldScene extends Phaser.Scene {
     const lunge = RICH.motion ? SNAP.px : 0;
     art.back = easeBack(art.back ?? [0, 0], biteStand(dx, dy, T / 2 + 2 + lunge, T + SNAP.rest, T, heading), this.game.loop.delta);
     return art.back;
+  }
+
+  /** Stands a mark `gap` over a hazard's drawn head, or hides it. */
+  private markOver(mark: Phaser.GameObjects.Image, over: (typeof this.hazards)[number] | undefined, gap: number): void {
+    mark.setVisible(over !== undefined);
+    if (!over) return;
+    const found = over.art?.found;
+    const head = found?.head && over.art?.foot ? creaturePoint(over.art.foot.x, over.art.foot.y, found, found.head, baseOf(over.spr)) : undefined;
+    // over the drawn head, not over the frame's empty top
+    if (head) mark.setPosition(Math.round(head.x), Math.round(head.y - gap));
+    else mark.setPosition(Math.round(over.spr.x), Math.round(over.spr.y - over.spr.displayHeight - 2));
   }
 
   /**

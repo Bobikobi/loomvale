@@ -414,3 +414,16 @@ describe('the run clip is drawn for the distance walked', () => {
     expect(runFrame(100, 240, 0)).toBe(0);
   });
 });
+
+describe('a landed blow', () => {
+  test('starts on its contact frame, holds there for the hit-stop and plays out', () => {
+    const player = new ClipPlayer();
+    const found = { key: 'chars/elf_strike_left', flip: false, frames: 9, frame_ms: 100 } as Parameters<ClipPlayer['land']>[0];
+    player.land(found, 1000, 4, 50);
+    expect(player.frameAt(1000)?.frame).toBe(4);
+    expect(player.frameAt(1049)?.frame).toBe(4);
+    expect(player.frameAt(1140)?.frame).toBe(4);
+    expect(player.frameAt(1150)?.frame).toBe(5);
+    expect(player.frameAt(1551)).toBeUndefined();
+  });
+});
