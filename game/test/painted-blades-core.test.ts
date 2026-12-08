@@ -284,6 +284,17 @@ describe("the grass that hides a body is the meadow's own, fixed in the world (o
     }
   });
 
+  it('a body walking up or down gains or loses no whole blade at once: the hidden height of a column changes a little at a time', () => {
+    for (const ax of [300, 911, 2048]) {
+      let was: Map<number, number> | undefined;
+      for (let ay = 400; ay <= 440; ay += 0.5) {
+        const now = new Map([...line(ax, ay)].filter(([x, t]) => Math.abs(x - ax) <= 12 && Number.isFinite(t)).map(([x, t]) => [x, ay - t] as const));
+        if (was) for (const [x, h] of now) if (was.has(x)) expect(Math.abs(h - was.get(x)!)).toBeLessThanOrEqual(3);
+        was = now;
+      }
+    }
+  });
+
   it('a capped body is cut no higher than its cap, and never along a ruled line', () => {
     const e = footEdge(pools, tops, { ax: 300, ay: 400, hw: 14 }, all, 9)!;
     let run = 0;

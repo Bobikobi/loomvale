@@ -97,6 +97,8 @@ export interface Pools {
   pieces: BladePiece[];
   tall: number[][];
   short: number[];
+  /** the widest drawing, art px */
+  maxW: number;
 }
 
 export function poolsOf(pieces: BladePiece[]): Pools {
@@ -106,7 +108,7 @@ export function poolsOf(pieces: BladePiece[]): Pools {
     if (p.tall) tall[p.edge ? 1 : 0]!.push(i);
     else short.push(i);
   });
-  return { pieces, tall, short };
+  return { pieces, tall, short, maxW: Math.max(0, ...pieces.map((p) => p.w)) };
 }
 
 /**
@@ -384,10 +386,11 @@ export function capTip(tip: number, footY: number, bodyH: number, share: number)
 
 /**
  * The grass that hides a body's foot is the meadow's own: a fine grid of slots fixed in the world, each seeded by its cell and never by the body (owner 08.12: a skirt of blades that travelled
- * with the body read as grass walking with it). Nothing is drawn for a slot; the body is cut along the tips of the slots in a band `depth` art px in front of its feet, so a moving body passes
- * behind grass that stands still. `spread` columns each way close the gaps between a drawing's strands; `reach` is how far past the feet's width the cut is worked out.
+ * with the body read as grass walking with it). Nothing is drawn for a slot; the body is cut along the tips of the slots in a band from `behind` art px behind its feet to `depth` in front of
+ * them, so a moving body passes behind grass that stands still. A slot's height grows and shrinks over `fade` px at the band's two ends, so a body walking up or down never gains or loses a whole
+ * blade at once; `lift` px are added to a drawing's height. `spread` columns each way close the gaps between its strands; `reach` is how far past the feet's width the cut is worked out.
  */
-export const FOOT = { w: 6, h: 2, depth: 4, spread: 2, reach: 15 } as const;
+export const FOOT = { w: 6, h: 2, behind: 4, depth: 12, fade: 6, lift: 2, spread: 2, reach: 15 } as const;
 
 /** The slot of a world cell: its foot, drawing and turn depend on the cell alone. */
 export function footSlot(pools: Pools, cx: number, cy: number): Spec {
@@ -398,6 +401,21 @@ export function footSlot(pools: Pools, cx: number, cy: number): Spec {
   const edge = tall && n < NC;
   const set = tall ? pools.tall[edge ? 1 : 0]! : pools.short;
   return { kind: 'T', cx, cy, ax, ay, tall, edge, piece: set[Math.floor(hash(cx, cy, 81) * set.length)]!, flip: hash(cx, cy, 82) < 0.5, tie: hash(cx, cy, 83) * 0.001 };
+}
+
+/** the slots already worked out, per land's drawings: a slot never changes, so a frame only looks it up */
+const slotsMade = new WeakMap<Pools, Map<number, Spec>>();
+
+function slotAt(pools: Pools, cx: number, cy: number): Spec {
+  let made = slotsMade.get(pools);
+  if (!made) slotsMade.set(pools, (made = new Map()));
+  const key = cy * 65536 + cx;
+  let s = made.get(key);
+  if (!s) {
+    if (made.size > 20_000) made.clear();
+    made.set(key, (s = footSlot(pools, cx, cy)));
+  }
+  return s;
 }
 
 /** A drawing's topmost opaque row in each of its columns, -1 where the column is empty. */
@@ -438,18 +456,20 @@ export function footEdge(
   const w = 2 * reach + 1;
   const first = x0 - FOOT.spread;
   const raw = new Float32Array(w + 2 * FOOT.spread).fill(Infinity);
-  const maxW = Math.max(...pools.pieces.map((p) => p.w));
-  for (let cy = Math.floor(body.ay / FOOT.h) - 1; cy <= Math.ceil((body.ay + FOOT.depth) / FOOT.h); cy++) {
+  const maxW = pools.maxW;
+  for (let cy = Math.floor((body.ay - FOOT.behind) / FOOT.h) - 1; cy <= Math.ceil((body.ay + FOOT.depth) / FOOT.h); cy++) {
     for (let cx = Math.floor((first - maxW) / FOOT.w) - 1; cx <= Math.ceil((first + raw.length + maxW) / FOOT.w); cx++) {
-      const s = footSlot(pools, cx, cy);
-      if (s.ay < body.ay || s.ay >= body.ay + FOOT.depth || !meadow(s.ax, s.ay)) continue;
+      const s = slotAt(pools, cx, cy);
+      const d = s.ay - body.ay;
+      const k = Math.min(1, (d + FOOT.behind) / FOOT.fade, (FOOT.depth - d) / FOOT.fade);
+      if (k <= 0 || !meadow(s.ax, s.ay)) continue;
       const p = pools.pieces[s.piece]!;
       const t = tops(s.piece);
       const left = Math.round(s.ax - p.w / 2);
       for (let c = 0; c < p.w; c++) {
         const r = t[s.flip ? p.w - 1 - c : c]!;
         const i = left + c - first;
-        if (r >= 0 && i >= 0 && i < raw.length) raw[i] = Math.min(raw[i]!, s.ay - p.h + r);
+        if (r >= 0 && i >= 0 && i < raw.length) raw[i] = Math.min(raw[i]!, s.ay - (p.h - r + FOOT.lift) * k);
       }
     }
   }
