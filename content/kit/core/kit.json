@@ -10050,7 +10050,8 @@
         "density": 4,
         "ramps": [
           "linen",
-          "wood"
+          "wood",
+          "red"
         ],
         "source": {
           "spec": "tools/kit-gen/gear-icons.json",
@@ -10105,9 +10106,9 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "fire",
           "red",
-          "wood"
+          "wood",
+          "linen"
         ],
         "source": {
           "spec": "tools/kit-gen/gear-icons.json",
@@ -10120,8 +10121,8 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "wood",
-          "bark"
+          "linen",
+          "wood"
         ],
         "source": {
           "spec": "tools/kit-gen/gear-icons.json",

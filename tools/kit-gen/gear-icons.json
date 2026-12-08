@@ -20,15 +20,16 @@
   {
    "name": "woven_reed_coat",
    "ref": "content/kit/ceosisrael/items/travellers_cap.png",
-   "what": "a long coat of layered woven reeds with two short sleeves, hanging open",
+   "what": "a long coat woven of dry reeds, hanging open, two short sleeves",
    "width": 64,
    "height": 64,
    "style": "rich",
    "ramps": [
     "linen",
-    "wood"
+    "wood",
+    "red"
    ],
-   "detail": "an A shape wider at the hem, rows of overlapping reed fringe, a dark cord tie at the chest; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "detail": "red-dyed cord stitched along the seams, the front edges and the cuffs; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
    "subject": "item_woven_reed_coat",
    "verb": "still",
    "view": "three-quarter"
@@ -84,16 +85,16 @@
   {
    "name": "lucky_charm",
    "ref": "content/kit/ceosisrael/items/travellers_cap.png",
-   "what": "a round lucky charm: a knotted ring on a looped cord with one small feather hanging below",
+   "what": "a sharp knapped flint flake on a red-dyed cord",
    "width": 64,
    "height": 64,
    "style": "rich",
    "ramps": [
-    "fire",
     "red",
-    "wood"
+    "wood",
+    "linen"
    ],
-   "detail": "a bold open ring with crossed threads inside, a red bead, a cord loop above, one pale feather below; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "detail": "the cord wrapped tight round the top of the flake, a short knot, no open loop; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
    "subject": "item_lucky_charm",
    "verb": "still",
    "view": "three-quarter"
@@ -101,15 +102,15 @@
   {
    "name": "satchel",
    "ref": "content/kit/ceosisrael/items/travellers_cap.png",
-   "what": "a leather satchel with a wide flap and a shoulder strap arching over it",
+   "what": "a shoulder satchel of coarse woven cloth with a rope strap",
    "width": 64,
    "height": 64,
    "style": "rich",
    "ramps": [
-    "wood",
-    "bark"
+    "linen",
+    "wood"
    ],
-   "detail": "a wide squat bag, the flap with one buckle, a thick strap loop above with no thin gaps; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "detail": "a folded flap tied with a cord, a thick twisted rope strap; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
    "subject": "item_satchel",
    "verb": "still",
    "view": "three-quarter"
