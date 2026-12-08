@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import data from '../src/painted-shine.json';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
 const LATE = { elev: 0.54, sun: [1.1, 0.8, 0.5] };
@@ -176,5 +176,64 @@ describe('what shines on the valley: the four classes only', () => {
     const v = (data as unknown as Record<string, ShineData>)['valley-v1']!;
     expect(v.windows).toHaveLength(9);
     expect(v.lamps).toHaveLength(8);
+  });
+});
+
+describe('the sheen that moves', () => {
+  const flat = (w: number, h: number, v: number): Uint8Array => {
+    const px = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) px.set([v, v, v, 255], i * 4);
+    return px;
+  };
+  test('a piece is mid-sweep for its duty of the time and no more, and the walk alone moves it on', () => {
+    let lit = 0;
+    for (let k = 0; k < 7000; k++) if (sweepAt(0, k / 1000, 0.13) >= 0) lit++;
+    expect(lit / 7000).toBeCloseTo(SWEEP.duty, 2);
+    expect(SWEEP.duty).toBeLessThanOrEqual(0.35);
+    expect(sweepAt(0, 0, 0)).toBe(0);
+    expect(sweepAt((SWEEP.travel * SWEEP.duty) / 2, 0, 0)).toBeCloseTo(0.5, 5);
+  });
+  test('walking at 364 ms a tile a sweep lasts 0.3 to 0.6 s', () => {
+    const perSecond = 16 / 0.364 / SWEEP.travel + 1 / SWEEP.seconds;
+    expect(SWEEP.duty / perSecond).toBeGreaterThan(0.3);
+    expect(SWEEP.duty / perSecond).toBeLessThan(0.6);
+  });
+  test('the band crosses from one side to the other, nothing at its two ends, and never past the headroom top', () => {
+    const w = 30, h = 8;
+    const px = flat(w, h, 100);
+    const t = bandTexels('metal', px, w, h);
+    const none = new Uint8Array(w * h);
+    const centre = (m: Uint8Array): number => {
+      let s = 0, n = 0;
+      m.forEach((v, i) => { s += v * (i % w); n += v; });
+      return s / n;
+    };
+    expect(bandShape('metal', px, w, h, t, none, 0).every((v) => v === 0)).toBe(true);
+    expect(bandShape('metal', px, w, h, t, none, 1).every((v) => v === 0)).toBe(true);
+    expect(centre(bandShape('metal', px, w, h, t, none, 0.3))).toBeLessThan(centre(bandShape('metal', px, w, h, t, none, 0.7)));
+    const bright = flat(w, h, 235);
+    const m = bandShape('metal', bright, w, h, t, none, 0.5);
+    expect(235 / 255 + (Math.max(...m) / 255) * BAND_ADD.metal).toBeLessThanOrEqual(HEADROOM_TOP);
+  });
+  test('a wet stone lights its upper two thirds only', () => {
+    const t = bandTexels('wet', flat(6, 9, 100), 6, 9);
+    expect(t.slice(0, 36).every((v) => v === 1)).toBe(true);
+    expect(t.slice(36).every((v) => v === 0)).toBe(true);
+  });
+  test('leaves wink only while the gust is over them, and a small part of that time', () => {
+    for (let k = 0; k < 100; k++) expect(fleckAt(FLECK.gust, k / 10, 0)).toBe(0);
+    let lit = 0;
+    for (let k = 0; k < 10000; k++) if (fleckAt(0.8, k / 900, 0) > 0) lit++;
+    expect(lit / 10000).toBeCloseTo(FLECK.duty, 1);
+  });
+  test('a crown\'s spots are few, inside it and apart', () => {
+    const spots = leafSpots(flat(90, 100, 120), 90, 100, 3);
+    expect(spots.length).toBeGreaterThan(0);
+    expect(spots.length).toBeLessThanOrEqual(FLECK.spots);
+    for (const p of spots) {
+      expect(p.x).toBeGreaterThanOrEqual(5);
+      expect(p.y).toBeLessThan(75);
+    }
+    for (const a of spots) for (const b of spots) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(14);
   });
 });
