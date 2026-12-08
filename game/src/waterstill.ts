@@ -137,6 +137,8 @@ uniform vec3 uHold; // look.ts waterHold: the excess of the night's colour taken
 uniform vec3 uSun;
 uniform vec2 uL;
 uniform float uSparkle;
+uniform float uDash;
+uniform float uTravel;
 uniform float uWarm;
 uniform float uLane;
 uniform float uDark;
@@ -352,6 +354,15 @@ ${DARK}
   }
   add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid;
   add += uSun * uWarm * road * 0.03 * dim * sMid;
+  // the glints that read at game size: a short level dash of light, one to a cell at most, lit for a moment and drifting as it goes; the view's travel winks them, so the river answers the walk
+  vec2 dc = floor(a / vec2(30.0, 16.0));
+  float dk = t * 0.4 + uTravel * 0.7 + hash(dc) * 9.0;
+  vec2 turn = vec2(floor(dk) * 3.1, floor(dk) * 1.7);
+  float life = clamp(fract(dk) / 0.55, 0.0, 1.0);
+  vec2 mid = (dc + 0.25 + 0.5 * vec2(hash(dc + turn), hash(dc.yx + turn))) * vec2(30.0, 16.0) + vec2(5.0 * life - 2.5, 0.0);
+  float streak = 1.0 - smoothstep(0.75, 1.15, length((a + 0.5 - mid) / vec2(5.5, 1.7)));
+  float room = 1.0 - 0.6 * clamp(litD, 0.0, 1.0); // brighter water has less room under white
+  add += streak * step(hash(dc * 1.9 + turn), 0.4) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.5 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   gl_FragColor = vec4(add, 1.0);
 }`;
 }

@@ -376,8 +376,6 @@ uniform float uNTop;
 uniform float uStage;
 uniform vec3 uMeans;
 uniform float uSparkle;
-uniform float uDash;
-uniform float uTravel;
 uniform float uWarm;
 uniform vec2 uL;
 varying vec2 outTexCoord;
@@ -603,15 +601,6 @@ void main () {
     // a glint keeps the sun's brightness and a quarter of its colour: the low sun's full orange turned the river's hue 1.5 degrees off the standard at 17:30
     vec3 glint = vec3((uSun.x + uSun.y + uSun.z) / 3.0) + (uSun - vec3((uSun.x + uSun.y + uSun.z) / 3.0)) * 0.25;
     c += (g * uSpec * (0.5 + 2.2 * band) + point_ * (0.35 + 1.6 * uSpec) * (0.4 + 0.9 * band)) * glint * (1.0 - 0.8 * uFade / 0.45 * shade);
-    // the glints that read at game size: a short level dash of light, one to a cell at most, lit for a moment and drifting as it goes; the view's travel winks them, so the river answers the walk
-    vec2 cell = floor(p / vec2(34.0, 18.0));
-    float clock = uTime * 0.4 + uTravel * 0.7 + h2(cell) * 9.0;
-    vec2 turn = vec2(floor(clock) * 3.1, floor(clock) * 1.7);
-    float life = clamp(fract(clock) / 0.45, 0.0, 1.0);
-    vec2 centre = (cell + 0.25 + 0.5 * vec2(h2(cell + turn), h2(cell.yx + turn))) * vec2(34.0, 18.0) + vec2(5.0 * life - 2.5, 0.0);
-    float dash = 1.0 - smoothstep(0.75, 1.15, length((floor(p) + 0.5 - centre) / vec2(5.5, 1.7)));
-    float lit = step(h2(cell * 1.9 + turn), 0.22) * sin(3.14159 * life) * dash * uDash * (1.0 - 0.8 * uFade / 0.45 * shade);
-    c = mix(c, max(c, glint / max(max(glint.x, glint.y), max(glint.z, 1e-4)) * 0.93), clamp(lit * 0.75, 0.0, 1.0));
     // foam at the banks and round the things that stand in the water, in the holes of the 25.10 foam
     float foamd = dv.g * 255.0 / 4.0;
     float f = flow(1.0, q, v * 0.85, 4.6, 0.77, vec2(1.0, 1.3), uMeans.y);
@@ -965,7 +954,6 @@ export class PaintedMount {
   /** how much the high sun has burnt the fog off the dry ground (fogform.ts burnOf): 0 at 17:30, 1 at 13:00 */
   private fogBurn = 0;
   private sparkleOfWater = 0;
-  private dashOfWater = 0;
   private warmOfWater = 0;
   private sunDir: [number, number] = [-1, 0];
   private waterStage = 6;
@@ -1458,8 +1446,6 @@ export class PaintedMount {
           set('uFade', this.hold.has('shadow') ? 0 : this.fadeOfWater);
           set('uSpec', this.specOfWater);
           set('uSparkle', this.sparkleOfWater);
-          set('uDash', this.hold.has('nosweep') || this.hold.has('noshine') ? 0 : this.dashOfWater);
-          set('uTravel', travelOf(this.world.cameras.main.scrollX, this.world.cameras.main.scrollY) / SWEEP.travel);
           set('uWarm', this.warmOfWater);
           set('uL', this.sunDir);
           set('uTime', this.waterTime);
@@ -3751,6 +3737,12 @@ export class PaintedMount {
   /** The shine's step: the hour's sun and the strength of it where each piece stands (the weather's share, less the cloud over it). */
   private stepShine(): void {
     const l = this.lit;
+    const cam = this.world.cameras.main;
+    if (this.still) {
+      // the river's dashes of light are the sun's as the glass's glint is, and the view's travel winks them
+      this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
+      this.still.travel = travelOf(cam.scrollX, cam.scrollY) / SWEEP.travel;
+    }
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
@@ -3759,7 +3751,6 @@ export class PaintedMount {
     }
     if (!this.shine) return;
     const nosun = this.hold.has('nosun');
-    const cam = this.world.cameras.main;
     const move = this.hold.has('nosweep') ? undefined : { travel: travelOf(cam.scrollX, cam.scrollY), seconds: this.waterTime };
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.shine.step(true, l.elev, l.sun, l.sl, strength, move);
@@ -3823,7 +3814,6 @@ export class PaintedMount {
     // the water's glitter is the sun's too: its low-sun curve times the weather's share of the sun (a cloud's local shade is the cast shadows' and the glass's, the shader takes the weather only)
     this.specOfWater = l.spec * this.sunWeather;
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;
-    this.dashOfWater = faceGain(l.elev, l.sun) * this.sunWeather;
     this.warmOfWater = warmthOf(l);
     this.sunDir = [l.L3[0], l.L3[1]];
     this.fogOf = l.fog ?? (this.hold.has('fogland') ? (this.scene.fogland ?? { bottom: 0.14, top: 0.46 }) : undefined);

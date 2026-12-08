@@ -256,7 +256,10 @@ export const SWEEP = {
 } as const;
 
 /** What the band's core adds to a channel (0..1) at full gain, on top of the still glint. */
-export const BAND_ADD: Readonly<Record<ShineClass, number>> = { glass: 0.3, metal: 0.24, wet: 0.18 };
+export const BAND_ADD: Readonly<Record<ShineClass, number>> = { glass: 0.26, metal: 0.18, wet: 0.24 };
+
+/** The band's headroom on a source texel: lower than the still glint's top, because the hour's grade lifts a sunlit texel by up to a fifth before the band is added. */
+export const BAND_TOP = 0.82;
 
 /** The view's travel that moves the sheen: sideways in whole, up and down by half (world px). */
 export const travelOf = (scrollX: number, scrollY: number): number => scrollX + 0.5 * scrollY;
@@ -288,7 +291,7 @@ export function bandTexels(cls: ShineClass, rgba: ArrayLike<number>, w: number, 
 
 /**
  * One picture of the sweep, 0..255, at `pos` (0 the band just off one side, 1 just off the other). `still` is the still glint's shape: the two together never take a texel past the headroom top.
- * A pane is small, so its band is wide and lights most of it at once.
+ * A pane and a small stone are small, so their band is wide and lights most of them at once.
  */
 export function bandShape(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, texels: Uint8Array, still: Uint8Array, pos: number): Uint8Array {
   const out = new Uint8Array(w * h);
@@ -298,7 +301,7 @@ export function bandShape(cls: ShineClass, rgba: ArrayLike<number>, w: number, h
   for (let i = 0; i < texels.length; i++) if (texels[i]) { lo = Math.min(lo, along(i)); hi = Math.max(hi, along(i)); }
   if (!(hi >= lo)) return out;
   const span = hi - lo + 1;
-  const wide = Math.max(3, span * (cls === 'glass' ? 0.65 : 0.28));
+  const wide = Math.max(3, span * (cls === 'glass' || (cls === 'wet' && span < 40) ? 0.65 : cls === 'wet' ? 0.28 : 0.2));
   const core = wide * 0.5;
   const at = lo - wide + pos * (hi - lo + 2 * wide);
   for (let i = 0; i < texels.length; i++) {
@@ -307,7 +310,7 @@ export function bandShape(cls: ShineClass, rgba: ArrayLike<number>, w: number, h
     if (d >= wide) continue;
     const v = d <= core ? 255 : Math.round((255 * (wide - d)) / (wide - core));
     const base = Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!) / 255;
-    const room = HEADROOM_TOP - base - (still[i]! / 255) * worstAdd(cls);
+    const room = BAND_TOP - base - (still[i]! / 255) * worstAdd(cls);
     out[i] = Math.min(v, Math.floor((255 * Math.max(0, room)) / (BAND_ADD[cls] * 1.7)));
   }
   return out;
