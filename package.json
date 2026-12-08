@@ -78,6 +78,7 @@
     "balance": "tsx tools/src/balance/cli.ts",
     "valley:inventory": "tsx tools/src/valley-inventory-cli.ts",
     "valley:angles": "tsx tools/src/angles/cli.ts",
+    "clip:gate": "tsx tools/src/clip-gate.ts",
     "valley:deadmap": "tsx tools/src/dead-screens-cli.ts",
     "tree:coverage": "tsx tools/src/tree/cli.ts",
     "paths:depth": "tsx tools/src/paths/depth.ts",

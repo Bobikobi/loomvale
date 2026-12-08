@@ -6052,3 +6052,15 @@ Tried: every pick wording listed in `pick-verdicts.json`, any other one stops th
 Chosen (fix desk, the manager's ask): a pick that is one of the card's own options, on a card whose rule names no tool, is read from the label (today's, "no", "none": rejected; a lettered option: best; anything else: accepted) and the label is kept in `what`. The spec subjects of 08.12 are filed under `ui-hud` and `grade-light`.
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
+
+## 2026-12-08 ✅ A motion clip is measured before a person judges it (`pnpm clip:gate`); the slip bar is 10% of stride (the manager), to recalibrate after the first five real clips
+What was chosen: camera and art pixel scale from the game's code, a body's pace from the game, a field that is missing or no meta at all fails, a comparison with today's game is required. Slip is the planted foot's speed against the ground speed, 10% at most: the manager's ruling of 08.12, no measured source yet.
+Measured on today's own kit wolf walk (side view, `tools/anim/prod/footspeed.py` on `creatures/wolf_walk_left`): 6 art px a pose, 8 poses of 90 ms, so the paw travels 66.7 art px a second against the 49.9 the wolf crosses (1282 ms a tile): 34% slip, over the bar. Its walk runs on a clock, not on distance walked.
+Retry when: five real clips have been gated; set the bar from what read well and what read as sliding, and decide about the kit wolf.
+Model: Claude Sonnet 5.5. Link: #1235.
+## 2026-12-08 ✅ A call's 15 s deadline counts time the page was free to read the answer (fifty ticks), with a ceiling of four deadlines of real time
+What was wrong: the sign-in play went red on develop with "Waiting for the connection" while the server had kept the carved name. The server answered in 5 to 14 ms; the page, drawing frames of 0.5 to 2.4 s back to back on a software GPU, needed 5 to 6.5 s to read the reply on passing runs and more than the 15 s on failing ones. #1222 (the test server's frozen clock) mended another cause and did not touch this one.
+What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 15 s timer. A tick that comes late counts once, so long frames stretch the wait; a page that is free waits 15 s as before. Four deadlines (60 s) bound the real time; that number is chosen, not measured. Not chosen: lighter graphics in the test, which would hide what a slow device gets.
+Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
+Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
+Model: Claude Sonnet 5.5. Link: #1232.

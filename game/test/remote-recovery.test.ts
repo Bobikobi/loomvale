@@ -98,6 +98,39 @@ describe('recovering an action whose reply was lost', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  // A slow device draws long frames back to back, and each step of reading a reply waits behind them (the sign-in play, 08.12: the server answered in 6 ms, the page needed 6.5 s).
+  test('a reply that waits behind long frames is read, not given up on', async () => {
+    const FRAME = 90;
+    const draw = () => { const end = Date.now() + FRAME; while (Date.now() < end) { /* the frame holds the thread */ } };
+    const wire = fetchWire('', async (_url, init) => await new Promise<Response>((resolve, reject) => {
+      let frames = 6;
+      let next: ReturnType<typeof setTimeout>;
+      const frame = () => {
+        draw();
+        if (--frames === 0) resolve(new Response(JSON.stringify({ events: [], version: 2, patch: {}, appears: [] }), { status: 200 }));
+        else next = setTimeout(frame, 0);
+      };
+      next = setTimeout(frame, 0);
+      // no frame may outlive the call: a later test freezes the clock, and `draw` would spin for ever
+      init!.signal!.addEventListener('abort', () => { clearTimeout(next); reject(TypeError('aborted')); }, { once: true });
+    }), 400);
+    await expect(wire.post('/action', {})).resolves.toMatchObject({ version: 2 });
+  });
+
+  test('a page too slow to ever read is still given up on, at four deadlines of real time', async () => {
+    vi.useFakeTimers();
+    const wire = fetchWire('', async (_url, init) => await new Promise<Response>((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(TypeError('aborted')), { once: true });
+    }), 1000);
+    const request = wire.post('/action', {});
+    const rejected = expect(request).rejects.toBeInstanceOf(WireGap);
+    // the clock jumps while no timer could run, as in a page held by one long task or a hidden tab
+    vi.setSystemTime(Date.now() + 4000);
+    await vi.advanceTimersByTimeAsync(20);
+    await rejected;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   test.each(['lost', 'body-gap', 'truncated', 'invalid-envelope', 'gateway'] as const)('%s after commit recovers one sale and one ledger entry without replay', async fault => {
     const r = await sale();
     const known = canonical(r.remote.state);
