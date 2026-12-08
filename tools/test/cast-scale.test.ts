@@ -9,7 +9,7 @@ import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, KIT_ART_PX } from 
 import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { DRAW_STEP } from '../../game/src/view.js';
 import { readPng } from '../src/pngcache.js';
-import { buildCast, CAST_SCALE, cutHeightOf, densityFor, inCast, opaqueHeight, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
+import { buildCast, CAST_SCALE, cutHeightOf, densityFor, inCast, opaqueHeight, opaqueWidth, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
 
 /** the cast step's overlay for one kit sheet copied into a fresh public folder */
 function castOne(ref: string, url: string, s: Omit<CastSprite, 'url'>): ReturnType<typeof buildCast>['overlay'][string] {
@@ -23,26 +23,32 @@ function castOne(ref: string, url: string, s: Omit<CastSprite, 'url'>): ReturnTy
   }
 }
 
-describe('the cast factor (the owner\'s pick of 06.12 11:12: the kit at its native sheets, no reduction)', () => {
-  test('is the camera\'s: a sheet pixel at 3/4 of an art pixel, a whole 3 device pixels where the painting is drawn at the step of 4', () => {
+describe('the cast factor (the owner, 07.12: the kit one to one, the figure at 67)', () => {
+  test('is one art pixel a sheet pixel: a whole number of device pixels wherever the painting\'s own pixel is one', () => {
     expect(CAST_SCALE).toBe(KIT_ART_PX);
-    expect(KIT_ART_PX).toBe(0.75);
-    expect(Number.isInteger(DRAW_STEP * KIT_ART_PX)).toBe(true);
-    expect(DRAW_STEP * KIT_ART_PX).toBe(3);
-    expect(densityFor(KIT_ART_PX)).toBeCloseTo(16 / 3, 12);
+    expect(KIT_ART_PX).toBe(1);
+    expect(DRAW_STEP * KIT_ART_PX).toBe(DRAW_STEP);
+    expect(densityFor(KIT_ART_PX)).toBe(4);
   });
-  test('the adult stands 67 x 0.75 = 50.25 art px, within a quarter pixel of the figure\'s 50', () => {
-    expect(FIGURE_DRAWN_ART_H * KIT_ART_PX).toBe(50.25);
-    expect(Math.abs(FIGURE_DRAWN_ART_H * KIT_ART_PX - FIGURE_ART_H)).toBeLessThanOrEqual(0.25);
+  test('the adult stands 67 art px, the height the yardstick says', () => {
+    expect(FIGURE_ART_H).toBe(67);
+    expect(FIGURE_DRAWN_ART_H * KIT_ART_PX).toBe(FIGURE_ART_H);
+  });
+  test('the town\'s people grew with the figure: each keeps the ratio picked on 07.12 (elder 46, trader 50 beside an adult of 50.25)', () => {
+    for (const [ref, picked] of [['chars/elder', 46], ['chars/elder_blink', 46], ['chars/trader', 50], ['chars/trader_blink', 50]] as const) {
+      expect(CAST_OBJECT_ART_H[ref]! / (FIGURE_DRAWN_ART_H * KIT_ART_PX), ref).toBeCloseTo(picked / 50.25, 12);
+    }
+    expect(CAST_OBJECT_ART_H['chars/trader']).toBeCloseTo(66.667, 3);
+    expect(CAST_OBJECT_ART_H['chars/elder']).toBeCloseTo(61.333, 3);
   });
 });
 
 describe('a kit picture is never reduced again on a painted land', () => {
   const generated = JSON.parse(readFileSync(fileURLToPath(new URL('../../game/src/generated/cast-scale.json', import.meta.url)), 'utf8')) as Record<string, Record<string, unknown>>;
-  test('the built overlay keeps every sheet the kit\'s own: no url, no frame size, no fit, no point of its own; only the density and a travel', () => {
+  test('the built overlay keeps every sheet the kit\'s own: no url, no frame size, no fit, no point of its own; only the density, a travel and an item\'s share on the ground', () => {
     expect(Object.keys(generated).length).toBeGreaterThan(300);
     for (const [ref, o] of Object.entries(generated)) {
-      expect(Object.keys(o).filter((k) => !['density', 'stride', 'clip'].includes(k)), ref).toEqual([]);
+      expect(Object.keys(o).filter((k) => !['density', 'stride', 'clip', 'ground_permille'].includes(k)), ref).toEqual([]);
       expect(o, ref).not.toHaveProperty('url');
     }
   });
@@ -114,15 +120,41 @@ describe('the hand-cut object table', () => {
   });
 });
 
-describe('the rubble heap and the camp fires follow the kit\'s factor (DECISIONS 2026-11-30 kept them at the figure\'s; 0.75 against 0.746)', () => {
+describe('the rubble heap and the camp fires follow the kit\'s factor', () => {
   test('no row of the table sets them', () => {
     for (const name of ['rubble', 'campfire_lit', 'campfire_unlit']) expect(CAST_OBJECT_ART_H[`props/${name}`]).toBeUndefined();
   });
-  test.each([['campfire_lit', 43], ['campfire_unlit', 38]])('%s stands within half an art px of the %i it had', (name, height) => {
+  test.each(['campfire_lit', 'campfire_unlit'])('%s stands at its drawn rows, one to one (07.12; 43 and 38 art px at 3/4)', (name) => {
     const url = `kit/core/props/${name}.png`;
     const png = readPng(fileURLToPath(new URL(`../../content/${url}`, import.meta.url)));
     const o = castOne(`core/base-kit:props/${name}`, url, { w: 64, h: 64, frames: 1, density: 4 });
-    expect(Math.abs((opaqueHeight(png, 64, 64, 1, 1) * 4) / o.density - height)).toBeLessThanOrEqual(0.5);
+    expect((opaqueHeight(png, 64, 64, 1, 1) * 4) / o.density).toBe(opaqueHeight(png, 64, 64, 1, 1));
+  });
+});
+
+describe('a find on the ground is no more than half the berry bush wide (contact.ts GROUND_FIND, 07.12)', () => {
+  const kitDir = fileURLToPath(new URL('../../content/', import.meta.url));
+  const entry = (name: string): [string, CastSprite] => [`core/base-kit:${name}`, { url: `kit/core/${name}.png`, w: 64, h: 64, frames: 1, density: 4 }];
+  const items = ['items/berry', 'items/mushroom', 'items/axe', 'items/branch'];
+  const { overlay } = buildCast(Object.fromEntries(['props/bush_berry', ...items].map(entry)), kitDir);
+  const drawnWidth = (name: string): number => {
+    const png = readPng(join(kitDir, `kit/core/${name}.png`));
+    const o = overlay[`core/base-kit:${name}`]!;
+    return (opaqueWidth(png, 64, 64, 1, 1) * 4 * (o.ground_permille ?? 1000)) / o.density / 1000;
+  };
+  test.each(items)('%s laid on the ground', (name) => {
+    const bush = drawnWidth('props/bush_berry');
+    expect(bush).toBeGreaterThan(30);
+    expect(drawnWidth(name)).toBeLessThanOrEqual(bush / 2);
+    expect(drawnWidth(name)).toBeGreaterThan(bush / 2 - 0.1);
+  });
+  test('the item itself keeps its size (the bag, the hand), and nothing but an item is capped', () => {
+    expect(overlay['core/base-kit:items/berry']?.density).toBe(4);
+    expect(overlay['core/base-kit:props/bush_berry']?.ground_permille).toBeUndefined();
+  });
+  test('every place that draws a find on the ground lays it there', () => {
+    for (const file of ['senses.ts', 'scenes/world.ts', 'scenes/piles.ts']) expect(readFileSync(fileURLToPath(new URL(`../../game/src/${file}`, import.meta.url)), 'utf8'), file).toContain('layOnGround(');
+    expect(readFileSync(fileURLToPath(new URL('../../game/src/scenes/packs.ts', import.meta.url)), 'utf8')).toContain('groundFit(ref)');
   });
 });
 
@@ -170,7 +202,7 @@ describe('the people still drawn at 16 px, on a painted land', () => {
     // the elder and the trader are rich sheets now, so the 16 px sample is a person of a test's own
     const bundle = { 'core/base-kit:chars/old_sample': was, 'core/base-kit:chars/trader': rich };
     const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0], { 'core/base-kit:chars/old_sample': 21, 'core/base-kit:chars/trader': 23 }) as unknown as Record<string, { stand_fit_permille?: number }>;
-    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(595);
+    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(798);
     expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
     expect(was).not.toHaveProperty('stand_fit_permille');
   });

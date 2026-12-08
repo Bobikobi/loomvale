@@ -31,22 +31,23 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
 }
 
 /**
- * The figure's height in art pixels on a painted land: the yardstick the lantern's pool, the contact patch's ring and the 16 px people are sized in (until 06.12 also the
- * number the cast was reduced to; the kit's native sheets now stand at KIT_ART_PX, the adult at 50.25). 50 is the owner's pick of 29.11 19:55 ("Smaller: Gemini's 50"; he first saw 59 as the manager's reading of "between 67 and 51"); he
- * corrects it at the end, so it is the only place it is written.
+ * The figure's height in art pixels on a painted land: the yardstick the lantern's pool, the contact patch's ring and the 16 px people are sized in. 67 is the owner's word of
+ * 07.12 on the figure-size study (the kit's native sheets one to one, the adult as the kit draws it); before it 50, his pick of 29.11.
  */
-export const FIGURE_ART_H = 50;
+export const FIGURE_ART_H = 67;
 
 /**
- * The kit's native sheets on a painted land (the owner's pick of 06.12 11:12, hub card camera-scale-0612): one sheet pixel is 3/4 of an art pixel, so with the painting drawn
- * at 4 device pixels an art pixel (view.ts DRAW_STEP) a sheet pixel is 3, a whole block, and no sheet is reduced at build time. It stands where the cast used to be reduced to
- * the figure's height (`FIGURE_ART_H` over `FIGURE_DRAWN_ART_H`, 50/67 = 0.746): the adult now stands 67 x 0.75 = 50.25 art px. A clip's own fit (`fit_permille`) still
- * comes on top of it. The hand-cut objects below keep the size they had.
+ * The kit's native sheets on a painted land (the owner, 07.12): one sheet pixel is one art pixel, so every device pixel scale of the painting draws the kit in whole blocks and no sheet is
+ * reduced at build time. From 06.12 it was 3/4 (the adult 50.25). A clip's own fit (`fit_permille`) still comes on top of it. The hand-cut objects below keep the size they had, except the
+ * town's people, who grow with it.
  */
-export const KIT_ART_PX = 3 / 4;
+export const KIT_ART_PX = 1;
 
 /** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); until 06.12 the cast was reduced by `FIGURE_ART_H` over this. */
 export const FIGURE_DRAWN_ART_H = 67;
+
+/** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor so the person keeps their size beside the figure. */
+const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX) / (3 / 4);
 
 /**
  * Placed kit objects that do NOT follow the kit's factor (KIT_ART_PX; before 06.12 the figure's, FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art
@@ -83,15 +84,21 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/log_fallen': 40,
   'props/log_mossy': 35,
   'props/hazard_pit': 40,
-  // the town's people (the owner's pick of 07.12, hub card people-town-0712b): drawn at the figure's own 96 rows a 50 art px adult, the elder an old man a little shorter, 46 (88 rows); the figure's edge is drawn round each on a painted land
-  'chars/elder': 46,
-  'chars/elder_blink': 46,
-  'chars/trader': 50,
-  'chars/trader_blink': 50,
+  // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
+  'chars/elder': townPerson(46),
+  'chars/elder_blink': townPerson(46),
+  'chars/trader': townPerson(50),
+  'chars/trader_blink': townPerson(50),
   // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
   'props/sign_hanging': 73,
   'props/sign_hanging_r': 73,
 };
+
+/**
+ * A find lying on the ground (fallen fruit, a half-buried find, what was dropped or put down) is drawn at most this share of the berry bush's width (the manager, 07.12: with the kit one to one a
+ * fallen cluster came out wider than the bush it fell from). The item in the bag, in a shop and in the hand keeps its own size, and so does what is lifted as it lies (the stones).
+ */
+export const GROUND_FIND = { ofWidth: 0.5, source: 'props/bush_berry' } as const;
 
 /** The camera zoom of a painted land: `figzoom` (a whole number of screen px per art px, for tests) when asked, else the default above. */
 export function paintedCameraZoom(artPxWorld: number, figZoom = 0): number {

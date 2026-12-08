@@ -4,7 +4,7 @@
  */
 import type * as Phaser from 'phaser';
 import { type Bundle, type PublicState } from '@game/kernel';
-import { kitImage } from '../kitart';
+import { kitImage, layOnGround } from '../kitart';
 import { T } from '../config';
 
 /** The thing a pick-up on this tile takes first, or undefined with nothing there. */
@@ -39,6 +39,8 @@ export class Piles {
       if (this.shown.has(k)) continue;
       const [x, y] = k.split(',').map(Number) as [number, number];
       const img = kitImage(this.scene, (x + 0.5) * T, (y + 1) * T - 2, ref).setOrigin(0.5, 1).setDepth(this.depth);
+      // what is lifted as it lies keeps its size from the ground to the hand (the stones); everything else is a find on the ground
+      if (!Object.values(this.b.params.liftables).some((l) => l.sprite === ref)) layOnGround(img);
       this.shown.set(k, { ref, img });
     }
   }
