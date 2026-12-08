@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { RING, lattice, ringDepth } = await import('../src/target-ring.js');
+const { RING, STILL_LIGHT, lattice, liftAt, lightAt, ringDepth, strengths } = await import('../src/target-ring.js');
 
 describe('the mark on the ground', () => {
   it('ties the two rings with straight lines that close on themselves', () => {
@@ -22,6 +22,39 @@ describe('the mark on the ground', () => {
   it('lies at its north edge, so what stands further south covers it', () => {
     expect(ringDepth(100, RING.wide)).toBeLessThan(100);
     expect(ringDepth(100, RING.creature)).toBeLessThan(ringDepth(100, RING.wide));
+  });
+
+  it('is drawn as picked at night and stronger by day, the line and the light in it', () => {
+    expect([liftAt(1), liftAt(0.5), liftAt(0)]).toEqual([0, 0.5, 1]);
+    const night = strengths(0);
+    expect(night.cut).toEqual({ width: 1.2, alpha: 0.95 });
+    expect(night.glow).toEqual({ width: 1.2, alpha: 0.6 });
+    expect(night.cutColour).toBe('rgba(214,180,112,0.9)');
+    expect(night.rest).toBe(RING.rest);
+    const day = strengths(1);
+    for (const part of ['groove', 'cut', 'cutFine', 'glow', 'glowFine'] as const) expect(day[part].width).toBeGreaterThan(night[part].width);
+    expect(day.rest).toBeGreaterThan(night.rest);
+  });
+
+  it('moves its light unevenly, never faster than the picked ring nor brighter', () => {
+    const turnsPerSecond: number[] = [];
+    for (let ms = 0; ms < 60_000; ms += 50) {
+      const now = lightAt(ms, 1);
+      for (const part of [now.glint, now.glow, now.line]) {
+        expect(part).toBeGreaterThan(0);
+        expect(part).toBeLessThanOrEqual(1);
+      }
+      const gone = (lightAt(ms + 50, 1).turn - now.turn + 1) % 1;
+      // forward only, and never more than the old even speed
+      expect(gone).toBeGreaterThan(0);
+      expect(gone).toBeLessThanOrEqual(50 / RING.turnMs + 1e-9);
+      turnsPerSecond.push(gone * 20);
+    }
+    expect(Math.max(...turnsPerSecond)).toBeGreaterThan(3 * Math.min(...turnsPerSecond));
+    // the same moment gives the same light, and two rings are not in step
+    expect(lightAt(1234, 1)).toEqual(lightAt(1234, 1));
+    expect(lightAt(1234, 2).turn).not.toBeCloseTo(lightAt(1234, 1).turn);
+    expect(STILL_LIGHT).toEqual({ turn: 0.25, glint: 1, glow: 1, line: 1 });
   });
 
   it('is what both scenes draw, in the place of the arrow', () => {

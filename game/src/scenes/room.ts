@@ -476,7 +476,7 @@ export class RoomScene extends Phaser.Scene {
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
     const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
     const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
-    if (show) at.push({ x: this.keeper.x, y: this.keeper.y - 4, wide: RING.wide, depth: 4.2 });
+    if (show) at.push({ x: this.keeper.x, y: this.keeper.y, wide: RING.wide, depth: 4.2 });
     this.rings.show(at, this.time.now, RICH.motion);
   }
 

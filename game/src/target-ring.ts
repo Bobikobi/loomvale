@@ -1,9 +1,14 @@
 /**
  * The mark on the ground (#1220; the owner's pick of 08.12, the engraved sigil, with changes): two thin rings laid flat under the figure, under what A would act on and under a wolf that hunts
- * the figure, joined by straight lines into a lattice, with a small strong light inside the cuts and a slow light running round. It takes the place of the arrow over the head.
+ * the figure, joined by straight lines into a lattice, with a small strong light inside the cuts and a slow glint travelling round it. It takes the place of the arrow over the head.
+ *
+ * The light is alive rather than clockwork (the owner, 08.12: "the gold's motion is still robotic"): the glint eases and hurries and swells and thins, the glow inside breathes
+ * unevenly and the cut lines flicker a little, all seeded per ring, so no turn repeats the last. None of it is faster or brighter than the picked ring's.
  *
  * It is light, not art: drawn at the screen's own pixels and sampled smooth, off the art-pixel grid. It lies on the ground, so its depth is its own north edge: whatever stands further south
  * (a prop, a tuft of grass, a body) covers it. With motion off the light stands still.
+ *
+ * By day it is drawn stronger (the owner, 08.12, on the built ring: "stronger by day"): a wider, warmer line, a deeper groove round it and more light inside; at night it is as picked.
  */
 import * as Phaser from 'phaser';
 import { keptInPainted } from './idle-air';
@@ -20,11 +25,14 @@ export const RING = {
   inner: 0.7,
   /** how many corners the lattice between them has on each ring */
   corners: 8,
-  /** one turn of the running light, and the least time between two drawings of it */
+  /** the fastest the glint goes round, as the time of one turn, and the least time between two drawings of it */
   turnMs: 3600,
   stepMs: 33,
-  /** the share of its light the ring keeps away from the running light */
+  /** the share of its light the ring keeps away from the running light, at night and by day */
   rest: 0.38,
+  restByDay: 0.8,
+  /** how many steps the day's lift is drawn in, so the canvases are not drawn anew all through dawn and dusk */
+  liftSteps: 4,
 } as const;
 
 /** A point on the ground circle, radius 1 the outer ring, y toward the viewer. */
@@ -48,6 +56,47 @@ export function lattice(corners: number = RING.corners, inner: number = RING.inn
 /** The ring's depth: its north edge on the ground. */
 export const ringDepth = (cy: number, wide: number): number => cy - (wide * GROUND_SQUASH) / 2;
 
+export interface RingLight {
+  /** where the glint is, 0..1 of a turn */
+  turn: number;
+  /** the glint's strength over the rest of the ring, 0..1 */
+  glint: number;
+  /** how much of its light the glow keeps at this moment, 0..1 */
+  glow: number;
+  /** the same for the cut lines */
+  line: number;
+}
+
+/** The light with motion off: the glint toward the viewer, everything at full. */
+export const STILL_LIGHT: RingLight = { turn: 0.25, glint: 1, glow: 1, line: 1 };
+
+const hash = (n: number): number => {
+  const x = Math.sin(n * 127.1) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** A smooth walk between seeded values, one new value every `every` ms: 0..1, and it never comes round again. */
+function drift(ms: number, every: number, seed: number): number {
+  const i = Math.floor(ms / every);
+  const f = ms / every - i;
+  const ease = f * f * (3 - 2 * f);
+  return hash(i + seed * 131.7) * (1 - ease) + hash(i + 1 + seed * 131.7) * ease;
+}
+
+/** The light of a ring at `ms`. The glint's speed is between a tenth of the fastest and the fastest (`RING.turnMs`), by two waves whose periods do not meet. */
+export function lightAt(ms: number, seed: number, lift = 0): RingLight {
+  // the way gone is the speed summed over time: a wave's share of it is its own integral
+  const way = (period: number, phase: number): number => (-Math.cos((2 * Math.PI * ms) / period + phase) * period) / (2 * Math.PI);
+  const gone = (0.55 * ms + 0.27 * way(7300, 6.28 * hash(seed)) + 0.18 * way(4100, 6.28 * hash(seed + 0.5))) / RING.turnMs;
+  return {
+    turn: (((gone + hash(seed + 0.25)) % 1) + 1) % 1,
+    glint: 0.4 + 0.6 * drift(ms, 1900, seed + 1),
+    // by day the breath is shallower, so the ring does not sink back into the bright ground
+    glow: 1 - (0.34 - 0.18 * lift) * drift(ms, 2300, seed + 2),
+    line: 1 - 0.09 * drift(ms, 170, seed + 3),
+  };
+}
+
 export interface RingAt {
   /** the middle of the ring on the ground, world px */
   x: number;
@@ -58,9 +107,36 @@ export interface RingAt {
   depth?: number;
 }
 
-const COLOUR = { groove: 'rgba(18,10,3,0.85)', cut: 'rgba(214,180,112,0.9)', glow: '#e59a36', core: '#fff0c4' } as const;
+const COLOUR = { groove: 'rgb(18,10,3)', glow: '#e59a36', core: '#fff0c4' } as const;
 
 type Stroke = { width: number; alpha: number };
+
+/** The day's share the ring is drawn with, 0 at full night to 1 by day, in `RING.liftSteps` steps; `night` is light.ts `nightAt`. */
+export const liftAt = (night: number): number => Math.round((1 - night) * RING.liftSteps) / RING.liftSteps;
+
+/** What the cut and the light are drawn with: the picked night look at a lift of 0, the day's at 1. Widths in screen px at the 1920 x 1080 frame. */
+export function strengths(lift: number) {
+  const mix = (night: number, day: number): number => night + (day - night) * lift;
+  const stroke = (night: readonly [number, number], day: readonly [number, number]): Stroke => ({ width: mix(night[0], day[0]), alpha: mix(night[1], day[1]) });
+  return {
+    /** the dark wall of the groove, and how far under its line it lies */
+    groove: stroke([2.8, 1], [5.4, 1]),
+    grooveFine: stroke([1.7, 0.9], [3.2, 1]),
+    grooveDrop: mix(1.7, 0.9),
+    grooveDark: mix(0.85, 1),
+    cut: stroke([1.2, 0.95], [2.1, 1]),
+    cutFine: stroke([0.8, 0.8], [1.3, 1]),
+    cutColour: `rgba(${Math.round(mix(214, 255))},${Math.round(mix(180, 188))},${Math.round(mix(112, 48))},${mix(0.9, 1)})`,
+    // by day the light stays in the cut: spilled over the groove it washes out the dark edge that sets the line off bright ground
+    bleed: stroke([1.8, 0.22], [1.8, 0.12]),
+    bleedFine: stroke([0.8, 0.12], [0.8, 0.06]),
+    glow: stroke([1.2, 0.6], [1.8, 0.75]),
+    glowFine: stroke([0.7, 0.35], [1, 0.5]),
+    core: stroke([0.9, 0.9], [0.9, 0.75]),
+    coreFine: stroke([0.6, 0.55], [0.6, 0.5]),
+    rest: mix(RING.rest, RING.restByDay),
+  };
+}
 
 /** The ring's lines on a canvas whose origin is its middle; `rx` the outer radius in screen px, `u` one screen px at the 1920 x 1080 frame. */
 function strokeAll(c: CanvasRenderingContext2D, rx: number, u: number, colour: string, main: Stroke, fine: Stroke, dy = 0): void {
@@ -103,9 +179,10 @@ class Ring {
   /** the light all round at full strength, from which each drawing takes its share */
   private full?: HTMLCanvasElement;
   private size = '';
+  private rest: number = RING.rest;
   private drawn = -1;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly id: string) {
+  constructor(private readonly scene: Phaser.Scene, private readonly id: string, private readonly seed: number) {
     this.cut = scene.add.image(0, 0, '__DEFAULT').setVisible(false);
     this.light = scene.add.image(0, 0, '__DEFAULT').setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
     keptInPainted.add(this.cut);
@@ -117,28 +194,32 @@ class Ring {
     this.light.setVisible(false);
   }
 
-  show(at: RingAt, zoom: number, now: number, motion: boolean): void {
+  show(at: RingAt, zoom: number, now: number, motion: boolean, lift: number): void {
     const rx = (at.wide * zoom) / 2;
     // the lines keep a little weight where the camera stands far (a shop's room), so they do not fade out
-    this.build(rx, Math.max(0.65, zoom / 12));
+    this.build(rx, Math.max(0.65, zoom / 12), lift);
     const depth = at.depth ?? ringDepth(at.y, at.wide);
     this.cut.setPosition(at.x, at.y).setScale(1 / zoom).setDepth(depth).setVisible(true);
     this.light.setPosition(at.x, at.y).setScale(1 / zoom).setDepth(depth + 0.01).setVisible(true);
-    const turn = motion ? (now % RING.turnMs) / RING.turnMs : 0.25;
+    const light = motion ? lightAt(now, this.seed, lift) : STILL_LIGHT;
+    this.cut.setAlpha(light.line);
+    this.light.setAlpha(light.glow * light.line);
     const step = motion ? Math.floor(now / RING.stepMs) : 0;
-    if (step !== this.drawn) this.shine(turn);
+    if (step !== this.drawn) this.shine(light.turn, light.glint);
     this.drawn = step;
   }
 
-  /** Draws the two canvases for a ring of this size on screen; the same size is drawn once. */
-  private build(rx: number, u: number): void {
+  /** Draws the two canvases for a ring of this size on screen at this much of the day's lift; the same pair is drawn once. */
+  private build(rx: number, u: number, lift: number): void {
     const pad = Math.ceil(14 * u);
     const w = Math.ceil(rx) * 2 + pad * 2;
     const h = Math.ceil(rx * GROUND_SQUASH) * 2 + pad * 2;
-    const size = `${w}x${h}`;
+    const size = `${w}x${h}-${lift}`;
     if (size === this.size) return;
     this.size = size;
     this.drawn = -1;
+    const look = strengths(lift);
+    this.rest = look.rest;
     const textures = this.scene.textures;
     const make = (name: string, image: Phaser.GameObjects.Image): Phaser.Textures.CanvasTexture => {
       // `fx-` is the scene's word for an effect: it casts no shadow, and the grass in front of it covers it
@@ -156,8 +237,8 @@ class Ring {
     c.clearRect(0, 0, w, h);
     c.translate(w / 2, h / 2);
     // the far wall of the groove under each line, then the line itself: what reads as cut into the earth, by day above all
-    strokeAll(c, rx, u, COLOUR.groove, { width: 2.8, alpha: 1 }, { width: 1.7, alpha: 0.9 }, 1.7 * u);
-    strokeAll(c, rx, u, COLOUR.cut, { width: 1.2, alpha: 0.95 }, { width: 0.8, alpha: 0.8 });
+    strokeAll(c, rx, u, COLOUR.groove, { ...look.groove, alpha: look.groove.alpha * look.grooveDark }, { ...look.grooveFine, alpha: look.grooveFine.alpha * look.grooveDark }, look.grooveDrop * u);
+    strokeAll(c, rx, u, look.cutColour, look.cut, look.cutFine);
     this.cutTex.refresh();
 
     const [full, f] = canvas(w, h);
@@ -165,16 +246,16 @@ class Ring {
     f.shadowColor = COLOUR.glow;
     // a soft bleed, then the small strong glow close to the line, then the white-gold core of the cut
     f.shadowBlur = 9 * u;
-    strokeAll(f, rx, u, COLOUR.glow, { width: 1.8, alpha: 0.22 }, { width: 0.8, alpha: 0.12 });
+    strokeAll(f, rx, u, COLOUR.glow, look.bleed, look.bleedFine);
     f.shadowBlur = 3.5 * u;
-    strokeAll(f, rx, u, COLOUR.glow, { width: 1.2, alpha: 0.6 }, { width: 0.7, alpha: 0.35 });
+    strokeAll(f, rx, u, COLOUR.glow, look.glow, look.glowFine);
     f.shadowBlur = 0;
-    strokeAll(f, rx, u, COLOUR.core, { width: 0.9, alpha: 0.9 }, { width: 0.6, alpha: 0.55 });
+    strokeAll(f, rx, u, COLOUR.core, look.core, look.coreFine);
     this.full = full;
   }
 
-  /** The light of this moment: all of the ring a little, and more round `turn`, trailing behind it. */
-  private shine(turn: number): void {
+  /** The light of this moment: all of the ring a little, and `glint` more round `turn`, trailing behind it. */
+  private shine(turn: number, glint: number): void {
     const tex = this.lightTex;
     if (!tex || !this.full) return;
     const c = tex.getContext();
@@ -188,10 +269,11 @@ class Ring {
     c.scale(1, GROUND_SQUASH);
     const g = c.createConicGradient(turn * 2 * Math.PI, 0, 0);
     const a = (v: number): string => `rgba(0,0,0,${v})`;
-    g.addColorStop(0, a(1));
-    g.addColorStop(0.06, a(RING.rest));
-    g.addColorStop(0.62, a(RING.rest));
-    g.addColorStop(1, a(1));
+    const peak = this.rest + (1 - this.rest) * glint;
+    g.addColorStop(0, a(peak));
+    g.addColorStop(0.06, a(this.rest));
+    g.addColorStop(0.62, a(this.rest));
+    g.addColorStop(1, a(peak));
     c.fillStyle = g;
     c.fillRect(-w, -h / GROUND_SQUASH, 2 * w, (2 * h) / GROUND_SQUASH);
     c.globalCompositeOperation = 'source-over';
@@ -205,9 +287,10 @@ export class TargetRings {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  show(at: readonly RingAt[], now: number, motion: boolean): void {
+  /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. */
+  show(at: readonly RingAt[], now: number, motion: boolean, lift = 0): void {
     const zoom = this.scene.cameras.main.zoom;
-    at.forEach((spot, i) => (this.rings[i] ??= new Ring(this.scene, `${this.scene.scene.key}-${i}`)).show(spot, zoom, now, motion));
+    at.forEach((spot, i) => (this.rings[i] ??= new Ring(this.scene, `${this.scene.scene.key}-${i}`, i + 1)).show(spot, zoom, now, motion, lift));
     for (let i = at.length; i < this.rings.length; i++) this.rings[i]!.hide();
   }
 

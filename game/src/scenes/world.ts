@@ -143,7 +143,7 @@ import { frameBoxShare } from '../painted-scale';
 import { keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
-import { RING, type RingAt, TargetRings } from '../target-ring';
+import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
@@ -5210,7 +5210,7 @@ export class WorldScene extends Phaser.Scene {
     if (t && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
       at.push({ x: t.ground?.x ?? t.tile[0] * T + T / 2, y: t.ground?.y ?? (t.tile[1] + 1) * T - 1, wide: RING.wide });
     }
-    this.rings.show(at, this.time.now, RICH.motion);
+    this.rings.show(at, this.time.now, RICH.motion, liftAt(this.night));
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
