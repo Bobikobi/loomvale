@@ -873,6 +873,8 @@ For the owner: the 25 questions of CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 1
 
 ## bag-grid-by-size. The bag as a grid: each thing takes cells by its size
 
+Status: open
+
 The owner, 08.12 (in the manager's chat): "ours puts each item in its own cell; instead a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares". He kept the weight bar ("כן", 08.12): weight still sets the pace, and the grid sets the room. The decision is in DECISIONS.md, 2026-12-09.
 
 Where it sits in the tree: a bag is a made thing (`content/core/schools/handcraft.json`), and room to carry grows with the bags. The pull request's `Tree:` line names the handcraft nodes that make the bags. If you add a node that grows the grid, it goes in as a proposal in the school file's node format, and the `Tree:` line points at it.
