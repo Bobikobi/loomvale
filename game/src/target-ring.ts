@@ -86,6 +86,27 @@ export interface Cover extends Rect {
   depth: number;
 }
 
+/** Covered parts that meet are joined into one box at the nearest cover's depth, so the faint line is never drawn twice over one place and does not brighten where plants overlap. */
+export function joined(parts: readonly (Rect & { depth: number })[]): (Rect & { depth: number })[] {
+  const out: (Rect & { depth: number })[] = [];
+  for (let part of parts) {
+    for (let i = 0; i < out.length; ) {
+      const o = out[i]!;
+      if (part.x >= o.x + o.width || o.x >= part.x + part.width || part.y >= o.y + o.height || o.y >= part.y + part.height) {
+        i++;
+        continue;
+      }
+      const x = Math.min(part.x, o.x);
+      const y = Math.min(part.y, o.y);
+      part = { x, y, width: Math.max(part.x + part.width, o.x + o.width) - x, height: Math.max(part.y + part.height, o.y + o.height) - y, depth: Math.max(part.depth, o.depth) };
+      out.splice(i, 1);
+      i = 0;
+    }
+    out.push(part);
+  }
+  return out;
+}
+
 /** A ring lying on the ground this frame. */
 export interface Lying {
   x: number;
@@ -239,19 +260,20 @@ class Ring {
   /** The faint line over what covers the ring, cut to where each cover lies, a hair over that cover so a body further south still hides it. */
   showThrough(at: RingAt, zoom: number, covers: readonly Cover[]): void {
     const depth = at.depth ?? ringDepth(at.y, at.wide);
-    const size = this.cut;
-    let n = 0;
+    const parts: (Rect & { depth: number })[] = [];
     for (const cover of covers) {
-      if (cover.depth <= depth) continue;
-      const part = coveredPart(at, size, zoom, cover);
-      if (!part) continue;
+      const part = cover.depth > depth ? coveredPart(at, this.cut, zoom, cover) : undefined;
+      if (part) parts.push({ ...part, depth: cover.depth });
+    }
+    let n = 0;
+    for (const part of joined(parts)) {
       let line = this.through[n];
       if (!line) {
         line = this.scene.add.image(0, 0, this.faintKey).setAlpha(THROUGH);
         keptInPainted.add(line);
         this.through.push(line);
       }
-      line.setTexture(this.faintKey).setPosition(at.x, at.y).setScale(1 / zoom).setCrop(part.x, part.y, part.width, part.height).setDepth(cover.depth + 0.005).setVisible(true);
+      line.setTexture(this.faintKey).setPosition(at.x, at.y).setScale(1 / zoom).setCrop(part.x, part.y, part.width, part.height).setDepth(part.depth + 0.005).setVisible(true);
       n++;
     }
     for (; n < this.through.length; n++) this.through[n]!.setVisible(false);
