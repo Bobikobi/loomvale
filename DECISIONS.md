@@ -6052,3 +6052,10 @@ Tried: every pick wording listed in `pick-verdicts.json`, any other one stops th
 Chosen (fix desk, the manager's ask): a pick that is one of the card's own options, on a card whose rule names no tool, is read from the label (today's, "no", "none": rejected; a lettered option: best; anything else: accepted) and the label is kept in `what`. The spec subjects of 08.12 are filed under `ui-hud` and `grade-light`.
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
+
+## 2026-12-08 ✅ A call's 15 s deadline counts time the page was free to read the answer (fifty ticks), with a ceiling of four deadlines of real time
+What was wrong: the sign-in play went red on develop with "Waiting for the connection" while the server had kept the carved name. The server answered in 5 to 14 ms; the page, drawing frames of 0.5 to 2.4 s back to back on a software GPU, needed 5 to 6.5 s to read the reply on passing runs and more than the 15 s on failing ones. #1222 (the test server's frozen clock) mended another cause and did not touch this one.
+What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 15 s timer. A tick that comes late counts once, so long frames stretch the wait; a page that is free waits 15 s as before. Four deadlines (60 s) bound the real time; that number is chosen, not measured. Not chosen: lighter graphics in the test, which would hide what a slow device gets.
+Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
+Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
+Model: Claude Sonnet 5.5. Link: #1232.
