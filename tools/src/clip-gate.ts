@@ -38,7 +38,7 @@ import { CLIP_LIMITS } from './standards/clip-score.js';
 export const CAMERA_DEG = (Math.asin(SQUASH) * 180) / Math.PI;
 /** How far a clip's pace may sit from the game's, as a share (the order of 2026-12-08). */
 const PACE_TOLERANCE = 0.02;
-/** The most the planted foot's speed may differ from the ground speed, as a share. OPEN: no bar for this exists in the code. */
+/** The most the planted foot's speed may differ from the ground speed, as a share: the manager's ruling of 2026-12-08, to recalibrate after five real clips (DECISIONS). */
 const SLIP_MAX = 0.1;
 /** The length a clip is judged at, seconds (the order of 2026-12-08). */
 const SECONDS = { min: 10, max: 16 } as const;
@@ -141,7 +141,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
   add('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
-    `at most ${SLIP_MAX} of the ground speed, every foot`, `${ORDER}: the bar is OPEN, the manager judges`);
+    `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
 
   const samples = Array.isArray(meta.heading_samples) ? meta.heading_samples : undefined;
   const errors = samples?.map((s) => (num(s?.heading_deg) && num(s?.facing_deg) ? Math.abs(((((s.heading_deg - s.facing_deg) % 360) + 540) % 360) - 180) : Number.NaN));
