@@ -46,6 +46,10 @@ export const HER_SHADOW = {
   /** art px her footprint is deep, laid across every row of the shadow (cast.ts `Sun.thick`), so a light level with her casts a band this thick, not a ruled line. About as deep as her torso is wide (a round column, 10 to 12 art px): the shadow's
    * area then stays over 60% of its largest as the light goes round her (bar H1; at 6 it fell to 49%, at 8 to 59%) */
   depth: 10,
+  /** the share left at the tip of a shadow, as a fraction of its share at her feet: the share falls in a straight line along the shadow's length, so the band is a shadow and not a checker box (manager ruling 08.12, amending 13.11 #16 bar H1) */
+  tip: 0.25,
+  /** art px at the very end over which the share also runs down to nothing, so the end is not squared */
+  taper: 4,
 } as const;
 
 /** The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. */
@@ -84,10 +88,20 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
 }
 
 /**
- * The shadows laid as one: a pixel is in it when it lies in a shadow whose share beats the art pixel's ordered-dither threshold, so a share of 1 is solid and a quarter is one pixel in four. `shadows` and
- * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other.
+ * The share a pixel of a shadow keeps at `t` (0 at her feet, 1 at the tip) with `left` art px of the length still to go: the straight line from the whole share to `HER_SHADOW.tip` of it, and over the last
+ * `HER_SHADOW.taper` art px down to nothing.
  */
-export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[]): Shadow {
+export function fadeAlong(t: number, left: number): number {
+  const line = 1 - (1 - HER_SHADOW.tip) * Math.min(1, Math.max(0, t));
+  return line * Math.min(1, Math.max(0, (left + 0.5) / HER_SHADOW.taper));
+}
+
+/**
+ * The shadows laid as one: a pixel is in it when it lies in a shadow whose share beats the art pixel's ordered-dither threshold, so a share of 1 is solid and a quarter is one pixel in four. `shadows` and
+ * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other. When the suns that cast them are given (`suns`, in the same order), each shadow's
+ * share falls along its length (`fadeAlong`): the direction is the sun's shear, the length runs from its first pixel to its last.
+ */
+export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy'>[]): Shadow {
   const first = shadows[0];
   if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0, z: [] };
   const boxes = shadows.map(shadowBox);
@@ -102,11 +116,30 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
   const zAt = new Float32Array(w * h).fill(Number.POSITIVE_INFINITY);
   shadows.forEach((s, i) => {
     const a = alphas[i] ?? 1;
+    const sun = suns?.[i];
+    const norm = sun ? Math.hypot(sun.sx, sun.sy) : 0;
+    const ux = norm > 0 ? sun!.sx / norm : 0;
+    const uy = norm > 0 ? sun!.sy / norm : 0;
+    // the shadow's length along the sun's shear, from its first pixel to its last
+    let lo = Infinity;
+    let hi = -Infinity;
+    if (norm > 0) {
+      for (const span of s.spans) {
+        for (const x of [span.x, span.x + span.w - 1]) {
+          const u = x * ux + span.y * uy;
+          lo = Math.min(lo, u);
+          hi = Math.max(hi, u);
+        }
+      }
+    }
+    const run = hi - lo;
     s.spans.forEach((span, j) => {
       const z = s.z?.[j] ?? 0;
       for (let x = span.x; x < span.x + span.w; x++) {
         const at = (span.y - y0) * w + (x - x0);
-        if (a > bayerAt(x & 3, span.y & 3) || a >= 1) {
+        const u = x * ux + span.y * uy;
+        const share = norm > 0 && run >= 1 ? a * fadeAlong((u - lo) / run, hi - u) : a;
+        if (share > bayerAt(x & 3, span.y & 3) || share >= 1) {
           on[at] = 1;
           if (z < zAt[at]!) zAt[at] = z;
         }
