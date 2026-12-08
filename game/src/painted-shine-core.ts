@@ -267,6 +267,38 @@ export const BAND_TOP = 0.82;
  */
 export const STAND_ALPHA: Readonly<Record<ShineClass, number>> = { glass: 0.55, metal: 0.65, wet: 0.55 };
 export const STAND_TOP = 232 / 255;
+/** The most a texel of a wet stone may be blended to (0..255, before the grade). */
+export const STAND_CAP = 210;
+/** The iron's highlight is warmer than the sun's own colour, so it reads as sun on iron and not as a pale outline. */
+export const IRON_WARM: readonly [number, number, number] = [1, 0.87, 0.64];
+
+/**
+ * The sun edge of a lamp post: per row one texel, the iron texel nearest its dark outline on the sun's side. A post's cut-out carries a patch of the grass or cobbles it was painted on, so a texel
+ * counts only when it is grey as iron is (never green or tan) and near the post's axis (the column with the most dark texels under the lantern): the ground and the shade side take nothing.
+ */
+export function ironEdge(rgba: ArrayLike<number>, w: number, h: number, side: -1 | 1, skip?: (x: number, y: number) => boolean): Uint8Array {
+  const out = new Uint8Array(w * h);
+  const dark = (x: number, y: number): boolean => x >= 0 && x < w && opaque(rgba, y * w + x) && lumaAt(rgba, y * w + x) <= 45;
+  const grey = (i: number): boolean => rgba[i * 4 + 2]! >= 0.62 * rgba[i * 4]! && rgba[i * 4 + 1]! <= 1.1 * rgba[i * 4]!;
+  let axis = 0;
+  let most = 0;
+  for (let x = 0; x < w; x++) {
+    let n = 0;
+    for (let y = Math.floor(h / 3); y < h; y++) if (dark(x, y)) n++;
+    if (n > most) { most = n; axis = x; }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let d = 8; d >= -1; d--) {
+      const x = axis + side * d;
+      if (x < 0 || x >= w) continue;
+      const i = y * w + x;
+      if (!opaque(rgba, i) || lumaAt(rgba, i) <= 40 || !grey(i) || skip?.(x, y) || !(dark(x + side, y) || dark(x + 2 * side, y))) continue;
+      out[i] = 1;
+      break;
+    }
+  }
+  return out;
+}
 
 /** Where the sun stands across a piece, 0 its left edge to 1 its right, in tenths, from the table's shear: it walks over the piece with the hour. */
 export const sunAcross = (sl: number): number => Math.round(clamp(0.5 + 0.3 * sl, 0.15, 0.85) * 10) / 10;
@@ -285,14 +317,8 @@ export function standShape(cls: ShineClass, w: number, h: number, texels: Uint8A
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
   if (x1 < x0) return out;
-  if (cls === 'metal') {
-    for (let y = y0; y <= y1; y++) {
-      const row: number[] = [];
-      for (let x = x0; x <= x1; x++) if (texels[y * w + x]) row.push(y * w + x);
-      for (const i of at < 0.5 ? row.slice(0, 2) : row.slice(-2)) out[i] = 255;
-    }
-    return out;
-  }
+  // a post's texels are already its sun edge and nothing else (`ironEdge`)
+  if (cls === 'metal') return texels.map((v) => (v ? 255 : 0));
   if (cls === 'wet') {
     for (let x = x0; x <= x1; x++) {
       const col: number[] = [];
@@ -306,7 +332,12 @@ export function standShape(cls: ShineClass, w: number, h: number, texels: Uint8A
       const patch: number[] = [];
       for (let i = 0; i < out.length; i++) if (out[i]) patch.push(i);
       const mid = patch.map((i) => lumaAt(rgba, i)).sort((a, b) => a - b)[Math.floor(patch.length / 2)]!;
-      for (const i of patch) if (lumaAt(rgba, i) < mid || Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!) > 215) out[i] = Math.round(out[i]! * 0.35);
+      // and no texel is blended past `STAND_CAP`: the hour's grade lifts a pale stone again, and it would burn
+      for (const i of patch) {
+        const base = Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!);
+        const room = base >= STAND_CAP ? 0 : (STAND_CAP - base) / (STAND_TOP * 255 - base);
+        out[i] = Math.min(Math.round(out[i]! * (lumaAt(rgba, i) < mid ? 0.35 : 1)), Math.floor((255 * room) / STAND_ALPHA.wet));
+      }
     }
     return out;
   }
@@ -347,9 +378,10 @@ export function bandAlpha(cls: ShineClass, elev: number, sun: readonly number[],
 /** A stone in the river is painted with its own ring of water and foam: those texels are the water's and take none of the stone's light. */
 const watery = (rgba: ArrayLike<number>, i: number): boolean => rgba[i * 4 + 2]! - rgba[i * 4]! > 24;
 
-/** The texels the band may cross, 1 each: a window's panes and a lantern's glass, a post's metal past its dark outline, the upper two thirds of a wet stone (its water ring left out). */
-export function bandTexels(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, opt: { lit?: boolean; skip?: (x: number, y: number) => boolean } = {}): Uint8Array {
+/** The texels the band may cross, 1 each: a window's panes and a lantern's glass, a post's sun edge, the upper two thirds of a wet stone (its water ring left out). */
+export function bandTexels(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, opt: { lit?: boolean; skip?: (x: number, y: number) => boolean; side?: -1 | 1 } = {}): Uint8Array {
   if (cls === 'glass') return glassShape(rgba, w, h, 0, opt.lit).map((v) => (v ? 1 : 0));
+  if (cls === 'metal') return ironEdge(rgba, w, h, opt.side ?? 1, opt.skip);
   const out = new Uint8Array(w * h);
   for (let x = 0; x < w; x++) {
     const col: number[] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import data from '../src/painted-shine.json';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
 const LATE = { elev: 0.54, sun: [1.1, 0.8, 0.5] };
@@ -201,7 +201,7 @@ describe('the sheen that moves', () => {
   test('the band crosses from one side to the other, nothing at its two ends, and never past the headroom top', () => {
     const w = 30, h = 8;
     const px = flat(w, h, 100);
-    const t = bandTexels('metal', px, w, h);
+    const t = new Uint8Array(w * h).fill(1);
     const none = new Uint8Array(w * h);
     const centre = (m: Uint8Array): number => {
       let s = 0, n = 0;
@@ -250,7 +250,7 @@ describe('the standing highlight', () => {
   const share = (m: Uint8Array): number => m.filter((v) => v === 255).length / m.length;
   test('every class carries well over 6% of its texels at full strength, at any hour of the day', () => {
     for (const sl of [-1.4, 0.22, 1.4]) {
-      for (const cls of ['glass', 'metal', 'wet'] as const) expect(share(standShape(cls, 12, 12, all(12, 12), sunAcross(sl)))).toBeGreaterThan(0.12);
+      for (const cls of ['glass', 'wet'] as const) expect(share(standShape(cls, 12, 12, all(12, 12), sunAcross(sl)))).toBeGreaterThan(0.12);
     }
   });
   test('it lies on the sun\'s side and walks with the hour', () => {
@@ -259,7 +259,7 @@ describe('the standing highlight', () => {
       m.forEach((v, i) => { s += v * (i % 12); n += v; });
       return s / n;
     };
-    for (const cls of ['glass', 'metal', 'wet'] as const) expect(cx(standShape(cls, 12, 12, all(12, 12), sunAcross(-1.4)))).toBeLessThan(cx(standShape(cls, 12, 12, all(12, 12), sunAcross(1.4))));
+    for (const cls of ['glass', 'wet'] as const) expect(cx(standShape(cls, 12, 12, all(12, 12), sunAcross(-1.4)))).toBeLessThan(cx(standShape(cls, 12, 12, all(12, 12), sunAcross(1.4))));
   });
   test('the blend never takes a channel past the top, and a pixel already past it stays', () => {
     const px = new Uint8Array([40, 40, 60, 255, 252, 230, 200, 255]);
@@ -267,5 +267,25 @@ describe('the standing highlight', () => {
     expect(out[0]).toBeGreaterThan(40 + 0.9 * STAND_ALPHA.wet * (STAND_TOP * 255 - 40));
     expect(out[0]).toBeLessThanOrEqual(Math.round(STAND_TOP * 255));
     expect(out[4]).toBe(252);
+  });
+});
+
+describe('a post\'s sun edge', () => {
+  // a row: grass, outline, iron, iron, iron, outline, grass
+  const row = [[90, 120, 20], [10, 10, 10], [90, 80, 70], [100, 90, 80], [95, 85, 75], [10, 10, 10], [90, 120, 20]];
+  const px = new Uint8Array(7 * 6 * 4);
+  for (let y = 0; y < 6; y++) row.forEach((c, x) => px.set([...c, 255], (y * 7 + x) * 4));
+  const lit = (m: Uint8Array): number[] => [...m].flatMap((v, i) => (v ? [i % 7] : []));
+  test('one texel a row, on the sun\'s side only, never on the ground', () => {
+    expect(lit(ironEdge(px, 7, 6, 1))).toEqual([4, 4, 4, 4, 4, 4]);
+    expect(lit(ironEdge(px, 7, 6, -1))).toEqual([2, 2, 2, 2, 2, 2]);
+  });
+  test('a pale stone is never blended past the cap', () => {
+    const pale = new Uint8Array(12 * 12 * 4);
+    for (let i = 0; i < 144; i++) pale.set([230, 215, 170, 255], i * 4);
+    expect(standShape('wet', 12, 12, new Uint8Array(144).fill(1), 0.6, pale).every((v) => v === 0)).toBe(true);
+    for (let i = 0; i < 144; i++) pale.set([190, 180, 150, 255], i * 4);
+    const out = underStand('wet', pale, standShape('wet', 12, 12, new Uint8Array(144).fill(1), 0.6, pale));
+    expect(Math.max(...out.filter((_, i) => i % 4 !== 3))).toBeLessThanOrEqual(STAND_CAP);
   });
 });
