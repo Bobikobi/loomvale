@@ -382,6 +382,61 @@ export function capTip(tip: number, footY: number, bodyH: number, share: number)
   return Math.max(tip, footY - bodyH * share);
 }
 
+/**
+ * The blades that hide a body's foot are the meadow's own: a fine grid of slots fixed in the world, each seeded by its cell and never by the body (owner 08.12: a skirt that travelled with the
+ * body read as grass walking with it). A body only chooses which slots stand in front of its feet; moving, it passes through still grass. `depth` is the band in front of the feet the slots are
+ * taken from, art px; `margin` how far past the feet's width a slot's drawing is shown.
+ */
+export const FOOT = { w: 6, h: 2, depth: 4, margin: 2 } as const;
+
+/** The slot of a world cell: its foot, drawing and turn depend on the cell alone. */
+export function footSlot(pools: Pools, cx: number, cy: number): Spec {
+  const ax = cx * FOOT.w + (cy & 1) * (FOOT.w / 2) + (hash(cx, cy, 84) - 0.5) * 2;
+  const ay = cy * FOOT.h + Math.floor(hash(cx, cy, 85) * FOOT.h);
+  const n = fieldAt(ax + ORIGIN, ay + ORIGIN);
+  const tall = n >= NE && pools.tall[n < NC ? 1 : 0]!.length > 0;
+  const edge = tall && n < NC;
+  const set = tall ? pools.tall[edge ? 1 : 0]! : pools.short;
+  return { kind: 'T', cx, cy, ax, ay, tall, edge, piece: set[Math.floor(hash(cx, cy, 81) * set.length)]!, flip: hash(cx, cy, 82) < 0.5, tie: hash(cx, cy, 83) * 0.001 };
+}
+
+/**
+ * The slots that stand in front of a body's feet now (`ax`, `ay` its foot, `hw` half its feet's width). On a body whose hide is capped (`capH`, a creature) a taller drawing is taken from further
+ * in front, so only its own top reaches over the body, `jitter` px either way by the slot so the line is not ruled; the slot itself never moves. A slot off the meadow has no blade.
+ */
+export function footSlots(pools: Pools, body: { ax: number; ay: number; hw: number }, meadow: (x: number, y: number) => boolean, capH?: number, drop = 0, jitter = 0): Spec[] {
+  if (!pools.short.length) return [];
+  const lift = (piece: number): number => (capH === undefined ? 0 : Math.max(0, pools.pieces[piece]!.h - capH - drop));
+  const maxW = Math.max(...pools.pieces.map((p) => p.w));
+  const maxLift = Math.max(...pools.pieces.map((_, i) => lift(i))) + jitter;
+  const reach = body.hw + FOOT.margin + maxW / 2;
+  const out: Spec[] = [];
+  for (let cy = Math.floor((body.ay - jitter) / FOOT.h) - 1; cy <= Math.ceil((body.ay + FOOT.depth + maxLift) / FOOT.h); cy++) {
+    for (let cx = Math.floor((body.ax - reach) / FOOT.w) - 1; cx <= Math.ceil((body.ax + reach) / FOOT.w); cx++) {
+      const s = footSlot(pools, cx, cy);
+      if (Math.abs(s.ax - body.ax) > body.hw + FOOT.margin + pools.pieces[s.piece]!.w / 2) continue;
+      const own = lift(s.piece) + (capH === undefined ? 0 : slotJitter(cx * 1009 + cy, jitter));
+      const d = s.ay - body.ay - own;
+      if (d < 0 || d >= FOOT.depth || s.ay < body.ay || !meadow(s.ax, s.ay)) continue;
+      out.push(s);
+    }
+  }
+  return out;
+}
+
+/**
+ * The part of a slot's drawing that is shown: only over the body's lower box (its feet's width and a margin, down to a px under the feet, up to the cap on a creature), so a slot taken up or let
+ * go as the body walks never shows or hides grass on the open ground beside it. The drawing is `w` x `h` standing on its middle at (fx, fy); undefined when nothing of it is inside.
+ */
+export function footCrop(body: { ax: number; ay: number; hw: number }, fx: number, fy: number, w: number, h: number, top?: number): { x: number; y: number; w: number; h: number } | undefined {
+  const left = fx - w / 2;
+  const x0 = Math.max(0, Math.round(body.ax - body.hw - FOOT.margin - left));
+  const x1 = Math.min(w, Math.round(body.ax + body.hw + FOOT.margin - left));
+  const y0 = top === undefined ? 0 : Math.max(0, Math.round(top - (fy - h)));
+  const y1 = Math.min(h, Math.round(body.ay + 1 - (fy - h)));
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : undefined;
+}
+
 /** The lift of a creature's skirt slot, a whole art px from -`amp` to `amp`, the slot's own and the same every frame (a creature standing still stays still): the slots' tips do not stand on one ruled line. */
 export function slotJitter(slot: number, amp: number): number {
   return Math.floor(hash(slot, 9, 86) * (2 * amp + 1)) - amp;
