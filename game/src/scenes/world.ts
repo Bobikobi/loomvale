@@ -66,7 +66,7 @@ import { BLOW_GAIN } from '../audio/heard';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, sunAt, sunTableOf } from '../cast';
-import { CastLayer } from '../cast-layer';
+import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
@@ -84,7 +84,7 @@ import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, 
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
 import { EffectLayer } from '../effect-layer';
-import { groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTexture, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
@@ -104,12 +104,14 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt } from '../predator';
-import { joltOf } from '../jolt';
+import { DRAWN_EYE, DRAWN_EYE_AT, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
-import { Bites, HOWL_LINE, Telegraph, type Threat } from '../telegraph';
+import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SNAP, SNAP_LEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { flashFrames, hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -126,7 +128,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, VERB_OF_AUTO, WalkWatch, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, raceClips, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -137,6 +139,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, 
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
+import { keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
@@ -450,6 +453,8 @@ export class WorldScene extends Phaser.Scene {
   private foeBars!: FoeBarLayer;
   /** the old picture's dark frame, drawn under the cut-out instead of as a filter over everything (WebGL) */
   private vignette: Phaser.GameObjects.Image | undefined;
+  /** the wound's edge tint (`edgeTint`), made on the first wound */
+  private hurtEdge: Phaser.GameObjects.Image | undefined;
   /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
   private grade: GradePass | undefined;
   private gradeRows: ReturnType<typeof lightRowsOf> | undefined;
@@ -614,13 +619,36 @@ export class WorldScene extends Phaser.Scene {
     /** the drawn creature this hazard shows when its sheets loaded (#847): its id, where its feet stand when it stands, and what it plays now */
     creature?: string;
     home?: { x: number; y: number };
-    art?: { watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; key?: string; found?: FoundCreature; foot?: { x: number; y: number } };
+    art?: {
+      watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
+      /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until it backs off at `freed` */
+      bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; contact?: boolean; landed?: boolean };
+      /** a feint under way before the leap: its crouch, its wait and its circle (bite-plan.ts) */
+      feint?: { found: FoundCreature; start: number; plan: BitePlan };
+      /** the number of the bite already planned in this hunt, and when the last leap or snap began (the kernel's hurt starts one only when none was planned) */
+      planned?: number;
+      lastLeap?: number;
+      /** the front snap under way, which has no sheet (`snapAt`) */
+      snap?: { start: number; stop: number; contact?: boolean };
+      /** the hold at the figure's blow: nothing of the wolf moves until then (feel.ts hitstopMs) */
+      freezeUntil?: number;
+      /** where the leap's eye has been, for its trail: world px and when */
+      trail?: { x: number; y: number; t: number }[];
+      root?: { shift: number; freed: number };
+      /** how far the wolf is held back from the kernel's place while it hunts, so its bite ends at the player's neighbour tile (`biteStand`), easing out after */
+      back?: [number, number];
+      beside?: boolean;
+    };
     /** what stays of a predator by day: its den mouth and the prints along its round */
     marks?: Phaser.GameObjects.Image[];
   }[] = [];
   /** the threat telegraph's far and near beats, and its drawn bites (NEXT.md 12 c); made with the session's bundle */
   private telegraph: Telegraph | undefined;
   private bites: Bites | undefined;
+  /** the leap's eye trail is drawn on one layer, cleared each frame (`trailEye`) */
+  private trailGfx: Phaser.GameObjects.Graphics | undefined;
+  /** the shadow casters of the drawn wolves, by their image: a leap raises the body and the shadow stays down (`Caster.lift`) */
+  private readonly wolfCast = new Map<Phaser.GameObjects.GameObject, Caster>();
   /** the player's flinch at a bite, in game px, folded into the feet's origin */
   private flinch: [number, number] = [0, 0];
   /** the reports a player standing still owes the kernel while a predator watches or a hunt runs */
@@ -970,16 +998,22 @@ export class WorldScene extends Phaser.Scene {
       px(red, size + gap, 0, size, size);
     });
     // the drawn wolf (#847) has its own eye in the sheet: the same rings round one point, the pair's are the fallback still's
-    make('fx-wolf-eye1', size, size, () => px(red, 0, 0, size, size));
-    make('fx-wolf-eye2', 3, size, () => {
-      px(red, 0, 0, 1, size);
-      px(red, 2, 0, 1, size);
-    });
-    for (const [tex, rings, eyes] of [['fx-wolf-halo', WOLF_EYES.halo, 2], ['fx-wolf-flare', WOLF_EYES.flare, 2], ['fx-wolf-halo1', WOLF_EYES.halo, 1], ['fx-wolf-flare1', WOLF_EYES.flare, 1]] as const) {
-      const glow = glowPixels(rings, eyes);
-      make(tex, glow.w, glow.h, () => {
+    // the points themselves, and the larger ones of the moment it sees the player
+    for (const [tex, eye, gap] of [['fx-wolf-eye', DRAWN_EYE.size, DRAWN_EYE.frontGap], ['fx-wolf-seen', DRAWN_EYE.seen, DRAWN_EYE.seenGap]] as const) {
+      make(`${tex}1`, eye, eye, () => px(red, 0, 0, eye, eye));
+      make(`${tex}2`, 2 * eye + gap, eye, () => {
+        px(red, 0, 0, eye, eye);
+        px(red, eye + gap, 0, eye, eye);
+      });
+    }
+    // the fallback still's glow, in game px
+    for (const [tex, rings] of [['fx-wolf-halo', WOLF_EYES.halo], ['fx-wolf-flare', WOLF_EYES.flare]] as const) {
+      const glow = glowPixels(rings, 2, size);
+      make(tex, glow.w * glow.sub, glow.h * glow.sub, () => {
         for (const p of glow.px) g.fillStyle(red, p.a).fillRect(p.x, p.y, 1, 1);
       });
+      // drawn finer than the grid and smoothed, so the light is round: no square edge (the glow's own image sits at 1/sub scale, `glow()`)
+      this.textures.get(tex).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
     // the "!" over a predator that has just seen the player: paper in a dark outline, so it reads by night and by day
     make('fx-bang', 4, 10, () => {
@@ -1392,13 +1426,13 @@ export class WorldScene extends Phaser.Scene {
         const rule = p.id === undefined ? undefined : hazardsOf(this.b).find((h) => h.id === p.id);
         // a walking wolf shows only its eyes at night: the pair over its glow, and the flare as it sees the player
         const glow = (tex: string, depth: number) =>
-          this.add.image(cx, bottom - unit.h / 2, tex).setOrigin(0.5).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-        // a wolf with all its drawn sheets is drawn from them (#847) and keeps one glow point on its own eye; with any sheet missing it stays the 16 px still and its pair
+          this.add.image(cx, bottom - unit.h / 2, tex).setOrigin(0.5).setScale(1 / GLOW_SUB).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        // a wolf with all its drawn sheets is drawn from them (#847) and keeps a red point on its own eye; with any sheet missing it stays the 16 px still and its pair
         const creature = p.hazard.kind === 'predator' ? this.drawnCreature(p.sprite) : undefined;
         const eyes = rule?.round && !creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eyes').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const halo = rule?.round ? glow(creature ? 'fx-wolf-halo1' : 'fx-wolf-halo', DEPTH.glow - 0.5) : undefined;
-        const flare = rule?.round ? glow(creature ? 'fx-wolf-flare1' : 'fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
+        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(DEPTH.glow).setVisible(false) : undefined;
+        const halo = rule?.round && !creature ? glow('fx-wolf-halo', DEPTH.glow - 0.5) : undefined;
+        const flare = rule?.round && !creature ? glow('fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
         // its den and its tracks stay by day (denMarks): flat on the ground under everything that walks
         const marks: Phaser.GameObjects.Image[] = [];
         if (rule && p.hazard.kind === 'predator') {
@@ -1833,7 +1867,8 @@ export class WorldScene extends Phaser.Scene {
       // a dig spot and a puff lie at 3 and 3.5; the props and the people stand at their own feet
       if (depth > DEPTH.flat && depth <= DEPTH.puff) continue;
       // the people carry STYLE 4's body light, as the player does
-      this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', key.includes(':chars/'));
+      const caster = this.cast.add(obj, depth === DEPTH.flat ? 'under' : 'standing', walks.has(obj) ? 'moving' : beats.has(obj) ? 'rest' : 'drawn', key.includes(':chars/'));
+      if (walks.has(obj)) this.wolfCast.set(obj, caster);
     }
     const her = this.cast.add(this.player, 'standing', 'moving', !app.painted);
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
@@ -2539,6 +2574,46 @@ export class WorldScene extends Phaser.Scene {
     img.setTexture('fx-frame').setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom);
   }
 
+  /** A camera shake of the share of the screen `intensity` names, at any zoom (`shakeIntensity`). */
+  private shakeCamera(ms: number, intensity: number): void {
+    const cam = this.cameras.main;
+    cam.shake(ms, shakeIntensity(intensity, cam.zoom, cam.width));
+  }
+
+  /**
+   * A wound's red as an edge tint: clear in the middle and at most `HURT_EDGE.peak` at the corners, fading out over `ms` (the camera's own
+   * flash covered the whole screen at full strength for its first frame). One screen-sized image on a small gradient texture, made once.
+   * It lies over the night's shade and lights: wolves bite at night, and under the shade its red was multiplied to a dim blue.
+   */
+  private edgeTint(ms: number, rgb: readonly [number, number, number]): void {
+    if (!this.textures.exists('fx-hurt-edge')) {
+      const w = 64;
+      const h = 36;
+      const tex = this.textures.createCanvas('fx-hurt-edge', w, h);
+      if (!tex) return;
+      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      const ctx = tex.getContext();
+      const data = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5);
+          const i = 4 * (y * w + x);
+          data.data[i] = rgb[0];
+          data.data[i + 1] = rgb[1];
+          data.data[i + 2] = rgb[2];
+          data.data[i + 3] = Math.round(255 * edgeAlpha(d));
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+      tex.refresh();
+    }
+    const zoom = this.cameras.main.zoom;
+    this.hurtEdge ??= this.add.image(0, 0, 'fx-hurt-edge').setScrollFactor(0).setDepth(DEPTH.fx + 10);
+    this.hurtEdge.setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom).setAlpha(1).setVisible(true);
+    this.tweens.killTweensOf(this.hurtEdge);
+    this.tweens.add({ targets: this.hurtEdge, alpha: 0, duration: ms, onComplete: () => this.hurtEdge?.setVisible(false) });
+  }
+
   // ------------------------------------------------------------ session
 
   /** Show this session's world. Called for a new game and for a loaded one. */
@@ -2590,6 +2665,7 @@ export class WorldScene extends Phaser.Scene {
       }),
       session.on('events', (events) => {
         this.biteDrawn(events);
+        this.hitBeat(events);
         this.fightClips(events);
         this.fightEffects(events);
         this.momentEffects(events);
@@ -3692,7 +3768,110 @@ export class WorldScene extends Phaser.Scene {
   private biteDrawn(events: readonly GameEvent[]): void {
     const t = this.b.params.hazard.predator.telegraph;
     if (!this.bites || !t) return;
-    if (this.bites.take(events, this.time.now).length > 0) app.ui.meterHit(t.hit_ms);
+    const fresh = this.bites.take(events, this.time.now);
+    if (fresh.length === 0) return;
+    app.ui.meterHit(t.hit_ms);
+    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55, pan: 0 });
+  }
+
+  /**
+   * The drawn wolf's leap at a bite the kernel tells (DECISIONS 2026-11-22), when none was planned ahead (`planBite` starts it early, so
+   * its contact falls on this `hurt`). Only the side sheets exist, so a player more above or below the wolf than beside it, a wolf with no
+   * bite sheet and reduced motion keep the code lunge (`Bites.pose`). Display only. Returns whether a leap plays now or is under way.
+   */
+  private leap(id: string): boolean {
+    const h = this.hazards.find((x) => x.rule?.id === id);
+    const art = h?.art;
+    // a wolf that keeps its den never comes to the player: a leap there would shut its jaws on nothing
+    if (!h?.rule?.round || !art || !RICH.motion) return false;
+    const now = this.time.now;
+    if (art.bite || art.feint || art.snap || this.leaptNow(h, now)) return true;
+    return this.startBite(h, undefined, now);
+  }
+
+  /** Whether the drawn wolf's last leap is the one a `hurt` told now belongs to. */
+  private leaptNow(h: (typeof this.hazards)[number], now: number): boolean {
+    return h.art?.lastLeap !== undefined && now - h.art.lastLeap < LEAP_COVERS_MS;
+  }
+
+  /**
+   * Starts the leap's sheet on the side the player is on, from where the wolf stands; false when no sheet fits (a player above or below).
+   * With no plan the kernel has told the bite already: no crouch, the sink and straight into the strike.
+   */
+  private startBite(h: (typeof this.hazards)[number], plan: BitePlan | undefined, now: number): boolean {
+    const art = h.art;
+    if (!art?.foot || !h.creature) return false;
+    const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
+    if (!dir) return false;
+    const found = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir);
+    if (!found) return false;
+    art.dir = dir;
+    const timing = timingOf(found);
+    const shape = plan ?? { ...planFor(h.rule?.id ?? '', 0, timing), tell: sinkMs(timing) };
+    art.bite = { found, start: now, plan: shape, stop: hitstopMs(RICH.motion, true) };
+    art.lastLeap = now;
+    art.trail = [];
+    delete art.root;
+    return true;
+  }
+
+  /**
+   * Plans the drawn bite ahead of the kernel's: while a hunt runs, `lead` ms before the kernel's next bite (nextBiteAt) the wolf begins its
+   * crouch or its feint, so the jaws shut on the bite's own tick and the player sees the wind-up. Each bite of the hunt gets its own plan
+   * (`planFor`: a leap or a feint, the tell between the sheet's two lengths, the waits varied). `dueNow` says when.
+   */
+  private planBite(h: (typeof this.hazards)[number], s: GameSession, now: number): void {
+    const art = h.art;
+    const chase = s.state.player.chase;
+    if (!art?.foot || !h.creature || !h.rule?.round || !chase || chase.hazard !== h.rule.id || !RICH.motion) return;
+    if (art.bite || art.feint || art.snap || art.planned === chase.bites) return;
+    const dir = leapSide(this.player.x - art.foot.x, this.player.y - art.foot.y);
+    const found = dir ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
+    if (!dir || !found) {
+      // no sheet for this side: the snap, planned the same way
+      const left = nextBiteAt(this.b, chase) - s.tick;
+      if (left > SNAP_LEAD_MS) return;
+      art.planned = chase.bites;
+      art.snap = { start: now - Math.max(0, SNAP_LEAD_MS - left), stop: hitstopMs(RICH.motion, true) };
+      art.lastLeap = now;
+      return;
+    }
+    const timing = timingOf(found);
+    const left = nextBiteAt(this.b, chase) - s.tick;
+    const plan = dueNow(planFor(h.rule.id, chase.bites, timing), left, timing);
+    if (!plan) return;
+    art.planned = chase.bites;
+    // found a frame or so after it fell due: it is counted from when it should have begun, so the jaws shut on the bite's tick
+    const start = now - Math.max(0, biteLead(plan, timing) - left);
+    if (plan.variant === 'feint') art.feint = { found, start, plan };
+    else this.startBite(h, plan, start);
+  }
+
+  /** How far toward the player the planned front snap holds the wolf now (`snapAt`), and its sound at the contact; undefined with none. */
+  private snapNow(h: (typeof this.hazards)[number], now: number): number | undefined {
+    const art = h.art;
+    if (!art?.snap) return undefined;
+    const elapsed = now - art.snap.start;
+    const reach = snapAt(elapsed, art.snap.stop);
+    if (!art.snap.contact && elapsed >= SNAP_LEAD_MS) {
+      art.snap.contact = true;
+      sound.sfx('snap', { gain: 0.6, pan: 0 });
+    }
+    if (reach === undefined) delete art.snap;
+    return reach;
+  }
+
+  /** The figure's blow on a drawn wolf: its picture holds for the hit-stop and shows white for the flash frames (feel.ts, fights only). */
+  private hitBeat(events: readonly GameEvent[]): void {
+    if (!RICH.motion) return;
+    for (const e of events) {
+      if (e.e !== 'hit' || e.striker.side !== 'player' || e.struck.side !== 'foe') continue;
+      const h = this.hazards.find((x) => x.rule?.id === e.struck.id);
+      if (!h?.art || !h.spr.visible) continue;
+      const now = this.time.now;
+      h.art.freezeUntil = now + hitstopMs(RICH.motion, e.kind === 'critical');
+      this.effects.flash(h.spr, (flashFrames(RICH.motion) * 1000) / 60, now);
+    }
   }
 
   /** Draws B2's mist for the places the save leaves clear (src/mist.ts); a new texture only when they change, and a growing one in steps. */
@@ -4052,7 +4231,11 @@ export class WorldScene extends Phaser.Scene {
         const awake = rule !== undefined && windowOpen(this.b, rule, s.tick);
         spr.setVisible(this.wolfShown(h, s));
         eyes?.setVisible(awake);
-        halo?.setVisible(awake);
+        // a drawn wolf's glow is shown by `placePredators`, which knows whether this frame has an eye to light and where: here it is only
+        // put out, or it showed for a frame where the eye had last been
+        const lit = wolfGlowShown(awake, h.art?.bite !== undefined);
+        halo?.setVisible(lit);
+        if (h.art && !lit) h.gaze?.setVisible(false);
       } else {
         spr.setAlpha(night ? 0.12 : 1);
       }
@@ -4078,10 +4261,18 @@ export class WorldScene extends Phaser.Scene {
     let alarmed: (typeof this.hazards)[number] | undefined;
     let flinch: [number, number] = [0, 0];
     const now = this.time.now;
+    this.trailGfx?.clear();
     for (const h of this.hazards) {
       const { spr, rule, eyes, halo, flare } = h;
       const hunting = chase !== null && chase.hazard === rule?.id;
       if (hunting && bangAt(since)) alarmed = h;
+      // a menu holds the kernel's clock, so the drawn bite waits with it
+      if (h.art && s.paused) holdBite(h.art, this.game.loop.rawDelta);
+      if (hunting && h.art) this.planBite(h, s, now);
+      else if (h.art) {
+        dropUnstarted(h.art, now);
+        h.art.planned = undefined;
+      }
       if (!rule?.round) {
         // a wolf that keeps its den stands where it was put, in its idle (it faces the way its still did: left)
         if (h.art && h.home) this.dressWolf(h, now, [rule?.rect.x ?? 0, rule?.rect.y ?? 0], [0, 0], h.home.x, h.home.y);
@@ -4097,26 +4288,33 @@ export class WorldScene extends Phaser.Scene {
       const pose = hunting && this.bites ? this.bites.pose(rule.id, this.time.now, RICH.motion) : undefined;
       const [ux, uy] = this.towardPlayer(x, y);
       if (pose) flinch = [ux * pose.flinch, uy * pose.flinch];
-      const lx = pose ? ux * pose.lunge : 0;
-      const ly = pose ? uy * pose.lunge : 0;
-      const px = Math.round((x + 0.5) * T + lx);
-      const py = Math.round(bottom + ly);
+      // the leap is the sheet's own and the planned snap has its own path: no code lunge over either, nor after one for the same bite
+      const leapt = h.art?.bite !== undefined || this.leaptNow(h, now);
+      const snapped = this.snapNow(h, now);
+      const reach = snapped ?? (pose && !leapt ? pose.lunge : 0);
+      const lx = ux * reach;
+      const ly = uy * reach;
+      const [bx, by] = this.biteBack(h, hunting, (x + 0.5) * T, bottom, drawn.heading);
+      const px = Math.round((x + 0.5) * T + bx + lx);
+      const py = Math.round(bottom + by + ly);
       if (h.art) {
         // the drawn wolf (#847): the sheet of its heading, walk while it moves and idle while it stands; the glow sits on its own eye
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
-        spr.setDepth(py).setVisible(this.wolfShown(h, s));
-        const head = found?.head && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y, found, found.head, baseOf(spr)) : undefined;
+        spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
+        // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
+        const inBiteSheet = h.art.bite !== undefined || (h.art.feint !== undefined && found === h.art.feint.found);
+        const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
+        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y, found, eye, baseOf(spr)) : undefined;
         if (!head || !found) {
           h.gaze?.setVisible(false);
-          halo?.setVisible(false);
-          flare?.setVisible(false);
           continue;
         }
-        // one red point on the side wolf's eye, two close ones between the front wolf's; none from behind
-        h.gaze?.setTexture(found.view === 'front' ? 'fx-wolf-eye2' : 'fx-wolf-eye1').setPosition(Math.round(head.x), Math.round(head.y)).setVisible(awake);
-        halo?.setPosition(Math.round(head.x), Math.round(head.y)).setAngle(0).setVisible(awake);
-        const flared = awake && hunting ? flareAt(since) : 0;
-        flare?.setPosition(Math.round(head.x), Math.round(head.y)).setAngle(0).setAlpha(flared).setVisible(flared > 0);
+        // one red point on the side wolf's eye, one on each of the front wolf's two; none from behind; larger as it sees the player
+        const seen = awake && hunting && flareAt(since) > 0;
+        h.gaze
+          ?.setTexture(`fx-wolf-${seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
+          .setPosition(Math.round(head.x * 4) / 4, Math.round(head.y * 4) / 4)
+          .setVisible(wolfGlowShown(awake, false));
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));
@@ -4143,6 +4341,46 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * How far a drawn wolf is held back from the kernel's place while it hunts, in world px: it rests where its bite (the leap sheet's
+   * root motion and reach, or the code lunge) ends no nearer than the edge of the tile beside the player, and never on their tile
+   * (`biteStand`). Held exactly while the hunt lasts and eased out after it, so the wolf does not jump back onto its round. Display only.
+   */
+  private biteBack(h: (typeof this.hazards)[number], hunting: boolean, fx: number, fy: number, heading: readonly [number, number]): [number, number] {
+    const art = h.art;
+    if (!art) return [0, 0];
+    if (!hunting) {
+      art.beside = false;
+      if (art.back) {
+        const k = Math.max(0, 1 - this.game.loop.delta / ROOT_EASE_MS);
+        art.back = k < 0.02 ? undefined : [art.back[0] * k, art.back[1] * k];
+      }
+      return art.back ?? [0, 0];
+    }
+    const dx = fx - this.player.x;
+    const dy = fy - this.player.y;
+    const dir = leapSide(-dx, -dy);
+    const sheet = dir && h.creature && RICH.motion ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
+    // once beside, it stays beside while it is less than a tile off the player's row: a step of theirs does not throw it above them
+    art.beside = Math.abs(dy) < T && (sheet !== undefined || art.beside === true);
+    if (art.beside) {
+      // beside the player: the foot rests where the jaws, at the contact frame, shut on the body's edge (restBeside); the kernel's own place
+      // is a tile off, so the wolf is drawn the small step nearer as it comes in (over the last 8 px), and never nearer than that
+      const rest = restBeside(baseOf(h.spr));
+      const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+      const near = Math.min(1, Math.max(0, (24 - Math.abs(dx)) / 8));
+      const f = Math.max(rest, Math.abs(dx) - Math.max(0, T - rest) * near);
+      // and down or up to her own row as it comes in: a run can stop part way between two rows, and the jaws would pass over her head
+      art.back = easeBack(art.back ?? [0, 0], [sign * f - dx, -dy * near], this.game.loop.delta);
+      return art.back;
+    }
+    // above or below, or with no sheet: the code snap rests a tile and `SNAP.rest` off and reaches `SNAP.px` toward her; beside her with no sheet
+    // it rests half a tile and the reach of the lunge off
+    const lunge = RICH.motion ? SNAP.px : 0;
+    art.back = easeBack(art.back ?? [0, 0], biteStand(dx, dy, T / 2 + 2 + lunge, T + SNAP.rest, T, heading), this.game.loop.delta);
+    return art.back;
+  }
+
+  /**
    * Puts the drawn wolf's image where its feet stand (`x`, `y`, world units): the sheet of the way it faces (a right-facing wolf is the
    * left sheet flipped), the walk while its drawn place moves and the idle while it stands, the frame of the clock, and the origin and
    * the shift that put the sheet's foot point on the feet and the middle of the frame under the shadow layer's reading. Display only.
@@ -4150,10 +4388,69 @@ export class WorldScene extends Phaser.Scene {
   private dressWolf(h: (typeof this.hazards)[number], now: number, at: readonly [number, number], heading: readonly [number, number], x: number, y: number): FoundCreature | undefined {
     const art = h.art;
     if (!art || !h.creature) return undefined;
-    const verb = art.watch.walking(now, at) ? 'walk' : 'idle';
+    // the hold at the figure's blow: the wolf's picture stays as it is until it is over
+    if (art.freezeUntil !== undefined) {
+      if (now < art.freezeUntil && art.found) return art.found;
+      art.freezeUntil = undefined;
+    }
+    // a feint first: the crouch, then standing and waiting, then the circle (the wolf paces out and back, a walk), then the leap
+    let circle = 0;
+    let crouch: { found: FoundCreature; frame: number } | undefined;
+    if (art.feint) {
+      const f = art.feint;
+      const ph = feintAt(now - f.start, f.plan);
+      if (ph.phase === 'done') {
+        art.feint = undefined;
+        const from = f.start + f.plan.feintCrouch + f.plan.wait + f.plan.circle;
+        // the player stepped above or below while it feinted: the snap takes the same bite, its contact where the leap's would be
+        if (!this.startBite(h, f.plan, from)) {
+          art.snap = { start: from + f.plan.tell + timingOf(f.found).strike - SNAP_LEAD_MS, stop: hitstopMs(RICH.motion, true) };
+          art.lastLeap = now;
+        }
+      } else if (ph.phase === 'crouch') crouch = { found: f.found, frame: Math.min(BITE_FRAMES.crouch, Math.floor(((now - f.start) / sinkMs(timingOf(f.found))) * BITE_FRAMES.crouch)) };
+      else circle = ph.offset;
+    }
+    y += circle;
+    // backing off after a landing is a walk too
+    const backing = art.root !== undefined && now > art.root.freed;
+    // and so is the snap's lunge: the legs move while the picture does
+    const lunging = art.snap !== undefined && now - art.snap.start >= SNAP.windup && now - art.snap.start < SNAP_LEAD_MS;
+    const verb = art.watch.walking(now, [at[0], at[1] + circle / T]) || backing || lunging ? 'walk' : 'idle';
     const face = viewOfHeading(heading, art.dir);
-    if (face) art.dir = face.dir;
-    const found = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, verb, art.dir);
+    // a bite playing keeps the side it began on; once its last frame has had its time the wolf stands where it landed (root motion)
+    let leap = art.bite;
+    let frame: number | undefined;
+    let lift = 0;
+    if (leap) {
+      const at = leapAt(now - leap.start, leap.plan.tell, timingOf(leap.found), leap.stop, leap.found.frames);
+      if (at >= leap.found.frames) {
+        art.root = { shift: rootShift(leap.found, baseOf(h.spr)), freed: now + LAND_HOLD_MS };
+        art.bite = leap = undefined;
+      } else {
+        frame = Math.floor(at);
+        lift = leapLift(at);
+        // the jaws shut: the snap; the paws land: the thud and the drawn puff of dust where they come down
+        if (!leap.contact && at >= BITE_FRAMES.contact) {
+          leap.contact = true;
+          sound.sfx('snap', { gain: 0.6, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
+        }
+        if (!leap.landed && at >= BITE_FRAMES.down) {
+          leap.landed = true;
+          sound.sfx('thud', { gain: 0.5, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
+          // the sheet is drawn at the rich pixel size, so a painted land keeps it (it hides the 16 px air: painted.ts `hideAir`)
+          const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
+          const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
+          dust?.setFrame(DUST_FROM).setCrop(0, 0, size[0], pivot[1]).setAlpha(0.9);
+          // in a painted land it takes the hour's light from its first frame: unlit it glowed in the night
+          if (dust && app.painted) {
+            keptInPainted.add(dust);
+            dust.setLighting(true);
+          }
+        }
+      }
+    }
+    if (face && !leap && !crouch) art.dir = face.dir;
+    const found = leap ? leap.found : crouch ? crouch.found : creatureClipFor(this.b.sprites as CreatureSprites, h.creature, verb, art.dir);
     if (!found) return undefined;
     if (verb !== art.verb) {
       art.verb = verb;
@@ -4164,13 +4461,51 @@ export class WorldScene extends Phaser.Scene {
       h.spr.setOrigin(0.5, found.anchor[1] / found.h);
       art.key = found.key;
     }
-    h.spr.setFrame(clipFrame(now - art.start, found.frames, found.frame_ms, Infinity) ?? 0).setFlipX(found.flip);
-    // a quarter of a world unit is one art pixel: the image is placed on that grid
+    h.spr.setFrame((leap ? frame : crouch ? crouch.frame : clipFrame(now - art.start, found.frames, found.frame_ms, Infinity)) ?? 0).setFlipX(found.flip);
+    // the stand after a leap sits where the leap landed for a beat, then the wolf backs off to where it rests (the shift eases out)
+    if (art.root && !leap) {
+      const held = rootHeld(now - art.root.freed);
+      if (held <= 0) delete art.root;
+      else x += art.root.shift * held;
+    }
+    // a quarter of a world unit is one art pixel: the image is placed on that grid; in the leap the body rides over the ground and the shadow stays on it
     const at4 = (v: number) => Math.round(v * 4) / 4;
-    h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y);
+    h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y - lift);
+    const caster = this.wolfCast.get(h.spr);
+    if (caster) caster.lift = lift;
+    if (airborne(frame)) offTheGround.add(h.spr);
+    else offTheGround.delete(h.spr);
+    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);
     art.found = found;
     art.foot = { x, y };
     return found;
+  }
+
+  /**
+   * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
+   * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
+   * almost straight, and a streak there stands up over it.
+   */
+  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
+    const art = h.art;
+    if (!art) return;
+    const trail = (art.trail ??= []);
+    const eye = BITE_EYE[frame];
+    if (eye && frame >= BITE_FRAMES.crouch && frame <= BITE_FRAMES.contact) {
+      const p = creaturePoint(x, y, found, eye, baseOf(h.spr));
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 0.05) trail.push({ x: p.x, y: p.y, t: now });
+    }
+    while (trail.length > 0 && now - trail[0]!.t > TRAIL_MS) trail.shift();
+    this.trailGfx ??= this.add.graphics().setDepth(DEPTH.glow + 0.25).setBlendMode(Phaser.BlendModes.ADD);
+    const drawn = trailShape(trail);
+    for (let i = 1; i < drawn.length; i++) {
+      const a = drawn[i - 1]!;
+      const b = drawn[i]!;
+      const age = (now - b.t) / TRAIL_MS;
+      this.trailGfx.lineStyle(0.4, WOLF_EYES.red, 0.85 * (1 - age));
+      this.trailGfx.lineBetween(a.x, a.y, b.x, b.y);
+    }
   }
 
   /**
@@ -4681,7 +5016,7 @@ export class WorldScene extends Phaser.Scene {
     this.burst('fx-chip', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
     this.burst('fx-spark', x, y - 4, 4);
-    this.cameras.main.shake(90, 0.002);
+    this.shakeCamera(90, 0.002);
   }
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
@@ -4694,7 +5029,7 @@ export class WorldScene extends Phaser.Scene {
       sound.sfx('thud', { gain: 1 });
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
-      this.cameras.main.shake(140, 0.003);
+      this.shakeCamera(140, 0.003);
       this.tweens.add({ targets: ghost, alpha: 0, delay: 400, duration: 350, onComplete: () => ghost.destroy() });
     };
     if (dir === 'left' || dir === 'right') {
@@ -4738,8 +5073,8 @@ export class WorldScene extends Phaser.Scene {
       // a landing that hurts shows its flash and shake when the feet come down, not at the takeoff
       const landsIn = e.e === 'hurt' && e.by === 'fall' ? this.hopLeft() : 0;
       const shock = () => {
-        if (jolt?.flash) this.cameras.main.flash(jolt.flash.ms, ...jolt.flash.rgb);
-        if (jolt?.shake) this.cameras.main.shake(jolt.shake.ms, jolt.shake.intensity);
+        if (jolt?.flash) this.edgeTint(jolt.flash.ms, jolt.flash.rgb);
+        if (jolt?.shake) this.shakeCamera(jolt.shake.ms, jolt.shake.intensity);
       };
       if (landsIn > 0) this.time.delayedCall(landsIn, shock);
       else shock();

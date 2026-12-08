@@ -1,3 +1,6 @@
+/** The sprites the painted page does not hide with the 16 px air: their sheet is drawn at the rich pixel size (the wolf's landing dust). */
+export const keptInPainted = new WeakSet<object>();
+
 const idled = new WeakSet<object>();
 
 /**
@@ -22,3 +25,6 @@ interface EmitterShape {
   killAll(): unknown;
   emitParticle(count?: number, x?: number, y?: number): unknown;
 }
+
+/** The sprites whose paws are off the ground now (the leaping wolf): the painted grass lays no skirt round them, or it rose with them. */
+export const offTheGround = new WeakSet<object>();

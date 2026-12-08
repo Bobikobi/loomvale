@@ -8,6 +8,7 @@ import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type 
 
 import { DIRS, type Dir } from './input';
 import type { GameSession } from './session-surface';
+import { nextBiteAt } from './telegraph';
 
 type Walkable = ReturnType<typeof makeWalkable>;
 
@@ -611,8 +612,11 @@ export class StandingReports {
       // must let the predator notice the standing player.
       this.saw.set(rule.id, held && s.state.player.chase === null ? false : watched);
     }
-    // a hunt bites by the clock: while one runs, a player standing still reports again twice a second
-    if (s.state.player.chase && still && s.tick - this.chaseTick >= 500) {
+    // a hunt bites by the clock: while one runs, a player standing still reports again twice a second, and at once when the next bite falls
+    // due, so the kernel's `hurt` (the flash, the flinch, the meter) comes with the drawn jaws and not up to half a second after them
+    const chase = s.state.player.chase;
+    const due = chase ? nextBiteAt(b, chase) : Infinity;
+    if (chase && still && (s.tick - this.chaseTick >= 500 || (s.tick >= due && this.chaseTick < due))) {
       this.chaseTick = s.tick;
       s.report(s.pos, true);
     }

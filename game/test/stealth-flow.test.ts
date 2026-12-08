@@ -346,3 +346,21 @@ describe('the world as text (textview.ts)', () => {
     expect(lines.at(-1)).toContain(`${WOLF} at ${wx},${wy}`);
   });
 });
+
+describe('the reports of a player standing still in a hunt', () => {
+  test('one goes at once when the next bite falls due, then the half-second beat goes on', () => {
+    const { catch_ms, bite_ms } = bundle.params.hazard.predator;
+    const told: number[] = [];
+    const s = { tick: 0, pos: [0, 0], state: { player: { chase: { hazard: 'x', since: 0, bites: 0 } } }, report: () => told.push(s.tick) };
+    const standing = new StandingReports();
+    for (let tick = 0; tick < catch_ms + 400; tick += 16) {
+      s.tick = tick;
+      standing.frame(bundle, s as never, [], true, false);
+    }
+    const due = told.find((t) => t >= catch_ms)!;
+    expect(due - catch_ms).toBeLessThan(16);
+    expect(bite_ms).toBeGreaterThan(500);
+    const before = told.filter((t) => t < catch_ms);
+    expect(before.length).toBeLessThanOrEqual(Math.ceil(catch_ms / 500));
+  });
+});
