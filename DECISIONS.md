@@ -6101,3 +6101,8 @@ Model: Claude Sonnet 5.5.
 - **Result:** no stale tuft at any step of the same route; inside one paused frame at the camp at 20:12 the black patches are gone (about 96,000 px of grass brighter).
 - ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
 - **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ No mark over a winding-up wolf: its own motion and its sound warn (the owner; amends the wolf's wind-up entry of 2026-12-08)
+**What:** the three red strokes are gone in every case. The warning of a side bite is the crouch of the leap sheet, of a front or back bite the snap's draw back, still planned 500 ms ahead (`SNAP_PLAN_AHEAD_MS`, bite-plan.ts). The "!" of a wolf that has just seen the player is another beat and stays. The fight feel of the same entry (blows, streak, sounds) is unchanged.
+**Left open:** no sound plays at the wind-up (the growl is the `seen` beat, the snap and the thud come at the bite), so none was added. The two wolves that keep their den (`core/ruins-wolf`, `core/camp-wolf`) and every wolf under reduced motion draw no crouch and no snap, so their bite now has no warning of its own beyond the growl and "!" at first sight (G27). Raised to the manager.
+**Retry when:** a player is bitten without having seen it coming: a crouch for the den wolf or a held crouch pose under reduced motion, or a wind-up sound the owner picks. Tree: none: screen feedback only. Model: Claude Sonnet 5.5.

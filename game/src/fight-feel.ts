@@ -1,70 +1,11 @@
 /**
- * How a fight reads on screen (the owner's "exciting and dangerous", 07.12): the wolf's wind-up mark, what one blow does the moment the
- * kernel tells it, and the swing streak behind the figure's fist. Pure: no Phaser. The kernel decides every outcome; combat is off
- * (`combat.enabled`), so no outcome of a fight reaches the screen in play yet and of these only the wind-up mark is seen.
+ * How a fight reads on screen (the owner's "exciting and dangerous", 07.12): what one blow does the moment the kernel tells it, and the
+ * swing streak behind the figure's fist. Pure: no Phaser. The kernel decides every outcome; combat is off (`combat.enabled`), so no
+ * outcome of a fight reaches the screen in play yet. A wolf's wind-up carries no mark: its own motion and sound warn (the owner, 08.12).
  */
 import type { GameEvent } from '@game/kernel';
-import { SNAP_LEAD_MS, type BiteClock } from './bite-plan';
 import { flashFrames, hitstopMs } from './feel';
 import type { SfxId } from './audio/sfx';
-
-/**
- * How far ahead of the kernel's bite a warning with no crouch of its own starts, ms: a front snap's, a den wolf's, and every one with
- * reduced motion. Well over the 250 the player needs, since the bite's clock is sometimes read late.
- */
-export const MARK_AHEAD_MS = 500;
-
-/**
- * Whether the wind-up mark stands over the wolf: from the start of a planned crouch to the takeoff, or from the planning of a snap (which
- * may start later, `MARK_AHEAD_MS` before the bite) to its contact. A leap found due late warns for what is left of its crouch.
- * A feint's bluff shows none, or the player learns to read past the mark; the leap that follows it does. A leap with no warning ahead
- * (`warn` off: the kernel has bitten already) shows none either.
- */
-export function windupShown(c: BiteClock, now: number): boolean {
-  const bite = c.bite;
-  if (bite?.warn && now >= bite.start && now - bite.start < bite.plan.tell) return true;
-  const snap = c.snap;
-  return snap !== undefined && now - snap.start < SNAP_LEAD_MS;
-}
-
-/** The reduced-motion mark: `left` ms before the kernel's next bite. */
-export function windupStill(left: number): boolean {
-  return left > 0 && left <= MARK_AHEAD_MS;
-}
-
-/**
- * The mark's picture in art pixels: three strokes fanning up from over the head, thicker at the outer end, in a dark edge so it reads by
- * day and by night. Distinct from the "!" of a wolf that has just seen the player.
- * Its colours are the blood red of the shared `red` ramp and the core ink: the eyes' hot red read as pink beside the drawn world.
- */
-export const WINDUP_MARK = { w: 33, h: 18, fill: 0xa8302f, edge: 0x1b1a2e } as const;
-
-/** Each stroke from its inner end to its outer end, art px of the mark. */
-const STROKES: readonly (readonly [number, number, number, number])[] = [
-  [11, 14, 3, 7],
-  [16, 12, 16, 2],
-  [21, 14, 29, 7],
-];
-
-/** The mark's pixels: `fill` is the stroke, the rest of what is returned its edge. */
-export function windupPixels(): { x: number; y: number; fill: boolean }[] {
-  const fill = new Set<number>();
-  for (const [x0, y0, x1, y1] of STROKES) {
-    const steps = 2 * Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const r = 0.7 + 1.1 * t;
-      const cx = x0 + (x1 - x0) * t;
-      const cy = y0 + (y1 - y0) * t;
-      for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
-        for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++)
-          if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) fill.add(y * WINDUP_MARK.w + x);
-    }
-  }
-  const all = new Set<number>(fill);
-  for (const at of fill) for (const d of [-1, 1, -WINDUP_MARK.w, WINDUP_MARK.w]) all.add(at + d);
-  return [...all].map((at) => ({ x: at % WINDUP_MARK.w, y: Math.floor(at / WINDUP_MARK.w), fill: fill.has(at) }));
-}
 
 /** One sound of the existing set and how loud. */
 export interface BlowSound {

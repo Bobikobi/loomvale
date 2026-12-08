@@ -1,7 +1,7 @@
 /** The wolf's bite in time and space (bite-plan.ts): the crouch, the arc, the contact hold and the reach. */
 import { describe, expect, test } from 'vitest';
 
-import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, snapAt, dropUnstarted, holdBite, type BiteClock, airborne } from '../src/bite-plan';
+import { BITE_FRAMES, CROUCH_MIN_MS, LEAP_PEAK_PX, SHADOW_AT_PEAK, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, shadowAtLift, sinkMs, timingOf, BITE_EYE, trailShape, SNAP, SNAP_LEAD_MS, SNAP_PLAN_AHEAD_MS, snapAt, dropUnstarted, holdBite, type BiteClock, airborne } from '../src/bite-plan';
 
 const T = { tell: [330, 400] as const, strike: 140, recover: 240 };
 
@@ -118,6 +118,11 @@ describe('the eye trail runs back from the eye, it does not hang from it', () =>
 });
 
 describe('the front snap, which has no sheet', () => {
+  test('it is planned far enough ahead that its whole draw back plays even when the bite\'s clock is read late', () => {
+    // a recording showed a snap noticed 110 ms late
+    expect(SNAP_PLAN_AHEAD_MS - 110).toBeGreaterThanOrEqual(SNAP_LEAD_MS);
+  });
+
   test('it draws back and holds at least 150 ms before it moves toward the figure', () => {
     for (let t = 1; t <= SNAP.windup; t++) expect(snapAt(t, 100)!, `${t} ms`).toBeLessThan(0);
     expect(SNAP.windup).toBeGreaterThanOrEqual(150);
