@@ -1098,15 +1098,6 @@ body:has(.panel.dock-window) #game canvas {
   .panel.split-window .kit-foot {
     padding-inline: 34px;
   }
-
-  .panel.split-window .worn-stage .kit-slot {
-    border-width: 7px;
-    border-image-width: 7px;
-  }
-
-  .panel.split-window .worn-stage .kit-slot .lab {
-    bottom: -22px;
-  }
 }
 
 @media (max-width: 899px) {

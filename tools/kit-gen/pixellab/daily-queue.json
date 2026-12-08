@@ -121,12 +121,6 @@
       "source": "content/core/recipes/stone-blade.json:10"
     },
     {
-      "id": "shoulder_satchel",
-      "what": "cloth and rope shoulder satchel with a buckled flap",
-      "class": "pickup",
-      "source": "content/core/recipes/satchel.json:10"
-    },
-    {
       "id": "whole_bowl",
       "what": "intact blue and white glazed bowl, no crack",
       "class": "pickup",
