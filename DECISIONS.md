@@ -6052,3 +6052,11 @@ Tried: every pick wording listed in `pick-verdicts.json`, any other one stops th
 Chosen (fix desk, the manager's ask): a pick that is one of the card's own options, on a card whose rule names no tool, is read from the label (today's, "no", "none": rejected; a lettered option: best; anything else: accepted) and the label is kept in `what`. The spec subjects of 08.12 are filed under `ui-hud` and `grade-light`.
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
+
+## 2026-12-08 ✅ The painted fire ring and the camp fire are one place: the fire stands on the ring, and the ring is not drawn once a fire is built (the manager; open until judged)
+
+Tried: a queue line read the pale crescent beside the fire as a fallen branch cut out wrongly. It is the right half of the stone ring the land paints (scene pieces 317 and 318), 12 art px right and 3 up of the camp fire tile.
+Result: `hearth` in `game/painted/valley-v1.rests.json` names the ring and the fire's foot (876, 893 art px); the empty ring and its blueprint share one spot, and building hides the ring. The tile, collision and reach do not move.
+Why: the offset is under a tile, so the map cannot say it; the painted land's own data does.
+Retry when: the land is exported again (piece numbers change) or the camp moves (a test holds the foot to the camp tile).
+Model: Claude Sonnet 5.5.
