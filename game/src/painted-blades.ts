@@ -21,7 +21,10 @@ import {
   cellSpec,
   clipFrame,
   fieldAt,
-  capTip,
+  HIDE_SHARE,
+  faceFloor,
+  hideLimit,
+  slotJitter,
   hash,
   hideShareOf,
   isFoliageColour,
@@ -108,6 +111,8 @@ export interface BladesHost {
   shade(x: number, y: number): number;
   /** the wind now */
   wind(): Wind;
+  /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
+  headOf?(textureKey: string): readonly [number, number] | undefined;
 }
 
 type World = Phaser.Scene & {
@@ -168,7 +173,7 @@ export class PaintedBlades {
   private readonly cells = new Map<string, Blade | null>();
   private readonly live: Blade[] = [];
   private readonly frames = new Map<string, Rgba>();
-  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number }>();
+  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number; face?: number }>();
   private readonly seats = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
   private readonly woodOf = new Map<string, boolean>();
   /** the lower edge of each lying thing, per column (scene art px: the foot row), and the blades stood along it */
@@ -511,7 +516,8 @@ export class PaintedBlades {
           }
         }
       }
-      m = { y0, y1, l, r };
+      const head = this.host.headOf?.(a.texture.key);
+      m = { y0, y1, l, r, ...(head && y1 >= 0 ? { face: y1 - faceFloor(d, c.width, c.height, head[0], head[1]) } : {}) };
       this.geomOf.set(key, m);
     }
     if (m.y1 < 0) return undefined;
@@ -521,7 +527,7 @@ export class PaintedBlades {
     const left = a.x - a.originX * a.displayWidth;
     const top = a.y - a.originY * a.displayHeight;
     const s = Math.abs(a.scaleX);
-    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true };
+    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
   }
 
   private footing(t: Thing): boolean {
@@ -835,7 +841,7 @@ export class PaintedBlades {
   }
 
   /** A skirt of blades laid at a thing's feet each frame, made once into `pool`, shown only while `show` (the foot is on grass and the thing is); returns the edge of what it hides. */
-  private layoutSkirt(pool: Blade[], show: boolean, ft: Thing, dc: number, t: number, dt: number, wind: Wind, capH?: number, small = false): GrassEdge | undefined {
+  private layoutSkirt(pool: Blade[], show: boolean, ft: Thing, dc: number, t: number, dt: number, wind: Wind, capH?: number, small = false, jitter = 1): GrassEdge | undefined {
     const drop = small ? SMALL_DROP : EDGE_DROP;
     const half = ft.hw + SKIRT.reach;
     const cols = Math.ceil((2 * half) / SKIRT.step) + 1;
@@ -873,7 +879,7 @@ export class PaintedBlades {
         b.shown = 99;
       }
       // a small creature is hidden up to its kind's share only: a clump taller than that stands that much further in front of its feet, so only its top reaches over the body, in the drawing the field gives there (its own blade tips, a pixel up or down by the slot so the line is not ruled); the tips stand EDGE_DROP above the mask's edge as on the walker, SMALL_DROP on a body too small to spare five
-      if (capH !== undefined) fy += Math.max(0, this.visibleHeight(b) - capH - drop) + (small ? Math.floor(hash(slot, 9, 86) * 3) - 1 : 0);
+      if (capH !== undefined) fy += Math.max(0, this.visibleHeight(b) - capH - drop) + slotJitter(slot, jitter);
       b.fx = fx;
       b.fy = fy;
       b.spr.setPosition(this.x + fx / this.art, this.y + fy / this.art);
@@ -903,9 +909,11 @@ export class PaintedBlades {
       }
       th.on = this.footing(th);
       const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
-      const capH = th.h * hideShareOf(a.texture.key);
-      const e = this.layoutSkirt(sk.pool, show, th, a.depth - th.ay / this.art, t, dt, wind, capH, capH + EDGE_DROP < GRASS_H.tall);
-      sk.edge = e ? { ...e, cap: capTip(-Infinity, th.ay, th.h, hideShareOf(a.texture.key)) } : undefined;
+      const share = hideShareOf(a.texture.key);
+      // the grass hides up to the kind's share, and where the face hangs low (a wolf that looks at the player) no further than lies under the muzzle, a pixel less for the blades' tips
+      const capH = hideLimit(th.h, share, th.faceH === undefined ? undefined : th.faceH - SMALL_DROP);
+      const e = this.layoutSkirt(sk.pool, show, th, a.depth - th.ay / this.art, t, dt, wind, capH, capH + EDGE_DROP < GRASS_H.tall, share >= HIDE_SHARE.large ? 3 : 1);
+      sk.edge = e ? { ...e, cap: th.ay - capH } : undefined;
     }
     const ms = performance.now() - t0;
     this.cost.frames++;

@@ -176,6 +176,8 @@ export interface Thing {
   hw: number;
   h: number;
   on: boolean;
+  /** a creature that looks at the player: the art px from the lowest row of its face to its feet, the most the grass may hide of it without covering the muzzle (`faceFloor`) */
+  faceH?: number;
 }
 
 /**
@@ -334,9 +336,55 @@ export function hideShareOf(key: string): number {
   return HIDE_SHARE.medium;
 }
 
+/** How far below the eyes a face may run, as a share of its width at the eyes: a wolf's muzzle is a third of its head, so a neck or a chest is not the face. */
+export const FACE_DEPTH = 0.45;
+/** A row wider than this many times the face's width at the eyes is the chest, not the chin. */
+export const FACE_WIDEN = 1.6;
+
+/**
+ * The lowest row of the face of a creature that looks at the player, read from its own frame (`rgba`, `w` x `h`, 4 bytes a pixel) and the kit's eye point (`eyeX`, `eyeY`, frame px): from
+ * the eyes down while the drawn run through the eye's column stays opaque, no wider than `FACE_WIDEN` times the width at the eyes and no deeper than `FACE_DEPTH` of it. A front wolf's head
+ * hangs low, so its muzzle is the last thing above the paws and a grass edge a few rows high reaches it; the hide stops below this row (`hideLimit`).
+ */
+export function faceFloor(rgba: ArrayLike<number>, w: number, h: number, eyeX: number, eyeY: number): number {
+  const ex = Math.round(eyeX);
+  const ey = Math.round(eyeY);
+  const opaque = (x: number, y: number): boolean => x >= 0 && x < w && y >= 0 && y < h && (rgba[(y * w + x) * 4 + 3] ?? 0) > 128;
+  const run = (y: number): number => {
+    if (!opaque(ex, y)) return 0;
+    let l = ex;
+    let r = ex;
+    while (opaque(l - 1, y)) l--;
+    while (opaque(r + 1, y)) r++;
+    return r - l + 1;
+  };
+  let eyes = 0;
+  for (let d = -1; d <= 1; d++) eyes = Math.max(eyes, run(ey + d));
+  if (eyes === 0) return ey;
+  const reach = ey + Math.ceil(FACE_DEPTH * eyes);
+  let floor = ey;
+  for (let y = ey + 1; y <= reach && y < h; y++) {
+    const rw = run(y);
+    if (rw === 0 || rw > FACE_WIDEN * eyes) break;
+    floor = y;
+  }
+  return floor;
+}
+
+/** The most of a creature the grass may hide, art px: its kind's share of the body, and where the face is low, no more than lies under the face (`faceH`, with a pixel left for the blades' tips). */
+export function hideLimit(bodyH: number, share: number, faceH: number | undefined): number {
+  const byShare = bodyH * share;
+  return faceH === undefined ? byShare : Math.min(byShare, Math.max(0, faceH));
+}
+
 /** The row (land art y) the mask's edge may not go above: the foot row less `share` of the body's height. A tip above it is brought down to it. */
 export function capTip(tip: number, footY: number, bodyH: number, share: number): number {
   return Math.max(tip, footY - bodyH * share);
+}
+
+/** The lift of a creature's skirt slot, a whole art px from -`amp` to `amp`, the slot's own and the same every frame (a creature standing still stays still): the slots' tips do not stand on one ruled line. */
+export function slotJitter(slot: number, amp: number): number {
+  return Math.floor(hash(slot, 9, 86) * (2 * amp + 1)) - amp;
 }
 
 /**

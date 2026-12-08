@@ -6003,3 +6003,9 @@ Model: Claude Sonnet 5.5.
 **Result:** at the wake spot, with the herb right below, the old arrow lay across the torso and read as a fault in the figure's drawing.
 **Not kept:** ❌ drawing the arrow under the figure: at the same spot it vanished whole, behind the body and the grass that hides the feet. **Retry when:** the arrow gets a shape that reads from behind the body.
 Model: Claude Sonnet 5.5 (the fix desk).
+
+## 2026-12-08 ✅ A creature that looks at the player keeps its muzzle above the grass; the skirt's slots lift by their own jitter (the manager, fix desk)
+**What:** `faceFloor` (painted-blades-core.ts) reads the lowest face row of a front-view creature from its own frame: from the kit's eye point down while the opaque run through the eye's column stays no wider than 1.6 times the width at the eyes and no deeper than 0.45 of it. The hide is `hideLimit`: the kind's share of the body, and no more than lies under the face less 1 art px for the blades' tips. A skirt slot's lift gets `slotJitter` (seeded by the slot, the same every frame): 3 art px either way on the large kinds (wolf, roe, lynx), 1 on the small ones.
+**Result:** the front wolf (west-bank 11,24, tall grass beside the pine) hid its muzzle from the eyes down because its head hangs low in the sprite (eye row 80, muzzle row 89, paws row 99; the old hide was 13 art px). After: hide 10 of 59 art px (`faceH` 10), the muzzle clear; the edge's tip range 5 before, 6 after (side wolf 12 to 9, roe 8 to 7: the jitter replaces the natural spread, it does not add to it). The walker's edge is untouched.
+**Not kept:** ❌ plus or minus 2 on the large kinds: the front wolf's tip range stayed 5 (the manager's bar is more than 5). ❌ a hand 0.12 share for the wolf alone (the manager: derive it from the sheet). **Retry when:** a creature's face is drawn lower than its eye point plus 0.45 of the face's width.
+Model: Claude Sonnet 5.5 (the fix desk).
