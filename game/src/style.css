@@ -2239,6 +2239,23 @@ body {
   }
 }
 
+/* a narrow desktop: the top buttons leave no room between them, so the band stands under them */
+@media (min-width: 900px) and (max-width: 1199px) and (min-height: 521px) {
+  .banner.place {
+    top: 52px;
+  }
+
+  .banner.place::before,
+  .banner.place::after {
+    left: 20%;
+    right: 20%;
+  }
+
+  .banner.place span {
+    max-width: calc(100vw - 64px);
+  }
+}
+
 @keyframes place-banner {
   0% {
     opacity: 0;
