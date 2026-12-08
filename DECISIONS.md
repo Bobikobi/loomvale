@@ -5998,3 +5998,8 @@ Model: Claude Sonnet 5.5 (the fix desk).
 **Chosen:** the strike clip skips its wind-up because the kernel tells a blow when the swing is over, a miss included; a figure that shows its own wind-up from the press (COMBAT.md section 5) comes with combat. The figure strikes bare-handed, so the streak follows the fist. 3D: `/play3d/` draws no leap, no clips and no fight; its wolf bites on the same clock, so the mark has a twin to build there, raised to the manager and not built here.
 **Retry when:** combat opens in the valley: the sounds, the hold and the streak are judged in play then, and the numbers move. Tree: none: screen feedback only; the Strike and Guard nodes come with the first foe (PROGRESSION 4.2).
 Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ The target arrow sits over the figure's head when its spot would lie on the body (the manager)
+**What:** `game/src/target-arrow.ts`: where the arrow set over a target meets the figure's box, it moves above the head, 2 art px clear of the hair; the figure runs from the first to the last inked row of the frame shown (the soles lie below the sprite's own y).
+**Result:** at the wake spot, with the herb right below, the old arrow lay across the torso and read as a fault in the figure's drawing.
+**Not kept:** ❌ drawing the arrow under the figure: at the same spot it vanished whole, behind the body and the grass that hides the feet. **Retry when:** the arrow gets a shape that reads from behind the body.
+Model: Claude Sonnet 5.5 (the fix desk).

@@ -34,12 +34,12 @@ export function isNormalFile(file: string): boolean {
 }
 
 /**
- * The sprites that carry a normal map, wave by wave (DECISIONS 2026-12-07, the depth track's order): the figure and the three races first.
+ * The sprites that carry a normal map, wave by wave (DECISIONS 2026-12-07, the depth track's order): the figure and the three races first, then the animals (creatures/).
  * A later wave widens this; `pnpm check` holds every sprite it names to a current map.
  */
 export function normalsCover(kitId: string, name: string): boolean {
   if (kitId !== 'core/base-kit') return false;
-  return /^chars\/(human|elf|skeleton)_/.test(name);
+  return /^(chars\/(human|elf|skeleton)_|creatures\/)/.test(name);
 }
 
 /** The first 16 hex of the sha256 of a file's bytes. */
