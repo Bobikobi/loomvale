@@ -10,14 +10,14 @@ A walk drawn for the game's pace holds the foot at 175.8 / 30 = 5.9 art px a pos
 
   foot step      the planted foot's travel along the ground (x) between two poses it is on the ground in both, in raw px
   art step       raw step x fit (`fit_permille`/1000 of the clip's kit row; default 0.719, the human left clips) x GAME_SCALE: the sheet is
-                 shown at the kit's 67 px figure, the painted lands reduce it to the figure's 50 (game/src/contact.ts, DECISIONS 2026-11-29), so a
-                 step on screen is 50/67 of the sheet's (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
+                 shown at the kit's 67 px figure and the painted lands draw the figure at 67 too (game/src/contact.ts, the owner 07.12), so a step on
+                 screen is the sheet's own; from 29.11 to 07.12 the figure was 50 and a step 50/67 of the sheet's (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
   poses/s        the poses a second the game would have to show to hold the foot at a pace: pace / art step
   gate (g)       PASS when, at every pace the clip is meant for (walk 5.9, run 11.7 at the figure's art px, the walk by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
                  (step) EVERY art step is >= it, and (spread) the longest step is at most SPREAD_MAX times the shortest. The median alone passed a cycle of
                  alternating short and long steps (5.12, the figure-walk lane): the short steps are poses the engine drops at 30 a second, and the long ones are
                  the planted foot sliding; (stall) at most a third of the steps may be a plant (a foot held on two poses). `why` names the checks that failed.
-                 The 50/67 factor is the adult human's (the figure on the painted lands); a clip of another body gets the same factor until its own is given.
+                 The factor is the adult human's (the figure on the painted lands); a clip of another body gets the same factor until its own is given.
 
 A foot is a blob of the frame's lowest rows (`SOLE_ROWS`): the foot on the ground in that pose (give it frames that stand on one ground row, the
 processed set, not a raw job). The same foot is followed to the next pose as the nearest blob within `MAX_STEP` raw px. The median is taken over the steps at least `MIN_STEP` raw px (a foot standing still on
@@ -51,7 +51,7 @@ PACE_WALK, PACE_RUN, PACE_SNEAK, PACE_SLOW_WALK = paces_from_params()
 PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK, "slow_walk": PACE_SLOW_WALK}
 POSES_PER_S_MAX = 30
 FIT = 0.719
-FIGURE_ART_H, FIGURE_DRAWN_ART_H = 50, 67      # game/src/contact.ts: the figure's painted height over the height the kit draws the adult at (a test reads both)
+FIGURE_ART_H, FIGURE_DRAWN_ART_H = 67, 67      # game/src/contact.ts: the figure's painted height over the height the kit draws the adult at (a test reads both)
 GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
 SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
