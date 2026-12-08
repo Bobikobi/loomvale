@@ -16,11 +16,12 @@ import { app } from '../app';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, NATIVE, nativeEntries } from '../room-native';
 import { RICH, T } from '../config';
-import { adopt, densityOf, kitImage, kitSprite, retex } from '../kitart';
+import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { strideFrame } from '../work';
+import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
 
 export const ROOM = 'room';
@@ -105,7 +106,7 @@ export class RoomScene extends Phaser.Scene {
   private counter = new Set<string>();
   private player!: Phaser.GameObjects.Sprite;
   private keeper!: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
-  private marker!: Phaser.GameObjects.Image;
+  private readonly rings = new TargetRings(this);
   private hearth: Phaser.GameObjects.Sprite | undefined;
   private cat: Phaser.GameObjects.Sprite | undefined;
   private window: Phaser.GameObjects.Sprite | undefined;
@@ -169,8 +170,7 @@ export class RoomScene extends Phaser.Scene {
     this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
     this.faceFrame();
-    this.marker = this.add.image(0, 0, 'fx-arrow').setOrigin(0.5, 1).setDepth(10_000).setVisible(false);
-    this.tweens.add({ targets: this.marker, displayOriginY: 7, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.rings.reset();
     this.scale.on('resize', this.fit, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fit, this);
@@ -472,8 +472,12 @@ export class RoomScene extends Phaser.Scene {
       this.prompt = label;
       app.ui.setPrompt(label);
     }
-    this.marker.setVisible(show);
-    if (show) this.marker.setPosition(this.keeper.x, this.keeper.y - this.keeper.displayHeight - 1);
+    // the ring under the figure (target-ring.ts), and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
+    // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
+    const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
+    const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
+    if (show) at.push({ x: this.keeper.x, y: this.keeper.y - 4, wide: RING.wide, depth: 4.2 });
+    this.rings.show(at, this.time.now, RICH.motion);
   }
 
   private atDoor(): boolean {

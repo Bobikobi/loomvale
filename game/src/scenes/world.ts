@@ -143,12 +143,12 @@ import { frameBoxShare } from '../painted-scale';
 import { keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
-import { arrowSpot, inkRows, type Drawn } from '../target-arrow';
+import { RING, type RingAt, TargetRings } from '../target-ring';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
-const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: 9600, fx: 9800, marker: 9850 };
+const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: 9600, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
 const NEIGHBOURS: readonly [number, number][] = [
@@ -189,10 +189,9 @@ const SIDES: readonly [string, number, number][] = [['n', 0, -1], ['e', 1, 0], [
 export interface Target {
   label: string;
   run: () => void;
-  /** the tile the marker points at, and how tall the thing standing there is */
+  /** the tile the ground ring marks, or `ground` (world px) where the thing lies elsewhere than on its tile's foot */
   tile: [number, number];
-  top: number;
-  marker?: { x: number; y: number };
+  ground?: { x: number; y: number };
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -422,7 +421,7 @@ export class WorldScene extends Phaser.Scene {
   /** the gust over the meadow's light greens and the water's dashes (motion.ts), with motion on and WebGL */
   private gust: Sway | undefined;
   private bar!: Phaser.GameObjects.Graphics;
-  private marker!: Phaser.GameObjects.Image;
+  private readonly rings = new TargetRings(this);
   /** B2's mist: the whole map as one image of dots, redrawn only when the places it leaves clear change */
   private mist!: Phaser.GameObjects.Image;
   /** the clear places the mist's texture holds, and the raster they were drawn into (kept, so a change makes again only the box it reaches) */
@@ -528,7 +527,7 @@ export class WorldScene extends Phaser.Scene {
   /** the tiles of a prop that can be searched, to the searchable's id (docs/design/SEARCH.md) */
   private searches = new Map<string, string>();
   private signSpots: SignSpot[] = [];
-  private notes = new Map<string, { text: string; name: string; top: number }>();
+  private notes = new Map<string, { text: string; name: string }>();
   /** tended fires by prop id, the fire on each of their tiles, and the fire each fire-lit tile reads by */
   private fires = new Map<string, Fire>();
   /** people beside a fire prop: a copy of each for the stencil, so that fire's light keeps the night's haze off them while it burns */
@@ -796,8 +795,7 @@ export class WorldScene extends Phaser.Scene {
     this.veil = this.add.container(0, 0, [this.mist, ...this.banks.map((b) => b.img), ...this.fogs, ...this.fogMotes]).setDepth(DEPTH.mist);
     this.bar = this.add.graphics().setDepth(DEPTH.fx);
     this.fishing = new FishingView(this, { under: DEPTH.flat + 0.1, over: DEPTH.fx - 1 }, { ink: PALETTE.ink, paper: PALETTE.paper, red: PALETTE.red2, wood: PALETTE.wood });
-    this.marker = this.add.image(0, 0, 'fx-arrow').setOrigin(0.5, 1).setDepth(DEPTH.marker).setVisible(false);
-    this.tweens.add({ targets: this.marker, displayOriginY: 7, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.rings.reset();
     this.bang = this.add.image(0, 0, 'fx-bang').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
     // drawn at art-pixel grain, so the painted land keeps it (it hides the coarse 16 px effects)
     this.windup = this.add.image(0, 0, 'fx-windup').setOrigin(Math.floor(WINDUP_MARK.w / 2) / WINDUP_MARK.w, 1).setScale(0.25).setDepth(DEPTH.fx).setVisible(false);
@@ -1068,19 +1066,6 @@ export class WorldScene extends Phaser.Scene {
         px(PALETTE.ink, x + 2, y);
         px(PALETTE.ink, x + 1, y + 1);
       }
-    });
-    make('fx-arrow', 7, 5, () => {
-      px(PALETTE.ink, 0, 0, 7);
-      px(PALETTE.ink, 0, 1);
-      px(PALETTE.yellow, 1, 1, 5);
-      px(PALETTE.ink, 6, 1);
-      px(PALETTE.ink, 1, 2);
-      px(PALETTE.yellow, 2, 2, 3);
-      px(PALETTE.ink, 5, 2);
-      px(PALETTE.ink, 2, 3);
-      px(PALETTE.yellow, 3, 3);
-      px(PALETTE.ink, 4, 3);
-      px(PALETTE.ink, 3, 4);
     });
     make('fx-smoke-mark', 1, 1, () => px(PALETTE.paper, 0, 0, 1, 1));
     if (RICH.motion) {
@@ -1486,7 +1471,7 @@ export class WorldScene extends Phaser.Scene {
       for (let y = p.y; y < p.y + p.h; y++) {
         for (let x = p.x; x < p.x + p.w; x++) {
           if (p.sign) this.signs.set(key(x, y), p.sign);
-          if (p.note) this.notes.set(key(x, y), { text: p.note, name: spriteName(p.sprite), top: unit.h });
+          if (p.note) this.notes.set(key(x, y), { text: p.note, name: spriteName(p.sprite) });
           const searchable = p.id === undefined ? undefined : searchableOn(this.b, p.id);
           if (searchable) this.searches.set(key(x, y), searchable);
           if (p.lit_by) this.litBy.set(key(x, y), p.lit_by);
@@ -5208,32 +5193,24 @@ export class WorldScene extends Phaser.Scene {
       this.prompt = label;
       app.ui.setPrompt(label);
     }
-    this.marker.setVisible(!!t);
-    if (!t) return;
-    // never over the figure (target-arrow.ts): where the target's spot would lie on the body, over the head
-    const at = arrowSpot({ x: t.marker?.x ?? t.tile[0] * T + T / 2, y: t.marker?.y ?? (t.tile[1] + 1) * T - t.top - 1 }, this.figureDrawn());
-    this.marker.setPosition(at.x, at.y);
+    this.drawRings(s, t);
   }
 
-  /** The hair and soles rows of each frame of the figure read so far. */
-  private readonly inkOfFrame = new Map<string, [number, number]>();
-
-  /** The figure as drawn now, from the first to the last row of its frame that holds anything. */
-  private figureDrawn(): Drawn {
-    const p = this.player;
-    const f = p.frame;
-    const key = `${p.texture.key}:${f.name}`;
-    let rows = this.inkOfFrame.get(key);
-    if (!rows) {
-      const c = document.createElement('canvas');
-      [c.width, c.height] = [f.cutWidth, f.cutHeight];
-      const ctx = c.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-      rows = inkRows(ctx.getImageData(0, 0, f.cutWidth, f.cutHeight).data, f.cutWidth, f.cutHeight);
-      this.inkOfFrame.set(key, rows);
+  /** The marks on the ground (target-ring.ts): under the figure, under the wolf that hunts the figure, and under what A would act on. */
+  private drawRings(s: GameSession, t: Target | undefined): void {
+    if (!this.player.visible || this.falling || this.entering) {
+      this.rings.hide();
+      return;
     }
-    const y = (row: number) => p.y + (row - f.height * p.originY) * Math.abs(p.scaleY);
-    return { x: p.x, head: y(rows[0]), soles: y(rows[1]) };
+    const at: RingAt[] = [{ x: this.player.x, y: this.player.y, wide: RING.wide }];
+    const hunter = s.state.player.chase?.hazard;
+    const wolf = hunter === undefined ? undefined : this.hazards.find((h) => h.rule?.id === hunter && h.spr.visible);
+    if (wolf) at.push({ x: wolf.spr.x, y: wolf.spr.y - 1, wide: RING.creature });
+    // what lies on the figure's own tile is inside the figure's ring already
+    if (t && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
+      at.push({ x: t.ground?.x ?? t.tile[0] * T + T / 2, y: t.ground?.y ?? (t.tile[1] + 1) * T - 1, wide: RING.wide });
+    }
+    this.rings.show(at, this.time.now, RICH.motion);
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
@@ -5604,7 +5581,7 @@ export class WorldScene extends Phaser.Scene {
     if (!s || this.room || this.entering) return;
     this.prompt = '';
     app.ui.setPrompt('');
-    this.marker.setVisible(false);
+    this.rings.hide();
     sound.sfx('step');
     this.entering = true;
     const launch = () => {
@@ -5657,7 +5634,7 @@ export class WorldScene extends Phaser.Scene {
   private target(s: GameSession): Target | undefined {
     const [x, y] = s.pos;
     // both hands hold a large stone: A sets it down (the kernel allows nothing else but walking and throwing, B)
-    if (carriedKind(this.b, s.state) !== undefined) return { label: 'Set the stone down', run: () => this.setDownStone(), tile: [x, y], top: T };
+    if (carriedKind(this.b, s.state) !== undefined) return { label: 'Set the stone down', run: () => this.setDownStone(), tile: [x, y] };
     const [fx, fy] = DIRS[s.facing];
     const order: [number, number][] = [facedTile(s), [x, y]];
     for (const [dx, dy] of NEIGHBOURS) {
@@ -5670,7 +5647,7 @@ export class WorldScene extends Phaser.Scene {
     }
     // on the jetty a passage leaves from, once the opening has reached it, the boat is offered (SEA_CROSSING.md); its hours and fare are the kernel's to refuse
     const passage = passageAt(this.b, s.state, s.pos);
-    if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]], top: T };
+    if (passage) return { label: `Board: ${this.b.passages[passage]!.title}`, run: () => void app.ui.board(passage), tile: [s.pos[0], s.pos[1]] };
     // no button takes a hare here (#923): a held B throws a stone at it, and where the stone comes down decides
     // nothing else to do here: with two logs and outside the town, the ground ahead takes a fire (NEXT 21b).
     // It comes after every other target, so a fire never hides a thing the player already faces.
@@ -5686,7 +5663,7 @@ export class WorldScene extends Phaser.Scene {
     const tile = facedTile(s);
     // the kernel tests the fire's tile, not the player's: one tile inside the edge facing out is allowed
     if (isTownTile(this.b, tile)) return undefined;
-    return { label: 'Build a fire', run: () => app.ui.kindle(tile), tile, top: T };
+    return { label: 'Build a fire', run: () => app.ui.kindle(tile), tile };
   }
 
   /** Offer a lift underfoot or a push from a neighboring tile. */
@@ -5703,14 +5680,14 @@ export class WorldScene extends Phaser.Scene {
       const run = () => void Promise.resolve(s.act({ t: 'push', kind, at: s.pos, target: tile })).then((r) => {
         if (!r.ok) app.ui.toast(r.error, 'bad');
       });
-      return { label: `Push the ${entries[kind]!.name}`, run, tile, top: T };
+      return { label: `Push the ${entries[kind]!.name}`, run, tile };
     }
     const kind = kinds.find((id) => entries[id]?.class === 'hand') ?? kinds.find((id) => entries[id]?.class === 'arms');
     if (!kind) return undefined;
     const label = kind === HAND_STONE_KIND || kind === ARMS_STONE_KIND
       ? here.count > 1 ? 'Take a stone from the pile' : kind === HAND_STONE_KIND ? 'Lift the stone' : 'Lift the large stone'
       : `Lift the ${entries[kind]!.name}`;
-    return { label, run: () => this.liftStone(kind), tile, top: T };
+    return { label, run: () => this.liftStone(kind), tile };
   }
 
   private targetAt(s: GameSession, x: number, y: number): Target | undefined {
@@ -5718,31 +5695,30 @@ export class WorldScene extends Phaser.Scene {
     const p = s.state.player;
     const k = key(x, y);
     const tile: [number, number] = [x, y];
-    const top = this.tops.get(k) ?? T;
     // Lift from underfoot or push an object on a neighboring tile.
     const stone = this.stoneTarget(s, tile);
     if (stone) return stone;
     // a pile the player put down, under their feet
     const dropped = x === s.pos[0] && y === s.pos[1] ? pileAt(s.state, x, y) : undefined;
-    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => app.ui.pickUp(dropped), tile, top: T };
+    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => app.ui.pickUp(dropped), tile };
     // A recovers one of the finds when the pack's authoritative tile is in reach.
     const drop = !this.falling && !this.hop && !this.hopAsked && this.packs?.firstAt(tile, s.tick);
     if (drop) return {
       label: `Pick up ${b.items[drop.item]?.name ?? drop.item}`,
       run: () => void app.ui.hunt(pickPackDrop(drop, s.pos)),
-      tile, top: T / 2, marker: { x: drop.x * T, y: (drop.y - drop.size / 2) * T - 1 },
+      tile, ground: { x: drop.x * T, y: drop.y * T },
     };
     const hunt = huntingAt(b, s.state, s.tick, s.pos, tile);
-    if (hunt) return { ...hunt, run: () => void app.ui.hunt(hunt.action), top: T / 2 };
+    if (hunt) return { ...hunt, run: () => void app.ui.hunt(hunt.action) };
     const door = this.doors.get(k);
     if (door) {
       // the door is used from the step in front of it, facing in
       if (s.pos[0] !== x || s.pos[1] !== y + 1 || s.facing !== 'up') return undefined;
       const shop = b.shops[b.npcs[door]?.shop ?? ''];
-      return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile, top };
+      return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile };
     }
     const npc = this.npcAt.get(k);
-    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => app.ui.talk(npc), tile, top };
+    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => app.ui.talk(npc), tile };
     const nodeId = this.nodeAt.get(k);
     if (nodeId) {
       const inst = placedAt(b, nodeId)!;
@@ -5750,50 +5726,50 @@ export class WorldScene extends Phaser.Scene {
         const r = resourceOf(b, nodeId)!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: unitOf(r.sprite)?.h ?? T };
+          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile };
         }
       } else {
         const img = this.digs.get(nodeId);
-        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : 'Pick up', run: () => app.ui.dig(nodeId), tile, top: T };
+        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : 'Pick up', run: () => app.ui.dig(nodeId), tile };
       }
     }
     for (const [id, c] of Object.entries(b.camps)) {
       const t = campTile(b, c.slot);
       if (!t || t[0] !== x || t[1] !== y) continue;
       if (p.camp.includes(id)) {
-        if (c.provides) return { label: `Cook at the ${c.title}`, run: () => app.ui.craft(c.provides!), tile, top: T };
-        return { label: c.title, run: () => app.ui.campInfo(id), tile, top: T };
+        if (c.provides) return { label: `Cook at the ${c.title}`, run: () => app.ui.craft(c.provides!), tile };
+        return { label: c.title, run: () => app.ui.campInfo(id), tile };
       }
       // the kernel refuses to build under the player's feet, so offer it only from beside the spot
       const underfoot = x === s.pos[0] && y === s.pos[1];
-      if (!underfoot && !p.camp.some((o) => b.camps[o]?.slot === c.slot)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile, top: T };
+      if (!underfoot && !p.camp.some((o) => b.camps[o]?.slot === c.slot)) return { label: `Build: ${c.title}`, run: () => app.ui.build(id), tile };
     }
     for (const [id, r] of Object.entries(b.restores)) {
       const slot = findSlot(b.map, r.place.slot);
       if (!slot || !inRect(x, y, slot) || p.restored.includes(id)) continue;
       // a restore with no inputs opens only as a quest's reward: nothing to mend by hand
-      return { label: r.inputs.length === 0 ? `Look at the ${r.title}` : `Mend the ${r.title}`, run: () => app.ui.restore(id), tile, top: T };
+      return { label: r.inputs.length === 0 ? `Look at the ${r.title}` : `Mend the ${r.title}`, run: () => app.ui.restore(id), tile };
     }
     // a fire takes wood from beside it, where Build and Mend are offered
     const fire = this.fireAt.get(k);
-    if (fire && woodToFeed(b, s.state)) return { label: `Feed the ${fireName(fire)}`, run: () => app.ui.feed(fire), tile, top };
+    if (fire && woodToFeed(b, s.state)) return { label: `Feed the ${fireName(fire)}`, run: () => app.ui.feed(fire), tile };
     // the fire of one's own stands on no prop: its tile is offered the same way (NEXT 21b)
     const own = s.state.player.own;
     if (own !== null && own.at[0] === x && own.at[1] === y && woodToFeed(b, s.state)) {
-      return { label: `Feed the ${fireName(OWN_FIRE)}`, run: () => app.ui.feed(OWN_FIRE), tile, top };
+      return { label: `Feed the ${fireName(OWN_FIRE)}`, run: () => app.ui.feed(OWN_FIRE), tile };
     }
     // a prop lit by a fire reads only while that fire burns (lit_by)
     const lit = () => readable(s.state, this.litBy.get(k), s.tick);
     const sign = this.signs.get(k);
-    if (sign) return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile, top };
+    if (sign) return { label: 'Read the sign', run: () => (lit() ? app.ui.sign(sign) : app.ui.note(TOO_DARK)), tile };
     const note = this.notes.get(k);
-    if (note) return { label: `Look at the ${note.name}`, run: () => app.ui.note(lit() ? note.text : TOO_DARK), tile, top: note.top };
+    if (note) return { label: `Look at the ${note.name}`, run: () => app.ui.note(lit() ? note.text : TOO_DARK), tile };
     const searchable = this.searches.get(k);
-    if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile, top };
+    if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
     if (fog && x === faced[0] && y === faced[1]) {
-      return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile, top: T };
+      return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
     }
     return undefined;
   }
