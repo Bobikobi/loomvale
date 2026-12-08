@@ -6064,3 +6064,10 @@ What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 1
 Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
+
+## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
+
+The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays (colour and strength untouched, the skeleton's black takes the same shape).
+Result, night, glow alone: beside the body 21 levels (was 31), peak 37 (was 41), round. Retry when: the owner finds the elf's glow too faint.
+Model: Claude Sonnet 5.5. Data: `game/src/painted-halo.json`.
+

@@ -4454,7 +4454,7 @@ export class PaintedMount {
   }
 
   /**
-   * The halo: one soft glow round the figure, the size of the see-through window, its colour, blend and strength the race's (painted-halo.json),
+   * The halo: one soft round glow about the figure, a little wider than the see-through window, its colour, blend and strength the race's (painted-halo.json),
    * its strength rising as the table's light falls (one smoothstep of how dark the table is). It is drawn above the lantern's layers with the
    * figure's own pixels cut out of it, so the ring never swallows it and the figure is never veiled. The see-through window is untouched.
    */
