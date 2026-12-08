@@ -220,6 +220,11 @@ export function blocks(th: Thing, b: { ax: number; ay: number; bw: number; gh: n
   return b.gh - d > (th.on ? th.h / 3 : 0);
 }
 
+/** Whether a blade's box meets a flat mark on the ground (middle and half sizes in art px): such a blade is drawn under the mark, so the mark stays whole in grass. */
+export function crossesMark(m: { ax: number; ay: number; hw: number; hh: number }, b: { ax: number; ay: number; bw: number; gh: number }): boolean {
+  return Math.abs(b.ax - m.ax) < m.hw + b.bw && b.ay > m.ay - m.hh && b.ay - b.gh < m.ay + m.hh;
+}
+
 /** The share of a placed thing's height, from its foot up, where a blade may overlap it (the owner's rule: grass is ground cover under what is placed, so it only reaches a thing's base). */
 export const FOOT_BAND = 0.15;
 
