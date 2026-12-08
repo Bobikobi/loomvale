@@ -13,6 +13,33 @@ export const NE = 0.51;
 export const NC = 0.58;
 /** a tall clump's cell and a short tuft's cell, scene px */
 export const TALL_CELL = { w: 13, h: 7 } as const;
+/**
+ * The grass's copies of the shadows' sheets, one a map unit: a copy is read again once the sheets were drawn again, and not more than once a second. Each copy keeps the
+ * drawing it came from: with one number for all, the first unit read took it and the others kept an old hour's shadows (dark tufts where nothing stands). A read costs
+ * about 12 ms (a unit of 1280 x 896), so the units take turns, a quarter of a second apart, and none stays older than three seconds.
+ */
+export class ShadeCopies<T> {
+  private readonly of = new Map<string, { data: T; drawn: number; at: number }>();
+  private again = -1e9;
+  get(unit: string, drawn: number, now: number, read: () => T): T {
+    const c = this.of.get(unit);
+    if (c && (c.drawn === drawn || now - c.at <= 1000 || (now - this.again < 250 && now - c.at <= 3000))) return c.data;
+    const data = read();
+    this.of.set(unit, { data, drawn, at: now });
+    if (c) this.again = now;
+    return data;
+  }
+}
+/** the hour's shadow strength from which a shaded blade takes the whole shade; under it the shade fades out with the shadows themselves */
+const FULL_SHADE_AL = 0.6;
+/**
+ * How shaded a blade is, 0 to 1: the alpha its foot reads in the shadows' sheet (0 to 255) as a share of the hour's shadow strength `al`, faded out as that strength
+ * goes. The sheet keeps the walls' shade at full alpha after dark, when no shadow shows on the ground: without the fade a blade by a wall stood half as bright as
+ * its neighbours, a straight-edged dark block in the night's grass.
+ */
+export function bladeShade(a: number, al: number): number {
+  return Math.min(1, a / 255 / Math.max(0.05, al)) * Math.min(1, Math.max(0, al) / FULL_SHADE_AL);
+}
 export const SHORT_CELL = { w: 24, h: 14 } as const;
 /** the share of the short cells that carry a tuft */
 export const TUFT_SHARE = 0.45;
@@ -191,6 +218,11 @@ export function blocks(th: Thing, b: { ax: number; ay: number; bw: number; gh: n
   const d = b.ay - th.ay;
   if (d < (th.on ? -1 : -4) || d >= b.gh) return false;
   return b.gh - d > (th.on ? th.h / 3 : 0);
+}
+
+/** Whether a blade's box meets a flat mark on the ground (middle and half sizes in art px): such a blade is drawn under the mark, so the mark stays whole in grass. */
+export function crossesMark(m: { ax: number; ay: number; hw: number; hh: number }, b: { ax: number; ay: number; bw: number; gh: number }): boolean {
+  return Math.abs(b.ax - m.ax) < m.hw + b.bw && b.ay > m.ay - m.hh && b.ay - b.gh < m.ay + m.hh;
 }
 
 /** The share of a placed thing's height, from its foot up, where a blade may overlap it (the owner's rule: grass is ground cover under what is placed, so it only reaches a thing's base). */

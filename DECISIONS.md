@@ -6053,6 +6053,13 @@ Chosen (fix desk, the manager's ask): a pick that is one of the card's own optio
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
 
+## 2026-12-08 ✅ The painted fire ring and the camp fire are one place: the fire stands on the ring, and the ring is not drawn once a fire is built (the manager; open until judged)
+
+Tried: a queue line read the pale crescent beside the fire as a fallen branch cut out wrongly. It is the right half of the stone ring the land paints (scene pieces 317 and 318), 12 art px right and 3 up of the camp fire tile.
+Result: `hearth` in `game/painted/valley-v1.rests.json` names the ring and the fire's foot (876, 893 art px); the empty ring and its blueprint share one spot, and building hides the ring. The tile, collision and reach do not move.
+Why: the offset is under a tile, so the map cannot say it; the painted land's own data does.
+Retry when: the land is exported again (piece numbers change) or the camp moves (a test holds the foot to the camp tile).
+Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ Gold shows as whole coins on every screen; the kernel keeps its thousandths (the owner, no decimals)
 
 Asked whether a price of 131.49 gold should show its fraction, the owner answered: "שאלה טיפשית בלי עשרונית" (a silly question, no decimals). Only the screen changes: the kernel still counts milli-gold (kernel-review R8). What is held or got rounds down (`gold()`), what is charged rounds up (`goldCharge()`), the same direction R8 gives the money itself, so the screen never names more than the purse holds or less than a purchase takes. No sale price is under one coin today (the lowest is 1.83), so nothing sells for "0". **Cost accepted:** a purse of 15.80 reads 15 beside a price of 15.75 that reads 16, and Buy is still open. Found on the way: the stall suggested a price in milli-gold (a berry at 2500 gold); it suggests coins now. **Retry when:** sale prices under one coin appear. **Model:** Claude Sonnet 5.5, effort high.
@@ -6068,6 +6075,18 @@ Not proven: no probe ran on a failing CI run; the abort as the failing path is i
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
 
+## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
+
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels, one picture for each depth of covering plant just over it. Whatever stands nearer than that plant hides it, bodies included.
+**Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
+**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (the tall-grass capture); then one picture for the whole front group would have crossed a body standing between two of its plants (review). Both fixed before landing.
+**Retry when:** the faint line is not seen on a phone.
+## 2026-12-08 ✅ The glow about the figure is round and soft, 56 x 76 with its flat middle cut to a fifth (amends the shape of 2026-11-12; the manager)
+
+The 44 x 80 glow held one flat strength over 62% of its radius: on dark ground its long sides read as straight and the whole as a pale box. The cause was proven by switching the glow off at the same held moment. The race trait stays: colour and alpha are unchanged, and the skeleton's black takes the same shape. Beside the body the glow reads about a third dimmer; that shade is the owner's to judge on the live site.
+Result, night, glow alone (elf): beside the body 21 levels (was 31), peak 37 (was 41), share within 90% of the peak 3% (was 11%); by day 5 beside the body (was 7). Retry when: the owner finds the elf's glow too faint.
+Model: Claude Sonnet 5.5. Data: `game/src/painted-halo.json`.
+
 ## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
 
 Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
@@ -6081,3 +6100,34 @@ Model: Claude Sonnet 5.5.
 - **Result** (step in lightness at the bottom edge, no lip -> before -> now): 08:30 30.4 -> 28.2 -> 26.0, the worst tenth of columns 52.9 -> 52.1 -> 41.3; 13:00 18.7 -> 27.0 -> 23.8, worst tenth 48.2 -> 43.1 -> 34.2. The control stone st188 is slightly better too (16.5 and 31.4).
 - ❌ **Tried first on paper:** a lip under every stone of the cluster; the cluster is one solid piece, with only 3 columns that have a second underside.
 - **Retry when:** the piece is redrawn: what is left is shading painted on the stones, which a cut cannot take without damaging the drawing. Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ `clip:gate` also fails a planted paw that slides any way, not only along the path (amends the gate's slip ruling of the same day; the manager)
+
+The stride read the paw only along the path: a live walk with its paw lock off read 1-6% and passed while the paws slid at 54-58% of the ground speed in any direction. A new meta field, `planted_drift_art_px_per_s`, measured on the ground plane, has its own check, `foot-drift`, at the same 10% bar; a meta without it fails. With the lock on the same walk reads 3.8-9.9%, so one paw passes by a hair.
+Not taken: the worst single step (25% on one paw with the lock on). Retry when: the bar is recalibrated after five real clips.
+Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ Dark straight-edged blocks in the valley's grass: a tuft's shade was an old hour's; each map unit's copy of the shadows now keeps its own drawing
+- **Found:** the grass reads its shade from a copy of the shadows' sheet per map unit, with one version number for all of them, so the first unit read took it and the others kept old shadows. On a route over the camp and the bank the old build held up to 441 of 1,285 tufts stale; noon's shade read against the night's weak shadow strength is full shade, drawn at half brightness in the tuft's own shape.
+- **Fix:** each copy remembers the drawing it came from; a read costs about 12 ms, so the units take turns a quarter of a second apart and none is older than three seconds. A shaded tuft's darkness also fades with the hour's shadow strength (under 0.6), because the walls' shade stays at full alpha in the sheet after dark.
+- **Result:** no stale tuft at any step of the same route; inside one paused frame at the camp at 20:12 the black patches are gone (about 96,000 px of grass brighter).
+- ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
+- **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The day light is pick B: a darker ambient, one sun, a longer shade with a warm edge (the owner; frame `docs/design/frames/2026-12-08-day-light-B-picked.png`)
+- **Chosen** from three still sets at 13:00 (A today, B, C = B with the frame's edges falling off). B on the river world's painted land: ambient x0.55, sun x1.6, relief sun height 0.70 from straight opposite the cast shadows, cast shade x1.6, soft edge toward (255,170,105). `game/src/day-light.ts`, laid over the table's rows by a weight that is whole at 13:00 and nothing from 08:30 down and 17:30 on, so the rows themselves are untouched. ❌ The trial's switch (`elev > 0.3`) would have changed the evening and stepped.
+- **One sun** (the owner's reading): every shadow of a moment falls one way and the way turns with the hour. The walls' own shade had been laid right and down at every hour; it now falls with the cast shadows, the evening included. This amends the short-noon bar of the sun table for the river world: the 13:00 shade is 1.6 times the table's.
+- **Result:** frame median at 13:00, camp / bridgehead / meadow: 104 / 118 / 122 before, 83 / 94 / 97 after; a forced repaint of every cast shadow costs the same with the warm edge as without (65 ms both); with time held, the 19:30 and 22:00 frames differ from the day look switched off by no more than two shots of one setting differ from each other.
+- **Where:** the day look is the river world's only. The walls' shade turning with the sun is the one-sun rule and holds on every painted world. **Not carried:** the 3D door (its sun is its own).
+- ❌ **The crowns' oval does not take the longer sun** (the manager, 08.12): lengthened along the sun's line it tilted at 13:00 and its low end read down-left while the cast shadows fall up. It stays level, as before B: no shade of ours may point against the cast shadows. The picked frame had the tilt.
+- **Retry when:** the owner finds the day too dim, or another world gets its own day pick. Model: Claude Sonnet 5.5.
+
+## 2026-12-09 ✅ Effects are drawn at full quality by default: the screen's pixels, not the art grid (the owner)
+**What:** every effect (a slash, a spark, a trail, a glow, a ground sigil, a hit) is drawn smooth at the screen's resolution over the pixel world, unless a card picks otherwise for one effect. Figures, creatures, props and ground stay in art pixels (DECISIONS 2026-10-23, 2026-12-07 67 art px).
+**Why:** the owner, 09.12 00:2x in the manager's chat: "effects by default at full quality", after the slash arcs in his own Flow clip read well at full quality while the body needed its pixels. It widens the ring's choice (2026-12-08, two engraved rings drawn at the screen's pixels) from one effect to all of them.
+**Chosen:** an effect taken from a video or a picture keeps its source resolution as an alpha layer; it is recoloured into the game's warm gold family or the shared ramps, never downscaled to the art grid. Reduced motion and the frame-rate budget hold as for the ring.
+**Retry when:** an effect fights the pixel world in a frame the owner judges; that effect alone gets a card. Tree: none: how effects are drawn, nothing a player grows in.
+Model: Claude Opus 5.5.
+## 2026-12-08 ✅ The walls are asked about every moving caster's shadow, not the figure's alone: an animal's evening shadow was drawn on the wall's face from behind it (public #1047)
+**Tried:** `stepStrips` asked the occluders about the box of the figure's own shadow only (2026-12-06). It now asks for each moving caster's shown shadow, at that caster's depth (`CastLayer.eachOwnShadow`).
+**Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
+**Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
+**Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.

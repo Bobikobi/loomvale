@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('phaser', () => ({}));
-const { RING, STILL_LIGHT, lattice, liftAt, lightAt, ringDepth, strengths } = await import('../src/target-ring.js');
+vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LINEAR: 0 } } }));
+const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, ringDepth, strengths } = await import('../src/target-ring.js');
+const { crossesMark } = await import('../src/painted-blades-core.js');
 
 describe('the mark on the ground', () => {
   it('ties the two rings with straight lines that close on themselves', () => {
@@ -63,5 +64,58 @@ describe('the mark on the ground', () => {
       expect(source).toContain('new TargetRings(this)');
       expect(source).not.toContain('fx-arrow');
     }
+  });
+});
+
+describe('the ring among plants (the owner, 08.12)', () => {
+  it('shows through only where a cover lies over its picture', () => {
+    const at = { x: 100, y: 100 };
+    const size = { width: 80, height: 50 };
+    expect(coveredPart(at, size, 4, { x: 90, y: 90, width: 10, height: 20 })).toEqual({ x: 0, y: 0, width: 40, height: 50 });
+    expect(coveredPart(at, size, 4, { x: 120, y: 100, width: 10, height: 10 })).toBeUndefined();
+  });
+
+  it('draws the line once for each depth of plant over it, and for no plant under it', () => {
+    const at = (depth: number) => ({ x: 0, y: 0, width: 1, height: 1, depth });
+    expect(lots([at(90), at(110), at(101), at(110)], 100)).toEqual([[at(110), at(110)], [at(101)]]);
+  });
+
+  it('lets grass lie under it: a blade that meets the ring, not one beside it or wholly above it', () => {
+    const ring = { ax: 100, ay: 100, hw: 30, hh: 16.5 };
+    const blade = (ax: number, ay: number) => ({ ax, ay, bw: 8, gh: 16 });
+    expect(crossesMark(ring, blade(100, 110))).toBe(true);
+    expect(crossesMark(ring, blade(135, 100))).toBe(true);
+    expect(crossesMark(ring, blade(150, 100))).toBe(false);
+    expect(crossesMark(ring, blade(100, 80))).toBe(false);
+    expect(crossesMark(ring, blade(100, 140))).toBe(false);
+  });
+});
+
+/** A scene that takes every call and draws nothing: enough to run the rings' own bookkeeping. */
+function bareScene(plants: object[]) {
+  const nothing: unknown = new Proxy(() => nothing, { get: () => nothing });
+  const image = () => {
+    const self: object = new Proxy({ width: 200, height: 100 } as Record<string | symbol, unknown>, { get: (t, k) => t[k] ?? (() => self) });
+    return self;
+  };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) });
+  return {
+    add: { image },
+    textures: { exists: () => false, createCanvas: () => ({ getContext: () => nothing, setFilter: () => {}, refresh: () => {} }) },
+    children: { list: plants },
+    cameras: { main: { zoom: 12 } },
+    scene: { key: 'world' },
+  };
+}
+
+describe('the rings on a scene', () => {
+  it('takes away a ring with a faint line over a tall plant', () => {
+    const frame = { name: '0', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 8, cutHeight: 8 };
+    const reed = { texture: { key: 'props/reeds' }, frame, flipX: false, visible: true, alpha: 1, displayHeight: 16, depth: 120, getBounds: () => ({ x: -4, y: 90, width: 8, height: 16 }) };
+    const rings = new TargetRings(bareScene([reed]) as never);
+    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
+    expect(() => rings.show([], 600, false)).not.toThrow();
+    expect(() => rings.hide()).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });
