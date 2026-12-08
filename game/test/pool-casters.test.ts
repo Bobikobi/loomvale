@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
+import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
+import lightTables from '../src/painted-light.json';
+
 import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
-import { type CasterLight, type SheetMaps, bodiesInReach, casterKey, casterLut, casterTexel, coverCaster, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterLut, casterTexel, coverCaster, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -332,5 +335,63 @@ describe('a lit body keeps its texture while nothing it hangs on moves', () => {
     expect(key({ ...view, bx: 10.35 })).not.toBe(key());
     expect(key({ ...view, by: 20.35, footY: 28.25 })).not.toBe(key());
     expect(key(view, 'wolf#0#0', [{ key: 'her#3#0@12,30' }])).not.toBe(key());
+  });
+});
+
+describe('nothing in the pool passes white, flat or mapped, before the grade or after it (#1204, 4b)', () => {
+  const passes = PAINTED_POOL.passes;
+  const lift = liftTable(passes);
+  const base = [0.17315, 0.19546, 0.39625];
+  const texel = (r: number, g: number, b: number) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+  const bytes = (t: number) => [t & 0xff, (t >>> 8) & 0xff, (t >>> 16) & 0xff] as const;
+  const shown = (t: number, c: readonly number[]) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
+  const pale = new Float32Array([0.95, 0.9, 0.85]);
+  const fur = new Float32Array([0.47, 0.35, 0.21]);
+  const evening = gradeAt((lightTables.worlds as unknown as Record<string, { rows: { minute: number }[] }>).river!.rows as never, 22 * 60);
+
+  test('a dim pixel keeps its texel; a pale one at the fire\'s core rolls off under the top', () => {
+    const low = texel(40, 40, 30);
+    expect(kneeTexel(low, fur, 0, base, lift, passes)).toBe(low);
+    const core = texel(255, 230, 120);
+    expect(Math.max(...shown(core, pale))).toBeGreaterThan(1);
+    const held = kneeTexel(core, pale, 0, base, lift, passes);
+    expect(Math.max(...shown(held, pale))).toBeLessThanOrEqual(KNEE.top + 0.01);
+    expect(Math.max(...shown(held, pale))).toBeGreaterThan(KNEE.from);
+  });
+
+  test('the hue holds: every channel\'s light is scaled by one factor, and no lift drops under 1', () => {
+    const core = texel(255, 200, 90);
+    const held = kneeTexel(core, pale, 0, base, lift, passes);
+    const before = bytes(core).map((b) => lift[b]!);
+    const after = bytes(held).map((b) => lift[b]!);
+    const k = after.map((a, i) => a / before[i]!);
+    for (const x of k) expect(x).toBeCloseTo(k[0]!, 1);
+    for (const a of after) expect(a).toBeGreaterThanOrEqual(1);
+  });
+
+  test('with the evening\'s grade on, the graded pixel stays under the top too (where the grade darkens the light end, the knee lets more through)', () => {
+    expect(evening.k).toBeGreaterThan(0);
+    for (const c of [pale, fur, new Float32Array([0.8, 0.45, 0.2])]) {
+      const core = texel(255, 255, 255);
+      const held = kneeTexel(core, c, 0, base, lift, passes, gradeTopOf(evening, 1));
+      const s = shown(held, c);
+      expect(gradeTop(s[0]!, s[1]!, s[2]!, evening, 1)).toBeLessThanOrEqual(KNEE.top + 0.01);
+      expect(gradeTop(s[0]!, s[1]!, s[2]!, evening, 1)).toBeGreaterThan(KNEE.from - 0.05);
+    }
+  });
+});
+
+describe('a texel the body covers only in part is the body\'s (#1204, 4b: the edge of a small animal by the fire)', () => {
+  test('a body whose edge falls past a texel\'s middle still takes that texel, and a row it does not touch stays the ground\'s', () => {
+    // three sheet pixels over four texels (a sprite pixel is four thirds of a texel), the body's left edge at 0.7 of texel 10
+    const maps = sheet(3, 3, [0, 0, 1]);
+    const v = { bx: 10.7 / 4, by: 20 / 4, bw: 4 / 4, bh: 3 / 4, cutX: 0, cutY: 0, cutW: 3, cutH: 3, flipX: false, footY: 23 / 4 };
+    const r = rasterCaster(v, maps, 4, 0, 0);
+    const col = (tx: number) => [0, 1, 2].some((ty) => r.mask[(ty + 20 - r.y) * r.w + (tx - r.x)] === 1);
+    expect(r.x).toBe(10);
+    expect(col(10)).toBe(true);
+    expect(col(14)).toBe(true);
+    // a row past its feet touches nothing
+    expect(r.mask.subarray(3 * r.w, 4 * r.w).every((m) => m === 0)).toBe(true);
   });
 });

@@ -7,6 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
+import type { GradeTop } from './grade-shader';
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
@@ -57,7 +58,7 @@ export interface CasterRaster {
   cy: number;
   /** how many pixels are opaque */
   count: number;
-  /** each opaque pixel's drawn colour, 0..1 a channel (three a pixel), when the sheet's pixels are known (`SheetMaps.rgba`) */
+  /** each opaque texel's palest drawn colour, 0..1 a channel (three a texel; the most of the sheet's pixels it shows, per channel), when the sheet's pixels are known (`SheetMaps.rgba`) */
   c?: Float32Array;
 }
 
@@ -68,6 +69,11 @@ export interface CasterLight {
   R: number;
   held: boolean;
 }
+
+/** Where a texel is read across (in texels from its corner): its centre, and near each of its corners. */
+const TAP_AT = [0.15, 0.5, 0.85] as const;
+/** Four points near a texel's corners (column, row into TAP_AT): where it is read when its centre is off the body, and where the knee looks for its palest pixel. */
+const EDGE_TAPS = [0, 0, 2, 0, 0, 2, 2, 2] as const;
 
 /**
  * Lays a sprite on the land's art grid: `art` art px to the world px, `ox`, `oy` the land's corner in world px. Each art pixel reads the sheet pixel under its centre (the
@@ -95,20 +101,41 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   let ax = 0;
   let ay = 0;
   let an = 0;
-  for (let j = 0; j < h; j++) {
-    const wy = oy + (y + j + 0.5) / art;
-    const fv = (wy - v.by) / v.bh;
-    if (fv < 0 || fv >= 1) continue;
-    const py = Math.floor(v.cutY + fv * v.cutH);
-    if (py < 0 || py >= maps.ah) continue;
-    for (let i = 0; i < w; i++) {
-      const wx = ox + (x + i + 0.5) / art;
-      let fu = (wx - v.bx) / v.bw;
-      if (fu < 0 || fu >= 1) continue;
+  // the sheet's column under each texel column at each of TAP_AT, and its row under each texel row (-1 off the body's cut): the taps are worked out once a raster, not per texel
+  const col = new Int32Array(w * 3);
+  for (let i = 0; i < w; i++) {
+    for (let t = 0; t < 3; t++) {
+      let fu = (ox + (x + i + TAP_AT[t]!) / art - v.bx) / v.bw;
       if (v.flipX) fu = 1 - fu;
       const px = Math.floor(v.cutX + fu * v.cutW);
-      if (px < 0 || px >= maps.aw) continue;
-      if (maps.alpha[py * maps.aw + px]! < 128) continue;
+      col[i * 3 + t] = fu < 0 || fu >= 1 || px < 0 || px >= maps.aw ? -1 : px;
+    }
+  }
+  const row = new Int32Array(h * 3);
+  for (let j = 0; j < h; j++) {
+    for (let t = 0; t < 3; t++) {
+      const fv = (oy + (y + j + TAP_AT[t]!) / art - v.by) / v.bh;
+      const py = Math.floor(v.cutY + fv * v.cutH);
+      row[j * 3 + t] = fv < 0 || fv >= 1 || py < 0 || py >= maps.ah ? -1 : py;
+    }
+  }
+  // the sheet pixel under tap (a, b) of texel (i, j), or -1 where the body does not cover it
+  const under = (i: number, j: number, a: number, b: number): number => {
+    const px = col[i * 3 + a]!;
+    const py = row[j * 3 + b]!;
+    if (px < 0 || py < 0) return -1;
+    const at = py * maps.aw + px;
+    return maps.alpha[at]! < 128 ? -1 : at;
+  };
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      // a texel the body covers only in part is the body's too: the sheet's pixels do not fall on the land's grid (a sprite pixel is four thirds of a texel), and a texel left to
+      // the ground beside a lit body takes the ground's full lift, past the knee, on the body's own edge
+      let at = under(i, j, 1, 1);
+      for (let e = 0; at < 0 && e < EDGE_TAPS.length; e += 2) at = under(i, j, EDGE_TAPS[e]!, EDGE_TAPS[e + 1]!);
+      if (at < 0) continue;
+      const px = at % maps.aw;
+      const py = (at - px) / maps.aw;
       const nx = Math.min(maps.nw - 1, px >> 1);
       const ny = Math.min(maps.nh - 1, py >> 1);
       const q = (ny * maps.nw + nx) * 4;
@@ -119,10 +146,20 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;
       r.n[k * 3 + 2] = maps.normal[q + 2]! / 127.5 - 1;
       if (rgba) {
-        const o = (py * maps.aw + px) * 4;
-        r.c![k * 3] = rgba[o]! / 255;
-        r.c![k * 3 + 1] = rgba[o + 1]! / 255;
-        r.c![k * 3 + 2] = rgba[o + 2]! / 255;
+        // the palest of the sheet's pixels the texel shows (a texel spans parts of two sprite pixels): the knee holds the brightest of them under white
+        let c0 = rgba[at * 4]!;
+        let c1 = rgba[at * 4 + 1]!;
+        let c2 = rgba[at * 4 + 2]!;
+        for (let e = 0; e < EDGE_TAPS.length; e += 2) {
+          const o = under(i, j, EDGE_TAPS[e]!, EDGE_TAPS[e + 1]!);
+          if (o < 0) continue;
+          c0 = Math.max(c0, rgba[o * 4]!);
+          c1 = Math.max(c1, rgba[o * 4 + 1]!);
+          c2 = Math.max(c2, rgba[o * 4 + 2]!);
+        }
+        r.c![k * 3] = c0 / 255;
+        r.c![k * 3 + 1] = c1 / 255;
+        r.c![k * 3 + 2] = c2 / 255;
       }
       ax += i;
       ay += j;
@@ -331,23 +368,65 @@ export function liftTable(passes: number): Float32Array {
 
 /**
  * A lit pixel's texel held back so the pixel never passes white: the pixel shows its drawn colour `c` (0..1, three from `ci`) times the night's light `base` times the lift
- * (`lift`, liftTable). Where the brightest channel of that would pass KNEE.from it rolls off smoothly toward KNEE.top, and every channel's lift is scaled by the same
- * factor so the hue holds; below KNEE.from the texel is as it was. A lift is never taken under 1 (the pool only adds light).
+ * (`lift`, liftTable), and then the frame's grade when one is on (`top`, grade-shader.ts gradeTopOf: the evening's grade runs into the first night hours and lifts the light end). Where the brightest
+ * channel of that would pass KNEE.from it rolls off smoothly toward KNEE.top, every channel's lift scaled by the same factor so the hue holds; below KNEE.from the texel is as
+ * it was. A lift is never taken under 1 (the pool only adds light). The grade is read at its strongest round the figure (its pool weight 1), so no body anywhere passes it.
+ * With a grade the factor is found by false position on the graded brightness, which only rises with the light: a few calls a bright texel, and the texel kept at or under
+ * the roll-off's value.
  */
-export function kneeTexel(texel: number, c: Float32Array, ci: number, base: readonly number[], lift: Float32Array, passes: number): number {
-  const t0 = texel & 0xff;
-  const t1 = (texel >>> 8) & 0xff;
-  const t2 = (texel >>> 16) & 0xff;
-  const l0 = lift[t0]!;
-  const l1 = lift[t1]!;
-  const l2 = lift[t2]!;
-  const m = Math.max(c[ci]! * base[0]! * l0, c[ci + 1]! * base[1]! * l1, c[ci + 2]! * base[2]! * l2);
+export function kneeTexel(texel: number, c: Float32Array, ci: number, base: readonly number[], lift: Float32Array, passes: number, top?: GradeTop): number {
+  const l0 = lift[texel & 0xff]!;
+  const l1 = lift[(texel >>> 8) & 0xff]!;
+  const l2 = lift[(texel >>> 16) & 0xff]!;
+  const p0 = c[ci]! * base[0]! * l0;
+  const p1 = c[ci + 1]! * base[1]! * l1;
+  const p2 = c[ci + 2]! * base[2]! * l2;
+  const most = Math.max(p0, p1, p2);
+  // a texel no grade can lift past the roll-off's start costs one comparison (the bound is worked out once a grade)
+  if (most <= (top ? (top.calm ??= top.below(KNEE.from)) : KNEE.from)) return texel;
+  const m = top ? top(p0, p1, p2) : most;
   if (m <= KNEE.from) return texel;
   const room = KNEE.top - KNEE.from;
   const want = KNEE.from + room * (1 - Math.exp(-(m - KNEE.from) / room));
-  const k = want / m;
-  const back = (l: number) => Math.min(255, Math.max(0, Math.round(255 * (Math.max(1, l * k) ** (1 / passes) - 1))));
-  return (0xff000000 | (back(l2) << 16) | (back(l1) << 8) | back(l0)) >>> 0;
+  // the scale on the light that shows `want`: exact without a grade (the light is linear)
+  let k = want / m;
+  if (top) {
+    // false position (Illinois) on s between the unlifted body (a, under want or taken as it is) and the light now (b, over want)
+    let a = 1 / Math.min(l0, l1, l2);
+    let fa = top(p0 * a, p1 * a, p2 * a) - want;
+    k = a;
+    if (fa < 0) {
+      let b = 1;
+      let fb = m - want;
+      let side = 0;
+      for (let it = 0; it < 8; it++) {
+        const s = (a * fb - b * fa) / (fb - fa);
+        const fs = top(p0 * s, p1 * s, p2 * s) - want;
+        if (fs <= 0) {
+          a = s;
+          fa = fs;
+          if (side === 1) fb /= 2;
+          side = 1;
+          if (fs > -KNEE_EPS) break;
+        } else {
+          b = s;
+          fb = fs;
+          if (side === -1) fa /= 2;
+          side = -1;
+        }
+      }
+      k = a;
+    }
+  }
+  return (0xff000000 | (backLift(l2, k, passes) << 16) | (backLift(l1, k, passes) << 8) | backLift(l0, k, passes)) >>> 0;
+}
+
+/** How close under the roll-off's value the graded search stops (a quarter of one 8-bit step). */
+const KNEE_EPS = 0.25 / 255;
+
+/** The texel byte whose lift through `passes` is `l x k`, never under no lift. */
+function backLift(l: number, k: number, passes: number): number {
+  return Math.min(255, Math.max(0, Math.round(255 * (Math.max(1, l * k) ** (1 / passes) - 1))));
 }
 
 /** A body the pool may light by its normal map: its bounds in world px and the depth it is drawn at. */

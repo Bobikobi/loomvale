@@ -4822,7 +4822,7 @@ export class WorldScene extends Phaser.Scene {
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out)
       lights.push(...this.fireLights(s));
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
-      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters });
+      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight() });
       return;
     }
     if (lit && this.lantern) {

@@ -3685,6 +3685,11 @@ export class PaintedMount {
   groundLight(): readonly [number, number, number] {
     return this.flatLight;
   }
+  /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
+  private bodyTop: [number, number, number] = [1, 1, 1];
+  bodyLight(): readonly [number, number, number] {
+    return this.bodyTop;
+  }
   /** The tint of a shadow cast against a lamp that adds `add` (per channel) to the flat ground: what the ground keeps with that light taken away, so a shadow in a pool is the unlit ground. */
   shadowTintOf(add: readonly number[]): number {
     const b = this.flatLight;
@@ -3775,6 +3780,8 @@ export class PaintedMount {
     w.lights.ambientColor.set(ambient[0], ambient[1], ambient[2]);
     // the light on a flat patch of ground now (the ambient and the sun's flat share): what the lantern's pool lifts the night's picture from (light.ts PAINTED_POOL)
     this.flatLight = flat;
+    // the most the renderer's own light gives a lit body: the ambient and the whole sun, on a pixel whose map faces it (the night pool's knee holds a body under white from it)
+    this.bodyTop = [0, 1, 2].map((c) => ambient[c]! + l.sun[c]! * (1 - l.shift)) as [number, number, number];
     const sun = this.sun as Phaser.GameObjects.Light;
     sun.color.set(l.sun[0] / top, l.sun[1] / top, l.sun[2] / top);
     sun.setIntensity(top * (1 - l.shift));

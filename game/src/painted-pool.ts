@@ -19,6 +19,8 @@
  */
 import * as Phaser from 'phaser';
 
+import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
+
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
 import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterTexel, coverCaster, kneeTexel, lightBody, liftTable, rasterCaster, readyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
@@ -57,6 +59,10 @@ export interface PoolWorld {
   standing?: { data: Standing; ox: number; oy: number };
   /** the sprites lit by their own normal maps, back to front (pool-casters.ts); left out, every sprite is lit as a flat card */
   casters?: readonly PoolCaster[];
+  /** the frame's grade now, while one is on (the evening's runs into the first night hours): a lit body is held under white after it too (pool-casters.ts kneeTexel) */
+  grade?: GradeRow;
+  /** the most light the renderer gives a body by its map (the ambient and the whole sun, painted.bodyLight()): what the knee reads a body's drawn colour by; left out, `base` */
+  bodyTop?: readonly number[];
 }
 
 /** A sprite the pool lights by its normal map: `key` names its look now (texture, frame, flip), `view` where it stands, `maps` its sheet's pixels. */
@@ -154,6 +160,13 @@ const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high);
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
 const LIFT = liftTable(PAINTED_POOL.passes);
+
+/** The grade's part of the pool's key: a lit body's texels are held under white after it, so they are filled again when it moves (it moves with the game minute in the evening). */
+function gradeKey(g: GradeRow | undefined): string {
+  if (!g || g.k <= 0) return '';
+  const n = [g.k, g.gamma, g.contrast, g.sat, g.pool, ...g.mat, ...g.shadow, ...g.light, ...g.hue, ...g.chroma];
+  return `;g${n.map((x) => Math.round(x * 1000)).join(',')}`;
+}
 function lutOf(gain: readonly number[]): Uint8Array {
   const lut = new Uint8Array(LUT_N * 3);
   for (let i = 0; i < LUT_N; i++) {
@@ -319,7 +332,7 @@ export class PaintedPool {
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
     const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
-    const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}`;
+    const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)}`;
     const key = `${casterKeys.join('|')};${lightsKey}`;
     if (key === this.drawn) return;
     this.drawn = key;
@@ -341,8 +354,10 @@ export class PaintedPool {
       const t0 = performance.now();
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true }));
       const luts = gains.map((g) => casterLut(g, LUT_N));
+      // the grade read once for every body's knee, at its strongest (round the figure)
+      const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
       for (let c = 0; c < casters.length; c++) {
-        const ct = this.fillCaster(c, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, world.base, landOx, landOy);
+        const ct = this.fillCaster(c, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
         if (ct) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
       }
       this.counters.casters += casters.length;
@@ -382,7 +397,7 @@ export class PaintedPool {
    * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightBody`, the body kept at its pool level on the whole), coloured by each light
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
-  private fillCaster(c: number, cs: PoolCaster, shown: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], landOx: number, landOy: number): CasterTex | undefined {
+  private fillCaster(c: number, cs: PoolCaster, shown: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number): CasterTex | undefined {
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
     const had = this.casterTex[c];
     if (had?.shown === shown && had.raster) {
@@ -408,7 +423,7 @@ export class PaintedPool {
         const k = j * r.w + i;
         if (!r.mask[k]) continue;
         const t = casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
-        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, base, LIFT, PAINTED_POOL.passes) : t;
+        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, base, LIFT, PAINTED_POOL.passes, top) : t;
       }
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);
