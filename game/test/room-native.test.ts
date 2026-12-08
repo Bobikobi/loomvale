@@ -19,11 +19,11 @@ describe('the shop room is laid out for the sheets as drawn', () => {
   const painted = castScaled({ ...sprites });
   const natives = nativeEntries(FOOD_PROPS.map((n) => prop(n)), uiOriginals);
 
-  test('the painted land reduces the room\'s furniture, so the reduced sheets do not fit the room (the defect)', () => {
+  test('the painted land draws the room\'s furniture one to one since 07.12, so its sheets fit the room too (at 3/4 they did not)', () => {
     const counter = units(painted[prop('counter')]!);
     const walls = units(painted[prop('room_wall_left')]!).w + units(painted[prop('room_wall_right')]!).w;
-    expect(counter.w).toBeLessThan(COUNTER_TILES * T);
-    expect(walls).toBeLessThan(COLS * T);
+    expect(counter.w).toBe(COUNTER_TILES * T);
+    expect(walls).toBe(COLS * T);
   });
 
   test('every piece the room draws has its native entry, the sheet the bundle first had', () => {

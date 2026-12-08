@@ -50,8 +50,8 @@ export function worldToPage(view: { x: number; y: number }, zoom: number, canvas
 /**
  * The frame per screen on a painted land (the owner's pick of 06.12 11:12, hub card camera-scale-0612: "B on 2K screens, D on 1080"). `p` is the device pixels the painted
  * camera gives one art pixel on this screen, as it always picked them (contact.ts phoneCameraZoom), so the world area in the frame is the one each screen showed before.
- * The kit's native sheets are drawn at 3/4 of an art pixel a sheet pixel (contact.ts KIT_ART_PX), so they are whole blocks only where an art pixel is a multiple of
- * 4 device pixels. Where p is such a multiple the frame is drawn straight onto the canvas (B). Where it is not, the frame is drawn at the next multiple of 4 into a target
+ * When this was picked the kit's native sheets were drawn at 3/4 of an art pixel a sheet pixel, whole blocks only where an art pixel is a multiple of
+ * 4 device pixels (since 07.12 they are one to one, contact.ts KIT_ART_PX, and whole at every p; the rule is as picked). Where p is such a multiple the frame is drawn straight onto the canvas (B). Where it is not, the frame is drawn at the next multiple of 4 into a target
  * larger than the canvas and reduced to the canvas by area (D, frame-reduce.ts): no row is dropped, edges are a little soft. Same world area on every screen.
  */
 export interface FrameRule {
@@ -63,7 +63,7 @@ export interface FrameRule {
   scale: number;
 }
 
-/** The step the drawing's art pixel is held to: 4 device pixels, so a kit sheet pixel at 3/4 of an art pixel is 3. */
+/** The step the drawing's art pixel is held to: 4 device pixels (picked when a kit sheet pixel was 3/4 of an art pixel, so 3 device pixels). */
 export const DRAW_STEP = 4;
 
 /**

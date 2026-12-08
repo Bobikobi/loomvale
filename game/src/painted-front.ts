@@ -23,6 +23,14 @@ export interface CutPiece {
 /** what the front windows cost the CPU, summed over every window: cuts made, ms in the cut loop, ms in the two uploads, bytes uploaded (a rig reads and zeroes it; one pair of clock reads per cut, none on a still call); `direct` false is the rig's lever for the old canvas upload */
 export const frontStats = { cuts: 0, cutMs: 0, uploadMs: 0, bytes: 0, direct: true };
 
+/** The window drawn by each front sprite (a lit body's light leaves what stands in front of it alone, painted-pool.ts covers; #1204). */
+const CUT_OF = new WeakMap<object, FrontCut>();
+
+/** The front window a sprite draws, if it is one. */
+export function frontCutOf(spr: object): FrontCut | undefined {
+  return CUT_OF.get(spr);
+}
+
 export class FrontCut {
   readonly spr: Phaser.GameObjects.Sprite;
   readonly bw: number;
@@ -62,6 +70,12 @@ export class FrontCut {
     this.imgC = this.ctxC.createImageData(this.bw, this.bh);
     this.imgN = this.ctxN.createImageData(this.bw, this.bh);
     this.spr = world.add.sprite(0, 0, this.key).setOrigin(0, 0).setScale(1 / art).setLighting(true).setVisible(false);
+    CUT_OF.set(this.spr, this);
+  }
+
+  /** What the window shows now, as RGBA pixels (its texture's own are uploaded straight, so its canvas is not read): `made` names the cut. */
+  pixels(): { data: Uint8ClampedArray; w: number; h: number; made: number } {
+    return { data: this.imgC.data, w: this.bw, h: this.bh, made: this.made };
   }
 
   /**
