@@ -6095,6 +6095,11 @@ Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at 
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
 
+## 2026-12-08 ✅ A sunk stone's ground lip also thins the dark rows it bares; what stays dark on the rubble st582 is its painted underside
+- **Found:** the lip softened an outline only where it started at the piece's very bottom. Under the left stones of st582 the bottom row is a lighter sandy rim, so the cut removed the rim and bared the dark rows above it.
+- **Result** (step in lightness at the bottom edge, no lip -> before -> now): 08:30 30.4 -> 28.2 -> 26.0, the worst tenth of columns 52.9 -> 52.1 -> 41.3; 13:00 18.7 -> 27.0 -> 23.8, worst tenth 48.2 -> 43.1 -> 34.2. The control stone st188 is slightly better too (16.5 and 31.4).
+- ❌ **Tried first on paper:** a lip under every stone of the cluster; the cluster is one solid piece, with only 3 columns that have a second underside.
+- **Retry when:** the piece is redrawn: what is left is shading painted on the stones, which a cut cannot take without damaging the drawing. Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ `clip:gate` also fails a planted paw that slides any way, not only along the path (amends the gate's slip ruling of the same day; the manager)
 
 The stride read the paw only along the path: a live walk with its paw lock off read 1-6% and passed while the paws slid at 54-58% of the ground speed in any direction. A new meta field, `planted_drift_art_px_per_s`, measured on the ground plane, has its own check, `foot-drift`, at the same 10% bar; a meta without it fails. With the lock on the same walk reads 3.8-9.9%, so one paw passes by a hair.

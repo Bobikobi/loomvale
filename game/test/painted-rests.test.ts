@@ -119,4 +119,18 @@ describe("a sunk piece's ground lip (L16)", () => {
       expect(rgba[((h - 6) * w + x) * 4 + 3]).toBe(255);
     }
   });
+
+  test('a shaded underside the cut bares under a lighter rim is thinned too, and takes the seam', () => {
+    const w = 40;
+    const h = 20;
+    const { rgba } = piece(w, h);
+    // four dark rows with a lighter rim under them: the piece's own sandy fringe
+    for (let x = 0; x < w; x++) for (let y = h - 5; y < h - 1; y++) rgba.set([30, 10, 0, 255], (y * w + x) * 4);
+    const lip = cutLip(rgba, w, h, 5);
+    for (let x = 0; x < w; x++) {
+      const n = lip[x]!;
+      for (let y = h - n; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
+      for (let y = h - n - LIP.thinRows; y < h - n; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(Math.round(255 * LIP.thin));
+    }
+  });
 });
