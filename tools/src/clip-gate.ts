@@ -2,7 +2,7 @@
  * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature or figure-gait>] [--compare <what>]`
  *
  * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, the art
- * pixel scale and the pace against the game's own code, the planted foot against the ground speed, the facing against
+ * pixel scale and the pace against the game's own code, the planted foot against the ground speed and for sliding any way, the facing against
  * the heading, a comparison with today's game, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
@@ -15,6 +15,9 @@
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
  *   stride_art_px                ground covered by the planted foot in one cycle: a number, or one per foot
+ *   planted_drift_art_px_per_s   how fast a planted foot moves over the ground, every direction, sideways included:
+ *                                0 for a foot that stays put; the worst foot's number, or one per foot. Measured on
+ *                                the ground plane, as the ground speed is (a squashed screen distance hides depth)
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
  *   compare                      what the clip stands beside (or `--compare`)
@@ -61,6 +64,7 @@ export interface ClipMeta {
   poses?: number;
   cycle_ms?: number;
   stride_art_px?: number | Record<string, number>;
+  planted_drift_art_px_per_s?: number | Record<string, number>;
   ground_speed_art_px_per_s?: number;
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
@@ -153,6 +157,16 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
   add('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
+
+  // the stride reads only along the path: a foot that slides across it keeps up and is still skating
+  const given = meta.planted_drift_art_px_per_s;
+  const moves: [string, unknown][] = typeof given === 'object' && given !== null
+    ? [...new Set([...Object.keys(given), ...strides.map(([foot]) => foot).filter((foot) => foot !== 'stride')])].map((foot) => [foot, given[foot]])
+    : [['every foot', given]];
+  const drifts = moves.map(([foot, d]) => [foot, num(d) && d >= 0 && positive(ground) ? d / ground : undefined] as const);
+  add('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
+    drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
+    `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
 
   const samples = Array.isArray(meta.heading_samples) ? meta.heading_samples : undefined;
   const errors = samples?.map((s) => (num(s?.heading_deg) && num(s?.facing_deg) ? Math.abs(((((s.heading_deg - s.facing_deg) % 360) + 540) % 360) - 180) : Number.NaN));
