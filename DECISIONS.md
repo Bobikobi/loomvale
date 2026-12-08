@@ -6067,9 +6067,9 @@ Model: Claude Sonnet 5.5. Link: #1232.
 
 ## 2026-12-08 ✅ The ring on the ground lies over grass and shows faintly through a tall plant (the owner, 08.12)
 
-**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels: one picture for the plants behind the figure (drawn under it) and one for those in front. Bodies still hide it.
+**What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha, cut to the plant's own pixels, one picture for each depth of covering plant just over it. Whatever stands nearer than that plant hides it, bodies included.
 **Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; captured standing in the reed bank's grass, day and night.
-**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (seen in the tall-grass capture, before landing).
+**Failed first:** cut to the plant's box, the line crossed her legs where a reed in front had empty space (the tall-grass capture); then one picture for the whole front group would have crossed a body standing between two of its plants (review). Both fixed before landing.
 **Retry when:** the faint line is not seen on a phone.
 ## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
 

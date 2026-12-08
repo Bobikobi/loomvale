@@ -5219,7 +5219,7 @@ export class WorldScene extends Phaser.Scene {
     if (t && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
       at.push({ x: t.ground?.x ?? t.tile[0] * T + T / 2, y: t.ground?.y ?? (t.tile[1] + 1) * T - 1, wide: RING.wide });
     }
-    this.rings.show(at, this.time.now, RICH.motion, liftAt(this.night), this.player.depth);
+    this.rings.show(at, this.time.now, RICH.motion, liftAt(this.night));
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */

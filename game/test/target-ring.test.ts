@@ -75,9 +75,9 @@ describe('the ring among plants (the owner, 08.12)', () => {
     expect(coveredPart(at, size, 4, { x: 120, y: 100, width: 10, height: 10 })).toBeUndefined();
   });
 
-  it('keeps the line of a plant behind the body apart from that of a plant in front, and under no plant of the floor', () => {
+  it('draws the line once for each depth of plant over it, and for no plant under it', () => {
     const at = (depth: number) => ({ x: 0, y: 0, width: 1, height: 1, depth });
-    expect(lots([at(90), at(101), at(110), at(125)], 100, 110)).toEqual([[at(101)], [at(110), at(125)]]);
+    expect(lots([at(90), at(110), at(101), at(110)], 100)).toEqual([[at(110), at(110)], [at(101)]]);
   });
 
   it('lets grass lie under it: a blade that meets the ring, not one beside it or wholly above it', () => {
@@ -109,11 +109,11 @@ function bareScene(plants: object[]) {
 }
 
 describe('the rings on a scene', () => {
-  it('takes away a ring whose only tall plant stands in front of the figure', () => {
+  it('takes away a ring with a faint line over a tall plant', () => {
     const frame = { name: '0', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 8, cutHeight: 8 };
     const reed = { texture: { key: 'props/reeds' }, frame, flipX: false, visible: true, alpha: 1, displayHeight: 16, depth: 120, getBounds: () => ({ x: -4, y: 90, width: 8, height: 16 }) };
     const rings = new TargetRings(bareScene([reed]) as never);
-    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false, 0, 110);
+    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
     expect(() => rings.show([], 600, false)).not.toThrow();
     expect(() => rings.hide()).not.toThrow();
     vi.unstubAllGlobals();
