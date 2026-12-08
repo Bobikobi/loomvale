@@ -3784,8 +3784,9 @@ export class PaintedMount {
     }
     this.shadeLook = { dx, dy, tint };
     this.blades?.light(tint, !this.hold.has('shadow'));
-    const crownSun = this.castSun(minute);
-    // the crowns' shade follows the cast shadows' sun (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's)
+    // the crowns' shade follows the sun's table (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's).
+    // Not the day's longer sun (castSun): it tilted the oval at noon, and its low end then pointed against the cast shadows (08.12)
+    const crownSun = sunAt(table, minute);
     const crownRef = sunAt(table, NOON);
     this.woods?.light(tint, !this.hold.has('shadow'), crownSun.up ? crownSun : crownRef, crownRef);
     for (const im of this.shadeImgs.values()) this.lightShade(im);
