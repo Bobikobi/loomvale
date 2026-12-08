@@ -1357,7 +1357,7 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind });
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key) });
       this.blades.build(w, x, y);
     }
     if (this.woodsLoad) {
@@ -4592,6 +4592,12 @@ export class PaintedMount {
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, p.flipX && !GRASSCUT_FLIP_IN_FRAME);
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
+  }
+
+  /** The eye point of a creature sheet that looks at the player (the kit's `creature_clip.head` of a front view), for the grass's face rule; nothing for any other sheet. */
+  private frontHeadOf(key: string): readonly [number, number] | undefined {
+    const c = (this.bundle.sprites[key] as { creature_clip?: { view?: string; head?: readonly [number, number] } } | undefined)?.creature_clip;
+    return c?.view === 'front' ? c.head : undefined;
   }
 
   /**
