@@ -11,7 +11,6 @@ import { offTheGround } from './idle-air';
 import { leanSignalAt, type Wind } from './wind';
 import {
   LEAN,
-  NC,
   NE,
   ORIGIN,
   SHORT_CELL,
@@ -23,8 +22,7 @@ import {
   fieldAt,
   HIDE_SHARE,
   faceFloor,
-  footCrop,
-  footSlots,
+  footEdge,
   hideLimit,
   hash,
   hideShareOf,
@@ -35,6 +33,7 @@ import {
   meets,
   occluderOf,
   pieceRgba,
+  pieceTops,
   poolsOf,
   type BladesData,
   type Occluder,
@@ -56,21 +55,12 @@ const MARGIN = 96;
 const SEAT_DEPTH = 0.546;
 /** the seat's numbers, in sheet px (art px): the reach of the shade from the log's edge, its strongest alpha at the edge, the curve it falls by, the grey it multiplies in, the empty rows added under the sheet */
 const SEAT = { reach: 4.5, alpha: 0.75, curve: 1.5, grey: 0.45, pad: 6 } as const;
-/** columns each way a blade's top is spread over, so the gaps between a tuft's strands close under its tips */
-const EDGE_SPREAD = 2;
-/** art px the mask's edge lies below the blades' topmost pixels, so the tips stand above it and break the line (the owner's note on tall grass, 07.12) */
-const EDGE_DROP = 5;
-
-/** The same drop on a creature whose body is under about 12 art px (sparrow, crow, hare): five would bury it. */
-const SMALL_DROP = 1;
+/** art px of a face kept clear above the grass's cap, for the cut's own edge */
+const FACE_CLEAR = 1;
 /**
- * The grass hides the bottom of what stands in it (STYLE 7 cue 2, owner order 05.12): the meadow's own slots in front of the feet (painted-blades-core.ts `footSlots`, fixed in the world) are drawn
- * over the body's lower box and the body is masked under their tips. Each is the drawing the field gives at its own foot (a tall clump, the smaller clump at a patch's edge, the short tuft), so the
- * height it hides follows the grass; a bare foot (a path, a stone) gets none. They lean with the gust, bend away as the body reaches them and spring back.
+ * The edge of what the grass hides on a thing (painted-blades-core.ts `footEdge`, STYLE 7 cue 2): per land art column from `x0`, the first hidden row; `high` the highest such row; `cap` the row the
+ * mask may not go above (creatures: their body's hidden share). The grass is the meadow's own, fixed in the world: nothing is carried by the body.
  */
-const SKIRT = { reach: 7 } as const;
-
-/** The edge of what the grass hides on a thing: per land art column from `x0`, the row of the topmost drawn pixel of its skirt's blades; `high` the highest such row; `cap` the row the mask may not go above (creatures: their body's hidden share). */
 export interface GrassEdge {
   x0: number;
   tips: Float32Array;
@@ -141,8 +131,6 @@ interface Blade {
   occV: number;
   own: string[];
   plain: Set<number>;
-  /** a foot slot's sprite: the world cell it shows now */
-  cell?: string;
 }
 
 /** What lies on the grass rather than stands in it: the grass reaches up its lower edge by its own height (short 9, tall 16 art px), up to LYING_SHARE of the column's rows (the owner's one rule, 05.12; see occluderOf's `lower`). */
@@ -166,7 +154,7 @@ function grassHeightAt(ax: number, ay: number): number {
 /** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
 const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
-/** how many creatures near the walker stand in the grass with a skirt and a mask of their own at once */
+/** how many creatures near the walker are cut by the grass at once */
 const SKIRTED = 8;
 
 export class PaintedBlades {
@@ -182,22 +170,16 @@ export class PaintedBlades {
   /** the lower edge of each lying thing, per column (scene art px: the foot row), and the blades stood along it */
   private readonly edgeOf = new WeakMap<object, { sig: string; feet: [number, number, number][] }>();
   private readonly logBlades = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { feet: [number, number, number][]; blades: Blade[] }>();
-  /** the creatures standing on the grass near the walker (nearest first, at most SKIRTED): each has a skirt of its own and an edge for its mask (see creatureEdges) */
+  /** the creatures standing on the grass near the walker (nearest first, at most SKIRTED): each has an edge for its mask (see creatureEdges) */
   private tracked: Phaser.GameObjects.Sprite[] = [];
-  private readonly skirts = new Map<Phaser.GameObjects.Sprite, { pool: Blade[]; edge?: GrassEdge }>();
-  /** this frame's cost of the creatures' skirts, ms (a rig reads it: the GPU's share cannot be read) */
+  private readonly skirts = new Map<Phaser.GameObjects.Sprite, GrassEdge | undefined>();
+  /** this frame's cost of the creatures' edges, ms (a rig reads it: the GPU's share cannot be read) */
   readonly cost = { frames: 0, ms: 0, max: 0 };
-  /** the foot skirt of the walker (see SKIRT) and whether the rule is on (the stills switch it to compare) */
-  private readonly skirt: Blade[] = [];
-  /** each foot slot's bend, by its world cell: it stays with the slot while the sprites move on to others */
-  private readonly footPush = new Map<string, number>();
+  /** whether the rule is on (the stills switch it to compare) */
   rule = true;
-  /**
-   * The edge of what the grass hides on the walker, read by the footing pass: per land art column from `x0`, the row (land art y) of the topmost drawn pixel of the skirt's blades, spread
-   * `EDGE_SPREAD` columns each way so the gaps between a tuft's strands close; `high` is the highest such row. undefined while there is no skirt (a bare foot, the rule off).
-   */
+  /** the edge of what the grass hides on the walker, read by the footing pass; undefined on a bare foot or with the rule off */
   edge: GrassEdge | undefined;
-  private readonly topsOf = new Map<string, Int16Array>();
+  private readonly topsOf = new Map<number, Int16Array>();
   /** the flower clumps drawn into the plate's ground, and the placed things in view with the version of the set */
   private keeps: Occluder[] = [];
   private occ: Occluder[] = [];
@@ -727,17 +709,9 @@ export class PaintedBlades {
       t.on = this.footing(t);
       if (t.on) near_.push([Math.hypot(t.ax - near, t.ay - nearY), a]);
     }
-    // the nearest few stand in the grass with a skirt of their own; the rest are left as they were
+    // the nearest few stand in the grass and are cut by it; the rest are left as they were
     this.tracked = near_.sort((u, v) => u[0] - v[0]).slice(0, SKIRTED).map((u) => u[1]);
-    for (const [a, sk] of this.skirts) {
-      if (a.active && this.tracked.includes(a)) continue;
-      for (const b of sk.pool) b.spr.setVisible(false);
-      sk.edge = undefined;
-      if (!a.active) {
-        for (const b of sk.pool) this.drop(b);
-        this.skirts.delete(a);
-      }
-    }
+    for (const a of this.skirts.keys()) if (!a.active || !this.tracked.includes(a)) this.skirts.delete(a);
   }
 
   /** The keys of placed things whose foot is partly on meadow and partly not, left on the flat band (a measure reads it). */
@@ -764,7 +738,7 @@ export class PaintedBlades {
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
-    for (const b of [...this.live, ...this.skirt, ...[...this.skirts.values()].flatMap((k) => k.pool), ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
+    for (const b of [...this.live, ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
       b.shade = this.host.shade(b.fx, b.fy);
       const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
       b.spr.setTint((k << 16) | (k << 8) | k);
@@ -788,11 +762,10 @@ export class PaintedBlades {
     const p = world.player;
     const dc = p.depth - ft.ay / this.art;
     const wind = this.host.wind();
-    const fx = ft.ax;
     const fy = ft.ay;
-    this.edge = this.layoutSkirt(this.skirt, this.rule && ft.on && world.player.visible && world.player.alpha > 0.05, ft, dc, t, dt, wind);
+    this.edge = this.rule && ft.on && world.player.visible && world.player.alpha > 0.05 ? this.edgeFor(ft) : undefined;
     // the walker and the large creatures near it bend what they reach
-    const near = this.creaturesStep(t, dt, wind);
+    const near = this.creaturesStep();
     const pushers = [ft, ...near.filter((c) => c.large).map((c) => c.th)];
     const standing = [{ th: ft, dc }, ...near];
     for (const b of this.live) {
@@ -840,76 +813,36 @@ export class PaintedBlades {
     }
   }
 
-  /** The meadow's slots in front of a thing's feet, shown on `pool`'s sprites only while `show` (the foot is on grass and the thing is); returns the edge of what they hide. */
-  private layoutSkirt(pool: Blade[], show: boolean, ft: Thing, dc: number, t: number, dt: number, wind: Wind, capH?: number, small = false, jitter = 0): GrassEdge | undefined {
-    const drop = small ? SMALL_DROP : EDGE_DROP;
-    const slots = show ? footSlots(this.pools!, ft, (x, y) => this.host.meadow(x, y), capH, drop, jitter) : [];
-    while (pool.length < slots.length) pool.push(this.make({ ...slots[pool.length]! }));
-    pool.forEach((b, i) => {
-      const s = slots[i];
-      if (!s) {
-        if (b.vis) {
-          b.vis = false;
-          b.spr.setVisible(false);
-        }
-        return;
-      }
-      const key = `${s.cx}:${s.cy}`;
-      if (b.cell !== key) this.seatSlot(b, key, s);
-      b.spr.setDepth(dc + b.fy / this.art + 0.02 + b.spec.tie);
-      this.sway(b, [ft], t, dt, wind);
-      this.footPush.set(key, b.push);
-      const c = footCrop(ft, b.fx, b.fy, b.spr.frame.cutWidth, b.spr.frame.cutHeight, capH === undefined ? undefined : ft.ay - capH - drop);
-      if (c) b.spr.setCrop(c.x, c.y, c.w, c.h);
-      b.vis = !!c;
-      b.spr.setVisible(!!c);
-    });
-    if (this.footPush.size > 4000) this.footPush.clear();
-    return show ? this.skirtEdge(pool, ft, slots.length, drop) : undefined;
+  /** Where the meadow's grass cuts a thing standing at `ft` now. */
+  private edgeFor(ft: Thing, capH?: number): GrassEdge | undefined {
+    const tops = (piece: number): Int16Array => {
+      let t = this.topsOf.get(piece);
+      if (!t) this.topsOf.set(piece, (t = pieceTops(this.sheet!, this.pools!.pieces[piece]!)));
+      return t;
+    };
+    return footEdge(this.pools!, tops, ft, (x, y) => this.host.meadow(x, y), capH);
   }
 
-  /** A foot sprite takes on a world slot: its place, drawing, turn, shade and the bend the slot was left with. */
-  private seatSlot(b: Blade, key: string, s: Spec): void {
-    const p = this.pools!.pieces[s.piece]!;
-    b.cell = key;
-    b.spec = { ...s };
-    b.bw = (p.w + 1) / 2 + SHIFT / 2;
-    b.gh = p.h;
-    b.fx = s.ax;
-    b.fy = s.ay;
-    b.shown = 99;
-    b.push = this.footPush.get(key) ?? 0;
-    b.shade = this.host.shade(s.ax, s.ay);
-    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
-    b.spr.setPosition(this.x + s.ax / this.art, this.y + s.ay / this.art).setFlipX(s.flip).setTint((v << 16) | (v << 8) | v);
-  }
-
-  /** Each tracked creature's foot slots (its place is read afresh: the list of what stands is only looked up twice a second) and the edge its mask follows; returns where each stands now. */
-  private creaturesStep(t: number, dt: number, wind: Wind): { th: Thing; dc: number; large: boolean }[] {
+  /** Each tracked creature's edge (its place is read afresh: the list of what stands is only looked up twice a second); returns where each stands now. */
+  private creaturesStep(): { th: Thing; dc: number; large: boolean }[] {
     const t0 = performance.now();
     const near: { th: Thing; dc: number; large: boolean }[] = [];
     for (const a of this.tracked) {
       if (!a.active) continue;
-      let sk = this.skirts.get(a);
-      if (!sk) {
-        sk = { pool: [] };
-        this.skirts.set(a, sk);
-      }
       const th = this.thingOf(a);
       if (!th) {
-        sk.edge = undefined;
-        for (const b of sk.pool) b.spr.setVisible(false);
+        this.skirts.set(a, undefined);
         continue;
       }
       th.on = this.footing(th);
-      const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
       const share = hideShareOf(a.texture.key);
       const dc = a.depth - th.ay / this.art;
       if (a.visible) near.push({ th, dc, large: share >= HIDE_SHARE.large });
       // the grass hides up to the kind's share, and where the face hangs low (a wolf that looks at the player) no further than lies under the muzzle, a pixel less for the blades' tips
-      const capH = hideLimit(th.h, share, th.faceH === undefined ? undefined : th.faceH - SMALL_DROP);
-      const e = this.layoutSkirt(sk.pool, show, th, dc, t, dt, wind, capH, capH + EDGE_DROP < GRASS_H.tall, share >= HIDE_SHARE.large ? 3 : 1);
-      sk.edge = e ? { ...e, cap: th.ay - capH } : undefined;
+      const capH = hideLimit(th.h, share, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
+      const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
+      const e = show ? this.edgeFor(th, capH) : undefined;
+      this.skirts.set(a, e ? { ...e, cap: th.ay - capH } : undefined);
     }
     const ms = performance.now() - t0;
     this.cost.frames++;
@@ -918,65 +851,11 @@ export class PaintedBlades {
     return near;
   }
 
-  /** The edge of what the grass hides on each creature that has a skirt now, for its mask (painted.ts stepCreatureCuts). */
+  /** The edge of what the grass hides on each creature that stands in it now, for its mask (painted.ts stepCreatureCuts). */
   creatureEdges(): [Phaser.GameObjects.Sprite, GrassEdge][] {
     const out: [Phaser.GameObjects.Sprite, GrassEdge][] = [];
-    for (const [a, sk] of this.skirts) if (sk.edge && a.active) out.push([a, sk.edge]);
+    for (const [a, edge] of this.skirts) if (edge && a.active) out.push([a, edge]);
     return out;
-  }
-
-  /** A frame's topmost opaque row in each of its columns, -1 where a column is empty (read once per frame of a texture). */
-  private topsFor(f: Phaser.Textures.Frame): Int16Array | null {
-    const key = `${f.texture.key}|${f.name}`;
-    const had = this.topsOf.get(key);
-    if (had) return had;
-    const m = this.maskOf(f);
-    if (!m) return null;
-    const tops = new Int16Array(m.w).fill(-1);
-    for (let x = 0; x < m.w; x++) {
-      for (let y = 0; y < m.h; y++) {
-        if (m.d[y * m.w + x]) {
-          tops[x] = y;
-          break;
-        }
-      }
-    }
-    this.topsOf.set(key, tops);
-    return tops;
-  }
-
-  /** The topmost pixel of the skirt's blades as drawn this frame, per land art column (see `edge`). */
-  private skirtEdge(pool: Blade[], ft: Thing, n: number, drop = EDGE_DROP): GrassEdge | undefined {
-    const reach = Math.ceil(ft.hw + SKIRT.reach) + 8;
-    const x0 = Math.floor(ft.ax) - reach;
-    const w = 2 * reach + 1;
-    const raw = new Float32Array(w).fill(Infinity);
-    for (let slot = 0; slot < n; slot++) {
-      const b = pool[slot]!;
-      if (!b.vis) continue;
-      const f = b.spr.frame;
-      const tops = this.topsFor(f);
-      if (!tops) continue;
-      const cw = f.cutWidth;
-      const left = Math.round(b.fx - cw / 2);
-      for (let c = 0; c < cw; c++) {
-        const r = tops[b.spec.flip ? cw - 1 - c : c]!;
-        if (r < 0) continue;
-        const x = left + c - x0;
-        if (x < 0 || x >= w) continue;
-        const y = b.fy - f.cutHeight + r;
-        if (y < raw[x]!) raw[x] = y;
-      }
-    }
-    const tips = new Float32Array(w).fill(Infinity);
-    let high = Infinity;
-    for (let x = 0; x < w; x++) {
-      let m = Infinity;
-      for (let d = -EDGE_SPREAD; d <= EDGE_SPREAD; d++) m = Math.min(m, raw[x + d] ?? Infinity);
-      tips[x] = m + drop;
-      if (m + drop < high) high = m + drop;
-    }
-    return Number.isFinite(high) ? { x0, tips, high } : undefined;
   }
 
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */

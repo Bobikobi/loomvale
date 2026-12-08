@@ -13,9 +13,10 @@ import {
   cellSpec,
   clipFrame,
   fieldAt,
-  footCrop,
+  footEdge,
   footSlot,
-  footSlots,
+  pieceTops,
+  tooth,
   keepOut,
   lean,
   isWoodColour,
@@ -249,54 +250,70 @@ describe('the grass mask on a sprite', () => {
   });
 });
 
-describe("the blades in front of a body's feet are the meadow's own, fixed in the world (owner 08.12: grass walked with the figure)", () => {
+describe("the grass that hides a body is the meadow's own, fixed in the world (owner 08.12: grass walked with the figure)", () => {
   const all = (): boolean => true;
-  const at = (ax: number, ay: number, capH?: number) => new Map(footSlots(pools, { ax, ay, hw: 12 }, all, capH, 5, capH === undefined ? 0 : 3).map((s) => [`${s.cx}:${s.cy}`, s]));
+  // every drawing as a comb: a different height in each column, so the cut's shape shows which grass made it
+  const tops = (piece: number): Int16Array => Int16Array.from({ length: pools.pieces[piece]!.w }, (_, x) => (x * 5 + piece) % 4);
+  const line = (ax: number, ay: number, capH?: number): Map<number, number> => {
+    const e = footEdge(pools, tops, { ax, ay, hw: 12 }, all, capH)!;
+    return new Map([...e.tips].map((t, i) => [e.x0 + i, t] as const));
+  };
 
-  it('a body moved leaves every blade where it stood: same cell, same x, same y, same drawing', () => {
-    for (const capH of [undefined, 10]) {
-      const before = at(300, 400, capH);
-      for (const [dx, dy] of [[1, 0], [4, 0], [0, 1], [0, 3], [9, 5], [16, 0], [64, 0], [0, 64]] as const) {
-        for (const [key, s] of at(300 + dx, 400 + dy, capH)) {
-          const home = footSlot(pools, s.cx, s.cy);
-          expect([s.ax, s.ay, s.piece, s.flip]).toEqual([home.ax, home.ay, home.piece, home.flip]);
-          const was = before.get(key);
-          if (was) expect(was).toEqual(s);
+  it('a slot is where it is, whatever stands there: its x, y, drawing and turn come from its cell alone', () => {
+    for (let cx = 40; cx < 60; cx++) {
+      const s = footSlot(pools, cx, 200);
+      expect(footSlot(pools, cx, 200)).toEqual(s);
+      expect(Math.abs(s.ax - cx * FOOT.w - 0)).toBeLessThanOrEqual(1);
+      expect(s.ay - 200 * FOOT.h).toBeLessThan(FOOT.h);
+    }
+  });
+
+  it('a body moved up to a tile sideways leaves the cut where it was in every world column both stand in', () => {
+    for (const capH of [undefined, 9]) {
+      const before = line(300, 400, capH);
+      for (const dx of [1, 4, 9, 16, 33, 64]) {
+        let shared = 0;
+        for (const [x, t] of line(300 + dx, 400, capH)) {
+          // the ends of a window have fewer neighbours to spread from, past anything a body of this width draws
+          if (!before.has(x) || x - (300 + dx) < -24 || x - 300 > 24) continue;
+          expect(t).toBe(before.get(x));
+          shared++;
         }
+        if (dx < 40) expect(shared).toBeGreaterThan(0);
       }
-      // a step of a few px keeps most of the grass it stood in: it passes through, it is not carried
-      const kept = [...at(304, 400, capH).keys()].filter((k) => before.has(k));
-      expect(kept.length).toBeGreaterThan(before.size / 2);
     }
   });
 
-  it('stands in front of the feet across their width, and none where there is no meadow', () => {
-    const body = { ax: 300, ay: 400, hw: 12 };
-    const slots = footSlots(pools, body, all);
-    for (const s of slots) {
-      expect(s.ay).toBeGreaterThanOrEqual(body.ay);
-      expect(s.ay).toBeLessThan(body.ay + FOOT.depth);
-    }
-    for (let x = body.ax - body.hw; x <= body.ax + body.hw; x++) expect(slots.some((s) => Math.abs(s.ax - x) <= pools.pieces[s.piece]!.w / 2)).toBe(true);
-    expect(footSlots(pools, body, () => false)).toEqual([]);
+  it('a capped body is cut no higher than its cap, and never along a ruled line', () => {
+    const e = footEdge(pools, tops, { ax: 300, ay: 400, hw: 14 }, all, 9)!;
+    let run = 0;
+    let longest = 0;
+    e.tips.forEach((t, i) => {
+      expect(t).toBeGreaterThanOrEqual(400 - 9);
+      run = i && t === e.tips[i - 1] ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    });
+    expect(longest).toBeLessThan(10);
   });
 
-  it('a capped body takes the taller drawings from further in front, so their tops reach no higher than the cap and its drop', () => {
-    for (const s of footSlots(pools, { ax: 300, ay: 400, hw: 6 }, all, 3, 1, 1)) {
-      expect(s.ay - pools.pieces[s.piece]!.h).toBeGreaterThanOrEqual(400 - 3 - 1 - FOOT.depth - 1);
+  it('cuts nothing where there is no meadow', () => {
+    expect(footEdge(pools, tops, { ax: 300, ay: 400, hw: 12 }, () => false)).toBeUndefined();
+  });
+
+  it('the teeth stay in their columns and only lower the cut', () => {
+    for (let x = -30; x < 30; x++) {
+      expect(tooth(x, 3)).toBeGreaterThanOrEqual(0);
+      expect(tooth(x, 3)).toBeLessThanOrEqual(3);
+      expect(tooth(x, 1)).toBeLessThanOrEqual(1);
     }
   });
 
-  it("shows a slot only over the body's lower box, so nothing appears on the open ground beside it", () => {
-    const body = { ax: 100, ay: 200, hw: 10 };
-    for (let fx = 70; fx <= 130; fx += 3) {
-      const c = footCrop(body, fx, 203, 20, 18);
-      if (!c) continue;
-      expect(fx - 10 + c.x).toBeGreaterThanOrEqual(body.ax - body.hw - FOOT.margin);
-      expect(fx - 10 + c.x + c.w).toBeLessThanOrEqual(body.ax + body.hw + FOOT.margin);
-      expect(203 - 18 + c.y + c.h).toBeLessThanOrEqual(body.ay + 1);
-    }
-    expect(footCrop(body, 140, 203, 20, 18)).toBeUndefined();
-    expect(footCrop(body, 100, 203, 20, 18, 195)!.y).toBe(10);
+  it("reads a drawing's tops column by column", () => {
+    const p = pools.pieces[0]!;
+    const sheet = { w: p.sx + p.w, h: p.sy + p.h, data: new Uint8ClampedArray((p.sx + p.w) * (p.sy + p.h) * 4) };
+    sheet.data[((p.sy + 2) * sheet.w + p.sx + 1) * 4 + 3] = 255;
+    const t = pieceTops(sheet, p);
+    expect(t[1]).toBe(2);
+    expect(t[0]).toBe(-1);
   });
 });

@@ -6021,3 +6021,18 @@ Model: Claude Sonnet 5.5 (the fix desk).
 **Retry when:** a school gets its own sigil (fire, lightning, light): they share this layer. Tree: none: screen feedback only; the school sigils join the tree when they are designed.
 **The owner on the built ring, 08.12:** "yes, but stronger by day", and of the clip, "the gold's motion is still robotic". By day (`liftAt(night)`) the line, the groove round it and the light inside are drawn stronger (`strengths`); at full night every number is as picked. The even 3.6 s turn is gone (`lightAt`): the glint eases between a tenth of that speed and that speed and swells and thins, the glow breathes unevenly and the lines flicker by under a tenth, seeded per ring; nothing is faster or brighter than before, and with motion off it all stands still.
 Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ❌ The skirt of blades carried by the body: passed on stills, broke in motion
+**What was tried:** the walker's rule of 2026-12-07 ("The grass rule reaches the creatures and the standing props"): each body on grass laid its own row of blade sprites from its own x and y over its feet, and was masked 5 px under their tips.
+**Result:** the blades travelled with the wolf and the figure. The owner on the clip, 08.12: "the worst part: the grass looks like it walks WITH the figure, not the wolf simply walking through the grass". On a wolf standing front-on the same blades, lifted to its height cap, made a hard-edged block over muzzle and belly.
+**Why:** proven: a slot's x was the body's x plus its column. A still cannot show it, and no check moved a body.
+**Also not kept:** ❌ the same sprites on slots fixed in the world but cropped to a box over the body: the box's straight sides and bottom showed on the ground, cutting the target ring with a rectangle.
+**Retry when:** never.
+Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The grass that hides a body is the meadow's own, fixed in the world: the body is cut along its tips and carries nothing
+**What:** `footEdge` (painted-blades-core.ts): a 6 x 2 art px grid of slots seeded by world cell; the body is cut, per world art column, along the tips of the slots in a 4 px band before its feet, never above a creature's hide cap, plus teeth of 0-3 px fixed to the column. No foot sprites. A field blade is never taken away any more (one that would bury a creature is drawn behind it); field blades bend away from the walker and the large creatures and spring back.
+**Measured:** in the engine over a walking clip, no field blade moved and no column of the walker's cut changed for the same foot row; on the wolf standing front-on the longest straight run of the cut went from 25 columns to 2. A test moves a body up to a tile and reads the same cut in every shared column.
+**Why:** a moving body passes behind grass that stands still. Limit: no drawn strand overlaps the legs except the field's own blades.
+**Retry when:** the cut feet read as sawn off in the owner's eye: then paint the slots' pixels inside the body's silhouette only, never as sprites round it.
+Model: Claude Sonnet 5.5.
