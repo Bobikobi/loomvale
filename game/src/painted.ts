@@ -17,7 +17,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { maskRows } from './painted-blades-core';
+import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter, keptInPainted } from './idle-air';
@@ -40,7 +40,7 @@ import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf } from './cast';
-import { type Rests, cutLip, restOf } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, restOf } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { FrontCut, frontStats } from './painted-front';
@@ -1115,10 +1115,8 @@ export class PaintedMount {
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
-  /** the shadows' copy of each unit, read for the blades' shade at most once a second: by the unit's key */
-  private bladeShade = new Map<string, { d: Uint8ClampedArray; w: number }>();
-  private bladeShadeAt = -1e9;
-  private bladeShadeVersion = -1;
+  /** the shadows' copy of each unit, read for the blades' shade: by the unit's key */
+  private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray; w: number }>();
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1148,22 +1146,12 @@ export class PaintedMount {
     const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
     const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
     if (!cast || !u || !tex) return 0;
-    const key = `${u.ux},${u.uy}`;
-    const now = performance.now();
-    let c = this.bladeShade.get(key);
-    if (!c || (cast.version !== this.bladeShadeVersion && now - this.bladeShadeAt > 1000)) {
-      c = { d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w };
-      this.bladeShade.set(key, c);
-      if (cast.version !== this.bladeShadeVersion) {
-        this.bladeShadeVersion = cast.version;
-        this.bladeShadeAt = now;
-      }
-    }
+    const c = this.bladeShade.get(`${u.ux},${u.uy}`, this.waterShadeAt, performance.now(), () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w }));
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * 4 + 3] ?? 0);
-    return Math.min(1, a / 255 / Math.max(0.05, this.lit?.al ?? 1));
+    return bladeShade(a, this.lit?.al ?? 1);
   }
 
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
@@ -1812,6 +1800,18 @@ export class PaintedMount {
   /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
   setRests(data: Rests | undefined): void {
     this.rests = data && data.scene === this.scene.id ? data : undefined;
+  }
+
+  /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */
+  hearthFoot(): [number, number] | undefined {
+    const foot = this.rests?.hearth?.foot;
+    return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
+  }
+
+  /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
+  hearthBuilt(built: boolean): void {
+    if (!this.baseMode) return;
+    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.spriteObj[k]!.i, built)));
   }
 
   /**

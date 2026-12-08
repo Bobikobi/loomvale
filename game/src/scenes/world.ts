@@ -129,7 +129,7 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, VERB_OF_AUTO, WalkWatch, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -621,7 +621,7 @@ export class WorldScene extends Phaser.Scene {
     creature?: string;
     home?: { x: number; y: number };
     art?: {
-      watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
+      watch: WalkWatch; dir: Dir; verb: 'walk' | 'idle'; start: number; stride?: Stride; key?: string; found?: FoundCreature; foot?: { x: number; y: number };
       /** the bite playing now (its sheet and when it began), and the root shift it left in world units, held until it backs off at `freed` */
       bite?: { found: FoundCreature; start: number; plan: BitePlan; stop: number; warn?: boolean; contact?: boolean; landed?: boolean };
       /** a feint under way before the leap: its crouch, its wait and its circle (bite-plan.ts) */
@@ -2021,8 +2021,8 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, c] of Object.entries(this.b.camps)) {
       const t = campTile(this.b, c.slot);
       if (!t) continue;
-      const bottom = (t[1] + 1) * T;
-      const cx = t[0] * T + T / 2;
+      // a land that paints its fire ring has the fire stand on the ring, a few art px off the tile (painted-rests.ts)
+      const [cx, bottom] = (c.slot === 'fire' ? app.painted?.hearthFoot() : undefined) ?? [t[0] * T + T / 2, (t[1] + 1) * T];
       const spr = kitSprite(this, cx, bottom, c.sprite).setOrigin(0.5, 1).setDepth(bottom).setAlpha(0);
       this.campArt.set(id, spr);
       // flames step through their frames only while the fire is built; refresh() sets that
@@ -2925,6 +2925,7 @@ export class WorldScene extends Phaser.Scene {
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
+    app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire'));
     for (const [id, img] of this.campArt) {
       const built = p.camp.includes(id);
       const taken = !built && p.camp.some((c) => this.b.camps[c]?.slot === this.b.camps[id]?.slot);
@@ -4545,6 +4546,10 @@ export class WorldScene extends Phaser.Scene {
     if (airborne(frame)) offTheGround.add(h.spr);
     else offTheGround.delete(h.spr);
     if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);
+    // the walk goes by the ground covered, so the paws hold it at the hunt's pace, the circle's and the backing off
+    const step = verb === 'walk' && !leap && !crouch ? PLANTED_STEP[h.creature] : undefined;
+    art.stride = step ? strideOn(art.stride, [x, y], now, step, baseOf(h.spr)) : undefined;
+    if (art.stride) h.spr.setFrame(creatureFrame(art.stride.poses * found.frame_ms, found));
     art.found = found;
     art.foot = { x, y };
     return found;
