@@ -12,8 +12,8 @@ import { seed } from './feel';
 /** The crouch is held at least this long before the leap: the wind-up the player sees ahead (queue people fight-feel-easy). */
 export const CROUCH_MIN_MS = 250;
 
-/** The frames of the sheet: the first of the crouch, the first airborne, the first after the arc, and where the jaws shut (in frames). */
-export const BITE_FRAMES = { crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
+/** The frames of the sheet: the low crouch (head down, shoulders hunched), the push off it, the first airborne, the first after the arc, and where the jaws shut (in frames). */
+export const BITE_FRAMES = { low: 1, crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
 
 /** How high the body rides over the ground at the top of the leap, in game px (the sheet's own rise is on top of this). */
 export const LEAP_PEAK_PX = 3;
@@ -171,13 +171,15 @@ export function dueNow(plan: BitePlan, left: number, timing: Pick<BiteTiming, 's
 }
 
 /**
- * Where the clip is, counted in frames, `elapsed` ms after the leap began: the two sinking frames play, the crouch holds until the tell is
- * over, the paws leave the ground and the jaws shut `strike` later, they hold there for `stop` (the hit-stop, feel.ts `hitstopMs`), and the
+ * Where the clip is, counted in frames, `elapsed` ms after the leap began: the wolf drops into the low crouch and holds it, pushes off as the
+ * tell ends, the paws leave the ground and the jaws shut `strike` later, they hold there for `stop` (the hit-stop, feel.ts `hitstopMs`), and the
  * rest of the sheet plays over `recover`. At `frames` or more the clip is over.
  */
 export function leapAt(elapsed: number, tell: number, timing: Pick<BiteTiming, 'strike' | 'recover'>, stop: number, frames: number): number {
   const sink = sinkMs(timing);
-  if (elapsed < sink) return (elapsed / sink) * BITE_FRAMES.crouch;
+  if (elapsed < sink) return Math.min(BITE_FRAMES.low, (elapsed / sink) * BITE_FRAMES.crouch);
+  // the wolf holds low through the tell and pushes off just before the takeoff
+  if (elapsed < tell - sink / 2) return BITE_FRAMES.low;
   if (elapsed < tell) return BITE_FRAMES.crouch;
   const air = elapsed - tell;
   if (air < timing.strike) return BITE_FRAMES.up + (air / timing.strike) * (BITE_FRAMES.contact - BITE_FRAMES.up);

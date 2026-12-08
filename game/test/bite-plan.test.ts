@@ -52,7 +52,8 @@ describe('the clock of the leap', () => {
     expect(sinkMs(T)).toBe(80);
     expect(Math.floor(at(0))).toBe(0);
     expect(Math.floor(at(40))).toBe(1);
-    expect(at(80)).toBe(BITE_FRAMES.crouch);
+    expect(at(80)).toBe(BITE_FRAMES.low);
+    expect(at(299)).toBe(BITE_FRAMES.low);
     expect(at(339)).toBe(BITE_FRAMES.crouch);
     expect(at(340)).toBe(BITE_FRAMES.up);
     expect(at(340 + 140)).toBe(BITE_FRAMES.contact);

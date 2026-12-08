@@ -104,7 +104,7 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
-import { DRAWN_EYE, DRAWN_EYE_AT, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
+import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
@@ -4492,14 +4492,14 @@ export class WorldScene extends Phaser.Scene {
           art.snap = { start: from + f.plan.tell + timingOf(f.found).strike - SNAP_LEAD_MS, stop: hitstopMs(RICH.motion, true) };
           art.lastLeap = now;
         }
-      } else if (ph.phase === 'crouch') crouch = { found: f.found, frame: Math.min(BITE_FRAMES.crouch, Math.floor(((now - f.start) / sinkMs(timingOf(f.found))) * BITE_FRAMES.crouch)) };
+      } else if (ph.phase === 'crouch') crouch = { found: f.found, frame: Math.min(BITE_FRAMES.low, Math.floor(((now - f.start) / sinkMs(timingOf(f.found))) * BITE_FRAMES.crouch)) };
       else circle = ph.offset;
     }
     y += circle;
     // only the side sheets crouch: they show when the player is beside it, and otherwise it keeps its own facing
     const dirTo = art.held ? leapSide(this.player.x - x, this.player.y - y) : undefined;
     const side = dirTo ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dirTo) : undefined;
-    if (side) crouch = { found: side, frame: BITE_FRAMES.crouch };
+    if (side) crouch = { found: side, frame: BITE_FRAMES.low };
     art.sidePose = side !== undefined;
     // backing off after a landing is a walk too
     const backing = art.root !== undefined && now > art.root.freed;
@@ -4566,7 +4566,7 @@ export class WorldScene extends Phaser.Scene {
     // the rows that would go under the ground are cut, so the paws stay on their line; a wind-up that stands still holds one frame
     if (low) h.spr.setCrop(0, 0, found.w, found.anchor[1] + 1 - SINK_PX);
     else if (h.spr.isCropped) h.spr.setCrop();
-    if ((low || (art.held && !art.sidePose)) && verb === 'idle') h.spr.setFrame(0);
+    if ((low || (art.held && !art.sidePose)) && verb === 'idle') h.spr.setFrame(headLowAt(found.key.split('/').pop() ?? ''));
     const caster = this.wolfCast.get(h.spr);
     if (caster) caster.lift = lift;
     if (airborne(frame)) offTheGround.add(h.spr);
