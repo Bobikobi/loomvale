@@ -1,0 +1,95 @@
+import { describe, expect, test } from 'vitest';
+
+import { LIP, cutLip, lipHeights, restOf } from '../src/painted-rests.js';
+
+/** L16 (the owner, 07.12): a sunk stone's lower edge is covered by a lip of the ground, 1 to 3 art px, with a thin dark seam above it. */
+describe("a sunk piece's ground lip (L16)", () => {
+  test('a piece the land does not name stands; the named ones lie or are sunk', () => {
+    const rests = { format: 1 as const, scene: 's', lying: [3], embedded: [7] };
+    expect(restOf(rests, 3)).toBe('lying');
+    expect(restOf(rests, 7)).toBe('embedded');
+    expect(restOf(rests, 5)).toBe('standing');
+    expect(restOf(undefined, 7)).toBe('standing');
+  });
+
+  test('the lip is 1 to 3 art px on every column tall enough, and changes by at most one px a column', () => {
+    const run = new Array(60).fill(20);
+    const lip = lipHeights(run, 42);
+    for (const h of lip) {
+      expect(h).toBeGreaterThanOrEqual(LIP.min);
+      expect(h).toBeLessThanOrEqual(LIP.max);
+    }
+    for (let c = 1; c < lip.length; c++) expect(Math.abs(lip[c]! - lip[c - 1]!)).toBeLessThanOrEqual(1);
+    // not one flat line: the ground's edge rises and falls
+    expect(new Set(lip).size).toBeGreaterThan(1);
+    // the same piece gets the same lip at every load
+    expect([...lipHeights(run, 42)]).toEqual([...lip]);
+  });
+
+  test('a thin column takes no lip, and none takes more than a third of its rows', () => {
+    const lip = lipHeights([1, 2, 3, 6, 9], 3);
+    expect(lip[0]).toBe(0);
+    expect(lip[1]).toBe(0);
+    expect(lip[2]).toBeLessThanOrEqual(1);
+    expect(lip[3]).toBeLessThanOrEqual(2);
+  });
+
+  const piece = (w: number, h: number, outline = 0): { rgba: Uint8ClampedArray; normal: Uint8ClampedArray } => {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const normal = new Uint8ClampedArray(w * h * 4);
+    for (let y = 2; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = y >= h - outline ? 30 : 200;
+      rgba.set([v, v - 20, v - 40 < 0 ? 0 : v - 40, 255], (y * w + x) * 4);
+      normal.set([100, 140, 220, 255], (y * w + x) * 4);
+    }
+    return { rgba, normal };
+  };
+
+  test("the cut turns the column's bottom rows to the ground, the top one a thin see-through seam, and keeps the stone above", () => {
+    const w = 8;
+    const h = 12;
+    const { rgba, normal } = piece(w, h);
+    const lip = cutLip(rgba, w, h, 9, normal);
+    for (let x = 0; x < w; x++) {
+      const n = lip[x]!;
+      expect(n).toBeGreaterThanOrEqual(LIP.min);
+      expect(n).toBeLessThanOrEqual(LIP.max);
+      const seam = (h - n) * w + x;
+      expect(rgba[seam * 4 + 3]).toBe(Math.round(255 * LIP.seam));
+      expect(normal[seam * 4 + 3]).toBe(Math.round(255 * LIP.seam));
+      for (let y = h - n + 1; y < h; y++) {
+        expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
+        expect(normal[(y * w + x) * 4 + 3]).toBe(0);
+      }
+      // the stone above the lip keeps its colour: no line is drawn on it
+      expect(rgba[(seam - w) * 4]).toBe(200);
+      expect(rgba[(seam - w) * 4 + 3]).toBe(255);
+    }
+  });
+
+  test('the lip always covers the dark outline at the bottom, up to its greatest height', () => {
+    const w = 40;
+    const h = 20;
+    const { rgba } = piece(w, h, 3);
+    const lip = cutLip(rgba, w, h, 5);
+    for (let x = 0; x < w; x++) {
+      expect(lip[x]).toBe(3);
+      // no outline pixel is left solid
+      for (let y = h - 3; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBeLessThan(128);
+    }
+  });
+
+  test('an outline thicker than the lip is thinned above the cut, half see-through, and takes the seam', () => {
+    const w = 40;
+    const h = 20;
+    const { rgba } = piece(w, h, 5);
+    const lip = cutLip(rgba, w, h, 5);
+    for (let x = 0; x < w; x++) {
+      expect(lip[x]).toBe(3);
+      for (let y = h - 3; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
+      for (let y = h - 5; y < h - 3; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(Math.round(255 * LIP.thin));
+      // the stone above keeps its colour and stays solid
+      expect(rgba[((h - 6) * w + x) * 4 + 3]).toBe(255);
+    }
+  });
+});

@@ -89,7 +89,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
  */
 export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[]): Shadow {
   const first = shadows[0];
-  if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0 };
+  if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0, z: [] };
   const boxes = shadows.map(shadowBox);
   const x0 = Math.min(...boxes.map((b) => b.x));
   const y0 = Math.min(...boxes.map((b) => b.y));
@@ -98,15 +98,23 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
   const w = x1 - x0;
   const h = y1 - y0;
   const on = new Uint8Array(w * h);
+  // the lowest height that throws each pixel (FALLOFF): a run breaks where its height changes, so each keeps its band
+  const zAt = new Float32Array(w * h).fill(Number.POSITIVE_INFINITY);
   shadows.forEach((s, i) => {
     const a = alphas[i] ?? 1;
-    for (const span of s.spans) {
+    s.spans.forEach((span, j) => {
+      const z = s.z?.[j] ?? 0;
       for (let x = span.x; x < span.x + span.w; x++) {
-        if (a > bayerAt(x & 3, span.y & 3) || a >= 1) on[(span.y - y0) * w + (x - x0)] = 1;
+        const at = (span.y - y0) * w + (x - x0);
+        if (a > bayerAt(x & 3, span.y & 3) || a >= 1) {
+          on[at] = 1;
+          if (z < zAt[at]!) zAt[at] = z;
+        }
       }
-    }
+    });
   });
   const spans: ShadowSpan[] = [];
+  const zs: number[] = [];
   let minX = Infinity;
   let maxX = -Infinity;
   let height = 0;
@@ -118,12 +126,14 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
         continue;
       }
       const a = x;
-      while (x < w && on[y * w + x]) x++;
+      const z = zAt[y * w + x]!;
+      while (x < w && on[y * w + x] && zAt[y * w + x] === z) x++;
       spans.push({ x: a + x0, y: y + y0, w: x - a });
+      zs.push(z);
       minX = Math.min(minX, a + x0);
       maxX = Math.max(maxX, x - 1 + x0);
       height = Math.max(height, y + y0 + 1);
     }
   }
-  return { spans, minX: spans.length ? minX : 0, maxX, height, contact: first.contact, base: first.base };
+  return { spans, minX: spans.length ? minX : 0, maxX, height, contact: first.contact, base: first.base, z: zs };
 }
