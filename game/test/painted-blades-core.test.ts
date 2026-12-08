@@ -360,8 +360,20 @@ describe("the grass's copies of the shadows", () => {
     expect(ask('0,1', 1, 0)).toBe('0,1 noon');
     expect(ask('0,2', 1, 0)).toBe('0,2 noon');
     drawing = 'night';
-    expect(ask('0,1', 2, 5000)).toBe('0,1 night');
-    expect(ask('0,2', 2, 5000)).toBe('0,2 night');
+    expect(ask('0,1', 2, 2000)).toBe('0,1 night');
+    // the units take turns: one read a pass, the next one half a second later
+    expect(ask('0,2', 2, 2000)).toBe('0,2 noon');
+    expect(ask('0,2', 2, 2500)).toBe('0,2 night');
+  });
+  it('leaves no unit behind when the sheets are drawn again all the time', () => {
+    const copies = new ShadeCopies<number>();
+    const units = ['a', 'b', 'c', 'd', 'e'];
+    const read = new Map<string, number>();
+    for (let pass = 0; pass < 40; pass++) {
+      const now = pass * 500;
+      for (const u of units) copies.get(u, pass, now, () => (read.set(u, now), now));
+      for (const u of units) expect(now - read.get(u)!).toBeLessThanOrEqual(3000);
+    }
   });
   it('keeps a copy for a second, and as long as the sheets are the same', () => {
     const copies = new ShadeCopies<number>();

@@ -15,15 +15,18 @@ export const NC = 0.58;
 export const TALL_CELL = { w: 13, h: 7 } as const;
 /**
  * The grass's copies of the shadows' sheets, one a map unit: a copy is read again once the sheets were drawn again, and not more than once a second. Each copy keeps the
- * drawing it came from: with one number for all, the first unit read took it and the others kept an old hour's shadows (dark tufts where nothing stands).
+ * drawing it came from: with one number for all, the first unit read took it and the others kept an old hour's shadows (dark tufts where nothing stands). A read costs
+ * about 12 ms (a unit of 1280 x 896), so the units take turns, a quarter of a second apart, and none stays older than three seconds.
  */
 export class ShadeCopies<T> {
   private readonly of = new Map<string, { data: T; drawn: number; at: number }>();
+  private again = -1e9;
   get(unit: string, drawn: number, now: number, read: () => T): T {
     const c = this.of.get(unit);
-    if (c && (c.drawn === drawn || now - c.at <= 1000)) return c.data;
+    if (c && (c.drawn === drawn || now - c.at <= 1000 || (now - this.again < 250 && now - c.at <= 3000))) return c.data;
     const data = read();
     this.of.set(unit, { data, drawn, at: now });
+    if (c) this.again = now;
     return data;
   }
 }
