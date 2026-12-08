@@ -103,14 +103,16 @@ describe('recovering an action whose reply was lost', () => {
     const FRAME = 90;
     const draw = () => { const end = Date.now() + FRAME; while (Date.now() < end) { /* the frame holds the thread */ } };
     const wire = fetchWire('', async (_url, init) => await new Promise<Response>((resolve, reject) => {
-      init!.signal!.addEventListener('abort', () => reject(TypeError('aborted')), { once: true });
       let frames = 6;
+      let next: ReturnType<typeof setTimeout>;
       const frame = () => {
         draw();
         if (--frames === 0) resolve(new Response(JSON.stringify({ events: [], version: 2, patch: {}, appears: [] }), { status: 200 }));
-        else setTimeout(frame, 0);
+        else next = setTimeout(frame, 0);
       };
-      setTimeout(frame, 0);
+      next = setTimeout(frame, 0);
+      // no frame may outlive the call: a later test freezes the clock, and `draw` would spin for ever
+      init!.signal!.addEventListener('abort', () => { clearTimeout(next); reject(TypeError('aborted')); }, { once: true });
     }), 400);
     await expect(wire.post('/action', {})).resolves.toMatchObject({ version: 2 });
   });
