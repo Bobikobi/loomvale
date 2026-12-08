@@ -32,7 +32,17 @@ import {
   slotsFor,
   treeNode,
   workSpeedPermille, type PublicState } from '@game/kernel';
+import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
+
+/** The player's word for each effect a worn item can carry, in the order the outfit adds them up; the item card reads it too. */
+export const WORN_WORDS: Record<(typeof WORN_EFFECTS)[number], string> = {
+  gather_speed_pct: 'Gathering',
+  dig_speed_pct: 'Digging',
+  craft_speed_pct: 'Making speed',
+  craft_chance_pct: 'Making chance',
+  rare_find_pct: 'Rare finds',
+};
 
 export function itemName(b: Bundle, id: string): string {
   return b.items[id]?.name ?? id;
