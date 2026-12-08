@@ -422,6 +422,11 @@ export class WorldScene extends Phaser.Scene {
   private gust: Sway | undefined;
   private bar!: Phaser.GameObjects.Graphics;
   private readonly rings = new TargetRings(this);
+
+  /** The rings on the ground now (painted-blades.ts draws the grass under them). */
+  get groundMarks() {
+    return this.rings.lying;
+  }
   /** B2's mist: the whole map as one image of dots, redrawn only when the places it leaves clear change */
   private mist!: Phaser.GameObjects.Image;
   /** the clear places the mist's texture holds, and the raster they were drawn into (kept, so a change makes again only the box it reaches) */

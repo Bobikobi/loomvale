@@ -22,6 +22,7 @@ import {
   fieldAt,
   HIDE_SHARE,
   faceFloor,
+  crossesMark,
   footEdge,
   hideLimit,
   hash,
@@ -42,6 +43,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
+import { GROUND_SQUASH } from './target-ring';
 
 export const BLADES_KEY = 'painted:blades';
 const SEAT_KEY = 'painted:log-seat';
@@ -110,6 +112,8 @@ type World = Phaser.Scene & {
   noCast: Set<Phaser.GameObjects.GameObject>;
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number };
+  /** the rings lying on the ground (target-ring.ts), in scene px */
+  groundMarks?: readonly { x: number; y: number; wide: number; depth: number }[];
 };
 
 interface Blade {
@@ -773,11 +777,17 @@ export class PaintedBlades {
     const near = this.creaturesStep();
     const pushers = [ft, ...near.filter((c) => c.large).map((c) => c.th)];
     const standing = [{ th: ft, dc }, ...near];
+    const marks = (world.groundMarks ?? []).map((r) => {
+      const hw = (r.wide * this.art) / 2;
+      return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * GROUND_SQUASH, depth: r.depth };
+    });
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
       // a field blade is never taken away: where it would cover a creature it is drawn behind it
       let depth = dc + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02);
       for (const c of standing) if (blocks(c.th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh })) depth = Math.min(depth, c.dc + c.th.ay / this.art - 0.03);
+      // nor does it cover the ring on the ground: where it would, it is drawn under it
+      for (const m of marks) if (crossesMark(m, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh })) depth = Math.min(depth, m.depth - 0.02);
       if (!b.vis) {
         b.vis = true;
         b.spr.setVisible(true);

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { RING, STILL_LIGHT, lattice, liftAt, lightAt, ringDepth, strengths } = await import('../src/target-ring.js');
+const { RING, STILL_LIGHT, coveredPart, lattice, liftAt, lightAt, ringDepth, strengths } = await import('../src/target-ring.js');
+const { crossesMark } = await import('../src/painted-blades-core.js');
 
 describe('the mark on the ground', () => {
   it('ties the two rings with straight lines that close on themselves', () => {
@@ -63,5 +64,24 @@ describe('the mark on the ground', () => {
       expect(source).toContain('new TargetRings(this)');
       expect(source).not.toContain('fx-arrow');
     }
+  });
+});
+
+describe('the ring among plants (the owner, 08.12)', () => {
+  it('shows through only where a cover lies over its picture', () => {
+    const at = { x: 100, y: 100 };
+    const size = { width: 80, height: 50 };
+    expect(coveredPart(at, size, 4, { x: 90, y: 90, width: 10, height: 20 })).toEqual({ x: 0, y: 0, width: 40, height: 50 });
+    expect(coveredPart(at, size, 4, { x: 120, y: 100, width: 10, height: 10 })).toBeUndefined();
+  });
+
+  it('lets grass lie under it: a blade that meets the ring, not one beside it or wholly above it', () => {
+    const ring = { ax: 100, ay: 100, hw: 30, hh: 16.5 };
+    const blade = (ax: number, ay: number) => ({ ax, ay, bw: 8, gh: 16 });
+    expect(crossesMark(ring, blade(100, 110))).toBe(true);
+    expect(crossesMark(ring, blade(135, 100))).toBe(true);
+    expect(crossesMark(ring, blade(150, 100))).toBe(false);
+    expect(crossesMark(ring, blade(100, 80))).toBe(false);
+    expect(crossesMark(ring, blade(100, 140))).toBe(false);
   });
 });
