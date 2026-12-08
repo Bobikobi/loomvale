@@ -2021,8 +2021,8 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, c] of Object.entries(this.b.camps)) {
       const t = campTile(this.b, c.slot);
       if (!t) continue;
-      const bottom = (t[1] + 1) * T;
-      const cx = t[0] * T + T / 2;
+      // a land that paints its fire ring has the fire stand on the ring, a few art px off the tile (painted-rests.ts)
+      const [cx, bottom] = (c.slot === 'fire' ? app.painted?.hearthFoot() : undefined) ?? [t[0] * T + T / 2, (t[1] + 1) * T];
       const spr = kitSprite(this, cx, bottom, c.sprite).setOrigin(0.5, 1).setDepth(bottom).setAlpha(0);
       this.campArt.set(id, spr);
       // flames step through their frames only while the fire is built; refresh() sets that
@@ -2931,6 +2931,7 @@ export class WorldScene extends Phaser.Scene {
         img.setVisible(restoreArtShown(img.getData('covered') === true));
       }
     }
+    app.painted?.hearthBuilt(p.camp.some((id) => this.b.camps[id]?.slot === 'fire'));
     for (const [id, img] of this.campArt) {
       const built = p.camp.includes(id);
       const taken = !built && p.camp.some((c) => this.b.camps[c]?.slot === this.b.camps[id]?.slot);
