@@ -83,10 +83,12 @@ describe('the maps the kit carries', () => {
     root = '';
   });
 
-  test('cover the figure and the three races first, nothing else yet', () => {
+  test('cover the figure and the three races, then the animals, nothing else yet', () => {
     expect(normalsCover('core/base-kit', 'chars/human_down')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/elf_jog_front')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/skeleton_left')).toBe(true);
+    expect(normalsCover('core/base-kit', 'creatures/wolf_walk_left')).toBe(true);
+    expect(normalsCover('core/base-kit', 'creatures/roe')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/elder')).toBe(false);
     expect(normalsCover('core/base-kit', 'props/tree_oak')).toBe(false);
     expect(normalsCover('ceosisrael/kit', 'chars/human_down')).toBe(false);
