@@ -6070,4 +6070,10 @@ Model: Claude Sonnet 5.5. Link: #1232.
 **What:** a field blade that meets a ring is drawn just under it, the way it already steps behind a creature. A kit plant or a placed thing of the land taller than the knee still covers the ring, and the covered part shows as a thin line at 0.3 alpha over that plant, cut to the plant's box. Bodies still hide it.
 **Why:** the ring was lost in grass and reeds. The grass that hides a body is cut out of the body itself (the meadow's own tips), so lowering a blade does not uncover the feet; that has not yet been captured standing in tall grass.
 **Retry when:** the faint line is not seen on a phone, or the line shows where a plant's box is empty: then mask it by the plant's pixels.
+## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
+
+Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
+Result: the pose advances with the distance the body is drawn moving (`strideOn`, `PLANTED_STEP` in game/src/clips.ts: wolf 6.25, deer 5 art px a pose), at most 30 poses a second; paw speed within 10% of ground speed at the hunt, fight and one and two tiles a think.
+Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
+Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
