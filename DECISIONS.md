@@ -6067,3 +6067,11 @@ What was chosen: `fetchWire` aborts after fifty ticks of 300 ms, not after one 1
 Not proven: no probe ran on a failing CI run; the abort as the failing path is inferred from the 15 s timer being the only thing that takes that long there.
 Retry when: the same message appears on a run with this in; then probe `fetchWire` on the failing run (which step threw), and look at the frames themselves (the pixel read-backs while the land loads, #1019).
 Model: Claude Sonnet 5.5. Link: #1232.
+
+## 2026-12-08 ✅ The wolf and the deer walk by the ground they cover, not by the clock (stride-sync)
+
+Tried: both walks ran at 90 ms a pose at every pace; the hunting wolf's paws ran 34% faster than the ground.
+Result: the pose advances with the distance the body is drawn moving (`strideOn`, `PLANTED_STEP` in game/src/clips.ts: wolf 6.25, deer 5 art px a pose), at most 30 poses a second; paw speed within 10% of ground speed at the hunt, fight and one and two tiles a think.
+Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at its pace), birds, fish, run sheets. The three race figures are already distance-locked and unchanged; read by hand from three planted steps each, clip:gate passes the human (2% slip) and fails the elf (53%) and the skeleton (13%), and the official foot-speed gate fails all three side walks: the figure lane's to judge. clip:gate now knows a wild animal's pace (one tile a think).
+Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
+Model: Claude Sonnet 5.5.
