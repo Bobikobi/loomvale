@@ -30,6 +30,7 @@ import {
   type BladesData,
   type Spec,
   bladeShade,
+  ShadeCopies,
 } from '../src/painted-blades-core';
 
 const data = JSON.parse(readFileSync(new URL('../painted/valley-v1.grass.json', import.meta.url), 'utf8')) as BladesData;
@@ -348,5 +349,24 @@ describe('a blade in the shade', () => {
       expect(last - v).toBeLessThan(0.03);
       last = v;
     }
+  });
+});
+
+describe("the grass's copies of the shadows", () => {
+  it('reads every unit again after the sheets were drawn again, not only the first one asked', () => {
+    const copies = new ShadeCopies<string>();
+    let drawing = 'noon';
+    const ask = (unit: string, drawn: number, now: number): string => copies.get(unit, drawn, now, () => `${unit} ${drawing}`);
+    expect(ask('0,1', 1, 0)).toBe('0,1 noon');
+    expect(ask('0,2', 1, 0)).toBe('0,2 noon');
+    drawing = 'night';
+    expect(ask('0,1', 2, 5000)).toBe('0,1 night');
+    expect(ask('0,2', 2, 5000)).toBe('0,2 night');
+  });
+  it('keeps a copy for a second, and as long as the sheets are the same', () => {
+    const copies = new ShadeCopies<number>();
+    let reads = 0;
+    const ask = (drawn: number, now: number): number => copies.get('0,1', drawn, now, () => ++reads);
+    expect([ask(1, 0), ask(2, 400), ask(2, 1001), ask(2, 9000)]).toEqual([1, 1, 2, 2]);
   });
 });

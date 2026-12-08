@@ -17,7 +17,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { bladeShade, maskRows } from './painted-blades-core';
+import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter, keptInPainted } from './idle-air';
@@ -1115,10 +1115,8 @@ export class PaintedMount {
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
-  /** the shadows' copy of each unit, read for the blades' shade at most once a second: by the unit's key */
-  private bladeShade = new Map<string, { d: Uint8ClampedArray; w: number }>();
-  private bladeShadeAt = -1e9;
-  private bladeShadeVersion = -1;
+  /** the shadows' copy of each unit, read for the blades' shade: by the unit's key */
+  private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray; w: number }>();
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1148,17 +1146,7 @@ export class PaintedMount {
     const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
     const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
     if (!cast || !u || !tex) return 0;
-    const key = `${u.ux},${u.uy}`;
-    const now = performance.now();
-    let c = this.bladeShade.get(key);
-    if (!c || (cast.version !== this.bladeShadeVersion && now - this.bladeShadeAt > 1000)) {
-      c = { d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w };
-      this.bladeShade.set(key, c);
-      if (cast.version !== this.bladeShadeVersion) {
-        this.bladeShadeVersion = cast.version;
-        this.bladeShadeAt = now;
-      }
-    }
+    const c = this.bladeShade.get(`${u.ux},${u.uy}`, this.waterShadeAt, performance.now(), () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w }));
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;

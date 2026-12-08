@@ -13,6 +13,20 @@ export const NE = 0.51;
 export const NC = 0.58;
 /** a tall clump's cell and a short tuft's cell, scene px */
 export const TALL_CELL = { w: 13, h: 7 } as const;
+/**
+ * The grass's copies of the shadows' sheets, one a map unit: a copy is read again once the sheets were drawn again, and not more than once a second. Each copy keeps the
+ * drawing it came from: with one number for all, the first unit read took it and the others kept an old hour's shadows (dark tufts where nothing stands).
+ */
+export class ShadeCopies<T> {
+  private readonly of = new Map<string, { data: T; drawn: number; at: number }>();
+  get(unit: string, drawn: number, now: number, read: () => T): T {
+    const c = this.of.get(unit);
+    if (c && (c.drawn === drawn || now - c.at <= 1000)) return c.data;
+    const data = read();
+    this.of.set(unit, { data, drawn, at: now });
+    return data;
+  }
+}
 /** the hour's shadow strength from which a shaded blade takes the whole shade; under it the shade fades out with the shadows themselves */
 const FULL_SHADE_AL = 0.6;
 /**
