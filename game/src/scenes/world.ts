@@ -69,8 +69,8 @@ import { castsShadow, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps } from '../normal-maps';
-import { PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import type { CasterCover, SheetMaps } from '../pool-casters';
+import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
+import { type CasterBody, type CasterCover, type SheetMaps, bodiesInReach } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -661,8 +661,8 @@ export class WorldScene extends Phaser.Scene {
   private normals: NormalMaps | undefined;
   /** the alpha of the frames drawn in front of a lit body, read once each (the pool keeps their ground light, #1204) */
   private frameAlpha: FrameAlpha | undefined;
-  /** what stands within a few tiles of her, listed again as she goes (coversOf) */
-  private coverNear: { x: number; y: number; at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
+  /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
+  private readonly coverNear = new WeakMap<Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] }>();
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
@@ -4593,24 +4593,35 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Asks for the map of the sheet she shows (the first ask of a sheet fetches it, normal-maps.ts) and gives it once it has come. Called every frame from update, not only from the
-   * night's pool: the day's sun reads the same map, and a day with no lantern lit has no pool (review of #1213).
+   * Asks for the maps of the sheets she and the animals show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
+   * update, not only from the night's pool: the day's sun reads the same maps, and a day with no lantern lit has no pool (review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
-    this.normals ??= new NormalMaps(this.textures, this.b.sprites);
-    return this.normals.of(this.player.texture.key);
+    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
+    return n.of(this.player.texture.key);
   }
 
   /**
-   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, once her sheet's map is here (`askNormals`).
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player and the animals a light reaches, each once its sheet's map is here
+   * (`askNormals`), back to front.
    */
-  private poolCasters(): PoolCaster[] {
-    const p = this.player;
-    const maps = this.askNormals();
-    if (!maps || !p.visible) return [];
-    const b = p.getBounds();
-    const fr = p.frame;
-    return [{ key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y }, maps, covers: this.coversOf(p, b) }];
+  private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
+    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const view = this.cameras.main.worldView;
+    const bodies: (CasterBody & { spr: Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? [])]) {
+      if (!spr.visible) continue;
+      const maps = n.of(spr.texture.key);
+      if (!maps) continue;
+      const b = spr.getBounds();
+      if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
+      bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b });
+    }
+    return bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
+      const fr = p.frame;
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y }, maps, covers: this.coversOf(p, b) };
+    });
   }
 
   /**
@@ -4622,8 +4633,8 @@ export class WorldScene extends Phaser.Scene {
     const alphas = (this.frameAlpha ??= new FrameAlpha());
     const lo = p.depth;
     const hi = Math.min(DEPTH.mist, p.depth + 8 * T);
-    // the scene holds thousands of things: the ones within a few tiles of her are listed again when she has gone two tiles or every half second, and only they are read a frame
-    const near = this.coverNear;
+    // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
+    let near = this.coverNear.get(p);
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
       const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
       for (const g of this.children.list) {
@@ -4631,9 +4642,10 @@ export class WorldScene extends Phaser.Scene {
         // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
         if (Math.abs(g.x - p.x) <= 6 * T && g.y >= p.y - 3 * T && g.y <= p.y + 7 * T) list.push(g);
       }
-      this.coverNear = { x: p.x, y: p.y, at: this.time.now, list };
+      near = { x: p.x, y: p.y, at: this.time.now, list };
+      this.coverNear.set(p, near);
     }
-    for (const o of this.coverNear!.list) {
+    for (const o of near.list) {
       const d = o.depth;
       if (d <= lo || d >= hi || !o.visible || !o.active) continue;
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
@@ -4708,7 +4720,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out)
       lights.push(...this.fireLights(s));
-      const casters = q.get('normals') === '0' ? [] : this.poolCasters();
+      const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
       this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters });
       return;
     }

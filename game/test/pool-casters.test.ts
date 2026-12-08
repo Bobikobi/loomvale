@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { PAINTED_POOL, paintedPoolTexel, poolRadiusArt, poolSmoothLevel } from '../src/light';
-import { type CasterLight, type SheetMaps, casterTexel, coverCaster, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { type CasterLight, type SheetMaps, bodiesInReach, casterKey, casterLut, casterTexel, coverCaster, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -226,5 +226,111 @@ describe('a lit body takes each light\'s colour at that light\'s own level (revi
     const [r, , b] = rgb(casterTexel(0.5, new Float32Array([0.5, 0]), 2, luts, MAX));
     expect(r).toBe(128);
     expect(b).toBe(0);
+  });
+});
+
+describe('the bodies a light reaches, back to front (#1204, the animals)', () => {
+  const body = (x: number, y: number, depth: number, w = 16, h = 16) => ({ x, y, w, h, depth });
+  test('a body inside a pool is lit, one far outside every pool is not, and the order is by depth whatever the list\'s', () => {
+    const lights = [{ x: 100, y: 100, kind: 'fire' as const }];
+    const near = body(90, 90, 120);
+    const behind = body(110, 80, 96);
+    const far = body(1000, 1000, 50);
+    expect(bodiesInReach([near, far, behind], lights, 4)).toEqual([behind, near]);
+  });
+  test('the reach is the light\'s widest flicker: a body just inside it is lit, just outside it is not', () => {
+    const R = lightNow(PAINTED_LIGHTS.fire, FLAME_LEVELS).radius / 4;
+    const lights = [{ x: 0, y: 0, kind: 'fire' as const }];
+    expect(bodiesInReach([body(R - 1, -8, 1)], lights, 4)).toHaveLength(1);
+    expect(bodiesInReach([body(R + 1, -8, 1)], lights, 4)).toHaveLength(0);
+  });
+});
+
+describe('a long body close to a light keeps the pool\'s light on the whole (#1204, the animals)', () => {
+  const light = (x: number, y: number): CasterLight => ({ x, y, R: poolRadiusArt(), held: false });
+  // a wolf's side: 96 x 48 art px, its normal a dome over an ellipse
+  const dome = (mx: number, my: number): [number, number, number] => {
+    const u = ((mx + 0.5) / 48) * 2 - 1;
+    const v = ((my + 0.5) / 24) * 2 - 1;
+    const z = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
+    const l = Math.hypot(u, -v, z);
+    return [u / l, -v / l, z / l];
+  };
+  const inside = (x: number, y: number) => ((x + 0.5) / 48 - 1) ** 2 + ((y + 0.5) / 24 - 1) ** 2 <= 1;
+  const r = rasterCaster(view(96, 48, 200, 200), sheet(96, 48, dome, inside), 4, 0, 0);
+  // the fire 48 art px beside it, behind it and in front of it
+  const fires = { beside: light(110, 190), behind: light(200, 152), front: light(200, 248) };
+  const means = (fire: CasterLight) => {
+    const ready = readyLights(r, [fire]);
+    const lv = new Float32Array(1);
+    let raw = 0;
+    let flat = 0;
+    for (let k = 0; k < r.w * r.h; k++) {
+      if (!r.mask[k]) continue;
+      raw += lightRaw(r, k, ready, lv);
+      flat += lv[0]!;
+    }
+    const b = lightBody(r, ready);
+    let kept = 0;
+    for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) kept += b.share[k]!;
+    // raw: the shares as lightCaster gives them, which drift from the pool's level (+38% beside here); kept: after lightBody's scale
+    return { raw: raw / flat - 1, kept: kept / flat - 1 };
+  };
+  for (const [where, fire] of Object.entries(fires)) {
+    test(`with the light ${where}, its mean share is the mean pool level under it, within 1%`, () => {
+      expect(Math.abs(means(fire).kept)).toBeLessThan(0.01);
+    });
+  }
+  test('the scale only moves the whole: the side facing the light stays brighter than the side facing away', () => {
+    const b = lightBody(r, readyLights(r, [fires.beside]));
+    const row = 24 * r.w;
+    let first = -1;
+    let last = -1;
+    for (let i = 0; i < r.w; i++) {
+      if (!r.mask[row + i]) continue;
+      if (first < 0) first = i;
+      last = i;
+    }
+    expect(b.share[row + first + 2]!).toBeGreaterThan(b.share[row + last - 2]!);
+  });
+});
+
+describe('a lit body keeps the light\'s colour past the core (#1204, the animals)', () => {
+  // a fire's gain on a night ground (the west bank at 22:00): red is full at the core
+  const gain = [0.994, 0.597, 0.109];
+  const steps = Math.ceil(255 * 2) + 1;
+  const lut = casterLut(gain, steps);
+  const at = (f: number) => [0, 1, 2].map((c) => lut[Math.round(f * 255) * 3 + c]!);
+  test('up to the share where red is full it is the box\'s own colour', () => {
+    for (const f of [0.25, 0.5, 0.75, 1]) {
+      const v = poolTexelValue(Math.round(f * 255) / 255, false);
+      expect(at(f)).toEqual(gain.map((g) => Math.round(255 * Math.min(1, v * g))));
+    }
+  });
+  test('past it the colour holds: green over red and blue over red stay as at the core, not rising toward yellow', () => {
+    const core = at(1.15);
+    for (const f of [1.3, 1.6, 2]) {
+      const c = at(f);
+      expect(c[0]).toBe(255);
+      expect(Math.abs(c[1]! / c[0]! - core[1]! / core[0]!)).toBeLessThan(0.02);
+      expect(Math.abs(c[2]! / c[0]! - core[2]! / core[0]!)).toBeLessThan(0.02);
+    }
+  });
+});
+
+describe('a lit body keeps its texture while nothing it hangs on moves', () => {
+  const view = { bx: 10.1, by: 20.1, bw: 12, bh: 8, cutX: 0, cutY: 0, cutW: 48, cutH: 32, flipX: false, footY: 28 };
+  const key = (v = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
+
+  test('the same frame in the same art pixel gives the same key, a step under an art pixel too', () => {
+    expect(key()).toBe(key({ ...view }));
+    expect(key({ ...view, bx: 10.2, footY: 28.05 })).toBe(key());
+  });
+
+  test('a new frame, an art pixel of travel or a new cover in front gives a new key', () => {
+    expect(key(view, 'wolf#1#0')).not.toBe(key());
+    expect(key({ ...view, bx: 10.35 })).not.toBe(key());
+    expect(key({ ...view, by: 20.35, footY: 28.25 })).not.toBe(key());
+    expect(key(view, 'wolf#0#0', [{ key: 'her#3#0@12,30' }])).not.toBe(key());
   });
 });

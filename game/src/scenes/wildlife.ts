@@ -100,6 +100,13 @@ export class WildLife {
     }
   }
 
+  /** The sprites of the animals drawn now (the night's pool lights those a light reaches by their normal maps, #1204). */
+  sprites(): Phaser.GameObjects.Sprite[] {
+    const out: Phaser.GameObjects.Sprite[] = [];
+    for (const d of this.drawn.values()) if (d.spr.visible) out.push(d.spr);
+    return out;
+  }
+
   /** The animals shown now, nearest first to a tile. */
   shown(near?: readonly [number, number]): ShownAnimal[] {
     const out: ShownAnimal[] = [];
