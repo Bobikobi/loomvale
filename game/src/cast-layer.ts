@@ -764,7 +764,7 @@ export class CastLayer {
       if (one) each.push(one);
     }
     if (each.length === 0) return null;
-    const shadow = composeShadows(each, suns.map((s) => s.alpha));
+    const shadow = composeShadows(each, suns.map((s) => s.alpha), suns);
     this.shadows.set(key, shadow);
     return shadow;
   }
