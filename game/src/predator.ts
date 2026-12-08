@@ -31,7 +31,7 @@ export function predatorSpriteAt(b: Bundle, rule: Hazard, tick: number): [number
 /**
  * The bank wolf's eyes at night, the owner's pick of 2026-10-16 (still 3 of
  * docs/design/frames/2026-10-16-wolf-eyes.md): two eyes 2x2 game px, 2 px apart, steady at full
- * strength, in a soft glow of whole-pixel rings. The red is off the core palette by the owner's
+ * strength, in a soft round glow. The red is off the core palette by the owner's
  * exception to the style compass (DECISIONS.md): no other light, eye pair or prop takes it, so it
  * is written here and nowhere else.
  */
@@ -46,26 +46,74 @@ export const WOLF_EYES = {
 } as const;
 
 /**
- * A glow around the two eyes as a texture: its size, and each pixel it lights with the strength
- * of its ring, by the distance from the pixel's middle to the nearer eye. The eyes are left clear.
+ * The eyes of the drawn wolf (the manager's checks on the leap clips, 07.12), in art px of the rich sheets (`unit` game px each, a
+ * quarter): one red point on the side wolf's eye, one on each of the front wolf's two, with no glow around them (a glow ran over the
+ * muzzle as one red patch). As it sees the player each point grows to `seen`, with `seenGap` between the front pair so they stay put.
+ * The 16 px fallback still keeps `WOLF_EYES`, its glow and its game px.
  */
-export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2): { w: number; h: number; px: { x: number; y: number; a: number }[] } {
-  const { size, gap } = WOLF_EYES;
+export const DRAWN_EYE = {
+  size: 2,
+  unit: 0.25,
+  /** between the two eyes of the front view, as the front sheets draw them: their `head` point is the middle of the two */
+  frontGap: 4,
+  seen: 3,
+  seenGap: 3,
+} as const;
+
+/**
+ * Where the drawn eye is in each frame of the wolf's walk and idle sheets, in sheet px (the middle of the pair from the front): the
+ * head bobs, so a point fixed on the sheet's one `head` stood beside the drawn eye and the two read as one red smear. Measured on the
+ * pictures; `tools/test/wolf-eye-glow.test.ts` holds them. A sheet not listed is lit at its `head`.
+ */
+export const DRAWN_EYE_AT: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  wolf_idle_left: [[21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 58.25], [21.75, 57.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
+  wolf_walk_left: [[21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
+  wolf_idle_front: [[65, 80.5], [65, 79.5], [65, 79.5], [65, 78.5], [65, 77.5], [65, 78.5], [65, 79.5], [65, 81.5]],
+  wolf_walk_front: [[64, 80.5], [63, 79.5], [63, 79.5], [64, 80.25], [66, 80.5], [67, 80.5], [67.25, 79.5], [66, 80.5]],
+};
+
+/** Texture pixels to the art px in a glow texture: the falloff is drawn finer than the game's grid so it has no stair-step edge. */
+export const GLOW_SUB = 4;
+
+/**
+ * How strongly the glow lights a point `d` art px from the eye's box: the first ring's strength next to the eye, easing through the
+ * ring strengths (each at its ring's middle) down to nothing at `rings.length` px, and 0 beyond. A round fall-off with no edge.
+ */
+export function glowAt(d: number, rings: readonly number[]): number {
   const r = rings.length;
+  if (d >= r) return 0;
+  if (d <= 0.5) return rings[0]!;
+  const i = Math.floor(d - 0.5);
+  const lo = rings[i]!;
+  const hi = i + 1 < r ? rings[i + 1]! : 0;
+  const hiAt = i + 1 < r ? i + 1.5 : r;
+  const loAt = i + 0.5;
+  return lo + ((hi - lo) * (d - loAt)) / (hiAt - loAt);
+}
+
+/**
+ * A soft round glow around the eye (or the pair) as a texture, `GLOW_SUB` texture pixels to the art px: each pixel takes `glowAt` of
+ * its distance (in art px, from the pixel's middle) to the nearer eye box, so the light is round, fades to nothing at the last ring
+ * and never reaches past the last ring from an eye box of `size` art px. The eyes themselves are left clear (the sheet or the eye image draws them).
+ * `w` and `h` are in art px; `px` are in texture pixels.
+ */
+export function glowPixels(rings: readonly number[], eyes: 1 | 2 = 2, size: number = WOLF_EYES.size, gap: number = WOLF_EYES.gap): { w: number; h: number; sub: number; px: { x: number; y: number; a: number }[] } {
+  const r = rings.length;
+  const sub = GLOW_SUB;
   // the drawn wolf (#847) shows one eye from the side, and its two eyes sit closer than the old pair: one glow point, `eyes` 1
   const starts = eyes === 2 ? [r, r + size + gap] : [r];
   const w = (eyes === 2 ? 2 * size + gap : size) + 2 * r;
   const h = size + 2 * r;
   const out = (v: number, lo: number) => Math.max(lo - v, 0, v - (lo + size));
   const px: { x: number; y: number; a: number }[] = [];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const d = Math.min(...starts.map((ex) => Math.hypot(out(x + 0.5, ex), out(y + 0.5, r))));
-      const ring = Math.ceil(d) - 1;
-      if (d > 0 && ring < r) px.push({ x, y, a: rings[ring]! });
+  for (let y = 0; y < h * sub; y++) {
+    for (let x = 0; x < w * sub; x++) {
+      const d = Math.min(...starts.map((ex) => Math.hypot(out((x + 0.5) / sub, ex), out((y + 0.5) / sub, r))));
+      const a = d > 0 ? glowAt(d, rings) : 0;
+      if (a > 0) px.push({ x, y, a });
     }
   }
-  return { w, h, px };
+  return { w, h, sub, px };
 }
 
 /**
@@ -80,6 +128,15 @@ export function flareAt(ms: number): number {
   if (ms < 0 || ms >= SEEN.flare) return 0;
   if (ms < SEEN.flareHold) return 1;
   return (SEEN.flare - ms) / (SEEN.flare - SEEN.flareHold);
+}
+
+/**
+ * Whether a wolf's eye glow (the point and its rings) is on: while it is awake, and never while its bite sheet plays. In the leap the
+ * head is not where the stand's eye is, and the sheet draws its own red eye; the glow comes back with the stand, the frame the clip is
+ * over. Both places that switch the glow (`showHazards` and `placePredators`) ask this, so neither can turn it on in the leap.
+ */
+export function wolfGlowShown(awake: boolean, leaping: boolean): boolean {
+  return awake && !leaping;
 }
 
 /** Whether the "!" stands over the predator `ms` after the hunt began. */

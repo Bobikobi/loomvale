@@ -7,7 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
-import { CASTER_LIGHT, poolSmoothLevel } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -31,6 +31,15 @@ export interface CasterView {
   cutH: number;
   flipX: boolean;
   footY: number;
+}
+
+/**
+ * What a body's lit texels hang on besides the lights: its frame (`frame`, the sheet's key, frame and flip), its place and size on the land's art grid, its feet's row and the
+ * things in front of it (each cover's key names its frame and place). Two equal keys under the same lights give the same texels, so the pool keeps the texture
+ * (painted-pool.ts `fillCaster`): a standing body is filled again only when a flame steps, a moving one each art pixel it goes.
+ */
+export function casterKey(frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number): string {
+  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${(covers ?? []).map((o) => `+${o.key}`).join('')}`;
 }
 
 /** One caster on the land's art grid: its rectangle (art px of the land), its feet's row, its opaque pixels, their normals (right, up, toward the viewer) and their centre. */
@@ -274,19 +283,19 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
 /**
  * The colour of a lit body's pixel (0xAABBGGRR, opaque) from its share (`lightCaster`) and each light's level there (`levels`, the first `n`): every light that reaches
  * it coloured at its own level, turned by the same factor the share turns the brightest level by, the brightest per channel (the MAX the pool's boxes are laid with).
- * `luts[l]` is light l's colour per 1/255 of a share, three bytes a step, up to `lutMax`. A fire that barely reaches a body lit by a lantern's core gives its faint outer
+ * `levels` may hold many pixels' levels: this pixel's start at `off`. `luts[l]` is light l's colour per 1/255 of a share, three bytes a step, up to `lutMax`. A fire that barely reaches a body lit by a lantern's core gives its faint outer
  * colour there, as on the ground beside it, never its core's (review of #1213).
  */
-export function casterTexel(share: number, levels: Float32Array, n: number, luts: readonly Uint8Array[], lutMax: number): number {
+export function casterTexel(share: number, levels: Float32Array, n: number, luts: readonly Uint8Array[], lutMax: number, off = 0): number {
   let top = 0;
-  for (let l = 0; l < n; l++) if (levels[l]! > top) top = levels[l]!;
+  for (let l = 0; l < n; l++) if (levels[off + l]! > top) top = levels[off + l]!;
   if (top <= 0) return 0xff000000;
   const turn = share / top;
   let red = 0;
   let green = 0;
   let blue = 0;
   for (let l = 0; l < n; l++) {
-    const lev = levels[l]!;
+    const lev = levels[off + l]!;
     if (lev <= 0) continue;
     const q = Math.round(Math.min(lutMax, lev * turn) * 255) * 3;
     const lut = luts[l]!;
@@ -295,4 +304,88 @@ export function casterTexel(share: number, levels: Float32Array, n: number, luts
     blue = Math.max(blue, lut[q + 2]!);
   }
   return (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0;
+}
+
+/** A body the pool may light by its normal map: its bounds in world px and the depth it is drawn at. */
+export interface CasterBody {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  depth: number;
+}
+
+/**
+ * The bodies some light's pool reaches (its widest flicker included), back to front by depth, so a nearer body is laid over a farther one where they overlap. A body no pool
+ * reaches takes the night's darkness as a flat card does and costs the pool nothing. `art` is the pool's art pixels a world px.
+ */
+export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights: readonly { x: number; y: number; kind: PaintedLightKind }[], art: number): B[] {
+  const out: B[] = [];
+  for (const b of bodies) {
+    for (const l of lights) {
+      const R = lightNow(PAINTED_LIGHTS[l.kind], FLAME_LEVELS).radius / art;
+      const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
+      const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h));
+      if (dx * dx + dy * dy < R * R) {
+        out.push(b);
+        break;
+      }
+    }
+  }
+  return out.sort((p, q) => p.depth - q.depth);
+}
+
+/** A body's light: every opaque pixel's share (`share[k]`) and each light's level there (`levels[k * n + l]`), for `n` lights. */
+export interface BodyLight {
+  share: Float32Array;
+  levels: Float32Array;
+  n: number;
+}
+
+/**
+ * Lights every opaque pixel of a caster (`lightCaster`) and scales the shares so the whole body's mean share is the mean pool level under it: the body keeps the pool's
+ * light on the whole, however wide it is. Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
+ * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
+ * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `into` is reused when large enough.
+ */
+export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight): BodyLight {
+  const n = lights.length;
+  const size = r.w * r.h;
+  const share = into && into.share.length >= size ? into.share : new Float32Array(size);
+  const levels = into && into.levels.length >= size * n ? into.levels : new Float32Array(size * Math.max(1, n));
+  const lv = new Float32Array(Math.max(1, n));
+  let sumTop = 0;
+  let sumShare = 0;
+  for (let k = 0; k < size; k++) {
+    if (!r.mask[k]) continue;
+    const v = lightCaster(r, k, lights, lv);
+    let top = 0;
+    for (let l = 0; l < n; l++) {
+      levels[k * n + l] = lv[l]!;
+      if (lv[l]! > top) top = lv[l]!;
+    }
+    share[k] = v;
+    sumTop += top;
+    sumShare += v;
+  }
+  if (sumShare > 1e-6 && Math.abs(sumTop - sumShare) > 1e-9) {
+    const f = sumTop / sumShare;
+    for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
+  }
+  return { share, levels, n };
+}
+
+/**
+ * The colour a lit body takes per share of a light's core: the box's colour (painted-pool.ts `lutOf`), `steps` steps of 1/255, up to the share where its first channel is full, and past it the same colour, scaled
+ * down whole so that channel stays full. A body's lit side goes past the core (CASTER_LIGHT.high); the box's colour there fills red first and then grows only in green
+ * and blue, so a fire's orange turned yellow and grey fur turned olive on the side toward it (4a stills, #1204). The light's colour holds instead.
+ */
+export function casterLut(gain: readonly number[], steps: number): Uint8Array {
+  const lut = new Uint8Array(steps * 3);
+  for (let i = 0; i < steps; i++) {
+    const v = poolTexelValue(i / 255, false);
+    const top = Math.max(1, v * gain[0]!, v * gain[1]!, v * gain[2]!);
+    for (let c = 0; c < 3; c++) lut[i * 3 + c] = Math.round((255 * v * gain[c]!) / top);
+  }
+  return lut;
 }

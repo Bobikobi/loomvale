@@ -2119,6 +2119,16 @@ export const CreatureClipBody = Type.Object(
     root_dx: Type.Optional(
       Int(-128, 128, 'Root motion of a one-shot clip (bite), in pixels of the frame along its x: how far the creature has moved from its first frame to its last, negative toward the left of the sheet. When the clip ends the world moves the creature by it (mirrored for the flipped right view) and draws the stand there, so the creature does not slide back to where the leap began; the shift eases out once it walks. Left out, 0.'),
     ),
+    phase_ms: Type.Optional(
+      Type.Object(
+        {
+          tell: Type.Tuple([Int(100, 2000), Int(100, 2000)], { description: 'The wind-up the player can read, from the clip\'s start to the paws leaving the ground, in whole milliseconds: the shortest and the longest. Each bite takes its own length between them, so no two read alike.' }),
+          strike: Int(20, 1000, 'From the paws leaving the ground to the jaws shutting, in whole milliseconds.'),
+          recover: Int(20, 2000, 'From the jaws shutting to the end of the clip, in whole milliseconds (the hold at the contact is not counted).'),
+        },
+        { additionalProperties: false, description: 'The time of each phase of a bite clip. With it the clip is timed by phase and `frame_ms` is not read for the bite. Display only.' },
+      ),
+    ),
     head: Type.Optional(
       Type.Tuple([Int(0, 384), Int(0, 384)], {
         description: 'Where the face is, in pixels of the frame (the same grid as `anchor`): what the world lays on the head (the glint of the eyes, the mark that it has seen the player). Left out, the world uses the middle of the frame.',

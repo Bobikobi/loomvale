@@ -7,6 +7,7 @@
  */
 import * as Phaser from 'phaser';
 
+import { offTheGround } from './idle-air';
 import { leanSignalAt, type Wind } from './wind';
 import {
   LEAN,
@@ -901,7 +902,7 @@ export class PaintedBlades {
         continue;
       }
       th.on = this.footing(th);
-      const show = this.rule && th.on && a.visible && a.alpha > 0.05;
+      const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
       const capH = th.h * hideShareOf(a.texture.key);
       const e = this.layoutSkirt(sk.pool, show, th, a.depth - th.ay / this.art, t, dt, wind, capH, capH + EDGE_DROP < GRASS_H.tall);
       sk.edge = e ? { ...e, cap: capTip(-Infinity, th.ay, th.h, hideShareOf(a.texture.key)) } : undefined;

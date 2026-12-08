@@ -21,6 +21,7 @@
  *   so the beat does not repaint the layer.
  */
 import * as Phaser from 'phaser';
+import { shadowAtLift } from './bite-plan';
 
 import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
@@ -53,6 +54,8 @@ export interface Caster {
   readonly rest: Rest;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
+  /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap) */
+  lift?: number;
 }
 
 /** A moving caster's own shadow: its image, its contact line, and the texture both show now. */
@@ -332,7 +335,7 @@ export class CastLayer {
       const height = frame.cutHeight / density;
       const left = img.x - width / 2;
       // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
-      const feet = this.multiply ? img.y + (1 - img.originY) * height : img.y;
+      const feet = (this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0);
       if (!this.inView(left, feet - height, width, height, area)) continue;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
@@ -527,9 +530,13 @@ export class CastLayer {
     const weak = this.multiply && this.weaken ? 1 - Math.min(1, Math.max(0, this.weaken(caster.image.x, feet))) : 1;
     // under a cloud the moving shadow fades with the painted ones (the lift is read at its foot)
     const keep = weak * (this.multiply?.lift ? 1 - this.multiply.lift.at(caster.image.x, feet) : 1);
-    own.image.setPosition(x + corner.x * scale, y + corner.y * scale).setScale(scale).setAlpha(this.multiply ? keep : alpha).setVisible(true);
+    // raised off the ground the shadow stays on it, smaller and lighter, about its own middle (shadowAtLift)
+    const up = caster.lift ? shadowAtLift(caster.lift) : { size: 1, strength: 1 };
+    const sx = (own.image.width * scale * (1 - up.size)) / 2;
+    const sy = (own.image.height * scale * (1 - up.size)) / 2;
+    own.image.setPosition(x + corner.x * scale + sx, y + corner.y * scale + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
-    own.contact.setPosition(x, y).setVisible(!this.multiply);
+    own.contact.setPosition(x, y).setVisible(!this.multiply && !caster.lift);
   }
 
   private hideOwn(own: Own): void {

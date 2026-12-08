@@ -20,7 +20,7 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
-import { idleEmitter } from './idle-air';
+import { idleEmitter, keptInPainted } from './idle-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -4870,6 +4870,7 @@ export class PaintedMount {
   private hideAir(): void {
     for (const obj of this.world.children.list) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
+      if (keptInPainted.has(obj)) continue;
       if (key.startsWith('fx-') || key.startsWith('senses-')) {
         (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
         idleEmitter(this.world, obj);
