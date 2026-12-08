@@ -48,7 +48,7 @@ import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
 import type { GameSession } from '../session-surface';
 import type { ActResult } from '../session-surface';
-import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../text';
+import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
@@ -131,12 +131,6 @@ function need(have: number, qty: number): HTMLElement {
 
 // ------------------------------------------------------------------ kit
 
-const KIT_EFFECTS: readonly [string, string][] = [
-  ['gather_speed_pct', 'Gathering'],
-  ['craft_chance_pct', 'Craft'],
-  ['rare_find_pct', 'Rare finds'],
-];
-
 const SLOT_LABEL: Record<WearSlot, string> = {
   head: 'Head',
   top: 'Top',
@@ -157,7 +151,7 @@ function setLabel(id: string): string {
 }
 
 function kitEffects(s: GameSession): { label: string; value: number }[] {
-  return KIT_EFFECTS.map(([effect, label]) => ({ label, value: wornValue(app.bundle, s.state, effect) }));
+  return Object.entries(WORN_WORDS).map(([effect, label]) => ({ label, value: wornValue(app.bundle, s.state, effect) }));
 }
 
 /** The first set the work clothes touch, with how many of its pieces are on. */
@@ -643,8 +637,7 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
   const facts: string[] = [];
   if (item.wear) {
     for (const e of item.wear.effects ?? []) {
-      const label = KIT_EFFECTS.find(([effect]) => effect === e.effect)?.[1] ?? e.effect.replaceAll('_', ' ');
-      facts.push(`${label} +${e.value}%.`);
+      facts.push(`${WORN_WORDS[e.effect]} +${e.value}%.`);
     }
     // the kernel picks the place; a second ring can still go on while one is worn
     const at = worn ?? wornAt(b, s.state, id);
