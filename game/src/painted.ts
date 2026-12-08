@@ -17,7 +17,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { maskRows } from './painted-blades-core';
+import { bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter, keptInPainted } from './idle-air';
@@ -1163,7 +1163,7 @@ export class PaintedMount {
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * 4 + 3] ?? 0);
-    return Math.min(1, a / 255 / Math.max(0.05, this.lit?.al ?? 1));
+    return bladeShade(a, this.lit?.al ?? 1);
   }
 
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */

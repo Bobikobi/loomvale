@@ -29,6 +29,7 @@ import {
   poolsOf,
   type BladesData,
   type Spec,
+  bladeShade,
 } from '../src/painted-blades-core';
 
 const data = JSON.parse(readFileSync(new URL('../painted/valley-v1.grass.json', import.meta.url), 'utf8')) as BladesData;
@@ -326,5 +327,26 @@ describe("the grass that hides a body is the meadow's own, fixed in the world (o
     const t = pieceTops(sheet, p);
     expect(t[1]).toBe(2);
     expect(t[0]).toBe(-1);
+  });
+});
+
+describe('a blade in the shade', () => {
+  it('takes the whole shade by day, as the sheet reads', () => {
+    for (const al of [0.6, 0.75, 0.9]) {
+      expect(bladeShade(255, al)).toBe(1);
+      expect(bladeShade(0, al)).toBe(0);
+    }
+    expect(bladeShade(Math.round(255 * 0.375), 0.75)).toBeCloseTo(0.5, 2);
+  });
+  it('fades with the shadows and is gone after dark, although the walls keep their full alpha in the sheet', () => {
+    expect(bladeShade(255, 0.3)).toBeCloseTo(0.5, 5);
+    expect(bladeShade(255, 0)).toBe(0);
+    let last = bladeShade(255, 0.6);
+    for (let al = 0.59; al >= 0; al -= 0.01) {
+      const v = bladeShade(255, al);
+      expect(v).toBeLessThanOrEqual(last);
+      expect(last - v).toBeLessThan(0.03);
+      last = v;
+    }
   });
 });
