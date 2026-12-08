@@ -69,6 +69,8 @@ export const SNAP_LEAD_MS = SNAP.windup + SNAP.strike;
  * reduced motion. Well over the 250 the player needs, since the bite's clock is sometimes read late.
  */
 export const WARN_AHEAD_MS = 500;
+/** How far a wind-up with the player above or below lowers the wolf, in sheet pixels (`sinking`): its paws stay on their ground line. */
+export const SINK_PX = 3;
 
 /**
  * How far toward the figure the snapping wolf is drawn `elapsed` ms after the snap began, game px (negative while it draws back);

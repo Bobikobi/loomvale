@@ -6,7 +6,7 @@
  */
 import type { GameEvent } from '@game/kernel';
 import { flashFrames, hitstopMs } from './feel';
-import { SNAP_LEAD_MS, WARN_AHEAD_MS, type BiteClock } from './bite-plan';
+import { SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, type BiteClock } from './bite-plan';
 import type { SfxId } from './audio/sfx';
 
 /**
@@ -28,6 +28,15 @@ export function windingUp(c: BiteClock, now: number): boolean {
  */
 export function crouchHeld(left: number): boolean {
   return left > 0 && left <= WARN_AHEAD_MS;
+}
+
+/**
+ * Whether the wolf stands lowered now: the player is above or below it, so no sheet crouches that way, and it keeps its facing and its eyes
+ * and sinks instead, through a held wind-up or a front snap until it lunges. Never with motion reduced.
+ */
+export function sinking(c: { held?: boolean; sidePose?: boolean; snap?: { start: number } }, now: number, motion: boolean): boolean {
+  if (!motion || c.sidePose) return false;
+  return c.held === true || (c.snap !== undefined && now - c.snap.start < SNAP.windup);
 }
 
 /** One sound of the existing set and how loud. */

@@ -110,8 +110,8 @@ import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
-import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
-import { blowOf, crouchHeld, lightest, sheetPoint, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
+import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
@@ -634,8 +634,10 @@ export class WorldScene extends Phaser.Scene {
       /** the number of the bite already planned in this hunt, and when the last leap or snap began (the kernel's hurt starts one only when none was planned) */
       planned?: number;
       lastLeap?: number;
-      /** the crouch pose held for a wind-up the wolf draws no crouch for (`crouchHeld`), and whether a wind-up ran at the last frame */
+      /** a wind-up the wolf draws no crouch for (`crouchHeld`), whether it shows as the side crouch or how far it is lowered instead (`sinking`), and whether a wind-up ran at the last frame */
       held?: boolean;
+      sidePose?: boolean;
+      sunk?: number;
       winding?: boolean;
       /** the front snap under way, which has no sheet (`snapAt`) */
       snap?: { start: number; stop: number; contact?: boolean };
@@ -4372,9 +4374,9 @@ export class WorldScene extends Phaser.Scene {
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
         this.snarl(h);
         // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
-        const inBiteSheet = h.art.bite !== undefined || h.art.held === true || (h.art.feint !== undefined && found === h.art.feint.found);
+        const inBiteSheet = h.art.bite !== undefined || h.art.sidePose === true || (h.art.feint !== undefined && found === h.art.feint.found);
         const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
-        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y, found, eye, baseOf(spr)) : undefined;
+        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y + (h.art.sunk ?? 0), found, eye, baseOf(spr)) : undefined;
         if (!head || !found) {
           h.gaze?.setVisible(false);
           continue;
@@ -4494,11 +4496,11 @@ export class WorldScene extends Phaser.Scene {
       else circle = ph.offset;
     }
     y += circle;
-    if (art.held) {
-      // only the side sheets exist, so the pose faces the player's side whether she stands beside it or not
-      const side = creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', this.player.x > x ? 'right' : 'left');
-      if (side) crouch = { found: side, frame: BITE_FRAMES.crouch };
-    }
+    // only the side sheets crouch: they show when the player is beside it, and otherwise it keeps its own facing
+    const dirTo = art.held ? leapSide(this.player.x - x, this.player.y - y) : undefined;
+    const side = dirTo ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dirTo) : undefined;
+    if (side) crouch = { found: side, frame: BITE_FRAMES.crouch };
+    art.sidePose = side !== undefined;
     // backing off after a landing is a walk too
     const backing = art.root !== undefined && now > art.root.freed;
     // and so is the snap's lunge: the legs move while the picture does
@@ -4558,7 +4560,13 @@ export class WorldScene extends Phaser.Scene {
     }
     // a quarter of a world unit is one art pixel: the image is placed on that grid; in the leap the body rides over the ground and the shadow stays on it
     const at4 = (v: number) => Math.round(v * 4) / 4;
-    h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y - lift);
+    const low = sinking(art, now, RICH.motion);
+    art.sunk = low ? SINK_PX * baseOf(h.spr) : 0;
+    h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y - lift + art.sunk);
+    // the rows that would go under the ground are cut, so the paws stay on their line; a wind-up that stands still holds one frame
+    if (low) h.spr.setCrop(0, 0, found.w, found.anchor[1] + 1 - SINK_PX);
+    else if (h.spr.isCropped) h.spr.setCrop();
+    if ((low || (art.held && !art.sidePose)) && verb === 'idle') h.spr.setFrame(0);
     const caster = this.wolfCast.get(h.spr);
     if (caster) caster.lift = lift;
     if (airborne(frame)) offTheGround.add(h.spr);

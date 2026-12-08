@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '@game/kernel';
-import { SNAP_LEAD_MS, WARN_AHEAD_MS, biteLead, dropUnstarted, holdBite, planFor, type BiteClock, type BiteTiming } from '../src/bite-plan';
-import { STREAK_FADE_MS, blowOf, crouchHeld, lightest, sheetPoint, streakAlpha, streakRuns, windingUp } from '../src/fight-feel';
+import { SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, biteLead, dropUnstarted, holdBite, planFor, type BiteClock, type BiteTiming } from '../src/bite-plan';
+import { STREAK_FADE_MS, blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, windingUp } from '../src/fight-feel';
 
 const timing: BiteTiming = { tell: [400, 700], strike: 200, recover: 300 };
 
@@ -132,5 +132,19 @@ describe('the swing streak', () => {
   it('takes the lightest of the figure’s colours', () => {
     expect(lightest([0x201008, 0xf4c8a0, 0xb06830])).toBe(0xf4c8a0);
     expect(lightest([])).toBeUndefined();
+  });
+});
+
+describe('the lowered wolf (the player above or below it)', () => {
+  it('sinks through a held wind-up, and a front snap until it lunges', () => {
+    expect(sinking({ held: true }, 0, true)).toBe(true);
+    expect(sinking({ snap: { start: 1000 } }, 900, true)).toBe(true);
+    expect(sinking({ snap: { start: 1000 } }, 1000 + SNAP.windup, true)).toBe(false);
+  });
+
+  it('does not sink beside the player, where the side sheet crouches, nor with motion reduced', () => {
+    expect(sinking({ held: true, sidePose: true }, 0, true)).toBe(false);
+    expect(sinking({ held: true }, 0, false)).toBe(false);
+    expect(sinking({}, 0, true)).toBe(false);
   });
 });
