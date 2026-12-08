@@ -172,6 +172,8 @@ export class PaintedBlades {
   private readonly logBlades = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { feet: [number, number, number][]; blades: Blade[] }>();
   /** the creatures standing on the grass near the walker (nearest first, at most SKIRTED): each has an edge for its mask (see creatureEdges) */
   private tracked: Phaser.GameObjects.Sprite[] = [];
+  /** every creature round the walker, on the grass or not: no field blade may bury one */
+  private creatures: Phaser.GameObjects.Sprite[] = [];
   private readonly skirts = new Map<Phaser.GameObjects.Sprite, GrassEdge | undefined>();
   /** this frame's cost of the creatures' edges, ms (a rig reads it: the GPU's share cannot be read) */
   readonly cost = { frames: 0, ms: 0, max: 0 };
@@ -700,15 +702,18 @@ export class PaintedBlades {
     const nearY = this.fig?.ay ?? 0;
     this.placed();
     const near_: [number, Phaser.GameObjects.Sprite][] = [];
+    const all: Phaser.GameObjects.Sprite[] = [];
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
       if (!key || key.startsWith('cast:') || !a.visible || !CREATURES.test(key)) continue;
       if (Math.abs((a.x - this.x) * this.art - near) > 1200) continue;
       const t = this.thingOf(a);
       if (!t) continue;
+      all.push(a);
       t.on = this.footing(t);
       if (t.on) near_.push([Math.hypot(t.ax - near, t.ay - nearY), a]);
     }
+    this.creatures = all;
     // the nearest few stand in the grass and are cut by it; the rest are left as they were
     this.tracked = near_.sort((u, v) => u[0] - v[0]).slice(0, SKIRTED).map((u) => u[1]);
     for (const a of this.skirts.keys()) if (!a.active || !this.tracked.includes(a)) this.skirts.delete(a);
@@ -823,7 +828,7 @@ export class PaintedBlades {
     return footEdge(this.pools!, tops, ft, (x, y) => this.host.meadow(x, y), capH);
   }
 
-  /** Each tracked creature's edge (its place is read afresh: the list of what stands is only looked up twice a second); returns where each stands now. */
+  /** Each tracked creature's edge (its place is read afresh: the list of what stands is only looked up twice a second); returns where every creature stands now. */
   private creaturesStep(): { th: Thing; dc: number; large: boolean }[] {
     const t0 = performance.now();
     const near: { th: Thing; dc: number; large: boolean }[] = [];
@@ -843,6 +848,13 @@ export class PaintedBlades {
       const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
       const e = show ? this.edgeFor(th, capH) : undefined;
       this.skirts.set(a, e ? { ...e, cap: th.ay - capH } : undefined);
+    }
+    for (const a of this.creatures) {
+      if (!a.active || !a.visible || this.tracked.includes(a)) continue;
+      const th = this.thingOf(a);
+      if (!th) continue;
+      th.on = this.footing(th);
+      near.push({ th, dc: a.depth - th.ay / this.art, large: false });
     }
     const ms = performance.now() - t0;
     this.cost.frames++;
