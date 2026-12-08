@@ -6109,3 +6109,10 @@ Model: Claude Sonnet 5.5.
 - **Where:** the day look is the river world's only. The walls' shade turning with the sun is the one-sun rule and holds on every painted world. **Not carried:** the 3D door (its sun is its own).
 - ❌ **The crowns' oval does not take the longer sun** (the manager, 08.12): lengthened along the sun's line it tilted at 13:00 and its low end read down-left while the cast shadows fall up. It stays level, as before B: no shade of ours may point against the cast shadows. The picked frame had the tilt.
 - **Retry when:** the owner finds the day too dim, or another world gets its own day pick. Model: Claude Sonnet 5.5.
+
+## 2026-12-09 ✅ Effects are drawn at full quality by default: the screen's pixels, not the art grid (the owner)
+**What:** every effect (a slash, a spark, a trail, a glow, a ground sigil, a hit) is drawn smooth at the screen's resolution over the pixel world, unless a card picks otherwise for one effect. Figures, creatures, props and ground stay in art pixels (DECISIONS 2026-10-23, 2026-12-07 67 art px).
+**Why:** the owner, 09.12 00:2x in the manager's chat: "effects by default at full quality", after the slash arcs in his own Flow clip read well at full quality while the body needed its pixels. It widens the ring's choice (2026-12-08, two engraved rings drawn at the screen's pixels) from one effect to all of them.
+**Chosen:** an effect taken from a video or a picture keeps its source resolution as an alpha layer; it is recoloured into the game's warm gold family or the shared ramps, never downscaled to the art grid. Reduced motion and the frame-rate budget hold as for the ring.
+**Retry when:** an effect fights the pixel world in a frame the owner judges; that effect alone gets a card. Tree: none: how effects are drawn, nothing a player grows in.
+Model: Claude Opus 5.5.
