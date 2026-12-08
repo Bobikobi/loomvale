@@ -232,7 +232,7 @@ class Ring {
   private rest: number = RING.rest;
   private drawn = -1;
   /** the faint line where tall plants cover the ring: one picture behind the body and one in front of it */
-  private readonly through: { image: Phaser.GameObjects.Image; tex?: Phaser.Textures.CanvasTexture; drawn: string }[] = [];
+  private readonly through: ({ image: Phaser.GameObjects.Image; tex?: Phaser.Textures.CanvasTexture; drawn: string } | undefined)[] = [];
   /** the whole ring as one thin line, from which each of those takes the plants' pixels */
   private faint?: HTMLCanvasElement;
 
@@ -246,7 +246,7 @@ class Ring {
   hide(): void {
     this.cut.setVisible(false);
     this.light.setVisible(false);
-    for (const line of this.through) line.image.setVisible(false);
+    for (const line of this.through) line?.image.setVisible(false);
   }
 
   /** The faint line over what covers the ring, cut to each plant's own pixels, a hair over it. `split` is the body's depth. */
@@ -407,8 +407,7 @@ export class TargetRings {
     return this.covers;
   }
 
-  /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. */
-  /** `body` is the depth of the figure the rings are read around: a plant behind it never carries the line over it. */
+  /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. A plant behind `body`, the figure's depth, never carries the line over it. */
   show(at: readonly RingAt[], now: number, motion: boolean, lift = 0, body = Infinity): void {
     const zoom = this.scene.cameras.main.zoom;
     const covers = this.tall(now);
