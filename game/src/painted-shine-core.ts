@@ -239,6 +239,240 @@ export function shapeOf(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: 
   return m;
 }
 
+/**
+ * The sheen that moves (the owner, 07.12: a still highlight does not read at game size, a moving one does). A soft tilted band with a bright core sweeps across a piece's own reflective texels, from
+ * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its place is told by how far the view has travelled and by a slow clock, so it slides as the figure walks past and passes now and then
+ * while it stands; between two sweeps there is nothing.
+ */
+export const SWEEP = {
+  /** the pictures one sweep is cut into */
+  frames: 16,
+  /** world px of the view's travel for one cycle */
+  travel: 200,
+  /** seconds for one cycle with the view at rest */
+  seconds: 15,
+  /** the share of a cycle a piece is mid-sweep: a rare extra on top of the standing highlight */
+  duty: 0.12,
+} as const;
+
+/** What the band's core adds to a channel (0..1) at full gain, on top of the still glint. */
+export const BAND_ADD: Readonly<Record<ShineClass, number>> = { glass: 0.26, metal: 0.18, wet: 0.24 };
+
+/** The band's headroom on a source texel: lower than the still glint's top, because the hour's grade lifts a sunlit texel by up to a fifth before the band is added. */
+export const BAND_TOP = 0.82;
+
+/**
+ * The standing highlight (round 2, 08.12: a light that only passes is not seen in an ordinary moment). While the sun is up every shiny piece carries a patch of its light on the sun's side: the top of a
+ * wet stone, the sunward edge of a lamp post, the sunward upper corner of a pane. It blends the piece's own pixels toward the sun's colour, never past `STAND_TOP`, so it can be strong and still not burn.
+ */
+export const STAND_ALPHA: Readonly<Record<ShineClass, number>> = { glass: 0.55, metal: 0.65, wet: 0.55 };
+export const STAND_TOP = 232 / 255;
+/** The most a texel of a wet stone may be blended to (0..255, before the grade). */
+export const STAND_CAP = 210;
+/** The iron's highlight is warmer than the sun's own colour, so it reads as sun on iron and not as a pale outline. */
+export const IRON_WARM: readonly [number, number, number] = [1, 0.87, 0.64];
+
+/**
+ * The sun edge of a lamp post: per row one texel, the iron texel nearest its dark outline on the sun's side. A post's cut-out carries a patch of the grass or cobbles it was painted on, so a texel
+ * counts only when it is grey as iron is (never green or tan) and near the post's axis (the column with the most dark texels under the lantern): the ground and the shade side take nothing.
+ */
+export function ironEdge(rgba: ArrayLike<number>, w: number, h: number, side: -1 | 1, skip?: (x: number, y: number) => boolean): Uint8Array {
+  const out = new Uint8Array(w * h);
+  const dark = (x: number, y: number): boolean => x >= 0 && x < w && opaque(rgba, y * w + x) && lumaAt(rgba, y * w + x) <= 45;
+  const grey = (i: number): boolean => rgba[i * 4 + 2]! >= 0.62 * rgba[i * 4]! && rgba[i * 4 + 1]! <= 1.1 * rgba[i * 4]!;
+  let axis = 0;
+  let most = 0;
+  for (let x = 0; x < w; x++) {
+    let n = 0;
+    for (let y = Math.floor(h / 3); y < h; y++) if (dark(x, y)) n++;
+    if (n > most) { most = n; axis = x; }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let d = 8; d >= -1; d--) {
+      const x = axis + side * d;
+      if (x < 0 || x >= w) continue;
+      const i = y * w + x;
+      if (!opaque(rgba, i) || lumaAt(rgba, i) <= 40 || !grey(i) || skip?.(x, y) || !(dark(x + side, y) || dark(x + 2 * side, y))) continue;
+      out[i] = 1;
+      break;
+    }
+  }
+  return out;
+}
+
+/** Where the sun stands across a piece, 0 its left edge to 1 its right, in tenths, from the table's shear: it walks over the piece with the hour. */
+export const sunAcross = (sl: number): number => Math.round(clamp(0.5 + 0.3 * sl, 0.15, 0.85) * 10) / 10;
+
+export function standAlpha(cls: ShineClass, elev: number, sun: readonly number[], s: number): number {
+  return STAND_ALPHA[cls] * faceGain(elev, sun) * clamp(s);
+}
+
+/** The standing highlight's shape on a piece's reflective texels (`bandTexels`), 0..255, for the sun standing at `at`. */
+export function standShape(cls: ShineClass, w: number, h: number, texels: Uint8Array, at: number, rgba?: ArrayLike<number>): Uint8Array {
+  const out = new Uint8Array(w * h);
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let i = 0; i < texels.length; i++) {
+    if (!texels[i]) continue;
+    const x = i % w, y = Math.floor(i / w);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (x1 < x0) return out;
+  // a post's texels are already its sun edge and nothing else (`ironEdge`)
+  if (cls === 'metal') return texels.map((v) => (v ? 255 : 0));
+  if (cls === 'wet') {
+    for (let x = x0; x <= x1; x++) {
+      const col: number[] = [];
+      for (let y = y0; y <= y1; y++) if (texels[y * w + x]) col.push(y * w + x);
+      const d = Math.abs((x - x0) / Math.max(1, x1 - x0) - at);
+      const v = d <= 0.22 ? 255 : d < 0.4 ? Math.round((255 * (0.4 - d)) / 0.18) : 0;
+      if (v) for (const i of col.slice(0, Math.ceil(col.length * 0.45))) out[i] = v;
+    }
+    // it follows the stone's own grain: the brighter facets of the patch take it whole, the cracks and the shade a third, so it reads as wet gloss and never as a cap of snow
+    if (rgba) {
+      const patch: number[] = [];
+      for (let i = 0; i < out.length; i++) if (out[i]) patch.push(i);
+      const mid = patch.map((i) => lumaAt(rgba, i)).sort((a, b) => a - b)[Math.floor(patch.length / 2)]!;
+      // and no texel is blended past `STAND_CAP`: the hour's grade lifts a pale stone again, and it would burn
+      for (const i of patch) {
+        const base = Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!);
+        const room = base >= STAND_CAP ? 0 : (STAND_CAP - base) / (STAND_TOP * 255 - base);
+        out[i] = Math.min(Math.round(out[i]! * (lumaAt(rgba, i) < mid ? 0.35 : 1)), Math.floor((255 * room) / STAND_ALPHA.wet));
+      }
+    }
+    return out;
+  }
+  for (let i = 0; i < texels.length; i++) {
+    if (!texels[i]) continue;
+    const bx = (i % w - x0) / Math.max(1, x1 - x0);
+    const d = (at < 0.5 ? bx : 1 - bx) + (Math.floor(i / w) - y0) / Math.max(1, y1 - y0);
+    out[i] = d <= 0.9 ? 255 : d <= 1.15 ? 120 : 0;
+  }
+  return out;
+}
+
+/** The piece's pixels as they stand with the highlight on them: what the sweep's headroom is measured on. */
+export function underStand(cls: ShineClass, rgba: ArrayLike<number>, stand: Uint8Array): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(rgba);
+  for (let i = 0; i < stand.length; i++) {
+    const a = (stand[i]! / 255) * STAND_ALPHA[cls];
+    if (a) for (let c = 0; c < 3; c++) out[i * 4 + c] = out[i * 4 + c]! + a * Math.max(0, STAND_TOP * 255 - out[i * 4 + c]!);
+  }
+  return out;
+}
+
+/** The view's travel that moves the sheen: sideways in whole, up and down by half (world px). */
+export const travelOf = (scrollX: number, scrollY: number): number => scrollX + 0.5 * scrollY;
+
+/** Where a piece's band is at a moment: 0 to 1 along its sweep, or -1 between two sweeps. `seed` sets the pieces apart. */
+export function sweepAt(travel: number, seconds: number, seed: number): number {
+  const u = travel / SWEEP.travel + seconds / SWEEP.seconds + seed;
+  const f = u - Math.floor(u);
+  return f < SWEEP.duty ? f / SWEEP.duty : -1;
+}
+
+/** The band's alpha for a class at an hour and a sun strength, the same terms as the still glint's. */
+export function bandAlpha(cls: ShineClass, elev: number, sun: readonly number[], s: number): number {
+  return BAND_ADD[cls] * classGain(cls, elev, sun) * clamp(s) * afternoonLift(elev);
+}
+
+/** A stone in the river is painted with its own ring of water and foam: those texels are the water's and take none of the stone's light. */
+const watery = (rgba: ArrayLike<number>, i: number): boolean => rgba[i * 4 + 2]! - rgba[i * 4]! > 24;
+
+/** The texels the band may cross, 1 each: a window's panes and a lantern's glass, a post's sun edge, the upper two thirds of a wet stone (its water ring left out). */
+export function bandTexels(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, opt: { lit?: boolean; skip?: (x: number, y: number) => boolean; side?: -1 | 1 } = {}): Uint8Array {
+  if (cls === 'glass') return glassShape(rgba, w, h, 0, opt.lit).map((v) => (v ? 1 : 0));
+  if (cls === 'metal') return ironEdge(rgba, w, h, opt.side ?? 1, opt.skip);
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    const col: number[] = [];
+    for (let y = 0; y < h; y++) if (opaque(rgba, y * w + x) && !(cls === 'wet' && watery(rgba, y * w + x))) col.push(y * w + x);
+    const reach = cls === 'wet' ? Math.ceil(col.length * 0.66) : col.length;
+    for (const i of col.slice(0, reach)) if (lumaAt(rgba, i) > 40 && !opt.skip?.(x, Math.floor(i / w))) out[i] = 1;
+  }
+  return out;
+}
+
+/**
+ * One picture of the sweep, 0..255, at `pos` (0 the band just off one side, 1 just off the other). `still` is the still glint's shape: the two together never take a texel past the headroom top.
+ * A pane and a small stone are small, so their band is wide and lights most of them at once.
+ */
+export function bandShape(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, texels: Uint8Array, still: Uint8Array, pos: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  let lo = Infinity;
+  let hi = -Infinity;
+  const along = (i: number): number => (i % w) + 0.5 * Math.floor(i / w);
+  for (let i = 0; i < texels.length; i++) if (texels[i]) { lo = Math.min(lo, along(i)); hi = Math.max(hi, along(i)); }
+  if (!(hi >= lo)) return out;
+  const span = hi - lo + 1;
+  const wide = Math.max(3, span * (cls === 'glass' || (cls === 'wet' && span < 40) ? 0.65 : cls === 'wet' ? 0.28 : 0.2));
+  const core = wide * 0.5;
+  const at = lo - wide + pos * (hi - lo + 2 * wide);
+  for (let i = 0; i < texels.length; i++) {
+    if (!texels[i]) continue;
+    const d = Math.abs(along(i) - at);
+    if (d >= wide) continue;
+    const v = d <= core ? 255 : Math.round((255 * (wide - d)) / (wide - core));
+    const base = Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!) / 255;
+    const room = BAND_TOP - base - (still[i]! / 255) * worstAdd(cls);
+    out[i] = Math.min(v, Math.floor((255 * Math.max(0, room)) / (BAND_ADD[cls] * 1.7)));
+  }
+  return out;
+}
+
+/**
+ * The leaves' flicker (the owner, 07.12: the glint "flickers with wind on water and leaves; rare and small, never a sparkle effect on everything"; later than L14, which kept leaves out). A few bright
+ * leaves on each crown wink while the gust passes over it, each on its own clock, and not at all in still air.
+ */
+export const LEAF_KINDS: ReadonlySet<string> = new Set(['oak', 'bush']);
+export const FLECK = {
+  /** the most spots a crown has */
+  spots: 7,
+  /** winks a second a spot may give while the gust is over it, and the share of one it is lit */
+  rate: 0.9,
+  duty: 0.35,
+  /** the gust's swing (leanSignal over the wind's strength) from which leaves turn to the light */
+  gust: 0.25,
+  /** how far a wink takes its leaves toward the sun's colour at its peak */
+  alpha: 0.8,
+} as const;
+
+/** How lit a spot is now, 0 to 1. */
+export function fleckAt(swing: number, seconds: number, seed: number): number {
+  if (!(swing > FLECK.gust)) return 0;
+  const u = seconds * FLECK.rate + seed;
+  const f = u - Math.floor(u);
+  return f < FLECK.duty ? Math.sin((Math.PI * f) / FLECK.duty) * smooth(FLECK.gust, FLECK.gust + 0.2, swing) : 0;
+}
+
+/**
+ * Where a crown's leaves may wink: bright texels of its upper three quarters, well inside it (a leaning frame shifts it a few px and the spot stays on leaves), apart from one another.
+ */
+export function leafSpots(rgba: ArrayLike<number>, w: number, h: number, seed: number): { x: number; y: number }[] {
+  const IN = 5;
+  const found: { x: number; y: number; luma: number }[] = [];
+  for (let y = IN; y < Math.min(h - IN, h * 0.75); y += 2) {
+    for (let x = IN; x < w - IN; x += 2) {
+      const i = y * w + x;
+      if (opaque(rgba, i) && opaque(rgba, i - IN) && opaque(rgba, i + IN) && opaque(rgba, i - IN * w) && opaque(rgba, i + IN * w)) found.push({ x, y, luma: lumaAt(rgba, i) });
+    }
+  }
+  if (!found.length) return [];
+  const floor = found.map((f) => f.luma).sort((a, b) => a - b)[Math.floor(found.length * 0.75)]!;
+  const mix = (f: { x: number; y: number }): number => {
+    const v = Math.sin(f.x * 12.9898 + f.y * 78.233 + seed) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const bright = found.filter((f) => f.luma >= floor).sort((a, b) => mix(a) - mix(b));
+  const want = Math.min(FLECK.spots, 1 + Math.floor((w * h) / 2500));
+  const out: { x: number; y: number }[] = [];
+  for (const f of bright) {
+    if (out.length >= want) break;
+    if (out.some((o) => Math.hypot(o.x - f.x, o.y - f.y) < 14)) continue;
+    out.push({ x: f.x, y: f.y });
+  }
+  return out;
+}
+
 export interface ShinePiece {
   /** the scene object's index */
   obj: number;
