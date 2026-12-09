@@ -6176,3 +6176,8 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Left open:** `/play3d/` has no mark and gets no snarl yet (its wolf bites on the same clock). The "!" is with the owner. Only side sheets crouch; a 3 px sink is slight, and a drawn front and back crouch would read better.
 **Evidence (proven by recordings on the GPU rig, #1247):** the snarl leads the jaws by 433 to 578 ms in 12 wind-ups; the still wolf's sprite goes down 9 screen px at 1920x1080 and back; `pnpm clip:gate` 10 of 10 on the side leap. How it reads and sounds is the owner's call. With reduced motion and the sound off, a bite from above or below shows next to nothing.
 **Retry when:** a player is bitten without having seen or heard it coming. Tree: none: screen and sound feedback only. Model: Claude Sonnet 5.5.
+
+## 2026-12-09 ✅ The flat animal at the valley's left edge was the engine trial's stand-in: the game's valley makes none
+**What:** the painted mount made its harness animal (a two-colour shape) on every painted land, at the leftmost free tile; players saw it by the camp's reed bank. `buildStandIn` makes it on trial pages only, not with `base=1` (the game).
+**Result:** the same still before and after (tile 5,25, 13:00): the shape and its shadow are gone. **Why:** proven (the scene's object list at that point named `painted:lynx-idle-down`).
+**Retry when:** the painted valley needs an animal of its own: it comes from the kit's creatures, not from this stand-in. Model: Claude Sonnet 5.5 · branch fix/flat-animal-shapes-edge.

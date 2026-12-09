@@ -1457,12 +1457,7 @@ export class PaintedMount {
 
     this.buildFog(x, y);
 
-    const start = this.firstFree();
-    this.animalAt = [start[0], start[1]];
-    this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
-    w.noCast.add(this.animal);
-    this.showAnimal('idle-down', 0);
-    this.placeAnimal(start[0], start[1]);
+    this.buildStandIn();
   }
 
   /**
@@ -1505,6 +1500,13 @@ export class PaintedMount {
       () => performance.now(),
       STREAM,
     );
+    this.buildStandIn();
+  }
+
+  /** The trial block's stand-in animal, a flat two-colour shape for the harness to walk. The valley the game plays (`base=1`) has no such creature. */
+  private buildStandIn(): void {
+    if (this.baseMode) return;
+    const w = this.world;
     const start = this.firstFree();
     this.animalAt = [start[0], start[1]];
     this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
