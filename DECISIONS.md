@@ -6095,6 +6095,28 @@ Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at 
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
 
+## 2026-12-08 ✅ The shine moves: a swept sheen on glass, lamp metal and wet rock, dashes of light on the river, leaves that wink in the gust (the owner, 07.12)
+- Tried before: still highlights capped at +20 / +14 / +10 L* (glass, metal, wet stone) did not read at game size (the owner: "I see no difference").
+- Now a soft tilted band crosses each piece's own reflective texels. The view's travel and a 7 s clock drive it, so it slides as the figure walks; a piece is mid-sweep 30% of the time at most.
+- The owner's later word ("flickers with wind on water and leaves; rare and small") beats light rule L14's four classes for leaves: a few flecks on oak and bush crowns, only while the gust passes.
+- Measured on the valley at 1920 x 1080 against the still shine: window 711+ screen px lit, lamp 1134+, whole river rocks 774+, river dashes median 10 at 13:00 and 7 at 17:00, no pixel newly white. Two pebbles and rocks cut by the frame's edge stay at 160-260.
+- The valley's river is drawn by the still-water shader (waterstill.ts), not the course shader in painted.ts: water light for this land goes there.
+- Round 1 failed (the manager, 08.12): a light that only passes does not show in an ordinary moment (under 0.2% of the frame changed). Round 2: a standing highlight on the sun's side of every shiny piece, blended toward the sun's colour (not added), following the stone's grain; the sweep is a rare extra (12% of the time).
+- A flat highlight on a stone's top read as a cap of snow, and a river stone's painted water ring lit up as a halo: the ring's texels are left out and the grain is kept.
+- Still short in round 2: at 17:00 the gloss on the warm stones is faint, and two stones miss one bar each at 13:00.
+- Round 3 (the manager, 09.12): the lamp posts wore a pale rim all round. Two causes: a post's cut-out carries a patch of grass or cobbles that took the highlight, and the older still line, which reads the sun's side coarsely, lay on the shade edge at midday. Now one texel a row on the iron's sun edge only (`ironEdge`), warm, and the older line stands down. A wet stone is never blended past 210, so the pale block adds nothing over 245 and in return lights only 3% of itself.
+- Open: one art pixel is 3 screen px, so the iron line cannot be thinner on this grid.
+- **Retry when:** the owner still does not see it at game size - then another method, after a consult. Model: Sonnet 5.5.
+## 2026-12-08 ✅ A sunk stone's ground lip also thins the dark rows it bares; what stays dark on the rubble st582 is its painted underside
+- **Found:** the lip softened an outline only where it started at the piece's very bottom. Under the left stones of st582 the bottom row is a lighter sandy rim, so the cut removed the rim and bared the dark rows above it.
+- **Result** (step in lightness at the bottom edge, no lip -> before -> now): 08:30 30.4 -> 28.2 -> 26.0, the worst tenth of columns 52.9 -> 52.1 -> 41.3; 13:00 18.7 -> 27.0 -> 23.8, worst tenth 48.2 -> 43.1 -> 34.2. The control stone st188 is slightly better too (16.5 and 31.4).
+- ❌ **Tried first on paper:** a lip under every stone of the cluster; the cluster is one solid piece, with only 3 columns that have a second underside.
+- **Retry when:** the piece is redrawn: what is left is shading painted on the stones, which a cut cannot take without damaging the drawing. Model: Claude Sonnet 5.5.
+## 2026-12-08 ✅ `clip:gate` also fails a planted paw that slides any way, not only along the path (amends the gate's slip ruling of the same day; the manager)
+
+The stride read the paw only along the path: a live walk with its paw lock off read 1-6% and passed while the paws slid at 54-58% of the ground speed in any direction. A new meta field, `planted_drift_art_px_per_s`, measured on the ground plane, has its own check, `foot-drift`, at the same 10% bar; a meta without it fails. With the lock on the same walk reads 3.8-9.9%, so one paw passes by a hair.
+Not taken: the worst single step (25% on one paw with the lock on). Retry when: the bar is recalibrated after five real clips.
+Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ Dark straight-edged blocks in the valley's grass: a tuft's shade was an old hour's; each map unit's copy of the shadows now keeps its own drawing
 - **Found:** the grass reads its shade from a copy of the shadows' sheet per map unit, with one version number for all of them, so the first unit read took it and the others kept old shadows. On a route over the camp and the bank the old build held up to 441 of 1,285 tufts stale; noon's shade read against the night's weak shadow strength is full shade, drawn at half brightness in the tuft's own shape.
 - **Fix:** each copy remembers the drawing it came from; a read costs about 12 ms, so the units take turns a quarter of a second apart and none is older than three seconds. A shaded tuft's darkness also fades with the hour's shadow strength (under 0.6), because the walls' shade stays at full alpha in the sheet after dark.
@@ -6109,3 +6131,53 @@ Model: Claude Sonnet 5.5.
 - **Where:** the day look is the river world's only. The walls' shade turning with the sun is the one-sun rule and holds on every painted world. **Not carried:** the 3D door (its sun is its own).
 - ❌ **The crowns' oval does not take the longer sun** (the manager, 08.12): lengthened along the sun's line it tilted at 13:00 and its low end read down-left while the cast shadows fall up. It stays level, as before B: no shade of ours may point against the cast shadows. The picked frame had the tilt.
 - **Retry when:** the owner finds the day too dim, or another world gets its own day pick. Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ A place names itself with a banner across the top (the owner, gap 7 pick B)
+- Tried: stills of A (a centred engraved plate) and B (a top banner) at the full frame; the owner picked B, to be restyled later to match the side windows.
+- As built: a dark band 112 px high (64 px on a phone) with two gold lines and the name in spaced capitals; the HUD's corners draw over it; it stands 3.2 s, as the plaque did. Names come from the map's content.
+- Measured on the built game at 1920 x 1080, 1366 x 768 and 844 x 390 with the longest name: the text meets no HUD control.
+- Retry when: the side windows' type is settled (engraved), the banner takes the same letters.
+## 2026-12-09 ✅ Effects are drawn at full quality by default: the screen's pixels, not the art grid (the owner)
+**What:** every effect (a slash, a spark, a trail, a glow, a ground sigil, a hit) is drawn smooth at the screen's resolution over the pixel world, unless a card picks otherwise for one effect. Figures, creatures, props and ground stay in art pixels (DECISIONS 2026-10-23, 2026-12-07 67 art px).
+**Why:** the owner, 09.12 00:2x in the manager's chat: "effects by default at full quality", after the slash arcs in his own Flow clip read well at full quality while the body needed its pixels. It widens the ring's choice (2026-12-08, two engraved rings drawn at the screen's pixels) from one effect to all of them.
+**Chosen:** an effect taken from a video or a picture keeps its source resolution as an alpha layer; it is recoloured into the game's warm gold family or the shared ramps, never downscaled to the art grid. Reduced motion and the frame-rate budget hold as for the ring.
+**Retry when:** an effect fights the pixel world in a frame the owner judges; that effect alone gets a card. Tree: none: how effects are drawn, nothing a player grows in.
+Model: Claude Opus 5.5.
+## 2026-12-08 ✅ The walls are asked about every moving caster's shadow, not the figure's alone: an animal's evening shadow was drawn on the wall's face from behind it (public #1047)
+**Tried:** `stepStrips` asked the occluders about the box of the figure's own shadow only (2026-12-06). It now asks for each moving caster's shown shadow, at that caster's depth (`CastLayer.eachOwnShadow`).
+**Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
+**Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
+**Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.
+
+## 2026-12-09 ✅ The bag is a grid, and each thing takes cells by its size; weight still sets the pace (the owner)
+
+**What:** places become cells on a grid that comes from what is on the back.
+- No bag is 4x3, the satchel 6x4, the frame pack 6x6. These are the owner's 12 / 24 / 36 of 2026-10-23 kept as areas.
+- Each item has a footprint (`size`, 1x1 by default). Only 1x1 things stack, ten to a cell.
+- Two new kernel actions: `arrange` and `sort`.
+- The spec is docs/team/NEXT.md "bag-grid-by-size".
+
+**Why:** the owner, 08.12: "a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares"; asked whether the weight bar stays, he said "כן". Weight and room keep their two jobs (DECISIONS 2026-10-23).
+
+**Defaults taken by the manager, not asked:**
+- the human's +2 places become +1 column (satchel 28, frame pack 42);
+- the storage chest's +10 becomes +1 row;
+- no rotation;
+- the footprint table in the spec.
+
+**Retry when:**
+- the opening's simulated player needs a sale at Pell's that it did not need before;
+- a playtest finds sorting by hand a chore rather than a game;
+- the human's column proves plainly stronger than the other races' facts.
+
+Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/schools/handcraft.json`). Model: claude-opus-5-5.
+## 2026-12-08 ✅ No mark over a winding-up wolf: its own motion and a snarl warn (the owner; amends the wolf's wind-up entry of 2026-12-08)
+**What:** the three red strokes are gone in every case. The warning of a side bite is the crouch of the leap sheet, of a front or back bite the snap's draw back, planned 500 ms ahead (`WARN_AHEAD_MS`). A short low snarl (the growl cut to 0.45 of its length, two semitones lower) sounds from the wolf as each wind-up begins; a feint's bluff is silent. A wolf that keeps its den, and every wolf under reduced motion, takes a still wind-up for the last 500 ms before its bite: beside the player the side sheet's crouch pose. With the player above or below, it keeps its facing and its eyes and is lowered 3 sheet pixels, the paws on their line (the front and back snap too, until it lunges); reduced motion holds the stance without the sink (the manager). ❌ The side crouch for a player above or below: the wolf turned away from them, lost its red eyes and read fainter. The side wind-up (leap, feint and held) holds the sheet's second frame, head down and shoulders hunched, not the third, already rising; the still stance holds the frame with the head lowest (after the owner's motion reference). The "!" and the growl of first sight stay. Blows, streak and their sounds are unchanged.
+**Left open:** `/play3d/` has no mark and gets no snarl yet (its wolf bites on the same clock). The "!" is with the owner. Only side sheets crouch; a 3 px sink is slight, and a drawn front and back crouch would read better.
+**Evidence (proven by recordings on the GPU rig, #1247):** the snarl leads the jaws by 433 to 578 ms in 12 wind-ups; the still wolf's sprite goes down 9 screen px at 1920x1080 and back; `pnpm clip:gate` 10 of 10 on the side leap. How it reads and sounds is the owner's call. With reduced motion and the sound off, a bite from above or below shows next to nothing.
+**Retry when:** a player is bitten without having seen or heard it coming. Tree: none: screen and sound feedback only. Model: Claude Sonnet 5.5.
+
+## 2026-12-09 ✅ The flat animal at the valley's left edge was the engine trial's stand-in: the game's valley makes none
+**What:** the painted mount made its harness animal (a two-colour shape) on every painted land, at the leftmost free tile; players saw it by the camp's reed bank. `buildStandIn` makes it on trial pages only, not with `base=1` (the game).
+**Result:** the same still before and after (tile 5,25, 13:00): the shape and its shadow are gone. **Why:** proven (the scene's object list at that point named `painted:lynx-idle-down`).
+**Retry when:** the painted valley needs an animal of its own: it comes from the kit's creatures, not from this stand-in. Model: Claude Sonnet 5.5 · branch fix/flat-animal-shapes-edge.

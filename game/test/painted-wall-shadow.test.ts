@@ -1,6 +1,6 @@
 /**
  * The figure behind a painted land's wall (public #1047): her cast shadow lies under the walls' strips and reaches past her own frame, so the wall in front of her is asked about the
- * shadow's box too. Without that the morning and evening shadow was drawn on the wall's face from behind it.
+ * shadow's box too. Without that the morning and evening shadow was drawn on the wall's face from behind it. The same holds for every moving caster, an animal as much as her.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedMount } from '../src/painted';
@@ -15,12 +15,23 @@ vi.mock('phaser', () => {
 const unit = { x: 0, y: 0, w: 512, h: 512 };
 
 /** Runs the strips' step for one figure at world (50, 25), 16 x 20 world px, and the box her shadow covers; returns the rectangles shown. */
-function strips(rects: OccRect[], shade?: { x: number; y: number; displayWidth: number; displayHeight: number }): number[] {
+type Box = { x: number; y: number; displayWidth: number; displayHeight: number };
+
+function strips(rects: OccRect[], shade?: Box, others: { depth: number; shade: Box }[] = []): number[] {
   const player = { texture: { key: 'chars/walker' }, frame: { cutWidth: 16, cutHeight: 20 }, x: 50, y: 25, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, displayWidth: 16, displayHeight: 20, depth: 25, flipX: false, visible: true };
   const image = { setCrop: () => image, setDepth: () => image, setVisible: () => image };
   const mount = {
     occ: new OccIndex({ format: 1, scene: 't', rects }, [unit]),
-    world: { children: { list: [player] }, player, cast: { ownShadowOf: () => shade } },
+    world: {
+      children: { list: [player] },
+      player,
+      cast: {
+        eachOwnShadow: (fn: (caster: { depth: number }, shadow: Box) => void) => {
+          if (shade) fn(player, shade);
+          for (const o of others) fn({ depth: o.depth }, o.shade);
+        },
+      },
+    },
     origin: [0, 0],
     stripWant: new Set<number>(),
     stripAsk: new Set<number>(),
@@ -53,5 +64,16 @@ describe('the walls over her cast shadow', () => {
 
   it('draws no strip there when no shadow shows', () => {
     expect(strips([front])).toEqual([]);
+  });
+});
+
+describe('the walls over an animal\'s cast shadow', () => {
+  it('draws the wall in front of the animal over its shadow, while hers is elsewhere', () => {
+    expect(strips([front], undefined, [{ depth: 25, shade: shadow }])).toEqual([0]);
+  });
+
+  it('asks at the animal\'s own depth, not hers: a wall behind the animal stays under its shadow', () => {
+    // the animal stands in front of both walls (its foot row is below theirs), she behind the second
+    expect(strips([behind, front], undefined, [{ depth: 40, shade: shadow }])).toEqual([]);
   });
 });

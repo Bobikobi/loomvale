@@ -5,7 +5,7 @@ export type SfxId =
   | 'strike' | 'crack' | 'snap' | 'tug' | 'rustle' | 'pluck' | 'dig' | 'thud' | 'douse'
   | 'hammer' | 'sizzle' | 'coin' | 'pickup' | 'ui' | 'back' | 'miss' | 'good'
   | 'perfect' | 'step' | 'whisper' | 'bell' | 'click' | 'voice' | 'growl' | 'safe'
-  | 'wings' | 'plop' | 'journal' | 'howl';
+  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl';
 
 export interface SfxOptions {
   pan?: number;
@@ -77,6 +77,7 @@ export function playSfx(
     case 'click': return click(context, output, when);
     case 'voice': return playVoice(context, output, when, detune);
     case 'growl': return growl(context, output, when, detune);
+    case 'snarl': return growl(context, output, when, detune - 200, SNARL_CUT);
     case 'howl': return howl(context, output, when, detune);
     case 'safe': return safe(context, output, when, detune);
     case 'wings': return wings(context, output, when);
@@ -124,9 +125,12 @@ function plop(context: BaseAudioContext, out: AudioNode, at: number, detune: num
   return 0.14;
 }
 
-/** A predator has seen the player: a low growl that rises and sinks, rasping, over a breath of noise. */
-function growl(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
-  const length = 0.75;
+/** The wind-up's snarl is the growl cut to this share of its length, and two semitones lower. */
+const SNARL_CUT = 0.45;
+
+/** A predator has seen the player: a low growl that rises and sinks, rasping, over a breath of noise. `cut` shortens it. */
+function growl(context: BaseAudioContext, out: AudioNode, at: number, detune: number, cut = 1): number {
+  const length = 0.75 * cut;
   const filter = context.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = 520;
@@ -142,21 +146,21 @@ function growl(context: BaseAudioContext, out: AudioNode, at: number, detune: nu
   shake.connect(depth).connect(rasp.gain);
   const envelope = context.createGain();
   envelope.gain.setValueAtTime(0, at);
-  envelope.gain.linearRampToValueAtTime(0.55, at + 0.08);
-  envelope.gain.setValueAtTime(0.55, at + 0.45);
+  envelope.gain.linearRampToValueAtTime(0.55, at + 0.08 * cut);
+  envelope.gain.setValueAtTime(0.55, at + 0.45 * cut);
   envelope.gain.linearRampToValueAtTime(0, at + length);
   const voice = context.createOscillator();
   voice.type = 'sawtooth';
   voice.detune.value = detune;
   voice.frequency.setValueAtTime(72, at);
-  voice.frequency.linearRampToValueAtTime(94, at + 0.25);
+  voice.frequency.linearRampToValueAtTime(94, at + 0.25 * cut);
   voice.frequency.linearRampToValueAtTime(60, at + length);
   voice.connect(filter).connect(rasp).connect(envelope).connect(out);
   voice.start(at);
   shake.start(at);
   voice.stop(at + length);
   shake.stop(at + length);
-  noiseBurst(context, out, at, 0.55, 'bandpass', 380, 0.12);
+  noiseBurst(context, out, at, 0.55 * cut, 'bandpass', 380, 0.12);
   return length;
 }
 

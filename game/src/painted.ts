@@ -30,7 +30,8 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour,
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
-import type { ShineData } from './painted-shine-core';
+import { PaintedFlecks } from './painted-flecks';
+import { SWEEP, faceGain, travelOf, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
@@ -233,8 +234,8 @@ interface WorldShape extends Phaser.Scene {
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
     of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving' } | undefined;
-    /** a moving caster's own shadow as it shows now (the figure's, for the walls over it) */
-    ownShadowOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Phaser.GameObjects.Image | undefined;
+    /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
+    eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
   };
 }
@@ -902,6 +903,8 @@ export class PaintedMount {
   private cloudShade?: CloudShade;
   /** the shine of glass, metal and wet stone (painted-shine.ts) */
   private shine?: PaintedShine;
+  /** the leaves' flicker (painted-flecks.ts) */
+  private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
   private overcast = false;
   private clouds = true;
@@ -1454,12 +1457,7 @@ export class PaintedMount {
 
     this.buildFog(x, y);
 
-    const start = this.firstFree();
-    this.animalAt = [start[0], start[1]];
-    this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
-    w.noCast.add(this.animal);
-    this.showAnimal('idle-down', 0);
-    this.placeAnimal(start[0], start[1]);
+    this.buildStandIn();
   }
 
   /**
@@ -1502,6 +1500,13 @@ export class PaintedMount {
       () => performance.now(),
       STREAM,
     );
+    this.buildStandIn();
+  }
+
+  /** The trial block's stand-in animal, a flat two-colour shape for the harness to walk. The valley the game plays (`base=1`) has no such creature. */
+  private buildStandIn(): void {
+    if (this.baseMode) return;
+    const w = this.world;
     const start = this.firstFree();
     this.animalAt = [start[0], start[1]];
     this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
@@ -1765,13 +1770,12 @@ export class PaintedMount {
       }
       for (const id of c.ids) want.add(id);
     }
-    // her cast shadow lies under the strips' depths and reaches past her frame: the walls in front of her are asked about the shadow's box too, at her depth
-    const shade = occ && w.cast?.ownShadowOf(w.player);
-    if (shade) {
+    // a moving caster's shadow (hers, an animal's) lies under the strips' depths and reaches past its frame: the walls in front of the caster are asked about the shadow's box too, at its depth
+    if (occ) w.cast?.eachOwnShadow((caster, shade) => {
       const left = (shade.x - ox) * ART;
       const top = (shade.y - oy) * ART;
-      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, w.player.depth - oy, ART, want);
-    }
+      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, caster.depth - oy, ART, want);
+    });
     for (const [id, st] of this.stripImgs) {
       if (want.has(id)) continue;
       st.im.setVisible(false);
@@ -3733,14 +3737,24 @@ export class PaintedMount {
   /** The shine's step: the hour's sun and the strength of it where each piece stands (the weather's share, less the cloud over it). */
   private stepShine(): void {
     const l = this.lit;
+    const cam = this.world.cameras.main;
+    if (this.still) {
+      // the river's dashes of light are the sun's as the glass's glint is, and the view's travel winks them
+      this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
+      this.still.travel = travelOf(cam.scrollX, cam.scrollY) / SWEEP.travel;
+    }
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id]);
+      this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
     const nosun = this.hold.has('nosun');
-    this.shine.step(true, l.elev, l.sun, l.sl, (x, y) => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y))));
+    const move = this.hold.has('nosweep') ? undefined : { travel: travelOf(cam.scrollX, cam.scrollY), seconds: this.waterTime };
+    const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
+    this.shine.step(true, l.elev, l.sun, l.sl, strength, move);
+    this.flecks?.step(!!move && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
   }
 
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
