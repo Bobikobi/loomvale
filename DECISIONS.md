@@ -6132,6 +6132,28 @@ Model: Claude Opus 5.5.
 **Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
 **Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.
 
+## 2026-12-09 ✅ The bag is a grid, and each thing takes cells by its size; weight still sets the pace (the owner)
+
+**What:** places become cells on a grid that comes from what is on the back.
+- No bag is 4x3, the satchel 6x4, the frame pack 6x6. These are the owner's 12 / 24 / 36 of 2026-10-23 kept as areas.
+- Each item has a footprint (`size`, 1x1 by default). Only 1x1 things stack, ten to a cell.
+- Two new kernel actions: `arrange` and `sort`.
+- The spec is docs/team/NEXT.md "bag-grid-by-size".
+
+**Why:** the owner, 08.12: "a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares"; asked whether the weight bar stays, he said "כן". Weight and room keep their two jobs (DECISIONS 2026-10-23).
+
+**Defaults taken by the manager, not asked:**
+- the human's +2 places become +1 column (satchel 28, frame pack 42);
+- the storage chest's +10 becomes +1 row;
+- no rotation;
+- the footprint table in the spec.
+
+**Retry when:**
+- the opening's simulated player needs a sale at Pell's that it did not need before;
+- a playtest finds sorting by hand a chore rather than a game;
+- the human's column proves plainly stronger than the other races' facts.
+
+Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/schools/handcraft.json`). Model: claude-opus-5-5.
 ## 2026-12-08 ✅ No mark over a winding-up wolf: its own motion and a snarl warn (the owner; amends the wolf's wind-up entry of 2026-12-08)
 **What:** the three red strokes are gone in every case. The warning of a side bite is the crouch of the leap sheet, of a front or back bite the snap's draw back, planned 500 ms ahead (`WARN_AHEAD_MS`). A short low snarl (the growl cut to 0.45 of its length, two semitones lower) sounds from the wolf as each wind-up begins; a feint's bluff is silent. A wolf that keeps its den, and every wolf under reduced motion, takes a still wind-up for the last 500 ms before its bite: beside the player the side sheet's crouch pose. With the player above or below, it keeps its facing and its eyes and is lowered 3 sheet pixels, the paws on their line (the front and back snap too, until it lunges); reduced motion holds the stance without the sink (the manager). ❌ The side crouch for a player above or below: the wolf turned away from them, lost its red eyes and read fainter. The side wind-up (leap, feint and held) holds the sheet's second frame, head down and shoulders hunched, not the third, already rising; the still stance holds the frame with the head lowest (after the owner's motion reference). The "!" and the growl of first sight stay. Blows, streak and their sounds are unchanged.
 **Left open:** `/play3d/` has no mark and gets no snarl yet (its wolf bites on the same clock). The "!" is with the owner. Only side sheets crouch; a 3 px sink is slight, and a drawn front and back crouch would read better.
