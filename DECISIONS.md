@@ -6095,6 +6095,11 @@ Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at 
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
 
+## 2026-12-08 ✅ A sunk stone's ground lip also thins the dark rows it bares; what stays dark on the rubble st582 is its painted underside
+- **Found:** the lip softened an outline only where it started at the piece's very bottom. Under the left stones of st582 the bottom row is a lighter sandy rim, so the cut removed the rim and bared the dark rows above it.
+- **Result** (step in lightness at the bottom edge, no lip -> before -> now): 08:30 30.4 -> 28.2 -> 26.0, the worst tenth of columns 52.9 -> 52.1 -> 41.3; 13:00 18.7 -> 27.0 -> 23.8, worst tenth 48.2 -> 43.1 -> 34.2. The control stone st188 is slightly better too (16.5 and 31.4).
+- ❌ **Tried first on paper:** a lip under every stone of the cluster; the cluster is one solid piece, with only 3 columns that have a second underside.
+- **Retry when:** the piece is redrawn: what is left is shading painted on the stones, which a cut cannot take without damaging the drawing. Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ `clip:gate` also fails a planted paw that slides any way, not only along the path (amends the gate's slip ruling of the same day; the manager)
 
 The stride read the paw only along the path: a live walk with its paw lock off read 1-6% and passed while the paws slid at 54-58% of the ground speed in any direction. A new meta field, `planted_drift_art_px_per_s`, measured on the ground plane, has its own check, `foot-drift`, at the same 10% bar; a meta without it fails. With the lock on the same walk reads 3.8-9.9%, so one paw passes by a hair.
@@ -6126,6 +6131,12 @@ Model: Claude Opus 5.5.
 **Result:** with a wolf stood behind the town wall (tile 25, 4) at 18:30, 2,484 screen px of the wall at 1920x1080 lose the shadow that lay on them; the test with an animal fails without the change.
 **Why:** proven (the old and the new rule in one paused scene). Not covered: standing people, whose shadows are painted into the shared layer and have no image of their own; the shadow's root under the wall's ragged base (as on 2026-12-06).
 **Retry when:** a standing person's shadow is seen on a wall. **Model:** Claude Sonnet 5.5 · link: public #1047, follows #1133.
+
+## 2026-12-08 ✅ No mark over a winding-up wolf: its own motion and a snarl warn (the owner; amends the wolf's wind-up entry of 2026-12-08)
+**What:** the three red strokes are gone in every case. The warning of a side bite is the crouch of the leap sheet, of a front or back bite the snap's draw back, planned 500 ms ahead (`WARN_AHEAD_MS`). A short low snarl (the growl cut to 0.45 of its length, two semitones lower) sounds from the wolf as each wind-up begins; a feint's bluff is silent. A wolf that keeps its den, and every wolf under reduced motion, takes a still wind-up for the last 500 ms before its bite: beside the player the side sheet's crouch pose. With the player above or below, it keeps its facing and its eyes and is lowered 3 sheet pixels, the paws on their line (the front and back snap too, until it lunges); reduced motion holds the stance without the sink (the manager). ❌ The side crouch for a player above or below: the wolf turned away from them, lost its red eyes and read fainter. The side wind-up (leap, feint and held) holds the sheet's second frame, head down and shoulders hunched, not the third, already rising; the still stance holds the frame with the head lowest (after the owner's motion reference). The "!" and the growl of first sight stay. Blows, streak and their sounds are unchanged.
+**Left open:** `/play3d/` has no mark and gets no snarl yet (its wolf bites on the same clock). The "!" is with the owner. Only side sheets crouch; a 3 px sink is slight, and a drawn front and back crouch would read better.
+**Evidence (proven by recordings on the GPU rig, #1247):** the snarl leads the jaws by 433 to 578 ms in 12 wind-ups; the still wolf's sprite goes down 9 screen px at 1920x1080 and back; `pnpm clip:gate` 10 of 10 on the side leap. How it reads and sounds is the owner's call. With reduced motion and the sound off, a bite from above or below shows next to nothing.
+**Retry when:** a player is bitten without having seen or heard it coming. Tree: none: screen and sound feedback only. Model: Claude Sonnet 5.5.
 
 ## 2026-12-09 ✅ The flat animal at the valley's left edge was the engine trial's stand-in: the game's valley makes none
 **What:** the painted mount made its harness animal (a two-colour shape) on every painted land, at the leftmost free tile; players saw it by the camp's reed bank. `buildStandIn` makes it on trial pages only, not with `base=1` (the game).

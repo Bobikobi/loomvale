@@ -4,7 +4,7 @@
  * decides the bite; everything here is drawn around its clock (`nextBiteAt`), so the contact frame falls on the kernel's `hurt`.
  *
  * Times are game ms and come from the sheet's own data by phase (kit `creature_clip.phase_ms`: tell, strike, recover). The bite sheet
- * (`wolf_bite_left`, 13 frames): frames 0-1 sink, frame 2 is the crouch, 3-7 the paws are off the ground, the jaws shut half way
+ * (`wolf_bite_left`, 13 frames): frames 0-1 sink, frame 1 is the held low crouch, frame 2 pushes off, 3-7 the paws are off the ground, the jaws shut half way
  * through frame 6, 8-12 the landing and the stand. A place in the clip is counted in frames (`leapAt`).
  */
 import { seed } from './feel';
@@ -12,8 +12,8 @@ import { seed } from './feel';
 /** The crouch is held at least this long before the leap: the wind-up the player sees ahead (queue people fight-feel-easy). */
 export const CROUCH_MIN_MS = 250;
 
-/** The frames of the sheet: the first of the crouch, the first airborne, the first after the arc, and where the jaws shut (in frames). */
-export const BITE_FRAMES = { crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
+/** The frames of the sheet: the low crouch (head down, shoulders hunched), the push off it, the first airborne, the first after the arc, and where the jaws shut (in frames). */
+export const BITE_FRAMES = { low: 1, crouch: 2, up: 3, down: 8, contact: 6.5 } as const;
 
 /** How high the body rides over the ground at the top of the leap, in game px (the sheet's own rise is on top of this). */
 export const LEAP_PEAK_PX = 3;
@@ -64,6 +64,13 @@ export const SNAP = { px: 13, rest: 4, back: 3, windup: 250, draw: 160, strike: 
 
 /** From the snap's start to its contact, ms: planned this long before the kernel's bite. */
 export const SNAP_LEAD_MS = SNAP.windup + SNAP.strike;
+/**
+ * How far ahead of the kernel's bite a warning with no crouch of its own starts, ms: a front snap's, a den wolf's, and every one with
+ * reduced motion. Well over the 250 the player needs, since the bite's clock is sometimes read late.
+ */
+export const WARN_AHEAD_MS = 500;
+/** How far a wind-up with the player above or below lowers the wolf, in sheet pixels (`sinking`): its paws stay on their ground line. */
+export const SINK_PX = 3;
 
 /**
  * How far toward the figure the snapping wolf is drawn `elapsed` ms after the snap began, game px (negative while it draws back);
@@ -108,7 +115,7 @@ export function timingOf(clip: { phase_ms?: BiteTiming; frame_ms: number; frames
   return { tell: [tell, tell], strike: (BITE_FRAMES.contact - BITE_FRAMES.up) * clip.frame_ms, recover: (clip.frames - BITE_FRAMES.contact) * clip.frame_ms };
 }
 
-/** How long the two sinking frames take at the start of the tell, before the crouch holds: they move at the strike's own pace. */
+/** How long the sink takes at the start of the tell, before the low crouch holds: they move at the strike's own pace. */
 export function sinkMs(timing: Pick<BiteTiming, 'strike'>): number {
   return (BITE_FRAMES.crouch * timing.strike) / (BITE_FRAMES.contact - BITE_FRAMES.up);
 }
@@ -164,13 +171,15 @@ export function dueNow(plan: BitePlan, left: number, timing: Pick<BiteTiming, 's
 }
 
 /**
- * Where the clip is, counted in frames, `elapsed` ms after the leap began: the two sinking frames play, the crouch holds until the tell is
- * over, the paws leave the ground and the jaws shut `strike` later, they hold there for `stop` (the hit-stop, feel.ts `hitstopMs`), and the
+ * Where the clip is, counted in frames, `elapsed` ms after the leap began: the wolf drops into the low crouch and holds it, pushes off as the
+ * tell ends, the paws leave the ground and the jaws shut `strike` later, they hold there for `stop` (the hit-stop, feel.ts `hitstopMs`), and the
  * rest of the sheet plays over `recover`. At `frames` or more the clip is over.
  */
 export function leapAt(elapsed: number, tell: number, timing: Pick<BiteTiming, 'strike' | 'recover'>, stop: number, frames: number): number {
   const sink = sinkMs(timing);
-  if (elapsed < sink) return (elapsed / sink) * BITE_FRAMES.crouch;
+  if (elapsed < sink) return Math.min(BITE_FRAMES.low, (elapsed / sink) * BITE_FRAMES.crouch);
+  // the wolf holds low through the tell and pushes off just before the takeoff
+  if (elapsed < tell - sink / 2) return BITE_FRAMES.low;
   if (elapsed < tell) return BITE_FRAMES.crouch;
   const air = elapsed - tell;
   if (air < timing.strike) return BITE_FRAMES.up + (air / timing.strike) * (BITE_FRAMES.contact - BITE_FRAMES.up);
@@ -209,7 +218,7 @@ export function feintAt(elapsed: number, plan: BitePlan): { phase: 'crouch' | 'w
 
 /** The times a drawn wolf's bite is counted from (all on the scene's clock, ms); each is there only while its part plays. */
 export interface BiteClock {
-  /** `warn`: planned ahead of the kernel's bite, so its crouch is a warning (fight-feel.ts `windupShown`) */
+  /** `warn`: planned ahead of the kernel's bite, so its crouch is a warning (fight-feel.ts `windingUp`) */
   bite?: { start: number; plan: Pick<BitePlan, 'tell'>; warn?: boolean };
   feint?: { start: number };
   snap?: { start: number };
