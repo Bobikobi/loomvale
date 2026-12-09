@@ -213,3 +213,18 @@ export function edgeTintsFromHour(
   const colour: [number, number, number] = [(lit.sun[0] / top) * 255, (lit.sun[1] / top) * 255, (lit.sun[2] / top) * 255];
   return edgeTints(sunDirection(lit), colour, ground, Math.min(1, top));
 }
+
+/**
+ * The night's edge (the owner's pick of 07.12, hub card figure-edge-0712: "B" at night, today's edge at noon): a dark outline all round, the ground's own colour at a quarter, taken through the
+ * ground's night light. The edge copies are never lit by the engine while the lantern's pool multiplies them like the ground, so without that light a pale rim was multiplied up to a glare.
+ * `night` is the night's depth, 0 by day (the day's tints come back as they are) to 1 at full night; between the two the edge goes from one to the other. `light` is the light on a flat patch of ground.
+ */
+export function nightEdge(tints: number[], ground: readonly [number, number, number], light: readonly [number, number, number], night: number): number[] {
+  const k = Math.max(0, Math.min(1, night));
+  if (k === 0) return tints;
+  const dark = [0, 1, 2].map((c) => ground[c]! * 0.25 * Math.min(1, light[c]!)) as [number, number, number];
+  return tints.map((t) => {
+    const day = [(t >> 16) & 255, (t >> 8) & 255, t & 255];
+    return packTint([0, 1, 2].map((c) => day[c]! + (dark[c]! - day[c]!) * k) as [number, number, number]);
+  });
+}

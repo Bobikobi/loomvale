@@ -893,6 +893,90 @@
    "score": 1.095
   },
   {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k fails gate a and gate c and gate e",
+   "score": 3.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k fails gate a and gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2 fails gate a and gate c",
+   "score": 1.667
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k fails gate a and gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2 fails gate a and gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2 fails gate a and gate c",
+   "score": 6.667
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k fails gate a and gate c",
+   "score": 4.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k fails gate a and gate c",
+   "score": 2.667
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k fails gate a and gate c",
+   "score": 2
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2 fails gate a and gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k fails gate e",
+   "score": 1.004
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3 fails gate a and gate c",
+   "score": 1.333
+  },
+  {
    "id": "gate:feat-figure-moves/figure-moves/set-b/elf/die-back",
    "row": null,
    "by": "gate",
@@ -1409,90 +1493,6 @@
    "by": "gate",
    "label": "feat-figure-moves/figure-moves/set/human/run-left fails gate a and gate c",
    "score": 4
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/elf/carry-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/elf/carry-front fails gate a",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/elf/lift-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/elf/lift-front fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/elf/lift-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/elf/lift-left fails gate a",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/human/carry-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/human/carry-back fails gate a",
-   "score": 2.333
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/human/carry-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/human/carry-front fails gate a",
-   "score": 3
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/human/carry-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/human/carry-left fails gate a",
-   "score": 4.333
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/human/lift-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/human/lift-front fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/human/lift-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/human/lift-left fails gate a",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/skeleton/carry-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/skeleton/carry-back fails gate a and gate e",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/skeleton/carry-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/skeleton/carry-left fails gate a and gate e",
-   "score": 2
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/skeleton/lift-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/skeleton/lift-front fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-stone-art/stone-art/set/skeleton/lift-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-stone-art/stone-art/set/skeleton/lift-left fails gate a",
-   "score": 1.333
   }
  ],
  "blind_spots": [
@@ -1696,9 +1696,9 @@
  "known_misses": [],
  "separation": {
   "worst_liked": 1,
-  "best_rejected": 1.019,
-  "margin": 0.019,
+  "best_rejected": 1.004,
+  "margin": 0.004,
   "separates": true
  },
- "finding": "separates: every liked result scores at most 1, every rejected one at least 1.019 (margin 0.019). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
+ "finding": "separates: every liked result scores at most 1, every rejected one at least 1.004 (margin 0.004). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
 }

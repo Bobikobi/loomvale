@@ -42,7 +42,6 @@ describe('the schema refuses a creature clip that cannot be played, naming the f
   });
 
   test('a verb or view that is not drawn, and a field the schema does not know', () => {
-    expect(refuse('verb', 'bite').some((i) => i.path.endsWith('/creature_clip/verb'))).toBe(true);
     expect(refuse('verb', 'strike').some((i) => i.path.endsWith('/creature_clip/verb'))).toBe(true);
     expect(refuse('view', 'right').some((i) => i.path.endsWith('/creature_clip/view'))).toBe(true);
     expect(refuse('race', 'core/human').length).toBeGreaterThan(0);
@@ -57,9 +56,16 @@ describe('the schema refuses a creature clip that cannot be played, naming the f
   });
 
   test('the standing verbs of an animal, and a lead that is a whole number of frames', () => {
-    for (const verb of ['graze', 'drink', 'alert']) expect(refuse('verb', verb), verb).toEqual([]);
+    for (const verb of ['graze', 'drink', 'alert', 'run']) expect(refuse('verb', verb), verb).toEqual([]);
     for (const bad of [0, 64, 1.5, '3', null]) expect(refuse('lead', bad).some((i) => i.path.endsWith('/creature_clip/lead')), JSON.stringify(bad)).toBe(true);
     expect(refuse('lead', 3)).toEqual([]);
+  });
+
+  test('a bite is a verb, and its root motion is a whole number of frame pixels', () => {
+    expect(refuse('verb', 'bite')).toEqual([]);
+    for (const bad of [-129, 129, -24.5, '-24', null]) expect(refuse('root_dx', bad).some((i) => i.path.endsWith('/creature_clip/root_dx')), JSON.stringify(bad)).toBe(true);
+    for (const ok of [-24, 0, 24]) expect(refuse('root_dx', ok), String(ok)).toEqual([]);
+    expect(refuse('root_dx', undefined)).toEqual([]);
   });
 
   test('a still names its creature with an id', () => {

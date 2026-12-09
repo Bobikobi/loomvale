@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { baseEdgeRgb, edgeTints, edgeTintsFromHour, packTint, sunDirection } from '../src/painted-sun-edge.js';
+import { baseEdgeRgb, edgeTints, edgeTintsFromHour, nightEdge, packTint, sunDirection } from '../src/painted-sun-edge.js';
 
 /** Unpack a tint number into [r, g, b]. */
 const unpack = (t: number): [number, number, number] => [(t >> 16) & 0xff, (t >> 8) & 0xff, t & 0xff];
@@ -213,5 +213,23 @@ describe('edgeTintsFromHour', () => {
     // Not all eight are the same (there must be sun-side vs far-side difference)
     const unique = new Set(tints);
     expect(unique.size).toBeGreaterThan(1);
+  });
+});
+
+describe('nightEdge', () => {
+  const grounds: [number, number, number][] = [[10, 12, 6], [60, 72, 16], [74, 74, 74], [160, 150, 110], [255, 255, 255]];
+  const lights: [number, number, number][] = [[0, 0, 0], [0.18, 0.2, 0.3], [0.5, 0.5, 0.6], [1.4, 1.2, 1]];
+  test('at full night the edge is never brighter than the ground under it, in any channel', () => {
+    for (const g of grounds) {
+      for (const l of lights) {
+        for (const t of nightEdge(edgeTintsFromHour(undefined, g, null), g, l, 1)) {
+          unpack(t).forEach((v, c) => expect(v).toBeLessThanOrEqual(Math.round(g[c]! * Math.min(1, l[c]!))));
+        }
+      }
+    }
+  });
+  test('by day the tints come back as they are', () => {
+    const day = edgeTintsFromHour(undefined, [60, 72, 16], null);
+    expect(nightEdge(day, [60, 72, 16], [1, 1, 1], 0)).toBe(day);
   });
 });

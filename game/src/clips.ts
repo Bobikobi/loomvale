@@ -173,13 +173,22 @@ export const RUN_CYCLE_FALLBACK_PX = 320;
 /** The sneak clip is the same kind of loop (6 poses of a low creep): a cycle shorter than the walk's, read off the picture by eye. */
 export const SNEAK_CYCLE_OVER_WALK = 0.7;
 
+/** The run is twice the walk's pace (`gait.run_div` 2): a run with no sheet of its own lays the jog's poses by half the distance walked, so they come at the jog's rate. */
+const JOG_RATE_IN_RUN = 0.5;
+
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
 
-/** The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. */
+/**
+ * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
+ * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
+ * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
+ */
 export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number): (Found & { frame: number }) | undefined {
-  const found = clipFor(sprites, GAIT_VERB[gait], race, dir);
+  const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
+  const found = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
   if (!found) return undefined;
-  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(walked, found.poseTravel * found.frames, found.frames) };
+  // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
+  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
   if (gait !== 'run' && gait !== 'sneak') return undefined;
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
@@ -224,7 +233,7 @@ export type ClipTrace =
 
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean } | null = null;
+  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number } } | null = null;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -246,6 +255,13 @@ export class ClipPlayer {
     this.trace?.push({ e: 'start', key: found.key, at: now, frames: found.frames, frameMs: found.frame_ms, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}) });
   }
 
+  /** Begins a clip on its `frame` and holds it there `holdMs`: a blow the kernel has already landed is seen at its contact (fight-feel.ts). */
+  land(found: Found, now: number, frame: number, holdMs: number): void {
+    const at = frame * found.frame_ms;
+    this.start(found, now - at);
+    if (this.run) this.run.hold = { at, ms: holdMs };
+  }
+
   /** Ends the clip without a word: the caller puts the figure back. */
   stop(): void {
     this.run = null;
@@ -255,7 +271,9 @@ export class ClipPlayer {
   frameAt(now: number): { found: Found; frame: number } | undefined {
     const r = this.run;
     if (!r) return undefined;
-    const frame = clipFrame(now - r.start, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
+    let age = now - r.start;
+    if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
+    const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
       this.run = null;
       this.trace?.push({ e: 'end', at: now });
@@ -308,6 +326,10 @@ export interface FoundCreature {
   h: number;
   /** the clip's fit as a share (`fit_permille` over 1000, 1 when it has none) */
   fit: number;
+  /** root motion of a one-shot clip (kit `creature_clip.root_dx`), in sheet pixels along x, negative toward the sheet's left; 0 without one */
+  root_dx: number;
+  /** a bite's time by phase (kit `creature_clip.phase_ms`); none on every other clip */
+  phase_ms?: { tell: readonly [number, number]; strike: number; recover: number };
   /** the sheet pixel the eye (or the middle of the eyes) is at, where the view shows one; the middle top of the figure from behind */
   head?: readonly [number, number];
 }
@@ -326,13 +348,75 @@ export function creatureClipFor(sprites: CreatureSprites, creature: string, verb
   const info = key === undefined ? undefined : sprites[key];
   const c = info?.creature_clip;
   if (key === undefined || !info || !c) return undefined;
-  return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, ...(c.head ? { head: c.head } : {}) };
+  return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, root_dx: c.root_dx ?? 0, ...(c.phase_ms ? { phase_ms: c.phase_ms } : {}), ...(c.head ? { head: c.head } : {}) };
 }
 
 /** The frame of a creature's sheet `elapsed` ms after it entered the verb: the lead's frames once, then a loop of the frames after them. */
 export function creatureFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
   const n = Math.max(0, Math.floor(elapsed / c.frame_ms));
   return n < c.frames ? n : c.lead + ((n - c.lead) % (c.frames - c.lead));
+}
+
+/**
+ * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
+ * above or below it, nothing otherwise (a tie, or the wolf standing on the player, included): only the side view of the bite is drawn, so
+ * the code lunge plays then.
+ */
+export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
+  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+}
+
+/** How long a creature's drawn root motion takes to ease out, in ms, once the creature backs off from where the leap landed. */
+export const ROOT_EASE_MS = 300;
+
+/**
+ * Where a one-shot clip leaves the creature, in world units along x: its `root_dx` in sheet pixels at the sheet's scale, mirrored when
+ * the sheet is drawn flipped (a right-facing wolf leaps toward the right). The world draws the stand there when the clip ends.
+ */
+export function rootShift(c: Pick<FoundCreature, 'root_dx' | 'flip'>, scale: number): number {
+  return c.root_dx * scale * (c.flip ? -1 : 1);
+}
+
+/**
+ * Where a wolf rests before a bite so the bite ends no nearer the player than the edge of the tile beside them (the manager's check on
+ * the leap clip, 07.12): the kernel may put the wolf on the player's own tile, and its lunge or leap then draws it over the figure.
+ * `dx` and `dy` are the wolf's feet minus the player's feet in world px; `clearX` is how far from the player's middle a wolf beside them
+ * must rest (half a tile, the head's reach past its feet, and the travel the bite adds), `clearY` the same above or below (a tile, and
+ * the lunge). Along the axis the wolf is further on it is pushed back, away from the player, to that distance; it is left where it
+ * is when it already rests clear, and always when it is a tile or more off on the other axis. `heading` says which way it came when it
+ * stands exactly on the player. Returns the push to add to the wolf's place, in world px.
+ */
+export function biteStand(dx: number, dy: number, clearX: number, clearY: number, tile: number, heading: readonly [number, number]): [number, number] {
+  // exactly on the player's tile the wolf is pushed back along the way it came
+  const side = dx === 0 && dy === 0 ? Math.abs(heading[0]) > Math.abs(heading[1]) : Math.abs(dx) >= Math.abs(dy);
+  if (side) {
+    if (Math.abs(dy) >= tile || Math.abs(dx) >= clearX) return [0, 0];
+    const dir = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+    return [dir * clearX - dx, 0];
+  }
+  if (Math.abs(dx) >= tile || Math.abs(dy) >= clearY) return [0, 0];
+  const dir = dy !== 0 ? Math.sign(dy) : heading[1] !== 0 ? -Math.sign(heading[1]) : -1;
+  return [0, dir * clearY - dy];
+}
+
+/**
+ * The wolf's drawn hold-back moves to a new place at most this fast, in game px a second: where it rests changes as it comes round
+ * the player, and it goes there rather than jumping.
+ */
+export const BACK_PX_S = 64;
+
+/** The hold-back `ms` later, on its way from `from` to `to`. */
+export function easeBack(from: readonly [number, number], to: readonly [number, number], ms: number): [number, number] {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const far = Math.hypot(dx, dy);
+  const step = (BACK_PX_S * ms) / 1000;
+  return far <= step ? [to[0], to[1]] : [from[0] + (dx * step) / far, from[1] + (dy * step) / far];
+}
+
+/** The share of a root shift still held `walked` ms after the creature set off: 1 while it stands, easing to 0 over `ROOT_EASE_MS`. */
+export function rootHeld(walked: number): number {
+  return walked <= 0 ? 1 : walked >= ROOT_EASE_MS ? 0 : 1 - walked / ROOT_EASE_MS;
 }
 
 /**
@@ -351,6 +435,30 @@ export class WalkWatch {
     this.last = [at[0], at[1]];
     return now - this.movedAt < this.hold;
   }
+}
+
+/**
+ * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk
+ * named here is played by the distance its body is drawn moving, so the paws hold the ground at every pace; the rest keep their frame time.
+ */
+export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': 5 };
+
+/** The most poses a second a walk shows: two screen frames a pose at 60 Hz. */
+const STRIDE_POSES_PER_S = 30;
+
+/** A walking body's place in its stride: where and when it was last drawn, and the poses it has gone through. */
+export interface Stride {
+  at: readonly [number, number];
+  now: number;
+  poses: number;
+}
+
+/** The stride after the body is drawn at `at` (world units; `unit` is the world units of one sheet px). A jump of more than a tile is a placing, not a walk. */
+export function strideOn(was: Stride | undefined, at: readonly [number, number], now: number, step: number, unit: number): Stride {
+  if (!was) return { at, now, poses: 0 };
+  const moved = Math.hypot(at[0] - was.at[0], at[1] - was.at[1]) / unit;
+  const poses = moved > 64 ? was.poses : was.poses + Math.min(moved / step, ((now - was.now) * STRIDE_POSES_PER_S) / 1000);
+  return { at, now, poses };
 }
 
 /**

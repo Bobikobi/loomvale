@@ -3,7 +3,8 @@
  * problem on the way: who may write which type where, duplicate ids, and
  * references to things that do not exist.
  */
-import { dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   type BoardEntry,
   type Bundle,
@@ -25,6 +26,7 @@ import {
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
+import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
 
@@ -443,7 +445,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
               ...(s.ramps ? { ramps: s.ramps } : {}),
               ...(s.stride ? { stride: { travel_mpx: s.stride.travel_mpx, anchor: [s.stride.anchor[0], s.stride.anchor[1]] as [number, number] } } : {}),
               ...(s.clip ? { clip: { ...s.clip, anchor: [s.clip.anchor[0], s.clip.anchor[1]] as [number, number], ...(s.clip.hand === undefined ? {} : { hand: s.clip.hand.map((h) => [h[0], h[1]] as [number, number]) }) } } : {}),
-              ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, ...(s.creature_clip.lead === undefined ? {} : { lead: s.creature_clip.lead }), anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
+              ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, ...(s.creature_clip.lead === undefined ? {} : { lead: s.creature_clip.lead }), anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.root_dx === undefined ? {} : { root_dx: s.creature_clip.root_dx }), ...(s.creature_clip.phase_ms === undefined ? {} : { phase_ms: { tell: [s.creature_clip.phase_ms.tell[0], s.creature_clip.phase_ms.tell[1]] as [number, number], strike: s.creature_clip.phase_ms.strike, recover: s.creature_clip.phase_ms.recover } }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
               ...(s.still_of === undefined ? {} : { still_of: s.still_of }),
               // read by the scale check (tools/src/kit/scale.ts); the bundle does not carry it
               ...(s.scale === undefined ? {} : { scale: s.scale }),
@@ -466,7 +468,10 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
   for (const [kitId, kit] of Object.entries(kits)) {
     for (const [name, s] of Object.entries(kit.sprites)) {
       // `clip`, `creature_clip` and `still_of` ride on the entry for the client (game/src/clips.ts reads them); the kernel's SpriteInfo does not name them
-      sprites[`${kitId}:${name}`] = { url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+      // `normal`: the sheet's normal map is there for the lights (game/src/normal-maps.ts); pnpm check refuses a covered sprite without a current one
+      const normal = normalsCover(kitId, name) && existsSync(join(kit.dir, normalFileOf(s.file)));
+      sprites[`${kitId}:${name}`] = {
+        ...(normal ? { normal: true as const } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
     }
   }
 

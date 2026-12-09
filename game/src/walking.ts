@@ -8,6 +8,7 @@ import { type Bundle, type Gait, type Hazard, type PublicState, type Tile, type 
 
 import { DIRS, type Dir } from './input';
 import type { GameSession } from './session-surface';
+import { nextBiteAt } from './telegraph';
 
 type Walkable = ReturnType<typeof makeWalkable>;
 
@@ -177,6 +178,109 @@ export function trunkDiscsOf(feet: readonly (readonly [number, number, number])[
 export function pushOutOfDiscs(x: number, y: number, discs: readonly Disc[]): [number, number] {
   const [px, py] = resolveDiscs(x, y, discs);
   return [px, py];
+}
+
+/** Whether the body box centred at (x, y) clears every disc and stands only on tiles the walk opens (each tile asked on its own, from itself). */
+export function boxFree(x: number, y: number, open: Open, discs: readonly Disc[]): boolean {
+  const [px, py] = pushOutOfDiscs(x, y, discs);
+  if (px !== x || py !== y) return false;
+  const last = (v: number, half: number) => Math.floor((v + half - 1e-6) / ART_PX);
+  for (let tx = Math.floor((x - BODY_BOX.w / 2) / ART_PX); tx <= last(x, BODY_BOX.w / 2); tx++) {
+    for (let ty = Math.floor((y - BODY_BOX.h / 2) / ART_PX); ty <= last(y, BODY_BOX.h / 2); ty++) if (!open(tx, ty, [tx, ty])) return false;
+  }
+  return true;
+}
+
+/** The eight directions a held key or a stick's snap can walk, as unit steps. */
+const ROUTE_STEPS: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+/**
+ * A walk for the body box over the trunk discs and the walk's tiles (public #1019): the tile planner sees tiles, and a tile a trunk shuts to the 28 px box looks open to it.
+ * The search runs over box centres `grid` art px apart from `start` (A*, eight directions, no corner cut), to the first centre inside `goal`, and returns the corners of the walk
+ * as runs: each point is where a run in one direction ends (`dir` is that run's unit step), so a held key or a stick snapped to eight ways walks it. Undefined when the box cannot get there.
+ * Pure: `free` answers one centre (boxFree over a scene's discs and the tile rule).
+ */
+export function boxRoute(
+  start: readonly [number, number],
+  goal: { tile: readonly [number, number] },
+  free: (x: number, y: number) => boolean,
+  grid = 8,
+  limit = 200_000,
+): { x: number; y: number; dir: readonly [number, number] }[] | undefined {
+  const mid: [number, number] = [goal.tile[0] * ART_PX + ART_PX / 2, goal.tile[1] * ART_PX + ART_PX / 2];
+  const inGoal = (x: number, y: number): boolean => Math.floor(x / ART_PX) === goal.tile[0] && Math.floor(y / ART_PX) === goal.tile[1];
+  const key = (i: number, j: number): string => `${i},${j}`;
+  const at = (i: number, j: number): [number, number] => [start[0] + i * grid, start[1] + j * grid];
+  const h = (i: number, j: number): number => {
+    const [x, y] = at(i, j);
+    return Math.hypot(x - mid[0], y - mid[1]);
+  };
+  const g = new Map<string, number>([[key(0, 0), 0]]);
+  const from = new Map<string, [number, number] | null>([[key(0, 0), null]]);
+  const closed = new Set<string>();
+  const heap: { f: number; i: number; j: number }[] = [{ f: h(0, 0), i: 0, j: 0 }];
+  const push = (n: { f: number; i: number; j: number }): void => {
+    heap.push(n);
+    for (let c = heap.length - 1; c > 0; ) {
+      const p = (c - 1) >> 1;
+      if (heap[p]!.f <= heap[c]!.f) break;
+      [heap[p], heap[c]] = [heap[c]!, heap[p]!];
+      c = p;
+    }
+  };
+  const pop = (): { f: number; i: number; j: number } => {
+    const top = heap[0]!;
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      for (let c = 0; ; ) {
+        let m = c;
+        for (const k of [2 * c + 1, 2 * c + 2]) if (k < heap.length && heap[k]!.f < heap[m]!.f) m = k;
+        if (m === c) break;
+        [heap[m], heap[c]] = [heap[c]!, heap[m]!];
+        c = m;
+      }
+    }
+    return top;
+  };
+  let steps = 0;
+  while (heap.length > 0 && steps++ < limit) {
+    const { i, j } = pop();
+    const k = key(i, j);
+    if (closed.has(k)) continue;
+    closed.add(k);
+    const [x, y] = at(i, j);
+    if (inGoal(x, y) && (i !== 0 || j !== 0 || free(x, y))) {
+      const cells: [number, number][] = [];
+      for (let c: [number, number] | null | undefined = [i, j]; c; c = from.get(key(c[0], c[1]))) cells.unshift(c);
+      const out: { x: number; y: number; dir: readonly [number, number] }[] = [];
+      for (let n = 1; n < cells.length; n++) {
+        const dir: [number, number] = [Math.sign(cells[n]![0] - cells[n - 1]![0]), Math.sign(cells[n]![1] - cells[n - 1]![1])];
+        const [px, py] = at(cells[n]![0], cells[n]![1]);
+        const prev = out[out.length - 1];
+        if (prev && prev.dir[0] === dir[0] && prev.dir[1] === dir[1]) {
+          prev.x = px;
+          prev.y = py;
+        } else out.push({ x: px, y: py, dir });
+      }
+      return out;
+    }
+    for (const [dx, dy] of ROUTE_STEPS) {
+      const ni = i + dx;
+      const nj = j + dy;
+      const nk = key(ni, nj);
+      if (closed.has(nk)) continue;
+      const [nx, ny] = at(ni, nj);
+      if (!free(nx, ny)) continue;
+      if (dx !== 0 && dy !== 0 && (!free(...at(i + dx, j)) || !free(...at(i, j + dy)))) continue;
+      const cost = (g.get(k) ?? 0) + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1) * grid;
+      if (cost >= (g.get(nk) ?? Infinity)) continue;
+      g.set(nk, cost);
+      from.set(nk, [i, j]);
+      push({ f: cost + h(ni, nj), i: ni, j: nj });
+    }
+  }
+  return undefined;
 }
 
 /** The push-out and the first disc that caused it. */
@@ -508,8 +612,11 @@ export class StandingReports {
       // must let the predator notice the standing player.
       this.saw.set(rule.id, held && s.state.player.chase === null ? false : watched);
     }
-    // a hunt bites by the clock: while one runs, a player standing still reports again twice a second
-    if (s.state.player.chase && still && s.tick - this.chaseTick >= 500) {
+    // a hunt bites by the clock: while one runs, a player standing still reports again twice a second, and at once when the next bite falls
+    // due, so the kernel's `hurt` (the flash, the flinch, the meter) comes with the drawn jaws and not up to half a second after them
+    const chase = s.state.player.chase;
+    const due = chase ? nextBiteAt(b, chase) : Infinity;
+    if (chase && still && (s.tick - this.chaseTick >= 500 || (s.tick >= due && this.chaseTick < due))) {
       this.chaseTick = s.tick;
       s.report(s.pos, true);
     }

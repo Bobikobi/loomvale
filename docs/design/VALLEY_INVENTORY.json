@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "739 rows (680 with art, 59 n/a): 5 16px, 306 rich, 265 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "775 rows (716 with art, 59 n/a): 1 16px, 310 rich, 292 drawn clip, 113 code-drawn, 0 missing",
   "counts": {
-    "16px": 5,
-    "rich": 306,
-    "drawn clip": 265,
-    "code-drawn": 104,
+    "16px": 1,
+    "rich": 310,
+    "drawn clip": 292,
+    "code-drawn": 113,
     "missing": 0,
     "n/a": 59
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 43,
-      "code-drawn": 47,
+      "drawn clip": 60,
+      "code-drawn": 66,
       "missing": 0,
       "n/a": 0
     },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 183,
-      "code-drawn": 57,
+      "drawn clip": 193,
+      "code-drawn": 47,
       "missing": 0,
       "n/a": 0
     },
@@ -91,16 +91,16 @@
       "n/a": 0
     },
     "npc": {
-      "16px": 2,
-      "rich": 0,
+      "16px": 0,
+      "rich": 2,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
       "n/a": 0
     },
     "npc clip": {
-      "16px": 2,
-      "rich": 0,
+      "16px": 0,
+      "rich": 2,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -156,8 +156,8 @@
     }
   },
   "sixteen_px_left": {
-    "total": 21,
-    "reached": 6,
+    "total": 17,
+    "reached": 2,
     "not_reached": [
       "chars/player_idle_down",
       "chars/player_left",
@@ -1220,6 +1220,36 @@
       "sheet": null
     },
     {
+      "id": "core/crow:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/crow:drink:back",
       "kind": "creature clip",
       "where": "-",
@@ -1310,6 +1340,36 @@
       "sheet": "content/kit/core/creatures/crow_idle_left.png"
     },
     {
+      "id": "core/crow:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/crow:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/crow:walk:back",
       "kind": "creature clip",
       "where": "-",
@@ -1343,29 +1403,59 @@
       "id": "core/hare:alert:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 13,
+      "note": "core/base-kit:creatures/hare_alert_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_alert_back.png"
     },
     {
       "id": "core/hare:alert:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 12,
+      "note": "core/base-kit:creatures/hare_alert_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_alert_front.png"
     },
     {
       "id": "core/hare:alert:left",
       "kind": "creature clip",
       "where": "-",
+      "state": "drawn clip",
+      "frames": 11,
+      "note": "core/base-kit:creatures/hare_alert_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/hare_alert_left.png"
+    },
+    {
+      "id": "core/hare:bite:back",
+      "kind": "creature clip",
+      "where": "-",
       "state": "code-drawn",
       "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
       "source": "content/core/map.json",
       "sheet": null
     },
@@ -1373,11 +1463,11 @@
       "id": "core/hare:drink:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_drink_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_drink_back.png"
     },
     {
       "id": "core/hare:drink:front",
@@ -1393,21 +1483,21 @@
       "id": "core/hare:drink:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 10,
+      "note": "core/base-kit:creatures/hare_drink_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_drink_left.png"
     },
     {
       "id": "core/hare:graze:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_graze_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_graze_back.png"
     },
     {
       "id": "core/hare:graze:front",
@@ -1423,11 +1513,11 @@
       "id": "core/hare:graze:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 10,
+      "note": "core/base-kit:creatures/hare_graze_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/hare_graze_left.png"
     },
     {
       "id": "core/hare:idle:back",
@@ -1458,6 +1548,36 @@
       "note": "core/base-kit:creatures/hare_idle_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/hare_idle_left.png"
+    },
+    {
+      "id": "core/hare:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_run_back",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/hare_run_back.png"
+    },
+    {
+      "id": "core/hare:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/hare:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/hare_run_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/hare_run_left.png"
     },
     {
       "id": "core/hare:walk:back",
@@ -1518,6 +1638,36 @@
       "note": "core/base-kit:creatures/roe_alert_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/roe_alert_left.png"
+    },
+    {
+      "id": "core/roe:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/roe:drink:back",
@@ -1610,6 +1760,36 @@
       "sheet": "content/kit/core/creatures/roe_idle_left.png"
     },
     {
+      "id": "core/roe:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_run_back",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe_run_back.png"
+    },
+    {
+      "id": "core/roe:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/roe:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/roe_run_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe_run_left.png"
+    },
+    {
       "id": "core/roe:walk:back",
       "kind": "creature clip",
       "where": "-",
@@ -1643,29 +1823,59 @@
       "id": "core/sparrow:alert:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/sparrow_alert_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_alert_back.png"
     },
     {
       "id": "core/sparrow:alert:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/sparrow_alert_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_alert_front.png"
     },
     {
       "id": "core/sparrow:alert:left",
       "kind": "creature clip",
       "where": "-",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/sparrow_alert_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/sparrow_alert_left.png"
+    },
+    {
+      "id": "core/sparrow:bite:back",
+      "kind": "creature clip",
+      "where": "-",
       "state": "code-drawn",
       "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
       "source": "content/core/map.json",
       "sheet": null
     },
@@ -1703,11 +1913,11 @@
       "id": "core/sparrow:graze:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/sparrow_graze_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_graze_back.png"
     },
     {
       "id": "core/sparrow:graze:front",
@@ -1723,11 +1933,11 @@
       "id": "core/sparrow:graze:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/sparrow_graze_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_graze_left.png"
     },
     {
       "id": "core/sparrow:idle:back",
@@ -1758,6 +1968,36 @@
       "note": "core/base-kit:creatures/sparrow_idle_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/sparrow_idle_left.png"
+    },
+    {
+      "id": "core/sparrow:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/sparrow:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/sparrow:walk:back",
@@ -1816,6 +2056,36 @@
       "state": "code-drawn",
       "frames": null,
       "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
       "source": "content/core/map.json",
       "sheet": null
     },
@@ -1910,6 +2180,36 @@
       "sheet": "content/kit/core/creatures/trout_idle_left.png"
     },
     {
+      "id": "core/trout:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/trout:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
       "id": "core/trout:walk:back",
       "kind": "creature clip",
       "where": "-",
@@ -1968,6 +2268,36 @@
       "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
       "source": "content/core/map.json",
       "sheet": null
+    },
+    {
+      "id": "core/wolf:bite:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:bite:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: a bite is a short lunge by code over the creature's own sheet",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:bite:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "drawn clip",
+      "frames": 13,
+      "note": "core/base-kit:creatures/wolf_bite_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/wolf_bite_left.png"
     },
     {
       "id": "core/wolf:drink:back",
@@ -2058,6 +2388,36 @@
       "note": "core/base-kit:creatures/wolf_idle_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/wolf_idle_left.png"
+    },
+    {
+      "id": "core/wolf:run:back",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:run:front",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
+    },
+    {
+      "id": "core/wolf:run:left",
+      "kind": "creature clip",
+      "where": "-",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "source": "content/core/map.json",
+      "sheet": null
     },
     {
       "id": "core/wolf:walk:back",
@@ -2633,31 +2993,31 @@
       "id": "core/elf:jog:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_jog_back",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_jog_back.png"
     },
     {
       "id": "core/elf:jog:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_jog_front",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_jog_front.png"
     },
     {
       "id": "core/elf:jog:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_jog_left",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_jog_left.png"
     },
     {
       "id": "core/elf:jump:back",
@@ -2873,11 +3233,11 @@
       "id": "core/elf:run:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_run_back",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_run_back.png"
     },
     {
       "id": "core/elf:run:front",
@@ -2893,11 +3253,11 @@
       "id": "core/elf:run:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/elf_run_left",
       "source": "content/core/races/elf.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/elf_run_left.png"
     },
     {
       "id": "core/elf:slow_walk:back",
@@ -4253,31 +4613,31 @@
       "id": "core/skeleton:jog:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_jog_back",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jog_back.png"
     },
     {
       "id": "core/skeleton:jog:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_jog_front",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jog_front.png"
     },
     {
       "id": "core/skeleton:jog:left",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_jog_left",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_jog_left.png"
     },
     {
       "id": "core/skeleton:jump:back",
@@ -4493,21 +4853,21 @@
       "id": "core/skeleton:run:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_run_back",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_run_back.png"
     },
     {
       "id": "core/skeleton:run:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 4,
+      "note": "core/base-kit:chars/skeleton_run_front",
       "source": "content/core/races/skeleton.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/skeleton_run_front.png"
     },
     {
       "id": "core/skeleton:run:left",
@@ -5472,7 +5832,7 @@
     {
       "id": "core/berry-bushes#0",
       "kind": "node",
-      "where": "14,8",
+      "where": "12,10",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5482,7 +5842,7 @@
     {
       "id": "core/berry-bushes#1",
       "kind": "node",
-      "where": "12,8",
+      "where": "10,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5492,7 +5852,7 @@
     {
       "id": "core/berry-bushes#2",
       "kind": "node",
-      "where": "16,8",
+      "where": "12,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -5502,7 +5862,7 @@
     {
       "id": "core/berry-bushes#3",
       "kind": "node",
-      "where": "15,9",
+      "where": "11,11",
       "state": "rich",
       "frames": null,
       "note": "gives core/berry; core/base-kit:props/bush_berry",
@@ -6073,7 +6433,7 @@
       "id": "core/elder",
       "kind": "npc",
       "where": "13,2",
-      "state": "16px",
+      "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/elder",
       "source": "content/core/npcs/elder.json",
@@ -6083,7 +6443,7 @@
       "id": "core/trader",
       "kind": "npc",
       "where": "17,1",
-      "state": "16px",
+      "state": "rich",
       "frames": null,
       "note": "core/base-kit:chars/trader",
       "source": "content/core/npcs/trader.json",
@@ -6093,7 +6453,7 @@
       "id": "core/elder:blink",
       "kind": "npc clip",
       "where": "13,2",
-      "state": "16px",
+      "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/elder_blink",
       "source": "content/core/npcs/elder.json",
@@ -6103,7 +6463,7 @@
       "id": "core/trader:blink",
       "kind": "npc clip",
       "where": "17,1",
-      "state": "16px",
+      "state": "rich",
       "frames": 2,
       "note": "core/base-kit:chars/trader_blink",
       "source": "content/core/npcs/trader.json",
@@ -6154,8 +6514,8 @@
       "kind": "prop",
       "where": "11,23",
       "state": "drawn clip",
-      "frames": 8,
-      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback",
+      "frames": 13,
+      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_wolf.png"
     },
@@ -6174,8 +6534,8 @@
       "kind": "prop",
       "where": "31,3",
       "state": "drawn clip",
-      "frames": 8,
-      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback",
+      "frames": 13,
+      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_wolf.png"
     },
@@ -6284,8 +6644,8 @@
       "kind": "prop",
       "where": "21,12",
       "state": "drawn clip",
-      "frames": 8,
-      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 6 sheets of core/wolf, this still is the fallback",
+      "frames": 13,
+      "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/hazard_wolf.png"
     },
@@ -6570,9 +6930,9 @@
       "sheet": "content/kit/core/props/crossing_mark.png"
     },
     {
-      "id": "props/dead_tree@1,22",
+      "id": "props/dead_tree@1,21",
       "kind": "prop",
-      "where": "1,22",
+      "where": "1,21",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",

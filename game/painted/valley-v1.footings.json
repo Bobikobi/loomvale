@@ -1,0 +1,5 @@
+{
+  "format": 1,
+  "scene": "valley-v1",
+  "cuts": [{ "x": [848, 920], "foot": 283, "row": 282, "why": "the town wall's front face at x13.75-14.75: its base is ragged and the figure's feet showed under it" }]
+}

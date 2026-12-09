@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildIdleElapsed, wildIdleTime, wildPose, wildSheet, wildVerb } from '../src/wild-view';
+import { wildDrawnAt, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildVerb } from '../src/wild-view';
+import params from '../../content/core/params.json';
 
 type Sample = Parameters<typeof wildDrawnAt>[0];
 function animal({ c, ...over }: Partial<Omit<Sample, 'c'>> & { c?: Partial<Creature> } = {}): Sample & { kind: string } {
@@ -87,13 +88,14 @@ function sheets(...verbs: string[]): CreatureSprites {
 }
 
 describe('the sheet a posed animal shows', () => {
-  const all = sheets('walk', 'idle', 'graze', 'drink', 'alert');
+  const all = sheets('walk', 'idle', 'graze', 'drink', 'alert', 'run');
   const cases = [
     { pose: 'walk', state: 'GRAZE', verb: 'walk' },
     { pose: 'idle', state: 'IDLE', verb: 'idle' },
     { pose: 'alert', state: 'ALERT', verb: 'alert' },
     { pose: 'lowered', state: 'GRAZE', verb: 'graze' },
     { pose: 'lowered', state: 'DRINK', verb: 'drink' },
+    { pose: 'walk', state: 'FLEE', verb: 'run' },
   ] as const;
 
   test.each(cases)('$pose in $state plays $verb, with no code dip', ({ pose, state, verb }) => {
@@ -108,6 +110,27 @@ describe('the sheet a posed animal shows', () => {
     expect(wildSheet(noDrinkBack, 'core/roe', 'lowered', 'DRINK', 'down')).toMatchObject({ verb: 'drink', dip: false });
     expect(wildSheet(sheets('walk', 'idle'), 'core/hare', 'lowered', 'GRAZE', 'left')).toMatchObject({ verb: 'idle', dip: true, found: undefined });
     expect(wildSheet(sheets('walk', 'idle'), 'core/roe', 'lowered', 'GRAZE', 'left')).toMatchObject({ verb: 'idle', dip: true });
+  });
+
+  test('an animal that covers more tiles in a think than a walk does runs, whatever its state has become', () => {
+    expect(wildVerb('walk', 'ALERT', true)).toBe('run');
+    expect(wildVerb('walk', 'RETURN', false)).toBe('walk');
+    expect(wildSheet(all, 'core/roe', 'walk', 'ALERT', 'left', true)).toMatchObject({ verb: 'run', found: { key: 'run_left' } });
+    // speed alone makes nothing but a moving pose run
+    expect(wildVerb('idle', 'FLEE', true)).toBe('idle');
+  });
+
+  test('at the shipped paces a walking think never counts as a run, and a running think always does', () => {
+    const walk = params.params.walk_step_ms.value;
+    const run = Math.floor(walk / params.params.gait.run_div.value);
+    // the kernel carries what a think did not spend, always less than one step of the pace
+    const tiles = (pace: number) => Array.from({ length: pace }, (_, credit) => Math.floor((credit + THINK_MS) / pace));
+    expect(tiles(walk).filter((n) => wildRuns(n, walk))).toEqual([]);
+    expect(tiles(run).filter((n) => !wildRuns(n, walk))).toEqual([]);
+  });
+
+  test('a running animal with no run sheet keeps its walk sheet, with no dip', () => {
+    expect(wildSheet(sheets('walk', 'idle'), 'core/roe', 'walk', 'FLEE', 'left', true)).toMatchObject({ verb: 'walk', dip: false, found: { key: 'walk_left' } });
   });
 
   test('an alert animal with no alert sheet shows its idle sheet, with no dip', () => {

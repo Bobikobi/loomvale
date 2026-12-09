@@ -10,13 +10,9 @@ export const CORE_KIT = 'core/base-kit';
 
 /** The core kit's sprites still at 16 px per tile, each waiting for the wave that redraws it. */
 export const SIXTEEN_PX_LEFT: readonly string[] = [
-  'chars/elder',
-  'chars/elder_blink',
   'chars/player_idle_down',
   'chars/player_left',
   'chars/player_work_left',
-  'chars/trader',
-  'chars/trader_blink',
   'chars/woman_idle_down',
   'props/canopy_1',
   'props/canopy_2',

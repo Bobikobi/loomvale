@@ -1,5 +1,5 @@
 {
-  "about": "The drawn roe (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The graze, drink and alert clips (05.12, public #1027) are drawn grids from Gemini (the left views and the front graze) and Codex image generation (the rest), cut to frames by tools/anim/creature/rc.py (the side graze with --n 7, its grid holds seven figures; the front graze with --flecks --noflip; the front drink with --noflip, the facing the eye passed). A front or back clip stands with its body's middle on the idle's; the front graze and drink, first cut 9 and 10 px to the left, were cut again on 05.12. The side graze opens with a lead of three frames from standing into the loop (`lead` 3), played once: figures 2 to 4 of a five-figure grid (Codex image generation), cut with rc.py cut --lead --noflip and judged by rc.py lead. The front graze has none: its drawn lead was parked on the player eye (DECISIONS 2026-12-05). The rear graze and the rear drink have no passing clip: that view keeps the code dip for both.",
+  "about": "The drawn roe (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The graze, drink and alert clips (05.12, public #1027) are drawn grids from Gemini (the left views and the front graze) and Codex image generation (the rest), cut to frames by tools/anim/creature/rc.py (the side graze with --n 7, its grid holds seven figures; the front graze with --flecks --noflip; the front drink with --noflip, the facing the eye passed). A front or back clip stands with its body's middle on the idle's; the front graze and drink, first cut 9 and 10 px to the left, were cut again on 05.12. The side graze opens with a lead of three frames from standing into the loop (`lead` 3), played once: figures 2 to 4 of a five-figure grid (Codex image generation), cut with rc.py cut --lead --noflip and judged by rc.py lead. The front graze has none: its drawn lead was parked on the player eye (DECISIONS 2026-12-05). The rear graze and the rear drink have no passing clip: that view keeps the code dip for both. The run (side and back, 06.12, public #1118) is a drawn row of eight by Codex image generation each, cut by tools/anim/creature/rowcut.py; the front run has no passing row and keeps the walk played faster.",
   "creature": "core/roe",
   "name": "roe",
   "fit_permille": {
@@ -255,6 +255,36 @@
         "7568698c8eae14e9",
         "27df06503415ee7a",
         "27df06503415ee7a"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "run",
+      "frame_ms": 70,
+      "frames": [
+        "b824df23a6fc98bb",
+        "59a5a110bac1f613",
+        "6801151aeaea03e7",
+        "150cfcb541180925",
+        "ec129e2c791eef0b",
+        "502e13a596295fba",
+        "35c89457616fb24e",
+        "1a8e6bd9826b3167"
+      ]
+    },
+    {
+      "view": "back",
+      "verb": "run",
+      "frame_ms": 70,
+      "frames": [
+        "2f916dc7deb46f8c",
+        "f9d0919b5ee60748",
+        "28dd3194419551c5",
+        "0b38048f3c0fd105",
+        "316cdcfeb766c8fa",
+        "0cb5e7b361c21ca3",
+        "b1d36c7bea972250",
+        "924642d3168656f4"
       ]
     }
   ]

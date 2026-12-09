@@ -29,14 +29,16 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { bestOf, bootBytes, countersText, presetTable, stopsOf, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
+import { boxFree, boxRoute } from '../src/walking';
+import { bestOf, bootBytes, countersText, presetTable, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
+import { paceOf, paceText, type Pace } from './frame-pace';
 import { START, closeBoxes, serve, wake } from './frame-probe';
 import { SYSTEMS, systemRows, systemTable } from './frame-systems';
-import { DESKTOP, PHONE } from './viewports';
+import { DESKTOP_1080, PHONE } from './viewports';
 import { type Dir, FreeWalk, VEC } from './walk';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
-const VIEWPORTS: Record<string, Viewport> = { phone: PHONE, desktop: DESKTOP };
+const VIEWPORTS: Record<string, Viewport> = { phone: PHONE, desktop: DESKTOP_1080 };
 
 interface Options {
   runs: number;
@@ -213,24 +215,37 @@ async function heap(page: Page): Promise<{ used_mb: number; retained_mb: number;
   return { used_mb: mb(before.JSHeapUsedSize ?? 0), retained_mb: mb(after.JSHeapUsedSize ?? 0), nodes: after.Nodes ?? 0 };
 }
 
-/** One walk to a place: plan it with the opening's planner, hold to each turning tile, and plan again from where the body stands when a step does not land (three tries). */
+/**
+ * One walk to a place: the opening's planner names the tile to stand on (`plan.goal`), and the body walks there by a route over its own box and the painted land's
+ * trunk discs (`boxRoute`), run by run, planning again from where it stands when a trunk slid it (three tries). The planner's own tile path is not walked: a tile a trunk
+ * shuts to the 28 px box looks open to it (the camp road at tile 12,11, public #1019).
+ */
 async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
     if (!plan) return 'no-route';
-    const from = await page.eval<[number, number]>('__e2e.state().pos');
-    let landed = true;
-    for (const stop of stopsOf(from, plan.path)) {
+    const world = await page.eval<{ rows: string[]; discs: [number, number, number][] }>(`(() => {
+      const m = window.__game.bundle.map, rows = [];
+      for (let y = 0; y < m.height; y++) { let r = ''; for (let x = 0; x < m.width; x++) r += __e2e.open(x, y, [x, y]) ? '1' : '0'; rows.push(r); }
+      const g = window.__game, trunks = (g.painted && g.painted.trunkDiscs) || [];
+      // what the body meets as the world hands it: the trunks, the kit props' feet and the nodes standing (world.ts: kitFeet over the painted trunks)
+      const all = g.world.kitFeet ? g.world.kitFeet(g.session, trunks) : trunks;
+      return { rows, discs: all.map((d) => [d.x, d.y, d.r]) };
+    })()`);
+    const discs = world.discs.map(([x, y, r]) => ({ x, y, r }));
+    const free = (x: number, y: number): boolean => boxFree(x, y, (tx, ty) => world.rows[ty]?.[tx] === '1', discs);
+    const from = await walk.feet();
+    const route = boxRoute(from, { tile: plan.goal }, free, 8);
+    if (!route) return 'no-route';
+    for (const run of route) {
       if (Date.now() >= deadline) return 'time';
-      await walk.holdTo(stop, `stop ${stop.join(',')}`, 20_000);
-      const pos = await page.eval<[number, number]>('__e2e.state().pos');
-      if (pos[0] !== stop[0] || pos[1] !== stop[1]) {
-        if (!(await walk.closeBox())) await sleep(200);
-        landed = false;
-        break;
-      }
+      await walk.holdRun(run.dir, [run.x, run.y]);
     }
-    if (!landed) continue;
+    const at = await page.eval<[number, number]>('__e2e.state().pos');
+    if (at[0] !== plan.goal[0] || at[1] !== plan.goal[1]) {
+      if (!(await walk.closeBox())) await sleep(200);
+      continue;
+    }
     if (enter && Date.now() < deadline) {
       // one step on into what was walked to: the word in town opens a box, which a player taps away
       const into: [number, number] = [plan.goal[0] + VEC[plan.face][0], plan.goal[1] + VEC[plan.face][1]];
@@ -265,6 +280,8 @@ async function mendBridge(page: Page, walk: FreeWalk, wakeTile: [number, number]
 
 interface RunResult {
   summary: FrameSummary;
+  /** the walk's pace against its own median (frame-pace.ts): the hitches and the p95 share */
+  pace: Pace;
   /** the page's counters over the window (null with `--counters off`) */
   counters: CountersRead | null;
   /** the machine's 1-minute load average at the start and at the end of the run */
@@ -371,6 +388,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
   if (o.cpu > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const end = await heap(page);
   const summary = summarize(raw, dayMs);
+  const pace = paceOf(raw.t.slice(1), raw.at.slice(1));
   const strips = raw.bake.filter((b) => b[0] === 'bakeUnit').map((b) => b[2]);
   const uploads = raw.bake.filter((b) => b[0] === 'upload').map((b) => b[2]);
   const boot = (key: string) => {
@@ -399,6 +417,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     },
     memory: { boot_js_heap_mb: bootHeap.retained_mb, start_js_heap_mb: start.retained_mb, end_js_heap_mb: end.retained_mb, start_used_mb: start.used_mb, end_used_mb: end.used_mb, dom_nodes_end: end.nodes },
     frames: summary,
+    pace,
     systems: sysRows ? { rows: sysRows, inventory: sys!.inventory } : undefined,
     inject_read: injected ?? undefined,
     counters: counters ? { ...counters.summary, frames: counters.frames, last_frame: counters.detail } : null,
@@ -410,7 +429,7 @@ async function playOne(openingInPage: string, browser: Browser, url: string, nam
     uploads: { n: uploads.length, sum_ms: Math.round(uploads.reduce((a, b) => a + b, 0)), over20: uploads.filter((v) => v > 20).length, max: Math.max(0, ...uploads) },
     errors: page.errors.filter((e) => !/favicon/.test(e)).slice(0, 3),
   };
-  return { summary, counters: counters?.summary ?? null, load: [Number(load1.toFixed(2)), Number(loadavg()[0]!.toFixed(2))], json: { ...json, raw: { t: raw.t.map((v) => Number(v.toFixed(1))), at: raw.at.map(Math.round), tile: raw.tile, game: raw.game, long: raw.long, bake: raw.bake } } };
+  return { summary, pace, counters: counters?.summary ?? null, load: [Number(load1.toFixed(2)), Number(loadavg()[0]!.toFixed(2))], json: { ...json, raw: { t: raw.t.map((v) => Number(v.toFixed(1))), at: raw.at.map(Math.round), tile: raw.tile, game: raw.game, long: raw.long, bake: raw.bake } } };
 }
 
 async function main(): Promise<void> {
@@ -438,7 +457,7 @@ async function main(): Promise<void> {
           runs.push(r);
           writeFileSync(join(o.out, `valley-walk-${o.label}-${name}-${n}.json`), JSON.stringify({ ...r.json, build: sha || undefined }));
           const f = r.summary;
-          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p50=${f.p50} p95=${f.p95} over20=${f.over20} over50=${f.over50} max=${f.max} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed} load1=${r.load[0]}->${r.load[1]}${r.counters ? `\n  counters: ${countersText(r.counters)}` : ''}\n  by texture (mean alive, in view): ${Object.entries(r.json.particles_by_texture as Record<string, { alive_mean: number; in_view_mean: number }>).map(([k, v]) => `${k} ${v.alive_mean} (${v.in_view_mean})`).join(', ')}`);
+          console.log(`[${o.label} ${name} #${n}] preset=${o.preset} n=${f.n} mean=${f.mean} p50=${f.p50} p95=${f.p95} p99=${f.p99} over20=${f.over20} over50=${f.over50} max=${f.max} ${paceText(r.pace)} longtasks=${f.longtasks.n} freeze=${f.freeze ? `${f.freeze.ms}ms@${f.freeze.at_s}s tile ${f.freeze.tile.join(',')} ${f.freeze.game}` : '-'} particles(mean/max alive ${(r.json.particles as { alive: { mean: number; max: number } }).alive.mean}/${(r.json.particles as { alive: { mean: number; max: number } }).alive.max}, in view ${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.mean}/${(r.json.particles as { in_view: { mean: number; max: number } }).in_view.max}) borders=${(r.json.route_borders as { page_borders_crossed: number }).page_borders_crossed} load1=${r.load[0]}->${r.load[1]}${r.counters ? `\n  counters: ${countersText(r.counters)}` : ''}\n  by texture (mean alive, in view): ${Object.entries(r.json.particles_by_texture as Record<string, { alive_mean: number; in_view_mean: number }>).map(([k, v]) => `${k} ${v.alive_mean} (${v.in_view_mean})`).join(', ')}`);
         } catch (e) {
           console.error(`[${o.label} ${name} #${n}] FAILED: ${e instanceof Error ? e.message : String(e)}`);
         } finally {

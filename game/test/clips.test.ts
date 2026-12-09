@@ -278,9 +278,40 @@ describe('the packed kit', () => {
       const right = gaitPose(real, gait, HUMAN, 'right', 0)!;
       expect(right.key).toBe(gaitPose(real, gait, HUMAN, 'left', 0)?.key);
       expect(right.flip).toBe(true);
-      expect(gaitPose(real, gait, 'core/elf', 'left', 0)).toBeUndefined();
     },
   );
+
+  test('the elf and the skeleton walk on the B body: the normal pace has a sheet in each view, and a gait with none of its own takes those poses by distance', () => {
+    // the runs and sneaks the kit holds, by race and view; every other cell has no sheet of its own and takes the jog's
+    const OWN: Record<string, readonly string[]> = {
+      'core/elf|run': ['left', 'back'],
+      'core/skeleton|run': ['front', 'back'],
+      'core/elf|sneak': [],
+      'core/skeleton|sneak': ['left'],
+    };
+    for (const race of ['core/elf', 'core/skeleton']) {
+      for (const view of CLIP_VIEWS) {
+        const jog = gaitPose(real, 'walk', race, FACING[view], 0)!;
+        expect(jog.key, `${race} ${view}`).toBe(`core/base-kit:chars/${race.slice(5)}_jog_${view}`);
+        expect(jog.poseTravel).toBeGreaterThan(0);
+        // the slow walk has no sheet of its own for these two races: the same poses, laid by the distance walked
+        const slow = gaitPose(real, 'slow_walk', race, FACING[view], jog.poseTravel! * 1.5)!;
+        expect(slow.key).toBe(jog.key);
+        expect(slow.frame).toBe(1);
+        for (const gait of ['run', 'sneak'] as const) {
+          const found = gaitPose(real, gait, race, FACING[view], 0)!;
+          const own = OWN[`${race}|${gait}`]!.includes(view);
+          expect(found.key, `${race} ${gait} ${view}`).toBe(own ? `core/base-kit:chars/${race.slice(5)}_${gait}_${view}` : jog.key);
+        }
+        // a run on the jog's poses comes at the jog's own rate: twice the distance, the same poses a second as the jog at its pace
+        if (!OWN[`${race}|run`]!.includes(view)) {
+          const at = jog.poseTravel! * 2.5;
+          expect(gaitPose(real, 'run', race, FACING[view], at * 2)?.frame).toBe(gaitPose(real, 'walk', race, FACING[view], at)?.frame);
+        }
+      }
+    }
+    expect(gaitPose(real, 'sneak', 'core/skeleton', 'left', 0)!.key).toBe('core/base-kit:chars/skeleton_sneak_left');
+  });
 
   test('71 sheets: each (race, view, verb) finds its own sheet, with a frame time, a feet anchor and a display fit', () => {
     let found = 0;
@@ -345,7 +376,7 @@ describe('the packed kit', () => {
       expect(own.length, race).toBeGreaterThanOrEqual(23);
       all += own.length;
     }
-    expect(all).toBe(171);
+    expect(all).toBe(181);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 
@@ -381,5 +412,18 @@ describe('the run clip is drawn for the distance walked', () => {
     expect(runFrame(-5, 240, 8)).toBe(0);
     expect(runFrame(100, 0, 8)).toBe(0);
     expect(runFrame(100, 240, 0)).toBe(0);
+  });
+});
+
+describe('a landed blow', () => {
+  test('starts on its contact frame, holds there for the hit-stop and plays out', () => {
+    const player = new ClipPlayer();
+    const found = { key: 'chars/elf_strike_left', flip: false, frames: 9, frame_ms: 100 } as Parameters<ClipPlayer['land']>[0];
+    player.land(found, 1000, 4, 50);
+    expect(player.frameAt(1000)?.frame).toBe(4);
+    expect(player.frameAt(1049)?.frame).toBe(4);
+    expect(player.frameAt(1140)?.frame).toBe(4);
+    expect(player.frameAt(1150)?.frame).toBe(5);
+    expect(player.frameAt(1551)).toBeUndefined();
   });
 });

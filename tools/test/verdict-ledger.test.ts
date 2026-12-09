@@ -131,6 +131,14 @@ describe('pnpm verdict add and list', () => {
 });
 
 describe('the pick table', () => {
+  test('every wording of the people-town-0712 card is mapped (strict, no policy)', () => {
+    const wordings: [string, string][] = [['elder', 'A - long robe, hands free'], ['elder', 'B - long robe, leaning on a staff'], ['pell', 'A - straw hat and coat, no pack'], ['pell', 'B - the same with a wicker basket pack']];
+    for (const [key, w] of wordings) {
+      expect(pickVerdict(w, 'people-town-0712', key, false)).toBe('best');
+    }
+    expect(pickVerdict('None of these - write', 'people-town-0712', 'elder', false)).toBe('rejected');
+  });
+
   test('known words map to the four verdicts', () => {
     expect(pickVerdict('like', 'c', 'k', false)).toBe('liked');
     expect(pickVerdict('no', 'c', 'k', false)).toBe('rejected');
@@ -208,6 +216,54 @@ describe('the backfill', () => {
     const r = backfill({ ...defaultOptions(o.hubDir), ...o, dryRun: true });
     expect(r.hub.answers).toBe(1);
     expect(r.append.added).toContainEqual(expect.objectContaining({ id: 'hub:bridge-pick-1122:pick' }));
+  });
+
+  /** A card of a subject no table has heard of: pictures, its own option labels, one of them picked. */
+  function newSubject(o: Options, id: string, subject: string, options: string[], pick: string): void {
+    mkdirSync(join(o.hubDir, 'history', id), { recursive: true });
+    writeFileSync(join(o.hubDir, 'history', id, 'spec.json'), JSON.stringify({ subject, cards: [{ id: 'k', kind: 'choice', img: ['/nowhere/a.png'], options }] }));
+    writeFileSync(join(o.answersDir, `${id}.json`), JSON.stringify({ id, picks: { k: { pick } }, received: '2026-12-08T08:40:00' }));
+  }
+
+  test.each([
+    ['C: an engraved gold ring (two lines and marks), the light runs slowly along it', 'best'],
+    ['Yes, but stronger by day', 'accepted'],
+    ["Keep today's zoom 12", 'rejected'],
+    ['Today: a small dark plaque', 'rejected'],
+    ['A: today', 'rejected'],
+    ['No, another round (write what)', 'rejected'],
+    ['Zoom 8, after the engine work it needs', 'accepted'],
+  ])("a new subject never stops the backfill: the card's own option \"%s\" is %s", (pick, verdict) => {
+    const o = sources();
+    newSubject(o, 'brand-new-0812', 'never-seen-before', [pick, 'None of these'], pick);
+    const r = backfill(o);
+    expect(r.hub.unmapped).toEqual([]);
+    const row = readLedger(o.ledger).find((x) => x.id === 'hub:brand-new-0812:k');
+    expect(row).toMatchObject({ verdict, subject: 'other' });
+    expect(row?.tool ?? null).toBeNull();
+    expect(row?.what).toContain(pick.slice(0, 20));
+  });
+
+  test.each([
+    ['target-marker-look', 'ui-hud'],
+    ['gap4-day-light', 'grade-light'],
+    ['gap5-gear-window', 'ui-hud'],
+    ['gap7-area-title', 'ui-hud'],
+    ['theme-detail-0812', 'ui-hud'],
+  ])('the spec subject %s is filed under %s', (specSubject, subject) => {
+    const o = sources();
+    newSubject(o, 'brand-new-0812', specSubject, ['B: the second'], 'B: the second');
+    backfill(o);
+    expect(readLedger(o.ledger).find((x) => x.id === 'hub:brand-new-0812:k')).toMatchObject({ subject });
+  });
+
+  test("a pick that is none of the card's options is still refused, and so is a new wording on a card that scores a tool", () => {
+    const o = sources();
+    newSubject(o, 'brand-new-0812', 'never-seen-before', ['A: one'], 'Maybe tomorrow');
+    newSubject(o, 'valley-ground-joins-0812', 'never-seen-before', ['Maybe tomorrow'], 'Maybe tomorrow');
+    const r = backfill(o);
+    expect(r.hub.unmapped).toHaveLength(2);
+    expect(readLedger(o.ledger)).toEqual([]);
   });
 
   test('rows from the hub, the lands page and the chat; a free-text answer is skipped, not invented', () => {

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1 } } }));
 
 import { LightLayer } from '../src/light-layer';
-import { tableOf, type LightKey } from '../src/light';
+import { HEAD_GLOW, tableOf, type LightKey } from '../src/light';
 
 /** a render texture that keeps the commands since its last clear/fill (what it holds), and counts its renders */
 class Rec {
@@ -64,7 +64,7 @@ describe('the light layer redraws each texture on its own inputs', () => {
     expect(n.pools.held.filter((cmd) => cmd.startsWith('light-lamp-falloff'))).toEqual([
       `light-lamp-falloff 1296 232 {"tint":${0x3c3518},"blendMode":0}`,
     ]);
-    expect(n.pools.held.filter((cmd) => cmd.startsWith('light-head-'))).toHaveLength(2);
+    expect(n.pools.held.filter((cmd) => cmd.startsWith('light-head-'))).toHaveLength(HEAD_GLOW.steps.length);
   });
 
   test('a frame that would draw the same leaves both textures as they are', () => {

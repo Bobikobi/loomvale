@@ -106,18 +106,18 @@ class FootSpeedTest(unittest.TestCase):
         self.assertIn("median", info["why"])
 
     def test_the_steps_are_counted_at_the_games_figure_not_the_sheets_fit(self):
-        # raw 10 px at the human left fit 0.719 is 7.2 art px on the sheet and 5.4 at the game's 50 px figure (the walk needs 5.9)
+        # raw 10 px at the human left fit 0.719 is 7.2 art px, on the sheet and at the game's 67 px figure alike (the walk needs 5.9); a smaller painted figure would count less
         fr = frames(10)
-        self.assertEqual(footspeed.gate_g(fr, fit=0.719, scale=1.0)[0], "PASS")
         verdict, info = footspeed.gate_g(fr, fit=0.719)
-        self.assertEqual(verdict, "FAIL")
-        self.assertAlmostEqual(info["art"], 10 * 0.719 * 50 / 67, places=1)
+        self.assertEqual(verdict, "PASS")
+        self.assertAlmostEqual(info["art"], 10 * 0.719 * footspeed.GAME_SCALE, places=1)
+        self.assertEqual(footspeed.gate_g(fr, fit=0.719, scale=50 / 67)[0], "FAIL")
 
     def test_the_game_scale_is_the_figures_painted_height_over_the_drawn_one(self):
         src = (Path(__file__).resolve().parents[3] / "game" / "src" / "contact.ts").read_text()
         self.assertIn(f"FIGURE_ART_H = {footspeed.FIGURE_ART_H};", src)
         self.assertIn(f"FIGURE_DRAWN_ART_H = {footspeed.FIGURE_DRAWN_ART_H};", src)
-        self.assertAlmostEqual(footspeed.GAME_SCALE, 50 / 67)
+        self.assertAlmostEqual(footspeed.GAME_SCALE, 1.0)
 
     def test_the_paces_are_the_games_from_params_json_and_the_walk_is_the_light_step(self):
         """Mended 5.12 (manager): the gate hardcoded 337 px/s (walk_step_ms 190, long gone); the empty-handed walk is `load.light_step_ms` (364), the run its half, the sneak its double."""

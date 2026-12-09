@@ -40,7 +40,10 @@ import { scaleProblems } from './kit/scale';
 import { checkColors } from './colors';
 import { strayArt, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
+import { angleOutsideIssues } from './angles/outside';
+import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
+import { normalFileOf, normalProblem, normalsCover, readNormalsLock } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -49,6 +52,7 @@ import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
+import { checkTwins } from './twins';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
 import { checkMapPlan } from './mapplan';
@@ -112,6 +116,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
+    issues.push(...checkTwins(b, assembled.origin));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
@@ -154,6 +159,8 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
   issues.push(...strayIssue(strayArt(repo)));
   issues.push(...tagIssues(repo));
+  issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
+  issues.push(...valleyOverlapIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };
@@ -1109,6 +1116,7 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
  */
 export function checkKits(a: Assembled): Issue[] {
   const issues: Issue[] = [];
+  let normalsLock: ReturnType<typeof readNormalsLock> | undefined;
   const core = CORE_PALETTE.map((h) => h.toLowerCase());
   for (const [kitId, kit] of Object.entries(a.kits)) {
     const kitFile = `${kit.rel}/kit.json`;
@@ -1145,6 +1153,14 @@ export function checkKits(a: Assembled): Issue[] {
       if (!existsSync(abs)) {
         issues.push({ file: kitFile, where, message: `missing file ${kit.rel}/${s.file}`, level: 'error' });
         continue;
+      }
+      // A sprite the normal maps cover carries a current one (tools/src/kit/normals.ts; the depth track, public #1204)
+      if (normalsCover(kitId, name)) {
+        // the lock is the repository's, wherever the content was read from (a test reads a copy of it)
+        normalsLock ??= readNormalsLock(REPO_ROOT);
+        const nf = normalFileOf(s.file);
+        const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs));
+        if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
       }
       let png: PNG;
       try {

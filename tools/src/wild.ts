@@ -39,6 +39,9 @@ export interface ChunkSpawns {
   file: string;
 }
 
+/** Two walking animals of a kind this close, in tiles, may not share a column. */
+const FILE_GAP = 4;
+
 export function checkWild(b: Bundle, origin: Record<string, string>, chunks: ChunkSpawns[] = []): Issue[] {
   const issues: Issue[] = [];
   const map = b.map;
@@ -203,6 +206,16 @@ export function checkWild(b: Bundle, origin: Record<string, string>, chunks: Chu
       err(where, `${s.kind}'s den at ${s.x},${s.y} has no bolt hole: no open ${be.habitat.join(' or ')} tile ${lo} to ${hi} tiles away that it can run to from the mouth (HUNT_FAMILIES 3.1)`);
     }
   });
+
+  // no walking animals in a file (the owner's "no twin in sight", for the wake picture): two of a kind anchored on one column
+  const walkers = spots.map((s, i) => ({ ...s, i })).filter((s) => kinds[s.kind]?.behaviour?.flight === 'ground');
+  for (const [n, a] of walkers.entries()) {
+    for (const c of walkers.slice(n + 1)) {
+      if (a.kind === c.kind && a.x === c.x && Math.abs(a.y - c.y) <= FILE_GAP) {
+        warn(`map.creatures.spots.${c.i}`, `${c.kind} at ${c.x},${c.y} stands in file under spot ${a.i} (${a.x},${a.y}): two of a kind within ${FILE_GAP} tiles never share a column, move one aside`);
+      }
+    }
+  }
 
   // animals keep their spots (QUARRYING 8, 16 row 7): no node of the merged world, laid by its slot or made to appear
   // by a reaction, stands on a creature spot's tile. Every spot of every kind, behaviour or not, which is why this is

@@ -1666,7 +1666,7 @@
       {
         "sprite": "core/base-kit:props/dead_tree",
         "x": 1,
-        "y": 22,
+        "y": 21,
         "w": 1,
         "h": 1,
         "solid": true
@@ -2263,13 +2263,13 @@
         },
         {
           "kind": "core/hare",
-          "x": 31,
+          "x": 32,
           "y": 8
         },
         {
           "kind": "core/hare",
-          "x": 4,
-          "y": 9
+          "x": 3,
+          "y": 8
         },
         {
           "kind": "core/hare",
@@ -2283,13 +2283,13 @@
         },
         {
           "kind": "core/roe",
-          "x": 4,
+          "x": 1,
           "y": 6
         },
         {
           "kind": "core/roe",
-          "x": 4,
-          "y": 9
+          "x": 3,
+          "y": 6
         },
         {
           "kind": "core/sparrow",
@@ -2333,7 +2333,7 @@
         },
         {
           "kind": "core/hare",
-          "x": 31,
+          "x": 33,
           "y": 11
         },
         {
@@ -2672,10 +2672,10 @@
         "id": "core/berry-bushes",
         "kind": "resource",
         "tag": "meadow",
-        "x": 12,
-        "y": 7,
-        "w": 5,
-        "h": 3
+        "x": 10,
+        "y": 8,
+        "w": 3,
+        "h": 4
       },
       {
         "id": "core/camp-oaks",

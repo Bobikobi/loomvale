@@ -368,3 +368,16 @@ describe('the families (HUNT_FAMILIES 4, 7 and 8)', () => {
     expect(has(world([hart({ hunt: quick })], HART_FILES), `map.creatures.kinds.${HART_ID}.hunt.take_s`, 'a harder member takes longer')).toBe(true);
   });
 });
+
+describe('no walking animals in a file', () => {
+  const filed = (r: CheckResult) => lines(r, 'warning').filter((l) => l.includes('stands in file'));
+
+  it('the shipped valley has none', () => {
+    expect(filed(runCheck(CONTENT_DIR))).toHaveLength(0);
+  });
+
+  it('names two roe put on one column', () => {
+    const r = world([spots((s) => s.splice(0, s.length, { kind: 'core/roe', x: 4, y: 6 }, { kind: 'core/roe', x: 4, y: 9 }))]);
+    expect(filed(r)).toHaveLength(1);
+  });
+});

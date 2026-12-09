@@ -7,6 +7,7 @@
 import type * as Phaser from 'phaser';
 import { app } from './app';
 import type { ClipSprite, CreatureSprite } from './clips';
+import { groundFit } from './painted-scale';
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
@@ -33,10 +34,10 @@ export function footOrigin(ref: string): number {
   return info && anchor ? anchor[1] / info.h : 1;
 }
 
-/** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet): 1 for every other texture. */
+/** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */
 export function fitOf(ref: string): number {
-  const info = app.bundle?.sprites[ref] as (ClipSprite & CreatureSprite) | undefined;
-  return (info?.clip?.fit_permille ?? info?.creature_clip?.fit_permille ?? 1000) / 1000;
+  const info = app.bundle?.sprites[ref] as (ClipSprite & CreatureSprite & { stand_fit_permille?: number }) | undefined;
+  return (info?.clip?.fit_permille ?? info?.creature_clip?.fit_permille ?? info?.stand_fit_permille ?? 1000) / 1000;
 }
 
 /** The scale an image of this texture shows at with no effect on it. */
@@ -79,13 +80,22 @@ export function kitSprite(scene: Phaser.Scene, x: number, y: number, ref: string
   return adopt(scene.add.sprite(x, y, ref, frame));
 }
 
+/** Marks an image as a find lying on the ground: it is drawn at the ground's share of its size (painted-scale.ts groundFit), through every swap of its texture. */
+export function layOnGround<T extends Art>(o: T): T {
+  o.setData('ground', true);
+  const b = baseScale(o.texture.key) * groundFit(o.texture.key);
+  o.setData('base', b);
+  o.setScale(b);
+  return o;
+}
+
 /** Swaps the texture and keeps whatever effect the scale carries (a squash, a breath) on the new base. */
 export function retex<T extends Art>(o: T, ref: string, frame?: string | number): T {
   const old = baseOf(o);
   const rx = o.scaleX / old;
   const ry = o.scaleY / old;
   o.setTexture(ref, frame);
-  const b = baseScale(ref);
+  const b = baseScale(ref) * (o.getData('ground') ? groundFit(ref) : 1);
   o.setData('base', b);
   o.setScale(rx * b, ry * b);
   return o;

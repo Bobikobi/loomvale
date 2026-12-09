@@ -54,16 +54,30 @@
     "sprites": {
       "chars/elder": {
         "file": "chars/elder.png",
-        "w": 16,
-        "h": 24,
-        "scale": 1.25
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen",
+          "skin"
+        ],
+        "scale": 1.31
       },
       "chars/elder_blink": {
         "file": "chars/elder_blink.png",
-        "w": 16,
-        "h": 24,
+        "w": 128,
+        "h": 128,
         "frames": 2,
-        "scale": 1.25
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen",
+          "skin"
+        ],
+        "scale": 1.31
       },
       "chars/player_idle_down": {
         "file": "chars/player_idle_down.png",
@@ -88,16 +102,30 @@
       },
       "chars/trader": {
         "file": "chars/trader.png",
-        "w": 16,
-        "h": 24,
-        "scale": 1.37
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen",
+          "skin"
+        ],
+        "scale": 1.43
       },
       "chars/trader_blink": {
         "file": "chars/trader_blink.png",
-        "w": 16,
-        "h": 24,
+        "w": 128,
+        "h": 128,
         "frames": 2,
-        "scale": 1.37
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen",
+          "skin"
+        ],
+        "scale": 1.43
       },
       "chars/woman_idle_down": {
         "file": "chars/woman_idle_down.png",
@@ -7889,6 +7917,64 @@
         },
         "scale": 1.36
       },
+      "creatures/roe_run_left": {
+        "file": "creatures/roe_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 70,
+          "anchor": [
+            64,
+            104
+          ],
+          "fit_permille": 1000,
+          "head": [
+            64,
+            50
+          ]
+        },
+        "scale": 0.88
+      },
+      "creatures/roe_run_back": {
+        "file": "creatures/roe_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "roe-fur-1",
+          "roe-fur-2",
+          "roe-fur-3",
+          "roe-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/roe",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 70,
+          "anchor": [
+            59,
+            109
+          ],
+          "fit_permille": 1045,
+          "head": [
+            59,
+            34
+          ]
+        },
+        "scale": 1.25
+      },
       "creatures/trout_walk_left": {
         "file": "creatures/trout_walk_left.png",
         "w": 128,
@@ -8236,6 +8322,274 @@
           ]
         },
         "scale": 0.29
+      },
+      "creatures/hare_alert_left": {
+        "file": "creatures/hare_alert_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 11,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "left",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            68,
+            103
+          ],
+          "fit_permille": 616,
+          "head": [
+            68,
+            85
+          ]
+        },
+        "scale": 0.31
+      },
+      "creatures/hare_run_left": {
+        "file": "creatures/hare_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 60,
+          "anchor": [
+            68,
+            103
+          ],
+          "fit_permille": 616,
+          "head": [
+            68,
+            85
+          ]
+        },
+        "scale": 0.22
+      },
+      "creatures/hare_alert_front": {
+        "file": "creatures/hare_alert_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "front",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 3,
+          "anchor": [
+            64,
+            105
+          ],
+          "fit_permille": 773,
+          "head": [
+            64,
+            91
+          ]
+        },
+        "scale": 0.37
+      },
+      "creatures/hare_alert_back": {
+        "file": "creatures/hare_alert_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "back",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 616,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.35
+      },
+      "creatures/hare_run_back": {
+        "file": "creatures/hare_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 60,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 616,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.33
+      },
+      "creatures/hare_graze_left": {
+        "file": "creatures/hare_graze_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 10,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "left",
+          "verb": "graze",
+          "frame_ms": 150,
+          "lead": 3,
+          "anchor": [
+            68,
+            103
+          ],
+          "fit_permille": 616,
+          "head": [
+            68,
+            85
+          ]
+        },
+        "scale": 0.24
+      },
+      "creatures/hare_graze_back": {
+        "file": "creatures/hare_graze_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "back",
+          "verb": "graze",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 616,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.26
+      },
+      "creatures/hare_drink_left": {
+        "file": "creatures/hare_drink_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 10,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "left",
+          "verb": "drink",
+          "frame_ms": 150,
+          "lead": 3,
+          "anchor": [
+            68,
+            103
+          ],
+          "fit_permille": 616,
+          "head": [
+            68,
+            85
+          ]
+        },
+        "scale": 0.24
+      },
+      "creatures/hare_drink_back": {
+        "file": "creatures/hare_drink_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "hare-fur-1",
+          "hare-fur-2",
+          "hare-fur-3",
+          "hare-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/hare",
+          "view": "back",
+          "verb": "drink",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 616,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.26
       },
       "creatures/crow_walk_left": {
         "file": "creatures/crow_walk_left.png",
@@ -8585,6 +8939,156 @@
         },
         "scale": 0.18
       },
+      "creatures/sparrow_graze_left": {
+        "file": "creatures/sparrow_graze_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "left",
+          "verb": "graze",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            63,
+            107
+          ],
+          "fit_permille": 404,
+          "head": [
+            63,
+            95
+          ]
+        },
+        "scale": 0.13
+      },
+      "creatures/sparrow_graze_back": {
+        "file": "creatures/sparrow_graze_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "back",
+          "verb": "graze",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            62,
+            108
+          ],
+          "fit_permille": 455,
+          "head": [
+            62,
+            91
+          ]
+        },
+        "scale": 0.18
+      },
+      "creatures/sparrow_alert_left": {
+        "file": "creatures/sparrow_alert_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "left",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            63,
+            107
+          ],
+          "fit_permille": 404,
+          "head": [
+            63,
+            95
+          ]
+        },
+        "scale": 0.16
+      },
+      "creatures/sparrow_alert_front": {
+        "file": "creatures/sparrow_alert_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "front",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            62,
+            106
+          ],
+          "fit_permille": 429,
+          "head": [
+            62,
+            94
+          ]
+        },
+        "scale": 0.16
+      },
+      "creatures/sparrow_alert_back": {
+        "file": "creatures/sparrow_alert_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 5,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "back",
+          "verb": "alert",
+          "frame_ms": 150,
+          "lead": 2,
+          "anchor": [
+            62,
+            108
+          ],
+          "fit_permille": 455,
+          "head": [
+            62,
+            91
+          ]
+        },
+        "scale": 0.2
+      },
       "creatures/wolf_walk_left": {
         "file": "creatures/wolf_walk_left.png",
         "w": 128,
@@ -8643,6 +9147,44 @@
         },
         "scale": 0.7
       },
+      "creatures/wolf_bite_left": {
+        "file": "creatures/wolf_bite_left.png",
+        "w": 160,
+        "h": 128,
+        "frames": 13,
+        "density": 4,
+        "ramps": [
+          "wolf-fur-1",
+          "wolf-fur-2",
+          "wolf-fur-3",
+          "wolf-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/wolf",
+          "view": "left",
+          "verb": "bite",
+          "frame_ms": 70,
+          "anchor": [
+            110,
+            91
+          ],
+          "root_dx": -24,
+          "phase_ms": {
+            "tell": [
+              330,
+              400
+            ],
+            "strike": 140,
+            "recover": 240
+          },
+          "fit_permille": 1000,
+          "head": [
+            77,
+            59
+          ]
+        },
+        "scale": 0.75
+      },
       "creatures/wolf_walk_front": {
         "file": "creatures/wolf_walk_front.png",
         "w": 128,
@@ -8666,8 +9208,8 @@
           ],
           "fit_permille": 1000,
           "head": [
-            64,
-            79
+            65,
+            80
           ]
         },
         "scale": 0.88
@@ -8695,8 +9237,8 @@
           ],
           "fit_permille": 1000,
           "head": [
-            64,
-            79
+            65,
+            80
           ]
         },
         "scale": 0.88
@@ -9232,6 +9774,249 @@
           "fit_permille": 698
         },
         "scale": 1
+      },
+      "chars/elf_jog_left": {
+        "file": "chars/elf_jog_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 14250
+        },
+        "scale": 1.25
+      },
+      "chars/elf_jog_front": {
+        "file": "chars/elf_jog_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "front",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 790,
+          "travel_mpx": 14250
+        },
+        "scale": 1.18
+      },
+      "chars/elf_jog_back": {
+        "file": "chars/elf_jog_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 14250
+        },
+        "scale": 1.25
+      },
+      "chars/elf_run_left": {
+        "file": "chars/elf_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 32750
+        },
+        "scale": 1.25
+      },
+      "chars/elf_run_back": {
+        "file": "chars/elf_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "clip": {
+          "race": "core/elf",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 840,
+          "travel_mpx": 32750
+        },
+        "scale": 1.25
+      },
+      "chars/skeleton_jog_left": {
+        "file": "chars/skeleton_jog_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "left",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562,
+          "travel_mpx": 16500
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_jog_front": {
+        "file": "chars/skeleton_jog_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "front",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562,
+          "travel_mpx": 16500
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_jog_back": {
+        "file": "chars/skeleton_jog_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "back",
+          "verb": "jog",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 562,
+          "travel_mpx": 16500
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_run_front": {
+        "file": "chars/skeleton_run_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "front",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            103
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
+      },
+      "chars/skeleton_run_back": {
+        "file": "chars/skeleton_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 4,
+        "density": 4,
+        "ramps": [
+          "stone",
+          "bark"
+        ],
+        "clip": {
+          "race": "core/skeleton",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 120,
+          "anchor": [
+            64,
+            100
+          ],
+          "fit_permille": 562
+        },
+        "scale": 0.81
       }
     },
     "ramps": [

@@ -1,0 +1,296 @@
+/**
+ * A sprite's normal map, made from its own silhouette and, softly, its own lightness (the depth track, public #1204; the trial's pick C of 07.12).
+ *
+ * The height of an opaque pixel is a dome over the silhouette: its distance from the nearest transparent pixel (exact Euclidean, Felzenszwalb and
+ * Huttenlocher), eased as a quarter circle so the rim falls steeply and the middle rounds, the dome reaching the frame's deepest pixel. To it a
+ * broad lightness term is added: the lightness blurred past the painted detail (abs, ribs, hatching, an ink line inside the body) less its wider
+ * mean, so a large painted shadow sinks a little and the detail itself makes no bump. The height is then smoothed over the opaque pixels and
+ * Sobel gives the slope. The normal is (-dh/dx, dh/dy, 1) with the slope times `strength`, normalised, written as RGB = (right, up, toward the
+ * viewer) x 0.5 + 0.5, the form Phaser 4's light reads (rgb x 2 - 1, y up). A transparent pixel is the flat normal (128, 128, 255) at alpha 0.
+ *
+ * Each frame of a sheet is measured on its own, so a frame's dome does not lean on its neighbour, and the map is stored at half the sheet's size (one
+ * normal per art pixel), RGB only. The map is data, never a picture on screen,
+ * and nobody paints it: `pnpm kit:normals` and the importer write it, and `pnpm check` refuses a covered sprite whose map is missing or older
+ * than the sprite (normals.lock.json beside this file holds each sprite's hash at the time its map was made).
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PNG } from 'pngjs';
+
+/** The generator's settings and their version: a change to either makes every map stale until `pnpm kit:normals` runs again. */
+export const NORMALS = { version: 3, lumK: 0.5, lumSigma: 4, smooth: 2, strength: 0.8 } as const;
+
+const INF = 1e20;
+
+/** The file of a sprite's normal map: `chars/human_down.png` -> `chars/human_down_n.png`. */
+export function normalFileOf(spriteFile: string): string {
+  return spriteFile.replace(/\.png$/, '_n.png');
+}
+
+/** True for a normal map's own file (it is data beside a sprite, never a sprite). */
+export function isNormalFile(file: string): boolean {
+  return file.endsWith('_n.png');
+}
+
+/**
+ * The sprites that carry a normal map, wave by wave (DECISIONS 2026-12-07, the depth track's order): the figure and the three races first, then the animals (creatures/).
+ * A later wave widens this; `pnpm check` holds every sprite it names to a current map.
+ */
+export function normalsCover(kitId: string, name: string): boolean {
+  if (kitId !== 'core/base-kit') return false;
+  return /^(chars\/(human|elf|skeleton)_|creatures\/)/.test(name);
+}
+
+/** The first 16 hex of the sha256 of a file's bytes. */
+export function fileHash(abs: string): string {
+  return createHash('sha256').update(readFileSync(abs)).digest('hex').slice(0, 16);
+}
+
+/** One row of the exact 1D squared distance transform (Felzenszwalb and Huttenlocher), in place over `f` read at `off + i * step`. */
+function dt1(f: Float64Array, off: number, step: number, n: number, d: Float64Array, v: Int32Array, z: Float64Array): void {
+  let k = 0;
+  v[0] = 0;
+  z[0] = -INF;
+  z[1] = INF;
+  const g = (q: number) => f[off + q * step]!;
+  for (let q = 1; q < n; q++) {
+    let s = (g(q) + q * q - (g(v[k]!) + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
+    while (s <= z[k]!) {
+      k--;
+      s = (g(q) + q * q - (g(v[k]!) + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = INF;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1]! < q) k++;
+    d[q] = (q - v[k]!) * (q - v[k]!) + g(v[k]!);
+  }
+  for (let q = 0; q < n; q++) f[off + q * step] = d[q]!;
+}
+
+/** The Euclidean distance (px) of each opaque pixel to the nearest transparent one; the frame's border counts as transparent. */
+export function edgeDistance(mask: Uint8Array, w: number, h: number): Float64Array {
+  const W = w + 2;
+  const H = h + 2;
+  const f = new Float64Array(W * H);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) f[(y + 1) * W + x + 1] = INF;
+  const n = Math.max(W, H);
+  const d = new Float64Array(n);
+  const v = new Int32Array(n);
+  const z = new Float64Array(n + 1);
+  for (let x = 0; x < W; x++) dt1(f, x, W, H, d, v, z);
+  for (let y = 0; y < H; y++) dt1(f, y * W, 1, W, d, v, z);
+  const out = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = Math.sqrt(f[(y + 1) * W + x + 1]!);
+  return out;
+}
+
+/** A box blur of radius r, the frame's edge repeated past its border. */
+function boxBlur(a: Float64Array, w: number, h: number, r: number): Float64Array {
+  if (r <= 0) return a.slice();
+  const tmp = new Float64Array(w * h);
+  const out = new Float64Array(w * h);
+  const n = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    let s = 0;
+    for (let i = -r; i <= r; i++) s += a[y * w + Math.min(w - 1, Math.max(0, i))]!;
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = s / n;
+      s += a[y * w + Math.min(w - 1, x + r + 1)]! - a[y * w + Math.max(0, x - r)]!;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let i = -r; i <= r; i++) s += tmp[Math.min(h - 1, Math.max(0, i)) * w + x]!;
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = s / n;
+      s += tmp[Math.min(h - 1, y + r + 1) * w + x]! - tmp[Math.max(0, y - r) * w + x]!;
+    }
+  }
+  return out;
+}
+
+/** About a gaussian of sigma s: three box passes of the radius that gives that spread. */
+function gaussBlur(a: Float64Array, w: number, h: number, s: number): Float64Array {
+  const r = Math.max(0, Math.round((Math.sqrt((12 * s * s) / 3 + 1) - 1) / 2));
+  let o = a;
+  for (let i = 0; i < 3; i++) o = boxBlur(o, w, h, r);
+  return o;
+}
+
+/** A blur of `v` over the opaque pixels only, so the edge does not read the transparent black. */
+function maskedBlur(v: Float64Array, mask: Uint8Array, w: number, h: number, s: number): Float64Array {
+  const m = new Float64Array(w * h);
+  const vm = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    m[i] = mask[i] ? 1 : 0;
+    vm[i] = mask[i] ? v[i]! : 0;
+  }
+  const bw = gaussBlur(m, w, h, s);
+  const bv = gaussBlur(vm, w, h, s);
+  const out = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) out[i] = bw[i]! > 1e-6 ? bv[i]! / bw[i]! : 0;
+  return out;
+}
+
+/** The normal map of one frame: `rgba` is w x h x 4 bytes; the result is the same size. */
+export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: typeof NORMALS = NORMALS): Uint8Array {
+  const N = w * h;
+  const out = new Uint8Array(N * 4);
+  const mask = new Uint8Array(N);
+  let any = false;
+  for (let i = 0; i < N; i++) {
+    out[i * 4] = 128;
+    out[i * 4 + 1] = 128;
+    out[i * 4 + 2] = 255;
+    if (rgba[i * 4 + 3]! > 127) {
+      mask[i] = 1;
+      any = true;
+    }
+  }
+  if (!any) return out;
+  const d = edgeDistance(mask, w, h);
+  let deep = 0;
+  for (let i = 0; i < N; i++) if (d[i]! > deep) deep = d[i]!;
+  const R = Math.max(3, deep);
+  const lum = new Float64Array(N);
+  for (let i = 0; i < N; i++) lum[i] = mask[i] ? (0.2126 * rgba[i * 4]! + 0.7152 * rgba[i * 4 + 1]! + 0.0722 * rgba[i * 4 + 2]!) / 255 : 0;
+  const near = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma) : undefined;
+  const wide = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma * 4) : undefined;
+  let hgt = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!mask[i]) continue;
+    const t = Math.min(1, d[i]! / R);
+    let v = R * Math.sqrt(1 - (1 - t) * (1 - t));
+    if (near && wide) v += o.lumK * Math.min(R, 8) * (near[i]! - wide[i]!);
+    hgt[i] = v;
+  }
+  if (o.smooth > 0) {
+    const sm = maskedBlur(hgt, mask, w, h, o.smooth);
+    for (let i = 0; i < N; i++) hgt[i] = mask[i] ? sm[i]! : 0;
+  }
+  const at = (x: number, y: number) => hgt[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))]!;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      const gx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1))) / 8;
+      const gy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1))) / 8;
+      // image y runs down, the normal's y up: a height rising downward faces up
+      let nx = -gx * o.strength;
+      let ny = gy * o.strength;
+      let nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      nx /= l;
+      ny /= l;
+      nz /= l;
+      out[i * 4] = Math.max(0, Math.min(255, Math.round((nx * 0.5 + 0.5) * 255)));
+      out[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((ny * 0.5 + 0.5) * 255)));
+      out[i * 4 + 2] = Math.max(0, Math.min(255, Math.round((nz * 0.5 + 0.5) * 255)));
+      out[i * 4 + 3] = 255;
+    }
+  }
+  hgt = new Float64Array(0);
+  return out;
+}
+
+/** The map's size for a sprite of w x h: half each side, rounded up (one normal per art pixel; a sheet pixel is about half an art pixel at density 4). */
+export function normalSizeOf(w: number, h: number): { width: number; height: number } {
+  return { width: Math.ceil(w / 2), height: Math.ceil(h / 2) };
+}
+
+/**
+ * The normal map of a sheet cut into frames of fw x fh (the whole picture when it is one frame), at half the sheet's size: each map pixel is
+ * the mean of the normals of the opaque sheet pixels under it, renormalised (the flat normal where none is opaque). RGB only: the sprite's own
+ * alpha says where the body is.
+ */
+export function normalSheet(src: PNG, fw = src.width, fh = src.height): PNG {
+  const full = new Uint8Array(src.width * src.height * 4);
+  const frame = new Uint8Array(fw * fh * 4);
+  for (let y0 = 0; y0 < src.height; y0 += fh) {
+    for (let x0 = 0; x0 < src.width; x0 += fw) {
+      const w = Math.min(fw, src.width - x0);
+      const h = Math.min(fh, src.height - y0);
+      for (let y = 0; y < h; y++) frame.set(src.data.subarray(((y0 + y) * src.width + x0) * 4, ((y0 + y) * src.width + x0 + w) * 4), y * w * 4);
+      const n = normalFrame(frame.subarray(0, w * h * 4), w, h);
+      for (let y = 0; y < h; y++) full.set(n.subarray(y * w * 4, (y + 1) * w * 4), ((y0 + y) * src.width + x0) * 4);
+    }
+  }
+  const { width, height } = normalSizeOf(src.width, src.height);
+  const out = new PNG({ width, height });
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let nx = 0;
+      let ny = 0;
+      let nz = 0;
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 2; dx++) {
+          const sx = 2 * x + dx;
+          const sy = 2 * y + dy;
+          if (sx >= src.width || sy >= src.height) continue;
+          const i = (sy * src.width + sx) * 4;
+          if (full[i + 3]! < 128) continue;
+          nx += full[i]! / 127.5 - 1;
+          ny += full[i + 1]! / 127.5 - 1;
+          nz += full[i + 2]! / 127.5 - 1;
+        }
+      }
+      const l = Math.hypot(nx, ny, nz);
+      const o = (y * width + x) * 4;
+      if (l < 1e-6) {
+        out.data[o] = 128;
+        out.data[o + 1] = 128;
+        out.data[o + 2] = 255;
+      } else {
+        out.data[o] = Math.max(0, Math.min(255, Math.round((nx / l) * 127.5 + 127.5)));
+        out.data[o + 1] = Math.max(0, Math.min(255, Math.round((ny / l) * 127.5 + 127.5)));
+        out.data[o + 2] = Math.max(0, Math.min(255, Math.round((nz / l) * 127.5 + 127.5)));
+      }
+      out.data[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/** A map's bytes as stored: RGB, the Paeth filter, the strongest deflate (about a third smaller than RGBA with the adaptive filter). */
+export function encodeNormal(png: PNG): Buffer {
+  return PNG.sync.write(png, { colorType: 2, inputHasAlpha: true, filterType: 4, deflateLevel: 9 });
+}
+
+/** The lock: the generator's version, and each covered sprite's hash when its map was made (`<kit id>:<sprite name>`). */
+export interface NormalsLock {
+  version: number;
+  maps: Record<string, string>;
+}
+/** The lock's place in a checkout. */
+export function normalsLockPath(root: string): string {
+  return join(root, 'tools', 'src', 'kit', 'normals.lock.json');
+}
+
+export function readNormalsLock(root: string): NormalsLock {
+  try {
+    return JSON.parse(readFileSync(normalsLockPath(root), 'utf8')) as NormalsLock;
+  } catch {
+    return { version: 0, maps: {} };
+  }
+}
+
+/** One covered sprite's map against the lock: undefined when current, else what is wrong. */
+export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined): string | undefined {
+  if (!existsSync(normalAbs)) return `has no normal map ${normalRel}: run "pnpm kit:normals"`;
+  if (lock.version !== NORMALS.version) return `its normal map was made by generator v${lock.version}, the generator is v${NORMALS.version}: run "pnpm kit:normals"`;
+  const was = lock.maps[key];
+  if (was === undefined) return `its normal map is not in tools/src/kit/normals.lock.json: run "pnpm kit:normals"`;
+  if (was !== fileHash(spriteAbs)) return `the sprite changed after its normal map was made: run "pnpm kit:normals"`;
+  if (sheet) {
+    const n = PNG.sync.read(readFileSync(normalAbs));
+    const want = normalSizeOf(sheet.width, sheet.height);
+    if (n.width !== want.width || n.height !== want.height) return `its normal map is ${n.width}x${n.height}, half the sheet is ${want.width}x${want.height}: run "pnpm kit:normals"`;
+  }
+  return undefined;
+}

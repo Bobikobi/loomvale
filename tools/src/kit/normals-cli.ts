@@ -1,0 +1,84 @@
+/**
+ * `pnpm kit:normals [--force] [sprite names...]`: writes the normal map (`<name>_n.png`, tools/src/kit/normals.ts) beside every sprite the
+ * maps cover whose map is missing or stale, and records each sprite's hash in tools/src/kit/normals.lock.json. With names, only those of them;
+ * with --force, every covered one again. `pnpm anim sheets` and `art:pick` call the same refresh after they write a sprite, and `kit:gen`
+ * writes a map beside each sprite of its gallery.
+ */
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PNG } from 'pngjs';
+import { NORMALS, encodeNormal, fileHash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+interface KitSprite {
+  file: string;
+  w: number;
+  h: number;
+}
+
+/** Every kit under content/kit: its id, its folder and its sprites. */
+export function kitsOf(root = ROOT): { id: string; dir: string; sprites: Record<string, KitSprite> }[] {
+  const base = join(root, 'content', 'kit');
+  if (!existsSync(base)) return [];
+  const out: { id: string; dir: string; sprites: Record<string, KitSprite> }[] = [];
+  for (const k of readdirSync(base, { withFileTypes: true })) {
+    const f = join(base, k.name, 'kit.json');
+    if (!k.isDirectory() || !existsSync(f)) continue;
+    const d = JSON.parse(readFileSync(f, 'utf8')) as { id: string; kit: { sprites: Record<string, KitSprite> } };
+    out.push({ id: d.id, dir: join(base, k.name), sprites: d.kit.sprites });
+  }
+  return out;
+}
+
+/** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h. */
+export function writeNormalBeside(abs: string, w: number, h: number): void {
+  const src = PNG.sync.read(readFileSync(abs));
+  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h)));
+}
+
+/**
+ * Writes the map of every covered sprite (or of the named ones) whose map is missing or stale, and the lock with them.
+ * Returns how many were written and how many were current.
+ */
+export function refreshNormals(opts: { root?: string; names?: readonly string[]; force?: boolean } = {}): { written: number; current: number } {
+  const root = opts.root ?? ROOT;
+  const names = opts.names ?? [];
+  const lock = readNormalsLock(root);
+  const stale = lock.version !== NORMALS.version;
+  // a new generator remakes every map: the old rows go, unless only some names were asked for
+  const maps: Record<string, string> = stale && names.length === 0 ? {} : { ...lock.maps };
+  let written = 0;
+  let current = 0;
+  for (const kit of kitsOf(root)) {
+    for (const [name, s] of Object.entries(kit.sprites)) {
+      if (!normalsCover(kit.id, name) || (names.length > 0 && !names.includes(name))) continue;
+      const key = `${kit.id}:${name}`;
+      const abs = join(kit.dir, s.file);
+      if (!existsSync(abs)) continue;
+      const hash = fileHash(abs);
+      if (!opts.force && !stale && existsSync(normalFileOf(abs)) && lock.maps[key] === hash) {
+        current++;
+        continue;
+      }
+      writeNormalBeside(abs, s.w, s.h);
+      maps[key] = hash;
+      written++;
+    }
+  }
+  if (written > 0 || stale) {
+    const sorted = Object.fromEntries(Object.entries(maps).sort(([a], [b]) => a.localeCompare(b)));
+    if (existsSync(dirname(normalsLockPath(root)))) writeFileSync(normalsLockPath(root), `${JSON.stringify({ version: NORMALS.version, maps: sorted }, null, 1)}\n`);
+  }
+  return { written, current };
+}
+
+function main(argv: string[]): void {
+  const t0 = Date.now();
+  const r = refreshNormals({ names: argv.filter((a) => !a.startsWith('--')), force: argv.includes('--force') });
+  console.log(`kit:normals: ${r.written} written, ${r.current} current, generator v${NORMALS.version}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+}
+
+const entry = process.argv[1];
+if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) main(process.argv.slice(2));

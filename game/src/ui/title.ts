@@ -13,6 +13,9 @@ import { button, h, sprite } from './dom';
 import type { UI } from './ui';
 import './race-body.css';
 
+/** The second look (the Female tab) on the race cards. Off while the valley is built; the code stays so it can come back. */
+const FEMALE_LOOK_SHOWN = false;
+
 /** What the title knows about the game that exists: in this browser, and on the server when signed in. */
 export interface TitleState {
   /** a build with a server URL (VITE_GAME_SERVER), so an account is possible */
@@ -206,9 +209,11 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       const cards = h('div', { class: 'cards' });
       const lookToggle = h('div', { class: 'tabs look-toggle' });
 
-      // a race with one figure (no second sheet) has no look to pick: the toggle hides
+      // a race with one figure (no second sheet) has no look to pick: the toggle hides. The second look is
+      // hidden for every race while the valley is built (owner, 2026-12-07: the figures may be replaced after the
+      // valley, no point labouring on a temporary style); turn FEMALE_LOOK_SHOWN on to bring the toggle back
       const drawToggle = () => {
-        const one = !b.races[picked]?.sprite_alt;
+        const one = !FEMALE_LOOK_SHOWN || !b.races[picked]?.sprite_alt;
         lookToggle.hidden = one;
         if (one) look = 0;
         lookToggle.replaceChildren(

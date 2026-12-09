@@ -1,0 +1,6 @@
+{
+ "about": "The pitch range, in degrees, that the valley's measured things are held to. The game's camera is 30 degrees, for the ground and for what stands on it: the owner's decision of 2026-12-07 (DECISIONS, issue #1169). 24 to 36 is 30 with the ruler's own band of 6; the figure camera (35, tools/anim/anim.json) is inside it.",
+ "lo": 24,
+ "hi": 36,
+ "provisional": false
+}

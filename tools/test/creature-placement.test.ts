@@ -14,7 +14,7 @@ import { readPng } from '../src/pngcache.js';
  * creature and view, as the median over a sheet's frames:
  *   front, back  the middle of the figure's box;
  *   left         the hind feet (the rear 55% of the box, bottom 6 rows): a lowered head moves the box, not the feet.
- * Walk is left out: a stride moves both.
+ * Walk and run are left out: a stride moves both.
  *
  * A sheet's lead (`creature_clip.lead`, frames played once from standing into the loop) is not part of that median: it joins two
  * sheets, and its legs may stagger. Seen from the side each lead frame keeps its rear hoof between where the idle's first frame has
@@ -140,10 +140,31 @@ describe('a creature that stops to eat or look up stays where it stood', () => {
     expect(leadOutside(s, framesOf(dir, s), idleOf(s)), 'art pixels outside its place').toBeLessThanOrEqual(0);
   });
 
-  test.each(led.map((x) => [x.key, x] as const))('a lead frame of %s drawn 5 pixels aside is caught, to either side', (_key, { dir, s }) => {
-    for (const dx of [-5, 5]) {
+  test.each(led.map((x) => [x.key, x] as const))('a lead frame of %s drawn 5 placed pixels aside is caught, to either side', (_key, { dir, s }) => {
+    // the bar is in placed pixels, so the move is too: a sheet shown small (the hare, at 616) moves more of its own pixels. Seen from the
+    // side the place of a lead frame is a band between two rear hooves, so the move is 5 placed pixels past the band's width: a crouched
+    // hare lays its whole hind foot down, and its loop's rear hoof stands 2 placed pixels behind the standing one's (the hind feet match)
+    const idle = idleOf(s);
+    const spread = s.creature_clip!.view === 'left'
+      ? Math.abs(placed(idle.s, rearHoof(framesOf(idle.dir, idle.s)[0]!)) - placed(s, rearHoof(framesOf(dir, s)[s.creature_clip!.lead!]!)))
+      : 0;
+    const aside = Math.ceil(((5 + spread) * 1000) / (s.creature_clip!.fit_permille ?? 1000));
+    for (const dx of [-aside, aside]) {
       const frames = framesOf(dir, s).map((f, i) => (i === 1 ? f.map(([x, y]): Pixel => [x + dx, y]) : f));
       expect(leadOutside(s, frames, idleOf(s)), `moved ${dx}`).toBeGreaterThan(0);
+    }
+  });
+
+  test.each(led.filter(({ s }) => s.creature_clip!.view === 'left').map((x) => [x.key, x] as const))('a lead frame of %s drawn one placed pixel past the edge of its band is caught', (_key, { dir, s }) => {
+    const idle = idleOf(s);
+    const frames = framesOf(dir, s);
+    const ends = [placed(idle.s, rearHoof(framesOf(idle.dir, idle.s)[0]!)), placed(s, rearHoof(frames[s.creature_clip!.lead!]!))];
+    const at = placed(s, rearHoof(frames[1]!));
+    const fit = s.creature_clip!.fit_permille ?? 1000;
+    const past = (edge: number, sign: 1 | -1) => sign * Math.ceil(((edge - at) * sign + 1) * 1000 / fit);
+    for (const dx of [past(Math.max(...ends) + BAR, 1), past(Math.min(...ends) - BAR, -1)]) {
+      const moved = frames.map((f, i) => (i === 1 ? f.map(([x, y]): Pixel => [x + dx, y]) : f));
+      expect(leadOutside(s, moved, idle), `moved ${dx}`).toBeGreaterThan(0);
     }
   });
 });

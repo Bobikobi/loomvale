@@ -11,17 +11,23 @@
  * walks the room as they walk the valley: the same free body (walking.ts).
  */
 import * as Phaser from 'phaser';
-import { type Bundle, minuteOfDay, walkStepMs } from '@game/kernel';
+import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
+import { uiOriginals } from '../cast-scale-ui';
+import { FOOD_PROPS, NATIVE, nativeEntries } from '../room-native';
 import { RICH, T } from '../config';
-import { adopt, kitImage, kitSprite, retex } from '../kitart';
+import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { strideFrame } from '../work';
+import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
 
 export const ROOM = 'room';
+
+const FACINGS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+const LOOKS: readonly Facing8[] = ['up', 'down', 'left', 'right', 'up_left', 'up_right', 'down_left', 'down_right'];
 
 /** The room in tiles: the back wall takes three rows, the keeper's floor one, the counter the next. */
 export const COLS = 7;
@@ -39,6 +45,32 @@ const CREAM = 0xebd3a2;
 
 /** The look of each room, by the shop's `interior` (schema: ShopBody). */
 export type Look = 'food';
+
+/**
+ * The room is laid out in whole tiles for the sheets as the kit draws them: the counter spans five, the wall two runs of three and a half, the figure stands about
+ * one tile tall. A painted land shows its cast at the reduced size (painted-scale.ts), which left the pieces three quarters of their place and the player the smallest
+ * thing in the room. So the room reads the native sheet of every piece it draws, the player's own walk sheets and the goods on the counter, under their own names
+ * (`room:` + ref); on the pixel ground nothing was reduced and nothing is loaded. The world scene calls this as the player steps in, so the sheets come in during the
+ * fade and the room is built whole: true when something was queued (the caller starts the loader and waits for it).
+ */
+export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
+  const refs = new Set<string>(FOOD_PROPS.map((n) => `core/base-kit:props/${n}`));
+  for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
+  for (const item of ['core/herb-stew', 'core/herb-tea']) {
+    const ref = b.items[item]?.sprite;
+    if (ref) refs.add(ref);
+  }
+  let queued = false;
+  for (const [key, info] of nativeEntries(refs, uiOriginals)) {
+    // the entry is written every time: the bundle's table is what the density and the fit are read from
+    (b.sprites as Record<string, SpriteInfo>)[key] = info;
+    if (scene.textures.exists(key)) continue;
+    if (info.frames > 1) scene.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
+    else scene.load.image(key, info.url);
+    queued = true;
+  }
+  return queued;
+}
 
 /** The NPC a door tile leads to, by "x,y": the keepers of shops with an interior. */
 export function doorsOf(b: Bundle, npcTileOf: (id: string) => [number, number] | undefined): Map<string, string> {
@@ -74,7 +106,7 @@ export class RoomScene extends Phaser.Scene {
   private counter = new Set<string>();
   private player!: Phaser.GameObjects.Sprite;
   private keeper!: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
-  private marker!: Phaser.GameObjects.Image;
+  private readonly rings = new TargetRings(this);
   private hearth: Phaser.GameObjects.Sprite | undefined;
   private cat: Phaser.GameObjects.Sprite | undefined;
   private window: Phaser.GameObjects.Sprite | undefined;
@@ -123,6 +155,11 @@ export class RoomScene extends Phaser.Scene {
     this.motes = undefined;
   }
 
+  /** The sheet a ref is drawn from in the room: its native copy where a painted land reduced it, else itself. */
+  private sheet(ref: string): string {
+    return this.textures.exists(NATIVE + ref) ? NATIVE + ref : ref;
+  }
+
   create(): void {
     const npc = this.b.npcs[this.npcId]!;
     const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
@@ -130,12 +167,10 @@ export class RoomScene extends Phaser.Scene {
     this.shell();
     if (look === 'food') this.furnishFood();
     this.body.place([DOOR, ROWS - 1]);
-    const { key } = this.world.playerFrame('up');
-    this.player = kitSprite(this, 0, 0, key, 1).setOrigin(0.5, 1);
+    this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
     this.drawBody();
     this.faceFrame();
-    this.marker = this.add.image(0, 0, 'fx-arrow').setOrigin(0.5, 1).setDepth(10_000).setVisible(false);
-    this.tweens.add({ targets: this.marker, displayOriginY: 7, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.rings.reset();
     this.scale.on('resize', this.fit, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fit, this);
@@ -148,8 +183,12 @@ export class RoomScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ building
 
-  private ref(name: string): string {
+  private base(name: string): string {
     return `core/base-kit:${name}`;
+  }
+
+  private ref(name: string): string {
+    return this.sheet(this.base(name));
   }
 
   private has(name: string): boolean {
@@ -233,6 +272,9 @@ export class RoomScene extends Phaser.Scene {
         ? kitSprite(this, kx, ky, blink, 0)
         : kitImage(this, kx, ky, npc.sprite);
     this.keeper.setOrigin(0.5, 1).setDepth(3);
+    // behind the counter the keeper keeps the sheet's own size: the room is laid out for it, and the smaller size a painted land names for the town (painted-scale.ts) sinks them behind the counter
+    const own = 1 / densityOf(this.keeper.texture.key);
+    this.keeper.setData('base', own).setScale(own);
     if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.add.rectangle(T, (COUNTER_ROW + 1) * T, 5 * T, 4, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);
@@ -244,7 +286,7 @@ export class RoomScene extends Phaser.Scene {
     this.at('props/scale', 18, COUNTER_ROW * T - 8, 4.1);
     for (const [item, cx] of [['core/herb-stew', 38], ['core/herb-tea', 74]] as const) {
       const ref = this.b.items[item]?.sprite;
-      if (ref && this.textures.exists(ref)) kitImage(this, cx, COUNTER_ROW * T + 4, ref).setOrigin(0.5, 1).setDepth(4.1);
+      if (ref && this.textures.exists(ref)) kitImage(this, cx, COUNTER_ROW * T + 4, this.sheet(ref)).setOrigin(0.5, 1).setDepth(4.1);
     }
     if (this.has('props/shop_cat')) this.cat = adopt(this.add.sprite(88, COUNTER_ROW * T + 1, this.ref('props/shop_cat'), 0)).setOrigin(0.5, 1).setDepth(4.1);
 
@@ -365,8 +407,10 @@ export class RoomScene extends Phaser.Scene {
 
   private faceFrame(frame?: number): void {
     const look = agrees(this.look, this.facing) ? this.look : this.facing;
-    const { key, flip } = this.world.playerFrame(this.facing, 'walk', look);
-    if (!key) return;
+    const frame8 = this.world.playerFrame(this.facing, 'walk', look);
+    if (!frame8.key) return;
+    const key = this.sheet(frame8.key);
+    const flip = frame8.flip;
     const frames = this.b.sprites[key]?.frames ?? 1;
     if (frames === 1) retex(this.player, key);
     else retex(this.player, key, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)));
@@ -408,7 +452,7 @@ export class RoomScene extends Phaser.Scene {
     if (!this.body.moving && !was && !turned) return;
     this.drawBody();
     const walked = this.body.walked / ART_PX;
-    const frames = this.b.sprites[this.world.playerFrame(this.facing, 'walk', this.look).key]?.frames ?? 1;
+    const frames = this.b.sprites[this.sheet(this.world.playerFrame(this.facing, 'walk', this.look).key)]?.frames ?? 1;
     if (this.body.moving) this.faceFrame(strideFrame(walked % 1, Math.floor(walked), frames));
     else this.faceFrame();
   }
@@ -428,8 +472,12 @@ export class RoomScene extends Phaser.Scene {
       this.prompt = label;
       app.ui.setPrompt(label);
     }
-    this.marker.setVisible(show);
-    if (show) this.marker.setPosition(this.keeper.x, this.keeper.y - this.keeper.displayHeight - 1);
+    // the ring under the figure (target-ring.ts), and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
+    // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
+    const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
+    const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
+    if (show) at.push({ x: this.keeper.x, y: this.keeper.y, wide: RING.wide, depth: 4.2 });
+    this.rings.show(at, this.time.now, RICH.motion);
   }
 
   private atDoor(): boolean {

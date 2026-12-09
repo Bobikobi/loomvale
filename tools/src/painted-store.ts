@@ -239,7 +239,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|woods|grass|rests)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -266,11 +266,25 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       continue;
     }
     lines.push(reportLine(await fetchPainted(m, { source: storeSource(store), cache: opts.cache, out: opts.out })));
-    // the land's occluders (game/painted/<scene>.occluders.json, committed: 60 KB of rectangles, generated from its walls plate) go beside the pictures
-    const occ = join(opts.manifestDir, `${m.scene}.occluders.json`);
-    if (existsSync(occ)) {
-      copyFileSync(occ, join(opts.out, m.scene, 'occluders.json'));
-      lines.push(`painted ${m.scene}: occluders.json placed (${statSync(occ).size} bytes)`);
+    // the land's occluders (game/painted/<scene>.occluders.json, committed: 60 KB of rectangles, generated from its walls plate) and its footings (written by hand) go beside the pictures
+    // and its woods (the trees the land's own plate gives again, placed as data; game/painted/<scene>.woods.json with the sheet <scene>.woods.png beside it)
+    // and its blades (the owner's liked grass blades laid in the plate's greens: game/painted/<scene>.grass.json with the sheet <scene>.grass.png beside it)
+    // and its rests (which pieces lie along the ground or are sunk into it: game/painted/<scene>.rests.json, written by looking at the pieces)
+    for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests']) {
+      const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
+      if (!existsSync(file)) continue;
+      copyFileSync(file, join(opts.out, m.scene, `${side}.json`));
+      lines.push(`painted ${m.scene}: ${side}.json placed (${statSync(file).size} bytes)`);
+    }
+    const grassSheet = join(opts.manifestDir, `${m.scene}.grass.png`);
+    if (existsSync(grassSheet)) {
+      copyFileSync(grassSheet, join(opts.out, m.scene, 'grass.png'));
+      lines.push(`painted ${m.scene}: grass.png placed (${statSync(grassSheet).size} bytes)`);
+    }
+    const woodsSheet = join(opts.manifestDir, `${m.scene}.woods.png`);
+    if (existsSync(woodsSheet)) {
+      copyFileSync(woodsSheet, join(opts.out, m.scene, 'woods.png'));
+      lines.push(`painted ${m.scene}: woods.png placed (${statSync(woodsSheet).size} bytes)`);
     }
   }
   return lines;

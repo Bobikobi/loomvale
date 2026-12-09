@@ -1,0 +1,245 @@
+/**
+ * The woods of a painted land (the owner's pick of 05.12, "S3": a thinned natural forest with the shade under its crowns; notes of 06.12: trees off the paths, none up
+ * toward the town, no bush over a crown). The trees are the land's own: each is one whole painted tree cut out of the plate's objects with its own pixels, the young and
+ * the mid ones the same drawing reduced (docs/art/reuse/painted-woods/, no drawing, no model: docs/art/REUSE.md step 3), packed in a small sheet (`woods.png`) with
+ * the places as data (`woods.json`, scene px), both read beside the scene like the occluders. Nothing here touches the kernel or the map: a tree is scenery of the painted
+ * land, drawn at its foot's row, lit by the hour and shadowed by the cast pass as every painted piece is; its trunk refuses the body the way the plate's own do (`feet`).
+ * The shade under a crown is a soft ellipse in the shadow's own multiply tint (the walls' shade layer's), under everything that stands; the kit's oaks and a few of the plate's
+ * own trees take the same shade, so the old trees and the new stand in one light.
+ * Pure parts (`woodsFeet`, `shadeBox`, `readWoods`) are tested; `PaintedWoods` is the thin Phaser part.
+ */
+import * as Phaser from 'phaser';
+
+/** the sheet's texture key, which the cast pass reads at the density of the picture it was cut from (painted.ts castDensity) */
+export const WOODS_KEY = 'painted:woods';
+const SHADE_KEY = 'painted:crown-shade';
+/** over the ground (0.5), its wall shade (0.53) and the walls' own layer's edge; under the walls (0.55) and everything that stands */
+const SHADE_DEPTH = 0.545;
+
+export interface WoodsTree {
+  id: string;
+  /** the plate object the drawing was cut from (a record, not read by the game) */
+  src: number;
+  age: 'young' | 'mid' | 'old';
+  /** the foot: the first row under the tree and the middle of its last rows, scene px */
+  x: number;
+  y: number;
+  /** its place on the sheet and its size */
+  sx: number;
+  sy: number;
+  w: number;
+  h: number;
+  /** the foot inside the cut, px */
+  fx: number;
+  fy: number;
+  /** the crown's width, px */
+  cw: number;
+  /** the trunk disc's radius, art px */
+  r: number;
+}
+
+export interface WoodsData {
+  format: 1;
+  scene: string;
+  sheet: { w: number; h: number };
+  trees: WoodsTree[];
+  /** the shade under the crowns: the plate's own trees that take it too (by object index) and its strength, 0 to 1 */
+  shade: { objects: number[]; strength: number };
+}
+
+export interface WoodsLoad {
+  data: WoodsData;
+  sheet: HTMLCanvasElement;
+}
+
+/** The trunk discs of the woods, [x, y, r] in scene px: the same list the plate's `feet` is (walking.ts trunkDiscsOf). */
+export function woodsFeet(d: WoodsData): [number, number, number][] {
+  return d.trees.map((t) => [t.x, t.y - 1, t.r]);
+}
+
+/** The ellipse a crown's shade fills, in world units, from the crown's foot and width: the same figure for a woods tree, a kit oak and a plate tree. */
+export function shadeBox(footX: number, footY: number, width: number): { x: number; y: number; w: number; h: number } {
+  return { x: footX + width * 0.06, y: footY - width * 0.06, w: width * 1.25, h: width * 0.62 };
+}
+
+/** The sun's reach for a crown's shade: the cast shadow's shear (art px right and toward the viewer per art px of height) and its length as a share of the height (cast.ts `Sun`). */
+export interface CrownSun {
+  sx: number;
+  sy: number;
+  length: number;
+}
+
+/** The reference sun a plain `shadeBox` is drawn for: the land's 13:00 (the standard's noon row), which the caller reads from the land's own table; the valley's default table at 12:00 where it gives none. */
+export const CROWN_NOON: CrownSun = { sx: 0, sy: -0.11, length: 0.11 };
+/** how far a crown's shade slides along the sun's change from the reference (crown widths per unit of shear), and how much longer its long side grows per unit of the shadow's length */
+const SLIDE = 0.6;
+const STRETCH = 1.0;
+/** the growth of the shadow's length (as a share of the height) over which the long side turns fully along the shadow's slope */
+const TURN = 0.5;
+
+/**
+ * The crown's shade at the sun's hour (light rule L12: it slides with the sun's direction and stretches toward evening, like the cast shadows). At the reference sun it is `shadeBox` and level;
+ * the morning's pushes it left, the evening's right and long, its long side turning toward the shadow's own slope as the shadow lengthens (`rot`, radians, clockwise on screen). The same two
+ * numbers the cast shadows are drawn by, so a crown's shade and a trunk's shadow lean one way at every hour. A shadow shorter than the reference's never shrinks the shade below the plain one.
+ */
+export function shadeBoxAt(footX: number, footY: number, width: number, sun: CrownSun = CROWN_NOON, ref: CrownSun = CROWN_NOON): { x: number; y: number; w: number; h: number; rot: number } {
+  const b = shadeBox(footX, footY, width);
+  const dx = sun.sx - ref.sx;
+  const dy = sun.sy - ref.sy;
+  const grow = Math.max(0, sun.length - ref.length);
+  const s = sun.sx < 0 ? -1 : 1;
+  const slope = Math.atan2(s * sun.sy, Math.abs(sun.sx));
+  const rot = slope * Math.min(1, grow / TURN) + 0;
+  return { x: b.x + dx * SLIDE * width, y: b.y + dy * SLIDE * width, w: b.w + grow * STRETCH * width, h: b.h, rot };
+}
+
+/**
+ * The woods of a land, or undefined for a land that has none (the file is absent) or when the page asks for the plain land (`nowoods`). A land whose `woods.json` is there
+ * but whose sheet is not has none either: it draws as it did.
+ */
+export async function readWoods(base: string, off = false): Promise<WoodsLoad | undefined> {
+  if (off) return undefined;
+  try {
+    const res = await fetch(`${base}/woods.json`);
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as WoodsData;
+    const png = await fetch(`${base}/woods.png`);
+    if (!png.ok) return undefined;
+    const bmp = await createImageBitmap(await png.blob());
+    const sheet = document.createElement('canvas');
+    sheet.width = bmp.width;
+    sheet.height = bmp.height;
+    sheet.getContext('2d')?.drawImage(bmp, 0, 0);
+    bmp.close();
+    return { data, sheet };
+  } catch {
+    return undefined;
+  }
+}
+
+type Host = Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> };
+
+export class PaintedWoods {
+  readonly sprites: Phaser.GameObjects.Sprite[] = [];
+  private readonly shades: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }[] = [];
+  private sun: CrownSun = CROWN_NOON;
+  private ref: CrownSun = CROWN_NOON;
+  private readonly feetOf: WoodsTree[] = [];
+  /** each tree's alpha, for the see-through window (the figure behind a crown is seen through it, as through the plate's own trees) */
+  private readonly alphas = new Map<Phaser.GameObjects.Sprite, { w: number; h: number; a: Uint8Array }>();
+  private world?: Host;
+  private tint = 0xffffff;
+  private on = true;
+
+  constructor(private readonly load: WoodsLoad, private readonly art: number) {}
+
+  get feet(): [number, number, number][] {
+    return woodsFeet(this.load.data);
+  }
+
+  /** The trees and their shade, once the scene exists. (x, y) is the land's origin in world px. */
+  build(world: Host, x: number, y: number): void {
+    this.world = world;
+    const { data, sheet } = this.load;
+    const tex = world.textures.addCanvas(WOODS_KEY, sheet);
+    if (!tex) return;
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    if (!world.textures.exists(SHADE_KEY)) this.makeShade(world, data.shade.strength);
+    for (const t of data.trees) {
+      tex.add(t.id, 0, t.sx, t.sy, t.w, t.h);
+      const s = world.add.sprite(x + t.x / this.art, y + t.y / this.art, WOODS_KEY, t.id);
+      s.setOrigin(t.fx / t.w, t.fy / t.h).setScale(1 / this.art).setDepth(t.y / this.art + y).setLighting(true);
+      s.name = 'woods-tree';
+      world.noCast.add(s);
+      this.sprites.push(s);
+      this.feetOf.push(t);
+      const px = sheet.getContext('2d')!.getImageData(t.sx, t.sy, t.w, t.h).data;
+      const a = new Uint8Array(t.w * t.h);
+      for (let i = 0; i < a.length; i++) a[i] = px[i * 4 + 3]!;
+      this.alphas.set(s, { w: t.w, h: t.h, a });
+      this.shade(world, x + t.x / this.art, y + t.y / this.art - 0.5, (t.cw / this.art) * (t.age === 'young' ? 0.9 : 0.95));
+    }
+  }
+
+  /** The plate's own trees that take the shade under their crowns too (the scene's objects, by index). */
+  shadePlate(objects: readonly { i: number; fx: number; fy: number; w: number }[], x: number, y: number): void {
+    const world = this.world;
+    if (!world) return;
+    for (const i of this.load.data.shade.objects) {
+      const o = objects[i];
+      if (o) this.shade(world, x + o.fx / this.art, y + o.fy / this.art, (o.w / this.art) * 0.9);
+    }
+  }
+
+  /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. */
+  shadeKit(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const world = this.world;
+    if (!world) return;
+    const b = o.getBounds();
+    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85);
+  }
+
+  /** The hour's shadow colour (the multiply tint the walls' shade has), whether the sun is up (no shade at night, none with the shadows held off), the sun's reach now and the land's 13:00 one the plain shade was drawn for: the shade slides and stretches with the difference. */
+  light(tint: number, visible: boolean, sun: CrownSun = CROWN_NOON, ref: CrownSun = CROWN_NOON): void {
+    this.tint = tint;
+    this.on = visible;
+    this.sun = sun;
+    this.ref = ref;
+    for (const q of this.shades) {
+      this.place(q);
+      q.im.setTint(tint).setVisible(visible);
+    }
+  }
+
+  /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */
+  fade(at: ((x: number, y: number) => number) | null): void {
+    for (const q of this.shades) q.im.setAlpha(at ? 1 - at(q.im.x, q.im.y) : 1);
+  }
+
+  /** A tree's size in sheet px, and its alpha at a row and column of its own frame (0 outside it). */
+  sizeOf(s: Phaser.GameObjects.Sprite): [number, number] {
+    const q = this.alphas.get(s);
+    return q ? [q.w, q.h] : [0, 0];
+  }
+
+  alphaAt(s: Phaser.GameObjects.Sprite, ly: number, lx: number): number {
+    const q = this.alphas.get(s);
+    return q && lx >= 0 && ly >= 0 && lx < q.w && ly < q.h ? q.a[ly * q.w + lx]! : 0;
+  }
+
+  /** A tree shows once the ground under its foot is a texture (a streamed land's unit may not have come in yet): `lit` says so for a scene px. */
+  step(lit: (x: number, y: number) => boolean): void {
+    this.sprites.forEach((s, k) => {
+      const t = this.feetOf[k]!;
+      s.setVisible(lit(t.x, t.y - 1));
+    });
+  }
+
+  private shade(world: Host, wx: number, wy: number, width: number): void {
+    const im = world.add.image(wx, wy, SHADE_KEY).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    world.noCast.add(im);
+    const q = { im, x: wx, y: wy, width };
+    this.place(q);
+    this.shades.push(q);
+  }
+
+  private place(q: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }): void {
+    const b = shadeBoxAt(q.x, q.y, q.width, this.sun, this.ref);
+    q.im.setPosition(b.x, b.y).setDisplaySize(b.w, b.h).setRotation(b.rot);
+  }
+
+  /** A white soft disc: its alpha is the share of the shadow's tint laid over the ground (full in the middle, fading to nothing at the rim). */
+  private makeShade(world: Host, strength: number): void {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const x = c.getContext('2d')!;
+    const g = x.createRadialGradient(64, 64, 8, 64, 64, 63);
+    g.addColorStop(0, `rgba(255,255,255,${strength})`);
+    g.addColorStop(0.62, `rgba(255,255,255,${strength * 0.78})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+    world.textures.addCanvas(SHADE_KEY, c)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  }
+}

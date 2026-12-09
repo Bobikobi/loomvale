@@ -1,0 +1,919 @@
+{
+ "generated_by": "pnpm valley:angles",
+ "summary": "valley angles: 57 sprites, 3 measured (4 of 275 placements), 3 outside 24-36 degrees, 0 unclassified",
+ "range": {
+  "lo": 24,
+  "hi": 36,
+  "provisional": false
+ },
+ "measured": {
+  "sprites": 3,
+  "placed": 4
+ },
+ "total": {
+  "sprites": 57,
+  "placed": 275
+ },
+ "by_class": {
+  "upright-organic": {
+   "sprites": 17,
+   "placed": 98
+  },
+  "figure-or-animal": {
+   "sprites": 8,
+   "placed": 48
+  },
+  "item-icon": {
+   "sprites": 4,
+   "placed": 5
+  },
+  "lump": {
+   "sprites": 12,
+   "placed": 74
+  },
+  "upright-solid": {
+   "sprites": 6,
+   "placed": 14
+  },
+  "flat-round": {
+   "sprites": 3,
+   "placed": 4
+  },
+  "boxy": {
+   "sprites": 4,
+   "placed": 4
+  },
+  "flat-ground": {
+   "sprites": 2,
+   "placed": 27
+  },
+  "effect": {
+   "sprites": 1,
+   "placed": 1
+  }
+ },
+ "unclassified": [],
+ "rows": [
+  {
+   "sprite": "ceosisrael/props/fig_bush",
+   "sheet": "content/kit/ceosisrael/props/fig_bush.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 3,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "ceosisrael/props/fig_bush_empty",
+   "sheet": "content/kit/ceosisrael/props/fig_bush_empty.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/chars/elder",
+   "sheet": "content/kit/core/chars/elder.png",
+   "kinds": [
+    "npc"
+   ],
+   "placed": 1,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/chars/trader",
+   "sheet": "content/kit/core/chars/trader.png",
+   "kinds": [
+    "npc"
+   ],
+   "placed": 1,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/creatures/crow_walk_left",
+   "sheet": "content/kit/core/creatures/crow_walk_left.png",
+   "kinds": [
+    "creature"
+   ],
+   "placed": 9,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/creatures/hare_walk_left",
+   "sheet": "content/kit/core/creatures/hare_walk_left.png",
+   "kinds": [
+    "creature"
+   ],
+   "placed": 10,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/creatures/roe",
+   "sheet": "content/kit/core/creatures/roe.png",
+   "kinds": [
+    "creature"
+   ],
+   "placed": 7,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/creatures/sparrow_walk_left",
+   "sheet": "content/kit/core/creatures/sparrow_walk_left.png",
+   "kinds": [
+    "creature"
+   ],
+   "placed": 10,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/creatures/trout_walk_left",
+   "sheet": "content/kit/core/creatures/trout_walk_left.png",
+   "kinds": [
+    "creature"
+   ],
+   "placed": 7,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/items/axe",
+   "sheet": "content/kit/core/items/axe.png",
+   "kinds": [
+    "dig spot"
+   ],
+   "placed": 2,
+   "class": "item-icon",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-items.json"
+  },
+  {
+   "sprite": "core/items/basket",
+   "sheet": "content/kit/core/items/basket.png",
+   "kinds": [
+    "dig spot"
+   ],
+   "placed": 1,
+   "class": "item-icon",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-items.json"
+  },
+  {
+   "sprite": "core/items/branch",
+   "sheet": "content/kit/core/items/branch.png",
+   "kinds": [
+    "dig spot"
+   ],
+   "placed": 1,
+   "class": "item-icon",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-items.json"
+  },
+  {
+   "sprite": "core/items/stone",
+   "sheet": "content/kit/core/items/stone.png",
+   "kinds": [
+    "stone"
+   ],
+   "placed": 5,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-items.json"
+  },
+  {
+   "sprite": "core/items/stone_small",
+   "sheet": "content/kit/core/items/stone_small.png",
+   "kinds": [
+    "stone"
+   ],
+   "placed": 15,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/items/trowel",
+   "sheet": "content/kit/core/items/trowel.png",
+   "kinds": [
+    "dig spot"
+   ],
+   "placed": 1,
+   "class": "item-icon",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-items.json"
+  },
+  {
+   "sprite": "core/props/broken_statue",
+   "sheet": "content/kit/core/props/broken_statue.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 2,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/bush_berry",
+   "sheet": "content/kit/core/props/bush_berry.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 6,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/bush_empty",
+   "sheet": "content/kit/core/props/bush_empty.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 2,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-bush.json"
+  },
+  {
+   "sprite": "core/props/campfire_lit",
+   "sheet": "content/kit/core/props/campfire_lit.png",
+   "kinds": [
+    "camp"
+   ],
+   "placed": 1,
+   "class": "flat-round",
+   "pitch": 62.6,
+   "band": 6,
+   "fit": 0.97,
+   "warn": [],
+   "verdict": "outside",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/campfire_unlit",
+   "sheet": "content/kit/core/props/campfire_unlit.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 2,
+   "class": "flat-round",
+   "pitch": 51.8,
+   "band": 6,
+   "fit": 0.96,
+   "warn": [],
+   "verdict": "outside",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/chest",
+   "sheet": "content/kit/core/props/chest.png",
+   "kinds": [
+    "camp"
+   ],
+   "placed": 1,
+   "class": "boxy",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/crossing_mark",
+   "sheet": "content/kit/core/props/crossing_mark.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 26,
+   "class": "flat-ground",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/props/dead_tree",
+   "sheet": "content/kit/core/props/dead_tree.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 7,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/props/dig_spot",
+   "sheet": "content/kit/core/props/dig_spot.png",
+   "kinds": [
+    "dig spot"
+   ],
+   "placed": 13,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/fallen_branches",
+   "sheet": "content/kit/core/props/fallen_branches.png",
+   "kinds": [
+    "cover",
+    "prop"
+   ],
+   "placed": 4,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/flowers",
+   "sheet": "content/kit/core/props/flowers.png",
+   "kinds": [
+    "cover"
+   ],
+   "placed": 5,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/flowers_blue",
+   "sheet": "content/kit/core/props/flowers_blue.png",
+   "kinds": [
+    "cover"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/flowers_white",
+   "sheet": "content/kit/core/props/flowers_white.png",
+   "kinds": [
+    "cover"
+   ],
+   "placed": 4,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/fog",
+   "sheet": "content/kit/core/props/fog.png",
+   "kinds": [
+    "fog"
+   ],
+   "placed": 1,
+   "class": "effect",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/props/glow_mushrooms",
+   "sheet": "content/kit/core/props/glow_mushrooms.png",
+   "kinds": [
+    "cover"
+   ],
+   "placed": 3,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/grass_tall",
+   "sheet": "content/kit/core/props/grass_tall.png",
+   "kinds": [
+    "cover",
+    "prop"
+   ],
+   "placed": 16,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/hazard_pit",
+   "sheet": "content/kit/core/props/hazard_pit.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "flat-round",
+   "pitch": 67,
+   "band": 6,
+   "fit": 0.97,
+   "warn": [],
+   "verdict": "outside",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/hazard_wolf",
+   "sheet": "content/kit/core/props/hazard_wolf.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 3,
+   "class": "figure-or-animal",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/props/herb_plant",
+   "sheet": "content/kit/core/props/herb_plant.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 6,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/lantern_post",
+   "sheet": "content/kit/core/props/lantern_post.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 4,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/log_fallen",
+   "sheet": "content/kit/core/props/log_fallen.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 5,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/log_mossy",
+   "sheet": "content/kit/core/props/log_mossy.png",
+   "kinds": [
+    "cover",
+    "prop"
+   ],
+   "placed": 2,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/mushroom_patch",
+   "sheet": "content/kit/core/props/mushroom_patch.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 12,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/mushrooms_small",
+   "sheet": "content/kit/core/props/mushrooms_small.png",
+   "kinds": [
+    "cover"
+   ],
+   "placed": 6,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/pebbles",
+   "sheet": "content/kit/core/props/pebbles.png",
+   "kinds": [
+    "cover"
+   ],
+   "placed": 12,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/reeds",
+   "sheet": "content/kit/core/props/reeds.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 7,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/rock_mossy",
+   "sheet": "content/kit/core/props/rock_mossy.png",
+   "kinds": [
+    "cover",
+    "prop"
+   ],
+   "placed": 10,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/rock_small",
+   "sheet": "content/kit/core/props/rock_small.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 1,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/rock_stones",
+   "sheet": "content/kit/core/props/rock_stones.png",
+   "kinds": [
+    "camp",
+    "node"
+   ],
+   "placed": 4,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/rubble",
+   "sheet": "content/kit/core/props/rubble.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 2,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-ruins.json"
+  },
+  {
+   "sprite": "core/props/sapling",
+   "sheet": "content/kit/core/props/sapling.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/shelf",
+   "sheet": "content/kit/core/props/shelf.png",
+   "kinds": [
+    "camp"
+   ],
+   "placed": 1,
+   "class": "boxy",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/sign_hanging",
+   "sheet": "content/kit/core/props/sign_hanging.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 2,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/props/sign_hanging_r",
+   "sheet": "content/kit/core/props/sign_hanging_r.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "-"
+  },
+  {
+   "sprite": "core/props/standing_stone",
+   "sheet": "content/kit/core/props/standing_stone.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 3,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/stump",
+   "sheet": "content/kit/core/props/stump.png",
+   "kinds": [
+    "camp",
+    "node stage"
+   ],
+   "placed": 2,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rich-props-small.json"
+  },
+  {
+   "sprite": "core/props/tree_oak",
+   "sheet": "content/kit/core/props/tree_oak.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 17,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/props/young_tree",
+   "sheet": "content/kit/core/props/young_tree.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "valley-last-16px-plants.json"
+  },
+  {
+   "sprite": "core/tiles/bridge",
+   "sheet": "content/kit/core/tiles/bridge.png",
+   "kinds": [
+    "restore"
+   ],
+   "placed": 1,
+   "class": "boxy",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "bridge.ts"
+  },
+  {
+   "sprite": "core/tiles/bridge_broken",
+   "sheet": "content/kit/core/tiles/bridge_broken.png",
+   "kinds": [
+    "restore"
+   ],
+   "placed": 1,
+   "class": "boxy",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "bridge.ts"
+  },
+  {
+   "sprite": "core/tiles/rubble",
+   "sheet": "content/kit/core/tiles/rubble.png",
+   "kinds": [
+    "restore"
+   ],
+   "placed": 1,
+   "class": "lump",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "rubble.ts"
+  },
+  {
+   "sprite": "core/tiles/ruin_floor",
+   "sheet": "content/kit/core/tiles/ruin_floor.png",
+   "kinds": [
+    "restore"
+   ],
+   "placed": 1,
+   "class": "flat-ground",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "ground.json"
+  }
+ ]
+}

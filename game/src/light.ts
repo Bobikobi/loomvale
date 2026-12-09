@@ -6,7 +6,6 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
-import { FIGURE_ART_H } from './contact';
 import { BANK_NIGHT_LIFT } from './sky';
 
 /** A minute of the day, 0 to 1439. */
@@ -24,12 +23,12 @@ export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const
  * the ground inside the pool shows `albedo x (base + lamp x f)`, which is the night's picture times `1 + lamp x f / base`: a gain per channel, the same on every
  * ground, never a colour of its own. The gain is drawn as a multiply-and-add over the scene (dst x (1 + k), see painted-pool.ts), `passes` times because one pass
  * reaches only x2. `f` falls in `steps` whole-art-pixel steps from the core to nothing (never a smooth gradient), and two steps meet in an ordered dither (a 4 x 4
- * Bayer cell) `band` art px wide, so no edge is a circle. The full radius is `reach` figure heights (P6: between 2.2 and 3); the figure stands whole in the core.
+ * Bayer cell) `band` art px wide, so no edge is a circle. The full radius is `radius` art px, a distance in the world (P6, restated 07.12: it was 2.5 figure heights while the figure was 50, and did not grow with her); the figure stands whole in the core.
  * One texel is one art pixel (`grain` to the world pixel), so the pattern is the texture's own and travels with the figure to the texel.
  */
 export const PAINTED_POOL = {
   grain: 4,
-  reach: 2.5,
+  radius: 125,
   /**
    * step edges as shares of the full radius, and the share of the core's light each step keeps. Round four (13.11): seven steps of 0.14 to 0.18 of the core instead of six of
    * up to 0.23, a dither band of 8 art px, and every boundary wanders: its radius is the nominal one plus `jitter` (a sum of three smooth waves of the angle, a phase of its
@@ -47,9 +46,9 @@ export const PAINTED_POOL = {
   nominalBase: [0.172, 0.195, 0.396],
 } as const;
 
-/** The pool's full radius in art pixels: `reach` figure heights. */
+/** The pool's full radius in art pixels. */
 export function poolRadiusArt(): number {
-  return Math.round(PAINTED_POOL.reach * FIGURE_ART_H);
+  return PAINTED_POOL.radius;
 }
 
 const BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]] as const;
@@ -91,6 +90,42 @@ export function paintedPoolTexel(x: number, y: number, c: number, R: number = po
 }
 
 /**
+ * The pool's level as a smooth curve of the distance `d` from its centre, for the texels under a sprite lit by its own normal map (painted-pool.ts casters): the steps' levels
+ * joined straight from the middle of one ring to the middle of the next (each ring between its nominal edges), with no wander and no dither, so the body takes the light as
+ * a slope and not as the ground's rings and checker, and across a ring it keeps the ring's light. 1 at the core, 0 at the outer edge and beyond; `R` the pool's full radius, art px.
+ */
+export function poolSmoothLevel(d: number, R: number = poolRadiusArt()): number {
+  const { edges, levels } = PAINTED_POOL;
+  const n = edges.length;
+  if (d <= 0) return levels[0]!;
+  let prev = 0;
+  let prevMid = 0;
+  let prevLevel: number = levels[0]!;
+  for (let i = 0; i < n; i++) {
+    const e = edges[i]! * R;
+    const mid = i === 0 ? e / 2 : (prev + e) / 2;
+    if (d <= mid) return i === 0 ? levels[0]! : prevLevel + ((levels[i]! - prevLevel) * (d - prevMid)) / Math.max(1e-6, mid - prevMid);
+    prev = e;
+    prevMid = mid;
+    prevLevel = levels[i]!;
+  }
+  // past the last ring's middle the light runs out as far beyond the last boundary as that middle lies inside it
+  const end = Math.min(R, prev + (prev - prevMid));
+  if (d >= end) return 0;
+  return prevLevel * (1 - (d - prevMid) / Math.max(1e-6, end - prevMid));
+}
+
+/**
+ * How a sprite with a normal map takes the pool's light (the depth track, #1204; the trial's pick C, DECISIONS 2026-12-07). Each light stands somewhere in three dimensions:
+ * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool's centre is drawn `heldCentreUp` above them), one on the ground `groundHigh` up. A texel's
+ * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
+ * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
+ * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
+ * stands, and the light only adds form on top of the drawing.
+ */
+export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, heldCentreUp: 40, groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+
+/**
  * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
  * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes.
  */
@@ -117,11 +152,11 @@ export function poolTexelValue(f: number, cap = true): number {
 
 /**
  * The kinds of light a painted land carries (13.11, round four, order 3): ONE table, and every light on a painted land reads its row, the lantern she holds, a torch (held or standing on the
- * ground), a lamp, and the dev test light. A row is the light's own `lamp` colour (what it adds to the ground's flat light, per channel: the lantern's warm, the torch's redder and the lamp's
+ * ground), a lamp, a fire (a camp's or one on the ground), and the dev test light. A row is the light's own `lamp` colour (what it adds to the ground's flat light, per channel: the lantern's warm, the torch's redder and the lamp's
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -132,6 +167,8 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   lantern: { lamp: PAINTED_POOL.lamp, reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
   torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
+  // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
+  fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
 };
 
 /** The five levels a flame stands at, from -2 (low) to 2 (high); a steady light stands at 0. */
@@ -322,8 +359,21 @@ export function lampPoolWeight(d: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** A lamp's head: two steps of `#f8de62` added, in art px from the head: 50% within 6, 25% within 12. */
-export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 50 }, { r: 12, pct: 25 }] } as const;
+/**
+ * A lamp's head: three small steps of `#f8de62` added, in art px from the head: 30% within 6, 20% within 9, 12% within 12.
+ * The lantern's own glass is already the brightest thing in the frame, so the centre stays low (the owner, 06.12: the old 75% centre washed the head out
+ * and its edge read as a flat yellow circle, and his pick of the softer centre); the halo a little stronger than the first soft trial (24/16/10, one quarter more: the manager, 06.12 16:4x).
+ */
+export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }] } as const;
+
+/**
+ * Lamps painted into the valley's ground, with no map prop of their own (the two ornate posts flanking the town lantern, owner 06.12: the pale post
+ * had a halo and these had none). World units: `x`, `y` the foot where the pool lies, `head` the lantern's height above the foot.
+ */
+export const PAINTED_LAMPS: readonly { x: number; y: number; head: number }[] = [
+  { x: 351.25, y: 78, head: 16.5 },
+  { x: 399.1, y: 78, head: 16.5 },
+];
 
 /** A lit window: the glass pixels of the building's own sprite in the fire ramp, the light pane the brighter (STYLE 5). */
 export const WINDOW = { glass: [0x8f94a8, 0xc6cad6], lit: [0xeda83a, 0xf8de62] } as const;

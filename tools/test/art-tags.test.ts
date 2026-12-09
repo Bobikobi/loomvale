@@ -265,7 +265,7 @@ describe('the manager rules', () => {
 describe('the valley verbs read from VALLEY_GAPS.md', () => {
   const md = [
     '| B4 | Figure verbs the route needs and no clip exists for: kindle (and feed), craft, talk | 3 verbs x 3 views |',
-    '| B7 | An animal that grazes: | Alert 2 kinds x 3 views = 6; flee (run for hare; fly for crow) 2 kinds x 3 = 6; sleep 1 kind (wolf) x 1 view = 1. 13 sheets |',
+    '| B7 | An animal that grazes: | Alert 2 kinds x 3 views = 6; run 1 kind (hare) x 3 = 3; flee 1 kind (crow: it flies) x 3 = 3; sleep 1 kind (wolf) x 1 view = 1. 13 sheets |',
   ].join('\n');
   const rows = readRequired(md, ['human', 'elf'], ['wolf', 'hare', 'crow']);
 
@@ -274,7 +274,8 @@ describe('the valley verbs read from VALLEY_GAPS.md', () => {
   });
 
   test('B7 gives the kinds a parenthesis names, else every creature, with the views asked', () => {
-    expect(rows.filter((r) => r.verb === 'flee').map((r) => r.body)).toEqual(['wolf', 'hare', 'crow'].filter((c) => c === 'hare' || c === 'crow'));
+    expect(rows.filter((r) => r.verb === 'run').map((r) => r.body)).toEqual(['hare']);
+    expect(rows.filter((r) => r.verb === 'flee').map((r) => r.body)).toEqual(['crow']);
     expect(rows.filter((r) => r.verb === 'alert').length).toBe(3);
     expect(rows.find((r) => r.verb === 'sleep')).toMatchObject({ body: 'wolf', views: 1 });
   });

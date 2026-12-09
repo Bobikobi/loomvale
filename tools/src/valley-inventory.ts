@@ -413,7 +413,11 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
         const id = `${kind}:${verb}:${view}`;
         if (ref) rows.push(rowOf(id, 'creature clip', '-', art(ref), mapFile));
         else if (verb === 'walk' || verb === 'idle') rows.push(noArt(id, 'creature clip', '-', mapFile, 'no clip: the creature keeps its still sprite', 'missing'));
-        // a standing verb with no sheet is not a hole: the animal keeps standing, and a head that should be down is lowered by code
+        // a run or a standing verb with no sheet is not a hole: a running animal keeps its walk sheet, played faster
+        else if (verb === 'run') rows.push(noArt(id, 'creature clip', '-', mapFile, 'no sheet: the creature keeps its walk sheet, played faster in flight', 'code-drawn'));
+        // a bite with no sheet is the short lunge of code (telegraph.ts): the predator keeps its own sheet
+        else if (verb === 'bite') rows.push(noArt(id, 'creature clip', '-', mapFile, 'no sheet: a bite is a short lunge by code over the creature\'s own sheet', 'code-drawn'));
+        // a standing animal keeps standing, and a head that should be down is lowered by code
         else rows.push(noArt(id, 'creature clip', '-', mapFile, 'no sheet: the creature keeps its idle sheet or still, a lowered head by code', 'code-drawn'));
       }
     }

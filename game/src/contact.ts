@@ -31,36 +31,47 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
 }
 
 /**
- * The figure's height in art pixels on a painted land: the one number the cast is reduced to (tools/src/kit/cast-scale.ts) and the yardstick the lantern's pool and the
- * contact patch's ring are sized in. 50 is the owner's pick of 29.11 19:55 ("Smaller: Gemini's 50"; he first saw 59 as the manager's reading of "between 67 and 51"); he
- * corrects it at the end, so it is the only place it is written.
+ * The figure's height in art pixels on a painted land: the yardstick the lantern's pool, the contact patch's ring and the 16 px people are sized in. 67 is the owner's word of
+ * 07.12 on the figure-size study (the kit's native sheets one to one, the adult as the kit draws it); before it 50, his pick of 29.11.
  */
-export const FIGURE_ART_H = 50;
-
-/** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); the cast is reduced by `FIGURE_ART_H` over this. */
-export const FIGURE_DRAWN_ART_H = 67;
+export const FIGURE_ART_H = 67;
 
 /**
- * Placed kit objects that do NOT follow the figure's factor (FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art pixels of the opaque drawing each is
- * reduced to. The painting is not reduced, so an object that stands beside a painted twin must match the twin, not the figure; the table (lane valley-scale-59, 29.11, from the owner's
+ * The kit's native sheets on a painted land (the owner, 07.12): one sheet pixel is one art pixel, so every device pixel scale of the painting draws the kit in whole blocks and no sheet is
+ * reduced at build time. From 06.12 it was 3/4 (the adult 50.25). A clip's own fit (`fit_permille`) still comes on top of it. The hand-cut objects below keep the size they had, except the
+ * town's people, who grow with it.
+ */
+export const KIT_ART_PX = 1;
+
+/** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); until 06.12 the cast was reduced by `FIGURE_ART_H` over this. */
+export const FIGURE_DRAWN_ART_H = 67;
+
+/** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor so the person keeps their size beside the figure. */
+const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX) / (3 / 4);
+
+/**
+ * Placed kit objects that do NOT follow the kit's factor (KIT_ART_PX; before 06.12 the figure's, FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art
+ * pixels the opaque drawing of each stands at (its native sheet shown at that height over its own, nearest: not a whole number of device pixels a sheet pixel, an open
+ * question for the owner, 06.12). The painting is not reduced, so an object that stands beside a painted twin must match the twin, not the figure; the table (lane valley-scale-59, 29.11, from the owner's
  * "objects too small or too big in every picture") names the twin or the real proportion of each. The lantern post (78, the small painted lamp posts) and the old sign (32) are
  * the owner's own cuts of 29.11 19:55; every other path here is the table's proposal. A path left out follows the factor. The camp fires and rubble heap keep their pre-table
  * heights this way.
- * Read by the cast reduction (tools/src/kit/cast-scale.ts).
+ * Read by the cast step (tools/src/kit/cast-scale.ts).
  */
 export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   // owner's cuts (29.11 19:55)
   'props/lantern_post': 78,
   'props/sign': 32, // kept for a creator's slot sign (SIGN_SPRITE in world.ts): no core placement uses it since the hanging sign
   // trees and stones: the painted oaks are 90-100 tall; a standing stone is about 2 m
-  'props/tree_oak': 95,
+  // the oak and the statue stand at a whole number of device px a sheet pixel at the 2K camera (x4), owner's pick 06.12 11:12 'B on 2K': the oak at 1 art px a sheet pixel (4 device px, its 104 rows), the statue at 3/4 (3 device px, its 153 rows)
+  'props/tree_oak': 104,
   'props/dead_tree': 95,
   'props/young_tree': 67,
   'props/sapling': 55,
   'props/standing_stone': 60,
-  'props/broken_statue': 100,
-  // bushes: the painted bushes are 55-60 wide x 35-45 tall
-  'props/bush_berry': 50,
+  'props/broken_statue': 114.75,
+  // bushes: the painted bushes are 55-60 wide x 35-45 tall; the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big", 50 against the young trees' 29-45)
+  'props/bush_berry': 36,
   'props/bush_empty': 36,
   'props/fig_bush': 50,
   'props/fig_bush_empty': 50,
@@ -73,10 +84,21 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'props/log_fallen': 40,
   'props/log_mossy': 35,
   'props/hazard_pit': 40,
+  // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
+  'chars/elder': townPerson(46),
+  'chars/elder_blink': townPerson(46),
+  'chars/trader': townPerson(50),
+  'chars/trader_blink': townPerson(50),
   // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
   'props/sign_hanging': 73,
   'props/sign_hanging_r': 73,
 };
+
+/**
+ * A find lying on the ground (fallen fruit, a half-buried find, what was dropped or put down) is drawn at most this share of the berry bush's width (the manager, 07.12: with the kit one to one a
+ * fallen cluster came out wider than the bush it fell from). The item in the bag, in a shop and in the hand keeps its own size, and so does what is lifted as it lies (the stones).
+ */
+export const GROUND_FIND = { ofWidth: 0.5, source: 'props/bush_berry' } as const;
 
 /** The camera zoom of a painted land: `figzoom` (a whole number of screen px per art px, for tests) when asked, else the default above. */
 export function paintedCameraZoom(artPxWorld: number, figZoom = 0): number {

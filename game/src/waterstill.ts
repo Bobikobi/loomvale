@@ -127,6 +127,7 @@ uniform float uNoon; // 0 below sun elevation .5, 1 from .75 (fogform.ts burnOf)
 uniform vec2 uSize;
 uniform vec2 uGrid;
 uniform float uFieldCell; // scene pixels per baked texel
+uniform vec4 uSmooth; // scene.json water.smooth: a box in scene pixels (x0, y0, x1, y1) where the effect's outline is cut at scene resolution, not by the baked texel's block; empty = nowhere
 uniform float uArt; // scene pixels per effect cell
 uniform float uTime;
 uniform float uPass;
@@ -136,6 +137,8 @@ uniform vec3 uHold; // look.ts waterHold: the excess of the night's colour taken
 uniform vec3 uSun;
 uniform vec2 uL;
 uniform float uSparkle;
+uniform float uDash;
+uniform float uTravel;
 uniform float uWarm;
 uniform float uLane;
 uniform float uDark;
@@ -179,6 +182,13 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+float bspline(float o, float t) {
+  // the cubic B-spline's weight of the texel at offset o (-1, 0, 1, 2) from the cell's lower texel, t in [0, 1)
+  if (o < -0.5) return (1.0 - t) * (1.0 - t) * (1.0 - t) / 6.0;
+  if (o < 0.5) return (3.0 * t * t * t - 6.0 * t * t + 4.0) / 6.0;
+  if (o < 1.5) return (-3.0 * t * t * t + 3.0 * t * t + 3.0 * t + 1.0) / 6.0;
+  return t * t * t / 6.0;
+}
 void main () {
   vec2 offset = vec2(${S.grid.x.toFixed(3)}, ${S.grid.y.toFixed(3)});
   vec2 a = floor(((uUnit.xy + outTexCoord * uUnit.zw) * uSize + offset) / uArt);
@@ -188,7 +198,30 @@ void main () {
   vec2 uvCell = unitUv((centre - offset) / uSize);
   vec4 fd = texture2D(uField, uvA);
   float ident = uPass < 0.5 ? 1.0 : 0.0;
-  if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
+  if (centre.x >= uSmooth.x && centre.x < uSmooth.z && centre.y >= uSmooth.y && centre.y < uSmooth.w) {
+    // inside the box the outline is the 0.5 level of the water's coverage taken smoothly over the texels round the cell (a cubic B-spline over 4 x 4),
+    // so a stair of blocks reads as the slope it stands for; the distances and the tone are the water texels' own, weighted the same way (a corner the stair cut off takes its nearest water texel's)
+    vec2 pf = centre / uFieldCell - 0.5;
+    vec2 pi = floor(pf);
+    vec2 ff = pf - pi;
+    float cov = 0.0;
+    vec4 acc = vec4(0.0);
+    float top = -1.0;
+    for (int k = 0; k < 16; k++) {
+      float kx = mod(float(k), 4.0) - 1.0;
+      float ky = floor(float(k) / 4.0) - 1.0;
+      float wk = bspline(kx, ff.x) * bspline(ky, ff.y);
+      vec2 uvk = (pi + vec2(kx, ky) + 0.5) / uGrid;
+      vec4 ck = texture2D(uField, uvk);
+      if (ck.a >= 0.5) {
+        cov += wk;
+        acc += wk * ck;
+        if (wk > top) { top = wk; uvA = uvk; }
+      }
+    }
+    if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
+    fd = acc / cov;
+  } else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }
   float dS = fd.r * 255.0 / 4.0;
   float dT = fd.g * 255.0 / 4.0;
   float dA = fd.b * 255.0 / 4.0;
@@ -321,6 +354,21 @@ ${DARK}
   }
   add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid;
   add += uSun * uWarm * road * 0.03 * dim * sMid;
+  // the glints that read at game size: a short level dash of light, one to a cell at most, lit for a moment and drifting as it goes; the view's travel winks them, so the river answers the walk
+  vec2 dc = floor(a / vec2(30.0, 16.0));
+  float dk = t * 0.4 + uTravel * 0.7 + hash(dc) * 9.0;
+  vec2 turn = vec2(floor(dk) * 3.1, floor(dk) * 1.7);
+  float life = clamp(fract(dk) / 0.55, 0.0, 1.0);
+  vec2 mid = (dc + 0.25 + 0.5 * vec2(hash(dc + turn), hash(dc.yx + turn))) * vec2(30.0, 16.0) + vec2(5.0 * life - 2.5, 0.0);
+  vec2 off = a + 0.5 - floor(mid); // a sharp line two art px thick, its ends tapered
+  float streak = step(abs(off.y), 1.0) * clamp((6.5 - abs(off.x)) / 2.5, 0.0, 1.0);
+  float room = 1.0 - 0.6 * clamp(litD, 0.0, 1.0); // brighter water has less room under white
+  // and the foam along the banks on the sun's side is lit while the sun is up (the field's red grows from the shore into the water; the quad's y runs up)
+  vec2 near = vec2(2.0) / uGrid;
+  vec2 into = vec2(texture2D(uField, uvA + vec2(near.x, 0.0)).r - texture2D(uField, uvA - vec2(near.x, 0.0)).r, texture2D(uField, uvA + vec2(0.0, near.y)).r - texture2D(uField, uvA - vec2(0.0, near.y)).r);
+  float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
+  add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   gl_FragColor = vec4(add, 1.0);
 }`;
 }
@@ -333,7 +381,7 @@ export interface StillScene {
   width: number;
   height: number;
   /** the land's own factor on the depth ramp (scene.json water.slope), absent = 1 */
-  water?: { slope?: number };
+  water?: { slope?: number; smooth?: readonly [number, number, number, number] };
   objects: readonly { kind: string; river: boolean; x0: number; y0: number; w: number; h: number; sx: number; sy: number }[];
   sheet: { w: number; h: number };
 }
@@ -373,6 +421,12 @@ export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alph
     things.push({ x0: o.x0, y0: o.y0, w: o.w, h: o.h, opaque });
   });
   return waterFieldOf(mask, scene.width, scene.height, art, things);
+}
+
+/** The box of scene.json water.smooth as the shader reads it (uSmooth): scene px, the rows counted from the bottom as the quad's texture coordinate runs; all zero (nowhere) when the land has none. The shader compares it with the cell centre in the same space (the scene px plus the grid offset), the space the box was measured in. */
+export function smoothBoxOf(scene: Pick<StillScene, 'height' | 'water'>): [number, number, number, number] {
+  const box = scene.water?.smooth;
+  return box ? [box[0], scene.height - box[3], box[2], scene.height - box[1]] : [0, 0, 0, 0];
 }
 
 /** What the still water's passes read, baked once from the whole land (the mount at build, or a streamed land's exporter): the field, the painting's brightness, the depth ramp, and the seam band's tone. */

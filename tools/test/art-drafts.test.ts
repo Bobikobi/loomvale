@@ -8,8 +8,8 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import {
   type Collected, type Draft, DraftIndex, FILE_KINDS, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
-  foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, pngDims, pushCollected, sha256Hex, tagFor,
-  verifyDrafts, verifyExitCode, verifyText, wrongDrawOrphans, wrongDrawsText,
+  foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, retry, pngDims, pushCollected, waitForQuota, sha256Hex, tagFor,
+  scopeDrafts, verifyDrafts, verifyExitCode, verifyListing, verifyText, wrongDrawOrphans, wrongDrawsText,
 } from '../src/art/drafts.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -83,7 +83,7 @@ function fakeGh(): { gh: Gh; store: Map<string, Map<string, Buffer>>; calls: str
     if (group !== 'release') return { status: 1, stdout: '', stderr: 'unknown' };
     if (verb === 'view') {
       const release = store.get(tag);
-      return release === undefined ? { status: 1, stdout: '', stderr: 'release not found' } : ok(JSON.stringify({ assets: [...release.keys()].map((name) => ({ name })) }));
+      return release === undefined ? { status: 1, stdout: '', stderr: 'release not found' } : ok(JSON.stringify({ assets: [...release.entries()].map(([name, bytes]) => ({ name, size: bytes.length })) }));
     }
     if (verb === 'create') {
       store.set(tag, store.get(tag) ?? new Map());
@@ -586,5 +586,140 @@ describe('the committed index', () => {
       expect(sample).toHaveProperty(key);
     }
     expect(pngDims(picture(1, 6))).toEqual([6, 6]);
+  });
+});
+
+describe('the quota guard before an upload batch', () => {
+  const quotaGh = (remaining: number, reset: number): Gh => (args) => (args[0] === 'api' && args[1] === 'rate_limit'
+    ? { status: 0, stdout: `${remaining} ${reset}\n`, stderr: '' }
+    : { status: 1, stdout: '', stderr: 'unknown' });
+
+  test('below the floor it waits until the reset and says so; at or above it goes on', () => {
+    const waits: number[] = [];
+    const real = pacing.sleep;
+    pacing.sleep = (seconds) => { waits.push(seconds); };
+    try {
+      expect(waitForQuota(quotaGh(1499, 1000), 1500, () => 900)).toBe(105);
+      expect(waits).toEqual([105]);
+      expect(waitForQuota(quotaGh(1500, 1000), 1500, () => 900)).toBe(0);
+      expect(waits).toEqual([105]);
+    } finally {
+      pacing.sleep = real;
+    }
+  });
+
+  test('an unreadable quota lets the batch go on', () => {
+    const { gh } = fakeGh();
+    expect(waitForQuota(gh)).toBe(0);
+  });
+});
+
+describe('verify and fetch spend the shared core quota (one call per downloaded asset)', () => {
+  test('a download batch is admitted only while the floor survives it; below, it waits for the reset first', () => {
+    const { gh: store } = fakeGh();
+    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
+    pushCollected([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((seed) => collected(runFolder({ seed }))), index, { gh: store });
+    let remaining = 1520;
+    let lowest = Number.POSITIVE_INFINITY;
+    let spent = 0;
+    const metered: Gh = (args) => {
+      if (args[0] === 'api' && args[1] === 'rate_limit') return { status: 0, stdout: `${remaining} 99999999999\n`, stderr: '' };
+      if (args[1] === 'download') {
+        const cost = 1 + args.filter((a) => a === '-p').length;
+        remaining -= cost;
+        spent += cost;
+        lowest = Math.min(lowest, remaining);
+      }
+      return store(args);
+    };
+    const waits: number[] = [];
+    const real = pacing.sleep;
+    pacing.sleep = (seconds) => { waits.push(seconds); remaining = 5000; };
+    try {
+      const report = verifyDrafts(index, null, { gh: metered, cache: folder('cache-metered') });
+      expect(report).toMatchObject({ ok: 45, missing: [], mismatched: [] });
+    } finally {
+      pacing.sleep = real;
+    }
+    expect(waits.length).toBeGreaterThan(0);
+    expect(lowest).toBeGreaterThanOrEqual(1500);
+    // downloads cost the number of assets plus one listing per batch of 40
+    expect(spent).toBeLessThanOrEqual(45 + 2 * Math.ceil(45 / 40));
+  });
+});
+
+describe('the scoped and the listing verify', () => {
+  test('--only finds the drafts by the SHA-256 of the pictures under a folder and names a picture with no draft', () => {
+    const { gh } = fakeGh();
+    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
+    const a = runFolder({ seed: 1 });
+    const b = runFolder({ seed: 2 });
+    pushCollected([collected(a), collected(b)], index, { gh });
+    const scope = folder('scope');
+    writeFileSync(join(scope, 'kept.png'), a.raw);
+    writeFileSync(join(scope, 'stranger.png'), picture(9, 7));
+    const found = scopeDrafts(index, [scope]);
+    expect(found.ids).toEqual([draftId(a.raw)]);
+    expect(found.unindexed).toEqual([join(scope, 'stranger.png')]);
+  });
+
+  test('the listing check reads each release once, downloads nothing, and flags a missing or short asset', () => {
+    const { gh, store, calls } = fakeGh();
+    const index = DraftIndex.open(join(folder('index'), 'drafts.jsonl'));
+    const items = [1, 2, 3, 4, 5, 6].map((seed) => collected(runFolder({ seed })));
+    pushCollected(items, index, { gh });
+    const before = calls.length;
+    const clean = verifyListing(index, new Set(), { gh });
+    const used = calls.slice(before);
+    expect(clean).toMatchObject({ checked: 18, ok: 18, bad: [] });
+    expect(used.filter((c) => c[1] === 'download')).toHaveLength(0);
+    expect(used.filter((c) => c[1] === 'view').length).toBe(clean.tags);
+    const first = index.drafts.get(items[0]?.record.id ?? "");
+    const release = store.get(first?.stored?.tag ?? '') ?? new Map();
+    release.delete(first?.stored?.assets.raw ?? '');
+    release.set(first?.stored?.assets.full ?? '', Buffer.from('short'));
+    const broken = verifyListing(index, new Set(), { gh });
+    expect(broken.bad.map((b) => b.kind).sort()).toEqual(['full', 'raw']);
+    expect(verifyListing(index, new Set([first?.id ?? '']), { gh }).bad).toEqual([]);
+  });
+});
+
+describe('a retry passes the quota floor again', () => {
+  test('every attempt of a failing call, the retries too, waits for the floor first', () => {
+    let remaining = 3000;
+    let reads = 0;
+    const attempts: number[] = [];
+    const gh: Gh = (args) => {
+      if (args[0] === 'api') { reads += 1; return { status: 0, stdout: `${remaining} 99999999999\n`, stderr: '' }; }
+      attempts.push(remaining);
+      remaining = 100;
+      return { status: 1, stdout: '', stderr: 'boom' };
+    };
+    const waits: number[] = [];
+    const real = pacing.sleep;
+    pacing.sleep = (seconds) => { waits.push(seconds); remaining = 5000; };
+    try {
+      retry(gh, ['release', 'download', 't'], 3, () => { waitForQuota(gh, 1541); });
+    } finally {
+      pacing.sleep = real;
+    }
+    // attempt 1 at 3000; it spends the quota down to 100; attempts 2 and 3 each wait first (two waits) and run at the refilled 5000
+    expect(attempts).toEqual([3000, 5000, 5000]);
+    expect(waits).toHaveLength(2);
+    expect(reads).toBe(3);
+  });
+});
+
+describe('a strict verify of everything is refused', () => {
+  test('verify --strict with no scope exits 2 and downloads nothing; --only and --full are the ways in', () => {
+    const lines: string[] = [];
+    const real = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: string | Uint8Array): boolean => { lines.push(String(chunk)); return true; }) as typeof process.stdout.write;
+    try {
+      expect(runCli(['verify', '--strict'])).toBe(2);
+    } finally {
+      process.stdout.write = real;
+    }
+    expect(lines.join('\n')).toMatch(/--only <folder>/);
   });
 });
