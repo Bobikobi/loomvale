@@ -20,6 +20,7 @@ const wolf = (): ClipMeta => {
     poses: 16,
     cycle_ms: 800,
     stride_art_px: (speed * 800) / 1000,
+    planted_drift_art_px_per_s: 0,
     ground_speed_art_px_per_s: speed,
     facings: 16,
     heading_samples: [{ heading_deg: 5, facing_deg: 0 }, { heading_deg: 359, facing_deg: 0 }, { heading_deg: 40, facing_deg: 45 }],
@@ -28,6 +29,31 @@ const wolf = (): ClipMeta => {
 };
 
 const failed = (meta: ClipMeta | undefined): string[] => checkMeta(meta).filter((c) => !c.pass).map((c) => c.id);
+
+// A walk whose paws were measured on the ground as it turned in a circle (08.12): shares of the ground speed, along the path and every way.
+const circled = (along: Record<string, number>, anyWay: Record<string, number>): ClipMeta => {
+  const meta = wolf();
+  const speed = meta.ground_speed_art_px_per_s!;
+  const per = (shares: Record<string, number>, of: (share: number) => number) => Object.fromEntries(Object.entries(shares).map(([foot, s]) => [foot, of(s)]));
+  return { ...meta, stride_art_px: per(along, (s) => (speed * (1 - s) * 800) / 1000), planted_drift_art_px_per_s: per(anyWay, (s) => speed * s) };
+};
+
+describe('a planted paw that slides any way', () => {
+  test('fails though along the path it keeps up (the paw lock off)', () => {
+    const off = circled({ LB: 0.061, RB: 0.038, LF: 0.042, RF: 0.01 }, { LB: 0.539, RB: 0.568, LF: 0.557, RF: 0.578 });
+    expect(failed(off)).toEqual(['foot-drift']);
+    expect(checkMeta(off).find((c) => c.id === 'foot-drift')?.value).toEqual({ LB: 0.539, RB: 0.568, LF: 0.557, RF: 0.578 });
+  });
+
+  test('passes within a tenth of the ground speed (the same walk, the lock on)', () => {
+    expect(failed(circled({ LB: 0.002, RB: 0.02, LF: 0.002, RF: 0.008 }, { LB: 0.053, RB: 0.099, LF: 0.038, RF: 0.096 }))).toEqual([]);
+  });
+
+  test('a meta that does not say how its paws drift fails, and so does one that leaves a paw out', () => {
+    expect(failed({ ...wolf(), planted_drift_art_px_per_s: undefined })).toEqual(['foot-drift']);
+    expect(failed({ ...circled({ LB: 0, RB: 0 }, { LB: 0, RB: 0 }), planted_drift_art_px_per_s: { LB: 0 } })).toEqual(['foot-drift']);
+  });
+});
 
 describe('the meta checks', () => {
   test('a meta that holds every rule passes every check', () => {

@@ -111,10 +111,13 @@ export function cutLip(rgba: Uint8ClampedArray, w: number, h: number, seed: numb
     while (o < LIP.max + LIP.thinRows && b - o >= 0 && (rgba[((b - o) * w + c) * 4 + 3] ?? 0) >= 128 && luma(rgba, ((b - o) * w + c) * 4) < dark) o++;
     const n = Math.min(Math.max(lip[c]!, o), LIP.max, Math.floor(run[c]! / 3));
     lip[c] = n;
-    // the outline goes on above the cut: its rows there turn half see-through and are the seam, so the lip's own top row takes no black
-    const thick = o > n;
-    for (let y = b - n; y > b - o && y >= 0; y--) {
+    // dark rows right above the cut (a thick outline going on, or a shaded underside the cut bared under a lighter rim) turn half see-through and are the seam,
+    // so the lip's own top row takes no black
+    let thick = false;
+    for (let y = b - n; y > b - n - LIP.thinRows && y >= 0; y--) {
       const at = (y * w + c) * 4;
+      if ((rgba[at + 3] ?? 0) < 128 || luma(rgba, at) >= dark) break;
+      thick = true;
       rgba[at + 3] = Math.round(rgba[at + 3]! * LIP.thin);
       if (normal) normal[at + 3] = Math.round(normal[at + 3]! * LIP.thin);
     }
