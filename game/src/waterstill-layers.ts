@@ -159,6 +159,8 @@ export class StillWater {
               set('uSun', this.light.sun);
               set('uL', this.light.dir);
               set('uSparkle', this.light.sparkle);
+              set('uDash', this.dash);
+              set('uTravel', this.travel);
               set('uWarm', this.light.warm);
               set('uNoon', this.light.noon);
               set('uLane', this.lane() ? this.light.lane : 0);
@@ -193,6 +195,10 @@ export class StillWater {
   }
 
   /** The hour: the flat ground light, the sun, the sun's road, and how much a shadow takes off the lights (`fade`, the mount's). */
+  /** the strength of the river's moving dashes of light (0 none) and the view's travel in sweep cycles; the painted mount sets them every frame */
+  dash = 0;
+  travel = 0;
+
   setHour(l: Hour, fade: number): void {
     this.light = stillLightOf(l);
     this.fade = fade;

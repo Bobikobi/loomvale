@@ -30,7 +30,8 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour,
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
-import type { ShineData } from './painted-shine-core';
+import { PaintedFlecks } from './painted-flecks';
+import { SWEEP, faceGain, travelOf, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
@@ -902,6 +903,8 @@ export class PaintedMount {
   private cloudShade?: CloudShade;
   /** the shine of glass, metal and wet stone (painted-shine.ts) */
   private shine?: PaintedShine;
+  /** the leaves' flicker (painted-flecks.ts) */
+  private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
   private overcast = false;
   private clouds = true;
@@ -3732,14 +3735,24 @@ export class PaintedMount {
   /** The shine's step: the hour's sun and the strength of it where each piece stands (the weather's share, less the cloud over it). */
   private stepShine(): void {
     const l = this.lit;
+    const cam = this.world.cameras.main;
+    if (this.still) {
+      // the river's dashes of light are the sun's as the glass's glint is, and the view's travel winks them
+      this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
+      this.still.travel = travelOf(cam.scrollX, cam.scrollY) / SWEEP.travel;
+    }
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id]);
+      this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
     const nosun = this.hold.has('nosun');
-    this.shine.step(true, l.elev, l.sun, l.sl, (x, y) => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y))));
+    const move = this.hold.has('nosweep') ? undefined : { travel: travelOf(cam.scrollX, cam.scrollY), seconds: this.waterTime };
+    const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
+    this.shine.step(true, l.elev, l.sun, l.sl, strength, move);
+    this.flecks?.step(!!move && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
   }
 
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */

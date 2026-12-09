@@ -6095,6 +6095,18 @@ Not changed: the hare (a hop, 1.5 art px a pose would need 52 poses a second at 
 Retry when: a walk is redrawn (a test pins the two sheets) or a creator's creature needs the same (the step would become kit data).
 Model: Claude Sonnet 5.5.
 
+## 2026-12-08 ✅ The shine moves: a swept sheen on glass, lamp metal and wet rock, dashes of light on the river, leaves that wink in the gust (the owner, 07.12)
+- Tried before: still highlights capped at +20 / +14 / +10 L* (glass, metal, wet stone) did not read at game size (the owner: "I see no difference").
+- Now a soft tilted band crosses each piece's own reflective texels. The view's travel and a 7 s clock drive it, so it slides as the figure walks; a piece is mid-sweep 30% of the time at most.
+- The owner's later word ("flickers with wind on water and leaves; rare and small") beats light rule L14's four classes for leaves: a few flecks on oak and bush crowns, only while the gust passes.
+- Measured on the valley at 1920 x 1080 against the still shine: window 711+ screen px lit, lamp 1134+, whole river rocks 774+, river dashes median 10 at 13:00 and 7 at 17:00, no pixel newly white. Two pebbles and rocks cut by the frame's edge stay at 160-260.
+- The valley's river is drawn by the still-water shader (waterstill.ts), not the course shader in painted.ts: water light for this land goes there.
+- Round 1 failed (the manager, 08.12): a light that only passes does not show in an ordinary moment (under 0.2% of the frame changed). Round 2: a standing highlight on the sun's side of every shiny piece, blended toward the sun's colour (not added), following the stone's grain; the sweep is a rare extra (12% of the time).
+- A flat highlight on a stone's top read as a cap of snow, and a river stone's painted water ring lit up as a halo: the ring's texels are left out and the grain is kept.
+- Still short in round 2: at 17:00 the gloss on the warm stones is faint, and two stones miss one bar each at 13:00.
+- Round 3 (the manager, 09.12): the lamp posts wore a pale rim all round. Two causes: a post's cut-out carries a patch of grass or cobbles that took the highlight, and the older still line, which reads the sun's side coarsely, lay on the shade edge at midday. Now one texel a row on the iron's sun edge only (`ironEdge`), warm, and the older line stands down. A wet stone is never blended past 210, so the pale block adds nothing over 245 and in return lights only 3% of itself.
+- Open: one art pixel is 3 screen px, so the iron line cannot be thinner on this grid.
+- **Retry when:** the owner still does not see it at game size - then another method, after a consult. Model: Sonnet 5.5.
 ## 2026-12-08 ✅ A sunk stone's ground lip also thins the dark rows it bares; what stays dark on the rubble st582 is its painted underside
 - **Found:** the lip softened an outline only where it started at the piece's very bottom. Under the left stones of st582 the bottom row is a lighter sandy rim, so the cut removed the rim and bared the dark rows above it.
 - **Result** (step in lightness at the bottom edge, no lip -> before -> now): 08:30 30.4 -> 28.2 -> 26.0, the worst tenth of columns 52.9 -> 52.1 -> 41.3; 13:00 18.7 -> 27.0 -> 23.8, worst tenth 48.2 -> 43.1 -> 34.2. The control stone st188 is slightly better too (16.5 and 31.4).
