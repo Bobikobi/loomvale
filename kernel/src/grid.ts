@@ -84,8 +84,17 @@ export function cellsUsed(layout: readonly LayoutEntry[], sizeOf: (item: string)
  * The layout the counts need. Entries of the stored layout stay where they are while they are true: a known
  * item, a spot inside the grid that no earlier entry covers, a count within the stack. Everything else, and every
  * gain, goes to the first free spot in a fixed order (the largest first, then by item id), so the same state always gives the same layout.
+ * When that leaves units with no spot but a full repack (`sortGrid`) would give them one, the bag settles itself into the repack:
+ * a thing is refused only when it cannot fit at all, never because of where the earlier things happen to lie.
  */
 export function reconcile(input: GridInput): GridResult {
+  const kept = place(input);
+  if (unplacedCount(kept) === 0) return kept;
+  const packed = sortGrid(input);
+  return unplacedCount(packed) < unplacedCount(kept) ? packed : kept;
+}
+
+function place(input: GridInput): GridResult {
   const { grid, stack, sizeOf, loose } = input;
   const cap = Math.max(1, stack);
   const occ = new Occupancy(grid);

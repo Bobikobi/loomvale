@@ -126,6 +126,21 @@ describe('first fit', () => {
     expect(unplacedWith(b, full, {})).toBe(1);
   });
 
+  test('where earlier things lie never refuses a gain that a repack would place: the bag settles itself', () => {
+    let s = started();
+    // 4 x 3: a plank takes column 0, a slab columns 1-2, a pebble the top of column 3; a second plank has no free column
+    for (const bag of [{ 'x/plank': 1 }, { 'x/plank': 1, 'x/slab': 1 }, { 'x/plank': 1, 'x/slab': 1, 'x/pebble': 1 }]) {
+      s.player.bag = bag;
+      s = settle(s);
+    }
+    expect(at(s, 'x/pebble')).toEqual([[3, 0]]);
+    // a repack (planks side by side, the slab beside them, the pebble under it) places the second plank
+    expect(placeRoom(b, s, 'x/plank')).toBe(1);
+    s.player.bag = { 'x/plank': 2, 'x/slab': 1, 'x/pebble': 1 };
+    s = settle(s);
+    expect(unplacedWith(b, s, {})).toBe(0);
+  });
+
   test('room is exact: placeRoom more fit, one more does not', () => {
     for (const items of [{}, { 'x/pebble': 15 }, { 'x/slab': 1, 'x/pebble': 3 }, { 'x/plank': 2 }] as Record<string, number>[]) {
       for (const item of ['x/pebble', 'x/slab', 'x/plank']) {
