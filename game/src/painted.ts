@@ -13,6 +13,7 @@
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
+import { bucketCentre } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
@@ -843,7 +844,9 @@ function bucketFilter(s: Phaser.GameObjects.Sprite): [number, number] {
     const fc = this.filterCamera;
     if (fc && (fc.width !== W || fc.height !== H)) {
       this.setFilterSize(W, H);
-      fc.centerOn(this.x + w * (0.5 - this.originX), this.y + h * (0.5 - this.originY));
+      // the plain (0.5 - o) w put every crown whose origin is not its middle (the foot: all of them) off its frame once the filter is bigger than the frame at a sprite's 1 / ART
+      // zoom, so a see-through crown was cut to a clipped, shifted piece instead of showing a round window (filter-bucket.ts, DECISIONS 2026-12-12)
+      fc.centerOn(bucketCentre(this.x, fc.originX, w, W, fc.zoomX), bucketCentre(this.y, fc.originY, h, H, fc.zoomY));
     }
     return this;
   };
@@ -1025,6 +1028,8 @@ export class PaintedMount {
   seeThrough: boolean;
   private contact?: Phaser.GameObjects.Image;
   private halo?: Phaser.GameObjects.Image;
+  /** the figure as the glow's cut-out sees it: her frame at her place in the glow's own pixels (see stepHalo) */
+  private haloCut?: Phaser.GameObjects.Sprite;
   /** the preview: the valley stays the start and a way is cut from its east lane into the scene (`link`), and the first minute is the device's own (`clock=device`) */
   readonly link: boolean;
   /** the valley as the painted land (V5, private #44, `base=1`): the bundle's own map IS the scene's cells with one ring round them, so the scene sits at tile (1, 1) and nothing is glued on; the session starts where the content says */
@@ -4514,9 +4519,12 @@ export class PaintedMount {
     if (!this.halo) {
       this.halo = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
       w.noCast.add(this.halo);
-      // the figure's own pixels are cut out of the glow, drawn where the figure is in the world
+      // the figure's own pixels are cut out of the glow. The mask is a copy of her frame placed in the glow's own pixels and seen through a camera that moves and
+      // zooms nothing, as the see-through masks are (a mask of the figure itself is seen through the game camera, which carries it off the glow's frame and cuts nothing)
       this.halo.enableFilters();
-      this.halo.filters?.internal.addMask(p, true);
+      this.haloCut = new Phaser.GameObjects.Sprite(w, 0, 0, p.texture.key, p.frame.name);
+      this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
+      this.halo.filters?.internal.addMask(this.haloCut, true, this.seeCam, 'local');
     }
     const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
     const lightNow = luma([l.amb[0] + l.sun[0] * l.elev, l.amb[1] + l.sun[1] * l.elev, l.amb[2] + l.sun[2] * l.elev]);
@@ -4528,12 +4536,18 @@ export class PaintedMount {
     // behind a tall thing the window is open and the glow is what shows in it: the race's own extra strength, as far as the window is open
     const strength = dim + (spec.night - dim) * out + spec.window * this.seeAmount;
     const [sx, sy] = this.soleOf(p);
+    const fk = this.figScale(p);
+    const hx = sx, hy = sy - (SEE_LOCAL.figH * fk) / 2 / ART;
+    // her frame in the glow's pixels: one pixel of the glow is fk / ART of the world, so her sprite is drawn ART / fk times larger and at her offset from the glow's middle
+    const to = ART / fk;
+    const cut = this.haloCut!;
+    cut.setTexture(p.texture.key, p.frame.name).setFlipX(p.flipX).setOrigin(p.originX, p.originY).setScale(p.scaleX * to, p.scaleY * to).setPosition(haloData.shape.w / 2 + (p.x - hx) * to, haloData.shape.h / 2 + (p.y - hy) * to);
     this.halo
       .setTint(packRgb(spec.colour.map((c) => c / 255)))
       .setBlendMode(spec.blend === 'add' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setAlpha(strength)
-      .setScale(this.figScale(p) / ART)
-      .setPosition(sx, sy - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART)
+      .setScale(fk / ART)
+      .setPosition(hx, hy)
       .setDepth(9650)
       .setVisible(p.visible && strength > 0.004);
   }
