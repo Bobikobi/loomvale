@@ -587,7 +587,7 @@
   }
 
   .worn-stage .kit-slot .sprite {
-    transform: scale(1.4);
+    transform: scale(1.5);
   }
 
   .panel.split-window.bag .window-cell {
@@ -1152,9 +1152,9 @@
     justify-content: center;
   }
 
-  /* a thing has air inside its cell: about three fifths of it, as on squared paper (the manager, 12.12) */
+  /* a thing has air inside its cell: 48 px in the 70 px cell (3 screen px an art pixel, whole numbers), as on squared paper (the manager, 12.12) */
   .panel.split-window .kit-cell .sprite {
-    transform: scale(1.4);
+    transform: scale(1.5);
   }
 }
 
