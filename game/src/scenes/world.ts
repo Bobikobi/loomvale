@@ -1705,16 +1705,25 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Whether a fire's own sprite (its ring of stones, its wood and its flame) is lit by the night's pool through its normal map, as every standing piece is (#1204 step 4b):
-   * on the painted land, once its sheet's map has come. It then stands under the pool at its own depth and takes the hour's light; the pool turns its stones' inner faces
+   * on the painted land at night, once its sheet's map has come. It then stands under the pool at its own depth and takes the hour's light; the pool turns its stones' inner faces
    * to the flame and shows the flame's own pixels as drawn (pool-casters.ts `glowTexel`). Until then it stands over the pool at its drawn colour, as before.
    */
-  private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
-    if (!app.painted?.baseMode || !this.pool || !spr.visible || this.noKitNormals) return false;
-    const maps = (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key);
-    if (!maps?.glow) return false;
-    if (!spr.lighting) spr.setLighting(true);
+  private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, night: boolean): boolean {
+    const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
+    // by day a fire is not shaded by the sun: its flame is a light, and it shows as drawn (218 by day had dropped to 171 under the sun, 4b)
+    if (!maps?.glow) {
+      if (this.firesLit.delete(spr)) spr.setLighting(false);
+      return false;
+    }
+    if (!spr.lighting) {
+      spr.setLighting(true);
+      this.firesLit.add(spr);
+    }
     return true;
   }
+
+  /** the fires fireCasts lit, so it takes back only its own lighting */
+  private readonly firesLit = new WeakSet<Phaser.GameObjects.GameObject>();
 
   /** Flames only while the kernel says the fire burns; in a burn's last minutes the embers dim and slow. */
   private refreshFires(s: GameSession): void {
@@ -1724,7 +1733,7 @@ export class WorldScene extends Phaser.Scene {
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
     for (const [id, spr] of this.campArt) {
       if (this.b.camps[id]?.slot !== 'fire') continue;
-      const casts = this.fireCasts(spr);
+      const casts = this.fireCasts(spr, this.night > 0.15);
       spr.setDepth(nightOver && !casts ? over + 0.8 : spr.y);
     }
     for (const [id, f] of this.fires) {
@@ -1754,7 +1763,7 @@ export class WorldScene extends Phaser.Scene {
       f.flame.setAlpha(l.alpha).setScale(sx, sy);
       f.baseX = sx;
       f.baseY = sy;
-      f.spr.setDepth(night && !this.fireCasts(f.spr) ? over + 0.8 : f.baseDepth);
+      f.spr.setDepth(!this.fireCasts(f.spr, night) && night ? over + 0.8 : f.baseDepth);
       this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && s.state.player.own === null);
       f.flame.setDepth(night ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
