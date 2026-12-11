@@ -4,7 +4,7 @@ Stage 2 of #789. The tables below propose the rows and their checks. The tree is
 
 ## 1. How the large games do it
 
-Diablo II Resurrected's item tables hold 217 armour bases. Its 45 body armours use 15 visible looks, and helmets, shields, gloves, boots and belts use 26 more between them. Normal, exceptional and elite body armour share the same look within a type. Diablo II and Path of Exile roll rarity and quality over base types. [D2R armour table](https://github.com/blizzhackers/d2data/blob/master/json/armor.json), [Path of Exile data export](https://github.com/repoe-fork/repoe-fork.github.io).
+The remastered loot-driven action RPG's item tables hold 217 armour bases. Its 45 body armours use 15 visible looks, and helmets, shields, gloves, boots and belts use 26 more between them. Normal, exceptional and elite body armour share the same look within a type. The classic loot-driven action RPG sequel and the passive-tree action RPG roll rarity and quality over base types. The classic loot-driven action RPG sequel armour table (source in the private research library), the passive-tree action RPG data export (source in the private research library).
 
 A comparison study (kept private) found 11 armour items in a bronze catalogue, 45 tradeable bronze items across gear and other forms, and four armour places repeated across materials. This matrix uses a sparse material table and keeps a row only if its numbers, name and icon all tell it apart. The body drawing can be shared across several materials so the item choice can stay broad without drawing every piece on the character.
 

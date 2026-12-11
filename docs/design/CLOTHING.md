@@ -347,20 +347,20 @@ The builder leans to B: it reads at phone size and costs the fewest drawings. Th
 
 The fix (proposed): a pure kernel reader `wornStep(bundle, value)` returns 1, 2 or 3 by where the value sits against `wear_effect_max_pct` (up to the tier-1 cap, up to the tier-2 cap, above), and the panel writes the effect's name with "a little", "more" or "much" and one to three dots, so colour is never the only signal (G29); a long press shows the number. The tool's line names its tier's step in words ("faster", "much faster"), never a percentage. A set's line stays as built (:343), "Reed walker set 2/2 · full": a count of pieces, never a percentage.
 
-## 15. Beyond RuneScape, on purpose
+## 15. Beyond the skill-based MMO, on purpose
 
 Each row says what this wave builds; most of the section is the road ahead, and the last column says which part.
 
-| Link | RuneScape (Old School) | Loomvale, and why | This wave |
+| Link | the skill-based MMO (Old School) | Loomvale, and why | This wave |
 |---|---|---|---|
-| Tanning | a tanner turns hides into leather for coins ([Tanner](https://oldschool.runescape.wiki/w/Tanner)) | the player scrapes and tans at the workshop, one short step: no coin service, the hunt and the bench are the game; the hide's coat goes into the garment (section 10) | scrape and tan with the take verb (section 6); the coat waits for the hunt stream (DECISIONS 2026-10-30, retry) |
-| Spinning and cloth | wool is spun from the first level, flax later ([Crafting](https://oldschool.runescape.wiki/w/Crafting)) | cloth comes from what the land gives: reed now, wool and linen with the town | the reed coat built now; wool and linen wait (question 4) |
-| A level to make | leather items unlock at rising Crafting levels ([Crafting](https://oldschool.runescape.wiki/w/Crafting)) | no level wall: a recipe above the maker's level runs at a lower chance (G40); knowledge is dug up, not levelled into | built already; this wave's found recipes and scraps use it |
-| A level to wear | a studded body needs Ranged and Defence levels to equip ([Studded body](https://oldschool.runescape.wiki/w/Studded_body)) | the soft wear requirement: worn at any level, its power active up to one tier above the wearer's own (section 7.4) | built now, on the foundations' reader |
-| Dye | dyes from a dye-maker colour a few items, mostly capes ([Dye](https://oldschool.runescape.wiki/w/Dye)) | dye from the land (berries, ochre) as a ramp swap on cloth and reed; hide wears its animal's coat | the berry cord built already; the earth-dyed cord and the swap wait for the drawing pick (question 2) |
-| Sets | a skilling outfit with a full-set bonus that can be recoloured ([Graceful outfit](https://oldschool.runescape.wiki/w/Graceful_outfit)) | sets from uncommon to rare, one class and one family, never past their pieces' cap (section 8); colour stays apart from power: a look piece shows over the worn one (section 11) | the grammar's check rows now; the two leather sets with the take verb (section 6) |
-| Wear and repair | some equipment degrades and is repaired for a cost ([Item degradation](https://oldschool.runescape.wiki/w/Item_degradation)) | clothing never wears (section 12), and under WEAPONS 7's proposal a weapon neither; a worn tool is mended at the bench (WEAPONS 7) | built already (EQUIPMENT 3.4) |
-| Places | eleven worn places, hands and a shield among them ([Equipment](https://oldschool.runescape.wiki/w/Equipment)) | nine, gloves on a tenth if the owner wants them (question 1); no off-hand (EQUIPMENT 3.2) | waits (question 1) |
+| Tanning | a tanner turns hides into leather for coins (Tanner (source in the private research library)) | the player scrapes and tans at the workshop, one short step: no coin service, the hunt and the bench are the game; the hide's coat goes into the garment (section 10) | scrape and tan with the take verb (section 6); the coat waits for the hunt stream (DECISIONS 2026-10-30, retry) |
+| Spinning and cloth | wool is spun from the first level, flax later (Crafting (source in the private research library)) | cloth comes from what the land gives: reed now, wool and linen with the town | the reed coat built now; wool and linen wait (question 4) |
+| A level to make | leather items unlock at rising Crafting levels (Crafting (source in the private research library)) | no level wall: a recipe above the maker's level runs at a lower chance (G40); knowledge is dug up, not levelled into | built already; this wave's found recipes and scraps use it |
+| A level to wear | a studded body needs Ranged and Defence levels to equip (Studded body (source in the private research library)) | the soft wear requirement: worn at any level, its power active up to one tier above the wearer's own (section 7.4) | built now, on the foundations' reader |
+| Dye | dyes from a dye-maker colour a few items, mostly capes (Dye (source in the private research library)) | dye from the land (berries, ochre) as a ramp swap on cloth and reed; hide wears its animal's coat | the berry cord built already; the earth-dyed cord and the swap wait for the drawing pick (question 2) |
+| Sets | a skilling outfit with a full-set bonus that can be recoloured (Graceful outfit (source in the private research library)) | sets from uncommon to rare, one class and one family, never past their pieces' cap (section 8); colour stays apart from power: a look piece shows over the worn one (section 11) | the grammar's check rows now; the two leather sets with the take verb (section 6) |
+| Wear and repair | some equipment degrades and is repaired for a cost (Item degradation (source in the private research library)) | clothing never wears (section 12), and under WEAPONS 7's proposal a weapon neither; a worn tool is mended at the bench (WEAPONS 7) | built already (EQUIPMENT 3.4) |
+| Places | eleven worn places, hands and a shield among them (Equipment (source in the private research library)) | nine, gloves on a tenth if the owner wants them (question 1); no off-hand (EQUIPMENT 3.2) | waits (question 1) |
 | Beyond, with no row there | | weather traits that answer a place's conditions (section 7.6); grade from the animal and quality from the maker as two axes (section 9); the free market and no binding on power (section 11) | traits wait for G34's rewrite; quality waits for its pull request; the market is decided, not built (DECISIONS 2026-10-09 "The free market comes right after crafting wave 4, one per world, and the demo tunes it") |
 
 ## 16. New against existing rules
@@ -446,13 +446,13 @@ Ours:
 - PROGRESSION 3.3, 4.2, 4.3, 5.1-5.7, 7; BODY_CLOCKS 6.1-6.2; EQUIPMENT 3.2-3.7; NATURE 1 (#509); PATHS 3, 4, 5 (#492); MATERIALS 1-4 and 8 (#432, proposed); a comparison study (kept private) question 7 (#432, proposed); ART_SYSTEM step 3; WEAPONS 1, 5.4, 7, 8, 8.1, 15, 16, 17; QUARRYING 3, 6, 7; a comparison study (kept private) 3 and question 2; AGENTS.md:19, :22, :32-33, :40, :45; CONTRIBUTING.md:35.
 
 Outside (read 31.10.2026), each for the row that cites it:
-- Old School RuneScape wiki, Tanner: hides tanned into leather for coins. https://oldschool.runescape.wiki/w/Tanner
-- Old School RuneScape wiki, Crafting: spinning wool and flax, leather items at rising levels. https://oldschool.runescape.wiki/w/Crafting
-- Old School RuneScape wiki, Studded body: a level requirement to equip. https://oldschool.runescape.wiki/w/Studded_body
-- Old School RuneScape wiki, Dye: dyes and what they colour. https://oldschool.runescape.wiki/w/Dye
-- Old School RuneScape wiki, Graceful outfit: a full-set bonus and recolouring. https://oldschool.runescape.wiki/w/Graceful_outfit
-- Old School RuneScape wiki, Item degradation: degrading equipment and its repair. https://oldschool.runescape.wiki/w/Item_degradation
-- Old School RuneScape wiki, Equipment: the worn places. https://oldschool.runescape.wiki/w/Equipment
+- The classic quest-focused MMO wiki, Tanner: hides tanned into leather for coins. (source in the private research library)
+- The classic quest-focused MMO wiki, Crafting: spinning wool and flax, leather items at rising levels. (source in the private research library)
+- The classic quest-focused MMO wiki, Studded body: a level requirement to equip. (source in the private research library)
+- The classic quest-focused MMO wiki, Dye: dyes and what they colour. (source in the private research library)
+- The classic quest-focused MMO wiki, Graceful outfit: a full-set bonus and recolouring. (source in the private research library)
+- The classic quest-focused MMO wiki, Item degradation: degrading equipment and its repair. (source in the private research library)
+- The classic quest-focused MMO wiki, Equipment: the worn places. (source in the private research library)
 
 ## Appendix: the build list
 

@@ -97,7 +97,7 @@ People and animals, seen by the owner on 20.10 on `frames/2026-10-21-nature-scal
   - fire: `#b8661f #eda83a #f8de62`
   - skin: `#d38c66 #f3c7a0`
   - purples: `#5b3373 #9a5bb0`
-- **Outline:** the one-pixel ink line `#1b1a2e` on every sprite (owner's decision of 23.10, PR #305): characters, items and props, at both densities. An outline is the sprite's own edge pixels recoloured to ink (`pnpm kit:ink`), not a ring added outside it. Ground tiles have none, and animals wear no outline (the owner's pick C of 31.10; the `creatures/` group is not measured). `pnpm check` measures it: a 64 px sprite needs ink on at least 95% of its edge pixels, and the 16 px sprites are reported in one summary line. *Under A/B since 2026-11-04:* off or on, picked from one pair of full-frame stills (Stardew and ALttP ink every sprite; Eastward, GK2 and both references do not); the rule stands as written until the pick, and the pick moves the check's ink measure with it.
+- **Outline:** the one-pixel ink line `#1b1a2e` on every sprite (owner's decision of 23.10, PR #305): characters, items and props, at both densities. An outline is the sprite's own edge pixels recoloured to ink (`pnpm kit:ink`), not a ring added outside it. Ground tiles have none, and animals wear no outline (the owner's pick C of 31.10; the `creatures/` group is not measured). `pnpm check` measures it: a 64 px sprite needs ink on at least 95% of its edge pixels, and the 16 px sprites are reported in one summary line. *Under A/B since 2026-11-04:* off or on, picked from one pair of full-frame stills (the farming RPG and ALttP ink every sprite; the pixel-art adventure, GK2 and both references do not); the rule stands as written until the pick, and the pick moves the check's ink measure with it.
 - **Baked light comes from above.** Tops are lightest and undersides darkest, with left and right even. Light from the side is added while the game runs (section 4), and side light baked into the art would fight it.
 - **Never draw a shadow into a sprite.** The engine casts it from the sprite's own shape, starting at the lowest solid row: that row is where the thing touches the ground.
 
@@ -128,7 +128,7 @@ The engine draws the edges between grounds, so a new ground ships only its fill 
 - Later grounds (mud, ash, ice, moss, swamp) each add a row of their own.
 - **On one level:** the higher-ranked ground lies over the lower on a ragged line, never along a tile edge. The pixels of the lower ground along that line are one step darker (frame `terrain-T1`).
 
-## 4. Light and shadow (decided: C; the direction moved with the GK2 B sun; direction, edge and body light under A/B since 2026-11-04)
+## 4. Light and shadow (decided: C; the direction moved with the south-facing sun in lighting option B; direction, edge and body light under A/B since 2026-11-04)
 
 | Part | Rule |
 |---|---|
@@ -209,6 +209,6 @@ The owner, 18.10: "users will be able to change existing areas, even completely"
 - `2026-10-18-shadow-*`: A, B, C and a day.
 - `2026-10-18-night-*`: N1 to N3.
 - `2026-10-18-terrain-*`: T1 to T3.
-- `2026-10-21-cast-*`: the cast pass with the sun in the south (GK2 B), at 08:00 and 16:30, phone size at 3x (390x844, 1170x2532): up-left in the morning, up-right in the evening.
+- `2026-10-21-cast-*`: the cast pass with the sun in the south (3D lighting option B), at 08:00 and 16:30, phone size at 3x (390x844, 1170x2532): up-left in the morning, up-right in the evening.
 
 How each set was made: [2026-10-18-density.md](frames/2026-10-18-density.md), [2026-10-18-art-size.md](frames/2026-10-18-art-size.md) and [2026-10-18-light-and-ground.md](frames/2026-10-18-light-and-ground.md).
