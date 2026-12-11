@@ -1001,7 +1001,8 @@
   width: 70%;
   height: 1px;
   margin: 5px auto 3px;
-  background: linear-gradient(90deg, transparent, var(--ui-gold-5), transparent);
+  background: var(--ui-gold-4);
+  box-shadow: 0 1px 0 var(--ui-gold-1);
 }
 
 .panel.item-plaque p,
