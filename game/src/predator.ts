@@ -72,6 +72,12 @@ export const DRAWN_EYE_AT: Readonly<Record<string, readonly (readonly [number, n
   wolf_walk_front: [[64, 80.5], [63, 79.5], [63, 79.5], [64, 80.25], [66, 80.5], [67, 80.5], [67.25, 79.5], [66, 80.5]],
 };
 
+/** The frame of a sheet in which the head, by its eye, is carried lowest: the one a still wind-up holds; the first for a sheet with no eye. */
+export function headLowAt(sheet: string): number {
+  const eyes = DRAWN_EYE_AT[sheet] ?? [];
+  return eyes.reduce((low, eye, i) => (eye[1] > eyes[low]![1] ? i : low), 0);
+}
+
 /** Texture pixels to the art px in a glow texture: the falloff is drawn finer than the game's grid so it has no stair-step edge. */
 export const GLOW_SUB = 4;
 
