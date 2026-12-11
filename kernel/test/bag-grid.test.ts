@@ -129,7 +129,7 @@ describe('first fit', () => {
   test('where earlier things lie never refuses a gain that a repack would place: the bag settles itself', () => {
     let s = started();
     // 4 x 3: a plank takes column 0, a slab columns 1-2, a pebble the top of column 3; a second plank has no free column
-    for (const bag of [{ 'x/plank': 1 }, { 'x/plank': 1, 'x/slab': 1 }, { 'x/plank': 1, 'x/slab': 1, 'x/pebble': 1 }]) {
+    for (const bag of [{ 'x/plank': 1 }, { 'x/plank': 1, 'x/slab': 1 }, { 'x/plank': 1, 'x/slab': 1, 'x/pebble': 1 }] as Record<string, number>[]) {
       s.player.bag = bag;
       s = settle(s);
     }
