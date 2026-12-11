@@ -6181,3 +6181,12 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **What:** the painted mount made its harness animal (a two-colour shape) on every painted land, at the leftmost free tile; players saw it by the camp's reed bank. `buildStandIn` makes it on trial pages only, not with `base=1` (the game).
 **Result:** the same still before and after (tile 5,25, 13:00): the shape and its shadow are gone. **Why:** proven (the scene's object list at that point named `painted:lynx-idle-down`).
 **Retry when:** the painted valley needs an animal of its own: it comes from the kit's creatures, not from this stand-in. Model: Claude Sonnet 5.5 · branch fix/flat-animal-shapes-edge.
+
+## 2026-12-12 ✅ The bag grid as built (kernel, schema, content): the layout is derived, the hand and belt tools take no cell, and a bag settles itself before it refuses
+**What:** DECISIONS 2026-12-09 built as `kernel/src/grid.ts`. `player.bag` stays the counts; `player.layout` (`{ item, at, n }`) is derived from them by `reconcile` at the end of every step (kept entries stay, a loss comes off the last entry of its kind, a gain goes first-fit, the largest footprint first). Renames: `wear.places` to `wear.grid`, `bag_base` to `bag_grid`, the human's `bag_places` to `bag_columns` (+1), the chest's `bag_bonus` to `bag_rows` (+1). New actions `arrange` and `sort`. Footprints on 29 core items; extension content keeps 1x1 until its creator sets sizes.
+**Choices the spec left open (taken by the builder, say if wrong):**
+- The tool in the hand and one at the belt take no cell, up to two tool units, the lowest item ids first: the 23.10 rule carried across.
+- A gain is refused only when no repack could place it: when first fit strands a gain, `reconcile` settles into `sortGrid` before it reports units with no spot. Found by the opening's planner: a skeleton's first quest gift (a 1x3 staff) had no free column in a 4x3 bag although the cells were free.
+- The look pieces of the outfit (the boots) lie in the bag at the start and a player puts them on; the opening test now does. Whether the start should wear them is open for the owner.
+- 4x3 for the bare back is the owner's number (no 10x5 appears in NEXT.md or DECISIONS).
+**Evidence:** `kernel/test/bag-grid.test.ts` (14), the opening's three races and the simulated player in `server/test/sim.test.ts`, `pnpm verify`. **Retry when:** a player's first outing meets "Your bag is full" before the first sale. Tree: extends the tree: docs/design/BAG_GRID_TREE.md. Model: Claude Sonnet 5.5 · PR #1256.
