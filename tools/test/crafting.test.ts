@@ -346,7 +346,8 @@ describe('misses and camp upgrades the check refuses', () => {
       miss: { keep_pct: 90 },
     }),
     'camp/shed.json': camp('shed', { slot: 'storage', bag_rows: 4, upgrades: 'core/campfire' }),
-    'camp/chest.json': camp('chest', { slot: 'storage', bag_rows: 3, upgrades: 'core/storage-chest' }),
+    'camp/big-chest.json': camp('big-chest', { slot: 'storage', bag_rows: 3 }),
+    'camp/chest.json': camp('chest', { slot: 'storage', bag_rows: 2, upgrades: 'tester/big-chest' }),
     'camp/loop-a.json': camp('loop-a', { provides: 'workshop', upgrades: 'tester/loop-b' }),
     'camp/loop-b.json': camp('loop-b', { provides: 'workshop', upgrades: 'tester/loop-a' }),
     'camp/high.json': camp('high', { slot: 'shelf', bag_rows: 2, tier: 2 }),
@@ -361,7 +362,7 @@ describe('misses and camp upgrades the check refuses', () => {
   it('an upgrade in another slot, or that gives less than its base', () => {
     expect(said).toContain('an upgrade stands in the slot of the part it replaces: core/campfire is in "fire", this one in "storage"');
     expect(said).toContain('core/campfire provides a fire; an upgrade over it provides one too');
-    expect(said).toContain('an upgrade keeps at least the bag rows of core/storage-chest (10)');
+    expect(said).toContain('an upgrade keeps at least the bag rows of tester/big-chest (3)');
     expect(said).toContain('an upgrade gives at least the tier of tester/high (2)');
   });
   it('upgrades that go round in a circle, or over a part that does not exist', () => {
