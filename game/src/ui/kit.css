@@ -1065,6 +1065,16 @@
   box-shadow: inset 0 -2px 0 var(--well-grade);
 }
 
+/* the count is written on the cell with a dark edge, no plate behind it */
+.panel.split-window .kit-grid .kit-cell .count {
+  background: none;
+  padding: 0;
+  right: 4px;
+  bottom: 3px;
+  color: var(--ui-gold-7);
+  text-shadow: -1px 0 black, 1px 0 black, 0 -1px black, 0 1px black;
+}
+
 .panel.split-window .kit-grid .kit-cell.empty {
   background: url('/ui/window/theme-c/cell-mark.png') center / auto no-repeat;
   image-rendering: pixelated;
@@ -1142,8 +1152,9 @@
     justify-content: center;
   }
 
+  /* a thing has air inside its cell: about three fifths of it, as on squared paper (the manager, 12.12) */
   .panel.split-window .kit-cell .sprite {
-    transform: scale(2);
+    transform: scale(1.4);
   }
 }
 
