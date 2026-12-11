@@ -59,7 +59,7 @@ fold.
 
 ## 2. No single truth (approved, 2026-10-10)
 
-The owner's model: Pokemon and Skyrim. Legends are told differently by
+The owner's model: the creature-collecting RPG series and the open-world fantasy RPG. Legends are told differently by
 different people, books in the world contradict each other, and the player
 decides what they believe. No answer is always right.
 
@@ -106,8 +106,8 @@ this shape: a lean toward each belief, and no single good-evil meter.
 
 - Fallout 3 kept one karma number, and players learned to game it (give water
   to a beggar, then do what you like); good and evil became a colour to pick.
-  New Vegas leaned on standing with each faction instead, fame and infamy
-  apart. Ultima IV hid eight virtues and showed them only through a seer, and
+  The desert-set post-apocalyptic RPG leaned on standing with each faction instead, fame and infamy
+  apart. the virtue-based RPG hid eight virtues and showed them only through a seer, and
   the game is won by living them, not by reading a bar.
 - **The shape:** a hidden whole-number lean toward each belief, kept by the
   kernel and moved by the side a player takes in a `dilemma` quest and by some
@@ -129,10 +129,10 @@ this shape: a lean toward each belief, and no single good-evil meter.
 Games with a lot of reactive story text do not write branching trees. They
 write small pieces with conditions:
 
-- **Storylets** (quality-based narrative, Failbetter's Fallen London; Emily
+- **Storylets** (quality-based narrative, a browser RPG with an opportunity deck; Emily
   Short): a piece of content, the conditions under which it may appear, and
   what it changes.
-- **Salience** (Valve's dynamic dialogue, GDC 2012; Hades): many lines
+- **Salience** (dynamic dialogue from a co-op shooter, GDC 2012; a mythological action roguelike): many lines
   compete for one moment, the most specific match wins, and a line already
   heard steps back. Yarn Spinner 3 added storylets and saliency in 2025, which
   confirms the pattern.
@@ -175,7 +175,7 @@ The tools:
 - **Not adopted:** wiki services such as World Anvil or Kanka (data outside
   the repository is invisible to the check and to agents); NPCs that chat
   through a language model (G20 and G22 need written lines, and players of
-  Where Winds Meet talked its AI characters out of their quests within weeks
+  the open-world martial arts RPG talked its AI characters out of their quests within weeks
   of launch).
 
 ## 6. Three levels of story (approved, 2026-10-10)
@@ -203,11 +203,11 @@ The tools:
 ## Sources
 
 - Emily Short, [Beyond branching: quality-based and salience-based narrative structures](https://emshort.blog/2016/04/12/beyond-branching-quality-based-and-salience-based-narrative-structures/) and [storylets](https://emshort.blog/tag/storylets/)
-- Elan Ruskin, [AI-driven Dynamic Dialog through Fuzzy Pattern Matching](https://www.gdcvault.com/play/1015528/AI-driven-Dynamic-Dialog-through), GDC 2012
+- Elan Ruskin, AI-driven Dynamic Dialog through Fuzzy Pattern Matching (source in the private research library), GDC 2012
 - Yarn Spinner, [Storylets and saliency, a primer](https://docs.yarnspinner.dev/write-yarn-scripts/advanced-scripting/storylets-and-saliency-a-primer)
 - [ink](https://github.com/inkle/ink) and [inkjs](https://github.com/inkle/inkjs), Inkle; [Twine](https://twinery.org)
-- [The battle to control what's fact and fiction in Elder Scrolls lore](https://www.pcgamer.com/au/the-battle-to-control-whats-fact-and-fiction-in-the-elder-scrolls-lore), PC Gamer
+- The battle to control what's fact and fiction in the open-world fantasy RPG series lore (source in the private research library), PC Gamer
 - [Morality and karma systems](https://popmatters.com/92823-morality-and-karma-systems-2496018990.html), PopMatters
-- [Ultima IV's success with narrative through gameplay](https://www.gamedeveloper.com/game-platforms/ultima-iv-s-success-with-narrative-through-gameplay), Game Developer
-- [Where Winds Meet AI exploit lets players skip quests](https://respawn.outlookindia.com/gaming/gaming-news/where-winds-meet-ai-exploit-lets-players-skip-quests)
+- The virtue-based RPG's success with narrative through gameplay (source in the private research library), Game Developer
+- The open-world martial arts RPG AI exploit lets players skip quests (source in the private research library)
 - Ernest Adams on [storylike MMOs](https://www.gamedeveloper.com/design/gdc-europe-speaker-spotlight-ernest-adams-on-storylike-mmos)

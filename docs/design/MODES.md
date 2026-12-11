@@ -12,7 +12,7 @@ Loomvale has **one world for everyone** (DECISIONS 2026-10-23, "The world's stru
 | CO-OP | A small group of friends inside the one world: they see each other, share a quest, share a pack rule, and a newcomer gets the mentor's help | Mostly decided in pieces (groups, party quests, mentor rule, closed signals). The name and the order are new |
 | MULTI | Everyone in the world sees everyone: crowds in the town, the market, the marked zone for fights, later chat | Decided in pieces (presence, market, zone, chat last) |
 
-The one thing this page recommends against, because it breaks a decision: **a private co-op world owned by a host** (Stardew Valley, Valheim, Don't Starve Together style). Loomvale's world is one valley that grows by pull request and is the moat (2026-10-26, "The moat"); a host's private copy would be the copy a fork starts with.
+The one thing this page recommends against, because it breaks a decision: **a private co-op world owned by a host** (the farming RPG, the biome-based survival game, the co-op survival game with lethal needs style). Loomvale's world is one valley that grows by pull request and is the moat (2026-10-26, "The moat"); a host's private copy would be the copy a fork starts with.
 
 ## 2. What the games of our size do
 
@@ -20,19 +20,19 @@ Each row is one fact, with its source. Sources are in section 8.
 
 | Game | Players | Whose world | What is shared, what is each player's own |
 |---|---|---|---|
-| Stardew Valley | 4 on one farm (S1, S2) | A host's farm; others join through cabins (S2) | Money can be shared or separate, changeable later; each player keeps their own experience, crafting and recipes; quest difficulty follows the highest-level player (S2) |
-| Valheim | up to 10 (S3) | A seeded world a host or dedicated server runs (S3) | Skills are the character's, to level 100, raised by use (S3, S10) |
-| Core Keeper | up to 8, solo or co-op, hosted locally or on dedicated servers; cross-play since August 2025 (S4) | A hosted world | Skill trees that improve by use (S4) |
-| Don't Starve Together | up to 6, public or private games, a separate product from the single-player game (S5) | A host's server | Characters and balance are tuned for multiplayer (S5) |
-| Terraria | mobile local games up to 8; a host or a separate server (S6) | A host's world file, or a server that needs no player connected (S6) | PvP only when both players turn it on; boss loot goes to every player who hurt the boss (S6) |
-| Animal Crossing: New Horizons | 4 local, 8 online (12 on Switch 2) (S7) | Your own island; visitors travel there by Dodo Airlines (S7) | Visitors can harvest and meet villagers on a vacant island (S7) |
-| Old School RuneScape | many, one shared world with trade | Jagex's servers | Ironman accounts cannot trade with other players: a restricted way to play on the shared world (S8) |
-| Albion Online | several servers (S9) | The studio's servers | A classless game where the gear defines abilities, a fully player-driven economy, full loot in the red and black zones (S9) |
+| the farming RPG | 4 on one farm (S1, S2) | A host's farm; others join through cabins (S2) | Money can be shared or separate, changeable later; each player keeps their own experience, crafting and recipes; quest difficulty follows the highest-level player (S2) |
+| the biome-based survival game | up to 10 (S3) | A seeded world a host or dedicated server runs (S3) | Skills are the character's, to level 100, raised by use (S3, S10) |
+| the underground sandbox | up to 8, solo or co-op, hosted locally or on dedicated servers; cross-play since August 2025 (S4) | A hosted world | Skill trees that improve by use (S4) |
+| the co-op survival game with lethal needs | up to 6, public or private games, a separate product from the single-player game (S5) | A host's server | Characters and balance are tuned for multiplayer (S5) |
+| the side-view sandbox | mobile local games up to 8; a host or a separate server (S6) | A host's world file, or a server that needs no player connected (S6) | PvP only when both players turn it on; boss loot goes to every player who hurt the boss (S6) |
+| the island life sim | 4 local, 8 online (12 on Switch 2) (S7) | Your own island; visitors travel there by Dodo Airlines (S7) | Visitors can harvest and meet villagers on a vacant island (S7) |
+| the classic quest-focused MMO | many, one shared world with trade | servers run by the developer | Ironman accounts cannot trade with other players: a restricted way to play on the shared world (S8) |
+| the player-economy MMO | several servers (S9) | The studio's servers | A classless game where the gear defines abilities, a fully player-driven economy, full loot in the red and black zones (S9) |
 
 Two patterns matter for us.
 
-1. **The small games (Stardew, Valheim, Core Keeper, DST, Terraria) are all host-owned worlds of 4 to 10 players.** The host's machine or a rented server is the world. That is cheap and private, and it needs nothing from the studio.
-2. **The large ones (RuneScape, Albion) are one world run by the studio, with solo as a choice inside it.** Old School RuneScape's Ironman is a precedent for a restricted way to play on a shared world rather than a separate product, though it only removes trade and hides nobody (S8).
+1. **The small games (the farming RPG, the biome-based survival game, the underground sandbox, DST, the side-view sandbox) are all host-owned worlds of 4 to 10 players.** The host's machine or a rented server is the world. That is cheap and private, and it needs nothing from the studio.
+2. **The large ones (the skill-based MMO, the player-economy MMO) are one world run by the studio, with solo as a choice inside it.** the classic quest-focused MMO's Ironman is a precedent for a restricted way to play on a shared world rather than a separate product, though it only removes trade and hides nobody (S8).
 
 Loomvale has already taken the second road, by the owner's word, so the first road's co-op does not carry over as it is.
 
@@ -71,17 +71,17 @@ Everything below already has a decision behind it. The list is the work, in orde
 
 1. **Presence first** (NEXT.md presence section): a figure per player, the world's one hour, no name over the head until the owner decides it.
 2. **The friend and the group.** Friendship is mutual and a refusal is silent; a friend online shows their town; a group is invited from friends only (2026-10-10, "The shared world", its bullet "Friends and groups"). There is no list of who is online (2026-10-10 "The shared world").
-3. **The closed signals.** Six words, seen by the group alone, beside the bubbles everyone sees. This is Journey's chime and Apex's pings, as the entry says.
+3. **The closed signals.** Six words, seen by the group alone, beside the bubbles everyone sees. The entry cites two forms of wordless communication, a chime and contextual team pings.
 4. **The party quest.** `party: { min, max }`, the chance falling with each missing member; nothing decays when nobody takes the quest (G28).
 5. **Help, never a carry.** The share is moved from the others' own earnings, never made; the mentor's +20% is the one bonus; the same pair gets full help for an hour a day and half for the next (PROGRESSION.md 3.7).
-6. **Visits.** Houses and plots are paused (2026-10-10), so there is nothing like Animal Crossing's island to visit yet. What a friend can visit now is the town and a friend's shop sign on the market board.
+6. **Visits.** Houses and plots are paused (2026-10-10), so there is nothing like the town life sim's island to visit yet. What a friend can visit now is the town and a friend's shop sign on the market board.
 
 ## 6. What stays out, on purpose
 
 - **A host-owned private world.** Section 1 says why. If the owner wants it anyway, it is a new decision with its own price, because it reverses answer 4 of 23.10 (a split into copies only on a measurement), and it should be designed before it is promised.
 - **A group's free text.** Chat is last; signals are enough for co-op.
-- **Shared money.** Stardew's switch between a shared purse and separate ones (S2) does not fit: gold has one ledger, a daily cap and sinks (2026-10-09, "Gold entering a world"), and a gift between friends is a movement of gold with a reason `gift`, bounded (SETTLEMENT.md 3.9).
-- **Difficulty that scales with the group's size.** Terraria's Expert and Master modes scale bosses with the player count (S6). Loomvale's difficulty is the one internal scale of the area, which no player count changes (SETTLEMENT.md 3.6); a group makes a place easier because there are more hands, which is the point of a group.
+- **Shared money.** the farming RPG's switch between a shared purse and separate ones (S2) does not fit: gold has one ledger, a daily cap and sinks (2026-10-09, "Gold entering a world"), and a gift between friends is a movement of gold with a reason `gift`, bounded (SETTLEMENT.md 3.9).
+- **Difficulty that scales with the group's size.** the side-view sandbox's Expert and Master modes scale bosses with the player count (S6). Loomvale's difficulty is the one internal scale of the area, which no player count changes (SETTLEMENT.md 3.6); a group makes a place easier because there are more hands, which is the point of a group.
 
 ## 7. Recommendation and the owner's questions
 
@@ -89,25 +89,25 @@ Everything below already has a decision behind it. The list is the work, in orde
 
 The questions only the owner can answer:
 
-1. **A private co-op world.** Do you want a world a group owns, in the way of Stardew or Valheim? **Default: no.** Co-op is a group inside the one world.
-2. **A "solo" setting on the shared world.** May a player turn off seeing others and being seen, as Old School RuneScape's Ironman turns off trade (S8; it hides nobody, so the closer precedent is our own block rule)? **Default: yes, later,** after presence, as a setting; the block already hides one player, this hides all. It costs little and keeps the quiet game open to those who want it.
-3. **Group size.** How many in a group? **Default: 4,** Stardew's size (S2); a quest's `party.max` may be lower.
+1. **A private co-op world.** Do you want a world a group owns, in the way of the farming RPG or the biome-based survival game? **Default: no.** Co-op is a group inside the one world.
+2. **A "solo" setting on the shared world.** May a player turn off seeing others and being seen, as the classic quest-focused MMO's Ironman turns off trade (S8; it hides nobody, so the closer precedent is our own block rule)? **Default: yes, later,** after presence, as a setting; the block already hides one player, this hides all. It costs little and keeps the quiet game open to those who want it.
+3. **Group size.** How many in a group? **Default: 4,** the farming RPG's size (S2); a quest's `party.max` may be lower.
 4. **Where co-op sits in the order.** Should the group layer (friends, signals, party quests) ship before chat, as the first thing after presence? **Default: yes.**
-5. **Visits while houses are paused.** Is a friend's town and shop sign enough for now? **Default: yes;** houses return when the owner un-pauses them, and a visit becomes Animal Crossing's island then (S7).
+5. **Visits while houses are paused.** Is a friend's town and shop sign enough for now? **Default: yes;** houses return when the owner un-pauses them, and a visit becomes the town life sim's island then (S7).
 
 ## 8. Sources
 
 Outside games (read on 31.10.2026):
 
-- S1: Stardew Valley, Wikipedia: multiplayer added in a later update, skills in farming, foraging, fishing, mining and combat. https://en.wikipedia.org/wiki/Stardew_Valley
-- S2: Stardew Valley co-op guide, Pocket Tactics: four players on a farm, money shared or separate and changeable later, each player's own experience, crafting and recipes, quest difficulty from the highest-level player, a cabin for each player. https://www.pockettactics.com/stardew-valley/coop
-- S3: Valheim, Wikipedia: co-operative play with up to ten people and optional PvP, skills to level 100. https://en.wikipedia.org/wiki/Valheim
-- S4: Core Keeper, Wikipedia: solo or co-op with up to eight players, hosted locally or on dedicated servers, cross-play from August 2025, skill trees that improve with use. https://en.wikipedia.org/wiki/Core_Keeper
-- S5: Don't Starve Together, Wikipedia: up to six players, public or private games, a separate game from Don't Starve. https://en.wikipedia.org/wiki/Don%27t_Starve_Together
-- S6: Terraria wiki, Multiplayer: host and play versus a separate server, PvP by choice, teams, boss scaling in Expert and Master. https://terraria.wiki.gg/wiki/Multiplayer
-- S7: Animal Crossing: New Horizons, Wikipedia: four local and eight online players, twelve on Switch 2, visits through Dodo Airlines. https://en.wikipedia.org/wiki/Animal_Crossing:_New_Horizons
-- S8: Old School RuneScape, Wikipedia: Ironman accounts cannot trade with other players, Deadman Mode as a separate PvP server. https://en.wikipedia.org/wiki/Old_School_RuneScape
-- S9: Albion Online, Wikipedia: classless, gear defines abilities, player-driven economy, full loot in red and black zones, several servers. https://en.wikipedia.org/wiki/Albion_Online
-- S10: Valheim skills level up by use to 100 (second source, with Wikipedia): Prima Games, list of all skills, read as quoted in a search result (the page itself was not opened). https://primagames.com/tips/valheim-list-all-skills
+- S1: the farming RPG, Wikipedia: multiplayer added in a later update, skills in farming, foraging, fishing, mining and combat. (source in the private research library)
+- S2: the farming RPG co-op guide, Pocket Tactics: four players on a farm, money shared or separate and changeable later, each player's own experience, crafting and recipes, quest difficulty from the highest-level player, a cabin for each player. (source in the private research library)
+- S3: the biome-based survival game, Wikipedia: co-operative play with up to ten people and optional PvP, skills to level 100. (source in the private research library)
+- S4: the underground sandbox, Wikipedia: solo or co-op with up to eight players, hosted locally or on dedicated servers, cross-play from August 2025, skill trees that improve with use. (source in the private research library)
+- S5: the co-op survival game with lethal needs, Wikipedia: up to six players, public or private games, a separate game from the survival game with lethal needs. (source in the private research library)
+- S6: the side-view sandbox wiki, Multiplayer: host and play versus a separate server, PvP by choice, teams, boss scaling in Expert and Master. (source in the private research library)
+- S7: the island life sim, Wikipedia: four local and eight online players, twelve on Switch 2, visits through Dodo Airlines. (source in the private research library)
+- S8: the classic quest-focused MMO, Wikipedia: Ironman accounts cannot trade with other players, Deadman Mode as a separate PvP server. (source in the private research library)
+- S9: the player-economy MMO, Wikipedia: classless, gear defines abilities, player-driven economy, full loot in red and black zones, several servers. (source in the private research library)
+- S10: the biome-based survival game skills level up by use to 100 (second source, with Wikipedia): Prima Games, list of all skills, read as quoted in a search result (the page itself was not opened). (source in the private research library)
 
 Ours: DECISIONS.md entries cited by date and title above; a comparison study (kept private) section 4; [SETTLEMENT.md](SETTLEMENT.md) sections 3.7, 3.9 and 5; [COMBAT.md](COMBAT.md) sections 4.3 to 4.6 and 4.9; [PROGRESSION.md](PROGRESSION.md) section 3.7; [EMPTY_WORLD.md](EMPTY_WORLD.md); [GAME_RULES.md](GAME_RULES.md) G28, G34, G35; NEXT.md sections 18 and the presence section (open docs pull request, branch `docs/next-presence-section`); PRESENCE.md on the branch `docs/presence-wire`, closed unmerged.
