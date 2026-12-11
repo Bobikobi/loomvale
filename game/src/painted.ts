@@ -36,7 +36,7 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt } from './light';
+import { nightAt, paintedFogDepth } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -69,7 +69,7 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
-/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the fog and the sky's effects */
+/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 /** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
@@ -2207,7 +2207,7 @@ export class PaintedMount {
       height / ART,
       ['painted:fog-noise', 'painted:fog-mask'],
     ) as Phaser.GameObjects.Shader;
-    this.fog.setOrigin(0).setDepth(y + 4000).setBlendMode(Phaser.BlendModes.SCREEN);
+    this.fog.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.SCREEN);
     this.fogAt = [x, y];
   }
 
@@ -2303,7 +2303,7 @@ export class PaintedMount {
       keys,
     ) as Phaser.GameObjects.Shader)
       .setOrigin(0)
-      .setDepth(fy + 4000)
+      .setDepth(paintedFogDepth())
       .setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
   }
 

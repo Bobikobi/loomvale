@@ -59,6 +59,8 @@ export interface CasterView {
   cutH: number;
   flipX: boolean;
   footY: number;
+  /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
+  lying?: boolean;
 }
 
 /**
@@ -87,6 +89,8 @@ export interface CasterRaster {
   c?: Float32Array;
   /** 1 where the texel's centre shows a pixel that is a light itself (`SheetMaps.glow`); absent on a sheet with none */
   glow?: Uint8Array;
+  /** it lies on the ground (CasterView.lying) */
+  lying?: boolean;
 }
 
 /** A light as the casters read it: its pool's centre (art px of the land), its full radius now, and whether she holds it. */
@@ -121,6 +125,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.w = w;
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
+  r.lying = v.lying === true;
   r.mask.fill(0, 0, size);
   const rgba = maps.rgba;
   if (rgba && (!r.c || r.c.length < size * 3)) r.c = new Float32Array(Math.max(size, r.mask.length) * 3);
@@ -294,10 +299,11 @@ function reliefOf(r: CasterRaster, k: number, out: Float64Array): void {
  */
 function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Omit<ReadyLight, 'mean' | 'table' | 'x' | 'y'>): number {
   const T = CASTER_LIGHT;
-  // its direction from this pixel in the sprite's frame: right, up, toward the viewer (a light standing south of the feet is in front)
+  // its direction from this pixel in the sprite's frame: right, up, toward the viewer (a light standing south of the feet is in front); for a piece lying on the ground, up
+  // the picture is north on the ground and the light stands over it toward the viewer (a ring's inner faces turn to the flame in its middle)
   const lx = L.gx - sx;
-  const ly = L.gh - (r.foot - sy);
-  const lz = L.gy - r.foot;
+  const ly = r.lying ? sy - L.gy : L.gh - (r.foot - sy);
+  const lz = r.lying ? L.gh : L.gy - r.foot;
   const d = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
   const q = L.dc / d;
   const fo = Math.max(T.foLow, Math.min(T.foHigh, q * q));
@@ -318,8 +324,8 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): Re
     const gy = Lt.held ? Lt.y + T.heldCentreUp + T.heldAhead : Lt.y;
     const gh = Lt.held ? T.heldHigh : T.groundHigh;
     const ex = gx - r.cx;
-    const ey = gh - (r.foot - r.cy);
-    const ez = gy - r.foot;
+    const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
+    const ez = r.lying ? gh : gy - r.foot;
     const L = { gx, gy, gh, dc: Math.sqrt(ex * ex + ey * ey + ez * ez) || 1 };
     let sum = 0;
     let n = 0;

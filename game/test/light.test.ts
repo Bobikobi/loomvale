@@ -4,6 +4,8 @@ import {
   DUSK, HEAD_GLOW, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
+  NIGHT_LAYERS,
+  paintedFogDepth,
   paintedPoolTexel,
   paintedPoolStep,
   PAINTED_LIGHTS,
@@ -574,5 +576,22 @@ describe('the wash walks the ring of keys without a copy', () => {
   ];
   test.each(tables.map((t, i) => [i, t] as const))('table %i: every minute and some between, the same as the copy', (_i, table) => {
     for (let m = -30; m < 1500; m += 0.5) expect(washAt(table, m)).toEqual(washRing(table, m));
+  });
+});
+
+describe('the night fog lies over the light pool, never under its lift (#1204, 4b: the glow left of the camp fire)', () => {
+  test('the painted fog stands over the pool, and over every piece on the land', () => {
+    expect(NIGHT_LAYERS.fog).toBeGreaterThan(NIGHT_LAYERS.pool);
+    expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
+  });
+
+  test('under the pool a fog of 15 over ground of 14 was lifted to the clip; over it the fog adds its own 15', () => {
+    // the pool's lift by the fire, (1 + texel / 255) ^ passes, at a texel that lifts the night ground x4.8 (the spot measured in the camp, 08.12)
+    const lift = 4.8;
+    const ground = 14;
+    const fog = 15;
+    const screen = (a: number, b: number) => 255 - ((255 - a) * (255 - b)) / 255;
+    expect(Math.min(255, screen(ground, fog) * lift)).toBeGreaterThan(130);
+    expect(screen(Math.min(255, ground * lift), fog) - ground * lift).toBeLessThanOrEqual(fog);
   });
 });

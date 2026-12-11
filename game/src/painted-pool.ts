@@ -85,6 +85,9 @@ interface CasterTex {
   raster?: CasterRaster;
   /** the body's frame, place, covers and lights its texels were filled for (fillCaster keeps them while this holds) */
   shown?: string;
+  /** the body's frame, place and covers its raster was laid for, and its opaque pixels before the covers took theirs: a body that has not moved is not laid again when only the light changes (a flame's step) */
+  place?: string;
+  full?: Uint8Array;
 }
 
 interface BlendPair {
@@ -360,7 +363,7 @@ export class PaintedPool {
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
       const slots = casterSlots(casterKeys, this.casterSlot);
       for (let c = 0; c < casters.length; c++) {
-        const ct = this.fillCaster(slots[c]!, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
+        const ct = this.fillCaster(slots[c]!, casters[c]!, casterKeys[c]!, lightsKey, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
         if (ct) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
       }
       this.counters.casters += casters.length;
@@ -391,7 +394,7 @@ export class PaintedPool {
     if (!tex) throw new Error('painted pool: a caster texture was refused');
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     const img = tex.getContext().createImageData(cw, ch);
-    const made: CasterTex = { tex, key, img, u32: new Uint32Array(img.data.buffer), w: cw, h: ch, raster: had?.raster };
+    const made: CasterTex = { tex, key, img, u32: new Uint32Array(img.data.buffer), w: cw, h: ch, raster: had?.raster, place: had?.place, full: had?.full };
     this.casterTex[c] = made;
     return made;
   }
@@ -400,21 +403,31 @@ export class PaintedPool {
    * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightBody`, the body kept at its pool level on the whole), coloured by each light
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
-  private fillCaster(c: number, cs: PoolCaster, shown: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number): CasterTex | undefined {
+  private fillCaster(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number): CasterTex | undefined {
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
+    const shown = `${place};${lightsKey}`;
     const had = this.casterTex[c];
     if (had?.shown === shown && had.raster) {
       this.counters.casterKept++;
       return had.raster.count ? had : undefined;
     }
-    const r = rasterCaster(cs.view, cs.maps, ART, landOx, landOy, this.casterTex[c]?.raster);
+    // laid again only when the body's frame, place or covers changed; else its uncovered pixels are taken back
+    const same = had?.raster !== undefined && had.place === place && had.full !== undefined;
+    const r = same ? had.raster! : rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
+    if (same) r.mask.set(had.full!.subarray(0, r.w * r.h));
     if (!r.count) {
-      if (this.casterTex[c]) Object.assign(this.casterTex[c]!, { raster: r, shown });
+      if (had) Object.assign(had, { raster: r, shown, place: undefined, full: undefined });
       return undefined;
     }
     const ct = this.casterTexFor(c, r.w, r.h);
     ct.raster = r;
     ct.shown = shown;
+    if (!same) {
+      const n = r.w * r.h;
+      if (!ct.full || ct.full.length < n) ct.full = new Uint8Array(Math.max(n, r.mask.length));
+      ct.full.set(r.mask.subarray(0, n));
+      ct.place = place;
+    }
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
     const body = (this.bodyLight = lightBody(r, readyLights(r, lights), this.bodyLight));
     if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);

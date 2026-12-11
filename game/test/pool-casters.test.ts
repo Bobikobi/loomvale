@@ -454,3 +454,59 @@ describe('a caster keeps its texture while it is listed (#1204, 4b: the kit\'s s
     expect(held).toEqual(['tree', 'rock', 'hare@2']);
   });
 });
+
+describe('a ring lying round its fire turns its inner faces to the flame (#1204, 4b: the hearth stones)', () => {
+  // a ring of stones 48 art px across, each stone's inner half facing the middle and its outer half facing out; the fire in its middle
+  const S = 48;
+  const c = S / 2;
+  const band = (x: number, y: number) => {
+    const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+    return d >= 14 && d <= 22;
+  };
+  const maps = sheet(S, S, (mx, my) => {
+    const dx = mx * 2 + 1 - c;
+    const dy = my * 2 + 1 - c;
+    const d = Math.hypot(dx, dy) || 1;
+    const out = d > 18 ? 1 : -1;
+    // right, up (the picture's up is -y), toward the viewer
+    const nx = (out * dx) / d;
+    const ny = (-out * dy) / d;
+    const k = Math.hypot(nx, ny, 0.6);
+    return [nx / k, ny / k, 0.6 / k];
+  }, band);
+  const fx = 100;
+  const fy = 100;
+  const light: CasterLight[] = [{ x: fx, y: fy, R: 125, held: false }];
+  const split = (lying: boolean) => {
+    const r = rasterCaster({ ...view(S, S, fx, fy + c), lying }, maps, 4, 0, 0);
+    const body = lightBody(r, readyLights(r, light));
+    const side = (north: boolean, inner: boolean) => {
+      let sum = 0;
+      let n = 0;
+      for (let k = 0; k < r.w * r.h; k++) {
+        if (!r.mask[k]) continue;
+        const x = r.x + (k % r.w) + 0.5 - fx;
+        const y = r.y + Math.floor(k / r.w) + 0.5 - fy;
+        if (Math.abs(x) > 6 || y < 0 === !north) continue;
+        if (Math.hypot(x, y) < 18 !== inner) continue;
+        sum += body.share[k]!;
+        n++;
+      }
+      return sum / n;
+    };
+    return { north: side(true, true) / side(true, false), south: side(false, true) / side(false, false) };
+  };
+
+  test('lying: the inner faces north and south of the flame take more light than the outer ones', () => {
+    const s = split(true);
+    expect(s.north).toBeGreaterThan(1.15);
+    expect(s.south).toBeGreaterThan(1.15);
+  });
+
+  test('lying, north and south of the flame turn alike; read as a card standing at its feet they did not (3.1 against 1.8)', () => {
+    const s = split(true);
+    expect(Math.abs(s.north / s.south - 1)).toBeLessThan(0.05);
+    const t = split(false);
+    expect(Math.abs(t.north / t.south - 1)).toBeGreaterThan(0.3);
+  });
+});
