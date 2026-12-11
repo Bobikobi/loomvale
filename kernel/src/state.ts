@@ -744,7 +744,7 @@ export function senseReach(bundle: Bundle, senses: number): number {
  */
 export function bagGrid(bundle: Bundle, state: PublicState): Size {
   const grid = backBag(bundle, state)?.grid;
-  let cols = grid === undefined ? bundle.params.bag_grid.columns : grid[0] + bodyValue(bundle, state, 'bag_columns', 0);
+  const cols = grid === undefined ? bundle.params.bag_grid.columns : grid[0] + bodyValue(bundle, state, 'bag_columns', 0);
   let rows = grid === undefined ? bundle.params.bag_grid.rows : grid[1];
   for (const id of state.player.camp) rows += bundle.camps[id]?.bag_rows ?? 0;
   return [cols, rows];

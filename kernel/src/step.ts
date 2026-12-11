@@ -54,8 +54,6 @@ import {
   WEAR_SLOTS,
   type WearSlot,
   attrAt,
-  bagCapacity,
-  bagUsed,
   placeRoom,
   packDrops,
   unplacedWith,
