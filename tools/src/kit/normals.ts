@@ -34,10 +34,19 @@ export function isNormalFile(file: string): boolean {
 }
 
 /**
- * The sprites that carry a normal map, wave by wave (DECISIONS 2026-12-07, the depth track's order): the figure and the three races first, then the animals (creatures/).
- * A later wave widens this; `pnpm check` holds every sprite it names to a current map.
+ * The pieces of `props/` that lie flat on the ground or are no object at all, and so carry no normal map: a leaf canopy seen from above, a rug, a mat, a crossing's
+ * marker, the fog, the map's hazard markers. Every other prop stands (a tree, a rock, a bush, a plant, a house, a wall, a fence, a lamp, a sign, the camp fire's ring).
+ */
+export const FLAT_PROPS = /^props\/(canopy_\d+|crossing_mark|door_mat|runner|fog|hazard_\w+)$/;
+
+/**
+ * The sprites that carry a normal map (DECISIONS 2026-12-07, the depth track, public #1204): the figure and the three races, the animals (`creatures/`), and every kit
+ * sprite that stands: every prop of any kit but the flat ones (FLAT_PROPS) and the bridge's pieces. A new standing sprite is covered by where it lies, so `pnpm check`
+ * refuses it until `pnpm kit:normals` (or `kit:gen`, which calls it) has written its map: no list to add it to by hand.
  */
 export function normalsCover(kitId: string, name: string): boolean {
+  if (/^props\//.test(name)) return !FLAT_PROPS.test(name);
+  if (/^tiles\/bridge/.test(name)) return true;
   if (kitId !== 'core/base-kit') return false;
   return /^(chars\/(human|elf|skeleton)_|creatures\/)/.test(name);
 }
