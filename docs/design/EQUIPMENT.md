@@ -162,9 +162,9 @@ Each cell has a source in section 7. A cell reading "not read" means I did not r
 
 Three places where Loomvale differs **on purpose**:
 
-1. **No binding on power.** the class-based MMO binds to pick up and to equip (S3); the fourth numbered loot-driven action RPG makes a thing untradeable the moment it is worked on (S7). Both make an item an end in itself. Loomvale's loop is craft, trade and the free market (DECISIONS 2026-10-09), so a made thing must be sellable.
-2. **Clothing never wears out.** the biome-based survival game wears armour when you are hit (S11). Loomvale's clothing helps work a little and answers a place's weather (PROGRESSION.md 4.5); wear-and-repair on a coat would turn weather into a tax, and nothing runs while a player is away (G28).
-3. **The tier is not the rarity.** the fourth numbered loot-driven action RPG and the class-based MMO use one ladder for how good and how rare. Loomvale keeps two, so a common late coat and a rare early charm can both exist (PROGRESSION.md 5.7).
+1. **No binding on power.** The class-based MMO binds to pick up and to equip (S3); the fourth numbered loot-driven action RPG makes a thing untradeable the moment it is worked on (S7). Both make an item an end in itself. Loomvale's loop is craft, trade and the free market (DECISIONS 2026-10-09), so a made thing must be sellable.
+2. **Clothing never wears out.** The biome-based survival game wears armour when you are hit (S11). Loomvale's clothing helps work a little and answers a place's weather (PROGRESSION.md 4.5); wear-and-repair on a coat would turn weather into a tax, and nothing runs while a player is away (G28).
+3. **The tier is not the rarity.** The fourth numbered loot-driven action RPG and the class-based MMO use one ladder for how good and how rare. Loomvale keeps two, so a common late coat and a rare early charm can both exist (PROGRESSION.md 5.7).
 
 ## 6. The owner's questions
 

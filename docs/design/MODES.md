@@ -32,7 +32,7 @@ Each row is one fact, with its source. Sources are in section 8.
 Two patterns matter for us.
 
 1. **The small games (the farming RPG, the biome-based survival game, the underground sandbox, DST, the side-view sandbox) are all host-owned worlds of 4 to 10 players.** The host's machine or a rented server is the world. That is cheap and private, and it needs nothing from the studio.
-2. **The large ones (the skill-based MMO, the player-economy MMO) are one world run by the studio, with solo as a choice inside it.** the classic quest-focused MMO's Ironman is a precedent for a restricted way to play on a shared world rather than a separate product, though it only removes trade and hides nobody (S8).
+2. **The large ones (the skill-based MMO, the player-economy MMO) are one world run by the studio, with solo as a choice inside it.** The classic quest-focused MMO's Ironman is a precedent for a restricted way to play on a shared world rather than a separate product, though it only removes trade and hides nobody (S8).
 
 Loomvale has already taken the second road, by the owner's word, so the first road's co-op does not carry over as it is.
 
@@ -80,8 +80,8 @@ Everything below already has a decision behind it. The list is the work, in orde
 
 - **A host-owned private world.** Section 1 says why. If the owner wants it anyway, it is a new decision with its own price, because it reverses answer 4 of 23.10 (a split into copies only on a measurement), and it should be designed before it is promised.
 - **A group's free text.** Chat is last; signals are enough for co-op.
-- **Shared money.** the farming RPG's switch between a shared purse and separate ones (S2) does not fit: gold has one ledger, a daily cap and sinks (2026-10-09, "Gold entering a world"), and a gift between friends is a movement of gold with a reason `gift`, bounded (SETTLEMENT.md 3.9).
-- **Difficulty that scales with the group's size.** the side-view sandbox's Expert and Master modes scale bosses with the player count (S6). Loomvale's difficulty is the one internal scale of the area, which no player count changes (SETTLEMENT.md 3.6); a group makes a place easier because there are more hands, which is the point of a group.
+- **Shared money.** The farming RPG's switch between a shared purse and separate ones (S2) does not fit: gold has one ledger, a daily cap and sinks (2026-10-09, "Gold entering a world"), and a gift between friends is a movement of gold with a reason `gift`, bounded (SETTLEMENT.md 3.9).
+- **Difficulty that scales with the group's size.** The side-view sandbox's Expert and Master modes scale bosses with the player count (S6). Loomvale's difficulty is the one internal scale of the area, which no player count changes (SETTLEMENT.md 3.6); a group makes a place easier because there are more hands, which is the point of a group.
 
 ## 7. Recommendation and the owner's questions
 

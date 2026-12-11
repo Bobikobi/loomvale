@@ -84,7 +84,7 @@ The question: W8 leaves one detail to this frame, whether the one who caused a f
 
 The question: G77 keeps every chance, level, difficulty, danger and time left off the screen as numbers, and the world shows them; the player's own things keep their counts. A fight needs the player to read two bodies. How?
 
-**A. Posture, breath and wounds as pictures (recommended).** The foe shows nothing but itself: four postures, breath as a heave, a wound as blood where the hit landed and a limp afterwards, its coming move as a wind-up pose, its weakness as a pose; the player's own bar and a breath meter of their own. the hunt action RPG series's model.
+**A. Posture, breath and wounds as pictures (recommended).** The foe shows nothing but itself: four postures, breath as a heave, a wound as blood where the hit landed and a limp afterwards, its coming move as a wind-up pose, its weakness as a pose; the player's own bar and a breath meter of their own. The hunt action RPG series's model.
 - Cost: four postures and one wind-up per move for every foe; a player who cannot read a pose has only the rule's plainness.
 
 **B. A bar over every head.** Health and breath as bars over the foe and, in the zone, over the other player.

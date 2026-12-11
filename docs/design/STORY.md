@@ -107,7 +107,7 @@ this shape: a lean toward each belief, and no single good-evil meter.
 - Fallout 3 kept one karma number, and players learned to game it (give water
   to a beggar, then do what you like); good and evil became a colour to pick.
   The desert-set post-apocalyptic RPG leaned on standing with each faction instead, fame and infamy
-  apart. the virtue-based RPG hid eight virtues and showed them only through a seer, and
+  apart. The virtue-based RPG hid eight virtues and showed them only through a seer, and
   the game is won by living them, not by reading a bar.
 - **The shape:** a hidden whole-number lean toward each belief, kept by the
   kernel and moved by the side a player takes in a `dilemma` quest and by some
