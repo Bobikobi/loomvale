@@ -27,7 +27,7 @@ What would be a mistake is a *second* layer on top: a separate "weapon inventory
 
 The decisions that frame the rest:
 
-- 2026-10-09, "The upgrade": work clothes with a small capped bonus, and a look layer on the same slots. That entry records that the games it compared kept two layers apart (RuneScape's skilling outfits, Final Fantasy XIV's gathering gear with a glamour).
+- 2026-10-09, "The upgrade": work clothes with a small capped bonus, and a look layer on the same slots. That entry records that the games it compared kept two layers apart (the skill-based MMO's skilling outfits, the MMO with crafting professions's gathering gear with a glamour).
 - 2026-10-22, decisions 41 and 42: every character stands on the same rig and slots; the start outfit is three slot items over the bare body and **no weapon**; a weapon is bought, made or found.
 - 2026-10-23, "Combat, round 5": a fight reads the build's active slots, the attributes as small keys, and the thing in the hand, all under one power cap.
 - 2026-10-25, "The progression map, Q5": worn gear adds attribute bonuses on top, scaling with tier with no fixed cap, and every item states a soft wear requirement (PROGRESSION.md 5.6).
@@ -142,7 +142,7 @@ A **tool** works a node: it is read by the activity (speed, reach, what it can o
 
 1. An item with only a `tool` block, held in a fight, **strikes as bare hands**. The axe in your hand against a wolf does what a fist does. It is not a weapon because it is sharp.
 2. An item with only a `weapon` block works no node.
-3. An item may carry **both blocks only when its recipe is named for it**, the way a hatchet, as an example, would be a different thing from an axe. The check refuses a dual item without a `dual_use` mark and caps them at a small count. This is the rule RuneScape's pickaxe shows from the other side: a pickaxe has one level to use it on rock and another to wield it as a weapon (S6).
+3. An item may carry **both blocks only when its recipe is named for it**, the way a hatchet, as an example, would be a different thing from an axe. The check refuses a dual item without a `dual_use` mark and caps them at a small count. This is the rule the skill-based MMO's pickaxe shows from the other side: a pickaxe has one level to use it on rock and another to wield it as a weapon (S6).
 4. Swapping the hand never skips the swing in progress (COMBAT.md 4.9: "a swap of the thing in hand never skips it").
 
 **Why this and not "the axe is also the sword":** the first axe is the player's first tool and the pocket of the opening (DECISIONS 2026-10-10, "The axe and the felled tree"). Making it a weapon would make the opening's tree the first fight and would give the hunting loop a free weapon, against G35 and against the decision that a start has **no weapon** (decision 42).
@@ -151,7 +151,7 @@ A **tool** works a node: it is read by the activity (speed, reach, what it can o
 
 Each cell has a source in section 7. A cell reading "not read" means I did not read a source for that cell; it is not a claim.
 
-| Row | World of Warcraft | Old School RuneScape | Stardew Valley | Valheim | Diablo IV | Loomvale (proposal) |
+| Row | the class-based MMO | the classic quest-focused MMO | the farming RPG | the biome-based survival game | the fourth numbered loot-driven action RPG | Loomvale (proposal) |
 |---|---|---|---|---|---|---|
 | **Slots** | 18: armour 8, non-armour 6, weapons 2, decorative 2 (S1) | 11 visible: head, cape, neck, ring, body, legs, hands, feet, weapon, shield, ammo (+1 hidden) (S5) | rings, two at a time; boots (S9) | not read | armour 4 (helm, chest, pants, boots), gloves, jewelry 2, weapons: one-handed, two-handed, offhand (S7) | 9 places: head, top, legs, outfit, feet, jewelry x 2, hand, back |
 | **Categories** | armour, non-armour, weapons, decorative (S1) | the weapon slot sets the combat style (S5) | tools, weapons and rings are separate things (S9, S10) | weapons, tools and armour all carry durability (S11) | armour, jewelry, gloves, weapons (S7) | the seven of 3.1 |
@@ -162,9 +162,9 @@ Each cell has a source in section 7. A cell reading "not read" means I did not r
 
 Three places where Loomvale differs **on purpose**:
 
-1. **No binding on power.** World of Warcraft binds to pick up and to equip (S3); Diablo IV makes a thing untradeable the moment it is worked on (S7). Both make an item an end in itself. Loomvale's loop is craft, trade and the free market (DECISIONS 2026-10-09), so a made thing must be sellable.
-2. **Clothing never wears out.** Valheim wears armour when you are hit (S11). Loomvale's clothing helps work a little and answers a place's weather (PROGRESSION.md 4.5); wear-and-repair on a coat would turn weather into a tax, and nothing runs while a player is away (G28).
-3. **The tier is not the rarity.** Diablo IV and World of Warcraft use one ladder for how good and how rare. Loomvale keeps two, so a common late coat and a rare early charm can both exist (PROGRESSION.md 5.7).
+1. **No binding on power.** The class-based MMO binds to pick up and to equip (S3); the fourth numbered loot-driven action RPG makes a thing untradeable the moment it is worked on (S7). Both make an item an end in itself. Loomvale's loop is craft, trade and the free market (DECISIONS 2026-10-09), so a made thing must be sellable.
+2. **Clothing never wears out.** The biome-based survival game wears armour when you are hit (S11). Loomvale's clothing helps work a little and answers a place's weather (PROGRESSION.md 4.5); wear-and-repair on a coat would turn weather into a tax, and nothing runs while a player is away (G28).
+3. **The tier is not the rarity.** The fourth numbered loot-driven action RPG and the class-based MMO use one ladder for how good and how rare. Loomvale keeps two, so a common late coat and a rare early charm can both exist (PROGRESSION.md 5.7).
 
 ## 6. The owner's questions
 
@@ -179,16 +179,16 @@ At most four, each with a default. I build the default and go on.
 
 Outside games (read on 31.10.2026):
 
-- S1: Warcraft wiki, Equipment slot: 18 slots, armour 8, non-armour 6, weapons 2, decorative 2. https://warcraft.wiki.gg/wiki/Equipment_slot
-- S2: Warcraft wiki, Quality: Poor, Common, Uncommon, Rare, Epic, Legendary, Artifact, Heirloom. https://warcraft.wiki.gg/wiki/Quality
-- S3: Warcraft wiki, Soulbound: bind on pickup, bind on equip, warband bound, no trade of soulbound items. https://warcraft.wiki.gg/wiki/Soulbound
-- S4: Warcraft wiki, Profession: two primary professions, gathering and crafting, used in [PATHS.md](PATHS.md). https://warcraft.wiki.gg/wiki/Profession
-- S5: Old School RuneScape wiki, Equipment: slots, the weapon slot sets the combat style, skilling tools in the weapon slot, two-handed items. https://oldschool.runescape.wiki/w/Equipment
-- S6: Old School RuneScape wiki, Pickaxe: a Mining level to use and an Attack level to wield, per tier. https://oldschool.runescape.wiki/w/Pickaxe
-- S7: Maxroll, Diablo IV equipment: slots, rarity and affix counts, tradability. https://maxroll.gg/d4/resources/equipment
-- S8: Old School RuneScape wiki, Item degradation: charges by combat, use and time, outcomes at zero. https://oldschool.runescape.wiki/w/Item_degradation
-- S9: Stardew Valley developer update 6: rings grant special powers when worn, two at a time. https://stardewvalley.net/mini-dev-update-6/ (as quoted in a search result; the page itself was not opened)
-- S10: ScaleCube, how to upgrade your tools in Stardew Valley: the blacksmith upgrades watering can, hoe, pickaxe, axe, pan and trash can; four tiers in order; two days; weapons and rods not upgraded there. https://scalacube.com/blog/stardew-valley/how-to-upgrade-your-tools-in-stardew-valley
-- S11: ScaleCube, how to repair weapons, armor and tools in Valheim: durability, repair at a workbench, station level, no repair in the field. https://scalacube.com/blog/valheim/how-to-repair-weapons-armor-and-tools-in-valheim (armour wearing when hit: Prima Games, https://primagames.com/tips/valheim-how-repair-weapons-and-items, from a search result; the page itself was not opened)
+- S1: the class-based MMO wiki, Equipment slot: 18 slots, armour 8, non-armour 6, weapons 2, decorative 2. (source in the private research library)
+- S2: the class-based MMO wiki, Quality: Poor, Common, Uncommon, Rare, Epic, Legendary, Artifact, Heirloom. (source in the private research library)
+- S3: the class-based MMO wiki, Soulbound: bind on pickup, bind on equip, warband bound, no trade of soulbound items. (source in the private research library)
+- S4: the class-based MMO wiki, Profession: two primary professions, gathering and crafting, used in [PATHS.md](PATHS.md). (source in the private research library)
+- S5: the classic quest-focused MMO wiki, Equipment: slots, the weapon slot sets the combat style, skilling tools in the weapon slot, two-handed items. (source in the private research library)
+- S6: the classic quest-focused MMO wiki, Pickaxe: a Mining level to use and an Attack level to wield, per tier. (source in the private research library)
+- S7: Maxroll, the fourth numbered loot-driven action RPG equipment: slots, rarity and affix counts, tradability. (source in the private research library)
+- S8: the classic quest-focused MMO wiki, Item degradation: charges by combat, use and time, outcomes at zero. (source in the private research library)
+- S9: the farming RPG developer update 6: rings grant special powers when worn, two at a time. (source in the private research library) (as quoted in a search result; the page itself was not opened)
+- S10: ScaleCube, how to upgrade your tools in the farming RPG: the blacksmith upgrades watering can, hoe, pickaxe, axe, pan and trash can; four tiers in order; two days; weapons and rods not upgraded there. (source in the private research library)
+- S11: ScaleCube, how to repair weapons, armor and tools in the biome-based survival game: durability, repair at a workbench, station level, no repair in the field. (source in the private research library) (armour wearing when hit: Prima Games, (source in the private research library), from a search result; the page itself was not opened)
 
 Ours: DECISIONS.md entries cited by date and title; [PROGRESSION.md](PROGRESSION.md) sections 4.2, 4.5, 5.1 to 5.7; [COMBAT.md](COMBAT.md) sections 4.3 and 4.9; [GAME_RULES.md](GAME_RULES.md) G29, G30, G35, G39, G40, G42, G44; `schema/src/index.ts` (`WORN_SLOTS`, `Wear`, `ItemDef`); `content/core/params.json` (`wear_effect_max_pct`); the counts in section 2 from `content/core/items/`.

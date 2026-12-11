@@ -501,8 +501,8 @@ effort to run it. `docs/team/GRUNT.md` is a list of handoffs in that shape.
 
 The owner asked (31.10, GRUNT CR-115) whether a developer can be kept from
 learning the game's shortcuts by reading the open code or asking an AI. They
-cannot, and the game does not try: open games (Minecraft servers, Veloren,
-Wesnoth, 0 A.D.) hide nothing in their repositories and put what must stay
+cannot, and the game does not try: open games (the block-building sandbox servers, the open-source voxel RPG,
+The open-source turn-based strategy game, the open-source historical RTS) hide nothing in their repositories and put what must stay
 unknown on the server and in its dice. Here, the same:
 
 - **The repository is wiki knowledge.** Nothing in it is secret: the rules,
