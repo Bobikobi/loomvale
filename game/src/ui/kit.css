@@ -1043,7 +1043,31 @@
 }
 
 .panel.split-window .kit-cell.empty {
-  opacity: 0.7;
+  opacity: 1;
+}
+
+/* the bag is squared paper: a thin 1 px line of the warm ramp between every two cells, empty ones marked, no gaps (the owner, 09.12: you cannot see a thin grid dividing the cells) */
+.panel.split-window .kit-grid-room {
+  --cell-gap: 0px;
+  --grid-pad: 0px;
+}
+
+.panel.split-window .kit-grid {
+  padding: 0 1px 1px 0;
+  background: var(--chrome-well);
+}
+
+.panel.split-window .kit-grid .kit-cell {
+  /* each cell reaches 1 px over its neighbour, so two cells share one line */
+  margin: 0 -1px -1px 0;
+  background: transparent;
+  border: 1px solid var(--ui-gold-2);
+  box-shadow: inset 0 -2px 0 var(--well-grade);
+}
+
+.panel.split-window .kit-grid .kit-cell.empty {
+  background: url('/ui/window/theme-c/cell-mark.png') center / auto no-repeat;
+  image-rendering: pixelated;
 }
 
 /* behind the slots, a hall of looms, held soft so the figure and the things stand in front of it */
