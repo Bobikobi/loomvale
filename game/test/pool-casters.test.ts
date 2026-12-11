@@ -4,7 +4,12 @@ import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
 import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterLut, casterTexel, coverCaster, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { join } from 'node:path';
+
+import { CORE_RAMPS } from '../../tools/src/kit/palette';
+import { CONTENT_DIR } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -393,5 +398,59 @@ describe('a texel the body covers only in part is the body\'s (#1204, 4b: the ed
     expect(col(14)).toBe(true);
     // a row past its feet touches nothing
     expect(r.mask.subarray(3 * r.w, 4 * r.w).every((m) => m === 0)).toBe(true);
+  });
+});
+
+describe('a fire stood in the pool shows its flame as drawn and turns its stones to it (#1204, 4b: the hearth stones)', () => {
+  test('the flame colours are the kit palette\'s fire ramp', () => {
+    const fire = CORE_RAMPS.find((r) => r.id === 'fire')!;
+    expect(GLOW_RAMP.map((c) => `#${c.toString(16).padStart(6, '0')}`)).toEqual(fire.steps);
+  });
+
+  test('only the pixels drawn in the fire ramp glow, and the camp fire\'s flame is among them', () => {
+    const rgba = new Uint8ClampedArray([0xf8, 0xde, 0x62, 255, 0x8f, 0x94, 0xa8, 255, 0xf8, 0xde, 0x62, 0]);
+    expect([...glowOf(rgba, 3)]).toEqual([1, 0, 0]);
+    const png = readPng(join(CONTENT_DIR, 'kit', 'core', 'props', 'campfire_lit.png'));
+    const g = glowOf(png.data, png.width * png.height);
+    const n = g.reduce((a, b) => a + b, 0);
+    // the flame is a few hundred pixels in the middle; the stones round it are none of them
+    expect(n).toBeGreaterThan(150);
+    expect(n).toBeLessThan(800);
+    for (let x = 0; x < png.width; x++) expect(g[(png.height >> 1) * png.width + x] && (x < 8 || x >= png.width - 8)).toBeFalsy();
+  });
+
+  test('a glowing pixel ends at its drawn colour under the night\'s light, held under white', () => {
+    const base = [0.17315, 0.19546, 0.39625];
+    const t = glowTexel(base, PAINTED_POOL.passes);
+    const lift = liftTable(PAINTED_POOL.passes);
+    for (let c = 0; c < 3; c++) expect(base[c]! * lift[(t >>> (8 * c)) & 0xff]!).toBeCloseTo(1, 1);
+    // the palest flame pixel is held by the knee as any lit pixel is
+    const pale = new Float32Array([1, 0xf3 / 255, 0xa8 / 255]);
+    const k = kneeTexel(t, pale, 0, base, lift, PAINTED_POOL.passes);
+    const shown = [0, 1, 2].map((c) => pale[c]! * base[c]! * lift[(k >>> (8 * c)) & 0xff]!);
+    expect(Math.max(...shown)).toBeLessThanOrEqual(KNEE.top + 1e-6);
+    expect(Math.max(...shown)).toBeGreaterThan(KNEE.from);
+  });
+
+  test('a laid sheet marks its glowing texels, a sheet with none marks none', () => {
+    const s = sheet(8, 8, [0, 0, 1]);
+    const r0 = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, s, 4, 0, 0);
+    expect(r0.glow).toBeUndefined();
+    const glow = new Uint8Array(64);
+    glow[3 * 8 + 3] = 1;
+    const r = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, { ...s, glow }, 4, 0, 0);
+    expect(r.glow![3 * r.w + 3]).toBe(1);
+    expect(r.glow!.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+});
+
+describe('a caster keeps its texture while it is listed (#1204, 4b: the kit\'s standing pieces)', () => {
+  test('a body that comes into the light before a standing tree leaves the tree its texture', () => {
+    const held: string[] = [];
+    expect(casterSlots(['tree', 'rock'], held)).toEqual([0, 1]);
+    expect(casterSlots(['hare', 'tree', 'rock'], held)).toEqual([2, 0, 1]);
+    // the hare goes; a moved hare (a new key) takes the free texture
+    expect(casterSlots(['tree', 'hare@2', 'rock'], held)).toEqual([0, 2, 1]);
+    expect(held).toEqual(['tree', 'rock', 'hare@2']);
   });
 });

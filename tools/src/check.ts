@@ -43,7 +43,7 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
-import { normalFileOf, normalProblem, normalsCover, readNormalsLock } from './kit/normals';
+import { mapClash, normalFileOf, normalProblem, normalsCover, readNormalsLock } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -1155,7 +1155,9 @@ export function checkKits(a: Assembled): Issue[] {
         continue;
       }
       // A sprite the normal maps cover carries a current one (tools/src/kit/normals.ts; the depth track, public #1204)
-      if (normalsCover(kitId, name)) {
+      const clash = normalsCover(kitId, name) ? mapClash(s.file, new Set(Object.values(kit.sprites).map((x) => x.file))) : undefined;
+      if (clash) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${clash}`, level: 'error' });
+      else if (normalsCover(kitId, name)) {
         // the lock is the repository's, wherever the content was read from (a test reads a copy of it)
         normalsLock ??= readNormalsLock(REPO_ROOT);
         const nf = normalFileOf(s.file);

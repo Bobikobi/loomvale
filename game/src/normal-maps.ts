@@ -8,7 +8,8 @@
  */
 import type * as Phaser from 'phaser';
 
-import type { SheetMaps } from './pool-casters';
+import { SELF_LIT } from './kitart';
+import { type SheetMaps, glowOf } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -30,6 +31,14 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
   }
 }
 
+/**
+ * The bundle's key of a sheet a texture was copied from: a kit piece on the painted land may show a recoloured copy (its bark in the painting's colours, `bark0:`; its
+ * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it.
+ */
+export function sheetKeyOf(key: string): string {
+  return key.replace(/^(?:stone:|bark\d+:)+/, '');
+}
+
 export class NormalMaps {
   private readonly asked = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
@@ -43,13 +52,29 @@ export class NormalMaps {
     this.sprites = sprites;
   }
 
+  /** the copies of a sheet shown under keys of their own (`sheetKeyOf`), each given the map as its normal data too when it comes */
+  private readonly copies = new Map<string, Set<string>>();
+  private readonly img = new Map<string, HTMLImageElement>();
+
   /** Whether the sheet under `key` has a normal map at all. */
   has(key: string): boolean {
-    return this.sprites[key]?.normal === true;
+    return this.sprites[sheetKeyOf(key)]?.normal === true;
   }
 
-  /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). */
+  /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
   of(key: string): SheetMaps | undefined {
+    const sheet = sheetKeyOf(key);
+    if (sheet !== key) {
+      let set = this.copies.get(sheet);
+      if (!set) this.copies.set(sheet, (set = new Set()));
+      if (!set.has(key)) {
+        set.add(key);
+        // a copy made after the map came takes it at once
+        const img = this.img.get(sheet);
+        if (img && this.textures.exists(key)) this.textures.get(key).setDataSource(img);
+      }
+      key = sheet;
+    }
     const r = this.ready.get(key);
     if (r || this.asked.has(key)) return r;
     this.asked.add(key);
@@ -80,9 +105,13 @@ export class NormalMaps {
     }
     const alpha = new Uint8Array(a.width * a.height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, rgba: a.data });
-    // the day's sun reads the same map as the texture's normal data
+    // a sheet that is a light itself (a camp fire, a lamp): its flame's pixels show as drawn under the night's pool
+    const glow = SELF_LIT.test(key) ? glowOf(a.data, alpha.length) : undefined;
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, rgba: a.data, glow });
+    // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
     tex.setDataSource(img);
+    this.img.set(key, img);
+    for (const c of this.copies.get(key) ?? []) if (this.textures.exists(c)) this.textures.get(c).setDataSource(img);
     this.counts.ready++;
   }
 }

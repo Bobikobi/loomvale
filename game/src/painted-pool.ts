@@ -22,7 +22,7 @@ import * as Phaser from 'phaser';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterTexel, coverCaster, kneeTexel, lightBody, liftTable, rasterCaster, readyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, coverCaster, glowTexel, kneeTexel, lightBody, liftTable, rasterCaster, readyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -201,6 +201,8 @@ export class PaintedPool {
   private images: Phaser.GameObjects.Image[] = [];
   private boxes: Box[] = [];
   private casterTex: CasterTex[] = [];
+  /** the caster each texture last held (its casterKey): a caster keeps its texture while it is listed, whatever comes and goes before it in the list */
+  private casterSlot: string[] = [];
   private bodyLight: BodyLight | undefined;
   private readonly size = boxSize();
   private w = 0;
@@ -356,8 +358,9 @@ export class PaintedPool {
       const luts = gains.map((g) => casterLut(g, LUT_N));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
+      const slots = casterSlots(casterKeys, this.casterSlot);
       for (let c = 0; c < casters.length; c++) {
-        const ct = this.fillCaster(c, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
+        const ct = this.fillCaster(slots[c]!, casters[c]!, `${casterKeys[c]};${lightsKey}`, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
         if (ct) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
       }
       this.counters.casters += casters.length;
@@ -418,11 +421,13 @@ export class PaintedPool {
     const out = ct.u32;
     out.fill(0);
     const n = lights.length;
+    let glow: number | undefined;
     for (let j = 0; j < r.h; j++) {
       for (let i = 0; i < r.w; i++) {
         const k = j * r.w + i;
         if (!r.mask[k]) continue;
-        const t = casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
+        // a flame's pixel shows as drawn, held under white as the rest
+        const t = r.glow?.[k] ? (glow ??= glowTexel(base, PAINTED_POOL.passes)) : casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
         out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, base, LIFT, PAINTED_POOL.passes, top) : t;
       }
     }
@@ -440,6 +445,7 @@ export class PaintedPool {
     this.boxes = [];
     for (const t of this.casterTex) this.scene.textures.remove(t.key);
     this.casterTex = [];
+    this.casterSlot = [];
   }
 }
 

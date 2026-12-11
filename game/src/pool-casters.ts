@@ -20,6 +20,31 @@ export interface SheetMaps {
   ah: number;
   /** the sheet's own pixels, RGBA (`aw` x `ah`): how pale each pixel is drawn, so the light never lifts it past white (`kneeTexel`); absent, no pixel is held back */
   rgba?: Uint8ClampedArray;
+  /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, `glowOf`): they show as drawn, whatever light falls on them (`glowTexel`) */
+  glow?: Uint8Array;
+}
+
+/**
+ * The colours of a flame, the shared ramp `fire` of the kit's palette (tools/src/kit/palette.ts CORE_RAMPS; a test holds the two equal), as 0xRRGGBB: in a sheet that is a light
+ * itself (kitart.ts SELF_LIT), the pixels drawn in them are its flame and embers.
+ */
+export const GLOW_RAMP: readonly number[] = [0x6e2d14, 0xb8661f, 0xe08a2a, 0xeda83a, 0xf8de62, 0xfff3a8];
+
+/** Which pixels of a sheet (RGBA) are drawn in GLOW_RAMP: one byte a pixel, 1 for a flame's. */
+export function glowOf(rgba: ArrayLike<number>, n: number): Uint8Array {
+  const set = new Set(GLOW_RAMP);
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (rgba[i * 4 + 3]! >= 128 && set.has((rgba[i * 4]! << 16) | (rgba[i * 4 + 1]! << 8) | rgba[i * 4 + 2]!)) out[i] = 1;
+  return out;
+}
+
+/**
+ * The texel of a pixel that is a light itself: the lift that undoes the night's light on it (`base`, what the renderer gives a lit sprite), so the pool shows it at its
+ * drawn colour, as a flame stood over the pool showed it before (#1204 step 4). A channel whose light is under 1 / (2^passes) is lifted as far as the map can.
+ */
+export function glowTexel(base: readonly number[], passes: number): number {
+  const b = (c: number) => backLift(1, 1 / Math.max(1e-3, base[c]!), passes);
+  return (0xff000000 | (b(2) << 16) | (b(1) << 8) | b(0)) >>> 0;
 }
 
 /** What the pool reads of a sprite in a frame: its bounds in world px, its frame's rectangle in the sheet, whether it is flipped, and its feet (world px). */
@@ -60,6 +85,8 @@ export interface CasterRaster {
   count: number;
   /** each opaque texel's palest drawn colour, 0..1 a channel (three a texel; the most of the sheet's pixels it shows, per channel), when the sheet's pixels are known (`SheetMaps.rgba`) */
   c?: Float32Array;
+  /** 1 where the texel's centre shows a pixel that is a light itself (`SheetMaps.glow`); absent on a sheet with none */
+  glow?: Uint8Array;
 }
 
 /** A light as the casters read it: its pool's centre (art px of the land), its full radius now, and whether she holds it. */
@@ -98,6 +125,10 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   const rgba = maps.rgba;
   if (rgba && (!r.c || r.c.length < size * 3)) r.c = new Float32Array(Math.max(size, r.mask.length) * 3);
   if (!rgba) r.c = undefined;
+  if (maps.glow) {
+    if (!r.glow || r.glow.length < size) r.glow = new Uint8Array(Math.max(size, r.mask.length));
+    r.glow.fill(0, 0, size);
+  } else r.glow = undefined;
   let ax = 0;
   let ay = 0;
   let an = 0;
@@ -141,6 +172,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const q = (ny * maps.nw + nx) * 4;
       const k = j * w + i;
       r.mask[k] = 1;
+      if (r.glow) r.glow[k] = maps.glow![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
       r.n[k * 3] = v.flipX ? -sx : sx;
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;
@@ -512,3 +544,31 @@ export function casterLut(gain: readonly number[], steps: number): Uint8Array {
   }
   return lut;
 }
+
+/**
+ * Which texture each caster is filled into: the one that held the same caster last time (the same key), else a free one, else a new one. `held` (a texture's last caster's
+ * key, by texture) is brought up to date. A standing tree keeps its texture when an animal walks into the light before it in the list, so it is not filled again.
+ */
+export function casterSlots(keys: readonly string[], held: string[]): number[] {
+  const out = new Array<number>(keys.length).fill(-1);
+  const taken = new Uint8Array(Math.max(held.length, keys.length));
+  const at = new Map<string, number>();
+  for (let s = held.length - 1; s >= 0; s--) at.set(held[s]!, s);
+  for (let c = 0; c < keys.length; c++) {
+    const s = at.get(keys[c]!);
+    if (s !== undefined && !taken[s]) {
+      out[c] = s;
+      taken[s] = 1;
+    }
+  }
+  let free = 0;
+  for (let c = 0; c < keys.length; c++) {
+    if (out[c]! >= 0) continue;
+    while (taken[free]) free++;
+    out[c] = free;
+    taken[free] = 1;
+    held[free] = keys[c]!;
+  }
+  return out;
+}
+
