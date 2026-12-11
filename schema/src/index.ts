@@ -242,15 +242,14 @@ export const Wear = Type.Object(
       ...Id,
       description: 'A set declared in content: when every piece is worn, that set\'s own effect and value apply.',
     }),
-    places: Type.Optional(
-      Int(
-        1,
-        99,
-        'A bag on the back: the places it gives, instead of the hands\' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).',
-      ),
+    grid: Type.Optional(
+      Type.Tuple([Int(1, 12), Int(1, 12)], {
+        description:
+          'A bag on the back: its grid in cells, [columns, rows], instead of the hands\' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).',
+      }),
     ),
     load_bonus: Type.Optional(
-      Int(1, 100, 'A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.'),
+      Int(1, 100, 'A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.'),
     ),
     req: Type.Optional(WearReq),
     attrs: Type.Optional({
@@ -314,6 +313,12 @@ export const ItemDef = Type.Object(
       Int(1, 20, 'How advanced it is, from 1. The rarity says how often it appears; the tier says how far up the ladder it is. A tool has the tier of its "tool".'),
     ),
     sprite: SpriteRef,
+    size: Type.Optional(
+      Type.Tuple([Int(1, 4), Int(1, 3)], {
+        description:
+          'The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.',
+      }),
+    ),
     weight: Int(
       0,
       20,
@@ -1067,7 +1072,7 @@ export const CampBody = Type.Object(
     tier: Type.Optional(
       Int(1, 20, 'Tier of the station this part provides, 1 when left out. A recipe needs a station of at least its own tier.'),
     ),
-    bag_bonus: Type.Optional(Int(1, 40)),
+    bag_rows: Type.Optional(Int(1, 4, 'Rows this part adds to the bag grid (DECISIONS.md, 2026-12-09), a storage chest.')),
     upgrades: Type.Optional({
       ...Id,
       description:
@@ -1096,12 +1101,12 @@ const AttributeSet = Type.Object(
 /**
  * What a race's body does beyond its six numbers (DECISIONS.md, 2026-10-23): a closed list, read by the kernel.
  * rest_mend_permille: what a rest by a fire mends, against everyone's 1000; food_fill_permille: what food fills,
- * against 1000; pace_load_permille: how much of the load counts for the walking pace, against 1000; bag_places:
- * places added to any bag on the back (never to bare hands).
+ * against 1000; pace_load_permille: how much of the load counts for the walking pace, against 1000; bag_columns:
+ * columns added to the grid of any bag on the back (never to bare hands).
  */
-export const BODY_EFFECTS = ['rest_mend_permille', 'food_fill_permille', 'pace_load_permille', 'bag_places'] as const;
+export const BODY_EFFECTS = ['rest_mend_permille', 'food_fill_permille', 'pace_load_permille', 'bag_columns'] as const;
 export const BodyEffect = Type.Union(BODY_EFFECTS.map((k) => Type.Literal(k)), {
-  description: 'What the body changes: the mend of a rest by a fire, the fill of food, the share of the load that counts for pace, or the places of any bag.',
+  description: 'What the body changes: the mend of a rest by a fire, the fill of food, the share of the load that counts for pace, or the columns of any bag.',
 });
 
 /**
@@ -1137,7 +1142,7 @@ export const RaceBody = Type.Object(
           name: Name,
           about: { ...Text, description: 'The body fact in one plain sentence: the good side and its cost.' },
           effects: Type.Array(
-            Type.Object({ effect: BodyEffect, value: Int(1, 5000, 'Permille for the three rates, a count for bag_places.') }, { additionalProperties: false }),
+            Type.Object({ effect: BodyEffect, value: Int(1, 5000, 'Permille for the three rates, a count for bag_columns.') }, { additionalProperties: false }),
             { minItems: 1, maxItems: 2, description: 'One or two effects, each named once: the good side and, when the body pays for it here, the cost.' },
           ),
         },
@@ -1810,13 +1815,16 @@ export const ParamsBody = Type.Object(
       },
       { additionalProperties: false, description: 'How hard each kind of hazard hits (G30, G34). A hazard is a rule, not a roll.' },
     ),
-    bag_base: {
-      ...Bounded,
-      description: 'Places with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23). A bag on the back gives its own `wear.places` instead.',
-    },
+    bag_grid: Type.Object(
+      {
+        columns: { ...Bounded, description: 'Columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09).' },
+        rows: { ...Bounded, description: 'Rows of that grid. A bag on the back gives its own `wear.grid` instead.' },
+      },
+      { additionalProperties: false },
+    ),
     place_stack: {
       ...Bounded,
-      description: 'Things of one kind that share one place: a place holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit.',
+      description: 'Things of one kind that share one cell: a cell holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit.',
     },
     load: Type.Object(
       {
