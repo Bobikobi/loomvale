@@ -18,8 +18,8 @@ export interface SheetMaps {
   alpha: Uint8Array;
   aw: number;
   ah: number;
-  /** the sheet's own pixels, RGBA (`aw` x `ah`): how pale each pixel is drawn, so the light never lifts it past white (`kneeTexel`); absent, no pixel is held back */
-  rgba?: Uint8ClampedArray;
+  /** the sheet's own colours (`aw` x `ah`, coloursOf): how pale each pixel is drawn, so the light never lifts it past white (`kneeTexel`); absent, no pixel is held back */
+  colours?: SheetColours;
   /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, `glowOf`): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
 }
@@ -29,6 +29,36 @@ export interface SheetMaps {
  * itself (kitart.ts SELF_LIT), the pixels drawn in them are its flame and embers.
  */
 export const GLOW_RAMP: readonly number[] = [0x6e2d14, 0xb8661f, 0xe08a2a, 0xeda83a, 0xf8de62, 0xfff3a8];
+
+/**
+ * A sheet's colours as one index a pixel and the table they point into (three bytes a colour). The kit is drawn in its palette, so a sheet holds a few dozen colours:
+ * a byte a pixel up to 256 of them, two past that, against the four of the sheet's RGBA (a figure's clip sheet is 4.2 MB of RGBA; the code review of #1259).
+ */
+export interface SheetColours {
+  idx: Uint8Array | Uint16Array;
+  pal: Uint8Array;
+}
+
+/** The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. */
+export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | undefined {
+  const at = new Map<number, number>();
+  const list: number[] = [];
+  const wide = new Uint16Array(n);
+  for (let i = 0; i < n; i++) {
+    const c = (rgba[i * 4]! << 16) | (rgba[i * 4 + 1]! << 8) | rgba[i * 4 + 2]!;
+    let k = at.get(c);
+    if (k === undefined) {
+      if (list.length === 65536) return undefined;
+      k = list.length;
+      at.set(c, k);
+      list.push(c);
+    }
+    wide[i] = k;
+  }
+  const pal = new Uint8Array(list.length * 3);
+  list.forEach((c, k) => pal.set([c >>> 16, (c >>> 8) & 0xff, c & 0xff], k * 3));
+  return { idx: list.length <= 256 ? Uint8Array.from(wide) : wide, pal };
+}
 
 /** Which pixels of a sheet (RGBA) are drawn in GLOW_RAMP: one byte a pixel, 1 for a flame's. */
 export function glowOf(rgba: ArrayLike<number>, n: number): Uint8Array {
@@ -85,7 +115,7 @@ export interface CasterRaster {
   cy: number;
   /** how many pixels are opaque */
   count: number;
-  /** each opaque texel's palest drawn colour, 0..1 a channel (three a texel; the most of the sheet's pixels it shows, per channel), when the sheet's pixels are known (`SheetMaps.rgba`) */
+  /** each opaque texel's palest drawn colour, 0..1 a channel (three a texel; the most of the sheet's pixels it shows, per channel), when the sheet's colours are known (`SheetMaps.colours`) */
   c?: Float32Array;
   /** 1 where the texel's centre shows a pixel that is a light itself (`SheetMaps.glow`); absent on a sheet with none */
   glow?: Uint8Array;
@@ -127,9 +157,10 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   r.foot = Math.round((v.footY - oy) * art);
   r.lying = v.lying === true;
   r.mask.fill(0, 0, size);
-  const rgba = maps.rgba;
-  if (rgba && (!r.c || r.c.length < size * 3)) r.c = new Float32Array(Math.max(size, r.mask.length) * 3);
-  if (!rgba) r.c = undefined;
+  const cIdx = maps.colours?.idx;
+  const cPal = maps.colours?.pal;
+  if (cIdx && (!r.c || r.c.length < size * 3)) r.c = new Float32Array(Math.max(size, r.mask.length) * 3);
+  if (!cIdx) r.c = undefined;
   if (maps.glow) {
     if (!r.glow || r.glow.length < size) r.glow = new Uint8Array(Math.max(size, r.mask.length));
     r.glow.fill(0, 0, size);
@@ -182,17 +213,19 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       r.n[k * 3] = v.flipX ? -sx : sx;
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;
       r.n[k * 3 + 2] = maps.normal[q + 2]! / 127.5 - 1;
-      if (rgba) {
+      if (cIdx) {
         // the palest of the sheet's pixels the texel shows (a texel spans parts of two sprite pixels): the knee holds the brightest of them under white
-        let c0 = rgba[at * 4]!;
-        let c1 = rgba[at * 4 + 1]!;
-        let c2 = rgba[at * 4 + 2]!;
+        let pi = cIdx[at]! * 3;
+        let c0 = cPal![pi]!;
+        let c1 = cPal![pi + 1]!;
+        let c2 = cPal![pi + 2]!;
         for (let e = 0; e < EDGE_TAPS.length; e += 2) {
           const o = under(i, j, EDGE_TAPS[e]!, EDGE_TAPS[e + 1]!);
           if (o < 0) continue;
-          c0 = Math.max(c0, rgba[o * 4]!);
-          c1 = Math.max(c1, rgba[o * 4 + 1]!);
-          c2 = Math.max(c2, rgba[o * 4 + 2]!);
+          pi = cIdx[o]! * 3;
+          c0 = Math.max(c0, cPal![pi]!);
+          c1 = Math.max(c1, cPal![pi + 1]!);
+          c2 = Math.max(c2, cPal![pi + 2]!);
         }
         r.c![k * 3] = c0 / 255;
         r.c![k * 3 + 1] = c1 / 255;
@@ -429,9 +462,14 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
   // the scale on the light that shows `want`: exact without a grade (the light is linear)
   let k = want / m;
   if (top) {
-    // false position (Illinois) on s between the unlifted body (a, under want or taken as it is) and the light now (b, over want)
-    let a = 1 / Math.min(l0, l1, l2);
-    let fa = top(p0 * a, p1 * a, p2 * a) - want;
+    // false position (Illinois) on s between the unlifted body (a, every channel's lift taken back to 1, as backLift clamps it: under want, or taken as it is) and the light
+    // now (b, over want); each channel's light at s is its lift times s, never under no lift
+    const q0 = p0 / l0;
+    const q1 = p1 / l1;
+    const q2 = p2 / l2;
+    const at = (s: number) => top(q0 * Math.max(1, l0 * s), q1 * Math.max(1, l1 * s), q2 * Math.max(1, l2 * s));
+    let a = 1 / Math.max(l0, l1, l2);
+    let fa = at(a) - want;
     k = a;
     if (fa < 0) {
       let b = 1;
@@ -439,7 +477,7 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
       let side = 0;
       for (let it = 0; it < 8; it++) {
         const s = (a * fb - b * fa) / (fb - fa);
-        const fs = top(p0 * s, p1 * s, p2 * s) - want;
+        const fs = at(s) - want;
         if (fs <= 0) {
           a = s;
           fa = fs;

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -508,5 +508,40 @@ describe('a ring lying round its fire turns its inner faces to the flame (#1204,
     expect(Math.abs(s.north / s.south - 1)).toBeLessThan(0.05);
     const t = split(false);
     expect(Math.abs(t.north / t.south - 1)).toBeGreaterThan(0.3);
+  });
+});
+
+describe('the knee under a steep grade with one channel lifted far more than the others (code review of #1259)', () => {
+  test('a warm lift on a pale pixel ends at or under the roll-off top once graded, not over it', () => {
+    const passes = 3;
+    const lift = liftTable(passes);
+    // a grade that lifts the light end steeply (x1.6), so even the weakest channel's lift taken back leaves the red over the roll-off
+    const top = Object.assign((r: number, g: number, b: number) => 1.6 * Math.max(r, g, b), { below: (x: number) => x / 1.6 });
+    const pale = new Float32Array([0.9, 0.9, 0.9]);
+    const base = [0.15, 0.15, 0.15];
+    // red lifted x8, green and blue barely
+    const texel = (0xff000000 | (10 << 16) | (10 << 8) | 255) >>> 0;
+    const held = kneeTexel(texel, pale, 0, base, lift, passes, top);
+    const shown = top(0.9 * 0.15 * lift[held & 0xff]!, 0.9 * 0.15 * lift[(held >>> 8) & 0xff]!, 0.9 * 0.15 * lift[(held >>> 16) & 0xff]!);
+    expect(shown).toBeLessThanOrEqual(KNEE.top + 0.01);
+  });
+});
+
+describe("a sheet's colours kept as an index a pixel (code review of #1259: memory)", () => {
+  test('the camp fire sheet comes back pixel for pixel, a byte a pixel', () => {
+    const png = readPng(join(CONTENT_DIR, 'kit/core/props/campfire_lit.png'));
+    const n = png.width * png.height;
+    const col = coloursOf(png.data, n)!;
+    expect(col.idx).toBeInstanceOf(Uint8Array);
+    for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) expect(col.pal[col.idx[i]! * 3 + ch]).toBe(png.data[i * 4 + ch]);
+  });
+
+  test('past 256 colours it takes two bytes a pixel and still comes back', () => {
+    const n = 300;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([i & 0xff, i >> 8, 7, 255], i * 4);
+    const col = coloursOf(rgba, n)!;
+    expect(col.idx).toBeInstanceOf(Uint16Array);
+    expect([col.pal[col.idx[299]! * 3], col.pal[col.idx[299]! * 3 + 1]]).toEqual([299 & 0xff, 1]);
   });
 });

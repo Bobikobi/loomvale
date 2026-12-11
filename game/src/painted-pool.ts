@@ -337,7 +337,7 @@ export class PaintedPool {
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
     const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
-    const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)}`;
+    const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
     const key = `${casterKeys.join('|')};${lightsKey}`;
     if (key === this.drawn) return;
     this.drawn = key;

@@ -672,11 +672,11 @@ export class WorldScene extends Phaser.Scene {
   private normals: NormalMaps | undefined;
   /** the alpha of the frames drawn in front of a lit body, read once each (the pool keeps their ground light, #1204) */
   private frameAlpha: FrameAlpha | undefined;
-  /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
-  /** the kit's standing pieces in view that carry a normal map, listed again twice a second (kitCasters) */
   /** a measure's lever, `normals=nokit`: the kit's pieces and the fires stand as before #1204's step 4b (no map read, the fire over the pool) */
   private readonly noKitNormals = new URLSearchParams(window.location.search).get('normals') === 'nokit';
+  /** the kit's standing pieces in view that carry a normal map, listed again twice a second (kitCasters) */
   private kitInView: { at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
+  /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
   private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] }>();
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
@@ -1718,6 +1718,8 @@ export class WorldScene extends Phaser.Scene {
     if (!spr.lighting) {
       spr.setLighting(true);
       this.firesLit.add(spr);
+      // it stands under the pool from now: listed at once as a caster, not after the kit's list is next made (the pool would lift it as ground till then)
+      this.kitInView = undefined;
     }
     return true;
   }
@@ -4773,7 +4775,8 @@ export class WorldScene extends Phaser.Scene {
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
     for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.kitCasters()]) {
-      if (!spr.visible || spr.alpha <= 0) continue;
+      // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
+      if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = n.of(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();

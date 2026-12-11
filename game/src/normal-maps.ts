@@ -9,7 +9,7 @@
 import type * as Phaser from 'phaser';
 
 import { SELF_LIT } from './kitart';
-import { type SheetMaps, glowOf } from './pool-casters';
+import { type SheetMaps, coloursOf, glowOf } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -107,7 +107,7 @@ export class NormalMaps {
     for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
     // a sheet that is a light itself (a camp fire, a lamp): its flame's pixels show as drawn under the night's pool
     const glow = SELF_LIT.test(key) ? glowOf(a.data, alpha.length) : undefined;
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, rgba: a.data, glow });
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours: coloursOf(a.data, alpha.length), glow });
     // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
     tex.setDataSource(img);
     this.img.set(key, img);

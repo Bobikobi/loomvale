@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -585,13 +587,10 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
   });
 
-  test('under the pool a fog of 15 over ground of 14 was lifted to the clip; over it the fog adds its own 15', () => {
-    // the pool's lift by the fire, (1 + texel / 255) ^ passes, at a texel that lifts the night ground x4.8 (the spot measured in the camp, 08.12)
-    const lift = 4.8;
-    const ground = 14;
-    const fog = 15;
-    const screen = (a: number, b: number) => 255 - ((255 - a) * (255 - b)) / 255;
-    expect(Math.min(255, screen(ground, fog) * lift)).toBeGreaterThan(130);
-    expect(screen(Math.min(255, ground * lift), fog) - ground * lift).toBeLessThanOrEqual(fog);
+  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
+    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
+    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
+    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
+    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
   });
 });
