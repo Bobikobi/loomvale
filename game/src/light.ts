@@ -132,7 +132,7 @@ export function poolSmoothLevel(d: number, R: number = poolRadiusArt()): number 
 }
 
 /**
- * Where the pool of a light she holds lies: on the ground under it, at her drawn sole (`soleY`, world px), on the pool's grid of `gr` steps a world px. A pool is light lying
+ * Where the pool of a light she holds lies: on the ground under it, at her drawn feet in this frame (`x`, `soleY`, world px; painted drawnSole), on the pool's grid of `gr` steps a world px. A pool is light lying
  * on the ground, so it is centred on the ground point under its light, as a lamp's is on its post's foot; the hand's height is the light's own (CASTER_LIGHT.heldHigh) and is
  * read only by the lit bodies. Centred at her hand (10 world px over her feet) it lay 53 art px above her soles, and at the camera's slant her feet stood outside it (the manager at 1:1, #1204).
  */

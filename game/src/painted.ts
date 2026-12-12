@@ -4416,8 +4416,20 @@ export class PaintedMount {
     }
   }
 
+  /**
+   * Where the figure's feet are drawn in this frame, world units: the middle of the drawn feet across, mirrored with the sprite, and the frame's own sole down
+   * (soleOf is the idle frame's). feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit
+   * (06.12), the painted figure's 1. Her contact shadow sits here, and the pool of a light she holds is centred here (heldPoolAt).
+   */
+  drawnSole(p: Phaser.GameObjects.Sprite): [number, number] {
+    const [sx, sy0] = this.soleOf(p);
+    const feet = this.feetOf(p);
+    const off = feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
+    return [sx + off, sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128)];
+  }
+
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
-  soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
+  private soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
     return [p.x + (0.5 - p.originX) * p.displayWidth, p.y + (FIGURE_SOLE / 128 - p.originY) * p.displayHeight];
   }
 
@@ -4583,13 +4595,8 @@ export class PaintedMount {
         w.noCast.add(this.contact);
       } else this.contact.setTexture(key);
     }
-    const [sx, sy0] = this.soleOf(p);
-    const feet = this.feetOf(p);
-    // the middle of the drawn feet across, mirrored with the sprite; the frame's own sole down (soleOf is the idle frame's)
-    // feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit (06.12), the painted figure's 1
-    const off = feet.x * Math.abs(p.scaleX) * ART * (p.flipX ? -1 : 1);
-    const sy = sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128);
-    const ax = Math.round(sx * ART + off), ay = Math.round(sy * ART);
+    const [fx, sy] = this.drawnSole(p);
+    const ax = Math.round(fx * ART), ay = Math.round(sy * ART);
     if (cfg.adapt) {
       const foot = `${ax},${ay},${cfg.alpha},${cfg.aim},${cfg.skip},${cfg.cover}`;
       if (foot !== this.contactFoot) {
