@@ -142,5 +142,8 @@ describe('a shadow in a pool by night takes the pool\'s light away (track #1204 
 
 test('a night sun lays the footprint across the ground, so a light level with a post casts a band, not a ruled line', () => {
   const n = night();
-  expect(n.layer.nightSun(420 + 12, 90, 1350, 0.3)?.thick).toBe(NIGHT_THICK);
+  const s = n.layer.nightSun(420 + 12, 90, 1350, 0.3);
+  expect(s?.thick).toBe(NIGHT_THICK);
+  // the pool's contact is the ground's at the feet: the cast lays none of its own (cast.ts Sun.soft)
+  expect(s?.soft).toBe(true);
 });

@@ -289,7 +289,7 @@ export class LightLayer {
       const c = Math.round(r * ART);
       const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);
       const lamp = PAINTED_LIGHTS[l.kind === 'fire' ? 'fire' : 'lamp'].lamp;
-      best = sun && { ...sun, thick: NIGHT_THICK, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
+      best = sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
     }
     return best;
   }
