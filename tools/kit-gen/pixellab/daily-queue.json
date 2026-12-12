@@ -55,12 +55,6 @@
       "source": "content/core/resources/river-fish.json"
     },
     {
-      "id": "walking_staff",
-      "what": "long smooth wooden staff with a worn grip",
-      "class": "pickup",
-      "source": "content/core/items/tools.json:59"
-    },
-    {
       "id": "reed_cord",
       "what": "coil of twisted pale reed cord with a loose end",
       "class": "pickup",
@@ -115,40 +109,16 @@
       "source": "content/core/recipes/woven-mat.json:10"
     },
     {
-      "id": "reed_hat",
-      "what": "wide round woven reed sun hat",
-      "class": "pickup",
-      "source": "content/core/recipes/reed-hat.json:10"
-    },
-    {
       "id": "dyed_cord",
       "what": "coil of berry-purple dyed cord with a knot",
       "class": "pickup",
       "source": "content/core/templates/dye-cord.json:10"
     },
     {
-      "id": "lucky_charm",
-      "what": "sharp stone flake hanging from a dyed cord loop",
-      "class": "pickup",
-      "source": "content/core/recipes/lucky-charm.json:10"
-    },
-    {
       "id": "stone_blade",
       "what": "long ground flake bound to a wooden grip",
       "class": "pickup",
       "source": "content/core/recipes/stone-blade.json:10"
-    },
-    {
-      "id": "shoulder_satchel",
-      "what": "cloth and rope shoulder satchel with a buckled flap",
-      "class": "pickup",
-      "source": "content/core/recipes/satchel.json:10"
-    },
-    {
-      "id": "frame_pack",
-      "what": "wooden-frame backpack with hip strap and rolled load",
-      "class": "pickup",
-      "source": "content/core/items/bags.json:11"
     },
     {
       "id": "whole_bowl",

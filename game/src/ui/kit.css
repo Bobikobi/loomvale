@@ -102,6 +102,11 @@
   color: var(--kit-ink);
 }
 
+/* nothing worn adds anything: no stray rule line */
+.kit-effects:empty {
+  display: none;
+}
+
 .kit-set {
   margin-top: 4px;
   font: 400 var(--kit-text) / 1.2 var(--font);
@@ -149,12 +154,6 @@
   text-shadow: var(--ui-cast-lettering);
 }
 
-.kit-cap {
-  font: 400 var(--kit-text) / 1 var(--font);
-  color: var(--kit-ink);
-  white-space: nowrap;
-}
-
 .kit-grid {
   scrollbar-width: thin;
   scrollbar-color: var(--kit-wood-light) transparent;
@@ -168,20 +167,32 @@
   background: var(--kit-wood-light);
 }
 
-.kit-grid {
+/* the bag shows whole rows only: its box is measured, and the grid takes as many rows as fit it (the owner, 08.12: never cut at the bottom) */
+.kit-grid-room {
+  --cell-h: 56px;
+  --cell-gap: 6px;
+  --grid-pad: 2px;
   flex: 1;
-  min-height: 0;
+  min-height: calc(var(--cell-h) + 2 * var(--grid-pad));
+  container-type: size;
+}
+
+.kit-grid {
+  max-height: calc(round(down, 100cqh + var(--cell-gap) - 2 * var(--grid-pad), var(--cell-h) + var(--cell-gap)) - var(--cell-gap) + 2 * var(--grid-pad));
   overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scroll-padding-block: var(--grid-pad);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(56px, 1fr);
-  gap: 6px;
-  padding: 2px 0;
+  grid-auto-rows: var(--cell-h);
+  gap: var(--cell-gap);
+  padding: var(--grid-pad) 0;
 }
 
 .kit-cell {
   position: relative;
-  min-height: 56px;
+  scroll-snap-align: start;
+  min-height: 48px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -227,15 +238,18 @@
 }
 
 /* a rare thing's socket is ringed in its rarity's colour, as its name is written in it */
-.kit-cell.r-uncommon {
+.kit-cell.r-uncommon,
+.kit-slot.r-uncommon {
   border-color: var(--ui-rarity-uncommon);
 }
 
-.kit-cell.r-rare {
+.kit-cell.r-rare,
+.kit-slot.r-rare {
   border-color: var(--ui-rarity-rare);
 }
 
-.kit-cell.r-legendary {
+.kit-cell.r-legendary,
+.kit-slot.r-legendary {
   border-color: var(--ui-rarity-legendary);
 }
 
@@ -244,6 +258,7 @@
   align-items: center;
   gap: 8px;
   padding-inline-start: 8px; /* clear the bottom-left casting */
+  padding-inline-end: 12px; /* and the bottom-right one */
   font: 400 var(--kit-text) / 1 var(--font);
   color: var(--kit-ink);
 }
@@ -455,8 +470,17 @@
   --top-cell: 46vh;
 }
 
+/* the outfit takes what it needs and the bag the rest, never less than its title, filters, one whole row and count */
 .panel.split-window.bag {
-  --top-cell: 58vh;
+  --slot: clamp(46px, calc(11.5vh - 53px), 74px);
+}
+
+.panel.split-window.bag > .panel-body {
+  grid-template-rows: minmax(0, max-content) minmax(min-content, 1fr);
+}
+
+.panel.split-window.bag .window-bottom > .kit-caption {
+  display: none;
 }
 
 .panel.split-window > .panel-body {
@@ -501,20 +525,41 @@
   flex-direction: column;
 }
 
+/* the slots stand round the figure, five a side (the owner's pick of 08.12) */
 .worn-stage {
   position: relative;
   flex: 1;
   display: grid;
-  grid-template-columns: clamp(48px, 4vw, 70px) minmax(0, 1fr) clamp(48px, 4vw, 70px);
+  grid-template-columns: var(--slot) minmax(0, 1fr) var(--slot);
   align-items: center;
   justify-items: center;
-  padding: 8px 4px 22px;
+  padding: 14px 18px 24px;
   background: color-mix(in srgb, var(--ui-gold-2) 42%, transparent);
   border: 1px solid var(--kit-edge);
 }
 
 .worn-stage .worn-slots {
-  gap: 16px;
+  gap: 22px;
+}
+
+.worn-stage .kit-slot {
+  width: var(--slot);
+  height: var(--slot);
+  border-width: 2px;
+  box-shadow: inset 0 0 0 2px var(--ui-black), inset 0 3px 10px color-mix(in srgb, var(--ui-black) 60%, transparent);
+}
+
+.worn-stage .kit-slot[aria-expanded='true'] {
+  border-color: var(--kit-brass);
+}
+
+/* an item's picture at its own pixels: 32 px on the page, drawn twice that */
+.worn-stage .kit-slot .sprite {
+  transform: scale(2);
+}
+
+.worn-stage .kit-slot .lab {
+  bottom: -17px;
 }
 
 .worn-stage .kit-toggle {
@@ -527,11 +572,51 @@
 .worn-figure {
   display: grid;
   place-items: center;
+  min-width: 0;
 }
 
+/* the sheet's own frame has room round the body: shown twice its size, the box keeps the frame's own */
 .worn-figure .sprite {
-  transform: scale(3.2);
+  transform: scale(2);
   pointer-events: none;
+}
+
+@media (min-width: 900px) and (max-height: 960px) {
+  .worn-stage .worn-slots {
+    gap: 16px;
+  }
+
+  .worn-stage .kit-slot .sprite {
+    transform: scale(1.5);
+  }
+
+  .panel.split-window.bag .window-cell {
+    padding-block: 6px 8px;
+  }
+
+  .panel.split-window.bag .cell-title {
+    min-height: 32px;
+    padding-block: 2px;
+    margin-bottom: 2px;
+    font-size: var(--ui-text);
+  }
+
+  .panel.split-window.bag .worn-stage {
+    padding-block: 8px 20px;
+  }
+
+  .panel.split-window.bag .worn-side {
+    padding-top: 2px;
+  }
+
+  .panel.split-window.bag :is(.kit-effects, .kit-set) {
+    font-size: var(--kit-text-s);
+    line-height: 1.15;
+  }
+
+  .panel.split-window.bag :is(.window-bottom, .kit-bag) {
+    gap: 4px;
+  }
 }
 
 .worn-side {
@@ -561,24 +646,94 @@
   margin-bottom: 6px;
 }
 
+/* the item's card beside the window, framed and headed in the colour of its rarity */
 .panel.item-plaque {
+  --rarity: var(--ui-rarity-common);
   position: fixed;
   z-index: 5;
-  width: min(270px, 46vw);
+  width: min(340px, 46vw);
   max-height: calc(100dvh - var(--window-bar) - 16px);
   overflow: auto;
-  padding: 10px 12px;
-  background: var(--ui-gold-2);
-  border: 1px solid var(--ui-gold-4);
-  box-shadow: var(--ui-metal-bevel), 0 6px 18px color-mix(in srgb, var(--ui-gold-1) 40%, transparent);
+  padding: 0;
+  background: color-mix(in srgb, var(--chrome-well) 94%, transparent);
+  border: 1px solid var(--ui-gold-3);
+  box-shadow: inset 0 0 0 2px black, 0 10px 30px color-mix(in srgb, black 70%, transparent);
+  text-align: center;
+}
+
+.panel.item-plaque[data-rarity='uncommon'] {
+  --rarity: var(--ui-rarity-uncommon);
+}
+
+.panel.item-plaque[data-rarity='rare'] {
+  --rarity: var(--ui-rarity-rare);
+}
+
+.panel.item-plaque[data-rarity='legendary'] {
+  --rarity: var(--ui-rarity-legendary);
+}
+
+/* the name and its kind first, the picture under them */
+.item-plaque .detail-head {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+}
+
+.item-plaque .detail-head > div {
+  align-self: stretch;
+  padding: 10px 12px 8px;
+  background: color-mix(in srgb, var(--rarity) 24%, var(--chrome-well));
+  border-bottom: 1px solid var(--ui-gold-3);
+}
+
+.item-plaque .detail-head .item-name {
+  display: block;
+  font: 600 22px / 1.15 var(--ui-display);
+  letter-spacing: 0.03em;
+  color: var(--rarity);
+}
+
+.item-plaque .detail-head .rarity,
+.item-plaque .detail-head .muted {
+  display: inline;
+  font: 400 var(--kit-text) / 1.2 var(--font);
+  color: var(--kit-ink-soft);
+}
+
+.item-plaque .detail-head .muted::before {
+  content: ' \00b7  ';
+}
+
+.item-plaque .detail-head > .sprite {
+  margin: 10px 0 2px;
 }
 
 .item-plaque p {
-  margin: 5px 0;
+  margin: 6px 16px;
+}
+
+.item-plaque .kit-fx {
+  font: 400 var(--kit-text-l) / 1.1 var(--font);
+  color: var(--ui-gold-6);
+}
+
+.item-plaque .kit-price {
+  color: var(--ui-gold-5);
+}
+
+.item-plaque .credit {
+  margin-bottom: 8px;
 }
 
 .item-plaque .actions {
-  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 12px 12px;
 }
 
 @media (max-width: 899px) {
@@ -590,8 +745,8 @@
     background-size: auto, 28px 28px, 28px 28px, 28px 28px, 28px 28px, auto 6px, auto 6px, 6px auto, 6px auto;
   }
 
-  .panel.split-window.bag {
-    --top-cell: min(192px, 57%);
+  .panel.split-window.bag > .panel-body {
+    grid-template-rows: minmax(0, min(192px, 57%)) minmax(0, 1fr);
   }
 
   .panel.split-window .cell-title,
@@ -645,14 +800,22 @@
   }
 
   .worn-figure .sprite {
-    transform: scale(1.7);
+    transform: scale(1.25);
+  }
+
+  .kit-grid-room {
+    --cell-h: 48px;
+    --cell-gap: 4px;
+    --grid-pad: 1px;
   }
 
   .kit-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    grid-auto-rows: 56px;
-    gap: 4px;
-    padding-block: 1px;
+  }
+
+  .worn-stage .kit-slot {
+    border-width: 1px;
+    box-shadow: none;
   }
 
   .kit-cell .sprite {
@@ -664,7 +827,23 @@
   }
 
   .panel.item-plaque {
-    width: min(230px, 75vw);
+    width: min(260px, 75vw);
+  }
+
+  .item-plaque .detail-head > .sprite {
+    display: none;
+  }
+
+  .item-plaque .detail-head > div {
+    padding-block: 6px 4px;
+  }
+
+  .item-plaque p {
+    margin-block: 4px;
+  }
+
+  .item-plaque .actions {
+    margin-block: 6px 8px;
   }
 }
 
@@ -676,6 +855,361 @@
   .worn-stage .kit-slot {
     height: 44px;
     min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------ the carved theme (the owner's pick C of 08.12) */
+
+/* the crest, four knotted corners and a twisted cord take the place of the plain metal frame */
+.panel.split-window::after {
+  background:
+    url('/ui/window/theme-c/crest.png') center 2px / 280px 76px no-repeat,
+    url('/ui/window/theme-c/tl.png') left top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/tr.png') right top / 88px 84px no-repeat,
+    url('/ui/window/theme-c/bl.png') left bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/br.png') right bottom / 88px 82px no-repeat,
+    url('/ui/window/theme-c/cord-h.png') left top / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-h.png') left bottom / 192px 24px repeat-x,
+    url('/ui/window/theme-c/cord-v.png') left top / 24px 192px repeat-y,
+    url('/ui/window/theme-c/cord-v.png') right top / 24px 192px repeat-y;
+}
+
+.panel.split-window > .panel-body {
+  padding: 0 24px;
+}
+
+.panel.split-window .window-top {
+  padding-top: 44px;
+}
+
+.panel.split-window .window-bottom {
+  padding-bottom: 22px;
+}
+
+/* the title's plate hangs in front of the crest's threads */
+.panel.split-window .window-top .cell-title {
+  position: relative;
+  z-index: 4;
+}
+
+.panel.split-window .kit-foot {
+  padding-inline: 52px;
+}
+
+/* a plate of cast metal, lit from above: raised at rest, gold when chosen, sunk when pressed */
+.panel.split-window .kit-filter,
+.panel.split-window .kit-toggle button,
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn {
+  background: none;
+  border: 0 solid transparent;
+  border-image: url('/ui/window/theme-c/button.png') 7 14 fill / 14px 12px stretch;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+.panel.split-window .kit-filter.on,
+.panel.split-window .kit-toggle button.on {
+  border-image-source: url('/ui/window/theme-c/button-on.png');
+}
+
+.panel.split-window .kit-filter:active,
+.panel.split-window .kit-toggle button:active,
+.panel.split-window .window-top .btn:not(.tab):active,
+.panel.item-plaque .actions .btn:active {
+  border-image: url('/ui/window/theme-c/button-down.png') 6 14 fill / 12px 12px stretch;
+  translate: 0 2px;
+}
+
+.panel.split-window .kit-toggle {
+  background: none;
+  border: 0;
+  gap: 2px;
+}
+
+.panel.split-window .kit-filters {
+  gap: 4px;
+}
+
+.panel.split-window .kit-filter {
+  padding-inline: 11px;
+  font-size: var(--kit-text-s);
+}
+
+.panel.item-plaque .actions .btn {
+  padding-inline: 18px;
+}
+
+/* one warm ramp for the chrome (the owner, 08.12: close the gap): near-black, deep, then the antique gold steps. Colour is left to the things and their grades */
+.panel.split-window,
+.panel.item-plaque {
+  --chrome-well: color-mix(in srgb, var(--ui-gold-1) 36%, black);
+  --chrome-deep: color-mix(in srgb, var(--ui-gold-1) 70%, black);
+}
+
+/* the windows' names, tabs, buttons and slot names are engraved; lines to be read stay plain with a soft lift (the owner, 08.12) */
+.window-entry {
+  font-weight: 700;
+  text-shadow: var(--ui-engrave-dark);
+}
+
+.window-entry.ui-plaque,
+.panel.split-window .ui-plaque {
+  font-weight: 700;
+  text-shadow: var(--ui-engrave-gold);
+}
+
+.panel.split-window .kit-toggle button,
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn,
+.panel.split-window .worn-stage .kit-slot .lab {
+  font-family: var(--ui-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* the filters keep their narrow letters, cut the same way: six names in capitals do not fit one line, and a second line costs a bag row */
+.panel.split-window .kit-filter,
+.panel.split-window .kit-toggle button,
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn,
+.panel.split-window .worn-stage .kit-slot .lab {
+  text-shadow: var(--ui-engrave-dark);
+}
+
+.panel.split-window .kit-filter:not(.on),
+.panel.split-window .kit-toggle button:not(.on),
+.panel.split-window .window-top .btn:not(.tab),
+.panel.item-plaque .actions .btn,
+.panel.split-window .worn-stage .kit-slot .lab {
+  color: var(--ui-gold-6);
+}
+
+.panel.split-window .kit-filter.on,
+.panel.split-window .kit-toggle button.on {
+  text-shadow: var(--ui-engrave-gold);
+}
+
+.panel.item-plaque .detail-head .item-name {
+  font-weight: 700;
+  text-shadow: var(--ui-engrave-dark);
+}
+
+.panel.item-plaque .detail-head .item-name::after {
+  content: '';
+  display: block;
+  width: 70%;
+  height: 1px;
+  margin: 5px auto 3px;
+  background: var(--ui-gold-4);
+  box-shadow: 0 1px 0 var(--ui-gold-1);
+}
+
+.panel.item-plaque p,
+.panel.split-window .kit-effects,
+.panel.split-window .kit-set {
+  text-shadow: 0 1px 2px black;
+}
+
+/* a slot and a bag cell are wells sunk in the surface: dark, shaded from the top left, no glow */
+.panel.split-window .kit-grid-room {
+  --cell-gap: 4px;
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot) {
+  --well-grade: transparent;
+  background: var(--chrome-well);
+  border: 1px solid var(--ui-gold-2);
+  box-shadow:
+    inset 3px 3px 0 color-mix(in srgb, black 60%, transparent),
+    inset -1px -1px 0 color-mix(in srgb, var(--ui-gold-3) 60%, transparent),
+    inset 0 -3px 0 var(--well-grade);
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot).r-uncommon {
+  --well-grade: var(--ui-rarity-uncommon);
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot).r-rare {
+  --well-grade: var(--ui-rarity-rare);
+}
+
+.panel.split-window :is(.kit-cell, .worn-stage .kit-slot).r-legendary {
+  --well-grade: var(--ui-rarity-legendary);
+}
+
+.panel.split-window :is(.kit-cell:not(.empty), .worn-stage .kit-slot:not(.empty)):is(:hover, :focus-visible, .on, [aria-expanded='true']) {
+  border-color: var(--ui-gold-5);
+}
+
+.panel.split-window .kit-cell.empty {
+  opacity: 1;
+}
+
+/* the bag is squared paper: a thin 1 px line of the warm ramp between every two cells, empty ones marked, no gaps (the owner, 09.12: you cannot see a thin grid dividing the cells) */
+.panel.split-window .kit-grid-room {
+  --cell-gap: 0px;
+  --grid-pad: 0px;
+}
+
+.panel.split-window .kit-grid {
+  padding: 0 1px 1px 0;
+  background: var(--chrome-well);
+}
+
+.panel.split-window .kit-grid .kit-cell {
+  /* each cell reaches 1 px over its neighbour, so two cells share one line */
+  margin: 0 -1px -1px 0;
+  background: transparent;
+  border: 1px solid var(--ui-gold-2);
+  box-shadow: inset 0 -2px 0 var(--well-grade);
+}
+
+/* the count is written on the cell with a dark edge, no plate behind it */
+.panel.split-window .kit-grid .kit-cell .count {
+  background: none;
+  padding: 0;
+  right: 4px;
+  bottom: 3px;
+  color: var(--ui-gold-7);
+  text-shadow: -1px 0 black, 1px 0 black, 0 -1px black, 0 1px black;
+}
+
+.panel.split-window .kit-grid .kit-cell.empty {
+  background: url('/ui/window/theme-c/cell-mark.png') center / auto no-repeat;
+  image-rendering: pixelated;
+}
+
+/* behind the slots, a hall of looms, held soft so the figure and the things stand in front of it */
+.panel.split-window .worn-stage {
+  background-image: url('/ui/window/theme-c/backdrop.webp');
+  background-position: center 62%;
+  background-size: cover;
+  border: 2px solid var(--ui-gold-4);
+  box-shadow: inset 0 0 24px 6px color-mix(in srgb, black 80%, transparent);
+}
+
+/* the slot's name hangs under its well */
+.panel.split-window .worn-stage .kit-slot .lab {
+  bottom: -16px;
+}
+
+/* the card's knotted corners */
+.panel.item-plaque::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background:
+    url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
+    url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
+    url('/ui/window/theme-c/bl.png') left bottom / 44px 41px no-repeat,
+    url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat;
+}
+
+/* a tall desktop: wells of one size, the weapon's twice as tall, and each picture at twice its page size */
+@media (min-width: 900px) and (min-height: 961px) {
+  .panel.split-window.bag {
+    --slot: 76px;
+  }
+
+  .panel.split-window .worn-stage {
+    padding-block: 10px 22px;
+  }
+
+  .panel.split-window .worn-stage .worn-slots {
+    gap: 18px;
+    align-self: start;
+  }
+
+  .panel.split-window .worn-stage .kit-slot[data-slot='hand'] {
+    height: calc(2 * var(--slot));
+  }
+
+  /* two jewels side by side under the figure: the right column holds the tall weapon */
+  .panel.split-window .worn-stage .kit-slot:is([data-slot='jewelry1'], [data-slot='jewelry2']) {
+    position: absolute;
+    bottom: 22px;
+    left: calc(50% - var(--slot) - 5px);
+  }
+
+  .panel.split-window .worn-stage .kit-slot[data-slot='jewelry2'] {
+    left: calc(50% + 5px);
+  }
+
+  .panel.split-window .worn-stage .kit-toggle {
+    top: 10px;
+    bottom: auto;
+  }
+
+  .panel.split-window .kit-grid-room {
+    --cell-h: 70px;
+  }
+
+  .panel.split-window .kit-grid {
+    grid-template-columns: repeat(auto-fill, 70px);
+    justify-content: center;
+  }
+
+  /* a thing has air inside its cell: 48 px in the 70 px cell (3 screen px an art pixel, whole numbers), as on squared paper (the manager, 12.12) */
+  .panel.split-window .kit-cell .sprite {
+    transform: scale(1.5);
+  }
+}
+
+/* while a window stands open the world steps back, and the window casts its shadow on it */
+body:has(.panel.dock-window) #game canvas {
+  filter: brightness(0.45) saturate(0.4);
+}
+
+.panel.dock-window.ui-window {
+  box-shadow: -80px 0 160px color-mix(in srgb, black 60%, transparent);
+}
+
+/* a short desktop and a phone wear the same frame at its own pixels, once */
+@media (max-height: 960px), (max-width: 899px) {
+  .panel.split-window::after {
+    background:
+      url('/ui/window/theme-c/crest.png') center 0 / 140px 38px no-repeat,
+      url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/bl.png') left bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/cord-h.png') left top / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-h.png') left bottom / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-v.png') left top / 12px 96px repeat-y,
+      url('/ui/window/theme-c/cord-v.png') right top / 12px 96px repeat-y;
+  }
+
+  .panel.split-window > .panel-body {
+    padding: 0 12px;
+  }
+
+  .panel.split-window .window-top {
+    padding-top: 18px;
+  }
+
+  .panel.split-window .window-bottom {
+    padding-bottom: 12px;
+  }
+
+  .panel.split-window .kit-foot {
+    padding-inline: 34px;
+  }
+}
+
+@media (max-width: 899px) {
+  .panel.split-window .window-top {
+    padding-top: 4px;
+  }
+
+  .panel.split-window .worn-stage .kit-slot .lab {
+    bottom: auto;
+  }
+
+  .panel.split-window .worn-stage {
+    border-width: 1px;
   }
 }
 
@@ -1064,4 +1598,17 @@
 
 .map-row.corner .map-ico {
   background: #eda83a;
+}
+
+/* the figure takes a good half of the outfit's height, in whole steps of its own pixels (the owner, 08.12: too small) */
+@media (min-width: 900px) and (max-height: 960px) {
+  .panel.split-window .worn-figure .sprite {
+    transform: translateY(-20px) scale(2);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 961px) {
+  .panel.split-window .worn-figure .sprite {
+    transform: translateY(-34px) scale(3);
+  }
 }

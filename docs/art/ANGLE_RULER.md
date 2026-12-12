@@ -48,7 +48,7 @@ Read on 06.12 from the code and the kit; the ratio is height over width of a fla
 | a drawer asked for `low top-down` | the ring test | 0.34 to 0.54 | 20 to 33 |
 | two reference games, a floor disc set and a campfire ring | private research | 0.80 | 53 |
 
-So the ground has four numbers at once in one frame: a fire's round pool lies round a ring at 52 degrees, beside a tree's shade at 30. Bodies are a separate matter: in this kind of picture the ground is seen from higher than the things that stand on it, so a figure's camera and the ground's are two numbers, and each class keeps its own. Which single ground number the game takes is a direction, the owner's pick from stills; until then `range.json` stays provisional.
+So the ground has four numbers at once in one frame: a fire's round pool lies round a ring at 52 degrees, beside a tree's shade at 30. Bodies are a separate matter: in this kind of picture the ground is often seen from higher than the things that stand on it. The owner settled the game's number on 2026-12-07 (DECISIONS, "The game's camera is 30 degrees", #1169): one number, 30, for the ground and for what stands on it, with 24 to 36 as the range. The figures' Blender camera stays 35 (`tools/anim/anim.json`), inside that range. `tools/src/angles/range.json` holds the range and is no longer provisional.
 
 ## How each kind of thing is held to the camera
 
