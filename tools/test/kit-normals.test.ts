@@ -1,10 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { NORMALS, normalFrame, normalProblem, normalSheet, normalsCover, readNormalsLock } from '../src/kit/normals';
+import { NORMALS, mapClash, normalFrame, normalProblem, normalSheet, normalsCover, readNormalsLock } from '../src/kit/normals';
 import { refreshNormals } from '../src/kit/normals-cli';
+import { runCheck } from '../src/check';
+import { CONTENT_DIR } from '../src/load';
 
 /** A w x h picture with an opaque disc of radius r in the middle, one flat colour. */
 function disc(w: number, h: number, r: number): PNG {
@@ -83,15 +85,19 @@ describe('the maps the kit carries', () => {
     root = '';
   });
 
-  test('cover the figure and the three races, then the animals, nothing else yet', () => {
+  test('cover the figure and the three races, the animals, and every kit sprite that stands', () => {
     expect(normalsCover('core/base-kit', 'chars/human_down')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/elf_jog_front')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/skeleton_left')).toBe(true);
     expect(normalsCover('core/base-kit', 'creatures/wolf_walk_left')).toBe(true);
     expect(normalsCover('core/base-kit', 'creatures/roe')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/elder')).toBe(false);
-    expect(normalsCover('core/base-kit', 'props/tree_oak')).toBe(false);
     expect(normalsCover('ceosisrael/kit', 'chars/human_down')).toBe(false);
+    // what stands: trees, rocks, plants, houses, walls, fences, lamps, the camp fire's ring, in any kit (the bridge waits for its pieces' names: mapClash)
+    for (const name of ['props/tree_oak', 'props/rock_mossy', 'props/bush_berry', 'props/house_small', 'props/ruin_wall', 'props/fence', 'props/lantern_post', 'props/campfire_lit']) expect(normalsCover('core/base-kit', name)).toBe(true);
+    expect(normalsCover('ceosisrael/kit', 'props/fig_bush')).toBe(true);
+    // what lies flat or is no object, and the ground
+    for (const name of ['tiles/bridge', 'props/door_mat', 'props/runner', 'props/crossing_mark', 'props/fog', 'props/canopy_1', 'props/hazard_pit', 'tiles/grass', 'items/axe', 'chars/elder']) expect(normalsCover('core/base-kit', name)).toBe(false);
   });
 
   test('are written beside each covered sprite with the lock, kept while current, and a changed sprite is stale until written again', () => {
@@ -99,10 +105,10 @@ describe('the maps the kit carries', () => {
     const kit = join(root, 'content', 'kit', 'core');
     mkdirSync(join(kit, 'chars'), { recursive: true });
     mkdirSync(join(root, 'tools', 'src', 'kit'), { recursive: true });
-    writeFileSync(join(kit, 'kit.json'), JSON.stringify({ id: 'core/base-kit', kit: { sprites: { 'chars/human_down': { file: 'chars/human_down.png', w: 40, h: 40, frames: 1 }, 'props/rock': { file: 'props/rock.png', w: 40, h: 40 } } } }));
+    writeFileSync(join(kit, 'kit.json'), JSON.stringify({ id: 'core/base-kit', kit: { sprites: { 'chars/human_down': { file: 'chars/human_down.png', w: 40, h: 40, frames: 1 }, 'props/door_mat': { file: 'props/door_mat.png', w: 40, h: 40 } } } }));
     writeFileSync(join(kit, 'chars', 'human_down.png'), PNG.sync.write(disc(40, 40, 15)));
     mkdirSync(join(kit, 'props'));
-    writeFileSync(join(kit, 'props', 'rock.png'), PNG.sync.write(disc(40, 40, 10)));
+    writeFileSync(join(kit, 'props', 'door_mat.png'), PNG.sync.write(disc(40, 40, 10)));
 
     expect(refreshNormals({ root })).toEqual({ written: 1, current: 0 });
     const map = PNG.sync.read(readFileSync(join(kit, 'chars', 'human_down_n.png')));
@@ -121,5 +127,33 @@ describe('the maps the kit carries', () => {
 
     rmSync(join(kit, 'chars', 'human_down_n.png'));
     expect(problem()).toMatch(/has no normal map/);
+  });
+});
+
+describe('a new standing sprite', () => {
+  test('is refused by the check until its map is written, with no list to add it to', () => {
+    const root = mkdtempSync(join(tmpdir(), 'normals-check-'));
+    try {
+      cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
+      cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+      const kitPath = join(root, 'kit', 'core', 'kit.json');
+      const kit = JSON.parse(readFileSync(kitPath, 'utf8')) as { kit: { sprites: Record<string, Record<string, unknown>> } };
+      // a fresh stump in props/, drawn as the kit's own stump, with no map beside it
+      kit.kit.sprites['props/stump_fresh'] = { ...kit.kit.sprites['props/stump']!, file: 'props/stump_fresh.png' };
+      writeFileSync(kitPath, JSON.stringify(kit));
+      cpSync(join(root, 'kit', 'core', 'props', 'stump.png'), join(root, 'kit', 'core', 'props', 'stump_fresh.png'));
+      const normals = runCheck(root).issues.filter((i) => i.where.startsWith('normals.'));
+      expect(normals.map((i) => [i.where, i.level])).toEqual([['normals.props/stump_fresh', 'error']]);
+      expect(normals[0]!.message).toMatch(/has no normal map/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+describe('a map beside its sprite', () => {
+  test('is never written over another sprite\'s picture', () => {
+    expect(mapClash('tiles/bridge.png', new Set(['tiles/bridge.png', 'tiles/bridge_n.png']))).toMatch(/written over the sprite tiles\/bridge_n.png/);
+    expect(mapClash('props/stump.png', new Set(['props/stump.png']))).toBeUndefined();
   });
 });

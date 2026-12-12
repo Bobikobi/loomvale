@@ -8,9 +8,9 @@ and he chose the second:
 
 | Line | Games on it | Rating | What it means here |
 |---|---|---|---|
-| A hard world told softly | Minecraft, Stardew Valley, RuneScape | PEGI 7 to 12, ESRB E10+ to T | Danger by shape and sound; "you fell"; no blood on a person (the line of 10.10). |
-| **Brutal in taste, never for show** | Dark Souls, Darkest Dungeon, Final Fantasy XIV | **PEGI 16, ESRB T** | Death is named, blood and bodies are in the scene, hard speech by character; nothing close up, nothing dwelt on, nothing sexual. |
-| Brutal on the screen | The Witcher 3, Red Dead Redemption 2, Blasphemous | PEGI 18, ESRB M | Gore, torture, sex, the strongest language. Not chosen. |
+| A hard world told softly | the block-building sandbox, the farming RPG, the skill-based MMO | PEGI 7 to 12, ESRB E10+ to T | Danger by shape and sound; "you fell"; no blood on a person (the line of 10.10). |
+| **Brutal in taste, never for show** | the stamina-based action RPG, the stress-based dungeon crawler, the MMO with crafting professions | **PEGI 16, ESRB T** | Death is named, blood and bodies are in the scene, hard speech by character; nothing close up, nothing dwelt on, nothing sexual. |
+| Brutal on the screen | the third monster-hunting RPG, the open-world Western sequel, the gothic side-view action game | PEGI 18, ESRB M | Gore, torture, sex, the strongest language. Not chosen. |
 
 Two ratings, and the tighter one holds. PEGI 16 is where violence "looks the
 same as would be expected in real life", where bad language "can be more
@@ -18,10 +18,10 @@ extreme" and where alcohol may appear; PEGI 18 is gross violence, violence
 against someone who cannot act, sexual violence and, since 2020, simulated
 gambling. ESRB T (13 and up) allows violence, minimal blood, crude humour,
 infrequent strong language and simulated gambling; ESRB M (17 and up) is
-intense violence, blood and gore, sexual content and strong language. Dark
-Souls and Elden Ring carry PEGI 16 in Europe and M in America, for gore; Final
-Fantasy XIV and Darkest Dungeon carry 16 and T. The aim is 16 and T: the Dark
-Souls taste, with blood kept small enough for T. The account stays at 13 or
+intense violence, blood and gore, sexual content and strong language. Two dark fantasy action RPGs
+carry PEGI 16 in Europe and M in America for gore. A crafting MMO
+and a stress-based dungeon crawler carry 16 and T. The aim is 16 and T, with the menace of dark fantasy
+and blood kept small enough for T. The account stays at 13 or
 the country's higher age (DECISIONS.md, 9.10): T is 13, and PEGI is advice to
 parents, binding only for boxed sale in a few countries.
 
@@ -165,9 +165,9 @@ lore of her own and no joke about the miller.
 - PEGI, "What do the labels mean?": the criteria of the 7, 12, 16 and 18
   labels, and the 2020 change on simulated gambling.
 - ESRB, "Ratings Guide": the E10+, T and M categories and their descriptors.
-- FromSoftware, Dark Souls (2011) and Elden Ring (2022): PEGI 16, ESRB M. Red
-  Hook Studios, Darkest Dungeon (2016): PEGI 16, ESRB T. Square Enix, Final
-  Fantasy XIV: PEGI 16, ESRB T.
+- Two dark fantasy action RPGs (2011 and 2022): PEGI 16, ESRB M.
+  A stress-based dungeon crawler (2016): PEGI 16, ESRB T. An MMO with crafting professions
+  also carries PEGI 16 and ESRB T.
 - In this repository: GAME_RULES.md (G14, G19, G22, G33, G46, the voices
   table, checklist question 11); STORY.md (S1 to S6, section 4); DECISIONS.md
   (9.10 the account's age; 10.10 the world and its clocks, menace with a
