@@ -388,7 +388,8 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
-    const gy = Lt.held ? Lt.y + T.heldCentreUp + T.heldAhead : Lt.y;
+    // a held light's pool lies at her sole (heldPoolAt): the light stands `heldAhead` in front of it
+    const gy = Lt.held ? Lt.y + T.heldAhead : Lt.y;
     const gh = Lt.held ? T.heldHigh : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);

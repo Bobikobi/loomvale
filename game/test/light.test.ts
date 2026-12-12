@@ -18,6 +18,8 @@ import {
   poolGain,
   poolRadiusArt,
   poolTexelValue,
+  heldPoolAt,
+  CASTER_LIGHT,
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
@@ -660,5 +662,15 @@ describe('the night pool lies at the camera\'s slant (track #1204; the camera ru
     expect(across).toBeGreaterThan(0.94 * R - 8);
     expect(across).toBeLessThanOrEqual(R);
     expect(SQUASH).toBe(0.5);
+  });
+});
+
+describe('the pool of a light she holds lies on the ground under it (track #1204, the manager at 1:1)', () => {
+  test('its centre is her sole, not her hand: held at hand height, the pool still lies at the feet', () => {
+    // her sole at world y 300.3 on a grid of 4 steps a world px; the lantern hangs at her hand, 10 world px up, which is the light's height and not the pool's place
+    const at = heldPoolAt(123.4, 300.3, 4);
+    expect(at).toEqual({ x: 123.5, y: 300.25 });
+    expect(Math.abs(at.y - 300.3)).toBeLessThanOrEqual(1 / 8);
+    expect(CASTER_LIGHT.heldHigh).toBeGreaterThan(0);
   });
 });

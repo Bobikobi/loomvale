@@ -4417,7 +4417,7 @@ export class PaintedMount {
   }
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
-  private soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
+  soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
     return [p.x + (0.5 - p.originX) * p.displayWidth, p.y + (FIGURE_SOLE / 128 - p.originY) * p.displayHeight];
   }
 
