@@ -43,7 +43,7 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
-import { mapClash, normalFileOf, normalProblem, normalsCover, readNormalsLock } from './kit/normals';
+import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -93,6 +93,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
     issues.push(...checkWear(b));
+    issues.push(...checkPaintedNormals());
     issues.push(...checkEquipment(b));
     issues.push(...checkHunt(b, assembled.origin));
     issues.push(...checkStones(b, assembled.origin));
@@ -1270,4 +1271,15 @@ export function formatIssues(result: CheckResult): string {
   if (result.otherGamesSummary) lines.push(result.otherGamesSummary);
   if (errors === 0) lines.push('Everything passes.');
   return lines.join('\n');
+}
+
+/** A painted land's sheet of plate pieces (the woods) carries a current normal map (tools/src/kit/normals.ts normalRects; the depth track, public #1204 step 4c). */
+export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
+  const lock = readNormalsLock(root);
+  const out: Issue[] = [];
+  for (const p of paintedSheetsOf(root)) {
+    const problem = paintedMapProblem(lock, p);
+    if (problem) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${p.key} ${problem}`, level: 'error' });
+  }
+  return out;
 }

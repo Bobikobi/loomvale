@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
+import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -77,9 +77,41 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
   return { written, current };
 }
 
+/**
+ * Writes the map of every painted land's sheet of plate pieces (the woods: normalRects, one frame a tree) that is missing or stale, and its row of the lock
+ * (`painted:<scene>.woods`, the sheet's and the trees' rectangles' hashes).
+ */
+export function refreshPaintedNormals(opts: { root?: string; force?: boolean } = {}): { written: number; current: number } {
+  const root = opts.root ?? ROOT;
+  const lock = readNormalsLock(root);
+  let written = 0;
+  let current = 0;
+  for (const p of paintedSheetsOf(root)) {
+    if (!opts.force && lock.version === NORMALS.version && !paintedMapProblem(lock, p)) {
+      current++;
+      continue;
+    }
+    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
+    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees)));
+    lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}`;
+    written++;
+  }
+  if (written > 0 && existsSync(dirname(normalsLockPath(root)))) {
+    const sorted = Object.fromEntries(Object.entries(lock.maps).sort(([a], [b]) => a.localeCompare(b)));
+    writeFileSync(normalsLockPath(root), `${JSON.stringify({ version: NORMALS.version, maps: sorted }, null, 1)}\n`);
+  }
+  return { written, current };
+}
+
 function main(argv: string[]): void {
   const t0 = Date.now();
   const r = refreshNormals({ names: argv.filter((a) => !a.startsWith('--')), force: argv.includes('--force') });
+  // the painted lands' plate pieces too, when no names were asked for
+  if (!argv.some((a) => !a.startsWith('--'))) {
+    const q = refreshPaintedNormals({ force: argv.includes('--force') });
+    r.written += q.written;
+    r.current += q.current;
+  }
   console.log(`kit:normals: ${r.written} written, ${r.current} current, generator v${NORMALS.version}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 
