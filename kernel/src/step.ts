@@ -2265,7 +2265,6 @@ function checkHuntTile(ctx: Ctx, tile: Tile): void {
   checkAt(ctx, ctx.s.player.at, { x: tile[0], y: tile[1], w: 1, h: 1 });
 }
 
-/** Put down what is not worn on the player's tile (DECISIONS.md, 2026-10-23). */
 /** Arrange the bag (DECISIONS.md, 2026-12-09): move one entry on the grid; no time passes. */
 function arrange(ctx: Ctx, from: Tile, to: Tile): void {
   const { b, s } = ctx;
@@ -2285,6 +2284,7 @@ function sortBag(ctx: Ctx): void {
   s.player.layout = packed.layout;
 }
 
+/** Put down what is not worn on the player's tile (DECISIONS.md, 2026-10-23). */
 function drop(ctx: Ctx, itemId: string, qty: number): void {
   const p = ctx.s.player;
   checkQty(qty);
