@@ -223,6 +223,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -549,16 +568,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -1272,6 +1304,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -1598,16 +1649,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -2287,6 +2351,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -2613,16 +2696,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -3257,6 +3353,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -3583,16 +3698,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -4306,6 +4434,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -4632,16 +4779,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -5549,6 +5709,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -5875,16 +6054,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -7070,6 +7262,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -7396,16 +7607,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -8044,6 +8268,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -8370,16 +8613,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -9303,6 +9559,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -9629,16 +9904,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -10270,6 +10558,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -10596,16 +10903,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -10961,9 +11281,10 @@
               "description": "Tier of the station this part provides, 1 when left out. A recipe needs a station of at least its own tier.",
               "type": "integer"
             },
-            "bag_bonus": {
+            "bag_rows": {
               "minimum": 1,
-              "maximum": 40,
+              "maximum": 4,
+              "description": "Rows this part adds to the bag grid (DECISIONS.md, 2026-12-09), a storage chest.",
               "type": "integer"
             },
             "upgrades": {
@@ -11197,6 +11518,25 @@
                 "maxLength": 120,
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
+              },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
               },
               "weight": {
                 "minimum": 0,
@@ -11524,16 +11864,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -11989,7 +12342,7 @@
                     ],
                     "properties": {
                       "effect": {
-                        "description": "What the body changes: the mend of a rest by a fire, the fill of food, the share of the load that counts for pace, or the places of any bag.",
+                        "description": "What the body changes: the mend of a rest by a fire, the fill of food, the share of the load that counts for pace, or the columns of any bag.",
                         "anyOf": [
                           {
                             "const": "rest_mend_permille",
@@ -12004,7 +12357,7 @@
                             "type": "string"
                           },
                           {
-                            "const": "bag_places",
+                            "const": "bag_columns",
                             "type": "string"
                           }
                         ]
@@ -12012,7 +12365,7 @@
                       "value": {
                         "minimum": 1,
                         "maximum": 5000,
-                        "description": "Permille for the three rates, a count for bag_places.",
+                        "description": "Permille for the three rates, a count for bag_columns.",
                         "type": "integer"
                       }
                     }
@@ -12255,6 +12608,25 @@
                 "maxLength": 120,
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
+              },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
               },
               "weight": {
                 "minimum": 0,
@@ -12582,16 +12954,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -13085,6 +13470,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -13411,16 +13815,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -14009,6 +14426,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -14335,16 +14771,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -15240,6 +15689,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -15566,16 +16034,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -16113,6 +16594,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -16439,16 +16939,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -17100,6 +17613,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -17426,16 +17958,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -17736,7 +18281,7 @@
             "hp_low_pct",
             "fire",
             "hazard",
-            "bag_base",
+            "bag_grid",
             "place_stack",
             "load",
             "gait",
@@ -19690,32 +20235,69 @@
                 }
               }
             },
-            "bag_base": {
+            "bag_grid": {
               "additionalProperties": false,
               "type": "object",
               "required": [
-                "value",
-                "min",
-                "max",
-                "step"
+                "columns",
+                "rows"
               ],
               "properties": {
-                "value": {
-                  "type": "integer"
+                "columns": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Columns of the grid with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23, 2026-12-09)."
                 },
-                "min": {
-                  "type": "integer"
-                },
-                "max": {
-                  "type": "integer"
-                },
-                "step": {
-                  "minimum": 0,
-                  "description": "Largest change one decision may make.",
-                  "type": "integer"
+                "rows": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Rows of that grid. A bag on the back gives its own `wear.grid` instead."
                 }
-              },
-              "description": "Places with nothing on the back: hands and belt (DECISIONS.md, 2026-10-23). A bag on the back gives its own `wear.places` instead."
+              }
             },
             "place_stack": {
               "additionalProperties": false,
@@ -19742,7 +20324,7 @@
                   "type": "integer"
                 }
               },
-              "description": "Things of one kind that share one place: a place holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit."
+              "description": "Things of one kind that share one cell: a cell holds a stack of up to this many (DECISIONS.md, 2026-10-23). Weight still counts every unit."
             },
             "load": {
               "additionalProperties": false,
@@ -24031,6 +24613,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -24357,16 +24958,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -25473,6 +26087,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -25799,16 +26432,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -28720,6 +29366,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -29046,16 +29711,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -29636,6 +30314,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -29962,16 +30659,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {
@@ -30766,6 +31476,25 @@
                 "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
                 "type": "string"
               },
+              "size": {
+                "description": "The cells one unit takes in the bag, [columns, rows] (DECISIONS.md, 2026-12-09). 1 x 1 when left out; only a 1 x 1 thing stacks. No larger than the smallest bag grid, 4 x 3.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 1,
+                    "maximum": 4,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 1,
+                    "maximum": 3,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
               "weight": {
                 "minimum": 0,
                 "maximum": 20,
@@ -31092,16 +31821,29 @@
                     "description": "A set declared in content: when every piece is worn, that set's own effect and value apply.",
                     "type": "string"
                   },
-                  "places": {
-                    "minimum": 1,
-                    "maximum": 99,
-                    "description": "A bag on the back: the places it gives, instead of the hands' `bag_base`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23).",
-                    "type": "integer"
+                  "grid": {
+                    "description": "A bag on the back: its grid in cells, [columns, rows], instead of the hands' `bag_grid`. Only a work piece on the back carries it (DECISIONS.md, 2026-10-23, 2026-12-09).",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 1,
+                        "maximum": 12,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
                   },
                   "load_bonus": {
                     "minimum": 1,
                     "maximum": 100,
-                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `places`.",
+                    "description": "A bag on the back that moves the load to the hips: what it adds to the weight limit (`load.base` + might). Needs `grid`.",
                     "type": "integer"
                   },
                   "req": {

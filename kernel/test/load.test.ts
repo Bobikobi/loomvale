@@ -184,7 +184,7 @@ describe('the edge of the load', () => {
 });
 
 describe('bags', () => {
-  test('no bag holds 12, a satchel 24, a frame pack 36', () => {
+  test('no bag is 4 x 3 cells, a satchel 6 x 4, a frame pack 6 x 6', () => {
     const s = started('core/elf');
     expect(bagCapacity(b, s)).toBe(12);
     s.player.bag = { 'core/satchel': 1, 'core/frame-pack': 1 };
@@ -194,10 +194,11 @@ describe('bags', () => {
     expect(bagCapacity(b, s)).toBe(36);
   });
 
-  test('the bag on the back takes no place of its own', () => {
+  test('the bag on the back takes no cell of its own', () => {
     const s = started('core/elf');
     s.player.bag = { 'core/satchel': 1, 'x/pebble': 3 };
-    expect(bagUsed(b, s)).toBe(2);
+    // a satchel is 2 x 2 cells in the bag, and a stack of pebbles one
+    expect(bagUsed(b, s)).toBe(5);
     s.player.worn.back = 'core/satchel';
     expect(bagUsed(b, s)).toBe(1);
   });
@@ -219,17 +220,18 @@ describe('bags', () => {
     expect(placeRoom(b, s, 'core/herb')).toBe(0);
   });
 
-  test('one tool in the hand and one at the belt take no place: every other tool does, and all weigh', () => {
+  test('one tool in the hand and one at the belt take no cell: every other tool does, and all weigh', () => {
     const s = started('core/elf');
     s.player.worn = {};
     s.player.bag = { 'core/axe': 1, 'core/trowel': 1, 'x/pebble': 2 };
     expect(bagUsed(b, s)).toBe(1);
+    // a third tool is 1 x 2 cells; the two that hang on the body are the lowest ids (the axe and the basket)
     s.player.bag['core/basket'] = 1;
-    expect(bagUsed(b, s)).toBe(2);
+    expect(bagUsed(b, s)).toBe(3);
     // a tool worn in the hand is that hand's tool: the belt still holds just one more
     s.player.worn.hand = 'core/trowel';
-    expect(bagUsed(b, s)).toBe(2);
-    expect(placeRoom(b, s, 'core/axe')).toBe(109);
+    expect(bagUsed(b, s)).toBe(3);
+    expect(placeRoom(b, s, 'core/axe')).toBe(3);
     expect(loadWeight(b, s)).toBe(itemWeight(b, 'core/axe') + itemWeight(b, 'core/trowel') + itemWeight(b, 'core/basket') + 2);
   });
 
@@ -267,7 +269,7 @@ describe('bags', () => {
     s.player.bag['core/herb'] = 200;
     const r = act(s, { t: 'unwear', slot: 'back' });
     expect(r).toEqual({ ok: false, error: 'Your bag has no room for that. Make room first.' });
-    s.player.bag['core/herb'] = 110;
+    s.player.bag['core/herb'] = 80;
     expect(act(s, { t: 'unwear', slot: 'back' }).ok).toBe(true);
   });
 
@@ -306,14 +308,14 @@ describe("Pell's shelf", () => {
 });
 
 describe('the body facts', () => {
-  test('a human packs any bag two places fuller, never bare hands', () => {
+  test('a human packs any bag a column wider, never bare hands', () => {
     const s = started('core/human');
     expect(bagCapacity(b, s)).toBe(12);
     s.player.bag = { 'core/satchel': 1, 'core/frame-pack': 1 };
     s.player.worn.back = 'core/satchel';
-    expect(bagCapacity(b, s)).toBe(26);
+    expect(bagCapacity(b, s)).toBe(28);
     s.player.worn.back = 'core/frame-pack';
-    expect(bagCapacity(b, s)).toBe(38);
+    expect(bagCapacity(b, s)).toBe(42);
   });
 
   test('a skeleton has stamina 4 and might 1, mends double at a fire and gets half from food', () => {

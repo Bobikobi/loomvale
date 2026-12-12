@@ -986,7 +986,7 @@ export function confirmBuild(ui: UI, campId: string): void {
   if (!s || !c) return;
   const have = c.inputs.map((i) => `${i.qty} ${itemName(b, i.item)} (you have ${s.state.player.bag[i.item] ?? 0})`).join(', ');
   const ok = c.inputs.every((i) => (s.state.player.bag[i.item] ?? 0) >= i.qty);
-  const what = c.provides === 'fire' ? 'Somewhere to cook.' : c.provides ? 'Somewhere to make things.' : c.bag_bonus ? `Your bag holds ${c.bag_bonus} more.` : 'A place for what you find.';
+  const what = c.provides === 'fire' ? 'Somewhere to cook.' : c.provides ? 'Somewhere to make things.' : c.bag_rows ? `Your bag grows by ${c.bag_rows} row${c.bag_rows === 1 ? '' : 's'}.` : 'A place for what you find.';
   void say(ui, c.title, [`${what} Needs ${have}.`], ok ? [{ label: 'Build it', value: 'yes' }, { label: 'Not now', value: 'no' }] : []).then(async (pick) => {
     if (pick !== 'yes') return;
     const r = await s.act({ t: 'build', camp: campId, at: s.pos });

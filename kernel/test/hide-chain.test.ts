@@ -23,6 +23,7 @@ let open: Bundle;
 
 beforeAll(() => {
   shut = loadBundle();
+  shut.params = { ...shut.params, bag_grid: { columns: 20, rows: 10 } };
   open = structuredClone(shut);
   open.params.combat.enabled = 1;
 });

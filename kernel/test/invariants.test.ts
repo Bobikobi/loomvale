@@ -18,6 +18,7 @@ import {
   replay,
   hpCap,
   serialize,
+  unplacedWith,
   step,
 } from '@game/kernel';
 
@@ -72,8 +73,8 @@ describe('determinism', () => {
 
   test('changes at least one find in 100 digs when the seed changes', () => {
     // places no longer grow with might (DECISIONS.md, 2026-10-23): a bag of 400 holds every find of 100 digs
-    const bagBase = bundle.params.bag_base;
-    bundle.params.bag_base = 400;
+    const bagGridBase = bundle.params.bag_grid;
+    bundle.params.bag_grid = { columns: 20, rows: 20 };
     try {
       const startOne = digState(1);
       const log = digLog(startOne, 100);
@@ -84,7 +85,7 @@ describe('determinism', () => {
       expect(two.error).toBeUndefined();
       expect(findSignature(one.events)).not.toEqual(findSignature(two.events));
     } finally {
-      bundle.params.bag_base = bagBase;
+      bundle.params.bag_grid = bagGridBase;
     }
   });
 });
@@ -129,7 +130,7 @@ function checkedStep(state: State, action: Action, tick: number): State {
   for (const count of Object.values(result.state.player.bag)) {
     invariant(Number.isInteger(count) && count > 0, 'bag contains a non-positive or fractional stack');
   }
-  invariant(bagUsed(bundle, result.state) <= bagCapacity(bundle, result.state), 'bag exceeds capacity');
+  invariant(unplacedWith(bundle, result.state, {}) === 0 && bagUsed(bundle, result.state) <= bagCapacity(bundle, result.state), 'bag exceeds its grid');
   // a worn item stays in the bag: never more worn units than the bag holds
   for (const layer of [result.state.player.worn, result.state.player.looks]) {
     const worn: Record<string, number> = {};

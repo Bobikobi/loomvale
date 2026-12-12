@@ -60,6 +60,6 @@ describe('the equipment foundation fields', () => {
   it('a core-shaped item without the new fields still validates (regression guard, passes before by design)', () => {
     expect(check({ slot: 'top', effects: [{ effect: 'gather_speed_pct', value: 5 }], set: 'tester/field' })).toEqual([]);
     expect(check({ slot: 'feet', look: true }, { premium_later: true })).toEqual([]);
-    expect(check({ slot: 'back', places: 24 })).toEqual([]);
+    expect(check({ slot: 'back', grid: [6, 4] })).toEqual([]);
   });
 });

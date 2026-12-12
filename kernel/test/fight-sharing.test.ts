@@ -56,6 +56,8 @@ function developWorld(world: FightWorld): FightWorld {
     delete player.state.player.day;
     // nor did the pack a fall leaves (kernel 0.43); the bag it left is the recorded one
     delete player.state.player.packs;
+    // nor did the bag's grid layout (DECISIONS.md, 2026-12-09)
+    delete player.state.player.layout;
   }
   return old;
 }
