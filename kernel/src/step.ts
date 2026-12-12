@@ -21,6 +21,7 @@
  */
 import type { Bundle, QuestDef, RecipeDef, SearchDef, Verb } from './bundle';
 import { canonical } from './canon';
+import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
@@ -53,11 +54,13 @@ import {
   WEAR_SLOTS,
   type WearSlot,
   attrAt,
-  bagCapacity,
-  bagUsed,
   placeRoom,
   packDrops,
-  placesWith,
+  unplacedWith,
+  bagLayout,
+  looseCounts,
+  bagGrid,
+  itemSize,
   groundKey,
   burnsAsWood,
   campBuilt,
@@ -133,6 +136,10 @@ export type Action =
   | { t: 'unwear'; slot: WearSlot; look?: boolean }
   /** put down `qty` of a thing on the tile the player stands on (`at`); it stays there for a later pick-up */
   | { t: 'drop'; item: string; qty: number; at: Tile }
+  /** move the thing that covers cell `from` of the bag grid so its top left cell lands on `to`; onto a stack of its own kind at that cell a one-cell thing merges into it (DECISIONS.md, 2026-12-09) */
+  | { t: 'arrange'; from: Tile; to: Tile }
+  /** repack the bag: the largest area first, then the taller, then by item id, each at the first free spot */
+  | { t: 'sort' }
   /** pick a dropped thing up again from the tile the player stands on; `qty` takes part of a pile (left out: all of it) */
   | { t: 'pickup'; item: string; at: Tile; qty?: number }
   /** take the pack a fall left (G33, G81): `pack` is its number (`player.packs[].id`), `at` where the player stands, on its tile or next to it */
@@ -477,6 +484,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     autoQuests(ctx);
     expeditions(ctx);
     tallyStep(bundle, state, ctx.s);
+    if (ctx.s.player.race !== '') ctx.s.player.layout = bagLayout(bundle, ctx.s).layout;
     return { ok: true, state: ctx.s, events: ctx.events };
   } catch (err) {
     if (err instanceof Refusal) return { ok: false, error: err.message };
@@ -547,15 +555,15 @@ function tileOf(a: Action, last: Tile): Tile {
 }
 
 /**
- * Every action but a start or a move: no action may leave the bag holding more than its places (DECISIONS.md,
- * 2026-10-23). A worn thing takes no place, so taking it off, swapping a bag for a smaller one or parting with
+ * Every action but a start or a move: no action may leave the bag holding more than its grid fits (DECISIONS.md,
+ * 2026-10-23, 2026-12-09). A worn thing takes no place, so taking it off, swapping a bag for a smaller one or parting with
  * the bag on the back is refused while the rest would not fit.
  */
 function perform(ctx: Ctx, a: Action): void {
   const { b, s } = ctx;
-  const over = bagUsed(b, s) > bagCapacity(b, s);
+  const over = unplacedWith(b, s, {}) > 0;
   act(ctx, a);
-  if (!over && bagUsed(b, s) > bagCapacity(b, s)) refuse('Your bag has no room for that. Make room first.');
+  if (!over && unplacedWith(b, s, {}) > 0) refuse('Your bag has no room for that. Make room first.');
 }
 
 function act(ctx: Ctx, a: Action): void {
@@ -614,6 +622,10 @@ function act(ctx: Ctx, a: Action): void {
       return unwear(ctx, a.slot, a.look === true);
     case 'drop':
       return drop(ctx, a.item, a.qty);
+    case 'arrange':
+      return arrange(ctx, a.from, a.to);
+    case 'sort':
+      return sortBag(ctx);
     case 'pickup':
       return pickUp(ctx, a.item, a.qty);
     case 'takepack':
@@ -711,14 +723,16 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
   s.player.hp = hpCap(b, s);
   s.player.movedAt = ctx.tick;
   s.player.recipes = startRecipes(b);
-  // the race's outfit is worn from the first morning; the pocket's tools lie on the ground by the wake tile (its own spots), never in the bag
+  // the race's outfit is worn from the first morning, its looks too (a piece on the body takes no cell of the bag);
+  // the pocket's tools lie on the ground by the wake tile (its own spots), never in the bag
   // a format 1 starter carried only its kit (its pocket's tools, now in the bag, their spots spent) and no race outfit, so a logged game rolls as it did
   const firstMorning = legacy ? [...pocket.ground] : [...(race.outfit ?? [])];
   if (legacy) for (const id of groundSpots(b, pocketId)) s.nodes[id] = { readyAt: 0, draws: 1 };
   for (const stack of firstMorning) addItem(ctx, stack.item, stack.qty);
   for (const stack of firstMorning) {
     const w = b.items[stack.item]?.wear;
-    if (w && w.look !== true && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(s.player.worn).includes(stack.item)) wear(ctx, stack.item, undefined);
+    const layer = w?.look === true ? s.player.looks : s.player.worn;
+    if (w && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(layer).includes(stack.item)) wear(ctx, stack.item, undefined);
   }
 }
 
@@ -933,15 +947,15 @@ function craft(ctx: Ctx, recipeId: string, at: Tile): void {
   }
   // the bag must hold what either outcome leaves
   const miss = missOutcome(b, c);
-  const placesNow = bagUsed(b, s);
+  const leftNow = unplacedWith(b, s, {});
   const outcome = (out: readonly { item: string; qty: number }[]): number => {
     const delta: Record<string, number> = {};
     for (const i of c.inputs) delta[i.item] = (delta[i.item] ?? 0) - i.qty;
     for (const o of out) delta[o.item] = (delta[o.item] ?? 0) + o.qty;
-    return placesWith(b, s, delta);
+    return unplacedWith(b, s, delta);
   };
   const after = Math.max(outcome(c.outputs), outcome(miss.keep));
-  if (after > placesNow && after > bagCapacity(b, s)) refuse('Your bag is too full for what this makes.');
+  if (after > leftNow) refuse('Your bag is too full for what this makes.');
   // and the weight: what either outcome adds must stay under the most the player carries
   const inWeight = c.inputs.reduce((n, i) => n + i.qty * itemWeight(b, i.item), 0);
   const heavier = Math.max(
@@ -2249,6 +2263,25 @@ function checkSnare(ctx: Ctx, tile: Tile): void {
 function checkHuntTile(ctx: Ctx, tile: Tile): void {
   if (!Array.isArray(tile) || tile.length !== 2 || !tile.every(Number.isSafeInteger)) refuse('Where are you?');
   checkAt(ctx, ctx.s.player.at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+}
+
+/** Arrange the bag (DECISIONS.md, 2026-12-09): move one entry on the grid; no time passes. */
+function arrange(ctx: Ctx, from: Tile, to: Tile): void {
+  const { b, s } = ctx;
+  for (const c of [from, to]) if (!Array.isArray(c) || c.length !== 2 || !Number.isSafeInteger(c[0]) || !Number.isSafeInteger(c[1])) refuse('That spot is off the bag.');
+  const input = { grid: bagGrid(b, s), stack: b.params.place_stack, sizeOf: (id: string) => itemSize(b, id), layout: bagLayout(b, s).layout };
+  const r = arrangeEntry(input, from, to);
+  if ('refused' in r) refuse(r.refused);
+  s.player.layout = r.layout;
+}
+
+/** Repack the bag by `sortGrid`. A repack that would leave more over than now is not made. */
+function sortBag(ctx: Ctx): void {
+  const { b, s } = ctx;
+  const loose = looseCounts(b, s, {});
+  const packed = sortGrid({ grid: bagGrid(b, s), stack: b.params.place_stack, sizeOf: (id) => itemSize(b, id), loose });
+  if (unplacedCount(packed) > unplacedWith(b, s, {})) refuse('The bag cannot be packed tighter.');
+  s.player.layout = packed.layout;
 }
 
 /** Put down what is not worn on the player's tile (DECISIONS.md, 2026-10-23). */
