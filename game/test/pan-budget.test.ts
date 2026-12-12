@@ -3,9 +3,26 @@
  * 166.7 ms, 83.4 ms at rest` and 166.7 against 100.0) must pass, and a pan that is a real regression must still fail on a fast and on a slow clock.
  */
 import { describe, expect, it } from 'vitest';
-import { TICK_MS, panBudget } from '../e2e/pan-budget';
+import { PAN_DRAW_HOLD_MS, TICK_MS, panBudget, panFailure } from '../e2e/pan-budget';
 
 describe('the big tree pan limit', () => {
+  it.each([[49.9, 100.0], [50.0, 166.7]])('passes the 12.12 software sample with %s ms at rest and %s ms panning', (rest, pan) => {
+    expect(panFailure(rest, pan, 5, false)).toBeUndefined();
+  });
+
+  it('still fails on software when the draw takes twice its hold and the pacing is steady', () => {
+    expect(panFailure(50, 50, PAN_DRAW_HOLD_MS * 2, false)).toBe('a pan draw of the big tree took 60 ms');
+  });
+
+  it('fails when the pan records no draw time', () => {
+    expect(panFailure(50, 50, NaN, false)).toBe('the big tree pan did not record a draw time');
+  });
+
+  it('still holds frame pacing when explicitly running with a GPU', () => {
+    expect(panFailure(TICK_MS, 100, 5, true)).toContain('limit 50.0 ms');
+    expect(panFailure(TICK_MS, 50, PAN_DRAW_HOLD_MS, true)).toBeUndefined();
+  });
+
   it('keeps the old limit on a clock that holds 20 frames a second', () => {
     expect(panBudget(TICK_MS)).toBe(50);
     expect(panBudget(30)).toBe(50);
