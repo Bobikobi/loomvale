@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalSheet, normalsCover, normalsLockPath, openEdgesOf, partnerOf, readNormalsLock, type OpenEdges } from './normals';
+import { NORMALS, encodeNormal, mapClash, normalFileOf, normalSheet, normalsCover, mapHash, normalsLockPath, openEdgesOf, partnerOf, readNormalsLock, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -69,7 +69,8 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
       const key = `${kit.id}:${name}`;
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) continue;
-      const hash = fileHash(abs);
+      const p = partnerOf(name);
+      const hash = mapHash(abs, p && kit.sprites[p.name] ? join(kit.dir, kit.sprites[p.name]!.file) : undefined);
       if (!opts.force && !stale && existsSync(normalFileOf(abs)) && lock.maps[key] === hash) {
         current++;
         continue;

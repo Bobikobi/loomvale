@@ -39,15 +39,15 @@ export function isNormalFile(file: string): boolean {
  */
 export const FLAT_PROPS = /^props\/(canopy_\d+|crossing_mark|door_mat|runner|fog|hazard_\w+)$/;
 
+/** The old bridge's pieces (tools/src/art/bridge.ts): the one kind of ground tile the maps cover. */
+export const BRIDGE_PIECES = /^tiles\/bridge(_broken)?(_north|_south)?$/;
+
 /**
  * The sprites that carry a normal map (DECISIONS 2026-12-07, the depth track, public #1204): the figure and the three races, the animals (`creatures/`), and every kit
  * sprite that stands: every prop of any kit but the flat ones (FLAT_PROPS). A new standing sprite is covered by where it lies, so `pnpm check` refuses it until
  * `pnpm kit:normals` (or `art:pick`, which calls it) has written its map: no list to add it to by hand. The old bridge's pieces are covered too (BRIDGE_PIECES), their
  * deck open where it runs on into the next tile (`openEdgesOf`).
  */
-/** The old bridge's pieces (tools/src/art/bridge.ts): the one kind of ground tile the maps cover. */
-export const BRIDGE_PIECES = /^tiles\/bridge(_broken)?(_north|_south)?$/;
-
 export function normalsCover(kitId: string, name: string): boolean {
   if (/^props\//.test(name)) return !FLAT_PROPS.test(name);
   if (kitId !== 'core/base-kit') return false;
@@ -138,6 +138,11 @@ export function edgeDistance(mask: Uint8Array, w: number, h: number, open: OpenE
     if (open.top && mask[x]) f[x + 1] = INF;
     if (open.bottom && mask[(h - 1) * w + x]) f[(H - 1) * W + x + 1] = INF;
   }
+  // where two open sides meet, the corner beyond an opaque corner pixel runs on too
+  if (open.top && open.left && mask[0]) f[0] = INF;
+  if (open.top && open.right && mask[w - 1]) f[W - 1] = INF;
+  if (open.bottom && open.left && mask[(h - 1) * w]) f[(H - 1) * W] = INF;
+  if (open.bottom && open.right && mask[h * w - 1]) f[H * W - 1] = INF;
   const n = Math.max(W, H);
   const d = new Float64Array(n);
   const v = new Int32Array(n);
@@ -376,12 +381,17 @@ export function readNormalsLock(root: string): NormalsLock {
 }
 
 /** One covered sprite's map against the lock: undefined when current, else what is wrong. */
-export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined): string | undefined {
+/** What the lock records for a map: its sprite's hash, and its partner's after a `+` when the map reads one (a bridge half's other half, partnerOf), so a change to either makes it stale. */
+export function mapHash(spriteAbs: string, partnerAbs?: string): string {
+  return partnerAbs && existsSync(partnerAbs) ? `${fileHash(spriteAbs)}+${fileHash(partnerAbs)}` : fileHash(spriteAbs);
+}
+
+export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {
   if (!existsSync(normalAbs)) return `has no normal map ${normalRel}: run "pnpm kit:normals"`;
   if (lock.version !== NORMALS.version) return `its normal map was made by generator v${lock.version}, the generator is v${NORMALS.version}: run "pnpm kit:normals"`;
   const was = lock.maps[key];
   if (was === undefined) return `its normal map is not in tools/src/kit/normals.lock.json: run "pnpm kit:normals"`;
-  if (was !== fileHash(spriteAbs)) return `the sprite changed after its normal map was made: run "pnpm kit:normals"`;
+  if (was !== mapHash(spriteAbs, partnerAbs)) return `the sprite${partnerAbs ? ' or the piece beside it' : ''} changed after its normal map was made: run "pnpm kit:normals"`;
   if (sheet) {
     const n = PNG.sync.read(readFileSync(normalAbs));
     const want = normalSizeOf(sheet.width, sheet.height);
