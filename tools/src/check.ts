@@ -43,7 +43,7 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
-import { mapClash, normalFileOf, normalProblem, normalsCover, readNormalsLock } from './kit/normals';
+import { mapClash, normalFileOf, normalProblem, normalsCover, partnerOf, readNormalsLock } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -1161,7 +1161,9 @@ export function checkKits(a: Assembled): Issue[] {
         // the lock is the repository's, wherever the content was read from (a test reads a copy of it)
         normalsLock ??= readNormalsLock(REPO_ROOT);
         const nf = normalFileOf(s.file);
-        const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs));
+        const partner = partnerOf(name);
+        const partnerAbs = partner && kit.sprites[partner.name] ? join(kit.dir, kit.sprites[partner.name]!.file) : undefined;
+        const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs), partnerAbs);
         if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
       }
       let png: PNG;

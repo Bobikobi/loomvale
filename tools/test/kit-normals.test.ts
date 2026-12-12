@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { NORMALS, mapClash, normalFrame, normalProblem, normalSheet, normalsCover, readNormalsLock } from '../src/kit/normals';
+import { NORMALS, mapClash, normalFrame, normalProblem, normalSheet, normalsCover, openEdgesOf, readNormalsLock } from '../src/kit/normals';
 import { refreshNormals } from '../src/kit/normals-cli';
 import { runCheck } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
@@ -93,11 +93,14 @@ describe('the maps the kit carries', () => {
     expect(normalsCover('core/base-kit', 'creatures/roe')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/elder')).toBe(false);
     expect(normalsCover('ceosisrael/kit', 'chars/human_down')).toBe(false);
-    // what stands: trees, rocks, plants, houses, walls, fences, lamps, the camp fire's ring, in any kit (the bridge waits for its pieces' names: mapClash)
+    // what stands: trees, rocks, plants, houses, walls, fences, lamps, the camp fire's ring, in any kit; and the old bridge's pieces, the one kind of tile
     for (const name of ['props/tree_oak', 'props/rock_mossy', 'props/bush_berry', 'props/house_small', 'props/ruin_wall', 'props/fence', 'props/lantern_post', 'props/campfire_lit']) expect(normalsCover('core/base-kit', name)).toBe(true);
     expect(normalsCover('ceosisrael/kit', 'props/fig_bush')).toBe(true);
+    for (const name of ['tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_north', 'tiles/bridge_south', 'tiles/bridge_broken_north', 'tiles/bridge_broken_south']) expect(normalsCover('core/base-kit', name), name).toBe(true);
+    // a map is never a piece's name: no bridge piece's map would be written over another sprite
+    for (const name of ['tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_north', 'tiles/bridge_south']) expect(normalsCover('core/base-kit', `${name}_n`), name).toBe(false);
     // what lies flat or is no object, and the ground
-    for (const name of ['tiles/bridge', 'props/door_mat', 'props/runner', 'props/crossing_mark', 'props/fog', 'props/canopy_1', 'props/hazard_pit', 'tiles/grass', 'items/axe', 'chars/elder']) expect(normalsCover('core/base-kit', name)).toBe(false);
+    for (const name of ['props/door_mat', 'props/runner', 'props/crossing_mark', 'props/fog', 'props/canopy_1', 'props/hazard_pit', 'tiles/grass', 'items/axe', 'chars/elder']) expect(normalsCover('core/base-kit', name)).toBe(false);
   });
 
   test('are written beside each covered sprite with the lock, kept while current, and a changed sprite is stale until written again', () => {
@@ -130,6 +133,32 @@ describe('the maps the kit carries', () => {
   });
 });
 
+describe("a bridge half's lock row (#1204: the bridge pieces)", () => {
+  test('folds in its partner: a change to the south half makes the north half stale, and naming one half writes both', () => {
+    const root = mkdtempSync(join(tmpdir(), 'normals-pair-'));
+    try {
+      const kit = join(root, 'content', 'kit', 'core');
+      mkdirSync(join(kit, 'tiles'), { recursive: true });
+      mkdirSync(join(root, 'tools', 'src', 'kit'), { recursive: true });
+      const sprites = { 'tiles/bridge_north': { file: 'tiles/bridge_north.png', w: 16, h: 16 }, 'tiles/bridge_south': { file: 'tiles/bridge_south.png', w: 16, h: 16 } };
+      writeFileSync(join(kit, 'kit.json'), JSON.stringify({ id: 'core/base-kit', kit: { sprites } }));
+      writeFileSync(join(kit, 'tiles', 'bridge_north.png'), PNG.sync.write(disc(16, 16, 7)));
+      writeFileSync(join(kit, 'tiles', 'bridge_south.png'), PNG.sync.write(disc(16, 16, 7)));
+      expect(refreshNormals({ root })).toEqual({ written: 2, current: 0 });
+      const north = () => normalProblem(readNormalsLock(root), 'core/base-kit:tiles/bridge_north', join(kit, 'tiles', 'bridge_north.png'), join(kit, 'tiles', 'bridge_north_n.png'), 'tiles/bridge_north_n.png', { width: 16, height: 16 }, join(kit, 'tiles', 'bridge_south.png'));
+      expect(north()).toBeUndefined();
+      expect(readNormalsLock(root).maps['core/base-kit:tiles/bridge_north']).toMatch(/^[^+]+\+[^+]+$/);
+
+      writeFileSync(join(kit, 'tiles', 'bridge_south.png'), PNG.sync.write(disc(16, 16, 5)));
+      expect(north()).toMatch(/or the piece beside it changed/);
+      expect(refreshNormals({ root, names: ['tiles/bridge_south'] })).toEqual({ written: 2, current: 0 });
+      expect(north()).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('a new standing sprite', () => {
   test('is refused by the check until its map is written, with no list to add it to', () => {
     const root = mkdtempSync(join(tmpdir(), 'normals-check-'));
@@ -155,5 +184,61 @@ describe('a map beside its sprite', () => {
   test('is never written over another sprite\'s picture', () => {
     expect(mapClash('tiles/bridge.png', new Set(['tiles/bridge.png', 'tiles/bridge_n.png']))).toMatch(/written over the sprite tiles\/bridge_n.png/);
     expect(mapClash('props/stump.png', new Set(['props/stump.png']))).toBeUndefined();
+  });
+});
+
+describe("the old bridge's maps run on from tile to tile (#1204: the bridge pieces)", () => {
+  const sprite = (name: string) => PNG.sync.read(readFileSync(join(CONTENT_DIR, `kit/core/tiles/${name}.png`)));
+  const map = (name: string) => PNG.sync.read(readFileSync(join(CONTENT_DIR, `kit/core/tiles/${name}_n.png`)));
+  // pictures laid side by side (`across`) or one over another, as the world lays the bridge's tiles
+  const lay = (parts: PNG[], across: boolean) => {
+    const w = across ? parts.reduce((a, p) => a + p.width, 0) : parts[0]!.width;
+    const h = across ? parts[0]!.height : parts.reduce((a, p) => a + p.height, 0);
+    const out = new PNG({ width: w, height: h });
+    let o = 0;
+    for (const p of parts) {
+      for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) for (let c = 0; c < 4; c++) out.data[((across ? y : y + o) * w + (across ? x + o : x)) * 4 + c] = p.data[(y * p.width + x) * 4 + c]!;
+      o += across ? p.width : p.height;
+    }
+    return out;
+  };
+  // the most a normal's byte of `m` differs from the same pixel of `big` at (ox, oy), over the deck
+  const apart = (m: PNG, big: PNG, ox: number, oy: number) => {
+    let most = 0;
+    for (let y = 0; y < m.height; y++) {
+      for (let x = 0; x < m.width; x++) {
+        const i = (y * m.width + x) * 4;
+        const j = ((y + oy) * big.width + x + ox) * 4;
+        for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(m.data[i + c]! - big.data[j + c]!));
+      }
+    }
+    return most;
+  };
+
+  test('the open sides by name: left and right on every piece, down from a north half, up from a south half', () => {
+    expect(openEdgesOf('tiles/bridge')).toEqual({ left: true, right: true, bottom: false, top: false });
+    expect(openEdgesOf('tiles/bridge_broken_north')).toEqual({ left: true, right: true, bottom: true, top: false });
+    expect(openEdgesOf('tiles/bridge_south')).toEqual({ left: true, right: true, bottom: false, top: true });
+    expect(openEdgesOf('props/fence')).toBeUndefined();
+  });
+
+  test('a piece reads as the middle of three laid side by side: no rim where one tile meets the next', () => {
+    // the whole pieces; the halves are read with the half beside them (the next test)
+    for (const name of ['bridge', 'bridge_broken']) {
+      const p = sprite(name);
+      const row = normalSheet(lay([p, p, p], true), 3 * p.width, p.height, { left: true, right: true });
+      const m = map(name);
+      expect(apart(m, row, m.width, 0), name).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test('a north half over its south half reads as one deck, three across, whole and broken', () => {
+    for (const kind of ['bridge', 'bridge_broken']) {
+      const n = sprite(`${kind}_north`);
+      const s = sprite(`${kind}_south`);
+      const deck = normalSheet(lay([lay([n, n, n], true), lay([s, s, s], true)], false), 3 * n.width, n.height + s.height, { left: true, right: true });
+      expect(apart(map(`${kind}_north`), deck, n.width / 2, 0), kind).toBeLessThanOrEqual(2);
+      expect(apart(map(`${kind}_south`), deck, n.width / 2, n.height / 2), kind).toBeLessThanOrEqual(2);
+    }
   });
 });

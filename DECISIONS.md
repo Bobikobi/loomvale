@@ -6197,3 +6197,10 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Not kept:** reading the fire's ring as a card standing at its feet (the north stones turned the wrong way, 3.1 against 1.8 north to south); her outline's copies (`chars/*_hit_*` drawn from the kit) as kit casters, 8 of the first try's 11; laying every caster again on each flame step.
 **Retry when:** fog near a fire should glow warm: give the fog its own share of the pool, never the full lift. The bridge pieces get maps after their rename (queue line bridge-pieces-rename: `tiles/bridge_n` is a sprite).
 **Model:** Claude Opus 5.5 · branch feat/normals-props.
+
+## 2026-12-12 ✅ The old bridge's six pieces carry normal maps, though no door lights them today: on the valley the painting covers the slot (track #1204, #1261)
+**What:** the bridge pieces (whole, broken, and the north and south halves) get generated normal maps with run-on sides (`openEdgesOf`, `partnerOf`): a tile laid beside its neighbour, or a north half over its south half, matches the whole picture's map within 2 of 255.
+**Fact found at the stills:** in the painted valley the slot `core/old-bridge` is covered by the painting (`slotCovered`), so the four kit pieces are hidden. The bridge on screen is the plate ground's (`painted:ground@0,0`), and its light belongs to the plate. The classic door (painted ground off, CI only) draws the pieces but does not light kit images (`lit` false, no night pool): before and after differ by 148 of 65536 px over the bridge at noon, 63 at night, which is motion noise.
+**Why kept:** the depth gate's normals-kit item names the bridge pieces, an unpainted land will place the kit bridge, and the run-on edges serve tiles later (queue line tiles-normals-name-clash). The maps serve unpainted places and the classic door once it lights kit images.
+**Retry when:** a lit door draws the kit bridge: shoot the bridge there before and after at 1:1.
+**Model:** Claude Opus 5.5 · branch feat/bridge-normals · stills `.scratch/n6/bridge-classic-*` and `.scratch/n6/bridge-*` (local).

@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
+import { NORMALS, encodeNormal, mapClash, normalFileOf, normalSheet, normalsCover, mapHash, normalsLockPath, openEdgesOf, partnerOf, readNormalsLock, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -32,10 +32,19 @@ export function kitsOf(root = ROOT): { id: string; dir: string; sprites: Record<
   return out;
 }
 
+/** A covered sprite's open sides (openEdgesOf), with the picture of the piece beyond one up or down when the kit has it (partnerOf). */
+function withPartner(dir: string, sprites: Record<string, KitSprite>, name: string): OpenEdges | undefined {
+  const open = openEdgesOf(name);
+  const p = partnerOf(name);
+  const f = p && sprites[p.name] ? join(dir, sprites[p.name]!.file) : undefined;
+  if (!open || !p || !f || !existsSync(f)) return open;
+  return { ...open, [p.side]: PNG.sync.read(readFileSync(f)) };
+}
+
 /** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h. */
-export function writeNormalBeside(abs: string, w: number, h: number): void {
+export function writeNormalBeside(abs: string, w: number, h: number, open?: OpenEdges): void {
   const src = PNG.sync.read(readFileSync(abs));
-  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h)));
+  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h, open)));
 }
 
 /**
@@ -54,18 +63,21 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
   for (const kit of kitsOf(root)) {
     const files = new Set(Object.values(kit.sprites).map((s) => s.file));
     for (const [name, s] of Object.entries(kit.sprites)) {
-      if (!normalsCover(kit.id, name) || (names.length > 0 && !names.includes(name))) continue;
+      // a named half brings its partner: the partner's map reads it, so its lock row changes with it (partnerOf)
+      const asked = names.length === 0 || names.includes(name) || (partnerOf(name) !== undefined && names.includes(partnerOf(name)!.name));
+      if (!normalsCover(kit.id, name) || !asked) continue;
       // a map is never written over another sprite's picture (the check names the pair)
       if (mapClash(s.file, files)) continue;
       const key = `${kit.id}:${name}`;
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) continue;
-      const hash = fileHash(abs);
+      const p = partnerOf(name);
+      const hash = mapHash(abs, p && kit.sprites[p.name] ? join(kit.dir, kit.sprites[p.name]!.file) : undefined);
       if (!opts.force && !stale && existsSync(normalFileOf(abs)) && lock.maps[key] === hash) {
         current++;
         continue;
       }
-      writeNormalBeside(abs, s.w, s.h);
+      writeNormalBeside(abs, s.w, s.h, withPartner(kit.dir, kit.sprites, name));
       maps[key] = hash;
       written++;
     }

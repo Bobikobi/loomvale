@@ -70,7 +70,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { type CasterBody, type CasterCover, type SheetMaps, bodiesInReach } from '../pool-casters';
+import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -4752,7 +4752,7 @@ export class WorldScene extends Phaser.Scene {
       // a piece the hour lights, or a light itself (a fire) once the pool lights it (fireCasts)
       const sheet = sheetKeyOf(g.texture.key);
       // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body or not at all
-      if (!sheet.includes(':props/')) continue;
+      if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
       if (!takesHour(sheet) && !(SELF_LIT.test(sheet) && g.lighting)) continue;
       const bw = Math.abs(g.displayWidth);
       const bh = Math.abs(g.displayHeight);
@@ -4785,8 +4785,8 @@ export class WorldScene extends Phaser.Scene {
     }
     return bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
       const fr = p.frame;
-      // a fire's ring lies round its flame (the camp fire's sheets)
-      const lying = /props\/campfire_/.test(p.texture.key);
+      // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
+      const lying = LYING_PIECES.test(p.texture.key);
       return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b) };
     });
   }
