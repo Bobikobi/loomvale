@@ -7,7 +7,9 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
+import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
+import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
@@ -274,7 +276,7 @@ export interface CasterCover {
  * Takes out of a laid caster every pixel a sprite drawn in front of it covers (its alpha 128 and up under the pixel's centre), so what stands before a lit body (a bush, the
  * grass over her feet) keeps the ground's light and does not take the body's. Run after readyLights, so the body's mean shade is still its whole body's. How many it took.
  */
-export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art: number, ox: number, oy: number): number {
+export function coverCaster(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'mask'>, covers: readonly CasterCover[], art: number, ox: number, oy: number): number {
   let taken = 0;
   for (const c of covers) {
     const v = c.view;
@@ -773,4 +775,175 @@ export function contactGrid(r: CasterRaster, f: ContactFeet): ContactShade {
     }
   }
   return { x, y, w, h, keep, turn };
+}
+
+/**
+ * Her night shadow laid in the pool's own light (track #1204, the manager's ruling A of 12.12). Her shadow used to be a multiply under the pool (cast-layer.ts, depth 2.5), and the pool's
+ * lift over it was read from the ground's flat light: the near half could not be darker than about 6 luma under the lit ground beside it. Now each shadow takes away a share of
+ * the light that casts it, inside that light's own box, before the boxes meet: where another light also reaches the ground, that light still lights it.
+ *
+ * `herShade` lays one shadow on the land's art grid: her whole mask (before what stands in front of her took pixels away) cast by the light's sun (her-shadow.ts herSuns: away from
+ * the light, soft, its footprint `thick`), each texel the share of that light it takes away in sixteenths (`s`, 0..SHARE_STEPS): the shadow's share, falling along its length (the
+ * 12-08 fade, composeShadows). Row 0 of the shadow is her lowest row, as the cast layer lays it (cast.ts footRows). undefined for a lying body or one with no pixel.
+ * `blur` is the cast layer's edge blur (painted.ts edgeBlur, a Gaussian's sigma in art px): each pixel is spread by its band's share of it (FALLOFF.bands, L15), so the shadow is sharp
+ * near the ground and soft away from it as every other shadow of the land; 0 lays it unblurred.
+ */
+export interface HerShade {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  s: Uint8Array;
+}
+
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0): HerShade | undefined {
+  if (r.lying || !r.count) return undefined;
+  const m = maskOfAlpha(mask, r.w, r.h);
+  if (m.feet < 0) return undefined;
+  const one = shadowOf(m, { ...sun, up: true }, 'standing');
+  if (!one.spans.length) return undefined;
+  const sh = composeShadows([one], [sun.alpha], [sun]);
+  if (!sh.spans.length) return undefined;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const sp of sh.spans) {
+    x0 = Math.min(x0, sp.x);
+    x1 = Math.max(x1, sp.x + sp.w);
+    y0 = Math.min(y0, sp.y);
+    y1 = Math.max(y1, sp.y + 1);
+  }
+  // room round the shadow for the softest band's spread
+  const pad = blur > 0 ? Math.ceil(3 * FALLOFF.bands[FALLOFF.bands.length - 1]!.blur * blur) : 0;
+  x0 -= pad;
+  y0 -= pad;
+  const w = x1 + pad - x0;
+  const h = y1 + pad - y0;
+  // each pixel's share, and the band of the lowest height that throws it (composeShadows keeps one run per share and height)
+  const a = new Float32Array(w * h);
+  const band = new Int8Array(w * h);
+  sh.spans.forEach((sp, i) => {
+    const v = sh.a?.[i] ?? 1;
+    const b = bandOf(sh.z?.[i] ?? 0);
+    const row = (sp.y - y0) * w - x0;
+    for (let x = sp.x; x < sp.x + sp.w; x++) {
+      if (v > a[row + x]!) a[row + x] = v;
+      band[row + x] = b;
+    }
+  });
+  const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
+  const s = new Uint8Array(w * h);
+  for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
+  return { x: r.x + x0, y: r.y + m.feet + y0, w, h, s };
+}
+
+/** Normalised Gaussian weights of a sigma, out to three sigmas (made once per sigma). */
+const KERNELS = new Map<number, { r: number; k: Float32Array }>();
+function kernelOf(sigma: number): { r: number; k: Float32Array } {
+  const key = Math.round(sigma * 100);
+  let t = KERNELS.get(key);
+  if (!t) {
+    const r = Math.ceil(3 * sigma);
+    const k = new Float32Array((2 * r + 1) ** 2);
+    let sum = 0;
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) sum += k[(j + r) * (2 * r + 1) + i + r] = Math.exp(-(i * i + j * j) / (2 * sigma * sigma));
+    for (let i = 0; i < k.length; i++) k[i]! /= sum;
+    t = { r, k };
+    KERNELS.set(key, t);
+  }
+  return t;
+}
+
+/** Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. */
+function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = a[y * w + x]!;
+      if (v <= 0) continue;
+      const sigma = FALLOFF.bands[band[y * w + x]!]!.blur * blur;
+      if (sigma < 0.1) {
+        out[y * w + x]! += v;
+        continue;
+      }
+      const { r, k } = kernelOf(sigma);
+      const n = 2 * r + 1;
+      for (let j = -r; j <= r; j++) {
+        const yy = y + j;
+        if (yy < 0 || yy >= h) continue;
+        for (let i = -r; i <= r; i++) {
+          const xx = x + i;
+          if (xx < 0 || xx >= w) continue;
+          out[yy * w + xx]! += v * k[(j + r) * n + i + r]!;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * For each share in sixteenths (0..SHARE_STEPS) and each texel byte: the byte whose lift through `passes` keeps 1 - share of the light the byte adds (liftTable: the lift L becomes
+ * 1 + (L - 1)(1 - share)). The share is of the light added, not of the byte: the map is laid `passes` times, so halving a byte keeps less than half its light.
+ */
+export function shadeLut(passes: number): Uint8Array {
+  const lut = new Uint8Array((SHARE_STEPS + 1) * 256);
+  for (let q = 0; q <= SHARE_STEPS; q++) {
+    for (let b = 0; b < 256; b++) {
+      const l = (1 + b / 255) ** passes;
+      const kept = 1 + (l - 1) * (1 - q / SHARE_STEPS);
+      lut[q * 256 + b] = Math.min(255, Math.max(0, Math.round(255 * (kept ** (1 / passes) - 1))));
+    }
+  }
+  return lut;
+}
+
+/** One light's box as the map is composed of it: its texels (`size` square, ABGR) and its centre on the map's texels. */
+export interface PoolBoxTexels {
+  u32: Uint32Array;
+  at: readonly [number, number];
+}
+
+/**
+ * The map's texels over her shades, composed again: per channel the most of every box there, a box whose light casts a shade there (`k`, its index; the shade on the map's texels)
+ * taken down by the shade's share first (`lut`, shadeLut). Laid over the map in place of what the boxes gave it, before the contacts and the bodies. undefined with no shade.
+ */
+export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades: readonly (HerShade & { k: number })[], lut: Uint8Array): { x: number; y: number; w: number; h: number; u32: Uint32Array } | undefined {
+  if (!shades.length) return undefined;
+  const x = Math.min(...shades.map((s) => s.x));
+  const y = Math.min(...shades.map((s) => s.y));
+  const w = Math.max(...shades.map((s) => s.x + s.w)) - x;
+  const h = Math.max(...shades.map((s) => s.y + s.h)) - y;
+  const u32 = new Uint32Array(w * h);
+  const half = size / 2;
+  for (let j = 0; j < h; j++) {
+    const gy = y + j;
+    for (let i = 0; i < w; i++) {
+      const gx = x + i;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let k = 0; k < boxes.length; k++) {
+        const box = boxes[k]!;
+        const bx = gx - (box.at[0] - half);
+        const by = gy - (box.at[1] - half);
+        if (bx < 0 || by < 0 || bx >= size || by >= size) continue;
+        const t = box.u32[by * size + bx]!;
+        let q = 0;
+        for (const s of shades) {
+          if (s.k !== k) continue;
+          const sx = gx - s.x;
+          const sy = gy - s.y;
+          if (sx >= 0 && sy >= 0 && sx < s.w && sy < s.h) q = Math.max(q, s.s[sy * s.w + sx]!);
+        }
+        const o = q * 256;
+        r = Math.max(r, lut[o + (t & 0xff)]!);
+        g = Math.max(g, lut[o + ((t >>> 8) & 0xff)]!);
+        b = Math.max(b, lut[o + ((t >>> 16) & 0xff)]!);
+      }
+      u32[j * w + i] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+    }
+  }
+  return { x, y, w, h, u32 };
 }
