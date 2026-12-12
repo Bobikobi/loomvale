@@ -1346,11 +1346,11 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
-      this.stepHalo();
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
       this.stepGrassCut();
+      this.stepHalo(); // after what crops and masks her: its cut-out is cut the same way
       this.stepCreatureCuts();
       this.stepWoods();
     });
@@ -4550,6 +4550,10 @@ export class PaintedMount {
     const to = ART / fk;
     const cut = this.haloCut!;
     cut.setTexture(p.texture.key, p.frame.name).setFlipX(p.flipX).setOrigin(p.originX, p.originY).setScale(p.scaleX * to, p.scaleY * to).setPosition(haloData.shape.w / 2 + (p.x - hx) * to, haloData.shape.h / 2 + (p.y - hy) * to);
+    // only what is drawn of her is cut out of the glow: a wall's base or a fall crops her (and the grass masks her, grassCut), and the glow has no hole where she is hidden
+    const crop = p.isCropped ? (p as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
+    if (crop) cut.setCrop(crop.x, crop.y, crop.width, crop.height);
+    else if (cut.isCropped) cut.setCrop();
     this.halo
       .setTint(packRgb(spec.colour.map((c) => c / 255)))
       .setBlendMode(spec.blend === 'add' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
@@ -4774,7 +4778,7 @@ export class PaintedMount {
         }
         mirrorSafe(s);
         const ctrl = list.addMask(img, true, this.seeCam, 'local');
-        const [padX, padY] = bucketFilter(s);
+        const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
         img.setPosition(fw / 2 + padX, fh / 2 + padY);
         m = { img, tex, ctrl, w: fw, h: fh, rows: new Int32Array(fw).fill(-1) };
         this.creatureCuts.set(s, m);
@@ -4804,7 +4808,7 @@ export class PaintedMount {
   grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
     const w = this.world;
     const p = w.player;
-    const sprites = [p, ...this.edge];
+    const sprites = [p, ...this.edge, ...(this.haloCut ? [this.haloCut] : [])];
     const drop = (): void => {
       const m = this.grassMask;
       if (!m) return;
@@ -4833,7 +4837,7 @@ export class PaintedMount {
       this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, on: new Map() };
     }
     const m = this.grassMask;
-    // her sprite and her eight rim copies wear the same mask (a copy is the same frame, a quarter world px off)
+    // her sprite, her eight rim copies and the glow's cut-out wear the same mask (each is the same frame)
     for (const s of sprites) {
       if (m.on.has(s)) continue;
       s.enableFilters();
@@ -4841,7 +4845,7 @@ export class PaintedMount {
       if (!list) continue;
       mirrorSafe(s);
       m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
-      const [padX, padY] = bucketFilter(s);
+      const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
       if (s === p) {
         m.padX = padX;
         m.padY = padY;
