@@ -1,7 +1,7 @@
 /**
  * Proves the load in a real browser, on a phone and on a desktop (DECISIONS.md, 2026-10-23: races, weight
  * and bags): the bag button reads "N / 12" and one coloured word, a thing picked up off the ground turns
- * Light into Steady, a satchel on the back raises the places to 24 (26 for a human, who packs well), a load
+ * Light into Steady, a satchel on the back raises the cells to 24 (28 for a human, who packs well), a load
  * over the limit reads Heavy and says so once, and a heavy walk is slower than a light one. On the desktop
  * the same save then loads at /play3d/, whose bag button shows the same count and word.
  *
@@ -77,14 +77,19 @@ window.__load = (() => {
     if (pace * 1000 <= limit() * b().params.load.light_permille) return 'light';
     return pace <= limit() ? 'steady' : 'heavy';
   };
-  /** Stones (3 each) and branches (1 each) into the bag until it weighs \`target\`. */
+  /**
+   * One stone (3, two cells: the thing to put down later) and then branches (1 each, ten to a cell) into the bag
+   * until it weighs \`target\`, so that what is added still fits the grid.
+   */
   const fillTo = (target) => {
     const bag = st().player.bag;
-    const need = target - weight();
+    let need = target - weight();
     if (need < 0) throw new Error('the bag already weighs ' + weight());
-    const stones = Math.floor(need / 3);
-    if (stones > 0) bag['core/stone'] = (bag['core/stone'] ?? 0) + stones;
-    if (need - stones * 3 > 0) bag['core/branch'] = (bag['core/branch'] ?? 0) + need - stones * 3;
+    if (!bag['core/stone'] && need >= 3) {
+      bag['core/stone'] = 1;
+      need -= 3;
+    }
+    if (need > 0) bag['core/branch'] = (bag['core/branch'] ?? 0) + need;
     g().session.save();
     return weight();
   };
@@ -280,12 +285,12 @@ async function newGame(page: Page, base: string, viewport: Viewport, race: strin
 
 async function run(page: Page, base: string, viewport: Viewport): Promise<void> {
   const log = (msg: string) => console.log(`[${viewport.mobile ? 'phone' : 'desktop'}] ${msg}`);
-  // the phone wakes an elf, the desktop a human: the human packs two places more into any bag
+  // the phone wakes an elf, the desktop a human: the human's bag is a column wider, four cells more on a satchel
   const race = viewport.mobile ? 'Elf' : 'Human';
-  const satchelPlaces = viewport.mobile ? 24 : 26;
+  const satchelPlaces = viewport.mobile ? 24 : 28;
   await newGame(page, base, viewport, race);
 
-  // 1. a new character: no bag on the back, 12 places, a light load
+  // 1. a new character: no bag on the back, 4 x 3 = 12 cells, a light load
   let c = await chipReads(page, 'Light', /\/ 12$/);
   log(`wakes reading "${c.count} ${c.word}"`);
   if (!/Load \d+ of \d+/.test(c.title)) throw new Error(`the weight is not on demand in the title: "${c.title}"`);
@@ -320,22 +325,28 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   await page.waitFor(`(window.__load.chip()?.title ?? '').includes('Load ${target} of')`, 'the bag button to show the filled weight');
   c = await chipReads(page, 'Light');
   const before = Number(c.count.split('/')[0]);
-  // the places as the kernel counts them: ten of a kind to a place; worn units, a tool in the hand and one at the belt take none
+  // the cells as the kernel counts them: a one-cell thing stacks ten to a cell, a larger one takes its footprint
+  // for each unit; worn units, a tool in the hand and one at the belt take none
   const grows = await page.eval<number>(`(() => {
     const g = window.__game, b = g.bundle, p = g.session.state.player, stack = b.params.place_stack;
     const worn = {};
     for (const layer of [p.worn, p.looks]) for (const id of Object.values(layer)) if (id) worn[id] = (worn[id] ?? 0) + 1;
-    const places = (bag) => {
-      let n = 0, single = 0;
-      for (const [id, q] of Object.entries(bag)) {
-        const loose = Math.max(0, q - (worn[id] ?? 0));
-        n += Math.ceil(loose / stack);
-        if (b.items[id]?.tool && loose % stack === 1) single++;
+    const cells = (bag) => {
+      let n = 0, hanging = p.worn.hand ? 1 : 2;
+      for (const id of Object.keys(bag).sort()) {
+        let loose = Math.max(0, bag[id] - (worn[id] ?? 0));
+        if (b.items[id]?.tool) {
+          const take = Math.min(loose, hanging);
+          hanging -= take;
+          loose -= take;
+        }
+        const [w, h] = b.items[id]?.size ?? [1, 1];
+        n += w === 1 && h === 1 ? Math.ceil(loose / stack) : loose * w * h;
       }
-      return n - Math.min(p.worn.hand ? 1 : 2, single);
+      return n;
     };
     const item = ${JSON.stringify(ground.item)};
-    return places({ ...p.bag, [item]: (p.bag[item] ?? 0) + 1 }) - places(p.bag);
+    return cells({ ...p.bag, [item]: (p.bag[item] ?? 0) + 1 }) - cells(p.bag);
   })()`);
   const after = before + grows;
   const picked = await page.eval<{ ok: boolean; error?: string }>(`(() => {
@@ -349,7 +360,7 @@ async function run(page: Page, base: string, viewport: Viewport): Promise<void> 
   log(`picked up ${ground.item} at ${target} weight: "${c.count} ${c.word}"`);
   await page.waitFor('!window.__game.session.busy', 'the pick-up to end', 20_000);
 
-  // 3. a satchel on the back: 24 places (26 for a human), and the satchel itself takes none
+  // 3. a satchel on the back: 6 x 4 = 24 cells (7 x 4 = 28 for a human), and the satchel itself takes none
   const worn = await page.eval<{ ok: boolean; error?: string }>(`(() => {
     const s = window.__game.session;
     s.state.player.bag['core/satchel'] = 1;

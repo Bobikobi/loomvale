@@ -17,6 +17,7 @@
       "tier": 3,
       "sprite": "core/base-kit:items/branch",
       "weight": 2,
+      "size": [2, 2],
       "wear": {
         "slot": "top",
         "effects": [

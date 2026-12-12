@@ -519,7 +519,7 @@ function checkCrafting(b: Bundle, origin: Record<string, string>): Issue[] {
     if (base.slot !== c.slot) err(file, 'camp.upgrades', `an upgrade stands in the slot of the part it replaces: ${base.id} is in "${base.slot}", this one in "${c.slot}"`);
     if (base.provides !== undefined && c.provides !== base.provides) err(file, 'camp.upgrades', `${base.id} provides a ${base.provides}; an upgrade over it provides one too`);
     if ((c.tier ?? 1) < (base.tier ?? 1)) err(file, 'camp.upgrades', `an upgrade gives at least the tier of ${base.id} (${base.tier ?? 1})`);
-    if ((c.bag_bonus ?? 0) < (base.bag_bonus ?? 0)) err(file, 'camp.upgrades', `an upgrade keeps at least the bag bonus of ${base.id} (${base.bag_bonus ?? 0})`);
+    if ((c.bag_rows ?? 0) < (base.bag_rows ?? 0)) err(file, 'camp.upgrades', `an upgrade keeps at least the bag rows of ${base.id} (${base.bag_rows ?? 0})`);
     let cur: string | undefined = c.upgrades;
     for (let guard = 0; cur !== undefined && guard <= Object.keys(b.camps).length; guard++) {
       if (cur === c.id) {
@@ -687,11 +687,11 @@ function checkWear(b: Bundle): Issue[] {
     } else if (base !== 'garment') {
       err(it.file, `${where}.wear.slot`, `the ${w.slot} takes items of class "garment"`);
     }
-    // a bag on the back gives places, and a frame bag a weight bonus (DECISIONS.md, 2026-10-23)
-    if ((w.places !== undefined || w.load_bonus !== undefined) && (w.slot !== 'back' || w.look)) {
-      err(it.file, `${where}.wear.places`, 'only a work piece worn on the back gives places or a weight bonus');
+    // a bag on the back gives a grid, and a frame bag a weight bonus (DECISIONS.md, 2026-10-23, 2026-12-09)
+    if ((w.grid !== undefined || w.load_bonus !== undefined) && (w.slot !== 'back' || w.look)) {
+      err(it.file, `${where}.wear.grid`, 'only a work piece worn on the back gives a grid or a weight bonus');
     }
-    if (w.load_bonus !== undefined && w.places === undefined) err(it.file, `${where}.wear.load_bonus`, 'a weight bonus comes with a bag: give it "places" too');
+    if (w.load_bonus !== undefined && w.grid === undefined) err(it.file, `${where}.wear.load_bonus`, 'a weight bonus comes with a bag: give it a "grid" too');
     if (w.look) {
       if (w.effects) err(it.file, `${where}.wear.effects`, 'a look shows and counts for nothing: it has no effects (G44)');
       if (w.set) err(it.file, `${where}.wear.set`, 'a look belongs to no set');

@@ -175,7 +175,7 @@ export function flattenParams(p: ParamsBody): Params {
       trap: { harm_pct: p.hazard.trap.harm_pct.value },
       deep_water: { harm_pct: p.hazard.deep_water.harm_pct.value },
     },
-    bag_base: p.bag_base.value,
+    bag_grid: { columns: p.bag_grid.columns.value, rows: p.bag_grid.rows.value },
     place_stack: p.place_stack.value,
     load: {
       base: p.load.base.value,
