@@ -11,10 +11,10 @@ The look in one place, for creators and for every session that draws or renders 
   - Height as levels with rock faces (T2).
   - All six depth cues of section 7.
   - Since 2026-11-04 (DECISIONS "Foundations alignment"): the camera low for everything that moves (section 1), the engine's layers continuous over whole-pixel sprites (section 2), the full frame as the measure (section 1). Six choices in sections 1, 1b, 2 and 4 read *under A/B* until their pairs of stills are picked.
+  - The walking rule between levels is built (G68 in [GAME_RULES.md](GAME_RULES.md), DECISIONS 2026-10-28).
 - Waiting for the owner:
   - the numbers of the proportions table, seen once on the first wave's full-frame still (section 1b);
-  - the final look of each new ground, as stills at the ground wave;
-  - the walking rule between levels, through GAME_RULES section 6 when stage 3 opens.
+  - the final look of each new ground, as stills at the ground wave.
 - When it lands:
   - Nothing in the game changes before the engine step (docs/team/NEXT.md section 15).
   - The shadows, the night with the town's lights, and depth cues 1 to 5 come with or after that step, in one window of `game/src/scenes/world.ts`.
@@ -36,8 +36,8 @@ A section marked *proposal* is the art session's recommendation, not yet the own
 | Work pose | 128 x 128, two frames (tool raised, tool down) |
 | Prop | up to 384 x 384 (six tiles a side) |
 
-- **The screen.** The measure is the full frame of a computer: 1920 x 1080 at the desktop step, one art pixel to one device pixel, 30 x 16.9 tiles (DECISIONS 2026-11-04; the camera rule of NEXT 15 gives k = 1 there). Every still, gate and ranking is judged at that frame. The canvas draws at the device's own pixels, and one art pixel is always a whole number of device pixels on any screen: 1 on the desktop, 2 on a 1080 px phone, 3 on a 2K phone. The live game today shows the world one whole step at or above 1.5 times the screen's own step (`4 * ceil(1.5k)`, built 28.10; DECISIONS 2026-10-25, the camera comes closer), which on a 1920 x 1080 screen is two device pixels per art pixel and 15 x 8.4 tiles; whether the desktop keeps that closer step or shows the full frame's 30 tiles is one pair of stills in the v14 alignment. The phone is an adaptation of the finished game, in its own wave after the day recipe is locked: landscape only, possibly a zoom step of its own with smaller figures, a layout arranged for touch. It gates nothing; a phone still is attached once per wave as information.
-- **The camera.** Everything that moves (the cast, creatures, NPCs, moving props) is rendered at a low camera, about 35 degrees (`elev` in `tools/anim/anim.json`; DECISIONS 2026-11-04, superseding the 50 of 2026-10-26): the face, hands and stride read first and the crown is a sliver. Trees, houses and props are drawn from the front, the top barely seen, as the measured games draw them. One camera per frame: a figure is never shot from higher than the ground it stands on. The sheets in `content/` are the 50-degree renders until the cast is rendered again.
+- **The screen.** Every still, gate and ranking is judged at the full desktop frame of 1920 x 1080 (DECISIONS 2026-11-04). On painted lands, [the frame rule](../../game/src/view.ts) uses S at 1080 with a device ratio of 1 (straight at x3, nearest sampling for the kit), B at 2560 x 1440 (straight at x4) and D on phones and other dense screens (device ratio 2 or higher, with area downsampling when the draw step needs rounding and a straight-draw fallback). At 3840 x 2160 it draws straight at x6 (DECISIONS 2026-12-06). The phone layout is adapted for landscape and touch. A phone still is attached once per wave as information.
+- **The camera.** The ground and everything on it share one camera target of 30 degrees, with an accepted range of 24 to 36 degrees (DECISIONS 2026-12-07). The Blender setting for figures is 35 degrees (`elev` in `tools/anim/anim.json`), inside that range. The face, hands and stride read first and the crown is a sliver.
 - **A face.** At 64x96 the head is about 24 to 28 px wide and the face about 20. Eyes are 2 to 3 px, each with a white and a dark pupil; brows, a nose and a mouth are drawn, not implied. The frame `density-64` is the measure.
 - The check takes both grids since the engine step (NEXT 15): 16 px at density 1 (the default) and 64 px at density 4, and a size that belongs to the other grid is an error. The redraw waves move the kit to 64. Since 23.10 the whole game is rich (DECISIONS.md): a new sprite at density 1 is refused, the core kit's 16 px sprites wait by name in `tools/src/kit/rich.ts` until their wave takes them off, and a rich sprite of the core kit names its ramps. Nothing drawn at 32 goes into a kit.
 
@@ -86,7 +86,7 @@ People and animals, seen by the owner on 20.10 on `frames/2026-10-21-nature-scal
 ## 2. Pixels and colour
 
 - **Colours:** the 32 core colours plus the shared `CORE_RAMPS` a sprite names (`tools/src/kit/palette.ts`), and a kit's own ramps for materials the shared set lacks.
-- **The windows' colours** (`UI_PALETTE`, DECISIONS 2026-10-28, frame D): the 32 plus eight for the UI alone, the antique gold `#2a2114 #4d3c22 #7a5f33 #a6854a #c9a96a #e8d4a2` and the blacks `#0c0b12 #131220`. No sprite or ground tile draws in them; the sprites stay on the colours above.
+- **The windows' colours** (`UI_PALETTE`, DECISIONS 2026-10-28 and 2026-12-05). The warm worn surface A2+D45 uses the 8 px F1hi metal molding and cast P2 plaque. P2 adds the whiter gold `#f7ecc8` to the 32 core colours, the antique gold `#2a2114 #4d3c22 #7a5f33 #a6854a #c9a96a #e8d4a2` and the blacks `#0c0b12 #131220`, bringing the window palette to 41 tones. The added colours are for the UI alone. Sprites and ground tiles stay on the colours above.
 - **Pixels:** every pixel fully clear or fully solid. No anti-aliasing, no gradients, no half-clear pixels. This is the rule for a sprite and a ground tile, and only for them. A layer the engine draws over them (the hour's grade and wash, relight, a cast shadow, the night, a light's pool, cloud shade, fog, a reflection, sparkle) is continuous: any alpha, a soft edge, a gradient where the light wants one, and it never changes a sprite's own pixels (DECISIONS 2026-11-04, "the engine's layers enter the law"; the four-step cap written here on 20.10 is gone, and the step ladders of the 30.10 lighting build stay as the built state until the recipe v14 is locked). A layer is judged on a full-frame still, never by counting its steps.
 - **Ramps** run dark to light:
   - greys: `#1b1a2e #3a3554 #5d6177 #8f94a8 #c6cad6 #f5f4ef`
@@ -136,7 +136,7 @@ The engine draws the edges between grounds, so a new ground ships only its fill 
 | Length | 0.8 to 1.1 times the caster's height at 08:00 and 16:30. At 12:00, no more than 12 art px past the feet |
 | Direction | *Under A/B since 2026-11-04:* down-left or down-right. The cast falls **toward** the viewer, down-screen, as every measured game and reference casts; the up-screen rule of 2026-10-21 (the sun south, the shadow behind its caster) is superseded, because no source casts up-screen and the frozen frame never did. Which side, and so where the sun stands by the hour, is one pair of stills. Every caster in a frame points the same way |
 | Contact line | Four rows under the feet, `#1b1a2e` at 45% |
-| Body light | The 4 art px on the side away from the light one step darker, the side toward it one step lighter. None at noon. *Under A/B since 2026-11-04:* the lit side faces the sun that casts the shadow (the frozen frame lights the body from the left while its cast falls down-left); one pair |
+| Body light | On the river world's painted land, day pick B uses darker ambient, one sun and longer cast shade with a warm edge. The body light comes from the same sun as the cast shadow (DECISIONS 2026-12-08). One sun strength, `S = weather x (1 - 0.8 x cloud)`, drives cast shade and shine together (DECISIONS 2026-12-07) |
 | Night | No sun shadow. Inside a light's pool, shadow and body light come from that light. Outside every pool, nothing casts |
 | Raised ground | Casts the same way, with z = levels x 32 (section 6) |
 | Weather | Overcast: the same length at half the alpha (15%). Rain and storm: no sun shadow. Fog waits for its still (the owner, 20.10, NATURE.md section 10 question 4) |

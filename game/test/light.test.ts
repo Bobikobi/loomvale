@@ -21,6 +21,7 @@ import {
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
+import { SQUASH } from '../src/ring.js';
 import lightTables from '../src/painted-light.json';
 import params from '../../content/core/params.json';
 
@@ -164,7 +165,9 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
   test('the pool keeps the four steps and the dither it was picked with', () => {
     expect(POOL_STEPS.map((s) => [s.edge, s.tint, s.pct])).toEqual([[0.25, 0xf8de62, 24], [0.5, 0xeda83a, 18], [0.75, 0xeda83a, 12], [1, 0xb8661f, 8]]);
     expect(POOL_DITHER).toBe(0.03);
-    expect(POOL_RADIUS).toEqual({ lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.625] });
+    expect(POOL_RADIUS).toEqual({ lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.5] });
+    // a window's pool lies on the ground at the game's slant, the one every ellipse on the ground keeps
+    expect(POOL_RADIUS.window[1] / POOL_RADIUS.window[0]).toBe(SQUASH);
     expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }]);
   });
 

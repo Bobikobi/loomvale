@@ -438,3 +438,23 @@ describe('the band painter (L15)', () => {
     expect([...new Set(Array.from(a).filter((v) => v > 0))]).toEqual([1]);
   });
 });
+
+describe('a night pool\'s soft sun leaves the contact to the pool (#1204 contact step 1)', () => {
+  // a post 3 px wide and 30 high, lit from the side by a light level with it
+  const post = maskOfAlpha(new Uint8Array(3 * 30).fill(1), 3, 30);
+  const level = { up: true, sx: 0.9, sy: 0, length: 0.9, alpha: 0.5, thick: 4 } as const;
+
+  test('without it the post\'s lowest rows lie in the contact band, full and sharp', () => {
+    const hard = shadowOf(post, level);
+    expect(hard.z!.some((z) => bandOf(z) === 0)).toBe(true);
+  });
+
+  test('with it no row lies in the contact band and none of the contact rows is cast', () => {
+    const soft = shadowOf(post, { ...level, soft: true });
+    expect(soft.spans.length).toBeGreaterThan(0);
+    expect(soft.z!.every((z) => bandOf(z) >= 2)).toBe(true);
+    // the rows at the feet cast nothing: the nearest span starts past the contact band's sweep
+    expect(Math.min(...soft.spans.map((s) => s.x))).toBeGreaterThan(Math.round(FALLOFF.bands[0].to * level.sx));
+    expect(sunKey({ ...level, soft: true })).not.toBe(sunKey(level));
+  });
+});
