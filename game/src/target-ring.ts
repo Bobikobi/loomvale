@@ -16,9 +16,7 @@
  */
 import * as Phaser from 'phaser';
 import { keptInPainted } from './idle-air';
-
-/** How much of its width a circle on the ground keeps in height, seen at the game's angle. */
-export const GROUND_SQUASH = 0.55;
+import { SQUASH } from './ring';
 
 export const RING = {
   /** world px across, under the figure and under a thing: three quarters of the picked still's (the owner: smaller beside the figures) */
@@ -58,7 +56,7 @@ export function lattice(corners: number = RING.corners, inner: number = RING.inn
 }
 
 /** The ring's depth: its north edge on the ground. */
-export const ringDepth = (cy: number, wide: number): number => cy - (wide * GROUND_SQUASH) / 2;
+export const ringDepth = (cy: number, wide: number): number => cy - (wide * SQUASH) / 2;
 
 /** What may hide the ring and lets it show through: a plant or a placed thing of the land taller than the knee. A body never does. */
 const PLANT = /props\/(reeds|herb_plant|bush|fig_bush|fern|tree|young_tree)|painted:(objects|wind)@/;
@@ -194,7 +192,7 @@ export function strengths(lift: number) {
 
 /** The ring's lines on a canvas whose origin is its middle; `rx` the outer radius in screen px, `u` one screen px at the 1920 x 1080 frame. */
 function strokeAll(c: CanvasRenderingContext2D, rx: number, u: number, colour: string, main: Stroke, fine: Stroke, dy = 0): void {
-  const ry = rx * GROUND_SQUASH;
+  const ry = rx * SQUASH;
   const ellipse = (r: number, s: Stroke): void => {
     c.globalAlpha = s.alpha;
     c.lineWidth = s.width * u;
@@ -312,7 +310,7 @@ class Ring {
   private build(rx: number, u: number, lift: number): void {
     const pad = Math.ceil(14 * u);
     const w = Math.ceil(rx) * 2 + pad * 2;
-    const h = Math.ceil(rx * GROUND_SQUASH) * 2 + pad * 2;
+    const h = Math.ceil(rx * SQUASH) * 2 + pad * 2;
     const size = `${w}x${h}-${lift}`;
     if (size === this.size) return;
     this.size = size;
@@ -369,7 +367,7 @@ class Ring {
     c.globalCompositeOperation = 'destination-in';
     // the sweep is taken on the ground circle, so it runs evenly round the ellipse
     c.translate(w / 2, h / 2);
-    c.scale(1, GROUND_SQUASH);
+    c.scale(1, SQUASH);
     const g = c.createConicGradient(turn * 2 * Math.PI, 0, 0);
     const a = (v: number): string => `rgba(0,0,0,${v})`;
     const peak = this.rest + (1 - this.rest) * glint;
@@ -378,7 +376,7 @@ class Ring {
     g.addColorStop(0.62, a(this.rest));
     g.addColorStop(1, a(peak));
     c.fillStyle = g;
-    c.fillRect(-w, -h / GROUND_SQUASH, 2 * w, (2 * h) / GROUND_SQUASH);
+    c.fillRect(-w, -h / SQUASH, 2 * w, (2 * h) / SQUASH);
     c.globalCompositeOperation = 'source-over';
     tex.refresh();
   }

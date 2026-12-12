@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LINEAR: 0 } } }));
 const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, ringDepth, strengths } = await import('../src/target-ring.js');
 const { crossesMark } = await import('../src/painted-blades-core.js');
+const { SQUASH } = await import('../src/ring.js');
 
 describe('the mark on the ground', () => {
   it('ties the two rings with straight lines that close on themselves', () => {
@@ -23,6 +24,11 @@ describe('the mark on the ground', () => {
   it('lies at its north edge, so what stands further south covers it', () => {
     expect(ringDepth(100, RING.wide)).toBeLessThan(100);
     expect(ringDepth(100, RING.creature)).toBeLessThan(ringDepth(100, RING.wide));
+  });
+
+  it('is as flat as every ground circle: ring.ts SQUASH, never a number of its own (the camera is 30 degrees)', () => {
+    for (const wide of [RING.wide, RING.creature]) expect(ringDepth(100, wide)).toBe(100 - (wide * SQUASH) / 2);
+    for (const file of ['target-ring', 'painted-blades']) expect(readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8')).not.toContain('GROUND_SQUASH');
   });
 
   it('is drawn as picked at night and stronger by day, the line and the light in it', () => {

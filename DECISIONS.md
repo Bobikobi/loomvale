@@ -6210,3 +6210,4 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Why:** the owner's call on the live mark. The layer and both scenes' marks are kept whole for the fight buff and the school sigils. 3D: `/play3d/` still bobs its cone over the target; that door is paused.
 **Retry when:** the fight stage lands: it sets `fight`, and the buff joins the tree with the fight school. Tree: none: screen feedback.
 Model: Claude Sonnet 5.5.
+**One flattening value (angle review of 12.12):** the mark kept its own 0.55; it now reads `SQUASH` (0.5, `game/src/ring.ts`), the camera's 30 degrees of the entry "The game's camera is 30 degrees" (2026-12-07). About 1.5 px of ring height at the game's zoom; unseen until a fight draws a ring.
