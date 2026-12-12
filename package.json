@@ -41,6 +41,7 @@
     "art:wave": "tsx tools/src/art/wave-cli.ts",
     "art:measure": "tsx tools/src/art/measure-cli.ts",
     "art:stray": "tsx tools/src/art/stray.ts",
+    "wt:retire": "node --import tsx tools/src/wt-retire.ts",
     "art:scale": "tsx tools/src/art/scale-cli.ts",
     "art:held": "tsx tools/src/art/held-cli.ts",
     "art:edges": "tsx tools/src/art/edges-cli.ts",
