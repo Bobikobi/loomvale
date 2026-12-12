@@ -6309,6 +6309,11 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **Watch:** `_e` is also the east edge of four ground tiles (`tiles/shore_e`): a file that is another sprite's picture is never read or written as a mask.
 **The point is the flame's row, 39, not the old arithmetic:** the game had lit the post 4 world units under its top, which falls on the flame only while the painted land shows the post 78 art px tall. Written first as row 16 (that rule at the drawn size) it put the glow on the roof, seen only in a frame pair. Where the post is shown at its drawn size the glow now sits on the glass, 23 art px lower.
 Tree: none: rendering. Model: Claude Sonnet 5.5.
+## 2026-12-12 ✅ On the painted valley the town lantern is painted lamp 7: no kit post beside it (the manager)
+**Tried:** the kit `lantern_post` of `core/town-lantern` stood 9 px from painted lamp 7, inside its light: two lamps side by side once every lamp lit (#1265). **Result:** the prop moved to the lamp's foot, (22, 4) to (21, 4); `valley-v1.rests.json` names it under `stands`, so the painted land draws no kit post and adds no light there (the pattern of the hearth's foot). The classic door keeps its post; the quest `a-coin-for-maru` is unchanged.
+**Cost:** the post is solid, so the innkeeper's post and Maru's east round moved one tile east to (22, 4), on both doors; the lantern moved and the coin quest walks to it, so its leg is 2 steps shorter.
+**World lock:** `pnpm world:lock` re-anchored that one leg (57 to 55): the manager's ruling under the G59 exception (GAME_RULES section 6), as on 05.12, **not the owner's yes**, so the exception stays open.
+**Retry when:** the painting loses that lamp. Tree: none: a map and draw fix. Model: Claude Sonnet 5.5 · branch fix/town-lantern-painted.
 ## 2026-12-12 ✅ A painted lamp is data of the piece that draws it: emitters keyed by piece id, the typed pool row kept (the manager; amends 2026-12-12, every lamp lights the night pool)
 **What:** the valley's 9 lamp heads left `painted-shine.json`; each lamp picture carries an emitter (`game/painted/valley-v1.emitters.json`, written from the object index), and the engine derives the lamp list from it and the scene's piece ids (`painted-emitters.ts`). Window panes stay in `painted-shine.json`.
 **Why:** a list typed in scene coordinates goes stale at the next export of the land.
