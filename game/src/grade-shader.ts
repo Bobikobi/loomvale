@@ -171,6 +171,78 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   return [mix(mix(c[0], v[0]!, g.k), c[0], keep), mix(mix(c[1], v[1]!, g.k), c[1], keep), mix(mix(c[2], v[2]!, g.k), c[2], keep)];
 }
 
+/**
+ * The brightest channel of one colour through the grade (applyGrade with no figure), with no array made unless the row has a secondary: the night pool's knee asks it for many
+ * pixels a redraw (pool-casters.ts kneeTexel), so a lit body is held under white after the grade too.
+ */
+export function gradeTop(r: number, gr: number, b: number, g: GradeRow, pool = 0): number {
+  return gradeTopOf(g, pool)(r, gr, b);
+}
+
+/**
+ * The brightest channel of a colour through one grade row at one pool weight. `below(x)`: a brightest channel in (0..1) under which no colour shows over `x` through it
+ * (a safe bound, worked out once); `calm` is free for a caller to keep one such answer on.
+ */
+export interface GradeTop {
+  (r: number, g: number, b: number): number;
+  below(x: number): number;
+  calm?: number;
+}
+
+/** gradeTop with the row read once: the pool's knee makes one a fill and asks it for each texel, so nothing about the row is worked out again per pixel. */
+export function gradeTopOf(g: GradeRow, pool = 0): GradeTop {
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = g.mat as unknown as [number, number, number, number, number, number, number, number, number];
+  const p = 1 / g.gamma;
+  const { contrast, sat, k } = g;
+  const [s0, s1, s2] = g.shadow as unknown as [number, number, number];
+  const [h0, h1, h2] = g.light as unknown as [number, number, number];
+  const turned = g.hue.some((h) => h !== 0) || g.chroma.some((c) => c !== 1);
+  const pw = clamp01(pool);
+  const up = 1 + g.pool * pw * pw * (3 - 2 * pw);
+  const curve = (x: number): number => {
+    const y = Math.pow(clamp01(x), p);
+    return mix(y, y * y * (3 - 2 * y), contrast);
+  };
+  const top = ((r: number, gr: number, b: number) => {
+    let v0 = curve(m0 * r + m1 * gr + m2 * b);
+    let v1 = curve(m3 * r + m4 * gr + m5 * b);
+    let v2 = curve(m6 * r + m7 * gr + m8 * b);
+    const l0 = v0 * LUMA[0] + v1 * LUMA[1] + v2 * LUMA[2];
+    v0 = mix(l0, v0, sat);
+    v1 = mix(l0, v1, sat);
+    v2 = mix(l0, v2, sat);
+    const l = clamp01(v0 * LUMA[0] + v1 * LUMA[1] + v2 * LUMA[2]);
+    const dark = (1 - l) * (1 - l);
+    const lit = l * l;
+    v0 = clamp01(v0 + s0 * dark + h0 * lit);
+    v1 = clamp01(v1 + s1 * dark + h1 * lit);
+    v2 = clamp01(v2 + s2 * dark + h2 * lit);
+    if (turned) [v0, v1, v2] = secondary([v0, v1, v2], g.hue, g.chroma) as [number, number, number];
+    return Math.max(mix(r, clamp01(v0 * up), k), mix(gr, clamp01(v1 * up), k), mix(b, clamp01(v2 * up), k));
+  }) as GradeTop;
+  // the most any colour whose brightest channel is `x` shows: each channel's curve at its matrix row's positive weights, the saturation's push, the tints' positive parts
+  const reach = [Math.max(0, m0) + Math.max(0, m1) + Math.max(0, m2), Math.max(0, m3) + Math.max(0, m4) + Math.max(0, m5), Math.max(0, m6) + Math.max(0, m7) + Math.max(0, m8)];
+  const tints = Math.max(0, s0, s1, s2) + Math.max(0, h0, h1, h2);
+  const steady = !turned && contrast >= 0 && contrast <= 1;
+  const most = (x: number): number => {
+    if (!steady) return 1;
+    const v = Math.max(1, sat) * Math.max(curve(reach[0]! * x), curve(reach[1]! * x), curve(reach[2]! * x)) + tints;
+    return (1 - k) * x + k * Math.min(1, v * up);
+  };
+  top.below = (x: number): number => {
+    let lo = 0;
+    let hi = 1;
+    if (most(hi) <= x) return hi;
+    for (let it = 0; it < 24; it++) {
+      const mid = (lo + hi) / 2;
+      if (most(mid) <= x) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  };
+  return top;
+}
+
 export const GRADE_FS = `
 #pragma phaserTemplate(shaderName)
 precision highp float;

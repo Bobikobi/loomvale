@@ -36,7 +36,7 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt } from './light';
+import { nightAt, paintedFogDepth } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -69,7 +69,7 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
-/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the fog and the sky's effects */
+/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 /** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
@@ -2207,7 +2207,7 @@ export class PaintedMount {
       height / ART,
       ['painted:fog-noise', 'painted:fog-mask'],
     ) as Phaser.GameObjects.Shader;
-    this.fog.setOrigin(0).setDepth(y + 4000).setBlendMode(Phaser.BlendModes.SCREEN);
+    this.fog.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.SCREEN);
     this.fogAt = [x, y];
   }
 
@@ -2303,7 +2303,7 @@ export class PaintedMount {
       keys,
     ) as Phaser.GameObjects.Shader)
       .setOrigin(0)
-      .setDepth(fy + 4000)
+      .setDepth(paintedFogDepth())
       .setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
   }
 
@@ -3685,6 +3685,11 @@ export class PaintedMount {
   groundLight(): readonly [number, number, number] {
     return this.flatLight;
   }
+  /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
+  private bodyTop: [number, number, number] = [1, 1, 1];
+  bodyLight(): readonly [number, number, number] {
+    return this.bodyTop;
+  }
   /** The tint of a shadow cast against a lamp that adds `add` (per channel) to the flat ground: what the ground keeps with that light taken away, so a shadow in a pool is the unlit ground. */
   shadowTintOf(add: readonly number[]): number {
     const b = this.flatLight;
@@ -3775,6 +3780,8 @@ export class PaintedMount {
     w.lights.ambientColor.set(ambient[0], ambient[1], ambient[2]);
     // the light on a flat patch of ground now (the ambient and the sun's flat share): what the lantern's pool lifts the night's picture from (light.ts PAINTED_POOL)
     this.flatLight = flat;
+    // the most the renderer's own light gives a lit body: the ambient and the whole sun, on a pixel whose map faces it (the night pool's knee holds a body under white from it)
+    this.bodyTop = [0, 1, 2].map((c) => ambient[c]! + l.sun[c]! * (1 - l.shift)) as [number, number, number];
     const sun = this.sun as Phaser.GameObjects.Light;
     sun.color.set(l.sun[0] / top, l.sun[1] / top, l.sun[2] / top);
     sun.setIntensity(top * (1 - l.shift));

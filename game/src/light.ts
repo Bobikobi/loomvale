@@ -17,6 +17,17 @@ const MINUTES = 1440;
 export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const;
 
 /**
+ * The night's layers over the painted land, back to front: the pool's lift (the scene's glow depth) and the fog over it. The fog is a light added on screen; under the
+ * pool it was lifted with the ground (x4.8 left of the camp fire), and where a bank drifted in it burnt the animals there white (#1204, 4b, 08.12). Over the pool it adds its own light only.
+ */
+export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5 } as const;
+
+/** The depth of every painted fog quad (the land's own, the lit one and each map unit's): over the night's pool. */
+export function paintedFogDepth(): number {
+  return NIGHT_LAYERS.fog;
+}
+
+/**
  * The lantern's pool on a painted land (13.11, round three: the pool is light, not paint).
  * Round two added one flat warm colour over the painting, which read as a sticker; light does not add a colour, it shows the ground's own colours.
  * The light on a flat patch of ground is `base` (the table's ambient plus the sun's flat share, per channel); a lamp adds its own warm `lamp` to it, so
