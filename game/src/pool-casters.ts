@@ -276,7 +276,7 @@ export interface CasterCover {
  * Takes out of a laid caster every pixel a sprite drawn in front of it covers (its alpha 128 and up under the pixel's centre), so what stands before a lit body (a bush, the
  * grass over her feet) keeps the ground's light and does not take the body's. Run after readyLights, so the body's mean shade is still its whole body's. How many it took.
  */
-export function coverCaster(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'mask'>, covers: readonly CasterCover[], art: number, ox: number, oy: number): number {
+export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art: number, ox: number, oy: number): number {
   let taken = 0;
   for (const c of covers) {
     const v = c.view;
@@ -435,7 +435,7 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
  * `levels` may hold many pixels' levels: this pixel's start at `off`. `luts[l]` is light l's colour per 1/255 of a share, three bytes a step, up to `lutMax`. A fire that barely reaches a body lit by a lantern's core gives its faint outer
  * colour there, as on the ground beside it, never its core's (review of #1213).
  */
-export function casterTexel(share: number, levels: Float32Array, n: number, luts: readonly Uint8Array[], lutMax: number, off = 0): number {
+export function casterTexel(share: number, levels: Float32Array, n: number, luts: readonly Uint8Array[], lutMax: number, off = 0, keep?: Float32Array): number {
   let top = 0;
   for (let l = 0; l < n; l++) if (levels[off + l]! > top) top = levels[off + l]!;
   if (top <= 0) return 0xff000000;
@@ -446,7 +446,8 @@ export function casterTexel(share: number, levels: Float32Array, n: number, luts
   for (let l = 0; l < n; l++) {
     const lev = levels[off + l]!;
     if (lev <= 0) continue;
-    const q = Math.round(Math.min(lutMax, lev * turn) * 255) * 3;
+    // her shadow on the body keeps a share of this light only (bodyKeep), after the turn: the other lights' strength is not raised to make up for it
+    const q = Math.round(Math.min(lutMax, lev * turn * (keep ? keep[off + l]! : 1)) * 255) * 3;
     const lut = luts[l]!;
     red = Math.max(red, lut[q]!);
     green = Math.max(green, lut[q + 1]!);
@@ -800,9 +801,12 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   if (r.lying || !r.count) return undefined;
   const m = maskOfAlpha(mask, r.w, r.h);
   if (m.feet < 0) return undefined;
-  const one = shadowOf(m, { ...sun, up: true }, 'standing');
+  // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
+  // softer below, so no sharp slab of her own lies at her feet (#1277)
+  const hard: Sun = { ...sun, up: true, soft: false };
+  const one = shadowOf(m, hard, 'standing');
   if (!one.spans.length) return undefined;
-  const sh = composeShadows([one], [sun.alpha], [sun]);
+  const sh = composeShadows([one], [sun.alpha], [hard]);
   if (!sh.spans.length) return undefined;
   let x0 = Infinity;
   let y0 = Infinity;
@@ -825,7 +829,7 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   const band = new Int8Array(w * h);
   sh.spans.forEach((sp, i) => {
     const v = sh.a?.[i] ?? 1;
-    const b = bandOf(sh.z?.[i] ?? 0);
+    const b = Math.max(sun.soft ? 1 : 0, bandOf(sh.z?.[i] ?? 0));
     const row = (sp.y - y0) * w - x0;
     for (let x = sp.x; x < sp.x + sp.w; x++) {
       if (v > a[row + x]!) a[row + x] = v;
@@ -946,4 +950,37 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
     }
   }
   return { x, y, w, h, u32 };
+}
+
+/**
+ * A body standing in her shadow takes it (ruling A of 12.12): a body whose feet (`r.foot`, the land's row) lie within the rows of one of her shades stands on the ground the shadow lies on,
+ * so each of its texels under the shade keeps 1 - share of the light that casts it (`li`, its index in the body's lights), and every other light as it was: per texel and light the share
+ * kept (`n` lights a texel, as BodyLight.levels), for casterTexel. A body whose feet lie in front of the shadow, nearer the viewer, stands between her and the viewer and keeps its own
+ * light. undefined when no shade reaches the body.
+ */
+export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 'mask'>, n: number, shades: readonly { li: number; sh: HerShade }[]): Float32Array | undefined {
+  let keep: Float32Array | undefined;
+  for (const { li, sh: s } of shades) {
+    if (li >= n || !standsIn(r, s)) continue;
+    const i0 = Math.max(0, s.x - r.x);
+    const j0 = Math.max(0, s.y - r.y);
+    const i1 = Math.min(r.w, s.x + s.w - r.x);
+    const j1 = Math.min(r.h, s.y + s.h - r.y);
+    for (let j = j0; j < j1; j++) {
+      for (let i = i0; i < i1; i++) {
+        const k = j * r.w + i;
+        if (!r.mask[k]) continue;
+        const q = s.s[(r.y + j - s.y) * s.w + (r.x + i - s.x)]!;
+        if (!q) continue;
+        keep ??= new Float32Array(r.w * r.h * n).fill(1);
+        keep[k * n + li] = Math.min(keep[k * n + li]!, 1 - q / SHARE_STEPS);
+      }
+    }
+  }
+  return keep;
+}
+
+/** Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. */
+export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot'>, s: Pick<HerShade, 'x' | 'y' | 'w' | 'h'>): boolean {
+  return r.foot >= s.y && r.foot < s.y + s.h && r.x < s.x + s.w && r.x + r.w > s.x;
 }

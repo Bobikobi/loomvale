@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { FALLOFF, type Sun } from '../src/cast';
 import { HER_SHADOW, SHARE_STEPS, herSuns } from '../src/her-shadow';
 import { PAINTED_POOL } from '../src/light';
-import { type CasterRaster, type HerShade, coverCaster, herShade, liftTable, shadeLut, shadePatch } from '../src/pool-casters';
+import { type CasterRaster, type HerShade, bodyKeep, casterLut, casterTexel, herShade, standsIn, liftTable, shadeLut, shadePatch } from '../src/pool-casters';
 
 // Her night shadow laid in the pool's own light (track #1204, the manager's ruling A of 12.12): her shadow takes the light that casts it away inside that light's box,
 // so the near half reads as dark as the pool is bright, never as a multiply under the pool's lift.
@@ -36,10 +36,11 @@ describe('her shade on the land\'s art grid', () => {
     expect(most).toBeGreaterThan(0);
   });
 
-  test('the near end is darker than the far end (the 12-08 fade), and the contact band is left to the pool', () => {
+  test('the near end is darker than the far end (the 12-08 fade), and the shadow meets her feet', () => {
     const s = herShade(body(), leftSun(), body().mask)!;
     const row = 139;
-    // a soft sun leaves her lowest rows (the contact band) to the pool's contact: the first columns past her feet are thrown by the band above it
+    // no lit gap between her feet and her shadow: her own foot columns, which only the contact band throws, are in it
+    expect(at(s, 100, row)).toBeGreaterThan(0);
     const near = Math.max(...[0, 1, 2, 3, 4, 5].map((k) => at(s, 108 + Math.round(FALLOFF.bands[0].to * 0.8) + k, row)));
     const far = Math.max(...[0, 1, 2].map((k) => at(s, s.x + s.w - 6 - k, row)));
     expect(near).toBeGreaterThan(far);
@@ -60,16 +61,6 @@ describe('her shade on the land\'s art grid', () => {
     expect(past).toBeGreaterThan(0);
     // never a dot grid: every share is a whole sixteenth
     for (const v of soft.s) expect(v).toBeLessThanOrEqual(SHARE_STEPS);
-  });
-
-  test('what stands in front of her takes its pixels out of her shade (it keeps its own light)', () => {
-    const s = herShade(body(), leftSun(), body().mask)!;
-    const grid = { x: s.x, y: s.y, w: s.w, h: s.h, mask: Uint8Array.from(s.s, (v) => (v ? 1 : 0)) };
-    // a solid 4 x 4 piece drawn over the shade's middle (world px: art / 4)
-    const mx = s.x + (s.w >> 1);
-    const my = s.y + (s.h >> 1);
-    const taken = coverCaster(grid as CasterRaster, [{ view: { bx: mx / 4, by: my / 4, bw: 1, bh: 1, cutX: 0, cutY: 0, cutW: 4, cutH: 4, flipX: false }, alpha: new Uint8Array(16).fill(255), aw: 4, ah: 4 }], 4, 0, 0);
-    expect(taken).toBeGreaterThan(0);
   });
 });
 
@@ -131,5 +122,32 @@ describe('each shadow names the light that casts it', () => {
     const suns = herSuns(60, 0, lights, 1);
     expect(suns.length).toBe(1);
     expect(suns[0]!.light).toBe(1);
+  });
+});
+
+describe('a body standing in her shadow takes it, a body in front of it keeps its own light', () => {
+  // her shade of light 1: land rows 100..109, columns 200..219, the whole share
+  const shade: HerShade = { x: 200, y: 100, w: 20, h: 10, s: new Uint8Array(200).fill(SHARE_STEPS) };
+  // a body 4 x 4 art px at (205, 104) lit by two lights
+  const piece = (foot: number) => ({ x: 205, y: 104, w: 4, h: 4, foot, mask: new Uint8Array(16).fill(1) });
+  test('its feet among the rows of the shadow: the light that casts it is gone from its texels, the other light holds', () => {
+    const keep = bodyKeep(piece(108), 2, [{ li: 1, sh: shade }])!;
+    expect(keep).toBeDefined();
+    expect(keep[0 * 2 + 1]).toBe(0);
+    expect(keep[0 * 2 + 0]).toBe(1);
+  });
+  test('its feet in front of the shadow (nearer the viewer): it keeps its own light', () => {
+    expect(bodyKeep(piece(114), 2, [{ li: 1, sh: shade }])).toBeUndefined();
+    expect(standsIn(piece(114), shade)).toBe(false);
+  });
+  test('the light it keeps is taken after the turn: the other lights are not raised to make up for it', () => {
+    const levels = new Float32Array([0.5, 0.8]);
+    const luts = [casterLut([1, 1, 1], 300), casterLut([1, 1, 1], 300)];
+    const whole = casterTexel(0.8, levels, 2, luts, 1);
+    const kept = casterTexel(0.8, levels, 2, luts, 1, 0, new Float32Array([1, 0]));
+    // without the stronger light the texel is the weaker light's at its own level, not lifted to the stronger's
+    expect(kept & 0xff).toBeLessThan(whole & 0xff);
+    // share / top = 1: the weaker light at its own level 0.5
+    expect(kept & 0xff).toBe(luts[0]![Math.round(0.5 * 255) * 3]);
   });
 });
