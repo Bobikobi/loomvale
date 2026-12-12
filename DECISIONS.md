@@ -6217,3 +6217,9 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Retry when:** the fight stage lands: it sets `fight`, and the buff joins the tree with the fight school. Tree: none: screen feedback.
 Model: Claude Sonnet 5.5.
 **One flattening value (angle review of 12.12):** the mark kept its own 0.55; it now reads `SQUASH` (0.5, `game/src/ring.ts`), the camera's 30 degrees of the entry "The game's camera is 30 degrees" (2026-12-07). About 1.5 px of ring height at the game's zoom; unseen until a fight draws a ring.
+## 2026-12-12 ✅ Google Flow is pulled nightly by a script through its own Download menu (`tools/flow/`)
+- Tried: tile menu > Download > "Original size" with Playwright, bound to Flow's listing by the thumbnail address; 50 files, each the byte size Flow lists.
+- The direct media address (the 2026-12-08 trial) gives a smaller rendition: 127,761 bytes against 1,256,513 for one clip. Do not fetch by address.
+- An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
+- Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
+- Model: sonnet. Track #60. PR #1263.
