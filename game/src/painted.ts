@@ -37,7 +37,7 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt, paintedFogDepth, paintedLamps, type Lamp } from './light';
+import { nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -1340,7 +1340,10 @@ export class PaintedMount {
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
-    w.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.aimShine());
+    w.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => {
+      this.followed = true;
+      this.aimShine();
+    });
     w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
       this.stepSeats();
@@ -3853,18 +3856,23 @@ export class PaintedMount {
       this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
-    this.aimShine();
+    // once a frame, and from the camera's own place: a following camera aims it at render (below), so only a camera that holds still aims it here
+    if (!this.followed) this.aimShine();
+    this.followed = false;
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
   }
+
+  /** the camera followed the figure at the last render, so the shine is aimed there */
+  private followed = false;
 
   /** The pieces' glints and sheen, from the column the view's middle stands in now. A following camera takes the figure only at render, so this runs there too: read from the step alone, the sheen was drawn a frame behind the view. */
   private aimShine(): void {
     const l = this.lit;
     if (!l || !this.shine || this.hold.has('noshine')) return;
     const cam = this.world.cameras.main;
-    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime };
+    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime, lampPool: poolAt(this.minuteNow(), 'lamp') };
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.shine.step(true, l.elev, l.sun, l.sl, strength, view);

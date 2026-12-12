@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import data from '../src/painted-shine.json';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, restOf, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, phaseOf, peakOffset, viewStep, aheadStep, lampGlintGain, streakShape, FIGURE_WIDTH, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { poolAt } from '../src/light';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
 const LATE = { elev: 0.54, sun: [1.1, 0.8, 0.5] };
@@ -185,39 +186,104 @@ describe('the sheen that moves', () => {
     for (let i = 0; i < w * h; i++) px.set([v, v, v, 255], i * 4);
     return px;
   };
-  test('a piece is mid-sweep for its duty of the time and no more, and the sweep is at its middle as the view crosses the piece', () => {
+  test('a piece is mid-sweep for its duty of the time and no more', () => {
     let lit = 0;
     expect(SWEEP.seconds).toBe(15);
-    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(0, 0, k / 1000) >= 0) lit++;
+    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(k / 1000 / SWEEP.seconds) >= 0) lit++;
     expect(lit / (SWEEP.seconds * 1000)).toBeCloseTo(SWEEP.duty, 2);
     expect(SWEEP.duty).toBeLessThanOrEqual(0.35);
-    for (const piece of [0, 225, 232, 269, 351, 415]) expect(sweepAt(piece, piece, 0)).toBeCloseTo(0.5, 5);
   });
   test('walking at 364 ms a tile a sweep lasts 0.3 to 0.6 s', () => {
     const perSecond = 16 / 0.364 / SWEEP.span;
     expect(SWEEP.duty / perSecond).toBeGreaterThan(0.3);
     expect(SWEEP.duty / perSecond).toBeLessThan(0.6);
   });
-  test('the band reads the view\'s column only (a height in the sum peaks a piece 34 px above the middle 200 screen px off), a walk out and back returns it, and the clock runs only while the view rests', () => {
-    const rest = { x: Number.NaN, since: 0 };
-    const at = (x: number, seconds: number): number => sweepAt(x, 200, restOf(rest, x, seconds));
-    const step = SWEEP.span * SWEEP.duty / 4;
-    // out and back, a second a step: the clock adds nothing to a moving view
-    const out = [at(200 - step, 1), at(200, 2), at(200 + step, 3)];
-    const back = [at(200, 4), at(200 - step, 5)];
-    expect(out).toEqual([expect.closeTo(0.25, 5), expect.closeTo(0.5, 5), expect.closeTo(0.75, 5)]);
-    expect(back).toEqual([out[1], out[0]]);
-    // the view rests: the same place, later, and the sheen has moved on; a step brings it back to the view's own
-    expect(at(200 - step, 5 + SWEEP.seconds * SWEEP.duty / 4)).toBeCloseTo(0.5, 5);
-    expect(at(200, 9)).toBeCloseTo(0.5, 5);
-    // a clock that was set back starts the rest over
-    expect(restOf(rest, 200, 0)).toBe(0);
+  const valley = (data as unknown as Record<string, ShineData>)['valley-v1']!;
+  /** every window and lantern of the valley as [its column, its row] in world px (the painted land lies one tile in, 4 art px to a world px), in `piecesOf`'s key order */
+  const spots: [number, number][] = [...valley.windows.map(([x, y, w, h]): [number, number] => [16 + (x + w / 2) / 4, 16 + (y + h / 2) / 4]), ...valley.lamps.map(([x, y]): [number, number] => [16 + x / 4, 16 + y / 4])];
+  test('the sheen peaks beside the figure, never behind it: 1.5 to 4 figure widths before the piece or past it, and a walk out and back returns it', () => {
+    for (const [key, [x]] of spots.entries()) {
+      const off = peakOffset(key);
+      expect(Math.abs(off)).toBeGreaterThanOrEqual(1.5 * FIGURE_WIDTH);
+      expect(Math.abs(off)).toBeLessThanOrEqual(4 * FIGURE_WIDTH);
+      expect(Math.sign(off)).toBe(key % 2 ? 1 : -1);
+      expect(sweepAt(phaseOf(x + off, x, off))).toBeCloseTo(0.5, 5);
+      expect(sweepAt(phaseOf(x + off - 3, x, off))).toBeCloseTo(0.375, 5);
+      // at the figure's own column the band is not at its middle
+      expect(sweepAt(phaseOf(x, x, off))).not.toBeCloseTo(0.5, 1);
+    }
   });
-  test('two pieces in one frame never peak together unless they stand in one column', () => {
-    // the frame is 1920 / 12 = 160 world px wide: no two columns in it are a whole span apart
-    expect(SWEEP.span).toBeGreaterThan(1920 / 12 + 16);
-    // columns 24 screen px (2 world px) apart peak at least a tenth of a second apart on a still screen
-    expect((2 / SWEEP.span) * SWEEP.seconds).toBeGreaterThan(0.1);
+  test('two windows or lanterns in one frame never peak together unless they stand in one column', () => {
+    const together: string[] = [];
+    for (const [a, [ax, ay]] of spots.entries())
+      for (const [b, [bx, by]] of spots.entries()) {
+        // one frame is 160 x 90 world px, a piece half out of it counted; the sheen's columns come round every span
+        if (b <= a || Math.abs(ax - bx) >= 176 || Math.abs(ay - by) >= 90 || Math.abs(ax - bx) <= 2) continue;
+        const gap = Math.abs((((ax + peakOffset(a) - bx - peakOffset(b)) % SWEEP.span) + SWEEP.span * 1.5) % SWEEP.span - SWEEP.span / 2);
+        if (gap <= 2) together.push(`${a}+${b}: ${gap.toFixed(1)}`);
+      }
+    expect(together).toEqual([]);
+  });
+  test('the clock runs only while the view rests: walking carries no rest, a jump carries nothing over', () => {
+    const view = { x: Number.NaN, seconds: 0 };
+    expect(viewStep(view, 200, 1)).toEqual({ moved: false, jumped: true, rested: 0 });
+    expect(viewStep(view, 200, 3)).toEqual({ moved: false, jumped: false, rested: 2 });
+    expect(viewStep(view, 201.5, 3.1)).toEqual({ moved: true, jumped: false, rested: 0 });
+    expect(viewStep(view, 400, 3.2)).toEqual({ moved: false, jumped: true, rested: 0 });
+    expect(viewStep(view, 400, 0).rested).toBe(0);
+    expect(aheadStep(0.4, 0, { moved: false, jumped: true, rested: 0 })).toBe(0);
+    expect(aheadStep(0, 0, { moved: false, jumped: false, rested: SWEEP.seconds / 4 })).toBeCloseTo(0.25);
+  });
+  test('the first steps after standing move no band farther than the walk itself does, and the pieces come back to the view\'s own places', () => {
+    const pace = 1.5;
+    const steadyMove = pace / SWEEP.span;
+    for (const stood of [0.8, 3.7, 8, 12.3])
+      for (const way of [1, -1])
+        for (const start of [110, 188, 230, 262]) {
+          const view = { x: Number.NaN, seconds: 0 };
+          const off = -18;
+          let x = start;
+          let seconds = 0;
+          let ahead = 0;
+          let last = -1;
+          const frame = (): void => {
+            const step = viewStep(view, x, seconds);
+            const phase = phaseOf(x, 200, off);
+            ahead = aheadStep(ahead, phase, step);
+            const pos = sweepAt(phase + ahead);
+            // a band seen on two frames running moved no farther than on a steady walk
+            if (step.moved && pos >= 0 && last >= 0) expect(Math.abs(pos - last)).toBeLessThanOrEqual(steadyMove / SWEEP.duty + 1e-9);
+            last = pos;
+          };
+          for (; seconds <= stood; seconds += 0.05) frame();
+          for (let n = 0; n < 200; n++) { x += way * pace; seconds += 0.05; frame(); }
+          expect(ahead).toBe(0);
+          expect(last).toBe(sweepAt(phaseOf(x, 200, off)));
+        }
+  });
+  test('a lantern\'s glint gives way to its own light: whole by day and while the lamps are half lit, none at night', () => {
+    expect(lampGlintGain(0)).toBe(1);
+    expect(lampGlintGain(0.5)).toBe(1);
+    expect(lampGlintGain(0.75)).toBeCloseTo(0.5);
+    expect(lampGlintGain(1)).toBe(0);
+    expect(lampGlintGain(poolAt(13 * 60, 'lamp'))).toBe(1);
+    expect(lampGlintGain(poolAt(19 * 60 + 30, 'lamp'))).toBe(0);
+    expect(lampGlintGain(poolAt(60, 'lamp'))).toBe(0);
+  });
+  test('a lantern\'s streak is a narrow pass inside the lit glass alone', () => {
+    // an 8 x 10 rect: bright glass in the middle, dark iron round it
+    const w = 8, h = 10;
+    const px = flat(w, h, 40);
+    const lit: number[] = [];
+    for (let y = 2; y < 8; y++) for (let x = 2; x < 6; x++) { px.set([240, 250, 110, 255], (y * w + x) * 4); lit.push(y * w + x); }
+    const mid = streakShape(px, w, h, 0.5);
+    const touched = [...mid].map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+    expect(touched.length).toBeGreaterThan(0);
+    expect(touched.length).toBeLessThan(lit.length);
+    for (const i of touched) expect(lit).toContain(i);
+    expect(Math.max(...mid)).toBe(255);
+    expect(streakShape(px, w, h, 0).every((v) => v === 0)).toBe(true);
+    expect(streakShape(px, w, h, 1).every((v) => v === 0)).toBe(true);
   });
   test('the band crosses from one side to the other, nothing at its two ends, and never past the headroom top', () => {
     const w = 30, h = 8;

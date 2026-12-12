@@ -241,7 +241,7 @@ export function shapeOf(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: 
 
 /**
  * The sheen that moves (the owner, 07.12: a still highlight does not read at game size, a moving one does). A soft tilted band with a bright core sweeps across a piece's own reflective texels, from
- * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its phase follows the view's column relative to the piece's; a slow clock moves it on only while the view rests, so it also passes now and then while the figure stands.
+ * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its phase follows the view's column relative to the piece's, peaking beside the figure; a slow clock moves it on only while the view rests, so it also passes now and then while the figure stands.
  * Between two sweeps there is nothing.
  */
 export const SWEEP = {
@@ -365,23 +365,81 @@ export function underStand(cls: ShineClass, rgba: ArrayLike<number>, stand: Uint
 /** Project a world position in pixels onto the sweep axis. */
 export const sweepAxisOf = (x: number, y: number): number => x + SWEEP.yWeight * y;
 
-/** The seconds the view has rested in one column. The sheen's clock runs only then, so a walking view carries the band by itself. `rest` is the caller's memory. */
-export function restOf(rest: { x: number; since: number }, viewX: number, seconds: number): number {
-  if (!(Math.abs(viewX - rest.x) <= 0.01) || seconds < rest.since) {
-    rest.x = viewX;
-    rest.since = seconds;
-  }
-  return seconds - rest.since;
+/** The figure's widest walking pose, in world px (29 art px of slim_jog_left, 4 to a world px). */
+export const FIGURE_WIDTH = 7.25;
+
+/**
+ * Where a piece's sheen peaks, as world px of the view's middle from the piece's column: 1.5 to 4 figure widths, before it or past it. At 0 the figure, who stands in the view's middle,
+ * covered the glass at the very moment it shone. `key` is the piece's place in the land's list (`piecesOf`: a lantern's glass and post share one); the step is chosen so no two windows or
+ * lanterns of the valley in one frame come to peak together.
+ */
+export function peakOffset(key: number): number {
+  const seed = (key * 0.29 + 0.5) % 1;
+  return (key % 2 ? 1 : -1) * (1.5 + 2.5 * seed) * FIGURE_WIDTH;
+}
+
+/** The view's last frame: the column its middle stood in and the sheen's clock then. */
+export interface SweepView {
+  x: number;
+  seconds: number;
+}
+
+/** One frame of the view, once a frame: whether it walked on, the seconds it rested if not, and whether it jumped (a door, a new land: nothing to keep continuous). `last` is the caller's memory. */
+export function viewStep(last: SweepView, x: number, seconds: number): { moved: boolean; jumped: boolean; rested: number } {
+  const far = Math.abs(x - last.x);
+  const jumped = !(far <= 16);
+  const moved = !jumped && far > 0.01;
+  const rested = jumped || moved ? 0 : Math.max(0, seconds - last.seconds);
+  last.x = x;
+  last.seconds = seconds;
+  return { moved, jumped, rested };
+}
+
+/** A piece's place in its cycle from the view alone: the middle of its sweep where the view's middle stands `peak` past the piece. Only the column counts (a height in the sum would move the middle off it). */
+export const phaseOf = (viewX: number, pieceX: number, peak: number): number => (viewX - pieceX - peak) / SWEEP.span + SWEEP.duty / 2;
+
+/** 0 to 1 along the sweep at a phase, or -1 between two sweeps. */
+export function sweepAt(phase: number): number {
+  const f = phase - Math.floor(phase);
+  return f < SWEEP.duty ? f / SWEEP.duty : -1;
 }
 
 /**
- * Where a piece's band is: 0 to 1 along its sweep, or -1 between two sweeps. It is at its middle as the view's middle crosses the piece; walking back returns it.
- * Only the column counts (world px across): a height in the sum would move the middle off the crossing. `rest` is `restOf`'s answer.
+ * How far the sheen's clock has carried a piece past the view's own phase (cycles, 0 to 1). It grows while the view rests. When the view walks on, a sweep that is up finishes its pass at the walk's
+ * own pace, and the piece takes the view's place again on a frame where it is dark both ways: no frame moves the band farther than the walk does.
  */
-export function sweepAt(viewX: number, pieceX: number, rest: number): number {
-  const u = (viewX - pieceX) / SWEEP.span + rest / SWEEP.seconds + SWEEP.duty / 2;
-  const f = u - Math.floor(u);
-  return f < SWEEP.duty ? f / SWEEP.duty : -1;
+export function aheadStep(ahead: number, phase: number, step: { moved: boolean; jumped: boolean; rested: number }): number {
+  if (step.jumped) return 0;
+  if (!step.moved) return (ahead + step.rested / SWEEP.seconds) % 1;
+  return sweepAt(phase) < 0 && sweepAt(phase + ahead) < 0 ? 0 : ahead;
+}
+
+/** How much of a lantern's glint shows against its own light (`pool`, the night's share of its lamps, 0 by day to 1): all of it while they are half lit or less, none once they are full. */
+export const lampGlintGain = (pool: number): number => clamp(2 * (1 - pool));
+
+/** The most a lantern's streak whitens its glass, at full sun. */
+export const STREAK_ALPHA = 0.95;
+
+/**
+ * A lantern's glint, one picture of its pass: a narrow tilted streak inside the lit glass, laid over it toward white. The glass rests near white already, so an added light has no room to show on it
+ * (the sheen's headroom left it next to nothing); whitening it reads by its colour instead.
+ */
+export function streakShape(rgba: ArrayLike<number>, w: number, h: number, pos: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  const glass = glassShape(rgba, w, h, 0, true);
+  let lo = Infinity;
+  let hi = -Infinity;
+  const along = (i: number): number => (i % w) + 0.5 * Math.floor(i / w);
+  for (let i = 0; i < glass.length; i++) if (glass[i]) { lo = Math.min(lo, along(i)); hi = Math.max(hi, along(i)); }
+  if (!(hi >= lo)) return out;
+  const wide = Math.max(2, (hi - lo + 1) * 0.3);
+  const at = lo - wide + pos * (hi - lo + 2 * wide);
+  for (let i = 0; i < glass.length; i++) {
+    if (!glass[i]) continue;
+    const d = Math.abs(along(i) - at);
+    if (d < wide) out[i] = d <= wide * 0.5 ? 255 : Math.round((255 * (wide - d)) / (wide * 0.5));
+  }
+  return out;
 }
 
 /** The band's alpha for a class at an hour and a sun strength, the same terms as the still glint's. */
@@ -488,6 +546,8 @@ export function leafSpots(rgba: ArrayLike<number>, w: number, h: number, seed: n
 }
 
 export interface ShinePiece {
+  /** its place in the land's list (a river stone: its object), for where its sheen peaks */
+  key: number;
   /** the scene object's index */
   obj: number;
   cls: ShineClass;
@@ -533,18 +593,19 @@ export function piecesOf(objects: readonly ShineObject[], data: ShineData | unde
     return { x: x0, y: y0, w: Math.min(o.w, x - o.x0 + w) - x0, h: Math.min(o.h, y - o.y0 + h) - y0 };
   };
   for (const o of objects) {
-    if (o.kind === 'well' || ((o.kind === 'rock' || o.kind === 'snag') && o.river)) out.push({ obj: o.i, cls: 'wet', rect: { x: 0, y: 0, w: o.w, h: o.h } });
+    if (o.kind === 'well' || ((o.kind === 'rock' || o.kind === 'snag') && o.river)) out.push({ obj: o.i, key: o.i, cls: 'wet', rect: { x: 0, y: 0, w: o.w, h: o.h } });
   }
-  for (const [x, y, w, h] of data?.windows ?? []) {
+  for (const [key, [x, y, w, h]] of (data?.windows ?? []).entries()) {
     const o = smallest(objects.filter((q) => q.kind === 'house' && inside(q, x + w / 2, y + h / 2)));
-    if (o) out.push({ obj: o.i, cls: 'glass', rect: frame(o, x, y, w, h) });
+    if (o) out.push({ obj: o.i, key, cls: 'glass', rect: frame(o, x, y, w, h) });
   }
-  for (const [x, y] of data?.lamps ?? []) {
+  for (const [n, [x, y]] of (data?.lamps ?? []).entries()) {
+    const key = data!.windows.length + n;
     const o = smallest(objects.filter((q) => q.kind === 'rock' && !q.river && inside(q, x, y)));
     if (!o) continue;
     const glass = frame(o, x - LAMP_GLASS.w / 2, y - LAMP_GLASS.h / 2, LAMP_GLASS.w, LAMP_GLASS.h);
-    out.push({ obj: o.i, cls: 'glass', rect: glass, lit: true });
-    out.push({ obj: o.i, cls: 'metal', rect: { x: 0, y: 0, w: o.w, h: o.h }, hole: glass });
+    out.push({ obj: o.i, key, cls: 'glass', rect: glass, lit: true });
+    out.push({ obj: o.i, key, cls: 'metal', rect: { x: 0, y: 0, w: o.w, h: o.h }, hole: glass });
   }
   return out;
 }
