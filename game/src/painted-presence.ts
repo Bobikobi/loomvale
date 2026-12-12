@@ -3,7 +3,7 @@
 /** The query of the private preview: the block the private block builder made (the private preview puts its scene folder at painted/preview-block), the way out of the valley, the device's hour, the phone camera `zoom=auto` (the engine's own default stays the fixed 3 until the owner rules), (the page's own query comes first and wins: URLSearchParams.get reads the first). */
 export const PREVIEW_QUERY = '?painted=preview-block&link=1&clock=device&seethrough=1&zoom=auto';
 
-/** The presence options a query asks for. The engine's own default for see-through is off (the owner rules); the preview's query turns it on (his like of 12.11), and a `seethrough=0` in the page's own query comes first and turns it off again. */
+/** The presence options a query asks for. A query with no `seethrough` has it off; the game's default query (trial.ts) and the preview's query turn it on (the owner's like of 12.11), and a `seethrough=0` in the page's own query comes first and turns it off again. */
 export function presenceOf(search: string): { edge: boolean; contact: boolean; seeThrough: boolean; figZoom: number; link: boolean; deviceClock: boolean; base: boolean } {
   const q = new URLSearchParams(search);
   return {
