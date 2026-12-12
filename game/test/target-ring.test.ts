@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LINEAR: 0 } } }));
 const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, ringDepth, strengths } = await import('../src/target-ring.js');
 const { crossesMark } = await import('../src/painted-blades-core.js');
+const { SQUASH } = await import('../src/ring.js');
 
 describe('the mark on the ground', () => {
   it('ties the two rings with straight lines that close on themselves', () => {
@@ -23,6 +24,11 @@ describe('the mark on the ground', () => {
   it('lies at its north edge, so what stands further south covers it', () => {
     expect(ringDepth(100, RING.wide)).toBeLessThan(100);
     expect(ringDepth(100, RING.creature)).toBeLessThan(ringDepth(100, RING.wide));
+  });
+
+  it('is as flat as every ground circle: ring.ts SQUASH, never a number of its own (the camera is 30 degrees)', () => {
+    for (const wide of [RING.wide, RING.creature]) expect(ringDepth(100, wide)).toBe(100 - (wide * SQUASH) / 2);
+    for (const file of ['target-ring', 'painted-blades']) expect(readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8')).not.toContain('GROUND_SQUASH');
   });
 
   it('is drawn as picked at night and stronger by day, the line and the light in it', () => {
@@ -109,10 +115,34 @@ function bareScene(plants: object[]) {
 }
 
 describe('the rings on a scene', () => {
+  const spot = [{ x: 0, y: 100, wide: RING.wide }];
+
+  it('draws no ring while no fight runs: the mark is the fight buff’s (the owner, 12.12)', () => {
+    const scene = bareScene([]);
+    const image = vi.fn(scene.add.image);
+    const rings = new TargetRings({ ...scene, add: { image } } as never);
+    rings.show(spot, 0, false);
+    expect(rings.lying).toEqual([]);
+    expect(image).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('draws them while a fight runs, and takes them away when it ends', () => {
+    const rings = new TargetRings(bareScene([]) as never);
+    rings.fight = true;
+    rings.show(spot, 0, false);
+    expect(rings.lying).toHaveLength(1);
+    rings.fight = false;
+    rings.show(spot, 100, false);
+    expect(rings.lying).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+
   it('takes away a ring with a faint line over a tall plant', () => {
     const frame = { name: '0', source: { image: {} }, cutX: 0, cutY: 0, cutWidth: 8, cutHeight: 8 };
     const reed = { texture: { key: 'props/reeds' }, frame, flipX: false, visible: true, alpha: 1, displayHeight: 16, depth: 120, getBounds: () => ({ x: -4, y: 90, width: 8, height: 16 }) };
     const rings = new TargetRings(bareScene([reed]) as never);
+    rings.fight = true;
     rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
     expect(() => rings.show([], 600, false)).not.toThrow();
     expect(() => rings.hide()).not.toThrow();
