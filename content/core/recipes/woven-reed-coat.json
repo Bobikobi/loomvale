@@ -15,7 +15,7 @@
       "class": "core/reedwork",
       "family": "reed",
       "tier": 3,
-      "sprite": "core/base-kit:items/branch",
+      "sprite": "core/base-kit:items/woven-reed-coat",
       "weight": 2,
       "size": [2, 2],
       "wear": {
