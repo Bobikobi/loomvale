@@ -94,6 +94,12 @@ export interface CasterView {
 }
 
 /**
+ * The kit's pieces that lie on the ground and are seen from above, lit as lying (`CasterView.lying`): every camp fire sheet (its ring of stones) and the old bridge's
+ * six pieces (#1204). A sheet key ends in the sprite's name; a normal map's name (`_n`) never matches.
+ */
+export const LYING_PIECES = /(?:props\/campfire_[a-z0-9_]+|tiles\/bridge(?:_broken)?(?:_north|_south)?)$(?<!_n)/;
+
+/**
  * What a body's lit texels hang on besides the lights: its frame (`frame`, the sheet's key, frame and flip), its place and size on the land's art grid, its feet's row and the
  * things in front of it (each cover's key names its frame and place). Two equal keys under the same lights give the same texels, so the pool keeps the texture
  * (painted-pool.ts `fillCaster`): a standing body is filled again only when a flame steps, a moving one each art pixel it goes.

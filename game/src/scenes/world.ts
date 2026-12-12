@@ -70,7 +70,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { type CasterBody, type CasterCover, type SheetMaps, bodiesInReach } from '../pool-casters';
+import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -148,8 +148,6 @@ import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
-/** The kit's pieces that lie on the ground and are seen from above, lit as lying (pool-casters.ts `CasterView.lying`): the camp fire's ring and the old bridge (#1204). */
-const LYING_PIECES = /props\/campfire_(lit|unlit)(_[a-z])?$|tiles\/bridge(_broken)?(_north|_south)?$/;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;

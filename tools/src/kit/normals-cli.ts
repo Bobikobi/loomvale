@@ -63,7 +63,9 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
   for (const kit of kitsOf(root)) {
     const files = new Set(Object.values(kit.sprites).map((s) => s.file));
     for (const [name, s] of Object.entries(kit.sprites)) {
-      if (!normalsCover(kit.id, name) || (names.length > 0 && !names.includes(name))) continue;
+      // a named half brings its partner: the partner's map reads it, so its lock row changes with it (partnerOf)
+      const asked = names.length === 0 || names.includes(name) || (partnerOf(name) !== undefined && names.includes(partnerOf(name)!.name));
+      if (!normalsCover(kit.id, name) || !asked) continue;
       // a map is never written over another sprite's picture (the check names the pair)
       if (mapClash(s.file, files)) continue;
       const key = `${kit.id}:${name}`;

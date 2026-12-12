@@ -133,6 +133,32 @@ describe('the maps the kit carries', () => {
   });
 });
 
+describe("a bridge half's lock row (#1204: the bridge pieces)", () => {
+  test('folds in its partner: a change to the south half makes the north half stale, and naming one half writes both', () => {
+    const root = mkdtempSync(join(tmpdir(), 'normals-pair-'));
+    try {
+      const kit = join(root, 'content', 'kit', 'core');
+      mkdirSync(join(kit, 'tiles'), { recursive: true });
+      mkdirSync(join(root, 'tools', 'src', 'kit'), { recursive: true });
+      const sprites = { 'tiles/bridge_north': { file: 'tiles/bridge_north.png', w: 16, h: 16 }, 'tiles/bridge_south': { file: 'tiles/bridge_south.png', w: 16, h: 16 } };
+      writeFileSync(join(kit, 'kit.json'), JSON.stringify({ id: 'core/base-kit', kit: { sprites } }));
+      writeFileSync(join(kit, 'tiles', 'bridge_north.png'), PNG.sync.write(disc(16, 16, 7)));
+      writeFileSync(join(kit, 'tiles', 'bridge_south.png'), PNG.sync.write(disc(16, 16, 7)));
+      expect(refreshNormals({ root })).toEqual({ written: 2, current: 0 });
+      const north = () => normalProblem(readNormalsLock(root), 'core/base-kit:tiles/bridge_north', join(kit, 'tiles', 'bridge_north.png'), join(kit, 'tiles', 'bridge_north_n.png'), 'tiles/bridge_north_n.png', { width: 16, height: 16 }, join(kit, 'tiles', 'bridge_south.png'));
+      expect(north()).toBeUndefined();
+      expect(readNormalsLock(root).maps['core/base-kit:tiles/bridge_north']).toMatch(/^[^+]+\+[^+]+$/);
+
+      writeFileSync(join(kit, 'tiles', 'bridge_south.png'), PNG.sync.write(disc(16, 16, 5)));
+      expect(north()).toMatch(/or the piece beside it changed/);
+      expect(refreshNormals({ root, names: ['tiles/bridge_south'] })).toEqual({ written: 2, current: 0 });
+      expect(north()).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('a new standing sprite', () => {
   test('is refused by the check until its map is written, with no list to add it to', () => {
     const root = mkdtempSync(join(tmpdir(), 'normals-check-'));

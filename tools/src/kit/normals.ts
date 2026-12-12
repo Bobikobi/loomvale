@@ -380,12 +380,12 @@ export function readNormalsLock(root: string): NormalsLock {
   }
 }
 
-/** One covered sprite's map against the lock: undefined when current, else what is wrong. */
 /** What the lock records for a map: its sprite's hash, and its partner's after a `+` when the map reads one (a bridge half's other half, partnerOf), so a change to either makes it stale. */
 export function mapHash(spriteAbs: string, partnerAbs?: string): string {
   return partnerAbs && existsSync(partnerAbs) ? `${fileHash(spriteAbs)}+${fileHash(partnerAbs)}` : fileHash(spriteAbs);
 }
 
+/** One covered sprite's map against the lock: undefined when current, else what is wrong. */
 export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {
   if (!existsSync(normalAbs)) return `has no normal map ${normalRel}: run "pnpm kit:normals"`;
   if (lock.version !== NORMALS.version) return `its normal map was made by generator v${lock.version}, the generator is v${NORMALS.version}: run "pnpm kit:normals"`;
