@@ -43,7 +43,7 @@ import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
-import { type Rests, cutLip, hearthAlpha, restOf } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, restOf, paintsProp } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -1817,6 +1817,11 @@ export class PaintedMount {
   hearthFoot(): [number, number] | undefined {
     const foot = this.rests?.hearth?.foot;
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
+  }
+
+  /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
+  paints(id: string | undefined): boolean {
+    return this.baseMode && paintsProp(this.rests, id);
   }
 
   /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */

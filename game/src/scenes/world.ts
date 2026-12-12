@@ -1466,7 +1466,8 @@ export class WorldScene extends Phaser.Scene {
       }
       if (p.fire === true && p.id !== undefined) {
         this.buildFire(p.id, p, cx, bottom);
-      } else {
+      } else if (!app.painted?.paints(p.id)) {
+        // (a prop the painting holds keeps its tile, its words and its id below; only the drawing and its light are the picture's)
         const look = !p.solid && p.w === 1 && p.h === 1 && TUFTS.includes(name) ? plantLook(p.x, p.y) : undefined;
         const img = this.standing(p.sprite, look ? cx + look.dx : cx, look ? bottom + look.dy : bottom, hash(p.x, p.y));
         if (look) img.setFlipX(look.flip).setAngle(look.angle);

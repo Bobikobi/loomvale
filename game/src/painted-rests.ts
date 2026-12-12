@@ -22,6 +22,13 @@ export interface Rests {
    * ring and the fire built later are one place; the painted ring steps aside once a fire stands (it has stones of its own).
    */
   hearth?: { pieces: number[]; foot: [number, number] };
+  /** The map's props the land's picture paints itself, by id, each with the painted foot it stands on (the scene's art px): no kit sprite is drawn for one. */
+  stands?: Record<string, [number, number]>;
+}
+
+/** Whether the land's picture already holds a map prop, so the game draws nothing of its own for it. */
+export function paintsProp(rests: Rests | undefined, id: string | undefined): boolean {
+  return id !== undefined && rests?.stands !== undefined && Object.hasOwn(rests.stands, id);
 }
 
 /** How much a piece of the picture shows: a painted fire ring gives way to the fire built on it. */
