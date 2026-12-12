@@ -143,6 +143,7 @@ Open `content/extensions/<your-handle>/resources/wild-plums.json`. Rename the fi
 - `items[0].name` and `items[0].description` - what the player reads.
 - `items[0].class`, `family` and `tier` - what the fruit is: `plant`, family `plum`, tier 1. See [Classes and tiers](#classes-and-tiers).
 - `items[0].weight` - how heavy one is, a whole number from 0 to 20. Most things weigh 1; a log or a stone 3; a herb or a coin 0. The load sets the player's pace.
+- `items[0].size` - optional, the cells one unit takes in the bag grid, `[columns, rows]`, 1 x 1 when left out: a small tool 1 x 2, a long tool 1 x 3, a garment or a bag 2 x 2, a log or a stone 1 x 2. Only a 1 x 1 thing stacks. No larger than 4 x 3.
 - `food.satiety` - how much one fruit fills, 1 to 100. A redberry gives 4, a cooked berry mash 15.
 - `node.yield` - units the node gives before it is out, 1 to 20. One unit comes each work interval, and the node's `active_ms` is shared out among them, so a node worked to its end takes `active_ms`.
 - `node.active_ms` - how long the whole node takes to work to its end, from 1000 to 15000 ms (each unit takes its share). A better tool, a higher level and agility shorten it.
@@ -242,7 +243,7 @@ The check then asks one thing more: a try never loses value on average. Take the
 `content/core/recipes/reed-hat.json` makes a hat you wear while you gather. An item you wear has `wear`:
 
 - `wear.slot` - `head`, `top`, `legs`, `outfit` (the top and the legs at once), `feet`, `hands` (gloves), `jewelry` (two places), `hand` or `back`. A piece of class `garment` goes on the head, top, legs, outfit, feet, hands or back, a piece of class `jewelry` in a jewelry place, and the hand holds a tool.
-- `wear.places`, `wear.load_bonus` - a bag on the back: how many places it gives (no bag gives 12, a satchel 24), and for a frame bag how much it adds to the weight limit. Only a work piece on the back has them.
+- `wear.grid`, `wear.load_bonus` - a bag on the back: its grid in cells, `[columns, rows]` (no bag gives 4 x 3, a satchel 6 x 4, a frame pack 6 x 6), and for a frame bag how much it adds to the weight limit. Only a work piece on the back has them.
 - `wear.effects` - one or two small bonuses from a closed list: `gather_speed_pct`, `dig_speed_pct`, `craft_speed_pct`, `craft_chance_pct` and `rare_find_pct`. Each is a percent, each effect once, at most the cap of the item's tier (`wear_effect_max_pct`, `[5, 8, 12]` today: 5 at tier 1, 8 at tier 2, 12 at tier 3). The reed hat is tier 2 and gives 5.
 - `wear.set` - optional: an id of your own that two or more of your pieces name, and that fits on the character at once (one piece per place, two jewelry pieces at most). Declare the same id in a `sets/` row with the one worn `effect` and whole-number `value` that wearing every piece adds. The pieces' values plus that bonus cannot exceed the per-piece tier cap. The reed hat and reed sandals make `core/reed-walker`; its row adds 2 gathering points.
 - `wear.look` - a look shows and counts for nothing: no effects and no set.
@@ -250,7 +251,7 @@ The check then asks one thing more: a try never loses value on average. Take the
 - `bind` - on the item: `none` for everything found or made; only a look binds, and power is never bound (EQUIPMENT 3.6).
 - A `weapon` block, worn attributes (`wear.attrs`) and a garment trait (`wear.trait`) are in the schema and refused for now: each waits for what reads it.
 
-Worn items are work clothes. They help the work and never protect you from a hazard; no effect on the list does that. A worn item stays in your bag and comes off when it leaves. It takes no place while worn, and neither do two tools: the one in the hand (worn there, or else one from the bag) and one at the belt; every other tool takes a place, and the weight of all of them still counts. Other things of one kind share a place, up to `place_stack` (ten) to a place.
+Worn items are work clothes. They help the work and never protect you from a hazard; no effect on the list does that. A worn item stays in your bag and comes off when it leaves. It takes no cell while worn, and neither do two tools: the one in the hand (worn there, or else one from the bag) and one at the belt; every other tool takes its cells, and the weight of all of them still counts. Things of one cell share it, up to `place_stack` (ten) to a cell; a thing larger than one cell never stacks. The bag is a grid: a gain goes to the first free spot, rows top to bottom and cells left to right, and a thing with no spot of its size is refused.
 
 ### A tool
 
@@ -268,8 +269,8 @@ The trader buys a made tool for its share of the value. A tool you have been usi
 
 - `slot` - its place in the camp: `fire`, `storage`, `workshop` or `shelf`. One part stands in a slot at a time.
 - `provides` and `tier` - the station it works (`fire` or `workshop`) and at which tier, 1 when left out. A recipe runs at a built part that provides its station at the recipe's tier or higher; when two do, the one you stand next to does the craft.
-- `inputs` and `active_ms` - what building it takes; `bag_bonus` - optional extra places in the bag.
-- `upgrades` - optional: the part it is built over. That part has to stand first, and the new one replaces it. An upgrade stays in the same slot, provides the same station, and keeps at least the tier and the bag bonus of the part it replaces.
+- `inputs` and `active_ms` - what building it takes; `bag_rows` - optional extra rows in the bag grid.
+- `upgrades` - optional: the part it is built over. That part has to stand first, and the new one replaces it. An upgrade stays in the same slot, provides the same station, and keeps at least the tier and the bag rows of the part it replaces.
 
 The core's workshop climbs that way: the work stone (tier 1, four stones), the workbench over it (tier 2) and the workshop over the workbench (tier 3).
 
@@ -355,7 +356,7 @@ A race (`"type": "race"`) is chosen at the title. It is a fixed profile, never a
 - `home`: the race's two home attributes, each at 1 or more.
 - `grades`: how each world takes the race, `weak`, `normal` or `strong`. A world left out is `normal`; the valley is neutral to every race. Where the world under the player is strong, each home attribute rises by one; where it is weak, each drops by one, never below 0. Home is always `strong`. The core names four worlds: `valley`, `north`, `south` and `city`; a map or a region of it names its `world`.
 - `outfit`: up to three `{ "item", "qty" }` stacks put in the bag and worn on the first morning, one per place, tier 1, never a weapon and never a tool a wake pocket lays on its ground.
-- `body`: optional, one fact about the race's body with one or two effects from a closed list: `rest_mend_permille` (what a rest by a fire mends, against 1000), `food_fill_permille` (what food fills, against 1000), `pace_load_permille` (how heavy the load counts for pace, against 1000) and `bag_places` (places added in any bag). Each effect once.
+- `body`: optional, one fact about the race's body with one or two effects from a closed list: `rest_mend_permille` (what a rest by a fire mends, against 1000), `food_fill_permille` (what food fills, against 1000), `pace_load_permille` (how heavy the load counts for pace, against 1000) and `bag_columns` (columns added to any bag's grid). Each effect once.
 - `sprite`, `sprite_alt`: the figure the race is drawn with, and an optional second look.
 
 The check keeps the starts fair over every pair of a race and a wake pocket. Every pocket gives an axe before the first fire, on its ground or on a spot of its own, because the first fire is built from a felled oak; a shop sells an axe, so a worn-out one can be bought again; and the opening never asks for more logs than the oaks of a new valley give. Every race's attributes add up to 7. The race's outfit with the pocket's own finds is worth about the same for every pair (within 25 percent of the poorest), and every pair reaches the bridge with its axe in about the same time (within 50 percent of the fastest). A pocket's own spot gives one find at 100 percent, needs only a tool the pocket's ground lays, and lies within the senses of the race with the fewest on the road to the bridge, on a tile where x + y is even.
