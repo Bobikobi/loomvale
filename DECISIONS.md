@@ -6224,3 +6224,9 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Found:** the line called it a plate piece; hiding the objects one at a time showed the kit prop `tree_oak`. The plate's sheets and the index flags were not the cause. The art is unchanged: the unpainted door still shows the dark brown specks of the source.
 **Check:** `tools/test/painted-bark-specks.test.ts` fails a crown piece whose recolour leaves a bark pixel alone among leaves.
 Tree: none: rendering. Model: Claude Sonnet 5.5.
+
+## 2026-12-12 ✅ The oak's trunk was measured with the crown's specks in it: the look stays, its two tone bounds are named (the manager; amends 2026-12-06, the kit trees in the painting's ramps)
+**Found:** the guard of the 2026-12-06 pick measured the oak's trunk at L* 23.2 with the crown's stray bark specks counted as trunk. The real trunk is L* 19.1, on `develop` and after the speck mend alike: no trunk pixel changes.
+**What:** the look was judged by eye and does not change. `tools/test/painted-bark-kinds.test.ts` holds the oak by name at the measured gaps: at least 7 to the dead tree (7.15), at most 12 to the plate oak (11.56). Every other pair keeps the general bars.
+**Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
+**Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
