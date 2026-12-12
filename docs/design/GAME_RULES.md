@@ -418,18 +418,20 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   a bandage give health back (G32); they heal, they do not answer a hazard.
   Chance, where a rule has it, runs through the kernel's own random stream so
   the server at stage 2a can replay it. Road thieves wait for weapons (G35).
-  **Open point, for the stage where players see each other:** a fire a player
-  lights (a thrown torch on dry grass or reeds) can ruin another player's
-  place; what a lit fire may burn, what grows back and what a settlement is
-  safe from are not decided. Not asked of the owner yet.
+  **Shared-world boundary.** A fire lit by one player cannot permanently
+  damage another player's place (DECISIONS.md, 2026-12-05, the entry on
+  Sight). What a fire may burn temporarily and how it recovers remain open.
 - **G35 No fighting in the demo.** In the demo (stage 1) predators are hazards,
   not enemies: the answer is to run back to a safe place, never gear. Combat
   comes after the foundation, as a core part of the game (the owner, 19.10, in
   DECISIONS.md). Its frame is the owner's and he answered it on 20.10 (the
   five "Combat, round n" entries; [COMBAT.md](COMBAT.md)); G78, G81, G83, G84
-  and G86 carry his answers, and nothing of a fight is built before the
-  server and the presence relay. The start outfit carries no weapon (decision
-  42 of 22.10), and the road thieves of the boards entry wait for the fight.
+  and G86 carry his answers. The kernel's fight tick is built with
+  `combat.enabled` set to 0 (DECISIONS.md, 2026-11-14, "The fight's tick lands
+  in the kernel, off"). Enabling fights still follows the gated build order
+  after the server and the presence relay. The start outfit carries no
+  weapon (decision 42 of 22.10), and the road thieves of the boards entry
+  wait for the fight.
 
 - **G47 A watched road is a rule the eyes can read.** A predator that rounds
   after dark walks a closed loop at one pace, its place set by the clock; it
