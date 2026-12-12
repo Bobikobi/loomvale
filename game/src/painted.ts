@@ -1822,6 +1822,7 @@ export class PaintedMount {
   setEmitters(pieces: unknown, emitters: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
+    if ((pieces && !this.pictureIds) || (emitters && !this.emitters)) console.warn(`painted: ${this.scene.id}'s pieces or emitters file was refused, no painted lamps`);
   }
 
   /** The land's reflective pieces' data: its glass panes (painted-shine.json) and its lamp heads (derived from its emitters). */
@@ -5258,8 +5259,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<Rests>('rests.json').catch(() => undefined);
-  const pieces = read<unknown>('pieces.json').catch(() => undefined);
-  const emitters = read<unknown>('emitters.json').catch(() => undefined);
+  // the painted lamps come from these two: a land with none answers 404, and any other failure would put its lamps out with no word
+  const lampFile = (name: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, no painted lamps (${String(e)})`)));
+  const pieces = lampFile('pieces.json');
+  const emitters = lampFile('emitters.json');
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const woods = readWoods(base, q.has('nowoods'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
