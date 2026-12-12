@@ -766,6 +766,8 @@ export class WorldScene extends Phaser.Scene {
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
     yield;
     const read = this.b.params.light?.read;
+    // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
+    this.lamps.length = 0;
     if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: DEPTH.shade + 0.2 });
     yield;
     this.buildGround();
@@ -4708,12 +4710,13 @@ export class WorldScene extends Phaser.Scene {
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
 
-  /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
   private addLamp(l: Lamp): void {
     this.lamps.push(l);
     this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
   }
+
+  /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
 
   /**
    * The fires that light a painted land's pool now: a camp's built fire, and every fire on the map or of her own that burns, dimmed with its
@@ -4797,7 +4800,7 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, post: LAMP_POST.test(p.texture.key), view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => c);
   }

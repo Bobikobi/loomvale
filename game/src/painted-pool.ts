@@ -76,6 +76,8 @@ export interface PoolCaster {
   covers?: readonly (CasterCover & { key: string })[];
   /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
   steady?: boolean;
+  /** a lamp's post: its own lamp does not light it (pool-casters.ts readyLights) */
+  post?: boolean;
 }
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
@@ -458,7 +460,7 @@ export class PaintedPool {
       ct.place = place;
     }
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
-    const body = (this.bodyLight = lightBody(r, readyLights(r, lights), this.bodyLight));
+    const body = (this.bodyLight = lightBody(r, readyLights(r, lights, cs.post === true), this.bodyLight));
     if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
     const out = ct.u32;
     out.fill(0);

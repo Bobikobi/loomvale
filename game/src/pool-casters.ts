@@ -373,7 +373,7 @@ function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Om
 }
 
 const NORMAL = new Float64Array(3);
-/** A quarter tile in art px: a lamp's pool centre this close to a standing body's foot is that body's own (its post). */
+/** A quarter tile in art px: a lamp's pool centre this close to a lamp post's foot is that post's own lamp. */
 const OWN_POST = 16;
 /** The level table of a light that reaches no pixel of the body. */
 const NO_LIGHT = new Float32Array(0);
@@ -383,7 +383,7 @@ const NO_LIGHT = new Float32Array(0);
  * the body's mean shade (every other opaque pixel read). A pixel's light is its own shade against that mean, so the body keeps the pool's light on the whole and only
  * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her.
  */
-export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): ReadyLight[] {
+export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false): ReadyLight[] {
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
@@ -401,8 +401,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): Re
       sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
       n++;
     }
-    // a lamp lights not its own post (the body whose foot stands within a quarter tile of the lamp's pool centre): the light is in its glass, over the post, as a light's own post casts no shadow from it (light-layer.ts nightSun)
-    const own = Lt.high !== undefined && !r.lying && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST;
+    // a lamp lights not its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre): the light is in its glass, over the post, as a light's own
+    // post casts no shadow from it (light-layer.ts nightSun); any other body standing there takes the lamp's light
+    const own = post && Lt.high !== undefined && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST;
     return { x: Lt.x, y: Lt.y, ...L, table: own ? NO_LIGHT : smoothOf(Lt.R), mean: n ? sum / n : 0 };
   });
 }

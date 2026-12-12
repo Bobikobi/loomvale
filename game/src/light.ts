@@ -404,7 +404,8 @@ export function lampLights(
 ): { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] {
   const share = Math.round(poolAt(minute, 'lamp') * 20) / 20;
   if (share <= 0) return [];
-  const reach = (PAINTED_POOL.radius * PAINTED_LIGHTS.lamp.reach) / 4;
+  // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
+  const reach = lightNow(PAINTED_LIGHTS.lamp, FLAME_LEVELS).radius / 4;
   const out: { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
