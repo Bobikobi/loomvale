@@ -198,6 +198,22 @@ def main():
     sys.exit(0 if ok else 1)
 
 
+def tell_manager(new, drafts):
+    """A night that brought something: one line to the manager, who hands its drafts to a pull request.
+    The channel's file is named by FLOW_PENDING (local, outside git); without it the line goes to ALERT.txt."""
+    pushed = re.search(r"drafts pushed (\d+)", drafts)
+    if not new and not (pushed and int(pushed[1])):
+        return
+    who = ", ".join(f"{alias} {n}" for alias, n in new.items()) or "none"
+    line = f"{datetime.datetime.now():%d.%m %H:%M} FLOW nightly: {sum(new.values())} new ({who}); {drafts}\n"
+    try:
+        with open(os.environ["FLOW_PENDING"], "a") as f:
+            f.write(line)
+    except (KeyError, OSError):
+        with (ASSETS / "ALERT.txt").open("a") as f:
+            f.write(line)
+
+
 def count(name, ok, text):
     """Failed nights in a row, per account and for the drafts push; the second one raises the alert."""
     state_file = DAILY / "state.json"
@@ -216,11 +232,14 @@ def count(name, ok, text):
 
 def night(dry):
     accounts = json.loads((DAILY / "accounts.json").read_text())
-    parts, bad = [], False
+    parts, bad, new = [], False, {}
     for account in accounts:
         status, text = pull(account, dry)
         parts.append(f"{account['alias']}: {status} ({text})")
         print(parts[-1], flush=True)
+        found = re.search(r"\bnew (\d+)", text)
+        if found and int(found[1]):
+            new[account["alias"]] = int(found[1])
         bad |= status != "ok"
         if dry:
             continue
@@ -233,6 +252,7 @@ def night(dry):
     if not dry:
         count("drafts push", not drafts_bad, drafts)
         count("the run", True, "")
+        tell_manager(new, drafts)
     line = f"{datetime.datetime.now():%Y-%m-%d %H:%M} {'DRY ' if dry else ''}{'PROBLEM' if bad or drafts_bad else 'OK'} | " + " | ".join(parts + [drafts])
     with (DAILY / "flow-daily.log").open("a") as f:
         f.write(line + "\n")
