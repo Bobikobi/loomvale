@@ -6204,3 +6204,9 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Why kept:** the depth gate's normals-kit item names the bridge pieces, an unpainted land will place the kit bridge, and the run-on edges serve tiles later (queue line tiles-normals-name-clash). The maps serve unpainted places and the classic door once it lights kit images.
 **Retry when:** a lit door draws the kit bridge: shoot the bridge there before and after at 1:1.
 **Model:** Claude Opus 5.5 · branch feat/bridge-normals · stills `.scratch/n6/bridge-classic-*` and `.scratch/n6/bridge-*` (local).
+
+## 2026-12-12 ✅ The ring on the ground is a fight's mark alone: outside a fight nothing is drawn (the owner; amends 2026-12-08, the engraved rings, track #1220)
+**What:** the owner, 12.12: "give up the ring and use it only in fights as part of a buff". No ring under the figure, under what A would act on, under a hunting wolf or round a keeper. `TargetRings` draws only while `fight` is true (`game/src/target-ring.ts`); no fight stage exists yet, so nothing sets it. The A target is named by the action pill.
+**Why:** the owner's call on the live mark. The layer and both scenes' marks are kept whole for the fight buff and the school sigils. 3D: `/play3d/` still bobs its cone over the target; that door is paused.
+**Retry when:** the fight stage lands: it sets `fight`, and the buff joins the tree with the fight school. Tree: none: screen feedback.
+Model: Claude Sonnet 5.5.

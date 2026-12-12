@@ -2,6 +2,9 @@
  * The mark on the ground (#1220; the owner's pick of 08.12, the engraved sigil, with changes): two thin rings laid flat under the figure, under what A would act on and under a wolf that hunts
  * the figure, joined by straight lines into a lattice, with a small strong light inside the cuts and a slow glint travelling round it. It takes the place of the arrow over the head.
  *
+ * It is the fight's mark alone (the owner, 12.12: "give up the ring and use it only in fights as part of a buff"): outside a fight nothing is drawn (`TargetRings.fight`). No fight stage exists yet, so no
+ * door sets it; the layer is kept whole for the fight buff and the school sigils. The A target is named by the action pill.
+ *
  * The light is alive rather than clockwork (the owner, 08.12: "the gold's motion is still robotic"): the glint eases and hurries and swells and thins, the glow inside breathes
  * unevenly and the cut lines flicker a little, all seeded per ring, so no turn repeats the last. None of it is faster or brighter than the picked ring's.
  *
@@ -386,6 +389,8 @@ export class TargetRings {
   private readonly rings: Ring[] = [];
   /** the rings on the ground now: the grass reads it and lies under them */
   lying: readonly Lying[] = [];
+  /** whether a fight runs: the fight stage sets it, and outside one `show` draws nothing */
+  fight = false;
   private covers: Plant[] = [];
   private looked = -1;
 
@@ -407,6 +412,10 @@ export class TargetRings {
 
   /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. */
   show(at: readonly RingAt[], now: number, motion: boolean, lift = 0): void {
+    if (!this.fight) {
+      this.hide();
+      return;
+    }
     const zoom = this.scene.cameras.main.zoom;
     const covers = this.tall(now);
     at.forEach((spot, i) => {
