@@ -481,6 +481,8 @@ export class WorldScene extends Phaser.Scene {
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
   private campCycles = new Map<string, Cycle>();
   private campGlows = new Map<string, Glow>();
+  /** the camp fire's light in the light layer, on a painted land: the night pool lights its ground (fireLights), the layer casts the shadows of what stands in it (nightSun) */
+  private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
   private fogs: Phaser.GameObjects.Image[] = [];
   /** the cloud shade over the ground by day, one patch repeated, and the fog banks that lie in the valley (sky.ts) */
@@ -2091,6 +2093,8 @@ export class WorldScene extends Phaser.Scene {
         this.glows.push(glow);
         this.campGlows.set(id, glow);
       }
+      const light = app.painted ? this.light?.add({ kind: 'fire', x: cx, y: bottom - 4, on: false, ground: false }) : undefined;
+      if (light) this.campLights.set(id, light);
     }
   }
 
@@ -2993,6 +2997,8 @@ export class WorldScene extends Phaser.Scene {
       if (embers) this.setEmitting(embers, built);
       const glow = this.campGlows.get(id);
       if (glow) glow.lit = built;
+      const light = this.campLights.get(id);
+      if (light) light.on = built;
     }
     this.refreshNodes();
     this.refreshFires(s);

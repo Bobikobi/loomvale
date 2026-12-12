@@ -59,6 +59,8 @@ export interface Sun {
    * the footprint's depth at every angle. Absent or 0 is none (the day's sun has none: its shadow is the land's own and unchanged).
    */
   thick?: number;
+  /** by night, the light the pool adds at the caster's feet (light-layer.ts nightSun): its shadow takes that light away, so a painted land's plane is tinted from it (cast-layer.ts planeTint) */
+  add?: readonly [number, number, number];
 }
 
 /**
