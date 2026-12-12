@@ -1,14 +1,8 @@
 /**
- * The place a sprite's filter camera is centred on when its filter frame is bigger than the sprite's own frame (the see-through masks' bucket, painted.ts `bucketFilter`).
- * The camera (origin o, zoom z, set by Phaser's own focus) maps a point X of the world to (X - scroll - o W) z + o W, and `centerOn(c)` sets scroll = c - W / 2.
- * The sprite's origin P must land where its frame puts it inside the bigger filter, (W - w) / 2 + o w across (w the frame, W the filter, both in frame pixels).
+ * The filter camera of a sprite whose filter frame is bigger than the sprite's own frame (the see-through and grass masks' bucket, painted.ts `bucketFilter`).
+ * Phaser lays the filtered picture back with its pixel (origin x filter) on the sprite's position (Filters.renderWebGLFilters), and the masks are placed for a frame in the middle of the bucket.
+ * So the camera's origin is the fraction of the bucket at which the sprite's own origin pixel lies, and the centre is the one Phaser's own focus takes for the bare frame.
  */
-export function bucketCentre(pos: number, o: number, frame: number, filter: number, zoom: number): number {
-  return pos + (0.5 - o) * (filter - (filter - frame) / zoom);
-}
-
-/** where the camera puts the world point `x` on the filter's own pixels, for a camera centred on `centre` */
-export function cameraMaps(x: number, centre: number, o: number, filter: number, zoom: number): number {
-  const scroll = centre - filter / 2;
-  return (x - scroll - o * filter) * zoom + o * filter;
+export function bucketCamera(pos: number, o: number, frame: number, filter: number): { origin: number; centre: number } {
+  return { origin: ((filter - frame) / 2 + o * frame) / filter, centre: pos + (0.5 - o) * frame };
 }
