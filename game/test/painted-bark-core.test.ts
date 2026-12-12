@@ -69,6 +69,36 @@ describe('the kit piece in the painting\'s colours', () => {
     expect(has(ramps.leaf, 2 * w + 3)).toBe(true);
   });
 
+  it('a lone brown speck in a crown is a leaf, not bark: no red dot (the art dithers its trunk\'s browns into the foliage)', () => {
+    const { data, w, h } = oak();
+    const specks = [2 * w + 2, 2 * w + 4, 4 * w + 2, 4 * w + 4];
+    for (const i of specks) data.set([110, 66, 38, 255], i * 4);
+    const r = recolour(data, w, h, 'tree_oak', set);
+    const trunk = new Set(r.trunk);
+    for (const i of specks) {
+      expect(trunk.has(i)).toBe(false);
+      expect(ramps.leaf.some((c) => c[0] === r.data[i * 4] && c[1] === r.data[i * 4 + 1] && c[2] === r.data[i * 4 + 2])).toBe(true);
+    }
+    // the trunk below stays bark, and so does a lone pixel of it that no leaves surround
+    expect(trunk.has(7 * w + 3)).toBe(true);
+  });
+
+  it('a speck keeps its place in the bark\'s ranking: the trunk keeps the tone it had (the oaks\' trunks were set by eye, 06.12)', () => {
+    // the same six lighter browns in the crown, once as lone specks and once as one patch: both rank above the trunk
+    const tree = (lighter: [number, number][]): Uint8ClampedArray => {
+      const data = new Uint8ClampedArray(12 * 12 * 4);
+      for (let i = 0; i < 12 * 12; i++) data.set(i < 8 * 12 ? [60, 130, 30, 255] : [80, 50, 30, 255], i * 4);
+      for (const [x, y] of lighter) data.set([150, 100, 60, 255], (y * 12 + x) * 4);
+      return data;
+    };
+    const lone = recolour(tree([[2, 2], [5, 2], [8, 2], [2, 5], [5, 5], [8, 5]]), 12, 12, 'tree_oak', set);
+    const patch = recolour(tree([[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]]), 12, 12, 'tree_oak', set);
+    const inTrunk = (10 * 12 + 5) * 4;
+    expect([...lone.data.slice(inTrunk, inTrunk + 3)]).toEqual([...patch.data.slice(inTrunk, inTrunk + 3)]);
+    // and the speck takes the colour of the leaves beside it
+    expect([...lone.data.slice((2 * 12 + 2) * 4, (2 * 12 + 2) * 4 + 3)]).toEqual([...lone.data.slice((2 * 12 + 1) * 4, (2 * 12 + 1) * 4 + 3)]);
+  });
+
   it('a piece with no plan comes back as it was, and a berry\'s red stays', () => {
     const { data, w, h } = oak();
     expect(Array.from(recolour(data, w, h, 'standing_stone', set).data)).toEqual(Array.from(data));
