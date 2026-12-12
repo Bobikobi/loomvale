@@ -203,7 +203,7 @@ describe('the sheen that moves', () => {
     expect(SWEEP.duty / perSecond).toBeGreaterThan(0.3);
     expect(SWEEP.duty / perSecond).toBeLessThan(0.6);
   });
-  const valley = { windows: (data as unknown as Record<string, ShineData>)['valley-v1']!.windows, lamps: lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED, data['valley-v1'].lampOrder) };
+  const valley = { windows: (data as unknown as Record<string, ShineData>)['valley-v1']!.windows, lamps: lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED) };
   /** every window and lantern of the valley as [its column, its row] in world px (the painted land lies one tile in, 4 art px to a world px), in `piecesOf`'s key order */
   const spots: [number, number][] = [...valley.windows.map(([x, y, w, h]): [number, number] => [16 + (x + w / 2) / 4, 16 + (y + h / 2) / 4]), ...valley.lamps.map(([x, y]): [number, number] => [16 + x / 4, 16 + y / 4])];
   test('the sheen peaks beside the figure, never behind it: 1.5 to 4 figure widths before the piece or past it, and a walk out and back returns it', () => {

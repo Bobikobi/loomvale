@@ -8,7 +8,6 @@ import { PLACED, TYPED } from './valley-lamps';
 
 const emitters = parseEmitters(emittersFile, 'valley-v1')!;
 const pieces = parsePieces(piecesFile, 'valley-v1')!;
-const lampOrder = shineData['valley-v1'].lampOrder;
 
 describe('the valley\'s emitters (objlib step 2)', () => {
   test('the file is the land\'s: 9 lamps, each of a piece the pieces file names, the light\'s point inside its lit box', () => {
@@ -27,9 +26,17 @@ describe('the valley\'s emitters (objlib step 2)', () => {
   });
 
   test('the lamp list the engine derives equals the 9 typed triples exactly, byte for byte and in their order', () => {
-    expect(lampHeads(emitters, pieces, PLACED, lampOrder)).toEqual(TYPED);
+    expect(lampHeads(emitters, pieces, PLACED)).toEqual(TYPED);
     // each lamp's pool row is the typed one, not the piece's own lowest row (foot_piece differs by 0 to 5 px: a finding for its own change, with a picture)
     expect(Object.values(emitters.emitters).map((l) => l[0]!.foot_piece - l[0]!.foot).sort()).toEqual([0, 1, 1, 2, 2, 3, 4, 5, 5]);
+  });
+
+  test('the file carries the order: the 9 ids once each, and the order bites (scene-number order lists another sequence)', () => {
+    expect(emitters.order).toHaveLength(9);
+    expect([...emitters.order!].sort()).toEqual(Object.keys(emitters.emitters).sort());
+    const withoutOrder = lampHeads({ ...emitters, order: undefined }, pieces, PLACED);
+    expect(withoutOrder).not.toEqual(TYPED);
+    expect([...withoutOrder].sort()).toEqual([...TYPED].sort());
   });
 
   test('pieces no order names come in scene-number order, whatever order the objects arrive in; a land without either file has no lamp', () => {
@@ -54,5 +61,9 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [{ ...e, row: 'sun' }] } })).toBeUndefined();
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [{ ...e, at: [1.5, 2] }] } })).toBeUndefined();
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] } })).toBeDefined();
+    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: [id] })).toBeDefined();
+    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: [id, id] })).toBeUndefined();
+    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: ['0123456789ab'] })).toBeUndefined();
+    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: 'x' })).toBeUndefined();
   });
 });

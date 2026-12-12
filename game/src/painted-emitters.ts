@@ -26,6 +26,11 @@ export interface Emitters {
   format: 1;
   scene: string;
   emitters: Record<string, Emitter[]>;
+  /**
+   * The piece ids in the order the land lists its lights, when the file gives one (the index keeps each light's place on its emitter): the sheen takes each light's side and
+   * offset from its place in the list, and in scene-number order two pairs of one frame peak together. Not the key order of `emitters`, which is sorted by id.
+   */
+  order?: string[];
 }
 
 const ROWS = new Set(['lamp', 'torch', 'brazier', 'fire']);
@@ -38,6 +43,7 @@ export function parseEmitters(raw: unknown, scene?: string): Emitters | undefine
   const p = raw as Partial<Emitters> | null;
   if (!p || p.format !== 1 || typeof p.scene !== 'string' || (scene !== undefined && p.scene !== scene)) return undefined;
   if (!p.emitters || typeof p.emitters !== 'object' || Array.isArray(p.emitters)) return undefined;
+  if (p.order !== undefined && (!Array.isArray(p.order) || !p.order.every((id) => typeof id === 'string' && ID.test(id) && Array.isArray(p.emitters![id])) || new Set(p.order).size !== p.order.length)) return undefined;
   for (const [id, list] of Object.entries(p.emitters)) {
     if (!ID.test(id) || !Array.isArray(list)) return undefined;
     for (const e of list as Partial<Emitter>[]) {
@@ -48,13 +54,14 @@ export function parseEmitters(raw: unknown, scene?: string): Emitters | undefine
 }
 
 /**
- * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, from each placed piece's corner: the pieces `order` names first, in its
- * order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held
+ * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, from each placed piece's corner: the pieces the file's `order` names first,
+ * in its order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held
  * until the index took them over.
  */
-export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[], order: readonly string[] = []): [number, number, number][] {
+export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[]): [number, number, number][] {
   const out: [number, number, number][] = [];
   if (!emitters || !pieces) return out;
+  const order = emitters.order ?? [];
   const rank = (i: number): number => {
     const at = order.indexOf(pieceOf(pieces, i) ?? '');
     return at < 0 ? order.length : at;
