@@ -6,6 +6,7 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
+import { SQUASH } from './ring';
 import { BANK_NIGHT_LIFT } from './sky';
 
 /** A minute of the day, 0 to 1439. */
@@ -360,8 +361,11 @@ export const POOL_DITHER = 0.03;
 /** What gives light, and so how big its pool is and the hour it paints from. */
 export type LightKind = 'lamp' | 'window' | 'fire';
 
-/** A pool's radii in tiles, across and down: a lamp 1.5, a fire 2, a lit window an ellipse on the ground in front of its wall. */
-export const POOL_RADIUS: Readonly<Record<LightKind, readonly [number, number]>> = { lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.625] };
+/**
+ * A pool's radii in tiles, across and down: a lamp 1.5, a fire 2, a lit window an ellipse on the ground in front of its wall, as tall as the
+ * game's slant makes a circle on the ground (ring.ts SQUASH, the engine's 0.5: it was 0.625, a slant of 38.7 degrees no other ellipse in the game keeps).
+ */
+export const POOL_RADIUS: Readonly<Record<LightKind, readonly [number, number]>> = { lamp: [1.5, 1.5], fire: [2, 2], window: [1, SQUASH] };
 
 /** The standing lamp's warm light and shade relief share one falloff. `d` is a fraction of the pool radius. */
 export function lampPoolWeight(d: number): number {
