@@ -11,6 +11,7 @@ import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -649,5 +650,43 @@ describe('a lamp lights not its own post (#1204, the lamps in the pool)', () => 
   });
   test('a body that is not a post, standing at the lamp\'s foot (her, an animal, a tree), takes its light', () => {
     expect(lit(lamp(200, 60), false)).toBeGreaterThan(0);
+  });
+});
+
+describe('the night contact under a standing body (track #1204 contact step 1)', () => {
+  // a body 6 art px wide and 10 high, its feet on land row 109, standing at land x 100..105
+  const body = (lying = false): CasterRaster => {
+    const w = 6, h = 10;
+    const mask = new Uint8Array(w * h).fill(1);
+    return { x: 100, y: 100, w, h, foot: 110, mask, n: new Float32Array(w * h * 3), cx: 103, cy: 105, count: w * h, lying };
+  };
+  const lamp = (x: number, y: number, R = 120): CasterLight => ({ x, y, R, held: false });
+  const keepAt = (s: ContactShade, gx: number, gy: number) => s.keep[(gy - s.y) * s.w + (gx - s.x)]!;
+
+  test('a lying body casts none, nor a body no light reaches', () => {
+    expect(contactShade(body(true), [lamp(103, 140)])).toBeUndefined();
+    expect(contactShade(body(), [lamp(103, 400)])).toBeUndefined();
+    expect(contactShade(body(), [])).toBeUndefined();
+  });
+
+  test('the ground keeps least of the lift at the feet, all of it past the reach', () => {
+    const s = contactShade(body(), [lamp(103, 160)])!;
+    const lean = s.turn >= 0 ? CONTACT.lean : 0;
+    expect(s).toBeDefined();
+    // the light is straight below: the shade leans up, away from it
+    expect(s.turn).toBe(6);
+    const at = keepAt(s, 103, 109 - lean);
+    expect(at).toBe(Math.round(255 * (1 - CONTACT.share)));
+    expect(keepAt(s, 105 + CONTACT.reach + 1, 109 - lean)).toBe(255);
+    // fading outward
+    expect(keepAt(s, 107, 109 - lean)).toBeGreaterThan(at);
+  });
+
+  test('it leans away from the light that holds the feet', () => {
+    const right = contactShade(body(), [lamp(140, 109)])!;
+    const left = contactShade(body(), [lamp(60, 109)])!;
+    // a light on the right pushes the darkest column left of the body's own right edge, and the other way round
+    expect(keepAt(right, 101, 109)).toBeLessThan(keepAt(left, 101, 109));
+    expect(keepAt(left, 106, 109)).toBeLessThan(keepAt(right, 106, 109));
   });
 });

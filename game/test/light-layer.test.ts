@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1 } } }));
 
-import { LightLayer } from '../src/light-layer';
+import { LightLayer, NIGHT_THICK } from '../src/light-layer';
+import { planeTint } from '../src/cast-layer';
 import { HEAD_GLOW, tableOf, type LightKey } from '../src/light';
 
 /** a render texture that keeps the commands since its last clear/fill (what it holds), and counts its renders */
@@ -109,4 +110,40 @@ describe('the light layer redraws each texture on its own inputs', () => {
     n.layer.update(1340, n.view(), { x: 300, y: 200 }, 16.7, false);
     expect(counts(n)).toEqual([2, 2]);
   });
+});
+
+describe('a shadow in a pool by night takes the pool\'s light away (track #1204 contact)', () => {
+  // the painted land's night tint (painted.ts shadowTintOf): the flat ground's light over that light and the pool's
+  const flat = [0.05, 0.06, 0.1];
+  const tintOf = (add: readonly number[]) => flat.map((b, c) => b / (b + add[c]!));
+  const pack = (t: number[]) => (Math.round(t[0]! * 255) << 16) | (Math.round(t[1]! * 255) << 8) | Math.round(t[2]! * 255);
+
+  test('a body in a lit lamp pool at 22:30 gets the light the pool adds at its feet', () => {
+    const n = night();
+    const sun = n.layer.nightSun(420 + 12, 90 + 4, 1350, 0.3);
+    expect(sun?.add).toBeDefined();
+    for (const c of sun!.add!) expect(c).toBeGreaterThan(0);
+    // nearer the lamp the pool adds more
+    const near = n.layer.nightSun(420 + 6, 90 + 2, 1350, 0.3)!;
+    expect(near.add![0]).toBeGreaterThanOrEqual(sun!.add![0]);
+  });
+
+  test('the plane is tinted from that light by night, below white in every channel; by day it keeps the day\'s tint', () => {
+    const n = night();
+    const add = n.layer.nightSun(420 + 12, 90 + 4, 1350, 0.3)!.add;
+    const tint = planeTint(false, 0xffffff, add, (a) => pack(tintOf(a)));
+    for (const c of [(tint >> 16) & 255, (tint >> 8) & 255, tint & 255]) expect(c).toBeLessThan(255);
+    expect(planeTint(true, 0xa0a4ab, add, (a) => pack(tintOf(a)))).toBe(0xa0a4ab);
+    // outside every pool nothing casts, and the plane keeps the day's tint
+    expect(n.layer.nightSun(900, 900, 1350, 0.3)).toBeUndefined();
+    expect(planeTint(false, 0xffffff, undefined, (a) => pack(tintOf(a)))).toBe(0xffffff);
+  });
+});
+
+test('a night sun lays the footprint across the ground, so a light level with a post casts a band, not a ruled line', () => {
+  const n = night();
+  const s = n.layer.nightSun(420 + 12, 90, 1350, 0.3);
+  expect(s?.thick).toBe(NIGHT_THICK);
+  // the pool's contact is the ground's at the feet: the cast lays none of its own (cast.ts Sun.soft)
+  expect(s?.soft).toBe(true);
 });
