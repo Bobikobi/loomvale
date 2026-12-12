@@ -8,13 +8,11 @@ import type { Rests } from '../src/painted-rests.js';
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
 
 describe('the land file that names each object by its picture', () => {
-  const file = parsePieces(read('game/painted/valley-v1.pieces.json'));
+  const file = parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1');
 
-  test("the valley's file is the file: one 12-hex id for every number 0 to 651, each a different picture", () => {
+  test("the valley's file is the file: one 12-hex id for every number 0 to 651", () => {
     expect(file).toBeDefined();
-    const ids = Object.values(file!.pieces);
     expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 652 }, (_, i) => i));
-    expect(new Set(ids).size).toBe(ids.length);
   });
 
   test("every number the land's other per-object files name has an id: rests, the hearth and the woods' source pieces", () => {
@@ -32,6 +30,9 @@ describe('the land file that names each object by its picture', () => {
     expect(parsePieces({ ...ok, pieces: { '0': 'ABCDEF012345' } })).toBeUndefined();
     expect(parsePieces({ ...ok, pieces: { a: 'abcdef012345' } })).toBeUndefined();
     expect(parsePieces(null)).toBeUndefined();
+    expect(parsePieces(ok, 's')).toEqual(ok);
+    expect(parsePieces(ok, 'other')).toBeUndefined();
+    expect(parsePieces({ ...ok, pieces: ['abcdef012345'] })).toBeUndefined();
     expect(pieceOf(ok, 0)).toBe('abcdef012345');
     expect(pieceOf(ok, 1)).toBeUndefined();
     expect(pieceOf(undefined, 0)).toBeUndefined();

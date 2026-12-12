@@ -14,10 +14,11 @@ export interface Pieces {
 
 const ID = /^[0-9a-f]{12}$/;
 
-/** The land's file from its parsed json, or undefined when it is not the file (wrong format, an id that is not 12 hex, a key that is not a number). */
-export function parsePieces(raw: unknown): Pieces | undefined {
+/** The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's when `scene` is given, a list instead of a map, an id that is not 12 hex, a key that is not a number). */
+export function parsePieces(raw: unknown, scene?: string): Pieces | undefined {
   const p = raw as Partial<Pieces> | null;
-  if (!p || p.format !== 1 || typeof p.scene !== 'string' || !p.pieces || typeof p.pieces !== 'object') return undefined;
+  if (!p || p.format !== 1 || typeof p.scene !== 'string' || (scene !== undefined && p.scene !== scene)) return undefined;
+  if (!p.pieces || typeof p.pieces !== 'object' || Array.isArray(p.pieces)) return undefined;
   for (const [k, v] of Object.entries(p.pieces)) if (!/^\d+$/.test(k) || typeof v !== 'string' || !ID.test(v)) return undefined;
   return p as Pieces;
 }
