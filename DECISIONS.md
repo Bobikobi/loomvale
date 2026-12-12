@@ -6265,3 +6265,29 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **What:** the look was judged by eye and does not change. `tools/test/painted-bark-kinds.test.ts` holds the oak by name at the measured gaps: at least 7 to the dead tree (7.15), at most 12 to the plate oak (11.56). Every other pair keeps the general bars.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
+
+## 2026-12-12 ✅ The figure stays 67 art px tall and becomes the new dressed figure, drawn on the world's 3 px grid; the base body's pixel was uneven after all (the owner; amends 2026-12-07 "The figure stands at 67 art px")
+**What:** the owner's pick on the hub card figure-size-1212 (12.12 18:10, "מאשר המלצת 67"). Frame: `docs/design/frames/2026-12-12-figure-67-new.webp` (the town stairs at 13:00, 1920x1080, one art pixel to three device pixels, real GPU). The card showed three stills from one build, made on a local trial branch that never became a PR:
+- today's bare base body at 67;
+- the new dressed figure at 67, the front view the owner picked on 07.12 (queue figures-look-gemini), drawn by PixelLab's faithful job from a 268 px reduction (the recipe of #659);
+- the same figure at 50.
+
+`FIGURE_ART_H` stays 67. The new figure is drawn at fit 1000, so one of her pixels is one art pixel.
+**Result:** the share of the figure's colour edges on the world's 3 px phase was 34.08% for today's body, 87.74% for the new figure at 67 and 95.82% at 50 (a grass patch reads 82.45%).
+- At 67 she has a 7 px face with two 1x1 eyes, a 1 art px outline, and a head that is 0.194 of her height.
+- At 50 the face is 5 px with no readable eye, and the dress merges into three materials.
+- Not yet passed at 67: 76.8% of her pixels sit in single-pixel runs, so the leather is grainy. She shows 5 of the 6 materials asked for, and the dark leather meets the outline at the arms and legs.
+
+**Correction to 2026-12-07:** its Open line says "no kit pixel is uneven now". That is wrong for the base body. Its clips are fit 698 of a 128 px sheet (`human_hit_front`, `fit_permille` 698 in `content/kit/core/kit.json`), so one drawn pixel is 2.09 device px at 1080.
+- On the camp noon still, 49-54% of her edges sat on the world's phase, against 100% for the grass and the totem.
+- Her colour runs averaged 1.8 (face) to 2.26 (torso), against the world's 2.74-3.11.
+
+The frame rule's premise is corrected. The uneven pixel goes away with the new figure.
+**Next:** a clean redraw at 67 on the same drawer:
+- at most 1 in 3 dress pixels a single speck;
+- at least 6 materials, each pair at ΔE 10 or more;
+- on 90% of the outline, the pixel inside it at least 25 luma above the ink.
+
+Then the same still is taken again. After that come her sheets (stand, walk, run, hits) for the new body.
+**Retry when:** the drawer cannot pass the grain bar; or the houses step finds the doors too small beside her (the Open of 2026-12-07 stands).
+**Model:** Claude Opus 5.5 (the manager) · trials on Codex · Tree: none: a record of the figure's look; nothing a player grows in changes.
