@@ -70,7 +70,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach } from '../pool-casters';
+import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -4783,12 +4783,35 @@ export class WorldScene extends Phaser.Scene {
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
       bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b });
     }
-    return bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
+    const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b) };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
+    return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => c);
+  }
+
+  /**
+   * The painted land's own standing pieces a light reaches (a house, a ruin, a tree of the plate: painted.ts `pieceCasters`), lit by their relief like the kit's pieces (#1204
+   * step 4c). A piece's maps are read once, two pieces a frame at most; `?hold=noplatecast` leaves them to the ground's light, as before.
+   */
+  private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
+    const painted = app.painted;
+    if (!painted) return [];
+    const pieces = painted.pieceCasters(this.cameras.main.worldView);
+    const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh, depth: p.spr.depth, p })), lights, POOL_ART);
+    const budget = { left: 2 };
+    const out: (PoolCaster & { depth: number })[] = [];
+    for (const { p } of reached) {
+      const maps = painted.pieceMaps(p.i, budget);
+      if (!maps) continue;
+      const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
+      // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
+      const covers = this.coversOf(p.spr, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true });
+    }
+    return out;
   }
 
   /**

@@ -8,7 +8,7 @@
  * refills a light's box: only its own rectangle is worked.
  */
 import type { GradeTop } from './grade-shader';
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -22,6 +22,8 @@ export interface SheetMaps {
   colours?: SheetColours;
   /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, `glowOf`): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
+  /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
+  full?: boolean;
 }
 
 /**
@@ -58,6 +60,25 @@ export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | un
   const pal = new Uint8Array(list.length * 3);
   list.forEach((c, k) => pal.set([c >>> 16, (c >>> 8) & 0xff, c & 0xff], k * 3));
   return { idx: list.length <= 256 ? Uint8Array.from(wide) : wide, pal };
+}
+
+/** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
+let near: Uint8Array | undefined;
+
+/**
+ * The colours of a picture that is painted, not drawn in a palette (a painted land's piece may show more colours than SheetColours holds): its own when they fit
+ * (`coloursOf`), else each pixel's colour at five bits a channel, at most 4 levels off its own, which the knee reads as well.
+ */
+export function coloursNear(rgba: ArrayLike<number>, n: number): SheetColours {
+  const own = coloursOf(rgba, n);
+  if (own) return own;
+  if (!near) {
+    near = new Uint8Array(32768 * 3);
+    for (let k = 0; k < 32768; k++) near.set([((k >> 10) << 3) | 4, (((k >> 5) & 31) << 3) | 4, ((k & 31) << 3) | 4], k * 3);
+  }
+  const idx = new Uint16Array(n);
+  for (let i = 0; i < n; i++) idx[i] = ((rgba[i * 4]! >> 3) << 10) | ((rgba[i * 4 + 1]! >> 3) << 5) | (rgba[i * 4 + 2]! >> 3);
+  return { idx, pal: near };
 }
 
 /** Which pixels of a sheet (RGBA) are drawn in GLOW_RAMP: one byte a pixel, 1 for a flame's. */
@@ -209,8 +230,8 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       if (at < 0) continue;
       const px = at % maps.aw;
       const py = (at - px) / maps.aw;
-      const nx = Math.min(maps.nw - 1, px >> 1);
-      const ny = Math.min(maps.nh - 1, py >> 1);
+      const nx = Math.min(maps.nw - 1, maps.full ? px : px >> 1);
+      const ny = Math.min(maps.nh - 1, maps.full ? py : py >> 1);
       const q = (ny * maps.nw + nx) * 4;
       const k = j * w + i;
       r.mask[k] = 1;
@@ -622,3 +643,40 @@ export function casterSlots(keys: readonly string[], held: string[]): number[] {
   return out;
 }
 
+
+/** A light as a steady body reads it: kind, place on the land's art grid, whether she holds it, and its share of the row's strength (a fire's burn stage). */
+export interface SteadyLightIn {
+  kind: PaintedLightKind;
+  x: number;
+  y: number;
+  held?: boolean;
+  share?: number;
+}
+
+/**
+ * The lights a piece that never moves (a plate piece, `PoolCaster.steady`) is lit by: each light at its steady level (flame level 0), so a flame's flicker never lights the piece
+ * again; the flicker stays on the ground's pool (#1204 step 4c, the manager's ruling of 12.12). `key` changes only when a light comes or goes, moves an art pixel, its burn stage
+ * (share) or the hour's light (`base`, `night`) moves the gain a step of 255, or the tail (the grade, the body's top) changes.
+ */
+export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string } {
+  const all: CasterLight[] = [];
+  const gains: [number, number, number][] = [];
+  const parts: string[] = [];
+  for (const l of lights) {
+    const row = PAINTED_LIGHTS[l.kind];
+    const now = lightNow(row, 0);
+    const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true });
+    gains.push(g);
+    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+  }
+  return { all, gains, key: `${parts.join(';')}|${tail}` };
+}
+
+/**
+ * A cover's key as a steady piece reads it: a leaning piece's lean frame on the wind sheet (`painted:wind@<unit>#<piece>:<lean>`), a grass blade's lean frame and its own cut copy at that lean (`painted:blades:<kind>:<lean>[:c<T|S><x>:<y>]`, the pixels a placed thing stands in cleared, painted-blades.ts bladeTex) left out, so a blade swaying in front of a plate piece does not light the
+ * piece again each lean. The cut is the blade's frame at the piece's last fill; a lean moves a blade's edge by an art pixel at most (painted-blades-core.ts).
+ */
+export function steadyCoverKey(key: string): string {
+  return key.replace(/^painted:blades:(\d+):-?\d+(?::c[TS]\d+:\d+)?/, 'painted:blades:$1:~').replace(/^(painted:wind@[^#]*#\d+):-?\d+/, '$1:~');
+}

@@ -4,13 +4,13 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, LYING_PIECES, bodiesInReach, casterKey, casterSlots, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -544,6 +544,73 @@ describe("a sheet's colours kept as an index a pixel (code review of #1259: memo
     const col = coloursOf(rgba, n)!;
     expect(col.idx).toBeInstanceOf(Uint16Array);
     expect([col.pal[col.idx[299]! * 3], col.pal[col.idx[299]! * 3 + 1]]).toEqual([299 & 0xff, 1]);
+  });
+});
+
+describe("a painted land's pieces as casters (#1204 step 4c)", () => {
+  test("a relief at the sheet's own size is read a normal a pixel, not at half", () => {
+    // 8 x 8 pixels, the left half turned left and the right half right, at full size
+    const w = 8;
+    const normal = new Uint8ClampedArray(w * w * 4);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) normal.set([x < w / 2 ? 40 : 215, 128, 200, 255], (y * w + x) * 4);
+    const maps: SheetMaps = { normal, nw: w, nh: w, alpha: new Uint8Array(w * w).fill(255), aw: w, ah: w, full: true };
+    // one texel a pixel: the land's art grid at the sheet's own pixels
+    const r = rasterCaster({ bx: 0, by: 0, bw: w, bh: w, cutX: 0, cutY: 0, cutW: w, cutH: w, flipX: false, footY: w }, maps, 1, 0, 0);
+    expect(r.n[(3 * r.w + 3) * 3]!).toBeLessThan(-0.5);
+    expect(r.n[(3 * r.w + 4) * 3]!).toBeGreaterThan(0.5);
+  });
+
+  test('a painted picture with more colours than a palette holds keeps each one within 4 levels', () => {
+    const n = 70000;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([i & 255, (i >> 8) & 255, (i >> 16) * 90, 255], i * 4);
+    expect(coloursOf(rgba, n)).toBeUndefined();
+    const c = coloursNear(rgba, n);
+    for (const i of [0, 1, 12345, 69999]) {
+      for (let ch = 0; ch < 3; ch++) expect(Math.abs(c.pal[c.idx[i]! * 3 + ch]! - rgba[i * 4 + ch]!)).toBeLessThanOrEqual(4);
+    }
+    // a picture that fits keeps its own colours exactly
+    expect(coloursNear(rgba, 100)).toEqual(coloursOf(rgba, 100));
+  });
+});
+
+describe('a steady piece reads its lights at their steady level (#1204 step 4c, the cost of the plate pieces)', () => {
+  const base = [0.18, 0.2, 0.3];
+  const fire = { kind: 'fire' as const, x: 400, y: 300 };
+  test('a flame that flickers moves the pool, never the steady key: fifteen seconds of flicker at the camp light no piece again', () => {
+    const row = PAINTED_LIGHTS.fire;
+    const levels = new Set<number>();
+    const keys = new Set<string>();
+    for (let ms = 0; ms <= 15_000; ms += 50) {
+      levels.add(lightNow(row, flameLevel(row, ms, 3)).radius);
+      // the inputs a frame hands over: the lights' places, burn stage and the hour; the flame's level is not one of them
+      keys.add(steadyLights([fire, { kind: 'lantern', x: 420, y: 310, held: true }], base, 1, 'g').key);
+    }
+    expect(levels.size).toBeGreaterThan(1);
+    expect(keys.size).toBe(1);
+    const s = steadyLights([fire], base, 1, 'g');
+    expect(s.all[0]!.R).toBe(lightNow(row, 0).radius);
+  });
+  test('it changes when a light comes, moves an art pixel, burns down a stage, or the hour steps the gain', () => {
+    const k = (ls: Parameters<typeof steadyLights>[0], night = 1) => steadyLights(ls, base, night, 'g').key;
+    const at = k([fire]);
+    expect(k([fire, { kind: 'lamp', x: 10, y: 10 }])).not.toBe(at);
+    expect(k([{ ...fire, x: 401 }])).not.toBe(at);
+    expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
+    expect(k([fire], 0.5)).not.toBe(at);
+    expect(k([fire], 0.9999)).toBe(at);
+  });
+});
+
+describe("a steady piece's covers", () => {
+  test("a blade's or a leaning piece's lean is left out of its key; its kind and its place stay", () => {
+    expect(steadyCoverKey('painted:blades:4:-1:cT67:122#__BASE#1@854,835,30,20')).toBe(steadyCoverKey('painted:blades:4:0:cT67:122#__BASE#1@854,835,30,20'));
+    expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:2:0#__BASE#1@844,833,30,20'));
+    expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:4:0#__BASE#1@845,833,30,20'));
+    expect(steadyCoverKey('painted:blades:2:0:cT68:122#__BASE#0@869,837,30,16')).toBe(steadyCoverKey('painted:blades:2:0#__BASE#0@869,837,30,16'));
+    // a bush or tree leaning on the wind sheet: its lean is left out too, its piece and place stay
+    expect(steadyCoverKey('painted:wind@0,0#248:2#0@838,754,76,92')).toBe(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92'));
+    expect(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92')).not.toBe(steadyCoverKey('painted:wind@0,0#249:0#0@838,754,76,92'));
   });
 });
 
