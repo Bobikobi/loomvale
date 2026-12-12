@@ -3,6 +3,7 @@
  * both over the ground plate that carries the picture's own water. Built by the mount for a land whose scene has water and no river course.
  */
 import * as Phaser from 'phaser';
+import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
 import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
@@ -58,6 +59,7 @@ export class StillWater {
   private visible = true;
   private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0 };
   private fade = 0;
+  private dashView = 0;
 
   /**
    * @param world the scene the mount lives in
@@ -160,7 +162,7 @@ export class StillWater {
               set('uL', this.light.dir);
               set('uSparkle', this.light.sparkle);
               set('uDash', this.dash);
-              set('uTravel', this.travel);
+              set('uDashView', this.dashView);
               set('uWarm', this.light.warm);
               set('uNoon', this.light.noon);
               set('uLane', this.lane() ? this.light.lane : 0);
@@ -194,11 +196,15 @@ export class StillWater {
     this.units.delete(key);
   }
 
-  /** The hour: the flat ground light, the sun, the sun's road, and how much a shadow takes off the lights (`fade`, the mount's). */
-  /** the strength of the river's moving dashes of light (0 none) and the view's travel in sweep cycles; the painted mount sets them every frame */
+  /** The strength of the river's moving dashes of light (0 hides them). */
   dash = 0;
-  travel = 0;
 
+  /** Project the camera centre relative to the plate's origin, in sweep cycles. */
+  setView(x: number, y: number): void {
+    this.dashView = sweepAxisOf(x - this.at[0], y - this.at[1]) / SWEEP.span;
+  }
+
+  /** The hour: the flat ground light, the sun, the sun's road, and how much a shadow takes off the lights (`fade`, the mount's). */
   setHour(l: Hour, fade: number): void {
     this.light = stillLightOf(l);
     this.fade = fade;
