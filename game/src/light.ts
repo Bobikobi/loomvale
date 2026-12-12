@@ -41,13 +41,15 @@ export const PAINTED_POOL = {
   grain: 4,
   radius: 125,
   /**
-   * step edges as shares of the full radius, and the share of the core's light each step keeps. Round four (13.11): seven steps of 0.14 to 0.18 of the core instead of six of
-   * up to 0.23, a dither band of 8 art px, and every boundary wanders: its radius is the nominal one plus `jitter` (a sum of three smooth waves of the angle, a phase of its
-   * own per boundary), so no step is a circle; the outermost nominal edge leaves room for the wanderings inside the full radius.
+   * step edges as shares of the full radius, and the share of the core's light each step keeps. Round four (13.11) had seven steps of 0.14 to 0.18 of the core and a dither
+   * band of 8 art px: the bands lay over 59% of the pool, and two levels 11 to 19% of the light apart, mixed in a 4 x 4 cell, read at 1:1 as a fine dot grid over the lit ground
+   * (track #1204, the manager's measure). Now fourteen steps on the same curve (each step's level read off the old one at the step's middle), 5 to 9% of the light apart and
+   * 4.8 art px wide, meeting in a narrow band. Every boundary still wanders: its radius is the nominal one plus `jitter` (a sum of three smooth waves of the angle, a phase of
+   * its own per boundary), so no step is a circle; the outermost nominal edge leaves room for the wanderings inside the full radius.
    */
-  edges: [0.44, 0.523, 0.607, 0.69, 0.773, 0.857, 0.94],
-  levels: [1, 0.82, 0.67, 0.53, 0.39, 0.24, 0.09],
-  band: 8,
+  edges: [0.44, 0.4785, 0.5169, 0.5554, 0.5938, 0.6323, 0.6708, 0.7092, 0.7477, 0.7862, 0.8246, 0.8631, 0.9015, 0.94],
+  levels: [1, 0.917, 0.791, 0.722, 0.654, 0.589, 0.525, 0.46, 0.395, 0.326, 0.257, 0.188, 0.119, 0.066],
+  band: 2,
   /** the wanderings of each boundary: amplitudes in art px of the 2nd, 3rd and 4th wave of the angle (their sum never passes the room the outer edge leaves) */
   jitter: [3.5, 2.5, 1.5],
   /** the lamp's own light added to the ground's, per channel (the flat ground's full light at noon is about 1) */

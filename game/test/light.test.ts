@@ -594,3 +594,34 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
     expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
   });
 });
+
+describe('the lit pool shows no dot grid (track #1204, the manager\'s measure)', () => {
+  // the light of a flat ground at the step's level: the night's base plus the lamp's share, averaged over the channels
+  const lightOf = (f: number) => PAINTED_POOL.nominalBase.reduce((s, b, i) => s + b + PAINTED_POOL.lamp[i]! * f, 0) / 3;
+
+  test('two neighbouring steps differ by less than a tenth of the brighter one\'s light (the outermost, into the dark, by less than 0.12)', () => {
+    const levels = [...PAINTED_POOL.levels, 0];
+    for (let i = 0; i + 1 < levels.length; i++) {
+      const jump = (lightOf(levels[i]!) - lightOf(levels[i + 1]!)) / lightOf(levels[i]!);
+      expect(jump).toBeLessThan(i + 2 === levels.length ? 0.12 : 0.1);
+    }
+  });
+
+  test('the dither between steps is a narrow seam: under an eighth of the pool\'s texels stand alone among their neighbours (develop had 0.27)', () => {
+    const R = poolRadiusArt();
+    const size = 2 * Math.ceil(R) + 4;
+    const c = size / 2;
+    let alone = 0;
+    let n = 0;
+    for (let y = 1; y < size - 1; y++) {
+      for (let x = 1; x < size - 1; x++) {
+        if (Math.hypot(x + 0.5 - c, y + 0.5 - c) > R) continue;
+        n++;
+        const v = paintedPoolTexel(x, y, c, R);
+        const odd = [paintedPoolTexel(x - 1, y, c, R), paintedPoolTexel(x + 1, y, c, R), paintedPoolTexel(x, y - 1, c, R), paintedPoolTexel(x, y + 1, c, R)].filter((q) => q !== v).length;
+        if (odd >= 3) alone++;
+      }
+    }
+    expect(alone / n).toBeLessThan(0.125);
+  });
+});
