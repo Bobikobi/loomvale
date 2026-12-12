@@ -389,6 +389,8 @@ export class PaintedPool {
     }
     map.fill(0x000000, 1);
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0], at[k]![1], { blendMode: this.blends.max });
+    // her contact is the last drawing's: none when no body is lit
+    this.herContact = false;
     if (casters.length) {
       const t0 = performance.now();
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, high: l.high === undefined ? undefined : Math.round(l.high * ART) }));
@@ -403,7 +405,6 @@ export class PaintedPool {
       const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
       let steadyLeft = STEADY_FILLS;
       const bodies: CasterTex[] = [];
-      this.herContact = false;
       for (let c = 0; c < casters.length; c++) {
         const cs = casters[c]!;
         let ct: CasterTex | undefined;
