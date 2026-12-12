@@ -146,18 +146,25 @@ function issue(number: number, support: number, labels: string[] = []): Issue {
 describe('who proposes', () => {
   const edit = [{ filename: 'content/extensions/fig/tree.json', status: 'modified' }];
   const add = [{ filename: 'content/extensions/fig/tree.json', status: 'added' }];
+  const unexpectedBaseRead = async () => { throw new Error('Unexpected base lookup'); };
 
-  it('a builder account that edits an extension (#509 declaring the fig scale) is not a proposal', () => {
-    expect(isProposal('Bobikobi', edit)).toBe(false);
-    expect(isProposal('claude', edit)).toBe(false);
+  it('a builder account that edits an extension (#509 declaring the fig scale) is not a proposal', async () => {
+    expect(await isProposal('Bobikobi', edit, unexpectedBaseRead)).toBe(false);
+    expect(await isProposal('claude', edit, unexpectedBaseRead)).toBe(false);
   });
 
-  it('a builder that adds a file under an extension, and any creator who touches one, is a proposal', () => {
-    expect(isProposal('Bobikobi', add)).toBe(true);
-    expect(isProposal('alice', edit)).toBe(true);
+  it('a builder addition is a proposal only for a new creator', async () => {
+    expect(await isProposal('Bobikobi', add, async () => new Set<string>())).toBe(true);
+    expect(await isProposal('Bobikobi', add, async () => new Set(['fig']))).toBe(false);
   });
 
-  it('a pull request that touches no extension path is never one', () => {
-    expect(isProposal('alice', [{ filename: 'game/src/x.ts', status: 'added' }])).toBe(false);
+  it('a non-builder edit is a proposal without a base lookup', async () => {
+    expect(await isProposal('alice', edit, unexpectedBaseRead)).toBe(true);
+  });
+
+  it('a pull request that touches no extension path is never one', async () => {
+    const changes = [{ filename: 'game/src/x.ts', status: 'added' }, { filename: 'content/kit/core/x.png', status: 'added' }];
+    expect(await isProposal('alice', changes, unexpectedBaseRead)).toBe(false);
+    expect(await isProposal('claude', changes, unexpectedBaseRead)).toBe(false);
   });
 });
