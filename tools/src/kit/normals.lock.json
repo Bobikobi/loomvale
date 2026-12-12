@@ -341,6 +341,12 @@
   "core/base-kit:props/tree_oak": "23ce9622e1df44ff",
   "core/base-kit:props/well_old": "0058e1f94fad9cba",
   "core/base-kit:props/well_old_b": "dd763ace58d7973b",
-  "core/base-kit:props/young_tree": "2340905960b1ce63"
+  "core/base-kit:props/young_tree": "2340905960b1ce63",
+  "core/base-kit:tiles/bridge": "4944286b6b665661",
+  "core/base-kit:tiles/bridge_broken": "fa2d16eda51e9085",
+  "core/base-kit:tiles/bridge_broken_north": "6b308f7edd240232+e749616fe2596b37",
+  "core/base-kit:tiles/bridge_broken_south": "e749616fe2596b37+6b308f7edd240232",
+  "core/base-kit:tiles/bridge_north": "9beecaec23273c06+7a484b56d71ec286",
+  "core/base-kit:tiles/bridge_south": "7a484b56d71ec286+9beecaec23273c06"
  }
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
@@ -9,7 +10,7 @@ import { join } from 'node:path';
 import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, LYING_PIECES, bodiesInReach, casterKey, casterSlots, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -543,5 +544,22 @@ describe("a sheet's colours kept as an index a pixel (code review of #1259: memo
     const col = coloursOf(rgba, n)!;
     expect(col.idx).toBeInstanceOf(Uint16Array);
     expect([col.pal[col.idx[299]! * 3], col.pal[col.idx[299]! * 3 + 1]]).toEqual([299 & 0xff, 1]);
+  });
+});
+
+describe('the pieces lit as lying (#1204)', () => {
+  test('every camp fire sheet and the six bridge pieces, and no other kit sprite or any normal map', () => {
+    const lying: string[] = [];
+    for (const kitDir of ['core', 'ceosisrael']) {
+      const kit = JSON.parse(readFileSync(join(CONTENT_DIR, 'kit', kitDir, 'kit.json'), 'utf8')) as { id: string; kit?: { sprites: Record<string, unknown> }; sprites?: Record<string, unknown> };
+      const sprites = kit.kit?.sprites ?? kit.sprites ?? {};
+      for (const name of Object.keys(sprites)) {
+        if (LYING_PIECES.test(`${kit.id}:${name}`)) lying.push(name);
+        expect(LYING_PIECES.test(`${kit.id}:${name}_n`), `${name}_n`).toBe(false);
+      }
+    }
+    expect(lying.sort()).toEqual(['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/campfire_unlit', 'tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_broken_north', 'tiles/bridge_broken_south', 'tiles/bridge_north', 'tiles/bridge_south']);
+    // a later camp fire is lying by its name alone
+    expect(LYING_PIECES.test('core/base-kit:props/campfire_embers_2')).toBe(true);
   });
 });
