@@ -8,6 +8,7 @@ import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page } from './cdp';
+import { moonreedCrossingWindow } from './stealth-window';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 import { FreeWalk, VEC, type Dir } from './walk';
@@ -115,8 +116,8 @@ window.__stealth = (() => {
     /** Whether the wolf leaves a tile unseen from \`from\` to \`to\` ms ahead of the clock, read frame by frame (its round is the clock's). */
     clear(x, y, from, to) {
       const t = g().session.tick;
-      for (let k = from; k <= to; k += 16) if (g().world.predator('core/bank-wolf', [x, y], t + k).seesPlayer) return false;
-      return true;
+      for (let k = from; k < to; k += 16) if (g().world.predator('core/bank-wolf', [x, y], t + k).seesPlayer) return false;
+      return !g().world.predator('core/bank-wolf', [x, y], t + to).seesPlayer;
     },
     cover(x, y) {
       return g().bundle.map.props.some((p) => p.cover === true && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
@@ -199,7 +200,7 @@ class StealthPlayer {
   }
 
   /** One tile in a direction, holding the input until the feet stand on it and letting go there (NEXT 22 d). */
-  async step(dir: Dir): Promise<void> {
+  async step(dir: Dir): Promise<State['pos']> {
     await this.page.waitFor('!__stealth.state().busy && !__stealth.state().moving', 'the player to stand still', 10_000);
     if (await this.page.eval<boolean>('!!document.querySelector(".dialog")')) await this.clearPlainDialog();
     const before = await this.state();
@@ -207,9 +208,9 @@ class StealthPlayer {
     // a box can open by itself under a walk here (the night's warning at dusk): it holds the body where it
     // stands, so it is tapped away and the step is taken again, twice at most
     for (let attempt = 0; attempt < 3; attempt++) {
-      await this.walk.holdTo(want, `the ${dir} tile from ${(await this.state()).pos.join(',')}`);
+      await this.walk.holdTo(want, `the ${dir} tile from ${before.pos.join(',')}`);
       const after = await this.state();
-      if (after.pos[0] !== before.pos[0] || after.pos[1] !== before.pos[1]) return;
+      if (after.pos[0] !== before.pos[0] || after.pos[1] !== before.pos[1]) return after.pos;
       if (await this.walk.closeBox()) continue;
       break;
     }
@@ -229,8 +230,8 @@ class StealthPlayer {
 
   /** The moonreed is picked by itself after the press: the player only watches it come home (QUARRYING 10). */
   async watchWork(): Promise<void> {
-    await this.page.waitFor('__game.world.working', 'the moonreed work to start by itself', 3000);
-    await this.page.waitFor('!__game.world.working && !__stealth.state().busy && !__stealth.state().blocking', 'the moonreed gather to finish', 20_000);
+    await this.page.waitFor('__game.world.working', 'the moonreed work to start by itself', 3000, false);
+    await this.page.waitFor('!__game.world.working && !__stealth.state().busy && !__stealth.state().blocking', 'the moonreed gather to finish', 20_000, false);
   }
 
 }
@@ -289,34 +290,39 @@ async function run(page: Page, url: string): Promise<void> {
   console.log(`telegraph: prowl asked at ${prowl.toFixed(3)} beside the moon bank, muted output ${level}`);
   if (level !== 0) throw new Error(`muted, the output is ${level}, not 0`);
 
-  // The open tile beside the moonreed (10,25) is out of the wolf's eyes for about 6.4 s of each 12.8 s round (3 s of 6 s before the wolf's clock was scaled with the pace of 29.11), and the gather takes 2.5 s
-  // (`active_ms`): the kernel starts a chase on an act (a step, a gather begun or ended) that it sees. So, as the kernel flow reads the
-  // wolf ahead (game/test/stealth-flow.test.ts), the steps start from what its round will see: up into the reeds' cover (10,26) once that
-  // tile stays unseen until the player leaves it again, then up onto 10,25 when it stays unseen from the arrival (a step is 364 ms empty-handed, 190 ms before the pace pick of 29.11, which moved every bound below by 174 ms) to past
-  // the gather's end, with a margin of about 300 ms for the page's own latency. The wolf passes 11,25, beside the reeds' tile, once a round,
-  // and a player standing there is seen even in cover: so the step into the reeds comes once it has passed, within a second of the window.
-  await page.waitFor<boolean>(`__stealth.clear(10, 26, 0, 1974) && __stealth.clear(10, 25, 1174, 3124)`, 'the wolf to pass the reeds going north', 30_000);
+  await me.snap('in-cover');
+  // Read the scene's current keyboard walk pace while still in the deep reeds.
+  const { stepMs, gatherMs, node } = await page.eval<{ stepMs: number; gatherMs: number; node: { x: number; y: number } }>(
+    `({ stepMs: __game.world.paceMs, gatherMs: __game.bundle.resources['core/moon-reeds'].active_ms, node: __stealth.node() })`,
+  );
+  // the scene sets its pace on the first step, so it is known here after the walk into cover
+  if (!(stepMs > 0) || !(gatherMs > 0)) throw new Error(`no walk pace or gather time to plan the crossing: ${stepMs}, ${gatherMs}`);
+  const { approachMs, from, to } = moonreedCrossingWindow(stepMs, gatherMs);
+  // The wolf can see the near reeds when it passes next to them. Move there only when they stay clear
+  // through the crossing and the open tile will be clear by the time the approach finishes.
+  await page.waitFor<boolean>(
+    `__stealth.clear(10, 26, 0, ${approachMs + to}) && __stealth.clear(10, 25, ${approachMs + from}, ${approachMs + to})`,
+    'the wolf to pass the reeds going north', 30_000, false,
+  );
   await me.step('up');
-  await page.waitFor<boolean>(`__stealth.clear(10, 25, 324, 3124) && __stealth.clear(10, 26, 0, 574)`, 'the wolf eyes to face away', 30_000);
-  const ticks: Record<string, unknown> = { window: await page.eval<number>('__game.session.tick'), chaseBefore: await page.eval('__game.session.state.player.chase') };
-  await me.step('up');
-  ticks.arrived = await page.eval<number>('__game.session.tick');
-  const node = await page.eval<{ id: string; x: number; y: number }>('__stealth.node()');
-  const at = (await me.state()).pos;
+  // Use the first part of the clear interval, including the poll itself and the return into cover.
+  const windowTick = await page.waitFor<number>(
+    `__stealth.clear(10, 25, ${from}, ${to}) && __stealth.clear(10, 26, ${from}, ${to}) && __game.session.tick`,
+    'the wolf eyes to face away', 30_000, false,
+  );
+  const at = await me.step('up');
   if (Math.max(Math.abs(node.x - at[0]), Math.abs(node.y - at[1])) !== 1) throw new Error(`moonreed ${node.x},${node.y} is not beside the crossing at ${at.join(',')}`);
   await page.press('Enter');
-  ticks.pressed = await page.eval<number>('__game.session.tick');
-  ticks.chaseAtPress = await page.eval('__game.session.state.player.chase');
-  // the shot is taken once the gather has begun, so it costs the crossing none of its margin
-  await me.snap('eyes-away');
   await me.watchWork();
   // Back into the reeds the moment the gather ends, with the notice still up.
-  await me.step('down');
-  ticks.back = await page.eval<number>('__game.session.tick');
-  if (await page.eval<boolean>('!!__game.session.state.player.chase')) {
-    const chase = await page.eval<{ since: number }>('__game.session.state.player.chase');
+  const back = await me.step('down');
+  if (back[0] !== 10 || back[1] !== 26) throw new Error(`the moonreed crossing ended outside the reeds at ${back.join(',')}`);
+  const { chase, backTick } = await page.eval<{ chase: { since: number } | null; backTick: number }>(
+    '({ chase: __game.session.state.player.chase, backTick: __game.session.tick })',
+  );
+  if (chase) {
     const wolf = await page.eval(`__stealth.predator([10, 25], ${chase.since})`);
-    throw new Error(`the moonreed crossing started a chase: ${JSON.stringify({ ...ticks, chase, wolfThen: wolf, now: await page.eval<number>('__game.session.tick') })}`);
+    throw new Error(`the moonreed crossing started a chase: ${JSON.stringify({ windowTick, backTick, chase, wolfThen: wolf })}`);
   }
   if ((await page.eval<number>(`__game.session.state.player.bag['core/moonreed'] ?? 0`)) < 1) throw new Error('the moonreed is not in the bag');
   await page.waitFor('!!document.querySelector(".levelup-notice:not([hidden])") && !__stealth.state().blocking', 'the level-up notice back in cover', 3000);
