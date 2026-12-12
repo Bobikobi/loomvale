@@ -120,14 +120,15 @@ export function kindOf(set: BarkSet, piece: string): Kind | undefined {
 }
 
 /** The kit dithers its trunk's browns into the foliage, one pixel at a time; drawn from the wood ramp each is a bright red dot in the crown. A wood pixel with no wood among its 8 neighbours and leaf
- * colour on half of them or more is such a speck: a leaf. Only for the pieces that hold a crown (`oakPick`); `group` is each pixel's class by the plan. */
-function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (BarkClass | null)[]): number[] {
-  const out: number[] = [];
+ * colour on half of them or more is such a speck. Only for the pieces that hold a crown (`oakPick`); `group` is each pixel's class by the plan. Each speck comes with the leaf pixels beside it. */
+function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (BarkClass | null)[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     if (group[i] !== 'wood') continue;
     let wood = 0;
-    let leaf = 0;
+    let green = 0;
     let opaque = 0;
+    const beside: number[] = [];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const u = (i % w) + dx;
@@ -137,10 +138,13 @@ function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (
         if (data[q * 4 + 3]! < 8) continue;
         opaque++;
         if (group[q] === 'wood') wood++;
-        else if (classOf(data[q * 4]!, data[q * 4 + 1]!, data[q * 4 + 2]!) === 'leaf') leaf++;
+        else if (classOf(data[q * 4]!, data[q * 4 + 1]!, data[q * 4 + 2]!) === 'leaf') {
+          green++;
+          beside.push(q);
+        }
       }
     }
-    if (wood === 0 && 2 * leaf >= opaque) out.push(i);
+    if (wood === 0 && green > 0 && 2 * green >= opaque) out.set(i, beside);
   }
   return out;
 }
@@ -167,7 +171,8 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
     const p = i * 4;
     cls.push(L0[i]! < 0 ? null : pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h));
   }
-  if (pick === oakPick) for (const i of specks(data, w, h, cls)) cls[i] = 'leaf';
+  // a speck stays in the bark's ranking, so every other pixel keeps the tone it had; only its own colour is replaced, below
+  const dotted = pick === oakPick ? specks(data, w, h, cls) : new Map<number, number[]>();
   for (let i = 0; i < w * h; i++) {
     const k = cls[i];
     if (!k) continue;
@@ -206,10 +211,15 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
         out[px * 4] = m[0] * dim;
         out[px * 4 + 1] = m[1] * dim;
         out[px * 4 + 2] = m[2] * dim;
-        if (k === 'wood') trunk.push(px);
+        if (k === 'wood' && !dotted.has(px)) trunk.push(px);
       }
       i = j;
     }
+  }
+  for (const [i, beside] of dotted) {
+    // the leaf of middling lightness among its neighbours
+    const q = beside.sort((a, b) => L0[a]! - L0[b]!)[beside.length >> 1]!;
+    out.copyWithin(i * 4, q * 4, q * 4 + 3);
   }
   return { data: out, trunk: Int32Array.from(trunk) };
 }
