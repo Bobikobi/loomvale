@@ -6252,3 +6252,16 @@ Before the knee read drawn bodies from white, the kit post beside lamp 7 clipped
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
 - Model: sonnet. Track #60. PR #1263.
+
+## 2026-12-12 ✅ A lone brown pixel among leaves is a leaf to the bark recolour: the camp oak's grid of red dots (amends 2026-12-06, the kit trees in the painting's ramps)
+**What:** `recolour` drew every wood-coloured pixel from the painting's wood ramp. The kit's crowns dither trunk browns into the foliage one pixel at a time (221 in `tree_oak`, 72 in `young_tree`, 2 in `sapling`), so each became a bright red-orange dot. A wood pixel with no wood among its 8 neighbours and leaf colour on half of them or more now takes the colour of a leaf beside it (`painted-bark-core.ts`, `specks`). Of 437 kit pictures only these three change, and only at those pixels.
+**Tried first:** calling the specks leaves before the ranking. It lightened the trunks too (oak mean +4 L*, young tree +6), undoing part of the 06.12 trunk tone, so the specks stay in the bark's ranking.
+**Found:** the line called it a plate piece; hiding the objects one at a time showed the kit prop `tree_oak`. The plate's sheets and the index flags were not the cause. The art is unchanged: the unpainted door still shows the dark brown specks of the source.
+**Check:** `tools/test/painted-bark-specks.test.ts` fails a crown piece whose recolour leaves a bark pixel alone among leaves.
+Tree: none: rendering. Model: Claude Sonnet 5.5.
+
+## 2026-12-12 ✅ The oak's trunk was measured with the crown's specks in it: the look stays, its two tone bounds are named (the manager; amends 2026-12-06, the kit trees in the painting's ramps)
+**Found:** the guard of the 2026-12-06 pick measured the oak's trunk at L* 23.2 with the crown's stray bark specks counted as trunk. The real trunk is L* 19.1, on `develop` and after the speck mend alike: no trunk pixel changes.
+**What:** the look was judged by eye and does not change. `tools/test/painted-bark-kinds.test.ts` holds the oak by name at the measured gaps: at least 7 to the dead tree (7.15), at most 12 to the plate oak (11.56). Every other pair keeps the general bars.
+**Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
+**Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
