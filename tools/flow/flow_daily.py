@@ -95,8 +95,9 @@ def profile_browser(n):
             stop(proc)
 
 
-def xvfb_pids():
-    return set(subprocess.run(["pgrep", "-x", "Xvfb"], capture_output=True, text=True).stdout.split())
+def rig_display():
+    """The virtual display start.sh makes for the rig (:99), by its own command line, never "any Xvfb"."""
+    return set(subprocess.run(["pgrep", "-f", "^Xvfb :99 "], capture_output=True, text=True).stdout.split())
 
 
 @contextlib.contextmanager
@@ -105,9 +106,11 @@ def rig_browser():
     if subprocess.run([str(PY), str(AGENT / "rigport.py")], capture_output=True).returncode:
         raise RuntimeError("a foreign browser holds the rig's port")
     started = not listener(port)
-    before = xvfb_pids()
+    display = set()  # the display this run's start.sh brought up, if it did
     if started:
+        before = rig_display()
         subprocess.run([str(AGENT / "start.sh")], env=clean_env(), check=True, stdout=subprocess.DEVNULL, timeout=60)
+        display = rig_display() - before
     try:
         yield port
     finally:
@@ -118,7 +121,7 @@ def rig_browser():
             if all(t["url"].startswith(ours) for t in tabs if t["type"] == "page"):  # nobody else came in
                 os.kill(listener(port), signal.SIGTERM)
                 time.sleep(3)
-                for pid in xvfb_pids() - before:
+                for pid in display:
                     os.kill(int(pid), signal.SIGTERM)
 
 
