@@ -6223,3 +6223,10 @@ Before the knee read drawn bodies from white, the kit post beside lamp 7 clipped
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
 - Model: sonnet. Track #60. PR #1263.
+## 2026-12-12 ✅ By night the ground under a standing body keeps less of the pool's lift, and the shadows in a pool show again (track #1204, contact step 1)
+- Found (step 0): at 22:30 no kit or plate piece in a lit pool cast a pixel. The shared shadow planes were drawn at the day's tint, white with the sun down (painted.ts castTint, cast-layer.ts); only her own shadow, tinted per light, showed. The camp's built fire was not in the light layer at all.
+- Built: nightSun carries the light the pool adds at the feet; the plane is tinted from the strongest one (one tint per plane, as the classic door's one night alpha); the camp fire joins the light layer, its ground left to the night pool. A night shadow lays a 4 art px footprint (a light level with a post cast a ruled line).
+- The contact: the night pool's map keeps 30% of the lift at a standing body's feet, all of it 6 art px out, leaning 2 art px from the light; a lying piece gets none (the manager's ruling: the fire ring, the bridge and logs hug the ground). Her day's patch is off while the pool gives her one.
+- Measured at 1:1 on the same paused frame with and without (`hold=nocontact`): deepest contact her 0.45, plate 0.76 by the fire and 0.59 by the lamps, kit 0.79; 0 px change by day and outside every pool; her ground 50.6 against the ellipse's 64.5; the contact's code 0.18 ms a drawing.
+- Open: one tint per plane: a piece at a weak pool's edge is drawn at the strongest pool's depth (0.60 for own depths of 0.19 to 0.60 at the camp); the manager judges it. A lamp's shadow lies flat (poolSun has no light height): step 3.
+- Retry when: step 3 gives every caster its own suns. Model: Claude Opus 5.5 · branch feat/night-contact.
