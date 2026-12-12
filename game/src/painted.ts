@@ -5254,7 +5254,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
     if (!res.ok) throw new Error(`painted: ${base}/${name} answered ${res.status}`);
     return (await res.json()) as V;
   };
-  // the three small files at once: each is a round trip, 170 ms on a phone's 4G
+  // the small side files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<Rests>('rests.json').catch(() => undefined);

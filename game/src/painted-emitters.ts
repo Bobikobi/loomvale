@@ -12,7 +12,7 @@ export interface Emitter {
   row: 'lamp' | 'torch' | 'brazier' | 'fire';
   /** [x, y, w, h] of the lit glass or flame */
   box: [number, number, number, number];
-  /** [x, y] the light's own point: the centre of the lit glass */
+  /** [x, y] the light's own point on the lit glass, as the land's lamp list typed it (not always the centre of `box`) */
   at: [number, number];
   /** the pool's row: the post's foot as the land's lamp list always typed it (not the piece's lowest row, `foot_piece`: the two differ by 0 to 5 px on the valley's lamps) */
   foot: number;

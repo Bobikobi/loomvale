@@ -6265,3 +6265,10 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **What:** the look was judged by eye and does not change. `tools/test/painted-bark-kinds.test.ts` holds the oak by name at the measured gaps: at least 7 to the dead tree (7.15), at most 12 to the plate oak (11.56). Every other pair keeps the general bars.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
+
+## 2026-12-12 ✅ A painted lamp is data of the piece that draws it: emitters keyed by piece id, the typed pool row kept (the manager; amends 2026-12-12, every lamp lights the night pool)
+**What:** the valley's 9 lamp heads left `painted-shine.json`; each lamp picture carries an emitter (`game/painted/valley-v1.emitters.json`, written from the object index), and the engine derives the lamp list from it and the scene's piece ids (`painted-emitters.ts`). Window panes stay in `painted-shine.json`.
+**Why:** a list typed in scene coordinates goes stale at the next export of the land.
+**Kept:** the pool's row is the typed one (`foot`), so no pool moves. `foot_piece` (the piece's lowest drawn row, 0 to 5 px lower) is written beside it and nothing reads it.
+**Open:** which of the two rows is right (queue `lamp-pool-foot-rows`).
+**Retry when:** that is judged, or the kit's lantern posts and an emissive mask move to the index too. Model: Claude Sonnet 5.5.
