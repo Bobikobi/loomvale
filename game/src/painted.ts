@@ -1340,6 +1340,7 @@ export class PaintedMount {
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
+    w.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.aimShine());
     w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
       this.stepSeats();
@@ -3852,11 +3853,21 @@ export class PaintedMount {
       this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
+    this.aimShine();
     const nosun = this.hold.has('nosun');
-    const view = this.hold.has('nosweep') ? undefined : { x: cameraX, seconds: this.waterTime };
+    const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
+    this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
+  }
+
+  /** The pieces' glints and sheen, from the column the view's middle stands in now. A following camera takes the figure only at render, so this runs there too: read from the step alone, the sheen was drawn a frame behind the view. */
+  private aimShine(): void {
+    const l = this.lit;
+    if (!l || !this.shine || this.hold.has('noshine')) return;
+    const cam = this.world.cameras.main;
+    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime };
+    const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.shine.step(true, l.elev, l.sun, l.sl, strength, view);
-    this.flecks?.step(!!view && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
   }
 
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
