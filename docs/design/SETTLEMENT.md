@@ -34,8 +34,8 @@ Paused since 10.10: player houses, plots and their draws (3.2, 3.3, what a house
 
 ### 3.1 Two kinds of world, one rule set
 
-- In the player's own valley (today, and at stages 2a and 3, where each player has a world of their own), every place is the player's: no race, no hold, no lapse. The town the player mends is the settlement.
-- In a shared town (from stage 4, when players share a world state) places are scarce, and 3.2 to 3.4 apply.
+- Under Sight, each returner has their own valley. The mist shows silhouettes there, and multiplayer opens beyond the valley. A player's work can change their own camp and valley, while the shared world stays unchanged for other players (DECISIONS.md, 2026-12-05, the entry on Sight).
+- The 2026-10-09 settlement proposal recorded below described mending the player's own town and scarce places in a later shared town (3.2 to 3.4).
 - Every count of days in this plan (`build_hold_days`, `house_absent_days`, `notice_days`, `plot_signup_days`, `hold_max_days`) runs on the real calendar, by the server's clock, and the time of a building's last finished step is kept as a real date. The valley's own game days never count toward them (DECISIONS.md, the entry on the game read as one line, 10.10).
 
 ### 3.2 Plots and houses (paused 10.10)
