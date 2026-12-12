@@ -3,7 +3,7 @@
  * where the piece stands (the weather's share and the cloud's shade over it, painted-sun.ts). The piece's own sprite is the source, so a streamed land's piece shines once its picture is there and stops when it goes.
  */
 import * as Phaser from 'phaser';
-import { IRON_WARM, STAND_TOP, SWEEP, bandAlpha, bandShape, bandTexels, standAlpha, standShape, sunAcross, sweepAt, underStand, wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
+import { IRON_WARM, STAND_TOP, SWEEP, bandAlpha, bandShape, bandTexels, standAlpha, standShape, sunAcross, sweepAt, sweepAxisOf, underStand, wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
 
 const ART = 4;
 
@@ -61,7 +61,7 @@ export class PaintedShine {
   /**
    * Once a frame: each glint's alpha and colour from the hour (`elev`, `sun`), and `s(x, y)` the sun strength where the piece stands. `on` false (the shine held off, or the sun down) hides them all.
    */
-  step(on: boolean, elev: number, sun: readonly number[], sl: number, s: (x: number, y: number) => number, move?: { travel: number; seconds: number }): void {
+  step(on: boolean, elev: number, sun: readonly number[], sl: number, s: (x: number, y: number) => number, view?: { cameraOnAxis: number; seconds: number }): void {
     const side = sideOf(sl);
     const colour = glintColour(sun);
     const lift = glintLift(colour);
@@ -78,13 +78,13 @@ export class PaintedShine {
       const top = e.piece.cls === 'wet' ? Math.round(wetGains(elev, sun).top * 10) / 10 : 1;
       if (key !== e.built || side !== e.side || top !== e.top || across !== e.across) this.rebuild(e, key, side, top, across);
       if (e.stand) {
-        const h = on && move ? standAlpha(e.piece.cls, elev, sun, here) : 0;
+        const h = on && view ? standAlpha(e.piece.cls, elev, sun, here) : 0;
         const up = h > 0.02 && !!key && e.spr.visible;
         e.stand.setVisible(up);
         if (up) e.stand.setAlpha(h).setTint(e.piece.cls === 'metal' ? iron : lit).setDepth(e.spr.depth + 0.015);
       }
       if (e.band) {
-        const pos = move ? (this.force ?? sweepAt(move.travel, move.seconds, e.seed)) : -1;
+        const pos = view ? (this.force ?? sweepAt(view.cameraOnAxis, sweepAxisOf(...e.at), view.seconds, e.seed)) : -1;
         const b = on && pos >= 0 ? Math.min(1, bandAlpha(e.piece.cls, elev, sun, here) * lift) : 0;
         const up = b > 0.002 && !!key && e.spr.visible;
         e.band.setVisible(up);
@@ -92,7 +92,7 @@ export class PaintedShine {
       }
       if (!e.img) continue;
       // a post's older still line takes its side from a coarser reading of the sun and at midday lies on the shade edge: the standing line takes its place
-      const show = a > 0.002 && !!key && e.spr.visible && !(move && e.stand && e.piece.cls === 'metal');
+      const show = a > 0.002 && !!key && e.spr.visible && !(view && e.stand && e.piece.cls === 'metal');
       e.img.setVisible(show);
       if (!show) continue;
       // the sprite's depth moves (a low piece sinks under the figure beside it): the glint goes with it

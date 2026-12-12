@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import data from '../src/painted-shine.json';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, sweepAxisOf, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
 const LATE = { elev: 0.54, sun: [1.1, 0.8, 0.5] };
@@ -187,16 +187,33 @@ describe('the sheen that moves', () => {
   };
   test('a piece is mid-sweep for its duty of the time and no more, and the walk alone moves it on', () => {
     let lit = 0;
-    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(0, k / 1000, 0.13) >= 0) lit++;
+    expect(SWEEP.seconds).toBe(15);
+    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(0, 0, k / 1000, 0.13) >= 0) lit++;
     expect(lit / (SWEEP.seconds * 1000)).toBeCloseTo(SWEEP.duty, 2);
     expect(SWEEP.duty).toBeLessThanOrEqual(0.35);
-    expect(sweepAt(0, 0, 0)).toBe(0);
-    expect(sweepAt((SWEEP.travel * SWEEP.duty) / 2, 0, 0)).toBeCloseTo(0.5, 5);
+    expect(sweepAt(0, 0, 0, 0)).toBe(0);
+    expect(sweepAt((SWEEP.span * SWEEP.duty) / 2, 0, 0, 0)).toBeCloseTo(0.5, 5);
   });
   test('walking at 364 ms a tile a sweep lasts 0.3 to 0.6 s', () => {
-    const perSecond = 16 / 0.364 / SWEEP.travel + 1 / SWEEP.seconds;
+    const perSecond = 16 / 0.364 / SWEEP.span + 1 / SWEEP.seconds;
     expect(SWEEP.duty / perSecond).toBeGreaterThan(0.3);
     expect(SWEEP.duty / perSecond).toBeLessThan(0.6);
+  });
+  test('at fixed time the band crosses the piece and retraces its path on the walk back', () => {
+    const seconds = 0;
+    const seed = SWEEP.duty / 2;
+    const step = SWEEP.span * SWEEP.duty / 4;
+    for (const [x, y] of [[200, 0], [240, 32]] as const) {
+      const piece = sweepAxisOf(x, y);
+      const at = (offset: number): number => sweepAt(sweepAxisOf(x + offset, y), piece, seconds, seed);
+      const [approach, centre, beyond, backAtCentre, backAtStart] = [at(-step), at(0), at(step), at(0), at(-step)];
+      expect(approach).toBeCloseTo(0.25);
+      expect(centre).toBeGreaterThan(approach);
+      expect(beyond).toBeGreaterThan(centre);
+      expect(beyond).toBeLessThan(1);
+      expect(backAtCentre).toBe(centre);
+      expect(backAtStart).toBe(approach);
+    }
   });
   test('the band crosses from one side to the other, nothing at its two ends, and never past the headroom top', () => {
     const w = 30, h = 8;

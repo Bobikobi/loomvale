@@ -241,14 +241,16 @@ export function shapeOf(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: 
 
 /**
  * The sheen that moves (the owner, 07.12: a still highlight does not read at game size, a moving one does). A soft tilted band with a bright core sweeps across a piece's own reflective texels, from
- * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its place is told by how far the view has travelled and by a slow clock, so it slides as the figure walks past and passes now and then
- * while it stands; between two sweeps there is nothing.
+ * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its phase follows the camera's position relative to the piece, with a slow clock so it also passes now and then while the figure stands.
+ * Between two sweeps there is nothing.
  */
 export const SWEEP = {
   /** the pictures one sweep is cut into */
   frames: 16,
-  /** world px of the view's travel for one cycle */
-  travel: 200,
+  /** world px of separation along the sweep axis for one cycle */
+  span: 200,
+  /** vertical motion counts half as much as sideways motion */
+  yWeight: 0.5,
   /** seconds for one cycle with the view at rest */
   seconds: 15,
   /** the share of a cycle a piece is mid-sweep: a rare extra on top of the standing highlight */
@@ -360,12 +362,12 @@ export function underStand(cls: ShineClass, rgba: ArrayLike<number>, stand: Uint
   return out;
 }
 
-/** The view's travel that moves the sheen: sideways in whole, up and down by half (world px). */
-export const travelOf = (scrollX: number, scrollY: number): number => scrollX + 0.5 * scrollY;
+/** Project a world position in pixels onto the sweep axis. */
+export const sweepAxisOf = (x: number, y: number): number => x + SWEEP.yWeight * y;
 
 /** Where a piece's band is at a moment: 0 to 1 along its sweep, or -1 between two sweeps. `seed` sets the pieces apart. */
-export function sweepAt(travel: number, seconds: number, seed: number): number {
-  const u = travel / SWEEP.travel + seconds / SWEEP.seconds + seed;
+export function sweepAt(cameraOnAxis: number, pieceOnAxis: number, seconds: number, seed: number): number {
+  const u = (cameraOnAxis - pieceOnAxis) / SWEEP.span + seconds / SWEEP.seconds + seed;
   const f = u - Math.floor(u);
   return f < SWEEP.duty ? f / SWEEP.duty : -1;
 }
