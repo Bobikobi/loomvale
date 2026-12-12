@@ -6315,3 +6315,50 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **Why:** on the figure the grid score rises 0.07 (about twice the noise) and the blend share falls 0.03 (about five times the noise); on the wolf nothing beyond noise. Both stay deep in the soft regime (0.14 to 0.22 against 1.0 for a hard sprite; 45% of edge pixels are blends), so the block does not make a video's own pixels usable: it agrees with 2026-12-12 (video gives timing and poses only). One pair per subject is a lead, not proof.
 **Rule:** figure prompts keep the block (it costs nothing and measured no harm); creature prompts leave it out; no further credits go to this A/B.
 **Retry when:** a model documents a pixel or hard-edge control, or a second figure pair contradicts the lead. Model: Claude Sonnet 5.5. Link: the day's LEDGER rows F1, F1r, F1B, W5, W5B (outside git).
+## 2026-12-12 ✅ A painted lamp is data of the piece that draws it: emitters keyed by piece id, the typed pool row kept (the manager; amends 2026-12-12, every lamp lights the night pool)
+**What:** the valley's 9 lamp heads left `painted-shine.json`; each lamp picture carries an emitter (`game/painted/valley-v1.emitters.json`, written from the object index), and the engine derives the lamp list from it and the scene's piece ids (`painted-emitters.ts`). Window panes stay in `painted-shine.json`.
+**Why:** a list typed in scene coordinates goes stale at the next export of the land.
+**Kept:** the pool's row is the typed one (`foot`), so no pool moves. `foot_piece` (the piece's lowest drawn row, 0 to 5 px lower) is written beside it and nothing reads it.
+**Order:** the list's order is data too, since the sheen (public #1267) takes each light's side and offset from its place in it: `lampOrder` in `painted-shine.json` keeps the typed order by piece id. Listed by scene number, two pairs of one frame peaked together (CI red on 42b57a1e3 after a merge with no textual conflict); the first test sorted both lists and could not see it.
+**Open:** which of the two rows is right (queue `lamp-pool-foot-rows`).
+**Retry when:** that is judged, or the kit's lantern posts and an emissive mask move to the index too. Model: Claude Sonnet 5.5.
+## 2026-12-12 ✅ The figure stays 67 art px tall and becomes the new dressed figure, drawn on the world's 3 px grid; the base body's pixel was uneven after all (the owner; amends 2026-12-07 "The figure stands at 67 art px")
+**What:** the owner's pick on the hub card figure-size-1212 (12.12 18:10, "מאשר המלצת 67"). Frame: `docs/design/frames/2026-12-12-figure-67-new.webp` (the town stairs at 13:00, 1920x1080, one art pixel to three device pixels, real GPU). The card showed three stills from one build, made on a local trial branch that never became a PR:
+- today's bare base body at 67;
+- the new dressed figure at 67, the front view the owner picked on 07.12 (queue figures-look-gemini), drawn by PixelLab's faithful job from a 268 px reduction (the recipe of #659);
+- the same figure at 50.
+
+`FIGURE_ART_H` stays 67. The new figure is drawn at fit 1000, so one of her pixels is one art pixel.
+**Result:** the share of the figure's colour edges on the world's 3 px phase was 34.08% for today's body, 87.74% for the new figure at 67 and 95.82% at 50 (a grass patch reads 82.45%).
+- At 67 she has a 7 px face with two 1x1 eyes, a 1 art px outline, and a head that is 0.194 of her height.
+- At 50 the face is 5 px with no readable eye, and the dress merges into three materials.
+- Not yet passed at 67: 76.8% of her pixels sit in single-pixel runs, so the leather is grainy. She shows 5 of the 6 materials asked for, and the dark leather meets the outline at the arms and legs.
+
+**Correction to 2026-12-07:** its Open line says "no kit pixel is uneven now". That is wrong for the base body. Its clips are fit 698 of a 128 px sheet (`human_hit_front`, `fit_permille` 698 in `content/kit/core/kit.json`), so one drawn pixel is 2.09 device px at 1080.
+- On the camp noon still, 49-54% of her edges sat on the world's phase, against 100% for the grass and the totem.
+- Her colour runs averaged 1.8 (face) to 2.26 (torso), against the world's 2.74-3.11.
+
+The frame rule's premise is corrected. The uneven pixel goes away with the new figure.
+**Next:** a clean redraw at 67 on the same drawer:
+- at most 1 in 3 dress pixels a single speck;
+- at least 6 materials, each pair at ΔE 10 or more;
+- on 90% of the outline, the pixel inside it at least 25 luma above the ink.
+
+Then the same still is taken again. After that come her sheets (stand, walk, run, hits) for the new body.
+**Retry when:** the drawer cannot pass the grain bar; or the houses step finds the doors too small beside her (the Open of 2026-12-07 stands).
+**Model:** Claude Opus 5.5 (the manager) · trials on Codex · Tree: none: a record of the figure's look; nothing a player grows in changes.
+
+## 2026-12-12 ✅ The new figure is draw 08 with its face redrawn, as the default; draw 08's first face stays as a character-creation option (the owner; closes the Next of the entry above)
+**What:** the owner's pick in the manager chat, 12.12 19:5x: "אהבתי את I2 ואת I1 אולי נשאיר את שניהם לבחירת השחקן בעת הרכבת הדמות, ברירת מחדל 2". Frame: `docs/design/frames/2026-12-12-figure-08-face.webp` (the same town stairs still at 13:00, 1920x1080, one art pixel to three device pixels, real GPU, a local trial branch that never became a PR).
+- The figure is draw 08 of the fourth trial. The painted design was first repainted flat by Codex's image tool, then drawn at 67 by PixelLab from a 16-colour input.
+- The default face (I2): only the head was redrawn, by PixelLab's inpaint with draw 08 as the start picture and its palette as the colour reference. Every pixel below the chin is unchanged, compared on all four channels.
+- The option (I1): draw 08's own first face, kept for the character-creation step.
+
+**Result:** trials three to five (33 PixelLab generations) passed no draw on every bar by number. The speck bar counts exact-colour single pixels, so it also counts deliberate 1 px details and tone edges; it is not a bar again until a contrast-weighted measure exists. The owner judged by eye at full size. He answered "none of these" on the hub cards figure-clean-1212 and figure-faces-1212 (19:55-19:56), then picked 08 from the six stills opened again. Figure edges on the world's 3 px phase: 86.86% for I2 and 85.22% for I1 (a grass patch reads 82.45%). Draw 08 holds 18 colours, and her head is 0.212 of her height.
+**Owed when her sheets are drawn:**
+- she stands 66 art px, one short of 67;
+- the hair's outer edge is brown where the rest of her outline keeps the navy ink.
+
+**Not taken:** 02 (copper hair) was the manager's pick for the clearest face. 05 (dark hair) got a new face with mottled hair. Both stay as drafts with their provenance, as candidates for character creation.
+**Retry when:** her face loses its eyes or boils in motion on her sheets at 67; or the houses step finds the doors too small beside her.
+**Model:** Claude Opus 5.5 (the manager) · trials on Codex with PixelLab · Tree: none: a record of the figure's look; nothing a player grows in changes.
