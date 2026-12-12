@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { NORMALS, mapClash, normalFrame, normalProblem, normalSheet, normalsCover, openEdgesOf, readNormalsLock } from '../src/kit/normals';
+import { NORMALS, mapClash, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, readNormalsLock, openEdgesOf } from '../src/kit/normals';
 import { refreshNormals } from '../src/kit/normals-cli';
-import { runCheck } from '../src/check';
-import { CONTENT_DIR } from '../src/load';
+import { checkPaintedNormals, runCheck } from '../src/check';
+import { CONTENT_DIR, REPO_ROOT } from '../src/load';
 
 /** A w x h picture with an opaque disc of radius r in the middle, one flat colour. */
 function disc(w: number, h: number, r: number): PNG {
@@ -184,6 +184,42 @@ describe('a map beside its sprite', () => {
   test('is never written over another sprite\'s picture', () => {
     expect(mapClash('tiles/bridge.png', new Set(['tiles/bridge.png', 'tiles/bridge_n.png']))).toMatch(/written over the sprite tiles\/bridge_n.png/);
     expect(mapClash('props/stump.png', new Set(['props/stump.png']))).toBeUndefined();
+  });
+});
+
+describe("the woods' trees carry a normal map (#1204 step 4c: the plate's pieces)", () => {
+  test('the valley woods sheet has a current map, and the check holds it', () => {
+    expect(checkPaintedNormals()).toEqual([]);
+  });
+
+  test('each tree is its own frame: a tree is lit from its own outline, and the sheet between the trees is flat', () => {
+    const sheet = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.png')));
+    const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
+    const map = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods_n.png')));
+    expect([map.width, map.height]).toEqual([sheet.width, sheet.height]);
+    expect(map.data.equals(normalRects(sheet, data.trees).data)).toBe(true);
+    // a tree's left edge turns left and its right edge right
+    const t = data.trees[1]!;
+    const row = t.sy + Math.floor(t.h / 2);
+    const opaque = (x: number) => sheet.data[(row * sheet.width + x) * 4 + 3]! > 127;
+    let l = t.sx;
+    while (!opaque(l)) l++;
+    let r = t.sx + t.w - 1;
+    while (!opaque(r)) r--;
+    expect(map.data[(row * map.width + l) * 4]!).toBeLessThan(110);
+    expect(map.data[(row * map.width + r) * 4]!).toBeGreaterThan(146);
+  });
+
+  test('a sheet without its map is refused', () => {
+    const root = mkdtempSync(join(tmpdir(), 'loomvale-woods-'));
+    try {
+      mkdirSync(join(root, 'game', 'painted'), { recursive: true });
+      cpSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.png'), join(root, 'game/painted/valley-v1.woods.png'));
+      cpSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), join(root, 'game/painted/valley-v1.woods.json'));
+      expect(checkPaintedNormals(root).map((i) => i.where)).toEqual(['normals.painted:valley-v1.woods']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

@@ -281,10 +281,12 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       copyFileSync(grassSheet, join(opts.out, m.scene, 'grass.png'));
       lines.push(`painted ${m.scene}: grass.png placed (${statSync(grassSheet).size} bytes)`);
     }
-    const woodsSheet = join(opts.manifestDir, `${m.scene}.woods.png`);
-    if (existsSync(woodsSheet)) {
-      copyFileSync(woodsSheet, join(opts.out, m.scene, 'woods.png'));
-      lines.push(`painted ${m.scene}: woods.png placed (${statSync(woodsSheet).size} bytes)`);
+    // the woods' sheet, and its normal map beside it (tools/src/kit/normals.ts normalRects, #1204 step 4c)
+    for (const [from, to] of [[`${m.scene}.woods.png`, 'woods.png'], [`${m.scene}.woods_n.png`, 'woods_n.png']] as const) {
+      const file = join(opts.manifestDir, from);
+      if (!existsSync(file)) continue;
+      copyFileSync(file, join(opts.out, m.scene, to));
+      lines.push(`painted ${m.scene}: ${to} placed (${statSync(file).size} bytes)`);
     }
   }
   return lines;

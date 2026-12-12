@@ -347,6 +347,7 @@
   "core/base-kit:tiles/bridge_broken_north": "6b308f7edd240232+e749616fe2596b37",
   "core/base-kit:tiles/bridge_broken_south": "e749616fe2596b37+6b308f7edd240232",
   "core/base-kit:tiles/bridge_north": "9beecaec23273c06+7a484b56d71ec286",
-  "core/base-kit:tiles/bridge_south": "7a484b56d71ec286+9beecaec23273c06"
+  "core/base-kit:tiles/bridge_south": "7a484b56d71ec286+9beecaec23273c06",
+  "painted:valley-v1.woods": "196b06b4ac4deb9c+073236b95db3be9c"
  }
 }

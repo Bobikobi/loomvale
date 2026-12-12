@@ -14,7 +14,7 @@
  * than the sprite (normals.lock.json beside this file holds each sprite's hash at the time its map was made).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 
@@ -397,5 +397,46 @@ export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string,
     const want = normalSizeOf(sheet.width, sheet.height);
     if (n.width !== want.width || n.height !== want.height) return `its normal map is ${n.width}x${n.height}, half the sheet is ${want.width}x${want.height}: run "pnpm kit:normals"`;
   }
+  return undefined;
+}
+
+/**
+ * The normal map of a painted land's sheet of standing pieces cut from its plate (the woods' trees, game/painted/<scene>.woods.png; #1204 step 4c): each piece's rectangle
+ * its own frame, from its own outline and lightness, at the sheet's size (a plate pixel is one art pixel, so no halving); flat where no piece lies.
+ */
+export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; w: number; h: number }[]): PNG {
+  const out = new PNG({ width: src.width, height: src.height });
+  for (let i = 0; i < src.width * src.height; i++) out.data.set([128, 128, 255, 255], i * 4);
+  for (const r of rects) {
+    const frame = new Uint8Array(r.w * r.h * 4);
+    for (let y = 0; y < r.h; y++) frame.set(src.data.subarray(((r.sy + y) * src.width + r.sx) * 4, ((r.sy + y) * src.width + r.sx + r.w) * 4), y * r.w * 4);
+    const n = normalFrame(frame, r.w, r.h);
+    for (let y = 0; y < r.h; y++) {
+      for (let x = 0; x < r.w; x++) {
+        const k = (y * r.w + x) * 4;
+        if (n[k + 3]! < 128) continue;
+        out.data.set([n[k]!, n[k + 1]!, n[k + 2]!, 255], ((r.sy + y) * src.width + r.sx + x) * 4);
+      }
+    }
+  }
+  return out;
+}
+
+/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` beside its `<scene>.woods.json` in game/painted/. Key `painted:<scene>.woods` in the lock. */
+export function paintedSheetsOf(root: string): { key: string; sheet: string; data: string; map: string }[] {
+  const dir = join(root, 'game', 'painted');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.woods.json') && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
+    .map((f) => {
+      const base = f.replace(/\.json$/, '');
+      return { key: `painted:${base}`, sheet: join(dir, `${base}.png`), data: join(dir, f), map: join(dir, `${base}_n.png`) };
+    });
+}
+
+/** What is wrong with a painted sheet's map against the lock, or undefined when it is current (its sheet and its pieces' rectangles hashed together). */
+export function paintedMapProblem(lock: NormalsLock, p: { key: string; sheet: string; data: string; map: string }): string | undefined {
+  if (!existsSync(p.map)) return 'has no normal map: run "pnpm kit:normals"';
+  if (lock.maps[p.key] !== `${fileHash(p.sheet)}+${fileHash(p.data)}`) return 'changed after its normal map was made: run "pnpm kit:normals"';
   return undefined;
 }
