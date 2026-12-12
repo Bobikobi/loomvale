@@ -326,7 +326,6 @@ describe('the picked window layout', () => {
       ['.panel.split-window', '--kit-canvas'],
       ['.panel.split-window', '--kit-plate'],
       ['.worn-stage', 'background'],
-      ['.panel.item-plaque', 'background'],
       ['.tree-hover', 'background'],
       ['.tree-label', 'background'],
       ['.map-chart', 'background'],
@@ -349,6 +348,19 @@ describe('the picked window layout', () => {
     });
     const nearBlack = colors.filter((c) => luminance(c) < ((12 + 16) / 116) ** 3);
     expect(nearBlack.length / colors.length, nearBlack.join(', ')).toBeLessThanOrEqual(0.05);
+  });
+
+  it('sinks the wells and the item card in a warm near-black, never a blue one (the owner, 08.12)', () => {
+    // the surface stays warm (above); only what is sunk into it, and the card, go dark
+    const kit = ALL.filter((r) => r.file === 'ui/kit.css' && !r.media);
+    const chrome = kit.find((r) => r.selectors.includes('.panel.item-plaque') && r.decl['--chrome-well'])?.decl['--chrome-well'];
+    expect(chrome).toBe('color-mix(in srgb, var(--ui-gold-1) 36%, black)');
+    const [r, g, b] = hexToRgb(vars['--ui-gold-1']!);
+    expect(r!).toBeGreaterThan(g!);
+    expect(g!).toBeGreaterThan(b!);
+    const well = kit.find((rule) => rule.selectors.some((s) => s.includes('.kit-cell, .worn-stage .kit-slot')) && rule.decl.background);
+    expect(well?.decl.background).toBe('var(--chrome-well)');
+    expect(kit.find((rule) => rule.selectors.includes('.panel.item-plaque') && rule.decl.background)?.decl.background).toContain('var(--chrome-well)');
   });
 
   it('keeps the window text palette readable over the warm wear even on light scenery', () => {

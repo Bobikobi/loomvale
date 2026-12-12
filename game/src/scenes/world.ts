@@ -88,7 +88,7 @@ import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTextur
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
-import { BASE_FRAME, standSheet } from '../figure-base';
+import { BASE_FRAME, bareSheet, isBaseFigure, standSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -481,6 +481,8 @@ export class WorldScene extends Phaser.Scene {
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
   private campCycles = new Map<string, Cycle>();
   private campGlows = new Map<string, Glow>();
+  /** the camp fire's light in the light layer, on a painted land: the night pool lights its ground (fireLights), the layer casts the shadows of what stands in it (nightSun) */
+  private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
   private fogs: Phaser.GameObjects.Image[] = [];
   /** the cloud shade over the ground by day, one patch repeated, and the fog banks that lie in the valley (sky.ts) */
@@ -670,6 +672,10 @@ export class WorldScene extends Phaser.Scene {
   private lantern: Phaser.GameObjects.Image | undefined;
   /** a painted land's lantern: the light map and its passes (painted-pool.ts); a dev query `testlight=cx,cy` adds one more light at a cell */
   private pool: PaintedPool | undefined;
+  /** the night pool laid her contact shade in its last drawing: her day's patch is off then (painted.ts stepContact) */
+  get herPoolContact(): boolean {
+    return this.pool?.herContact === true;
+  }
   /** the sprites' normal maps, fetched when a lit sprite first shows its sheet (normal-maps.ts) */
   private normals: NormalMaps | undefined;
   /** the alpha of the frames drawn in front of a lit body, read once each (the pool keeps their ground light, #1204) */
@@ -2091,6 +2097,8 @@ export class WorldScene extends Phaser.Scene {
         this.glows.push(glow);
         this.campGlows.set(id, glow);
       }
+      const light = app.painted ? this.light?.add({ kind: 'fire', x: cx, y: bottom - 4, on: false, ground: false }) : undefined;
+      if (light) this.campLights.set(id, light);
     }
   }
 
@@ -2775,9 +2783,7 @@ export class WorldScene extends Phaser.Scene {
   /** The race's sprite for a direction, in the look the player picked (races wear today's sheets until their own art). */
   playerFrame(dir: Dir, pose = 'walk', look?: Facing8): { key: string; flip: boolean } {
     const p = this.session?.state.player;
-    const race = p ? this.b.races[p.race] : undefined;
-    const first = Object.values(this.b.races)[0];
-    const bare = (p?.look === 1 && race?.sprite_alt) || race?.sprite || first?.sprite || '';
+    const bare = bareSheet(this.b, p);
     const has = (k: string) => k in this.b.sprites;
     // a complete clothing set is drawn whole on the figure (public #772); the other poses stay the bare figure
     const base = p && pose === 'walk' ? wornSetSheet(this.b, this.session!.state, bare, has, window.location.search) : bare;
@@ -2876,11 +2882,7 @@ export class WorldScene extends Phaser.Scene {
    * set is drawn whole (its walk sheet is not the race's own).
    */
   private figureIsClipFigure(s: GameSession): boolean {
-    const p = s.state.player;
-    const race = this.b.races[p.race];
-    if (p.look === 1 && race?.sprite_alt) return false;
-    const bare = race?.sprite || Object.values(this.b.races)[0]?.sprite || '';
-    return wornSetSheet(this.b, s.state, bare, (k) => k in this.b.sprites, window.location.search) === bare;
+    return isBaseFigure(this.b, s.state, window.location.search);
   }
 
   /**
@@ -2993,6 +2995,8 @@ export class WorldScene extends Phaser.Scene {
       if (embers) this.setEmitting(embers, built);
       const glow = this.campGlows.get(id);
       if (glow) glow.lit = built;
+      const light = this.campLights.get(id);
+      if (light) light.on = built;
     }
     this.refreshNodes();
     this.refreshFires(s);
@@ -4707,7 +4711,10 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
-    if (app.painted) this.pool ??= new PaintedPool(this, DEPTH.glow);
+    if (app.painted) {
+      this.pool ??= new PaintedPool(this, DEPTH.glow);
+      this.pool.noContact = app.painted.hold.has('nocontact');
+    }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
 
@@ -4801,7 +4808,7 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, post: LAMP_POST.test(p.texture.key), drawn: SELF_LIT.test(p.texture.key) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, post: LAMP_POST.test(p.texture.key), drawn: SELF_LIT.test(p.texture.key) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => c);
   }
@@ -5326,7 +5333,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawRings(s, t);
   }
 
-  /** The marks on the ground (target-ring.ts): under the figure, under the wolf that hunts the figure, and under what A would act on. */
+  /** The marks on the ground (target-ring.ts), drawn only while a fight runs: under the figure, under the wolf that hunts the figure, and under what A would act on. */
   private drawRings(s: GameSession, t: Target | undefined): void {
     if (!this.player.visible || this.falling || this.entering) {
       this.rings.hide();

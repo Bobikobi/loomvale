@@ -1,0 +1,313 @@
+{
+ "note": "Icons of their own for what is worn (the gear window, 08.12: no two worn items share a picture). Worn items borrowed another item's picture; each is drawn here as its own object at 64 art px, rich, in the shared ramps. Drawn from the prompt alone (the reference only sets the canvas) on the free route for items (DRAWERS.md): KAGGLE_MODEL=qwen pnpm kit:gen tools/kit-gen/gear-icons.json --drawer kaggle. The frame pack comes from a stored draft; the stored satchel has see-through specks inside, so it is drawn again here.",
+ "entries": [
+  {
+   "name": "reed_hat",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a wide-brimmed woven reed hat with a low pointed crown, seen slightly from above",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "wood"
+   ],
+   "detail": "a very wide flat brim much wider than it is tall, golden reed weave in rings, a thin brown band; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_reed_hat",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "woven_reed_coat",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a long coat woven of dry reeds, hanging open, two short sleeves",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "wood",
+    "red"
+   ],
+   "detail": "red-dyed cord stitched along the seams, the front edges and the cuffs; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_woven_reed_coat",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "roe_leather_leggings",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a pair of leather leggings with both legs apart and a laced waistband",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "bark"
+   ],
+   "detail": "two long legs with a clear gap between them, warm brown deer hide, pale stitching, a knee patch; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_roe_leather_leggings",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "reed_sandals",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a pair of woven reed sandals, one lying across the other at an angle, with long tie cords",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "wood"
+   ],
+   "detail": "braided straw soles, twisted cord straps that curl loose beyond the soles; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_reed_sandals",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "walking_staff",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a tall wooden walking staff standing diagonally from lower left to upper right",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "bark"
+   ],
+   "detail": "a thick shaft about a tenth of the frame wide, a gnarled curled knot at the top, a leather grip wrap in the middle, a small hanging cord; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_walking_staff",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "lucky_charm",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a sharp knapped flint flake on a red-dyed cord",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "red",
+    "wood",
+    "linen"
+   ],
+   "detail": "the cord wrapped tight round the top of the flake, a short knot, no open loop; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_lucky_charm",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "satchel",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a shoulder satchel of coarse woven cloth with a rope strap",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "wood"
+   ],
+   "detail": "a folded flap tied with a cord, a thick twisted rope strap; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_satchel",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "hare_fur_hood",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a soft fur hood with a deep face opening and two long hare ears hanging at the sides",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "bark"
+   ],
+   "detail": "tall rounded hood, pale tufted fur rim, a dark hollow where the face goes; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_hare_fur_hood",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "roe_leather_jerkin",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a short sleeveless leather vest laced up the front",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "bark"
+   ],
+   "detail": "broad shoulders, two arm holes, crossed laces, thick stitched edges, no sleeves; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_roe_leather_jerkin",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "work_clothes",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a sturdy work apron with a neck strap and a wide front pocket",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "stone",
+    "linen"
+   ],
+   "detail": "a tall bib above a wide skirt, neck loop and two side ties, a pocket with a stitched edge; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_work_clothes",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "light_cloak",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a light travelling cloak hanging in soft folds from a round clasp",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "teal",
+    "linen"
+   ],
+   "detail": "narrow at the neck, flaring into a bell with three deep folds, a bright clasp; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_light_cloak",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "wayfarers_scarf",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a long scarf in one loose loop with two fringed ends hanging",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "red",
+    "linen"
+   ],
+   "detail": "a thick round loop above, two tails of different length below with tassels; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_wayfarers_scarf",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "hare_leather_shoes",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a pair of soft low leather shoes with fur cuffs, side by side",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "linen"
+   ],
+   "detail": "low rounded toes, pale fur round each ankle opening, one lace each; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_hare_leather_shoes",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "work_boots",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a pair of tall heavy work boots, side view, one in front of the other",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "grey"
+   ],
+   "detail": "high shafts, thick dark soles, blunt toes, a buckle strap; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_work_boots",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "sandals",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a pair of plain flat leather sandals seen from above, side by side",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "bark"
+   ],
+   "detail": "two flat soles with a T of leather straps on each and a small buckle; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_sandals",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "work_hammer",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a heavy wooden-handled work mallet, held diagonally",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "grey"
+   ],
+   "detail": "a big square iron-banded head at the upper right, a thick short handle to the lower left; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_work_hammer",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "rust_pick",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "an old rusty pickaxe, held diagonally",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "wood"
+   ],
+   "detail": "a long curved double-pointed rusty head across the top, a thick wooden handle; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_rust_pick",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "remnant_amulet",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "an ancient broken stone medallion on a short chain",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "stone",
+    "teal",
+    "fire"
+   ],
+   "detail": "an angular half disc with a jagged broken edge, one carved glowing line, chain links above; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_remnant_amulet",
+   "verb": "still",
+   "view": "three-quarter"
+  },
+  {
+   "name": "herb_pouch",
+   "ref": "content/kit/ceosisrael/items/travellers_cap.png",
+   "what": "a small drawstring cloth pouch with herb sprigs sticking out of the top",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "linen",
+    "green",
+    "wood"
+   ],
+   "detail": "a plump round belly, a cinched neck with a cord, green leaves above; one inventory icon, the object alone, filling the whole frame, thick readable shapes, light from the upper left",
+   "subject": "item_herb_pouch",
+   "verb": "still",
+   "view": "three-quarter"
+  }
+ ]
+}
