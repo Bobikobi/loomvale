@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 493; in game 249, draft only 61, missing 183. Cells the game asks for: 362, of which missing 93. Tagged drafts counted: 13240.
+Cells: 493; in game 249, draft only 61, missing 183. Cells the game asks for: 362, of which missing 93. Tagged drafts counted: 13278.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 20 in game, 8 draft only, 82 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -53,7 +53,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `die` | in game (19 frames, core/chars/human_die_front.png); 14 draft takes | in game (15 frames, core/chars/human_die_back.png); 12 draft takes | in game (15 frames, core/chars/human_die_left.png); 15 draft takes | missing |
 | `run` | in game (8 frames, core/chars/human_run_front.png); 13 draft takes | in game (8 frames, core/chars/human_run_back.png); 11 draft takes | in game (8 frames, core/chars/human_run_left.png); 13 draft takes | missing |
 | `sneak` | in game (12 frames, core/chars/human_sneak_front.png); 10 draft takes | in game (6 frames, core/chars/human_sneak_back.png); 7 draft takes | in game (6 frames, core/chars/human_sneak_left.png); 8 draft takes | missing |
-| `idle` | in game (17 frames, core/chars/human_idle_front.png); 12 draft takes | in game (17 frames, core/chars/human_idle_back.png); 17 draft takes | in game (17 frames, core/chars/human_idle_left.png); 20 draft takes | missing |
+| `idle` | in game (17 frames, core/chars/human_idle_front.png); 42 draft takes | in game (17 frames, core/chars/human_idle_back.png); 17 draft takes | in game (17 frames, core/chars/human_idle_left.png); 20 draft takes | missing |
 | `hit_heavy` | in game (17 frames, core/chars/human_hit_heavy_front.png); 12 draft takes | in game (17 frames, core/chars/human_hit_heavy_back.png); 12 draft takes | in game (17 frames, core/chars/human_hit_heavy_left.png); 10 draft takes | missing |
 | `hit_behind` | in game (12 frames, core/chars/human_hit_behind_front.png); 6 draft takes | in game (12 frames, core/chars/human_hit_behind_back.png); 7 draft takes | in game (12 frames, core/chars/human_hit_behind_left.png); 10 draft takes | missing |
 | `down` | in game (23 frames, core/chars/human_down_front.png); 1 draft takes | in game (25 frames, core/chars/human_down_back.png); 1 draft takes | in game (25 frames, core/chars/human_down_left.png); 1 draft takes | missing |
