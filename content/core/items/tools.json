@@ -66,7 +66,7 @@
       "rarity": "common",
       "class": "tool",
       "tier": 1,
-      "sprite": "core/base-kit:items/branch",
+      "sprite": "core/base-kit:items/walking-staff",
       "weight": 1,
       "size": [1, 3],
       "tool": {

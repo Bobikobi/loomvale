@@ -20,6 +20,8 @@ the header of `flow_daily.py`.
 Logs: `<archive>/daily/flow-daily.log` (one line a run), `detail.log`. Alerts: a desktop notice and
 `<archive>/ALERT.txt`, on a needed click, or two failed nights in a row (an account, the drafts push, or the run itself).
 A run that fails at all also leaves a line in `ALERT.txt` through `OnFailure=`.
+A night that brings new items writes one line to the manager's channel, the file `FLOW_PENDING` names
+in `service.env` (the job commits nothing); if that cannot be written, the line goes to `ALERT.txt`.
 
 Install: write `<archive>/daily/service.env` with one line, `FLOW_WRAPPER=<full path of the job wrapper>`; make a worktree of its own at `~/Projects/GAME.worktrees/ops-flow-night` with `pnpm install` (the drafts push
 writes `tools/kit-gen/drafts.jsonl` there; those lines are committed by pull request), copy the three units to
