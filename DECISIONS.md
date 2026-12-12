@@ -6252,3 +6252,9 @@ Before the knee read drawn bodies from white, the kit post beside lamp 7 clipped
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
 - Model: sonnet. Track #60. PR #1263.
+
+## 2026-12-12 ✅ The sheen reads the view's column: its middle falls on the piece's crossing (public #1267; the manager)
+- Tried first: phase from the camera-to-piece distance on the tilted axis, the per-piece seed kept. 48 tests green, and in play it looked like develop: the middle came 200 to 350 screen px off the crossing (the seed, and a height of 34 world px is 17 along the axis).
+- Now only the column counts and there is no seed; the 15 s clock runs only while the view rests in one column, so walking north or south moves these pieces by the clock. The river's dashes are unchanged.
+- A following camera moves at render, after the step: read in the step alone the band was one frame behind (middle up to 25 screen px off at 30 fps). It is aimed again on the camera's follow update.
+- Evidence: 19 crossings of the 5 pieces in frame, worst 4.6 screen px, the same with the clock running; develop's take: up to 342. Open: a piece on the figure's own row peaks while the figure stands in front of it. **Retry when:** the owner wants it to answer a north-south walk too. Model: Claude Sonnet 5.5.

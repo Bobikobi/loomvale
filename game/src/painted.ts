@@ -32,7 +32,7 @@ import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedFlecks } from './painted-flecks';
-import { SWEEP, faceGain, travelOf, type ShineData } from './painted-shine-core';
+import { faceGain, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
@@ -1340,6 +1340,7 @@ export class PaintedMount {
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
+    w.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.aimShine());
     w.events.on(Phaser.Scenes.Events.POST_UPDATE, (time: number, delta: number) => {
       this.stepEdge();
       this.stepSeats();
@@ -3838,10 +3839,12 @@ export class PaintedMount {
   private stepShine(): void {
     const l = this.lit;
     const cam = this.world.cameras.main;
+    // Phaser's scroll is in world pixels before zoom, with the zoom pivot at the viewport centre.
+    const cameraX = cam.scrollX + cam.width / 2;
+    const cameraY = cam.scrollY + cam.height / 2;
     if (this.still) {
-      // the river's dashes of light are the sun's as the glass's glint is, and the view's travel winks them
       this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
-      this.still.travel = travelOf(cam.scrollX, cam.scrollY) / SWEEP.travel;
+      this.still.setView(cameraX, cameraY);
     }
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
@@ -3850,11 +3853,21 @@ export class PaintedMount {
       this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
+    this.aimShine();
     const nosun = this.hold.has('nosun');
-    const move = this.hold.has('nosweep') ? undefined : { travel: travelOf(cam.scrollX, cam.scrollY), seconds: this.waterTime };
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
-    this.shine.step(true, l.elev, l.sun, l.sl, strength, move);
-    this.flecks?.step(!!move && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
+    this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
+  }
+
+  /** The pieces' glints and sheen, from the column the view's middle stands in now. A following camera takes the figure only at render, so this runs there too: read from the step alone, the sheen was drawn a frame behind the view. */
+  private aimShine(): void {
+    const l = this.lit;
+    if (!l || !this.shine || this.hold.has('noshine')) return;
+    const cam = this.world.cameras.main;
+    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime };
+    const nosun = this.hold.has('nosun');
+    const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
+    this.shine.step(true, l.elev, l.sun, l.sl, strength, view);
   }
 
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */

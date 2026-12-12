@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import data from '../src/painted-shine.json';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
-import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
+import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, restOf, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 
 const NOON = { elev: 0.88, sun: [0.9, 0.85, 0.75] };
 const LATE = { elev: 0.54, sun: [1.1, 0.8, 0.5] };
@@ -185,18 +185,39 @@ describe('the sheen that moves', () => {
     for (let i = 0; i < w * h; i++) px.set([v, v, v, 255], i * 4);
     return px;
   };
-  test('a piece is mid-sweep for its duty of the time and no more, and the walk alone moves it on', () => {
+  test('a piece is mid-sweep for its duty of the time and no more, and the sweep is at its middle as the view crosses the piece', () => {
     let lit = 0;
-    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(0, k / 1000, 0.13) >= 0) lit++;
+    expect(SWEEP.seconds).toBe(15);
+    for (let k = 0; k < SWEEP.seconds * 1000; k++) if (sweepAt(0, 0, k / 1000) >= 0) lit++;
     expect(lit / (SWEEP.seconds * 1000)).toBeCloseTo(SWEEP.duty, 2);
     expect(SWEEP.duty).toBeLessThanOrEqual(0.35);
-    expect(sweepAt(0, 0, 0)).toBe(0);
-    expect(sweepAt((SWEEP.travel * SWEEP.duty) / 2, 0, 0)).toBeCloseTo(0.5, 5);
+    for (const piece of [0, 225, 232, 269, 351, 415]) expect(sweepAt(piece, piece, 0)).toBeCloseTo(0.5, 5);
   });
   test('walking at 364 ms a tile a sweep lasts 0.3 to 0.6 s', () => {
-    const perSecond = 16 / 0.364 / SWEEP.travel + 1 / SWEEP.seconds;
+    const perSecond = 16 / 0.364 / SWEEP.span;
     expect(SWEEP.duty / perSecond).toBeGreaterThan(0.3);
     expect(SWEEP.duty / perSecond).toBeLessThan(0.6);
+  });
+  test('the band reads the view\'s column only (a height in the sum peaks a piece 34 px above the middle 200 screen px off), a walk out and back returns it, and the clock runs only while the view rests', () => {
+    const rest = { x: Number.NaN, since: 0 };
+    const at = (x: number, seconds: number): number => sweepAt(x, 200, restOf(rest, x, seconds));
+    const step = SWEEP.span * SWEEP.duty / 4;
+    // out and back, a second a step: the clock adds nothing to a moving view
+    const out = [at(200 - step, 1), at(200, 2), at(200 + step, 3)];
+    const back = [at(200, 4), at(200 - step, 5)];
+    expect(out).toEqual([expect.closeTo(0.25, 5), expect.closeTo(0.5, 5), expect.closeTo(0.75, 5)]);
+    expect(back).toEqual([out[1], out[0]]);
+    // the view rests: the same place, later, and the sheen has moved on; a step brings it back to the view's own
+    expect(at(200 - step, 5 + SWEEP.seconds * SWEEP.duty / 4)).toBeCloseTo(0.5, 5);
+    expect(at(200, 9)).toBeCloseTo(0.5, 5);
+    // a clock that was set back starts the rest over
+    expect(restOf(rest, 200, 0)).toBe(0);
+  });
+  test('two pieces in one frame never peak together unless they stand in one column', () => {
+    // the frame is 1920 / 12 = 160 world px wide: no two columns in it are a whole span apart
+    expect(SWEEP.span).toBeGreaterThan(1920 / 12 + 16);
+    // columns 24 screen px (2 world px) apart peak at least a tenth of a second apart on a still screen
+    expect((2 / SWEEP.span) * SWEEP.seconds).toBeGreaterThan(0.1);
   });
   test('the band crosses from one side to the other, nothing at its two ends, and never past the headroom top', () => {
     const w = 30, h = 8;
