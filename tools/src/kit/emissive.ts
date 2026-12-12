@@ -29,3 +29,22 @@ export function emissiveMask(src: PNG): PNG {
   });
   return out;
 }
+
+/**
+ * What is wrong with a sprite's mask, or undefined: a mask is the sheet's own size, marks exactly the pixels the picture draws in the fire ramp (at least one), and lies beside
+ * a piece that carries a normal map (`covered`, normals.ts normalsCover): the night's pool reads a mask with the map, so beside anything else nothing reads it.
+ */
+export function maskProblem(picture: PNG, mask: PNG, name: string, covered: boolean): string | undefined {
+  if (!covered) return `is a mask nothing reads: only a standing piece that carries a normal map (a prop) can be lit by one`;
+  if (mask.width !== picture.width || mask.height !== picture.height) return `is ${mask.width}x${mask.height}, its sheet is ${picture.width}x${picture.height}: run pnpm kit:emissive ${name}`;
+  const want = glowOf(picture.data, picture.width * picture.height);
+  if (!want.includes(1)) return `marks a picture that draws no pixel in the fire ramp: delete it`;
+  if (want.some((lit, i) => (mask.data[i * 4 + 3]! >= 128 ? 1 : 0) !== lit)) return `is out of date with its picture: run pnpm kit:emissive ${name}`;
+  return undefined;
+}
+
+/** What is wrong with a light point of a sprite's `w` x `h` frame, or undefined: it lies in the frame, at or above the row its pool falls on. */
+export function emitterProblem(e: { row: string; at: readonly [number, number] | readonly number[]; foot: number }, frame: { w: number; h: number }): string | undefined {
+  if (e.at[0]! < frame.w && e.at[1]! < frame.h && e.at[1]! <= e.foot && e.foot <= frame.h) return undefined;
+  return `emitter ${e.row} at [${e.at.join(', ')}], foot ${e.foot}: the light lies in the ${frame.w}x${frame.h} frame, at or above its foot`;
+}

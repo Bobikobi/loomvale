@@ -136,7 +136,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampOf, lampPoint, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
@@ -1479,8 +1479,7 @@ export class WorldScene extends Phaser.Scene {
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         img.setDepth(p.solid ? bottom : DEPTH.flat);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
-        const lamp = lampOf(p.sprite);
-        if (lamp) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
+        for (const lamp of lampsOf(p.sprite)) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -1874,7 +1873,7 @@ export class WorldScene extends Phaser.Scene {
     const spr = kitSprite(this, cx, bottom, ref, 0).setOrigin(0.5, 1);
     const name = baseName(ref);
     // a lamp's glass flickers; a fire has its own cycle
-    if (lampOf(ref)) this.cycles.push({ spr, min: 150, max: 250, next: 0, frame: 0, active: true });
+    if (lampsOf(ref).length > 0) this.cycles.push({ spr, min: 150, max: 250, next: 0, frame: 0, active: true });
     else if (name.startsWith('campfire')) this.cycles.push(this.flameCycle(spr, seed, true));
     else this.cycles.push(this.sway(spr, seed));
     return spr;
@@ -4776,7 +4775,7 @@ export class WorldScene extends Phaser.Scene {
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
       // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
       // ground's lift under the pool would light its drawn colours a second time
-      if (!takesHour(sheet) && !(selfLit(sheet) && (g.lighting || lampOf(sheet)))) continue;
+      if (!takesHour(sheet) && !(selfLit(sheet) && (g.lighting || lampsOf(sheet).length > 0))) continue;
       const bw = Math.abs(g.displayWidth);
       const bh = Math.abs(g.displayHeight);
       const bx = g.x - g.originX * bw;
@@ -4810,7 +4809,7 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, post: lampOf(sheetKeyOf(p.texture.key)) !== undefined, drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => c);
   }

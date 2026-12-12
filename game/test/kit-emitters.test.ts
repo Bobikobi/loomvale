@@ -3,26 +3,29 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { PNG } from 'pngjs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { assemble } from '../../tools/src/assemble';
-import { emissiveFileOf, emissiveMask, glowOf } from '../../tools/src/kit/emissive';
+import { emissiveFileOf, emissiveMask, emitterProblem, glowOf, maskProblem } from '../../tools/src/kit/emissive';
 import { kitsOf } from '../../tools/src/kit/normals-cli';
 import { CONTENT_DIR, loadAll } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { app } from '../src/app';
-import { lampOf, lampPoint, selfLit } from '../src/kitart';
+import { lampPoint, lampsOf, selfLit } from '../src/kitart';
 import { maskBits } from '../src/normal-maps';
 
 const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/lantern_post'];
 const ref = (name: string) => `core/base-kit:${name}`;
+/** The core kit's own: a creator's kit may add lamps and masks of its own, which `pnpm check` holds to the same rules. */
+const core = (r: string) => r.startsWith('core/base-kit:');
 
 /** Every sprite of every kit that has a mask of its own beside it. */
 const masked = kitsOf().flatMap((kit) => {
   const files = new Set(Object.values(kit.sprites).map((s) => s.file));
   return Object.entries(kit.sprites)
     .filter(([, s]) => !files.has(emissiveFileOf(s.file)) && existsSync(join(kit.dir, emissiveFileOf(s.file))))
-    .map(([name, s]) => ({ name, picture: join(kit.dir, s.file), mask: join(kit.dir, emissiveFileOf(s.file)) }));
+    .map(([name, s]) => ({ kit: kit.id, name, picture: join(kit.dir, s.file), mask: join(kit.dir, emissiveFileOf(s.file)) }));
 });
 
 beforeAll(() => {
@@ -31,7 +34,7 @@ beforeAll(() => {
 
 describe('the emissive masks', () => {
   test('the camp fire\'s three frames and the lamp post have one', () => {
-    expect(masked.map((m) => m.name).sort()).toEqual(LIT);
+    expect(masked.filter((m) => m.kit === 'core/base-kit').map((m) => m.name).sort()).toEqual(LIT);
   });
 
   test.each(masked)('$name: its mask is the pixels its picture draws in the fire ramp, pixel for pixel', ({ picture, mask }) => {
@@ -55,15 +58,36 @@ describe('the emissive masks', () => {
   });
 });
 
+describe('pnpm check holds a creator\'s light to the same rules', () => {
+  const picture = () => readPng(join(CONTENT_DIR, 'kit', 'core', 'props', 'lantern_post.png'));
+
+  test('a mask is the picture\'s own glowing pixels, beside a piece that is lit by its map', () => {
+    const src = picture();
+    expect(maskProblem(src, emissiveMask(src), 'props/torch', true)).toBeUndefined();
+    expect(maskProblem(src, emissiveMask(src), 'items/torch', false)).toContain('nothing reads');
+    const stale = emissiveMask(src);
+    stale.data.fill(255, 0, 4);
+    expect(maskProblem(src, stale, 'props/torch', true)).toContain('pnpm kit:emissive props/torch');
+    const dark = { width: src.width, height: src.height, data: Buffer.alloc(src.width * src.height * 4) } as PNG;
+    expect(maskProblem(dark, emissiveMask(dark), 'props/torch', true)).toContain('no pixel in the fire ramp');
+  });
+
+  test('a light point lies in its frame, at or above its foot', () => {
+    const frame = { w: 64, h: 192 };
+    expect(emitterProblem({ row: 'lamp', at: [63, 39], foot: 192 }, frame)).toBeUndefined();
+    for (const bad of [{ at: [64, 39], foot: 192 }, { at: [32, 192], foot: 192 }, { at: [32, 100], foot: 99 }, { at: [32, 39], foot: 193 }]) expect(emitterProblem({ row: 'lamp', ...bad }, frame), JSON.stringify(bad)).toContain('lamp');
+  });
+});
+
 describe('the game reads the data', () => {
   test('the bundle marks those four emissive and no other sprite', () => {
-    expect(Object.keys(app.bundle!.sprites).filter(selfLit).sort()).toEqual(LIT.map(ref));
+    expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && selfLit(r)).sort()).toEqual(LIT.map(ref));
     expect(selfLit(`${ref('props/lantern_post')}~mask`)).toBe(true);
   });
 
   test('the lamp post alone draws a lamp: its foot on the ground, its light in the middle of the lit glass', () => {
-    expect(Object.keys(app.bundle!.sprites).filter(lampOf)).toEqual([ref('props/lantern_post')]);
-    const lamp = lampOf(ref('props/lantern_post'))!;
+    expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && lampsOf(r).length > 0)).toEqual([ref('props/lantern_post')]);
+    const lamp = lampsOf(ref('props/lantern_post'))[0]!;
     const frame = app.bundle!.sprites[ref('props/lantern_post')]!;
     expect(lampPoint(lamp, frame, 100, 200)).toEqual({ x: 100, y: 200, head: (192 - 39) / 4 });
     expect(lampPoint(lamp, frame, 100, 200, true)).toEqual(lampPoint(lamp, frame, 100, 200));
@@ -76,7 +100,7 @@ describe('the game reads the data', () => {
   });
 
   test('on a painted land, which shows the post 78 art px tall, the light stands where the game lit it when it named the post: 4 units under its top', () => {
-    const lamp = lampOf(ref('props/lantern_post'))!;
+    const lamp = lampsOf(ref('props/lantern_post'))[0]!;
     const frame = app.bundle!.sprites[ref('props/lantern_post')]!;
     const shown = { ...frame, density: (frame.density * frame.h) / 78 };
     expect(lampPoint(lamp, shown, 0, 0).head).toBeCloseTo(shown.h / shown.density - 4, 1);

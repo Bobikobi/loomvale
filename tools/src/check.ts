@@ -43,7 +43,7 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
-import { emissiveFileOf } from './kit/emissive';
+import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
@@ -1184,14 +1184,15 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       }
-      // A light the picture draws lies inside its frame, and its mask (tools/src/kit/emissive.ts) is the sheet's own size
+      // A light the picture draws lies inside its frame, and its mask is the picture's own glowing pixels (tools/src/kit/emissive.ts)
       for (const e of s.emitters ?? []) {
-        if (e.at[0] > s.w || e.at[1] > e.foot || e.foot > s.h) issues.push({ file: kitFile, where, message: `emitter ${e.row} at [${e.at.join(', ')}], foot ${e.foot}: the light lies in the ${s.w}x${s.h} frame, at or above its foot`, level: 'error' });
+        const problem = emitterProblem(e, s);
+        if (problem) issues.push({ file: kitFile, where, message: problem, level: 'error' });
       }
       const mask = join(kit.dir, emissiveFileOf(s.file));
       if (!Object.values(kit.sprites).some((x) => x.file === emissiveFileOf(s.file)) && existsSync(mask)) {
-        const m = readPng(mask);
-        if (m.width !== png.width || m.height !== png.height) issues.push({ file: `${kit.rel}/${emissiveFileOf(s.file)}`, where: '', message: `is ${m.width}x${m.height}, its sheet ${s.file} is ${png.width}x${png.height}: run pnpm kit:emissive ${name}`, level: 'error' });
+        const problem = maskProblem(png, readPng(mask), name, normalsCover(kitId, name));
+        if (problem) issues.push({ file: `${kit.rel}/${emissiveFileOf(s.file)}`, where: '', message: problem, level: 'error' });
       }
       if (s.cols !== undefined && s.cols >= s.frames) {
         issues.push({ file: kitFile, where, message: `cols ${s.cols} wraps nothing: the sheet has ${s.frames} frames. Leave cols out for one row.`, level: 'error' });

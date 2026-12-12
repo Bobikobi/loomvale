@@ -66,9 +66,9 @@ export function selfLit(ref: string): boolean {
   return entryOf(ref)?.emissive === true;
 }
 
-/** The lamp a sprite's picture draws (its content entry's `emitters`), or undefined: the night pool lights it, and does not light the post that carries it (world.ts). */
-export function lampOf(ref: string): { at: [number, number]; foot: number } | undefined {
-  return entryOf(ref)?.emitters?.find((e) => e.row === 'lamp');
+/** The lamps a sprite's picture draws (its content entry's `emitters`): the night pool lights each, and does not light the post that carries them (world.ts). */
+export function lampsOf(ref: string): readonly { at: [number, number]; foot: number }[] {
+  return entryOf(ref)?.emitters?.filter((e) => e.row === 'lamp') ?? [];
 }
 
 /**

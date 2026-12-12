@@ -6290,7 +6290,7 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
 
-## 2026-12-12 ✅ A kit picture that is a light says so as data: `emitters` on its entry and an emissive mask `<name>_e.png`; the game reads no sprite's name for it
+## 2026-12-12 ✅ A kit picture that is a light says so as data: `emitters` on its entry and an emissive mask `<name>_e.png`; the game reads no sprite's name to tell a light (a fire's flame animation is still picked by name)
 **Was:** the lamp post and the lit camp fire were told apart by name in four places (two regexes and `=== 'lantern_post'` twice), and their glowing pixels were found by colour at run time.
 **Now:** `emitters` (schema, bundle) gives the lamp's point and foot; the mask is written from the sprite's own fire-ramp pixels by `pnpm kit:emissive` and marks the sprite `emissive`. `game/test/kit-emitters.test.ts` holds each mask to its picture and refuses a light told by name.
 **Watch:** `_e` is also the east edge of four ground tiles (`tiles/shore_e`): a file that is another sprite's picture is never read or written as a mask.

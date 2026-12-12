@@ -2224,7 +2224,7 @@ export const KitBody = Type.Object(
                 },
                 { additionalProperties: false },
               ),
-              { minItems: 1, maxItems: 4, description: 'The lights this picture draws, as data: every place of the sprite in a map gives each of them. A picture whose own pixels are a light (a flame, a lit glass) also has its mask beside it, `<name>_e.png` (`pnpm kit:emissive`).' },
+              { minItems: 1, maxItems: 4, description: 'The lights this picture draws, as data: every map prop of the sprite gives each of them (a fire and a hazard light by their own rules). A standing piece whose own pixels are a light (a flame, a lit glass) also has its mask beside it, `<name>_e.png` (`pnpm kit:emissive`).' },
             ),
           ),
           still_of: Type.Optional(
