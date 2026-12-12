@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GATES, PAINTED_POOL, PAINTED_LIGHTS, lampLights, paintedLamps } from '../src/light.js';
+import { GATES, PAINTED_POOL, PAINTED_LIGHTS, POOL_RADIUS, lampLights, lightNow, paintedLamps, windowLights } from '../src/light.js';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import piecesFile from '../painted/valley-v1.pieces.json';
 import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
@@ -41,5 +41,18 @@ describe('the painted lamps light the night pool (#1204)', () => {
     const view = (x: number) => ({ x, y: 50, width: 160, height: 90 });
     expect(lampLights(one, 1350, view(100 + reach - 1))).toHaveLength(1);
     expect(lampLights(one, 1350, view(100 + reach + 1))).toHaveLength(0);
+  });
+});
+
+describe('a lit window is one more kind of the night pool (track #1204)', () => {
+  const windows = [{ x: 300, y: 220, head: 10 }];
+  test('at 22:30 it is a pool light at its ground point in front of the wall, its light at the glass; none by day; half at 17:00', () => {
+    expect(windowLights(windows, 22 * 60 + 30, everywhere)).toEqual([{ x: 300, y: 220, kind: 'window', seed: 71, share: 1, high: 10 }]);
+    expect(windowLights(windows, 13 * 60, everywhere)).toEqual([]);
+    expect(windowLights(windows, GATES.window.on, everywhere)[0]!.share).toBe(GATES.window.from);
+  });
+  test('its pool reaches a tile across, as the light layer\'s window pool did, steady', () => {
+    expect(lightNow(PAINTED_LIGHTS.window, 2).radius / 4).toBe(POOL_RADIUS.window[0] * 16);
+    expect(PAINTED_LIGHTS.window.flicker.every).toBe(0);
   });
 });
