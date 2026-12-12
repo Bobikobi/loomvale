@@ -22,7 +22,7 @@ import * as Phaser from 'phaser';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, coverCaster, glowTexel, kneeTexel, lightBody, liftTable, rasterCaster, readyLights, steadyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, contactGrid, coverCaster, glowTexel, kneeTexel, lightBody, liftTable, rasterCaster, readyLights, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -33,6 +33,7 @@ const SNAP = 32;
 const MAP_KEY = 'fx-pool-map';
 const BOX_KEY = 'fx-pool-box';
 const CASTER_KEY = 'fx-pool-caster';
+const CONTACT_KEY = 'fx-pool-contact';
 
 /** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
 /** The light a body drawn at its own colours shows them by (PoolCaster.drawn). */
@@ -81,6 +82,8 @@ export interface PoolCaster {
   steady?: boolean;
   /** a lamp's post: its own lamp does not light it (pool-casters.ts readyLights) */
   post?: boolean;
+  /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
+  her?: boolean;
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts SELF_LIT, unlit by the pipeline): the knee reads its light from white, not from the night's */
   drawn?: boolean;
 }
@@ -99,6 +102,18 @@ interface CasterTex {
   /** the body's frame, place and covers its raster was laid for, and its opaque pixels before the covers took theirs: a body that has not moved is not laid again when only the light changes (a flame's step) */
   place?: string;
   full?: Uint8Array;
+}
+
+/** One caster's contact shade (pool-casters.ts contactShade) as a texture: grey, the share of the lift each texel keeps; `shown` the body's place and the light's turn it was made for. */
+interface ContactTex {
+  tex: Phaser.Textures.CanvasTexture;
+  key: string;
+  w: number;
+  h: number;
+  shown: string;
+  at: [number, number];
+  /** false: the body casts no contact now (lying, or out of every pool) */
+  on: boolean;
 }
 
 interface BlendPair {
@@ -205,7 +220,7 @@ interface Box {
 
 export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, contactFill: 0, contactMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -219,6 +234,11 @@ export class PaintedPool {
   private casterTex: CasterTex[] = [];
   /** the caster each texture last held (its casterKey): a caster keeps its texture while it is listed, whatever comes and goes before it in the list */
   private casterSlot: string[] = [];
+  private contactTex: ContactTex[] = [];
+  /** a measure's lever (`hold=nocontact`): no contact shade at night, the before of step 1 */
+  noContact = false;
+  /** the pool laid the figure's contact shade in its last drawing (PoolCaster.her) */
+  herContact = false;
   private bodyLight: BodyLight | undefined;
   private readonly size = boxSize();
   private w = 0;
@@ -316,6 +336,7 @@ export class PaintedPool {
     for (const img of this.images) img.setVisible(on);
     if (!on) {
       this.drawn = '';
+      this.herContact = false;
       return;
     }
     const ox = Math.floor(view.x / SNAP) * SNAP;
@@ -381,6 +402,8 @@ export class PaintedPool {
       const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share, high: all[k]!.high })), world.base, world.night, tail) : undefined;
       const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
       let steadyLeft = STEADY_FILLS;
+      const bodies: CasterTex[] = [];
+      this.herContact = false;
       for (let c = 0; c < casters.length; c++) {
         const cs = casters[c]!;
         let ct: CasterTex | undefined;
@@ -400,8 +423,16 @@ export class PaintedPool {
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, steady.key, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy);
           }
         } else ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, lightsKey, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
-        if (ct) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
+        if (!ct) continue;
+        bodies.push(ct);
+        // the ground under the feet keeps less of the lift, laid before any body so a body in front keeps its own light
+        const tc = performance.now();
+        const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all);
+        this.counters.contactMs += performance.now() - tc;
+        if (cn && cs.her) this.herContact = true;
+        if (cn) map.stamp(cn.key, undefined, cn.at[0] + (landOx - ox) * ART, cn.at[1] + (landOy - oy) * ART, { originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
+      for (const ct of bodies) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
     }
@@ -416,6 +447,51 @@ export class PaintedPool {
     for (const img of this.images) img.setPosition(ox, oy).setCrop(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
     this.counters.crop++;
     this.counters.tint++;
+  }
+
+  /** Caster `c`'s contact shade under `lights`, made again only when its body's place or the light it leans from changed; undefined when it casts none. */
+  private contactFor(c: number, ct: CasterTex, lights: readonly CasterLight[]): ContactTex | undefined {
+    const r = ct.raster!;
+    const feet = contactFeet(r, lights, ct.full);
+    let t = this.contactTex[c];
+    if (!feet) {
+      if (t) t.on = false;
+      return undefined;
+    }
+    const shown = `${ct.place};${feet.turn}`;
+    if (t?.shown === shown) {
+      t.on = true;
+      return t;
+    }
+    const shade = contactGrid(r, feet);
+    if (!t || t.w < shade.w || t.h < shade.h) {
+      const key = `${CONTACT_KEY}-${c}`;
+      if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+      const w = Math.max(shade.w, t?.w ?? 0) + 8;
+      const h = Math.max(shade.h, t?.h ?? 0) + 8;
+      const tex = this.scene.textures.createCanvas(key, w, h);
+      if (!tex) return undefined;
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      t = { tex, key, w, h, shown: '', at: [0, 0], on: true };
+      this.contactTex[c] = t;
+    }
+    const img = t.tex.getContext().createImageData(t.w, t.h);
+    const u32 = new Uint32Array(img.data.buffer);
+    // white (keeps all) where the shade does not reach, so the stamp's whole rectangle multiplies by one
+    u32.fill(0xffffffff);
+    for (let j = 0; j < shade.h; j++) {
+      for (let i = 0; i < shade.w; i++) {
+        const v = shade.keep[j * shade.w + i]!;
+        u32[j * t.w + i] = 0xff000000 | (v << 16) | (v << 8) | v;
+      }
+    }
+    t.tex.getContext().putImageData(img, 0, 0);
+    t.tex.refresh();
+    t.shown = shown;
+    t.at = [shade.x, shade.y];
+    t.on = true;
+    this.counters.contactFill++;
+    return t;
   }
 
   /** Caster `c`'s texture, at least `w` x `h` (made again, a little larger, when the body outgrows it). */
@@ -494,6 +570,8 @@ export class PaintedPool {
     this.boxes = [];
     for (const t of this.casterTex) this.scene.textures.remove(t.key);
     this.casterTex = [];
+    for (const t of this.contactTex) this.scene.textures.remove(t.key);
+    this.contactTex = [];
     this.casterSlot = [];
   }
 }
