@@ -45,6 +45,8 @@ export interface PoolLight {
   held?: boolean;
   /** a share of the row's strength, 0 to 1 (a fire's last wood dims it); 1 when left out */
   share?: number;
+  /** how high over its pool's centre the light stands, world px, as the bodies read it (a lamp's head on its post); a flame's height (CASTER_LIGHT.groundHigh) when left out */
+  high?: number;
 }
 
 /** What the lights need to know of the world to be drawn. */
@@ -361,7 +363,7 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0], at[k]![1], { blendMode: this.blends.max });
     if (casters.length) {
       const t0 = performance.now();
-      const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true }));
+      const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, high: l.high === undefined ? undefined : Math.round(l.high * ART) }));
       const luts = gains.map((g) => casterLut(g, LUT_N));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
@@ -369,7 +371,7 @@ export class PaintedPool {
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
       const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
-      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share })), world.base, world.night, tail) : undefined;
+      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share, high: all[k]!.high })), world.base, world.night, tail) : undefined;
       const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
       let steadyLeft = STEADY_FILLS;
       for (let c = 0; c < casters.length; c++) {

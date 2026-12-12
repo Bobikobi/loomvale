@@ -9,13 +9,13 @@ const lamps = paintedLamps(heads, ORIGIN, ORIGIN);
 const everywhere = { x: -1e4, y: -1e4, width: 2e4, height: 2e4 };
 
 describe('the painted lamps light the night pool (#1204)', () => {
-  test('every lamp head in painted-shine.json is a pool light at 22:30, its pool at the post foot under the glass', () => {
+  test('every lamp head in painted-shine.json is a pool light at 22:30, its pool at the post foot under the glass, its light at the glass', () => {
     expect(heads).toHaveLength(8);
     const lights = lampLights(lamps, 22 * 60 + 30, everywhere);
     expect(lights).toHaveLength(heads.length);
     for (const [x, y, foot] of heads) {
       const at = lights.find((l) => l.x === ORIGIN + x / 4 && l.y === ORIGIN + foot / 4);
-      expect(at, `lamp ${x},${y}`).toMatchObject({ kind: 'lamp', share: 1 });
+      expect(at, `lamp ${x},${y}`).toMatchObject({ kind: 'lamp', share: 1, high: (foot - y) / 4 });
     }
     // the light layer's glow reads the same list: the head stands over the foot by the post's height
     for (const [k, [x, y, foot]] of heads.entries()) expect(lamps[k]).toEqual({ x: ORIGIN + x / 4, y: ORIGIN + foot / 4, head: (foot - y) / 4 });

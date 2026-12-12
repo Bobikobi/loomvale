@@ -3765,7 +3765,7 @@ export class PaintedMount {
   /** The lamps painted into this land's ground (painted-shine.json `lamps`), in world px: the night pool and the light layer read this one list. */
   lamps(): Lamp[] {
     const data = (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id];
-    return paintedLamps(data?.lamps ?? [], this.x0 * TILE_PX, this.y0 * TILE_PX);
+    return paintedLamps(data?.lamps ?? [], this.origin[0], this.origin[1]);
   }
 
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */

@@ -136,7 +136,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { SELF_LIT, adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, layOnGround, rel, retex, setRel, takesHour, unitOf } from '../kitart';
+import { LAMP_POST, SELF_LIT, adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, layOnGround, rel, retex, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
@@ -4709,10 +4709,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
-  /** A lamp, painted or a lantern post: its pool on a painted land's night pool, and its pool and its head's glow in the light layer. */
+  /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
   private addLamp(l: Lamp): void {
     this.lamps.push(l);
-    this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head } });
+    this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
   }
 
   /**
@@ -4757,11 +4757,13 @@ export class WorldScene extends Phaser.Scene {
     for (const g of this.children.list) {
       if (!(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite) || g === this.player) continue;
       if (!g.visible || g.alpha <= 0 || !n.has(g.texture.key)) continue;
-      // a piece the hour lights, or a light itself (a fire) once the pool lights it (fireCasts)
+      // a piece the hour lights, or a light itself: a fire once the pool lights it (fireCasts), a lamp's post
       const sheet = sheetKeyOf(g.texture.key);
       // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body or not at all
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
-      if (!takesHour(sheet) && !(SELF_LIT.test(sheet) && g.lighting)) continue;
+      // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
+      // ground's lift under the pool would light its drawn colours a second time
+      if (!takesHour(sheet) && !(SELF_LIT.test(sheet) && (g.lighting || LAMP_POST.test(sheet)))) continue;
       const bw = Math.abs(g.displayWidth);
       const bh = Math.abs(g.displayHeight);
       const bx = g.x - g.originX * bw;

@@ -630,3 +630,21 @@ describe('the pieces lit as lying (#1204)', () => {
     expect(LYING_PIECES.test('core/base-kit:props/campfire_embers_2')).toBe(true);
   });
 });
+
+describe('a lamp lights not its own post (#1204, the lamps in the pool)', () => {
+  const flat = (): [number, number, number] => [0, 0, 1];
+  // a post 16 x 64 art px standing at (200, 200), its lamp's pool centre at its foot with the light at its glass
+  const post = rasterCaster(view(16, 64, 200, 200), sheet(16, 64, flat), 4, 0, 0);
+  const lamp = (x: number, high: number | undefined): CasterLight => ({ x, y: 200, R: poolRadiusArt(), held: false, ...(high === undefined ? {} : { high }) });
+  const lit = (l: CasterLight) => {
+    const b = lightBody(post, readyLights(post, [l]));
+    let sum = 0;
+    for (let k = 0; k < post.w * post.h; k++) if (post.mask[k]) sum += b.share[k]!;
+    return sum;
+  };
+  test('its own lamp gives the post no light; the same lamp a tile away lights it; a flame at its foot still does', () => {
+    expect(lit(lamp(200, 60))).toBe(0);
+    expect(lit(lamp(264, 60))).toBeGreaterThan(0);
+    expect(lit(lamp(200, undefined))).toBeGreaterThan(0);
+  });
+});

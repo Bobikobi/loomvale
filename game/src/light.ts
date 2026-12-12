@@ -393,7 +393,7 @@ export function paintedLamps(heads: readonly (readonly [number, number, number])
 }
 
 /**
- * The night pool's lamp lights now: a pool at each lamp's foot at the hour's share (GATES.lamp, in steps of 1/20, so the dusk lights the pieces again a few times
+ * The night pool's lamp lights now: a pool at each lamp's foot, its light at the head's height for the bodies it lights, at the hour's share (GATES.lamp, in steps of 1/20, so the dusk lights the pieces again a few times
  * and not every minute), none by day, and none for a lamp whose pool cannot reach the view (a world rectangle).
  */
 export function lampLights(
@@ -401,14 +401,14 @@ export function lampLights(
   minute: Minute,
   view: { x: number; y: number; width: number; height: number },
   seed: number = 41,
-): { x: number; y: number; kind: 'lamp'; seed: number; share: number }[] {
+): { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] {
   const share = Math.round(poolAt(minute, 'lamp') * 20) / 20;
   if (share <= 0) return [];
   const reach = (PAINTED_POOL.radius * PAINTED_LIGHTS.lamp.reach) / 4;
-  const out: { x: number; y: number; kind: 'lamp'; seed: number; share: number }[] = [];
+  const out: { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    if (near) out.push({ x: l.x, y: l.y, kind: 'lamp', seed: seed + k, share });
+    if (near) out.push({ x: l.x, y: l.y, kind: 'lamp', seed: seed + k, share, high: l.head });
   }
   return out;
 }

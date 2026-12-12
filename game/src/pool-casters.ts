@@ -156,6 +156,8 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
+  /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
+  high?: number;
 }
 
 /** Where a texel is read across (in texels from its corner): its centre, and near each of its corners. */
@@ -371,6 +373,10 @@ function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Om
 }
 
 const NORMAL = new Float64Array(3);
+/** A quarter tile in art px: a lamp's pool centre this close to a standing body's foot is that body's own (its post). */
+const OWN_POST = 16;
+/** The level table of a light that reaches no pixel of the body. */
+const NO_LIGHT = new Float32Array(0);
 
 /**
  * The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT); and under each,
@@ -382,7 +388,7 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): Re
   return lights.map((Lt) => {
     const gx = Lt.x;
     const gy = Lt.held ? Lt.y + T.heldCentreUp + T.heldAhead : Lt.y;
-    const gh = Lt.held ? T.heldHigh : T.groundHigh;
+    const gh = Lt.held ? T.heldHigh : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
     const ez = r.lying ? gh : gy - r.foot;
@@ -395,7 +401,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[]): Re
       sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
       n++;
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
+    // a lamp lights not its own post (the body whose foot stands within a quarter tile of the lamp's pool centre): the light is in its glass, over the post, as a light's own post casts no shadow from it (light-layer.ts nightSun)
+    const own = Lt.high !== undefined && !r.lying && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST;
+    return { x: Lt.x, y: Lt.y, ...L, table: own ? NO_LIGHT : smoothOf(Lt.R), mean: n ? sum / n : 0 };
   });
 }
 
@@ -651,6 +659,8 @@ export interface SteadyLightIn {
   y: number;
   held?: boolean;
   share?: number;
+  /** art px, as CasterLight.high */
+  high?: number;
 }
 
 /**
@@ -666,9 +676,9 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
     const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
-    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true });
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.high === undefined ? {} : { high: l.high }) });
     gains.push(g);
-    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
   return { all, gains, key: `${parts.join(';')}|${tail}` };
 }
