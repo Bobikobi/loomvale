@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1 } } }));
 
-import { LightLayer } from '../src/light-layer';
+import { LightLayer, NIGHT_THICK } from '../src/light-layer';
 import { planeTint } from '../src/cast-layer';
 import { HEAD_GLOW, tableOf, type LightKey } from '../src/light';
 
@@ -138,4 +138,9 @@ describe('a shadow in a pool by night takes the pool\'s light away (track #1204 
     expect(n.layer.nightSun(900, 900, 1350, 0.3)).toBeUndefined();
     expect(planeTint(false, 0xffffff, undefined, (a) => pack(tintOf(a)))).toBe(0xffffff);
   });
+});
+
+test('a night sun lays the footprint across the ground, so a light level with a post casts a band, not a ruled line', () => {
+  const n = night();
+  expect(n.layer.nightSun(420 + 12, 90, 1350, 0.3)?.thick).toBe(NIGHT_THICK);
 });

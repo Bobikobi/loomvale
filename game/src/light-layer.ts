@@ -65,6 +65,12 @@ function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
 }
 
 /** One thing that gives light. The scene moves it and switches it; the layer reads it every frame. */
+/**
+ * Art px of ground a standing thing's footprint is deep under a pool's light (cast.ts `Sun.thick`): a light level with a post or a stone casts a band, not a ruled line one art px thick
+ * across the ground (seen once the night's shadows showed again, track #1204 contact step 1). Her own is deeper (her-shadow.ts HER_SHADOW.depth, a body's width).
+ */
+export const NIGHT_THICK = 4;
+
 export interface Light {
   kind: LightKind;
   /** the pool's centre on the ground, world units */
@@ -283,7 +289,7 @@ export class LightLayer {
       const c = Math.round(r * ART);
       const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);
       const lamp = PAINTED_LIGHTS[l.kind === 'fire' ? 'fire' : 'lamp'].lamp;
-      best = sun && { ...sun, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
+      best = sun && { ...sun, thick: NIGHT_THICK, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
     }
     return best;
   }
