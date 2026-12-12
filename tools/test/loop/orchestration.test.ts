@@ -7,6 +7,25 @@ import { config } from './helpers';
 
 describe('loop orchestration', () => {
   it.each([
+    ['builder adds a normal map to an existing kit', 'Bobikobi', 'added', 'content/kit/ceosisrael/fig_bush_n.png', false],
+    ['builder adds a recipe to an existing extension', 'claude', 'added', 'content/extensions/ceosisrael/recipes/new.json', false],
+    ['builder adds a profile under a new handle', 'claude', 'added', 'content/extensions/new-creator/profile.json', true],
+    ['non-builder edits an extension', 'ceosisrael', 'modified', 'content/extensions/ceosisrael/recipes/existing.json', true],
+    ['builder adds a profile to an existing extension', 'claude', 'added', 'content/extensions/ceosisrael/profile.json', false],
+    ['builder adds the first recipe without a profile', 'claude', 'added', 'content/extensions/new-creator/recipes/first.json', true],
+    ['builder adds a kit for an existing extension', 'claude', 'added', 'content/kit/profileless/first.png', false],
+    ['builder adds the first asset under a new handle', 'claude', 'added', 'content/kit/new-creator/first.png', true],
+  ])('%s', async (title, author, status, filename, expected) => {
+    const client = new FakeClient([proposal(2, title, author, 'head-a')], [{ filename, status }]);
+    const options = { client, repository: 'mist/vale', config, now: new Date('2026-10-07T12:00:00Z') };
+
+    const proposals = await runProposals(options);
+
+    expect(proposals.map(({ number }) => number)).toEqual(expected ? [2] : []);
+    expect(client.writes.some(({ path, body }) => path.endsWith('/labels') && (body.labels as string[]).includes('proposal'))).toBe(expected);
+  });
+
+  it.each([
     ['same-repository release', 'develop', 'mist/vale', 'success', 'release: develop into main'],
     ['fork develop into main', 'develop', 'alice/vale', 'failure', 'Files outside your own folders: game/src/main.ts'],
     ['same-repository hotfix into main', 'hotfix', 'mist/vale', 'failure', 'Files outside your own folders: game/src/main.ts'],
@@ -172,6 +191,13 @@ class FakeClient implements LoopClient {
   ) {}
 
   async get<T>(path: string): Promise<T> {
+    const baseDirectories: Record<string, string[]> = {
+      '/repos/mist/vale/contents/content?ref=base-sha': ['extensions', 'kit'],
+      '/repos/mist/vale/contents/content/extensions?ref=base-sha': ['ceosisrael', 'profileless'],
+      '/repos/mist/vale/contents/content/kit?ref=base-sha': ['core', 'ceosisrael'],
+    };
+    if (baseDirectories[path]) return baseDirectories[path].map((name) => ({ name, type: 'dir' })) as T;
+    if (path.includes('/contents/') && path.endsWith('?ref=base-sha')) throw new Error(`Unexpected base lookup ${path}`);
     if (path.includes('/contents/')) {
       return { content: Buffer.from(JSON.stringify({ node: { place: { slot: 'core/west-glade' } } })).toString('base64'), encoding: 'base64' } as T;
     }
@@ -277,7 +303,7 @@ function proposal(number: number, title: string, author: string, sha: string): P
     labels: [],
     user: { login: author },
     draft: false,
-    base: { ref: 'develop' },
+    base: { ref: 'develop', sha: 'base-sha' },
     head: { ref: 'proposal', sha, repo: { full_name: `${author}/game` } },
   };
 }
