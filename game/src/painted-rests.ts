@@ -17,6 +17,16 @@ export interface Rests {
   scene: string;
   lying: number[];
   embedded: number[];
+  /**
+   * The fire ring the land's picture paints: its pieces, and where the camp's fire stands on it (the bottom centre of the fire's picture, in the scene's art px). The empty
+   * ring and the fire built later are one place; the painted ring steps aside once a fire stands (it has stones of its own).
+   */
+  hearth?: { pieces: number[]; foot: [number, number] };
+}
+
+/** How much a piece of the picture shows: a painted fire ring gives way to the fire built on it. */
+export function hearthAlpha(rests: Rests | undefined, piece: number, built: boolean): 0 | 1 {
+  return built && rests?.hearth?.pieces.includes(piece) ? 0 : 1;
 }
 
 /**
@@ -101,10 +111,13 @@ export function cutLip(rgba: Uint8ClampedArray, w: number, h: number, seed: numb
     while (o < LIP.max + LIP.thinRows && b - o >= 0 && (rgba[((b - o) * w + c) * 4 + 3] ?? 0) >= 128 && luma(rgba, ((b - o) * w + c) * 4) < dark) o++;
     const n = Math.min(Math.max(lip[c]!, o), LIP.max, Math.floor(run[c]! / 3));
     lip[c] = n;
-    // the outline goes on above the cut: its rows there turn half see-through and are the seam, so the lip's own top row takes no black
-    const thick = o > n;
-    for (let y = b - n; y > b - o && y >= 0; y--) {
+    // dark rows right above the cut (a thick outline going on, or a shaded underside the cut bared under a lighter rim) turn half see-through and are the seam,
+    // so the lip's own top row takes no black
+    let thick = false;
+    for (let y = b - n; y > b - n - LIP.thinRows && y >= 0; y--) {
       const at = (y * w + c) * 4;
+      if ((rgba[at + 3] ?? 0) < 128 || luma(rgba, at) >= dark) break;
+      thick = true;
       rgba[at + 3] = Math.round(rgba[at + 3]! * LIP.thin);
       if (normal) normal[at + 3] = Math.round(normal[at + 3]! * LIP.thin);
     }

@@ -1,6 +1,33 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, test } from 'vitest';
 
-import { LIP, cutLip, lipHeights, restOf } from '../src/painted-rests.js';
+import { CAMP_SPOTS } from '../../kernel/src/world.js';
+import { LIP, type Rests, cutLip, hearthAlpha, lipHeights, restOf } from '../src/painted-rests.js';
+
+const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
+
+describe("the land's painted fire ring and the camp's fire are one place", () => {
+  const rests = read<Rests>('game/painted/valley-v1.rests.json');
+
+  test('the ring shows while no fire stands, and gives way to the fire built on it', () => {
+    const [ring] = rests.hearth!.pieces;
+    expect(hearthAlpha(rests, ring!, false)).toBe(1);
+    expect(hearthAlpha(rests, ring!, true)).toBe(0);
+    expect(hearthAlpha(rests, rests.lying[0]!, true)).toBe(1);
+    expect(hearthAlpha(undefined, ring!, true)).toBe(1);
+  });
+
+  test("the fire's foot stays on the camp's fire tile, so a moved camp cannot leave the ring behind unseen", () => {
+    const { map } = read<{ map: { slots: { kind: string; x: number; y: number }[] } }>('content/core/map.json');
+    const slot = map.slots.find((s) => s.kind === 'camp')!;
+    // art px of the scene: the painted land lies at tile (1, 1), 64 art px a tile; today's foot is the tile's bottom centre
+    const tile = [(slot.x + CAMP_SPOTS.fire[0] - 1 + 0.5) * 64, (slot.y + CAMP_SPOTS.fire[1] - 1 + 1) * 64];
+    const [x, y] = rests.hearth!.foot;
+    expect(Math.abs(x - tile[0]!)).toBeLessThan(32);
+    expect(Math.abs(y - tile[1]!)).toBeLessThan(32);
+  });
+});
 
 /** L16 (the owner, 07.12): a sunk stone's lower edge is covered by a lip of the ground, 1 to 3 art px, with a thin dark seam above it. */
 describe("a sunk piece's ground lip (L16)", () => {
@@ -90,6 +117,20 @@ describe("a sunk piece's ground lip (L16)", () => {
       for (let y = h - 5; y < h - 3; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(Math.round(255 * LIP.thin));
       // the stone above keeps its colour and stays solid
       expect(rgba[((h - 6) * w + x) * 4 + 3]).toBe(255);
+    }
+  });
+
+  test('a shaded underside the cut bares under a lighter rim is thinned too, and takes the seam', () => {
+    const w = 40;
+    const h = 20;
+    const { rgba } = piece(w, h);
+    // four dark rows with a lighter rim under them: the piece's own sandy fringe
+    for (let x = 0; x < w; x++) for (let y = h - 5; y < h - 1; y++) rgba.set([30, 10, 0, 255], (y * w + x) * 4);
+    const lip = cutLip(rgba, w, h, 5);
+    for (let x = 0; x < w; x++) {
+      const n = lip[x]!;
+      for (let y = h - n; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
+      for (let y = h - n - LIP.thinRows; y < h - n; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(Math.round(255 * LIP.thin));
     }
   });
 });

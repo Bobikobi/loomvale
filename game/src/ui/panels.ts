@@ -48,7 +48,7 @@ import type { StoneView } from '../stone';
 import { Session, STALL_SLOTS, stallDraftOf, type StallDraft } from '../session';
 import type { GameSession } from '../session-surface';
 import type { ActResult } from '../session-surface';
-import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
+import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
@@ -538,7 +538,7 @@ function openStall(ui: UI): void {
       ? (() => {
           const item = b.items[at.item]!;
           const heldQty = held?.item === at.item ? held.qty : 1;
-          const suggested = held?.item === at.item ? held.price : Math.max(1, salePrice(b, s.state, at.item, 1) ?? 1);
+          const suggested = held?.item === at.item ? held.price : Math.max(1, Math.floor((salePrice(b, s.state, at.item, 1) ?? 0) / 1000));
           const can = Math.max(1, s.state.player.bag[at.item] ?? 0);
           const input = h('input', { class: 'shop-price-input', type: 'number', min: 1, max: 9999, value: String(suggested), 'aria-label': `Price for one ${item.name}, in gold` });
           const many = h('input', { class: 'shop-qty-input', type: 'number', min: 1, max: can, value: String(Math.min(heldQty, can)), 'aria-label': `How many ${item.name}` });
@@ -846,7 +846,7 @@ export function openShop(ui: UI, npcId: string): void {
           opens.length ? h('div', { class: 'muted', 'data-opens': '' }, `Opens: ${opens.join(', ')}`) : null,
           known ? h('div', { class: 'muted', 'data-known': '' }, 'You know this recipe.') : null,
         ),
-        h('span', { class: 'price' }, gold(o.price_mg)),
+        h('span', { class: 'price' }, goldCharge(o.price_mg)),
         button('Buy', () => deal(() => s.act({ t: 'buy', npc: npcId, item: o.item, qty: 1, at: s.pos })), 'small', known || st.player.gold + st.player.boundGold < o.price_mg || placeRoom(b, st, o.item) < 1),
       );
     };
@@ -986,7 +986,7 @@ export function confirmBuild(ui: UI, campId: string): void {
   if (!s || !c) return;
   const have = c.inputs.map((i) => `${i.qty} ${itemName(b, i.item)} (you have ${s.state.player.bag[i.item] ?? 0})`).join(', ');
   const ok = c.inputs.every((i) => (s.state.player.bag[i.item] ?? 0) >= i.qty);
-  const what = c.provides === 'fire' ? 'Somewhere to cook.' : c.provides ? 'Somewhere to make things.' : c.bag_bonus ? `Your bag holds ${c.bag_bonus} more.` : 'A place for what you find.';
+  const what = c.provides === 'fire' ? 'Somewhere to cook.' : c.provides ? 'Somewhere to make things.' : c.bag_rows ? `Your bag grows by ${c.bag_rows} row${c.bag_rows === 1 ? '' : 's'}.` : 'A place for what you find.';
   void say(ui, c.title, [`${what} Needs ${have}.`], ok ? [{ label: 'Build it', value: 'yes' }, { label: 'Not now', value: 'no' }] : []).then(async (pick) => {
     if (pick !== 'yes') return;
     const r = await s.act({ t: 'build', camp: campId, at: s.pos });

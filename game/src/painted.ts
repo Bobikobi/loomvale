@@ -13,11 +13,12 @@
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
+import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { maskRows } from './painted-blades-core';
+import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter, keptInPainted } from './idle-air';
@@ -30,19 +31,22 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour,
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
-import type { ShineData } from './painted-shine-core';
+import { PaintedFlecks } from './painted-flecks';
+import { SWEEP, faceGain, travelOf, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
-import { litAt, lightRowsOf, shadeTint, worldOf } from './painted-table';
+import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt } from './light';
+import { nightAt, paintedFogDepth, paintedLamps, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
-import { FALLOFF, sunAt, sunTableOf } from './cast';
-import { type Rests, cutLip, restOf } from './painted-rests';
+import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
+import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
+import { type Rests, cutLip, hearthAlpha, restOf } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
+import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
@@ -67,7 +71,7 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
-/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the fog and the sky's effects */
+/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 /** what is the painting's own and keeps the painting's order: its pieces (and their wind copies and see-through windows), its layers, its fog, water and halo. The figure (`painted:figure`), her contact patch and the world's sprites are actors */
@@ -225,15 +229,15 @@ interface WorldShape extends Phaser.Scene {
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
-    multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift };
+    multiply?: { tint: number; blur: number; lift?: import('./cast-layer').ShadowLift; day?: (minute: number) => number };
     /** the one flat shadow of 20.10, for a measure's before (`hold=flatcast`) */
     flat: boolean;
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
     of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving' } | undefined;
-    /** a moving caster's own shadow as it shows now (the figure's, for the walls over it) */
-    ownShadowOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Phaser.GameObjects.Image | undefined;
+    /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
+    eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
   };
 }
@@ -797,7 +801,7 @@ const WALK_BUDGET_MS = 8;
 /**
  * B4b (private #44): a sprite with a filter draws it into a framebuffer of its own frame's size, and the context pool is keyed by that size, so every crown of a new size made a framebuffer (or resized an old one:
  * checkFramebufferStatus, 15 to 42 ms in the stutter walk's profile, h/prof-4b0). The filter's size is the next multiple of FILTER_BUCKET over the frame, by an even margin so the sprite stays on whole pixels in it,
- * and the sprite's focus keeps the frame's centre. Returns the margin on each side (frame pixels) the mask's place must add. Held off by `nobucket4b`.
+ * and the sprite's focus moves the camera's origin with it (filter-bucket.ts). Returns the margin on each side (frame pixels) the mask's place must add. Held off by `nobucket4b`.
  */
 const FILTER_BUCKET = 128;
 /** whether the grass mask's columns are the frame's own (true) or the mirrored sprite's (false); read off a rig's still */
@@ -840,8 +844,11 @@ function bucketFilter(s: Phaser.GameObjects.Sprite): [number, number] {
     base.call(this);
     const fc = this.filterCamera;
     if (fc && (fc.width !== W || fc.height !== H)) {
+      // the camera's origin moves with the bigger frame, or every sprite whose origin is not its middle (a crown's foot, the figure) is drawn off its place and clipped (filter-bucket.ts, DECISIONS 2026-12-12)
+      const x = bucketCamera(this.x, fc.originX, w, W);
+      const y = bucketCamera(this.y, fc.originY, h, H);
       this.setFilterSize(W, H);
-      fc.centerOn(this.x + w * (0.5 - this.originX), this.y + h * (0.5 - this.originY));
+      fc.setOrigin(x.origin, y.origin).centerOn(x.centre, y.centre);
     }
     return this;
   };
@@ -901,6 +908,8 @@ export class PaintedMount {
   private cloudShade?: CloudShade;
   /** the shine of glass, metal and wet stone (painted-shine.ts) */
   private shine?: PaintedShine;
+  /** the leaves' flicker (painted-flecks.ts) */
+  private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
   private overcast = false;
   private clouds = true;
@@ -1017,10 +1026,12 @@ export class PaintedMount {
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
-  /** Objects in front of the figure fade while they cover it; off unless the query has `seethrough=1` (it meets W2 and the depth cues: the owner rules) */
+  /** Objects in front of the figure fade while they cover it; on in the game's default query (trial.ts) and the preview, off when the query says `seethrough=0` or names no option (it meets W2 and the depth cues: the owner rules) */
   seeThrough: boolean;
   private contact?: Phaser.GameObjects.Image;
   private halo?: Phaser.GameObjects.Image;
+  /** the figure as the glow's cut-out sees it: her frame at her place in the glow's own pixels (see stepHalo) */
+  private haloCut?: Phaser.GameObjects.Sprite;
   /** the preview: the valley stays the start and a way is cut from its east lane into the scene (`link`), and the first minute is the device's own (`clock=device`) */
   readonly link: boolean;
   /** the valley as the painted land (V5, private #44, `base=1`): the bundle's own map IS the scene's cells with one ring round them, so the scene sits at tile (1, 1) and nothing is glued on; the session starts where the content says */
@@ -1115,10 +1126,8 @@ export class PaintedMount {
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
-  /** the shadows' copy of each unit, read for the blades' shade at most once a second: by the unit's key */
-  private bladeShade = new Map<string, { d: Uint8ClampedArray; w: number }>();
-  private bladeShadeAt = -1e9;
-  private bladeShadeVersion = -1;
+  /** the shadows' copy of each unit, read for the blades' shade: by the unit's key */
+  private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray; w: number }>();
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1148,22 +1157,12 @@ export class PaintedMount {
     const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
     const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
     if (!cast || !u || !tex) return 0;
-    const key = `${u.ux},${u.uy}`;
-    const now = performance.now();
-    let c = this.bladeShade.get(key);
-    if (!c || (cast.version !== this.bladeShadeVersion && now - this.bladeShadeAt > 1000)) {
-      c = { d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w };
-      this.bladeShade.set(key, c);
-      if (cast.version !== this.bladeShadeVersion) {
-        this.bladeShadeVersion = cast.version;
-        this.bladeShadeAt = now;
-      }
-    }
+    const c = this.bladeShade.get(`${u.ux},${u.uy}`, this.waterShadeAt, performance.now(), () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w }));
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * 4 + 3] ?? 0);
-    return Math.min(1, a / 255 / Math.max(0.05, this.lit?.al ?? 1));
+    return bladeShade(a, this.lit?.al ?? 1);
   }
 
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
@@ -1261,14 +1260,13 @@ export class PaintedMount {
     // a race keeps its size against that race's walk. The painted figure's sheets stay loaded for a land whose races wear it.
     const races = raw.races;
     // one sun for the picture and the shadows: the standard's two hours as the shadow's shear, its wash taken off (the light is the sun's now)
-    const shear = (h: Pick<PaintedHour, 'sq' | 'sl'>) => ({ right: Math.round(h.sq * h.sl * 1.9 * 100), down: Math.round(-h.sq * 100) });
     const light = raw.params.light;
     const params = {
       ...raw.params,
       light: light && {
         ...light,
         keys: light.keys.map((k) => ({ ...k, pct: 0 })),
-        sun: { alpha: 100, cap: 400, keys: this.sunKeys(shear) },
+        sun: { alpha: 100, cap: 400, keys: this.sunKeys(shearOf) },
       },
     };
     this.bundle = { ...raw, map, sprites, races, params } as Bundle;
@@ -1349,11 +1347,11 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
-      this.stepHalo();
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
       this.stepGrassCut();
+      this.stepHalo(); // after what crops and masks her: its cut-out is cut the same way
       this.stepCreatureCuts();
       this.stepWoods();
     });
@@ -1466,12 +1464,7 @@ export class PaintedMount {
 
     this.buildFog(x, y);
 
-    const start = this.firstFree();
-    this.animalAt = [start[0], start[1]];
-    this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
-    w.noCast.add(this.animal);
-    this.showAnimal('idle-down', 0);
-    this.placeAnimal(start[0], start[1]);
+    this.buildStandIn();
   }
 
   /**
@@ -1514,6 +1507,13 @@ export class PaintedMount {
       () => performance.now(),
       STREAM,
     );
+    this.buildStandIn();
+  }
+
+  /** The trial block's stand-in animal, a flat two-colour shape for the harness to walk. The valley the game plays (`base=1`) has no such creature. */
+  private buildStandIn(): void {
+    if (this.baseMode) return;
+    const w = this.world;
     const start = this.firstFree();
     this.animalAt = [start[0], start[1]];
     this.animal = w.add.sprite(0, 0, 'painted:lynx-idle-down', 0).setScale(1 / ART).setLighting(true);
@@ -1777,13 +1777,12 @@ export class PaintedMount {
       }
       for (const id of c.ids) want.add(id);
     }
-    // her cast shadow lies under the strips' depths and reaches past her frame: the walls in front of her are asked about the shadow's box too, at her depth
-    const shade = occ && w.cast?.ownShadowOf(w.player);
-    if (shade) {
+    // a moving caster's shadow (hers, an animal's) lies under the strips' depths and reaches past its frame: the walls in front of the caster are asked about the shadow's box too, at its depth
+    if (occ) w.cast?.eachOwnShadow((caster, shade) => {
       const left = (shade.x - ox) * ART;
       const top = (shade.y - oy) * ART;
-      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, w.player.depth - oy, ART, want);
-    }
+      occ.query(left, top, left + shade.displayWidth * ART, top + shade.displayHeight * ART, caster.depth - oy, ART, want);
+    });
     for (const [id, st] of this.stripImgs) {
       if (want.has(id)) continue;
       st.im.setVisible(false);
@@ -1812,6 +1811,18 @@ export class PaintedMount {
   /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
   setRests(data: Rests | undefined): void {
     this.rests = data && data.scene === this.scene.id ? data : undefined;
+  }
+
+  /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */
+  hearthFoot(): [number, number] | undefined {
+    const foot = this.rests?.hearth?.foot;
+    return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
+  }
+
+  /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
+  hearthBuilt(built: boolean): void {
+    if (!this.baseMode) return;
+    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.spriteObj[k]!.i, built)));
   }
 
   /**
@@ -2203,7 +2214,7 @@ export class PaintedMount {
       height / ART,
       ['painted:fog-noise', 'painted:fog-mask'],
     ) as Phaser.GameObjects.Shader;
-    this.fog.setOrigin(0).setDepth(y + 4000).setBlendMode(Phaser.BlendModes.SCREEN);
+    this.fog.setOrigin(0).setDepth(paintedFogDepth()).setBlendMode(Phaser.BlendModes.SCREEN);
     this.fogAt = [x, y];
   }
 
@@ -2299,7 +2310,7 @@ export class PaintedMount {
       keys,
     ) as Phaser.GameObjects.Shader)
       .setOrigin(0)
-      .setDepth(fy + 4000)
+      .setDepth(paintedFogDepth())
       .setBlendMode(this.hold.has('fogmap') ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.SCREEN);
   }
 
@@ -2356,7 +2367,7 @@ export class PaintedMount {
     const tmp = this.coverTmp;
     const data = this.coverData;
     if (!img || !m || !tex || !tmp || !data) return;
-    const d = sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute);
+    const d = this.castSun(minute);
     const on = d.up && !this.hold.has('nocover') && !this.hold.has('nocovershade') && !this.hold.has('shadow');
     img.setVisible(on);
     if (!on) return;
@@ -2385,7 +2396,7 @@ export class PaintedMount {
   coverShadeOf(ax: number, ay: number): number {
     const m = this.coverM;
     if (!m || this.hold.has('nocover') || this.hold.has('nocovershade') || this.hold.has('shadow')) return 0;
-    const d = sunAt(sunTableOf(this.bundle.params.light?.sun as never), Math.floor(this.minuteNow()));
+    const d = this.castSun(Math.floor(this.minuteNow()));
     if (!d.up) return 0;
     return coverAt(m, ax, ay, d.sx, d.sy);
   }
@@ -2424,8 +2435,8 @@ export class PaintedMount {
     const box = cast.canvasBox();
     const source = this.world.textures.get('cast-standing').getSourceImage() as CanvasImageSource;
     if (box) ctx.drawImage(source, (box.x - this.x0 * T) * ART, (box.y - this.y0 * T) * ART);
-    const l = this.lit;
-    if (this.wallCanvas && l) ctx.drawImage(this.wallCanvas, Math.trunc(l.wall * 0.7 * 3), Math.trunc(l.wall * 3));
+    const k = this.shadeLook;
+    if (this.wallCanvas && k) ctx.drawImage(this.wallCanvas, k.dx, k.dy);
     tex.refresh();
   }
 
@@ -3352,6 +3363,88 @@ export class PaintedMount {
     return this.sheetAlpha && this.sheetNormal ? { w: this.scene.sheet.w, colour: this.sheetAlpha, normal: this.sheetNormal } : undefined;
   }
 
+  /** each piece's maps for the night's pool (pieceMaps), by its index on the sheet; null where they cannot be read */
+  private pieceMapsOf = new Map<number, SheetMaps | null>();
+
+  /**
+   * A standing piece's maps for the night's pool (pool-casters.ts; the depth track, #1204 step 4c): its colour and its relief (`objects-n`, a normal a pixel) cut from the
+   * sheet it lies on, its own rectangle at 0, 0, at rest. Read once a piece, at most `budget` pieces a call (a read is a canvas readback): undefined until read, or while its
+   * unit's layers are still being laid.
+   */
+  pieceMaps(i: number, budget: { left: number }): SheetMaps | undefined {
+    const had = this.pieceMapsOf.get(i);
+    if (had !== undefined) return had ?? undefined;
+    if (budget.left <= 0) return undefined;
+    const o = this.scene.objects[i];
+    if (!o) return undefined;
+    const textures = this.world.textures;
+    let ck = 'painted:objects';
+    let nk = 'painted:objects-n';
+    let sx = o.sx;
+    let sy = o.sy;
+    if (this.tiles) {
+      const at = this.tiles.pieces[i];
+      const unit = at ? this.tiles.units[at[0]] : undefined;
+      if (!at || !unit) {
+        this.pieceMapsOf.set(i, null);
+        return undefined;
+      }
+      ck = layerKey(unit, 'objects');
+      nk = layerKey(unit, 'objects-n');
+      [, sx, sy] = at;
+      if (this.bandJobs.has(ck) || this.bandJobs.has(nk)) return undefined;
+    }
+    if (!textures.exists(ck) || !textures.exists(nk)) return undefined;
+    budget.left--;
+    const read = (key: string): Uint8ClampedArray | undefined => {
+      const c = document.createElement('canvas');
+      c.width = o.w;
+      c.height = o.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return undefined;
+      try {
+        ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, o.w, o.h, 0, 0, o.w, o.h);
+        return ctx.getImageData(0, 0, o.w, o.h).data;
+      } catch {
+        return undefined;
+      }
+    };
+    const colour = read(ck);
+    const normal = read(nk);
+    if (!colour || !normal) {
+      this.pieceMapsOf.set(i, null);
+      return undefined;
+    }
+    const n = o.w * o.h;
+    const alpha = new Uint8Array(n);
+    for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
+    const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
+    this.pieceMapsOf.set(i, maps);
+    return maps;
+  }
+
+  /**
+   * The standing pieces of the land shown inside `view` (world px) that the night's pool lights by their relief, as casters: each with its sprite, its index and its rest
+   * rectangle (CasterView, the piece's own cut at 0, 0). Not the ground cover (grass, tufts, ferns: they lie in the ground's light) nor the wood's mass (drawn under all).
+   */
+  pieceCasters(view: Phaser.Geom.Rectangle): { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView }[] {
+    if (this.hold.has('noplatecast')) return [];
+    const [ox, oy] = this.origin;
+    const out: { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView }[] = [];
+    for (const [k, spr] of this.sprites.entries()) {
+      const o = this.spriteObj[k];
+      if (!o || !spr.visible || spr.alpha <= 0 || spr.texture.key === '__DEFAULT' || GROUND_COVER.has(o.kind) || isMassPiece(o, this.scene)) continue;
+      const bx = ox + o.x0 / ART;
+      const by = oy + o.y0 / ART;
+      const bw = o.w / ART;
+      const bh = o.h / ART;
+      if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
+      // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART } });
+    }
+    return out;
+  }
+
   /** One sheet holding every leaning piece at each of its leans, its relief leaning with it. Returns its key. */
   private bakeWind(low: boolean): string {
     const key = low ? 'painted:wind-low' : 'painted:wind';
@@ -3548,8 +3641,19 @@ export class PaintedMount {
 
   /** The shadow the cast pass draws at a minute, as the table's keys give it (a measure's read: bar B's direction): up, the shear and its direction in degrees. */
   shadowAt(minute: number): { up: boolean; sx: number; sy: number; deg: number } {
-    const d = sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute);
+    const d = this.castSun(minute);
     return { up: d.up, sx: d.sx, sy: d.sy, deg: (Math.atan2(d.sy, d.sx) * 180) / Math.PI };
+  }
+
+  /** How much of the day's look (day-light.ts) this land takes at a minute: the river world's own, from its row's sun height. `hold=noday` keeps the rows as they are, for a measure's before. */
+  private dayAt(minute: number): number {
+    if (worldOf(this.scene) !== DAY_LIGHT.world || this.hold.has('noday')) return 0;
+    return dayWeight(litAt(this.rows, minute, this.hold.has('twohours')).elev);
+  }
+
+  /** The sun everything casts from at a minute: the table's, longer by day. */
+  private castSun(minute: number): Sun {
+    return daySun(sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute));
   }
 
   /**
@@ -3664,11 +3768,22 @@ export class PaintedMount {
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
 
+  /** The lamps painted into this land's ground (painted-shine.json `lamps`), in world px: the night pool and the light layer read this one list. */
+  lamps(): Lamp[] {
+    const data = (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id];
+    return paintedLamps(data?.lamps ?? [], this.origin[0], this.origin[1]);
+  }
+
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */
   private flatLight: [number, number, number] = [1, 1, 1];
   private noonWater: Lit | undefined;
   groundLight(): readonly [number, number, number] {
     return this.flatLight;
+  }
+  /** The most light the renderer gives a body lit by its normal map at the minute: the ambient and the whole sun (set by applyLight). */
+  private bodyTop: [number, number, number] = [1, 1, 1];
+  bodyLight(): readonly [number, number, number] {
+    return this.bodyTop;
   }
   /** The tint of a shadow cast against a lamp that adds `add` (per channel) to the flat ground: what the ground keeps with that light taken away, so a shadow in a pool is the unlit ground. */
   shadowTintOf(add: readonly number[]): number {
@@ -3722,14 +3837,24 @@ export class PaintedMount {
   /** The shine's step: the hour's sun and the strength of it where each piece stands (the weather's share, less the cloud over it). */
   private stepShine(): void {
     const l = this.lit;
+    const cam = this.world.cameras.main;
+    if (this.still) {
+      // the river's dashes of light are the sun's as the glass's glint is, and the view's travel winks them
+      this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
+      this.still.travel = travelOf(cam.scrollX, cam.scrollY) / SWEEP.travel;
+    }
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id]);
+      this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
     const nosun = this.hold.has('nosun');
-    this.shine.step(true, l.elev, l.sun, l.sl, (x, y) => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y))));
+    const move = this.hold.has('nosweep') ? undefined : { travel: travelOf(cam.scrollX, cam.scrollY), seconds: this.waterTime };
+    const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
+    this.shine.step(true, l.elev, l.sun, l.sl, strength, move);
+    this.flecks?.step(!!move && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
   }
 
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
@@ -3737,7 +3862,8 @@ export class PaintedMount {
     const minute = Math.floor(this.minuteNow());
     if (!force && minute === this.litMinute) return;
     this.litMinute = minute;
-    const l = litAt(this.rows, minute, this.hold.has('twohours'));
+    const table = sunTableOf(this.bundle.params.light?.sun as never);
+    const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute));
     this.lit = l;
     this.wind = l.wind;
     const w = this.world;
@@ -3749,6 +3875,8 @@ export class PaintedMount {
     w.lights.ambientColor.set(ambient[0], ambient[1], ambient[2]);
     // the light on a flat patch of ground now (the ambient and the sun's flat share): what the lantern's pool lifts the night's picture from (light.ts PAINTED_POOL)
     this.flatLight = flat;
+    // the most the renderer's own light gives a lit body: the ambient and the whole sun, on a pixel whose map faces it (the night pool's knee holds a body under white from it)
+    this.bodyTop = [0, 1, 2].map((c) => ambient[c]! + l.sun[c]! * (1 - l.shift)) as [number, number, number];
     const sun = this.sun as Phaser.GameObjects.Light;
     sun.color.set(l.sun[0] / top, l.sun[1] / top, l.sun[2] / top);
     sun.setIntensity(top * (1 - l.shift));
@@ -3764,18 +3892,17 @@ export class PaintedMount {
     // (`hold=flatcast`, or the cast's `flat` lever, keeps the one flat shadow of 20.10 for a measure's before)
     const deep = w.cast?.flat ? 1 : FALLOFF.deep;
     const castTint = packRgb(shadeTint(l, 1 - Math.min(0.92, al * deep)));
-    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift };
+    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift, day: (m) => this.dayAt(m) };
     const shade = this.wallShade;
+    const [dx, dy] = wallOffset(l.wall, table, minute);
     if (shade) {
-      const dx = Math.trunc(l.wall * 0.7 * 3);
-      const dy = Math.trunc(l.wall * 3);
       shade.setPosition(this.x0 * T + dx / ART, this.y0 * T + dy / ART).setTint(tint).setVisible(!this.hold.has('shadow'));
     }
-    this.shadeLook = { dx: Math.trunc(l.wall * 0.7 * 3), dy: Math.trunc(l.wall * 3), tint };
+    this.shadeLook = { dx, dy, tint };
     this.blades?.light(tint, !this.hold.has('shadow'));
-    const table = sunTableOf(this.bundle.params.light?.sun as never);
+    // the crowns' shade follows the sun's table (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's).
+    // Not the day's longer sun (castSun): it tilted the oval at noon, and its low end then pointed against the cast shadows (08.12)
     const crownSun = sunAt(table, minute);
-    // the crowns' shade follows the cast shadows' sun (L12) from the land's 13:00 one, the sun the plain ellipse was drawn for; with the sun down it keeps that figure (it is not drawn then: the tint is the night's)
     const crownRef = sunAt(table, NOON);
     this.woods?.light(tint, !this.hold.has('shadow'), crownSun.up ? crownSun : crownRef, crownRef);
     for (const im of this.shadeImgs.values()) this.lightShade(im);
@@ -4454,7 +4581,7 @@ export class PaintedMount {
   }
 
   /**
-   * The halo: one soft glow round the figure, the size of the see-through window, its colour, blend and strength the race's (painted-halo.json),
+   * The halo: one soft round glow about the figure, a little wider than the see-through window, its colour, blend and strength the race's (painted-halo.json),
    * its strength rising as the table's light falls (one smoothstep of how dark the table is). It is drawn above the lantern's layers with the
    * figure's own pixels cut out of it, so the ring never swallows it and the figure is never veiled. The see-through window is untouched.
    */
@@ -4489,9 +4616,12 @@ export class PaintedMount {
     if (!this.halo) {
       this.halo = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
       w.noCast.add(this.halo);
-      // the figure's own pixels are cut out of the glow, drawn where the figure is in the world
+      // the figure's own pixels are cut out of the glow. The mask is a copy of her frame placed in the glow's own pixels and seen through a camera that moves and
+      // zooms nothing, as the see-through masks are (a mask of the figure itself is seen through the game camera, which carries it off the glow's frame and cuts nothing)
       this.halo.enableFilters();
-      this.halo.filters?.internal.addMask(p, true);
+      this.haloCut = new Phaser.GameObjects.Sprite(w, 0, 0, p.texture.key, p.frame.name);
+      this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
+      this.halo.filters?.internal.addMask(this.haloCut, true, this.seeCam, 'local');
     }
     const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
     const lightNow = luma([l.amb[0] + l.sun[0] * l.elev, l.amb[1] + l.sun[1] * l.elev, l.amb[2] + l.sun[2] * l.elev]);
@@ -4503,12 +4633,22 @@ export class PaintedMount {
     // behind a tall thing the window is open and the glow is what shows in it: the race's own extra strength, as far as the window is open
     const strength = dim + (spec.night - dim) * out + spec.window * this.seeAmount;
     const [sx, sy] = this.soleOf(p);
+    const fk = this.figScale(p);
+    const hx = sx, hy = sy - (SEE_LOCAL.figH * fk) / 2 / ART;
+    // her frame in the glow's pixels: one pixel of the glow is fk / ART of the world, so her sprite is drawn ART / fk times larger and at her offset from the glow's middle
+    const to = ART / fk;
+    const cut = this.haloCut!;
+    cut.setTexture(p.texture.key, p.frame.name).setFlipX(p.flipX).setOrigin(p.originX, p.originY).setScale(p.scaleX * to, p.scaleY * to).setPosition(haloData.shape.w / 2 + (p.x - hx) * to, haloData.shape.h / 2 + (p.y - hy) * to);
+    // only what is drawn of her is cut out of the glow: a wall's base or a fall crops her (and the grass masks her, grassCut), and the glow has no hole where she is hidden
+    const crop = p.isCropped ? (p as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
+    if (crop) cut.setCrop(crop.x, crop.y, crop.width, crop.height);
+    else if (cut.isCropped) cut.setCrop();
     this.halo
       .setTint(packRgb(spec.colour.map((c) => c / 255)))
       .setBlendMode(spec.blend === 'add' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setAlpha(strength)
-      .setScale(this.figScale(p) / ART)
-      .setPosition(sx, sy - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART)
+      .setScale(fk / ART)
+      .setPosition(hx, hy)
       .setDepth(9650)
       .setVisible(p.visible && strength > 0.004);
   }
@@ -4685,9 +4825,8 @@ export class PaintedMount {
   }
 
   /**
-   * The grass hides the bottom of each creature that stands in it (the walker's rule, one rule for everything on grass): a mask in the creature's own frame, white from the edge of its skirt's
-   * blades down, capped at its kind's share of the body (painted-blades-core.ts hideShareOf). The mask's texture is drawn and uploaded only when its rows changed (the blades sway, so the tips do
-   * move, but a creature at rest with the wind still does not upload).
+   * The grass hides the bottom of each creature that stands in it (the walker's rule, one rule for everything on grass): a mask in the creature's own frame, white from the grass's edge
+   * down, capped at its kind's share of the body (painted-blades-core.ts hideShareOf). The mask's texture is drawn and uploaded only when its rows changed (a creature at rest does not upload).
    */
   private stepCreatureCuts(): void {
     const w = this.world;
@@ -4728,7 +4867,7 @@ export class PaintedMount {
         }
         mirrorSafe(s);
         const ctrl = list.addMask(img, true, this.seeCam, 'local');
-        const [padX, padY] = bucketFilter(s);
+        const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
         img.setPosition(fw / 2 + padX, fh / 2 + padY);
         m = { img, tex, ctrl, w: fw, h: fh, rows: new Int32Array(fw).fill(-1) };
         this.creatureCuts.set(s, m);
@@ -4758,7 +4897,7 @@ export class PaintedMount {
   grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
     const w = this.world;
     const p = w.player;
-    const sprites = [p, ...this.edge];
+    const sprites = [p, ...this.edge, ...(this.haloCut ? [this.haloCut] : [])];
     const drop = (): void => {
       const m = this.grassMask;
       if (!m) return;
@@ -4787,7 +4926,7 @@ export class PaintedMount {
       this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, on: new Map() };
     }
     const m = this.grassMask;
-    // her sprite and her eight rim copies wear the same mask (a copy is the same frame, a quarter world px off)
+    // her sprite, her eight rim copies and the glow's cut-out wear the same mask (each is the same frame)
     for (const s of sprites) {
       if (m.on.has(s)) continue;
       s.enableFilters();
@@ -4795,7 +4934,7 @@ export class PaintedMount {
       if (!list) continue;
       mirrorSafe(s);
       m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
-      const [padX, padY] = bucketFilter(s);
+      const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
       if (s === p) {
         m.padX = padX;
         m.padY = padY;

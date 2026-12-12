@@ -2,6 +2,43 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
+## v0.1.18 - 2026-12-09
+
+What players notice
+- A slow device no longer throws away an answer from the server that it already has. While the valley was still loading, long frames could hold the answer past the 15 second limit, and a sign-in ended on "Waiting for the connection". The limit now counts the time the page was free to read, with a ceiling of 60 seconds (#1232).
+- The valley has grass. Blades lean with the wind and bend away from the figure, and the grass hides the feet of what stands in it: the figure, the animals, bushes, rocks and signs, but not on paths or stone. The blades stand still in the world, so a walking body passes behind them instead of carrying them along, and an animal facing you keeps its muzzle in sight (#1166, #1202, #1210, #1219, #1228, #1242).
+- A wood of 21 trees stands round the camp, built from the painting's own pixels. The kit trees wear the painting's colours, are no longer mirrored against their own light, and where they stand on paving their roots are seated in the stone (#1158, #1152, #1177, #1205).
+- The figure and the animals are lit by their shape: at night a body turns toward the fire or the lantern, and by day the sun reads it. A burning fire now lights the night around it, the figure's night edge is a dark outline in place of a glaring ring, and the two painted lamp posts in the town have their own light. The glow round the figure at night is soft and round where it showed as a pale box (#1213, #1216, #1207, #1203, #1161, #1243).
+- A new daylight on the river valley: a darker ambient light, a stronger and lower sun, and longer shadows with a warm soft edge. The walls' shade now falls the same way as the other shadows. The new light is whole at 13:00 and fades to nothing by 08:30 and 17:30 (#1238).
+- Shadows follow height: dark and sharp where they meet the ground, lighter and softer farther out. A fallen log casts as a lying thing and a half-buried stone sits into the ground. The shade under the crowns moves with the sun, and rain, fog and cloud weaken the shadows (#1221, #1175, #1178, #1226).
+- The valley shines while the sun is up: windows, lamp posts and wet stones catch a highlight that moves with the hour, a sweep of light crosses them now and then, short dashes of light lie on the river and a few leaves catch it when a gust passes (#1178, #1248).
+- The figure is larger, and so are the people, animals and buildings drawn from the same kit. The painted lands are drawn at whole pixels for each screen (#1151, #1214).
+- Two thin engraved rings of light on the ground take the place of the yellow arrow, under the figure, under what A would act on and under a wolf that hunts you. They lie over the grass and show faintly through tall plants. The 3D door still shows its cone (#1224, #1239).
+- The item card and the outfit's totals name all five effects a worn item can carry in plain words. Two of them showed as internal names, and the totals left them out (#1223).
+- Gold reads as whole coins, with no decimals, on the item card, the wallet, the shop, quest rewards and pop-ups. What you hold rounds down and what you are charged rounds up. The market stall now suggests its price in coins, where a berry was offered at 2500 gold (#1234, #1241).
+- When you fall, what you had gathered bursts out onto the ground, and each find is picked up with its own tap (#1137).
+- A wolf's bite can now be read before it lands: it snarls and crouches, then leaps from the side, or draws back and lunges from the front or back. A wolf that keeps its den holds a short wind-up before it bites. Fighting back is still switched off (#1215, #1218, #1247).
+- Animals move with their own drawings: the hare grazes and drinks, the sparrow pecks and startles, and the roe and the hare bound when they flee and stand on guard, in the views drawn so far. Roe and hares no longer start out standing in a file, and the wolf and the roe step by the ground they cover, so their paws no longer slide (#1132, #1139, #1145, #1208, #1240).
+- The elder and Pell are redrawn at the figure's scale, the bare human figure has a new face and keeps its warm skin under the afternoon light, and a standing figure no longer shows an older body. The elf and the skeleton keep the same body when they start to walk. The Female look tab on the title screen is hidden while the valley is being built (#1078, #1086, #1184, #1193, #1197, #1199).
+- Mends to the valley: the lake is water all the way across with a smoother right shore, the river bank at the camp has no straight cut, pale paving slabs and hard grass edges are softened, the figure's feet and shadow no longer show through the town wall, the berry bushes no longer stand in front of the big oaks, the pale half-ring beside the camp fire is gone, and the shop room draws its furniture at the right size. An animal's shadow no longer falls on the town wall from behind it, the dark rim under sunk stones is softer, and a flat two-colour animal shape by the camp's reeds is gone (#1131, #1153, #1225, #1187, #1129, #1133, #1162, #1237, #1140, #1246, #1245, #1253).
+- The first time you enter a place, its name stands in a banner across the top of the screen (#1251).
+- A creator's signature label steps aside while you stand under it, and the browser tab shows the game's logo (#1150, #1143).
+
+What creators notice
+- Creature clips gain `run` and `bite`. A bite carries `root_dx`, how far the creature moves in the clip, and `phase_ms` for its timing (#1125, #1200, #1215).
+- The base kit's human, elf, skeleton and animal sheets each have a normal map beside them. `pnpm kit:normals` makes the missing ones and `pnpm check` refuses a missing or stale one (#1206, #1216).
+- The game's camera is 30 degrees, with a range of 24 to 36. A ruler reads it from flat round drawings, and `pnpm check` warns when a new or changed one is outside the range (#1172, #1192, #1195).
+- `pnpm check` also warns about the same drawing twice in sight, two trees on one footprint, a prop standing on water and walking animals of a kind in a file (#1156, #1201, #1208).
+- The player-eye review can read a whole screen as a list of things that do not make sense (#1194). `pnpm painted:pieces` scores the valley's object pieces for bad cuts (#1134), and `pnpm clip:gate` measures a motion clip's camera, pace, foot slip and facing before anyone is asked to judge it. A planted paw that slides in any direction fails it, and the clip's data now needs `planted_drift_art_px_per_s` (#1235, #1240, #1244).
+- Two decisions are written down for builders: effects are drawn at full quality by default, at the screen's pixels over the pixel world (#1250), and a bag laid out as a grid, where each thing takes cells by its size, is specified in `docs/team/NEXT.md` and not built yet (#1252).
+- A new cloth ramp, `linen`, brings the shared palette to 14 ramps and 84 colours (#1193).
+- The records of drawn drafts and of picks between them keep growing, and uploading or fetching drafts now waits instead of using up the shared GitHub quota (#1141, #1142, #1147, #1173, #1174, #1176, #1181, #1183, #1185, #1188, #1189, #1190, #1191, #1198, #1227, #1229).
+
+What changed underneath
+- kernel 0.1.18 takes the simulation from 0.48.0 to 0.49.0 (#1137): a new action, `takepackitem`, takes one find from a fallen pack, and the server accepts it. A pack in a save may now carry the list of its units, and older saves load as before.
+- The valley's walk does less work each frame: the shadow pass no longer allocates and the walls read each sheet once (#1167, #1179).
+- CI runs the Python art tests, and browser tests that failed on slow runners or on a frozen test clock are fixed (#1130, #1146, #1149, #1164, #1170, #1182, #1222).
+
 ## v0.1.17 - 2026-12-06
 
 What players notice

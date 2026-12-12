@@ -653,7 +653,7 @@ a) The walk:
 - Collision: a small body box at the feet (proposal 28 x 16 art px, a param) against the tiles `canEnter` refuses. Resolve x and y apart, so the body slides along a wall. No corner cut between two refused tiles.
 - Tiles: the tile under the feet's centre is `s.pos`, and `landStep` reports it when it changes. When the centre crosses a corner in one frame, report first the side tile the box crossed, so the reports stay four-connected (G56).
 - Facing: the dominant axis of the motion, with a little hysteresis so a walk near 45 degrees does not flicker; drawn with today's three directions and the mirror. The faced tile is the one beside the feet's tile in that direction, and every action that reads `pos + DIRS[facing]` today reads it.
-- The stride: today's walk frames, advanced by the distance walked (one stride per tile), not by the step count. No new art: a diagonal walk shows its dominant facing, as Stardew Valley does. New poses wait for the owner's pick of Pell A, B or C (wave b).
+- The stride: today's walk frames, advanced by the distance walked (one stride per tile), not by the step count. No new art: a diagonal walk shows its dominant facing, as the farming RPG does. New poses wait for the owner's pick of Pell A, B or C (wave b).
 - Standing still, for `StandingReports`, is a frame with no motion.
 
 b) The phone: the pad becomes a stick. The direction is the finger's offset from the centre at any angle, the dead zone stays 12% of the width, and full speed comes at 40%. A and B do not change, and neither do the keys.
@@ -727,8 +727,8 @@ Status: paused - the owner's idea of 27.10, waits for v0.1.10, the newcomer guid
 The owner asked (27.10) for an NPC that works like a player, a bot. Today every townsperson stands in a slot and talks; nobody else picks, chops, cooks or sells, so the valley is empty between the player's own actions until live presence (ROADMAP stage 7) brings other players.
 
 What the big games do, and where each fits here:
-- A day routine (Stardew Valley's villagers, Animal Crossing): a named character walks between places by the clock and does visible work. Fully single-player, no server. Fits now.
-- Ghosts of real players (Dark Souls' phantoms, Trackmania's ghosts, Death Stranding's shared structures): a recorded run of another player replayed in your world. The kernel is deterministic and replayable, so a run is its inputs; storing and serving them needs accounts and the server (stage 2a). Fits after the server.
+- A day routine (the farming RPG's villagers, the town life sim): a named character walks between places by the clock and does visible work. Fully single-player, no server. Fits now.
+- Ghosts of real players (phantoms, racing ghosts and structures left by other players): a recorded run of another player replayed in your world. The kernel is deterministic and replayable, so a run is its inputs; storing and serving them needs accounts and the server (stage 2a). Fits after the server.
 - Bots that pass for real players (some mobile games fill empty lobbies this way): players feel cheated when they find out. Not here, at any stage.
 
 The recommended first version is the day routine, as a creator-made kind, so a newcomer's townsperson can later get a day of their own:
@@ -870,3 +870,51 @@ Measurable:
 Not here: the take verb's rows (CLOTHING's hide pieces; WEAPONS' take tools and the hunters' cache), every weapon item and the `combat` params (G35), the first predator laid as a foe, a feather item and the arrows, metal and tiers 4 and 5, the quality roll and the `mend` mark, for tools only (BUILD_SET 7; a comparison study (kept private) 11); rows 68 to 81 land in those pull requests (item h).
 
 For the owner: the 25 questions of CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 17 (6) and a comparison study (kept private) 12 (2), each with a recommended default; the build follows the defaults until an answer lands. WEAPONS Q1 is closed by #598 (its default A, built on develop), and the hand's bonus offset 128 has the owner's yes (DECISIONS 2026-11-02).
+
+## bag-grid-by-size. The bag as a grid: each thing takes cells by its size
+
+Status: open
+
+The owner, 08.12 (in the manager's chat): "ours puts each item in its own cell; instead a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares". He kept the weight bar ("כן", 08.12): weight still sets the pace, and the grid sets the room. The decision is in DECISIONS.md, 2026-12-09.
+
+Where it sits in the tree: a bag is a made thing (`content/core/schools/handcraft.json`), and room to carry grows with the bags. The pull request's `Tree:` line names the handcraft nodes that make the bags. If you add a node that grows the grid, it goes in as a proposal in the school file's node format, and the `Tree:` line points at it.
+
+**Kernel first: pure, integer-only, replayed by the server.**
+1. **The item's footprint.** An optional `size: [w, h]` on an item in content, 1x1 when absent. The schema refuses 0 and anything larger than the smallest bag grid. Proposed table (the builder fills the content from it and lists every item in the pull request):
+   - food, materials, finds, jewels and coins: 1x1, and they stack;
+   - a one-hand tool: 1x2;
+   - a long tool or weapon (staff, spear, pick, the hunter's bow): 1x3;
+   - a garment: 2x2;
+   - a carried bag: 2x2;
+   - a log or a stone carried in the bag: 1x2.
+   Only 1x1 things stack, up to `place_stack` (10, kept from DECISIONS 2026-10-23).
+2. **The grid comes from what is on the back.** `wear.places` becomes `wear.grid: [w, h]`, and `bag_base` becomes `bag_grid`. The areas keep the owner's numbers from 23.10: no bag 4x3 (12), the satchel 6x4 (24), the frame pack 6x6 (36). The human's body fact (`bag_places` +2) becomes +1 column in any bag, never in bare hands: the satchel goes to 7x4 (28) and the frame pack to 7x6 (42). The storage chest's `bag_bonus` 10 becomes +1 row. Both conversions are defaults the manager took (see the DECISIONS entry's retry line).
+3. **State.** `player.bag` stays the counts, and every rule that reads counts reads them unchanged. A new optional `player.layout` lists `{ item, at: [x, y], n }` entries. The kernel keeps the two in step: a gain places the thing at the first free spot (rows top to bottom, cells left to right), and a loss takes from the last entry of its kind. An old save with no layout gets one built by `sort` when it loads; FORMAT_VERSION does not change. An old save that already holds more than its grid fits keeps what it has, as `placeRoom`'s ceiling allows today, and takes nothing new until there is room.
+4. **Room.** "Fits" means a free spot of the thing's size exists. A gain that does not fit is refused with the existing words ("Your bag has no room for that. Make room first."), and so is the making that would overflow (step.ts:944). Weight and its three paces are untouched (`kernel/src/load.ts`).
+5. **Two new actions.** `arrange { from: [x, y], to: [x, y] }` moves one entry; it refuses a spot off the grid or overlapping another entry, and merges into a stack of the same kind up to `place_stack`. `sort` repacks deterministically: largest area first, then height, then item id, each at the first free spot. There is no rotation in this step.
+6. **Tests** in `kernel/test/`:
+   - first-fit order;
+   - refusing when there is no room;
+   - `sort` gives the same layout for the same counts;
+   - `arrange` refuses an overlap and a spot off the grid;
+   - an old save loads with a layout and the same counts;
+   - **the opening's simulated player still finishes its first outing with no extra sale at Pell's.** This is the bar the 2026-10-23 bag entry set.
+
+**Then the window** (the gear window C frame and its engraving, #1233):
+- The bag area draws the grid as engraved cells.
+- Each thing's picture spans its cells, with its count in the corner of a stack.
+- On a desktop the player drags.
+- On a phone (844x390 landscape) the player taps a thing to pick it up, taps a spot to put it down, and taps a "Sort" button. The button shows on the desktop as well.
+- Filters dim what they leave out and never move it.
+- The head of the bag reads "cells used / cells" beside the pace word.
+
+**Proof.**
+- Stills before and after at 1:1, at 1920x1080 and at 844x390, with a full satchel and with a frame pack.
+- The bars:
+  - no picture crosses a cell line it does not own;
+  - a tap target is at least 44 px on the phone;
+  - `pnpm verify` is green;
+  - the opening's simulation bar above holds.
+- The stills go to the manager. The look of the cells is polish inside the C pick (DECISIONS 2026-12-08), so no new direction is asked of the owner.
+
+Not here: rotation, a second bag carried in the bag, the camp chest's own grid, the 3D door (it is paused; the rule carries across when it reopens, AGENTS.md "One game, two doors").

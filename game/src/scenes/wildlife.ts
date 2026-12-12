@@ -7,7 +7,7 @@
  */
 import type * as Phaser from 'phaser';
 import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
-import { type CreatureSprites, creatureFrame, creatureSheets, creatureX, viewOfHeading } from '../clips';
+import { type CreatureSprites, PLANTED_STEP, type Stride, creatureFrame, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
@@ -19,6 +19,7 @@ interface Drawn {
   verb: WildVerb;
   start: number;
   key?: string;
+  stride?: Stride;
 }
 
 /** A shown animal where it is drawn now, in tiles: what the hunt's target points at. */
@@ -163,7 +164,11 @@ export class WildLife {
     const quick = verb === 'walk' && drawn.tiles > walkTiles ? walkTiles / drawn.tiles : 1;
     // an idle sheet standing in for a pose it does not draw is held on its first frame
     const elapsed = verb === 'idle' ? (drawn.pose === 'idle' ? wildIdleElapsed(c.id, now, found) : 0) : now - d.start;
-    d.spr.setFrame(creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick })).setFlipX(found.flip);
+    // a walk with a measured step goes by the ground covered, not by the clock
+    const step = verb === 'walk' ? PLANTED_STEP[kind] : undefined;
+    d.stride = step ? strideOn(d.stride, [x, y], now, step, baseOf(d.spr)) : undefined;
+    const frame = d.stride ? creatureFrame(d.stride.poses * found.frame_ms, found) : creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick });
+    d.spr.setFrame(frame).setFlipX(found.flip);
     // a quarter of a world unit is one art pixel: the image is placed on that grid
     const at4 = (v: number) => Math.round(v * 4) / 4;
     d.spr.setPosition(at4(creatureX(x, found, baseOf(d.spr))), at4(y + (dip ? 0.75 : 0)));

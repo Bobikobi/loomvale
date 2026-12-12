@@ -55,13 +55,32 @@ export function nodeAction(b: Bundle, r: Bundle['resources'][string]): string {
   return r.work === 'mine' ? `Mine ${itemName(b, r.output)}` : `Gather ${itemName(b, r.output)}`;
 }
 
-/** milli-gold as gold, at most two decimals: 2500 -> "2.5" */
+/** milli-gold as whole coins, rounded down, for what is held or got: 2500 -> "2" (the owner, 08.12: no decimals) */
 export function gold(mg: number): string {
-  const cents = Math.floor(mg / 10);
-  const whole = Math.floor(cents / 100);
-  const rest = cents % 100;
-  if (rest === 0) return String(whole);
-  return `${whole}.${String(rest).padStart(2, '0').replace(/0$/, '')}`;
+  return String(Math.floor(mg / 1000));
+}
+
+/** what is charged, rounded up, so the screen never names less than the purse will pay: 15750 -> "16" */
+export function goldCharge(mg: number): string {
+  return String(Math.ceil(mg / 1000));
+}
+
+/**
+ * A purchase paid from both purses arrives as two spends side by side, starter gold then gold, and each rounded up on
+ * its own would name a coin more than the price shown. Here the pair is rounded once: the starter part down (what the
+ * screen showed was held, all of it gone), the purse the rest of the charge. A starter part under a coin says nothing.
+ */
+export function chargedOnce(events: readonly GameEvent[]): GameEvent[] {
+  const out = [...events];
+  for (let i = 0; i + 1 < out.length; i++) {
+    const bound = out[i]!;
+    const purse = out[i + 1]!;
+    if (bound.e !== 'bound' || purse.e !== 'gold' || bound.delta >= 0 || purse.delta >= 0) continue;
+    const held = Math.floor(-bound.delta / 1000) * 1000;
+    out[i] = { ...bound, delta: 0 - held };
+    out[i + 1] = { ...purse, delta: held - Math.ceil(-(bound.delta + purse.delta) / 1000) * 1000 };
+  }
+  return out.filter((e) => e.e !== 'bound' || e.delta !== 0);
 }
 
 /**
@@ -126,7 +145,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
   const luckNext = plus('luck');
   const capped = rareFindPermille(b, luckNext) === rareFindPermille(b, s) && rareFindPermille(b, s) >= powerCap(b, s);
   return [
-    // might carries weight, not places (DECISIONS.md, 2026-10-23): the bag on the back gives the places
+    // might carries weight, not room (DECISIONS.md, 2026-10-23): the bag on the back gives the grid
     { attr: 'might', name: 'Might', what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
     { attr: 'senses', name: 'Keen eyes', what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
     { attr: 'agility', name: 'Quick hands', what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
@@ -496,9 +515,9 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'drop':
       return { text: `Put down ${e.qty} ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: 'info' };
     case 'gold':
-      return { text: `${e.delta > 0 ? '+' : '-'}${gold(Math.abs(e.delta))} gold`, tone: e.delta > 0 ? 'good' : 'info' };
+      return { text: `${e.delta > 0 ? `+${gold(e.delta)}` : `-${goldCharge(-e.delta)}`} gold`, tone: e.delta > 0 ? 'good' : 'info' };
     case 'bound':
-      return { text: `${e.delta > 0 ? '+' : '-'}${gold(Math.abs(e.delta))} starter gold`, tone: e.delta > 0 ? 'good' : 'info' };
+      return { text: `${e.delta > 0 ? `+${gold(e.delta)}` : `-${goldCharge(-e.delta)}`} starter gold`, tone: e.delta > 0 ? 'good' : 'info' };
     case 'level': {
       const prof = b.professions[e.profession];
       const tech = prof?.techniques.find((t) => t.level === e.level);
@@ -685,9 +704,9 @@ export function itemBenefit(b: Bundle, id: string): string {
     if (it.food.hurt) parts.push(`hurts: -${it.food.hurt} health`);
     return parts.join(' · ');
   }
-  if (it.wear?.places !== undefined) {
+  if (it.wear?.grid !== undefined) {
     const bonus = it.wear.load_bonus ? ` · carries ${it.wear.load_bonus} more weight` : '';
-    return `On the back: ${it.wear.places} places${bonus}`;
+    return `On the back: ${it.wear.grid[0]} x ${it.wear.grid[1]} cells${bonus}`;
   }
   if (it.fragment) {
     return `Unlocks recipe: ${b.recipes[it.fragment.unlocks]?.title ?? it.fragment.unlocks}`;

@@ -7456,8 +7456,8 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:166"
         }
       },
-      "tiles/bridge_n": {
-        "file": "tiles/bridge_n.png",
+      "tiles/bridge_north": {
+        "file": "tiles/bridge_north.png",
         "w": 64,
         "h": 64,
         "density": 4,
@@ -7470,8 +7470,8 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:169"
         }
       },
-      "tiles/bridge_s": {
-        "file": "tiles/bridge_s.png",
+      "tiles/bridge_south": {
+        "file": "tiles/bridge_south.png",
         "w": 64,
         "h": 64,
         "density": 4,
@@ -7484,8 +7484,8 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:170"
         }
       },
-      "tiles/bridge_broken_n": {
-        "file": "tiles/bridge_broken_n.png",
+      "tiles/bridge_broken_north": {
+        "file": "tiles/bridge_broken_north.png",
         "w": 64,
         "h": 64,
         "density": 4,
@@ -7498,8 +7498,8 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:171"
         }
       },
-      "tiles/bridge_broken_s": {
-        "file": "tiles/bridge_broken_s.png",
+      "tiles/bridge_broken_south": {
+        "file": "tiles/bridge_broken_south.png",
         "w": 64,
         "h": 64,
         "density": 4,

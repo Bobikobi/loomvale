@@ -62,7 +62,7 @@ What B costs: content (the inn and the night faces, already decided and planned 
 
 ### 3.3 C. Light presence: the traces of others
 
-What a player leaves behind stays in the world for others to find, whether or not that player is online: the camp where a fire burned, the footprints in sand and snow, a note, the pack where someone fell (G81), the stump and the repaired footbridge with the names of the hands (open end 1), the returners' stone, the sign of a restored street. These scale with the accounts that ever played, not with the players online now, which is the only quantity that grows while the live count stays small. It is Dark Souls' model (bloodstains, messages, the ghosts of other players' moments), Journey's, and Death Stranding's (the structures and the ladders others left), and it is already the first stage of W11 and stage 4 of the order.
+What a player leaves behind stays in the world for others to find, whether or not that player is online: the camp where a fire burned, the footprints in sand and snow, a note, the pack where someone fell (G81), the stump and the repaired footbridge with the names of the hands (open end 1), the returners' stone, the sign of a restored street. These scale with the accounts that ever played, not with the players online now, which is the only quantity that grows while the live count stays small. The examples are bloodstains, messages and ghosts of other players' moments, marks left by unseen travellers, and structures and ladders others leave behind. This is already the first stage of W11 and stage 4 of the order.
 
 What a trace is, proposed:
 
@@ -74,7 +74,7 @@ What a trace is, proposed:
 | the pack | a fall (G81) | one game day | the pack sprite; `take` when adjacent |
 | a stump, a felled grove, a broken bridge | a felling in the areas between players (10.10), a breakable thing (open end 1) | until regrowth or the repair quest | the prop's broken state; the names on the repair's sign |
 | the returners' stone, the street's sign | the opening's return (17.10), a group restore (10.10) | for good | the names carved |
-| a moment | the tile and the pose a player stood in when a quest step closed (the clue, the find, the bridge), a few per player per day | `trace.moment_days` (7) | a faint figure that plays its pose once when seen, nameless, as Dark Souls shows a ghost; the only trace that is not a thing |
+| a moment | the tile and the pose a player stood in when a quest step closed (the clue, the find, the bridge), a few per player per day | `trace.moment_days` (7) | a faint figure that plays its pose once when seen, nameless, as the stamina-based action RPG shows a ghost; the only trace that is not a thing |
 
 How it works, proposed: traces are rows of one table on the server (`marks`: kind, chunk, tile, the account's number, a small payload, `until`), written by the kernel's events the server already sees (`kindle`, a note placed, `fall`, `fell`, a step closed) and read with the state at load and at every chunk crossing, a chunk's list at a time, capped per chunk (`trace.per_chunk`, 64, oldest out) so a ring never fills with ashes. No relay is needed; the relay later tells the room of a new trace as it tells of a `placed`. A blocked player's traces are hidden (10.10); a trace carries the name the world shows and nothing else (PRESENCE 4); a moment carries no name at all. The client draws from the chunk's list what it already knows how to draw: the fire, the tent-ring, the note prop, the pack, the figure with a pose.
 
@@ -144,7 +144,7 @@ What the check enforces: a character with a `route` has `hours` and no `shop`, n
 
 ## Sources
 
-- Dark Souls (FromSoftware, 2011): bloodstains, messages and the ghosts of other players' moments fill a world with few live players; Journey (thatgamecompany, 2012): one companion at a time and the marks of the others; Death Stranding (Kojima Productions, 2019): the structures and signs other players left, in a world walked alone.
-- Old School RuneScape: the bank and the Grand Exchange as the squares where everyone stands; World of Warcraft: the capital city at the expansion's hour, empty zones in between.
-- Valheim (Iron Gate, 2021): the model of 17.10, one seed and places stamped in; its servers of a few friends on a huge map, the empty-world question in its plainest form.
+- A stamina-based action RPG (2011): bloodstains, messages and the ghosts of other players' moments fill a world with few live players; a wordless co-op adventure (2012): one companion at a time and the marks of the others; a traversal game with shared structures (2019): the structures and signs other players left, in a world walked alone.
+- The classic quest-focused MMO: the bank and the Grand Exchange as the squares where everyone stands; the class-based MMO: the capital city at the expansion's hour, empty zones in between.
+- A biome-based survival game (2021): the model of 17.10, one seed and places stamped in; its servers of a few friends on a huge map, the empty-world question in its plainest form.
 - The games that filled lobbies with figures of their own and were found out: the player's trust once lost over a figure that was not a person, the reason A2 is refused here.

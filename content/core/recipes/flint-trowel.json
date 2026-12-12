@@ -16,6 +16,7 @@
       "tier": 2,
       "sprite": "core/base-kit:items/trowel",
       "weight": 1,
+      "size": [1, 2],
       "tool": {
         "kind": "trowel",
         "tier": 2,

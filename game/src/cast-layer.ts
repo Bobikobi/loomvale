@@ -25,6 +25,7 @@ import { shadowAtLift } from './bite-plan';
 
 import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
+import { daySun, warmEdge, warmPixel } from './day-light';
 import { readsWhole, sheetAlpha, solidOfAlpha } from './sheet-alpha';
 import { type HerSun, composeShadows } from './her-shadow';
 
@@ -54,7 +55,7 @@ export interface Caster {
   readonly rest: Rest;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
-  /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap) */
+  /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
 }
 
@@ -187,7 +188,9 @@ export class CastLayer {
   /** the lights' suns by night, when the scene has a light layer */
   night: NightSun | undefined;
   /** a painted scene's shadow (painted.ts): white shapes multiplied in at this tint, so it takes the sun away and leaves the colour of what it falls on */
-  multiply: { tint: number; blur: number; lift?: ShadowLift } | undefined;
+  multiply: { tint: number; blur: number; lift?: ShadowLift; day?: (minute: number) => number } | undefined;
+  /** the colour of the shade's soft edge now (day-light.ts), undefined where it is plain */
+  private warm: [number, number, number] | undefined;
   /** the tint a shadow of a lamp's takes: what the light it adds leaves of the ground's flat light (by night, when the sun's own tint is none); set by a painted land */
   nightTint: ((add: readonly number[]) => number) | undefined;
   /**
@@ -251,11 +254,9 @@ export class CastLayer {
     return this.casters.find((c) => c.image === image);
   }
 
-  /** A moving caster's own shadow as it shows now, undefined when none does: it reaches past the caster's frame, so what stands in front of the caster is asked about its box too. */
-  ownShadowOf(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): Phaser.GameObjects.Image | undefined {
-    const caster = this.of(image);
-    const shown = caster && this.owns.get(caster)?.image;
-    return shown?.visible ? shown : undefined;
+  /** Each moving caster's own shadow as it shows now, with the caster: it reaches past the caster's frame, so what stands in front of the caster is asked about its box too. */
+  eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void {
+    for (const [caster, own] of this.owns) if (own.image.visible) fn(caster.image, own.image);
   }
 
   /** Drops every caster, for a rescan after the scene adds or removes a kind of thing. */
@@ -282,13 +283,15 @@ export class CastLayer {
    * then drawn once at the table's alpha. A layer is painted only when what it shows moved.
    */
   update(minute: number, view?: Phaser.Geom.Rectangle): void {
-    const day = sunAt(this.sun, minute);
+    const weight = this.multiply?.day?.(minute) ?? 0;
+    const day = daySun(sunAt(this.sun, minute), weight);
+    this.warm = day.up ? warmEdge(weight) : undefined;
     if (!day.up && !this.night && !this.casters.some((c) => c.suns)) {
       this.hide();
       return;
     }
     // by night every caster has its own sun, the light whose pool it stands in; the cache is then keyed per sun
-    const shear = day.up ? sunKey(day) : 'night';
+    const shear = day.up ? `${sunKey(day)}${this.warm ? `w${this.warm.join('.')}` : ''}` : 'night';
     const stale = shear !== this.shadowsSun ? [...this.ownTex.keys()] : [];
     if (shear !== this.shadowsSun) {
       this.shadows.clear();
@@ -536,7 +539,7 @@ export class CastLayer {
     const sy = (own.image.height * scale * (1 - up.size)) / 2;
     own.image.setPosition(x + corner.x * scale + sx, y + corner.y * scale + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
-    own.contact.setPosition(x, y).setVisible(!this.multiply && !caster.lift);
+    own.contact.setPosition(x, y).setVisible(!this.multiply && (caster.lift ?? 0) <= 0);
   }
 
   private hideOwn(own: Own): void {
@@ -656,7 +659,15 @@ export class CastLayer {
       // little-endian RGBA: white, the strength in the top byte
       for (let i = 0; i < w * h; i++) {
         const v = a[i]!;
-        px[i] = v <= 0 ? 0 : (((v >= 1 ? 255 : (v * 255 + 0.5) | 0) << 24) | 0xffffff) >>> 0;
+        if (v <= 0) px[i] = 0;
+        else {
+          let rgb = 0xffffff;
+          if (this.warm && v < 0.5) {
+            const [r, g, b] = warmPixel(v, this.warm);
+            rgb = r | (g << 8) | (b << 16);
+          }
+          px[i] = (((v >= 1 ? 255 : (v * 255 + 0.5) | 0) << 24) | rgb) >>> 0;
+        }
       }
       ctx.putImageData(img, 0, 0);
       return;
@@ -720,6 +731,26 @@ export class CastLayer {
     }
     acc.globalAlpha = 1;
     acc.globalCompositeOperation = 'source-over';
+    if (this.warm) this.warmBands(acc, w, h, this.warm);
+  }
+
+  /**
+   * The warm soft edge on bands already laid, on the graphics card (nothing is read back): a copy laid twice by adding holds white at min(1, 2a); the bands are filled with the
+   * edge's colour and that copy laid on top of them, which gives warmPixel() at every strength.
+   */
+  private warmBands(ctx: CanvasRenderingContext2D, w: number, h: number, edge: readonly [number, number, number]): void {
+    const core = this.scratch(2, w, h);
+    core.clearRect(0, 0, w, h);
+    core.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, w, h);
+    core.globalCompositeOperation = 'lighter';
+    core.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, w, h);
+    core.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = `rgb(${edge[0]}, ${edge[1]}, ${edge[2]})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.drawImage(core.canvas, 0, 0, w, h, 0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   /** A scratch canvas of the bands (paintBands), at least `w` x `h`, kept between paints. */
