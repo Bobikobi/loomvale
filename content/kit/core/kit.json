@@ -757,6 +757,7 @@
       },
       "props/lantern_post": {
         "file": "props/lantern_post.png",
+        "emitters": [{ "row": "lamp", "at": [32, 16], "foot": 192 }],
         "w": 64,
         "h": 192,
         "density": 4,

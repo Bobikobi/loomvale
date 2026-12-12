@@ -55,14 +55,34 @@ export function baseOf(o: Phaser.GameObjects.GameObject): number {
   return (o.getData('base') as number | undefined) ?? 1;
 }
 
-/** Kit pieces that are lights themselves (the camp fire, the lamp post): on a painted land's base they keep their own brightness at night, as under the standard's night shade. */
-export const SELF_LIT = /(campfire_lit|lantern_post)/;
-/** A lamp's post among them: the night pool lists it as a body its own lamp does not light (world.ts kitCasters). */
-export const LAMP_POST = /lantern_post/;
+/** The bundle's entry of a sprite or of its leaning sheared copy (swaymask.ts). */
+const entryOf = (ref: string) => app.bundle?.sprites[ref.replace(/~mask$/, '')];
+
+/**
+ * A kit piece that is a light itself (a flame, a lamp's lit glass: the bundle marks it `emissive`, its mask lies beside its sheet): on a painted land's base it keeps its own
+ * brightness at night, as under the standard's night shade.
+ */
+export function selfLit(ref: string): boolean {
+  return entryOf(ref)?.emissive === true;
+}
+
+/** The lamp a sprite's picture draws (its content entry's `emitters`), or undefined: the night pool lights it, and does not light the post that carries it (world.ts). */
+export function lampOf(ref: string): { at: [number, number]; foot: number } | undefined {
+  return entryOf(ref)?.emitters?.find((e) => e.row === 'lamp');
+}
+
+/**
+ * Where a sprite's lamp stands in the world, for a sprite drawn with its frame's bottom middle at (`cx`, `bottom`): the point its pool falls on and how far over it the light
+ * is. `frame` is the frame's width and height in its own pixels, `density` how many of them a world unit holds, `flipped` a picture shown mirrored.
+ */
+export function lampPoint(lamp: { at: readonly [number, number]; foot: number }, frame: { w: number; h: number; density: number }, cx: number, bottom: number, flipped = false): { x: number; y: number; head: number } {
+  const dx = (lamp.at[0] - frame.w / 2) / frame.density;
+  return { x: cx + (flipped ? -dx : dx), y: bottom - (frame.h - lamp.foot) / frame.density, head: (lamp.foot - lamp.at[1]) / frame.density };
+}
 
 /** Whether a kit piece takes the hour's light through the lights pipeline: only on the painted base (painted.ts `lightKit`), only a piece of the bundle, never a light itself. */
 export function takesHour(ref: string): boolean {
-  return !!app.painted?.baseMode && !!app.bundle?.sprites[ref] && !SELF_LIT.test(ref);
+  return !!app.painted?.baseMode && !!app.bundle?.sprites[ref] && !selfLit(ref);
 }
 
 /** Gives an image or sprite its base scale from its texture; on the painted base, a piece made after the mount lit its first ones takes the hour's light at once. */

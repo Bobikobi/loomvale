@@ -2214,6 +2214,19 @@ export const KitBody = Type.Object(
           ),
           clip: Type.Optional(ClipBody),
           creature_clip: Type.Optional(CreatureClipBody),
+          emitters: Type.Optional(
+            Type.Array(
+              Type.Object(
+                {
+                  row: Type.Literal('lamp', { description: 'Which light the point feeds. `lamp`: the night pool at its foot and the glow at its glass.' }),
+                  at: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The light\'s own point on the glass, in pixels of the frame from its top-left corner.' }),
+                  foot: Int(0, 384, 'The row of the frame the light\'s pool falls on, from its top: the frame\'s height for a post that stands on its bottom edge.'),
+                },
+                { additionalProperties: false },
+              ),
+              { minItems: 1, maxItems: 4, description: 'The lights this picture draws, as data: every place of the sprite in a map gives each of them. A picture whose own pixels are a light (a flame, a lit glass) also has its mask beside it, `<name>_e.png` (`pnpm kit:emissive`).' },
+            ),
+          ),
           still_of: Type.Optional(
             Type.String({
               pattern: ID_PATTERN,
