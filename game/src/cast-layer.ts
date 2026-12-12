@@ -38,6 +38,16 @@ export type NightSun = (x: number, y: number) => Sun | undefined;
 export type CastLayerName = 'under' | 'standing';
 
 /**
+ * A painted land's plane tint: the day's shade by day; by night the shade of the strongest pool its shadows lie in (the light that pool adds, taken
+ * away: painted.ts shadowTintOf). Before, the night drew the planes at the day's tint, white with the sun down, and every shared shadow and contact
+ * vanished at night while hers, drawn on its own, showed (track #1204 contact step 0). One tint for the plane: two pools of different strength in
+ * one view share the stronger one's depth, as the classic door's one night alpha does.
+ */
+export function planeTint(dayUp: boolean, dayTint: number, add: readonly number[] | undefined, nightTint: ((add: readonly number[]) => number) | undefined): number {
+  return !dayUp && add && nightTint ? nightTint(add) : dayTint;
+}
+
+/**
  * How a caster's shadow is drawn: `drawn` from the frame it shows, in its layer; `rest` from its first frame,
  * in its layer (a thing on a beat); `moving` from the frame it shows, through its own image (a thing that walks).
  */
@@ -317,6 +327,8 @@ export class CastLayer {
     const lit = this.litSet;
     lit.clear();
     let nightAlpha = 0;
+    let nightAdd: readonly number[] | undefined;
+    let nightAdded = 0;
     for (const caster of this.casters) {
       if (!caster.enabled) continue;
       const img = caster.image;
@@ -347,7 +359,9 @@ export class CastLayer {
       // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
       if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
       if (caster.mode === 'moving') {
-        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, mine && this.nightTint ? this.nightTint(mine[0]!.add) : undefined);
+        // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
+        const added = mine ? mine[0]!.add : sun.add;
+        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
         placed.add(caster);
         continue;
       }
@@ -358,11 +372,14 @@ export class CastLayer {
       const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
       draws[caster.layer].push({ layer: caster.layer, shadow, x, y });
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
+      const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
+      if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
       nightAlpha = Math.max(nightAlpha, sun.alpha);
       sig[caster.layer] += `|${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
     }
     for (const [caster, img] of this.bodies) if (!lit.has(caster) && img.visible) img.setVisible(false);
     const alpha = day.up ? day.alpha : nightAlpha;
+    const tint = this.multiply ? planeTint(day.up, this.multiply.tint, nightAdd, this.nightTint) : 0;
     for (const name of ['under', 'standing'] as const) {
       const p = this.planes[name];
       if (sig[name] !== p.painted) {
@@ -371,7 +388,7 @@ export class CastLayer {
       } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
       for (let i = 0; i < p.used; i++) {
         const cell = p.cells[i]!;
-        if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.multiply.tint).setAlpha(1);
+        if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint).setAlpha(1);
         else cell.setAlpha(alpha);
       }
       p.contact.setPosition(ox, oy).setVisible(!this.multiply);
