@@ -37,7 +37,7 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt, paintedFogDepth } from './light';
+import { nightAt, paintedFogDepth, paintedLamps, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -3766,6 +3766,12 @@ export class PaintedMount {
     }
     this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
+  }
+
+  /** The lamps painted into this land's ground (painted-shine.json `lamps`), in world px: the night pool and the light layer read this one list. */
+  lamps(): Lamp[] {
+    const data = (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id];
+    return paintedLamps(data?.lamps ?? [], this.origin[0], this.origin[1]);
   }
 
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */

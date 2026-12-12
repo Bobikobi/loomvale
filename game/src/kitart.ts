@@ -57,6 +57,8 @@ export function baseOf(o: Phaser.GameObjects.GameObject): number {
 
 /** Kit pieces that are lights themselves (the camp fire, the lamp post): on a painted land's base they keep their own brightness at night, as under the standard's night shade. */
 export const SELF_LIT = /(campfire_lit|lantern_post)/;
+/** A lamp's post among them: the night pool lists it as a body its own lamp does not light (world.ts kitCasters). */
+export const LAMP_POST = /lantern_post/;
 
 /** Whether a kit piece takes the hour's light through the lights pipeline: only on the painted base (painted.ts `lightKit`), only a piece of the bundle, never a light itself. */
 export function takesHour(ref: string): boolean {
