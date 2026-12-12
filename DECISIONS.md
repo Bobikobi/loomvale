@@ -6229,3 +6229,9 @@ Before the knee read drawn bodies from white, the kit post beside lamp 7 clipped
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
 - Model: sonnet. Track #60. PR #1263.
+## 2026-12-12 ✅ The lit pool shows no dot grid: fourteen steps on the same light curve, meeting in a 2 art px dither band (track #1204)
+- Tried: the pool's 7 steps (11 to 19% of the light apart) joined in a 4 x 4 Bayer band 8 art px wide (band 8 came in with #902 and had no entry). The bands lay over 59% of the pool and read at 1:1 as a fine dot grid over the lit ground. Measured, night over noon, a pixel against its 4 neighbours in the outer pool (light 0.35-0.6): 0.075 by the lamps and 0.083 at the camp, against 0.03-0.05 for ground with no dither.
+- Chosen (the manager's pick at 1:1 against band 4 / 14 steps): 14 steps, each level read off the old curve at the step's middle, 5 to 9% of the light apart (the outermost, into the dark, 10.9%), band 2. Measure: 0.044 by the lamps, 0.050 at the camp. Band 4 read 0.048 and 0.075 and kept a faint grid. No contour rings at 1x or 3x (the manager's eye).
+- Core: out to 39 art px no texel changes. Between 39 and 47 art px, 107 of 6948 texels change: develop's first dither band reached in that far, and they are now solid core light. At noon the pool's gate is 0, so nothing changes. At 18:30 the lamps are on and the change stays inside the pools.
+- Cost: the step stamp is made once per radius and cached: 39 ms instead of 23 ms. The per-light refill does the same work as before.
+- Retry when: the steps read as contour lines somewhere at 1:1, or the light curve itself changes. Model: Claude Opus 5.5 · branch fix/pool-dither-bands.
