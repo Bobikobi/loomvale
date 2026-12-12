@@ -60,10 +60,14 @@ describe('the pool under a lit body is a smooth slope (#1204)', () => {
       let n = 0;
       for (let d = Math.ceil(from); d < to; d++) {
         smooth += poolSmoothLevel(d + 0.5, R);
-        // the stepped pool along the row to the right of the centre (its wander and dither average out over many rows; one row is a fair read of the level)
-        let row = 0;
-        for (let y = -8; y < 8; y++) row += paintedPoolTexel(Math.floor(c + d), Math.floor(c + y), c, R);
-        stepped += row / 16;
+        // the stepped pool round the whole circle at this distance: its steps are 4.8 art px wide and their boundaries wander up to 7.5 art px, so one row crosses
+        // several rings and is no read of the level; round the circle the wander averages out
+        let round = 0;
+        for (let k = 0; k < 64; k++) {
+          const th = (k / 64) * 2 * Math.PI;
+          round += paintedPoolTexel(Math.floor(c + (d + 0.5) * Math.cos(th)), Math.floor(c + (d + 0.5) * Math.sin(th)), c, R);
+        }
+        stepped += round / 64;
         n++;
       }
       expect(Math.abs(smooth - stepped) / n).toBeLessThan(0.05);

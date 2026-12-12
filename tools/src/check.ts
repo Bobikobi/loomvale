@@ -41,6 +41,7 @@ import { checkColors } from './colors';
 import { strayArt, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
+import { ruleValueIssues } from './decisions/rule-values';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
@@ -162,6 +163,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...strayIssue(strayArt(repo)));
   issues.push(...tagIssues(repo));
   issues.push(...angleOutsideIssues(result.assembled, base.ref, repo));
+  issues.push(...ruleValueIssues(repo));
   issues.push(...valleyOverlapIssues(repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
