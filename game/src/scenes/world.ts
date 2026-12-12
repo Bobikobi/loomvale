@@ -148,6 +148,8 @@ import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
+/** The kit's pieces that lie on the ground and are seen from above, lit as lying (pool-casters.ts `CasterView.lying`): the camp fire's ring and the old bridge (#1204). */
+const LYING_PIECES = /props\/campfire_|tiles\/bridge/;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
@@ -4752,7 +4754,7 @@ export class WorldScene extends Phaser.Scene {
       // a piece the hour lights, or a light itself (a fire) once the pool lights it (fireCasts)
       const sheet = sheetKeyOf(g.texture.key);
       // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body or not at all
-      if (!sheet.includes(':props/')) continue;
+      if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
       if (!takesHour(sheet) && !(SELF_LIT.test(sheet) && g.lighting)) continue;
       const bw = Math.abs(g.displayWidth);
       const bh = Math.abs(g.displayHeight);
@@ -4785,8 +4787,8 @@ export class WorldScene extends Phaser.Scene {
     }
     return bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
       const fr = p.frame;
-      // a fire's ring lies round its flame (the camp fire's sheets)
-      const lying = /props\/campfire_/.test(p.texture.key);
+      // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
+      const lying = LYING_PIECES.test(p.texture.key);
       return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b) };
     });
   }

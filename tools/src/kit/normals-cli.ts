@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
+import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalSheet, normalsCover, normalsLockPath, openEdgesOf, partnerOf, readNormalsLock, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -32,10 +32,19 @@ export function kitsOf(root = ROOT): { id: string; dir: string; sprites: Record<
   return out;
 }
 
+/** A covered sprite's open sides (openEdgesOf), with the picture of the piece beyond one up or down when the kit has it (partnerOf). */
+function withPartner(dir: string, sprites: Record<string, KitSprite>, name: string): OpenEdges | undefined {
+  const open = openEdgesOf(name);
+  const p = partnerOf(name);
+  const f = p && sprites[p.name] ? join(dir, sprites[p.name]!.file) : undefined;
+  if (!open || !p || !f || !existsSync(f)) return open;
+  return { ...open, [p.side]: PNG.sync.read(readFileSync(f)) };
+}
+
 /** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h. */
-export function writeNormalBeside(abs: string, w: number, h: number): void {
+export function writeNormalBeside(abs: string, w: number, h: number, open?: OpenEdges): void {
   const src = PNG.sync.read(readFileSync(abs));
-  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h)));
+  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h, open)));
 }
 
 /**
@@ -65,7 +74,7 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
         current++;
         continue;
       }
-      writeNormalBeside(abs, s.w, s.h);
+      writeNormalBeside(abs, s.w, s.h, withPartner(kit.dir, kit.sprites, name));
       maps[key] = hash;
       written++;
     }
