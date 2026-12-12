@@ -46,6 +46,7 @@ import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Rests, cutLip, hearthAlpha, restOf } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
+import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
 import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
@@ -3360,6 +3361,88 @@ export class PaintedMount {
 
   private sheetPixels(): SheetPixels | undefined {
     return this.sheetAlpha && this.sheetNormal ? { w: this.scene.sheet.w, colour: this.sheetAlpha, normal: this.sheetNormal } : undefined;
+  }
+
+  /** each piece's maps for the night's pool (pieceMaps), by its index on the sheet; null where they cannot be read */
+  private pieceMapsOf = new Map<number, SheetMaps | null>();
+
+  /**
+   * A standing piece's maps for the night's pool (pool-casters.ts; the depth track, #1204 step 4c): its colour and its relief (`objects-n`, a normal a pixel) cut from the
+   * sheet it lies on, its own rectangle at 0, 0, at rest. Read once a piece, at most `budget` pieces a call (a read is a canvas readback): undefined until read, or while its
+   * unit's layers are still being laid.
+   */
+  pieceMaps(i: number, budget: { left: number }): SheetMaps | undefined {
+    const had = this.pieceMapsOf.get(i);
+    if (had !== undefined) return had ?? undefined;
+    if (budget.left <= 0) return undefined;
+    const o = this.scene.objects[i];
+    if (!o) return undefined;
+    const textures = this.world.textures;
+    let ck = 'painted:objects';
+    let nk = 'painted:objects-n';
+    let sx = o.sx;
+    let sy = o.sy;
+    if (this.tiles) {
+      const at = this.tiles.pieces[i];
+      const unit = at ? this.tiles.units[at[0]] : undefined;
+      if (!at || !unit) {
+        this.pieceMapsOf.set(i, null);
+        return undefined;
+      }
+      ck = layerKey(unit, 'objects');
+      nk = layerKey(unit, 'objects-n');
+      [, sx, sy] = at;
+      if (this.bandJobs.has(ck) || this.bandJobs.has(nk)) return undefined;
+    }
+    if (!textures.exists(ck) || !textures.exists(nk)) return undefined;
+    budget.left--;
+    const read = (key: string): Uint8ClampedArray | undefined => {
+      const c = document.createElement('canvas');
+      c.width = o.w;
+      c.height = o.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return undefined;
+      try {
+        ctx.drawImage(textures.get(key).getSourceImage() as CanvasImageSource, sx, sy, o.w, o.h, 0, 0, o.w, o.h);
+        return ctx.getImageData(0, 0, o.w, o.h).data;
+      } catch {
+        return undefined;
+      }
+    };
+    const colour = read(ck);
+    const normal = read(nk);
+    if (!colour || !normal) {
+      this.pieceMapsOf.set(i, null);
+      return undefined;
+    }
+    const n = o.w * o.h;
+    const alpha = new Uint8Array(n);
+    for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
+    const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
+    this.pieceMapsOf.set(i, maps);
+    return maps;
+  }
+
+  /**
+   * The standing pieces of the land shown inside `view` (world px) that the night's pool lights by their relief, as casters: each with its sprite, its index and its rest
+   * rectangle (CasterView, the piece's own cut at 0, 0). Not the ground cover (grass, tufts, ferns: they lie in the ground's light) nor the wood's mass (drawn under all).
+   */
+  pieceCasters(view: Phaser.Geom.Rectangle): { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView }[] {
+    if (this.hold.has('noplatecast')) return [];
+    const [ox, oy] = this.origin;
+    const out: { spr: Phaser.GameObjects.Sprite; i: number; view: CasterView }[] = [];
+    for (const [k, spr] of this.sprites.entries()) {
+      const o = this.spriteObj[k];
+      if (!o || !spr.visible || spr.alpha <= 0 || spr.texture.key === '__DEFAULT' || GROUND_COVER.has(o.kind) || isMassPiece(o, this.scene)) continue;
+      const bx = ox + o.x0 / ART;
+      const by = oy + o.y0 / ART;
+      const bw = o.w / ART;
+      const bh = o.h / ART;
+      if (bx + bw <= view.x || bx >= view.right || by + bh <= view.y || by >= view.bottom) continue;
+      // the sprites are made in the order of the scene's objects, so a sprite's place is its piece's
+      out.push({ spr, i: k, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: o.w, cutH: o.h, flipX: false, footY: oy + (o.fy + 1) / ART } });
+    }
+    return out;
   }
 
   /** One sheet holding every leaning piece at each of its leans, its relief leaning with it. Returns its key. */

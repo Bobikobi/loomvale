@@ -14,7 +14,7 @@
  * than the sprite (normals.lock.json beside this file holds each sprite's hash at the time its map was made).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 
@@ -39,15 +39,20 @@ export function isNormalFile(file: string): boolean {
  */
 export const FLAT_PROPS = /^props\/(canopy_\d+|crossing_mark|door_mat|runner|fog|hazard_\w+)$/;
 
+/** The old bridge's pieces (tools/src/art/bridge.ts): the one kind of ground tile the maps cover. */
+export const BRIDGE_PIECES = /^tiles\/bridge(_broken)?(_north|_south)?$/;
+
 /**
  * The sprites that carry a normal map (DECISIONS 2026-12-07, the depth track, public #1204): the figure and the three races, the animals (`creatures/`), and every kit
  * sprite that stands: every prop of any kit but the flat ones (FLAT_PROPS). A new standing sprite is covered by where it lies, so `pnpm check` refuses it until
- * `pnpm kit:normals` (or `kit:gen`, which calls it) has written its map: no list to add it to by hand. The bridge's pieces wait for their names: `tiles/bridge_n` is a
- * sprite of its own, and the map of `tiles/bridge` would be written over it (`mapClash`).
+ * `pnpm kit:normals` (or `art:pick`, which calls it) has written its map: no list to add it to by hand. The old bridge's pieces are covered too (BRIDGE_PIECES), their
+ * deck open where it runs on into the next tile (`openEdgesOf`).
  */
 export function normalsCover(kitId: string, name: string): boolean {
   if (/^props\//.test(name)) return !FLAT_PROPS.test(name);
   if (kitId !== 'core/base-kit') return false;
+  // the old bridge, whole and broken, and its two-row halves: a deck with rails and posts that stands over the water (its halves are `_north` and `_south`, so `_n` is its map, #1260)
+  if (BRIDGE_PIECES.test(name)) return true;
   return /^(chars\/(human|elf|skeleton)_|creatures\/)/.test(name);
 }
 
@@ -91,12 +96,53 @@ function dt1(f: Float64Array, off: number, step: number, n: number, d: Float64Ar
   for (let q = 0; q < n; q++) f[off + q * step] = d[q]!;
 }
 
-/** The Euclidean distance (px) of each opaque pixel to the nearest transparent one; the frame's border counts as transparent. */
-export function edgeDistance(mask: Uint8Array, w: number, h: number): Float64Array {
+/**
+ * The sides of a frame where its body runs on into the next tile (a bridge's deck): there the frame's border is no edge of the body, so the map has no rim along it and
+ * the tiles laid side by side meet without a seam.
+ */
+export interface OpenEdges {
+  left?: boolean;
+  right?: boolean;
+  top?: boolean;
+  bottom?: boolean;
+  /** the picture that lies above or below an open side, when it is another piece (a bridge's north half over its south half); else the frame's own rows mirrored stand in */
+  above?: PNG;
+  below?: PNG;
+}
+
+/** The open sides of a covered sprite by its name: the old bridge's deck runs on left and right, and from its north half down into its south half. */
+export function openEdgesOf(name: string): OpenEdges | undefined {
+  if (!BRIDGE_PIECES.test(name)) return undefined;
+  return { left: true, right: true, bottom: name.endsWith('_north'), top: name.endsWith('_south') };
+}
+
+/** The piece that lies beyond an open side up or down: a north half's south half below it, a south half's north half above it. */
+export function partnerOf(name: string): { name: string; side: 'above' | 'below' } | undefined {
+  if (!BRIDGE_PIECES.test(name)) return undefined;
+  if (name.endsWith('_north')) return { name: name.replace(/_north$/, '_south'), side: 'below' };
+  if (name.endsWith('_south')) return { name: name.replace(/_south$/, '_north'), side: 'above' };
+  return undefined;
+}
+
+/** The Euclidean distance (px) of each opaque pixel to the nearest transparent one; the frame's border counts as transparent, except on an open side beside an opaque pixel. */
+export function edgeDistance(mask: Uint8Array, w: number, h: number, open: OpenEdges = {}): Float64Array {
   const W = w + 2;
   const H = h + 2;
   const f = new Float64Array(W * H);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) f[(y + 1) * W + x + 1] = INF;
+  for (let y = 0; y < h; y++) {
+    if (open.left && mask[y * w]) f[(y + 1) * W] = INF;
+    if (open.right && mask[y * w + w - 1]) f[(y + 1) * W + W - 1] = INF;
+  }
+  for (let x = 0; x < w; x++) {
+    if (open.top && mask[x]) f[x + 1] = INF;
+    if (open.bottom && mask[(h - 1) * w + x]) f[(H - 1) * W + x + 1] = INF;
+  }
+  // where two open sides meet, the corner beyond an opaque corner pixel runs on too
+  if (open.top && open.left && mask[0]) f[0] = INF;
+  if (open.top && open.right && mask[w - 1]) f[W - 1] = INF;
+  if (open.bottom && open.left && mask[(h - 1) * w]) f[(H - 1) * W] = INF;
+  if (open.bottom && open.right && mask[h * w - 1]) f[H * W - 1] = INF;
   const n = Math.max(W, H);
   const d = new Float64Array(n);
   const v = new Int32Array(n);
@@ -157,7 +203,7 @@ function maskedBlur(v: Float64Array, mask: Uint8Array, w: number, h: number, s: 
 }
 
 /** The normal map of one frame: `rgba` is w x h x 4 bytes; the result is the same size. */
-export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: typeof NORMALS = NORMALS): Uint8Array {
+export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: typeof NORMALS = NORMALS, open?: OpenEdges): Uint8Array {
   const N = w * h;
   const out = new Uint8Array(N * 4);
   const mask = new Uint8Array(N);
@@ -172,7 +218,7 @@ export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: 
     }
   }
   if (!any) return out;
-  const d = edgeDistance(mask, w, h);
+  const d = edgeDistance(mask, w, h, open);
   let deep = 0;
   for (let i = 0; i < N; i++) if (d[i]! > deep) deep = d[i]!;
   const R = Math.max(3, deep);
@@ -217,6 +263,42 @@ export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: 
   return out;
 }
 
+/**
+ * The normals of a frame with open sides (OpenEdges): worked out on the frame padded with what lies beyond each open side, then cut back out, so the blurs and the
+ * slopes read across the border as they would across the next tile. Left and right the tile itself lies beyond (a bridge's row of the same piece); up and down the
+ * piece given there (OpenEdges.above, .below: a bridge's other half), or the frame's own rows mirrored.
+ */
+function openFrame(rgba: Uint8Array, w: number, h: number, open: OpenEdges): Uint8Array {
+  const pl = open.left ? w : 0;
+  const pr = open.right ? w : 0;
+  // a piece given beyond is laid whole, its far side a real edge; else the frame's own rows, mirrored past the widest blur, and the far side open
+  const pt = open.top ? (open.above && open.above.width === w ? open.above.height : Math.min(h, OPEN_PAD)) : 0;
+  const pb = open.bottom ? (open.below && open.below.width === w ? open.below.height : Math.min(h, OPEN_PAD)) : 0;
+  const W = w + pl + pr;
+  const H = h + pt + pb;
+  const big = new Uint8Array(W * H * 4);
+  const mirror = (v: number, n: number) => (v < 0 ? -v - 1 : v >= n ? 2 * n - v - 1 : v);
+  // the rows beyond: the piece that lies there when it is given at this width, else the frame's own mirrored
+  const above = open.above && open.above.width === w && open.above.height >= pt ? open.above : undefined;
+  const below = open.below && open.below.width === w && open.below.height >= pb ? open.below : undefined;
+  for (let y = 0; y < H; y++) {
+    const ry = y - pt;
+    const from: Uint8Array | Buffer = ry < 0 && above ? above.data : ry >= h && below ? below.data : rgba;
+    const sy = ry < 0 && above ? above.height + ry : ry >= h && below ? ry - h : mirror(ry, h);
+    for (let x = 0; x < W; x++) {
+      const sx = (((x - pl) % w) + w) % w;
+      big.set(from.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), (y * W + x) * 4);
+    }
+  }
+  const n = normalFrame(big, W, H, NORMALS, { left: open.left, right: open.right, top: open.top && !above, bottom: open.bottom && !below });
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) out.set(n.subarray(((y + pt) * W + pl) * 4, ((y + pt) * W + pl + w) * 4), y * w * 4);
+  return out;
+}
+
+/** How far up or down an open frame is padded with its own rows mirrored: past the generator's widest blur. */
+const OPEN_PAD = 24;
+
 /** The map's size for a sprite of w x h: half each side, rounded up (one normal per art pixel; a sheet pixel is about half an art pixel at density 4). */
 export function normalSizeOf(w: number, h: number): { width: number; height: number } {
   return { width: Math.ceil(w / 2), height: Math.ceil(h / 2) };
@@ -227,7 +309,7 @@ export function normalSizeOf(w: number, h: number): { width: number; height: num
  * the mean of the normals of the opaque sheet pixels under it, renormalised (the flat normal where none is opaque). RGB only: the sprite's own
  * alpha says where the body is.
  */
-export function normalSheet(src: PNG, fw = src.width, fh = src.height): PNG {
+export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: OpenEdges): PNG {
   const full = new Uint8Array(src.width * src.height * 4);
   const frame = new Uint8Array(fw * fh * 4);
   for (let y0 = 0; y0 < src.height; y0 += fh) {
@@ -235,7 +317,7 @@ export function normalSheet(src: PNG, fw = src.width, fh = src.height): PNG {
       const w = Math.min(fw, src.width - x0);
       const h = Math.min(fh, src.height - y0);
       for (let y = 0; y < h; y++) frame.set(src.data.subarray(((y0 + y) * src.width + x0) * 4, ((y0 + y) * src.width + x0 + w) * 4), y * w * 4);
-      const n = normalFrame(frame.subarray(0, w * h * 4), w, h);
+      const n = open ? openFrame(frame.subarray(0, w * h * 4), w, h, open) : normalFrame(frame.subarray(0, w * h * 4), w, h);
       for (let y = 0; y < h; y++) full.set(n.subarray(y * w * 4, (y + 1) * w * 4), ((y0 + y) * src.width + x0) * 4);
     }
   }
@@ -298,17 +380,63 @@ export function readNormalsLock(root: string): NormalsLock {
   }
 }
 
+/** What the lock records for a map: its sprite's hash, and its partner's after a `+` when the map reads one (a bridge half's other half, partnerOf), so a change to either makes it stale. */
+export function mapHash(spriteAbs: string, partnerAbs?: string): string {
+  return partnerAbs && existsSync(partnerAbs) ? `${fileHash(spriteAbs)}+${fileHash(partnerAbs)}` : fileHash(spriteAbs);
+}
+
 /** One covered sprite's map against the lock: undefined when current, else what is wrong. */
-export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined): string | undefined {
+export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {
   if (!existsSync(normalAbs)) return `has no normal map ${normalRel}: run "pnpm kit:normals"`;
   if (lock.version !== NORMALS.version) return `its normal map was made by generator v${lock.version}, the generator is v${NORMALS.version}: run "pnpm kit:normals"`;
   const was = lock.maps[key];
   if (was === undefined) return `its normal map is not in tools/src/kit/normals.lock.json: run "pnpm kit:normals"`;
-  if (was !== fileHash(spriteAbs)) return `the sprite changed after its normal map was made: run "pnpm kit:normals"`;
+  if (was !== mapHash(spriteAbs, partnerAbs)) return `the sprite${partnerAbs ? ' or the piece beside it' : ''} changed after its normal map was made: run "pnpm kit:normals"`;
   if (sheet) {
     const n = PNG.sync.read(readFileSync(normalAbs));
     const want = normalSizeOf(sheet.width, sheet.height);
     if (n.width !== want.width || n.height !== want.height) return `its normal map is ${n.width}x${n.height}, half the sheet is ${want.width}x${want.height}: run "pnpm kit:normals"`;
   }
+  return undefined;
+}
+
+/**
+ * The normal map of a painted land's sheet of standing pieces cut from its plate (the woods' trees, game/painted/<scene>.woods.png; #1204 step 4c): each piece's rectangle
+ * its own frame, from its own outline and lightness, at the sheet's size (a plate pixel is one art pixel, so no halving); flat where no piece lies.
+ */
+export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; w: number; h: number }[]): PNG {
+  const out = new PNG({ width: src.width, height: src.height });
+  for (let i = 0; i < src.width * src.height; i++) out.data.set([128, 128, 255, 255], i * 4);
+  for (const r of rects) {
+    const frame = new Uint8Array(r.w * r.h * 4);
+    for (let y = 0; y < r.h; y++) frame.set(src.data.subarray(((r.sy + y) * src.width + r.sx) * 4, ((r.sy + y) * src.width + r.sx + r.w) * 4), y * r.w * 4);
+    const n = normalFrame(frame, r.w, r.h);
+    for (let y = 0; y < r.h; y++) {
+      for (let x = 0; x < r.w; x++) {
+        const k = (y * r.w + x) * 4;
+        if (n[k + 3]! < 128) continue;
+        out.data.set([n[k]!, n[k + 1]!, n[k + 2]!, 255], ((r.sy + y) * src.width + r.sx + x) * 4);
+      }
+    }
+  }
+  return out;
+}
+
+/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` beside its `<scene>.woods.json` in game/painted/. Key `painted:<scene>.woods` in the lock. */
+export function paintedSheetsOf(root: string): { key: string; sheet: string; data: string; map: string }[] {
+  const dir = join(root, 'game', 'painted');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.woods.json') && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
+    .map((f) => {
+      const base = f.replace(/\.json$/, '');
+      return { key: `painted:${base}`, sheet: join(dir, `${base}.png`), data: join(dir, f), map: join(dir, `${base}_n.png`) };
+    });
+}
+
+/** What is wrong with a painted sheet's map against the lock, or undefined when it is current (its sheet and its pieces' rectangles hashed together). */
+export function paintedMapProblem(lock: NormalsLock, p: { key: string; sheet: string; data: string; map: string }): string | undefined {
+  if (!existsSync(p.map)) return 'has no normal map: run "pnpm kit:normals"';
+  if (lock.maps[p.key] !== `${fileHash(p.sheet)}+${fileHash(p.data)}`) return 'changed after its normal map was made: run "pnpm kit:normals"';
   return undefined;
 }

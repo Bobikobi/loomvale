@@ -27,7 +27,12 @@ export function fightArena(base: Bundle): Bundle {
  * Normal automatic quest accounting finishes first-pickings and opens the bridge.
  */
 export function playedState(b: Bundle, seed: number, at: [number, number]): State {
-  const prep = { ...b, instances: { ...b.instances } };
+  // the frozen account was made when a place held a stack of one kind whatever its size: every footprint is one cell here (DECISIONS.md, 2026-12-09)
+  const prep = {
+    ...b,
+    instances: { ...b.instances },
+    items: Object.fromEntries(Object.entries(b.items).map(([id, it]) => [id, { ...it, size: undefined }])) as Bundle['items'],
+  };
   let s = newState(prep, seed);
   const act = (a: Action): void => {
     const r = step(prep, s, a, Math.max(s.tick + 1, s.player.busyUntil));
