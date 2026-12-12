@@ -11,7 +11,7 @@ import { kitsOf } from '../../tools/src/kit/normals-cli';
 import { CONTENT_DIR, loadAll } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { app } from '../src/app';
-import { lampOf, lampPoint, selfLit, unitOf } from '../src/kitart';
+import { lampOf, lampPoint, selfLit } from '../src/kitart';
 import { maskBits } from '../src/normal-maps';
 
 const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/lantern_post'];
@@ -61,14 +61,25 @@ describe('the game reads the data', () => {
     expect(selfLit(`${ref('props/lantern_post')}~mask`)).toBe(true);
   });
 
-  test('the lamp post alone draws a lamp, and its point is the foot of the post with the light 44 units up', () => {
+  test('the lamp post alone draws a lamp: its foot on the ground, its light in the middle of the lit glass', () => {
     expect(Object.keys(app.bundle!.sprites).filter(lampOf)).toEqual([ref('props/lantern_post')]);
     const lamp = lampOf(ref('props/lantern_post'))!;
     const frame = app.bundle!.sprites[ref('props/lantern_post')]!;
-    const unit = unitOf(ref('props/lantern_post'))!;
-    // the numbers the lamp post was lit by when the game named it: its foot, and 4 units under its frame's top
-    expect(lampPoint(lamp, frame, 100, 200)).toEqual({ x: 100, y: 200, head: unit.h - 4 });
-    expect(lampPoint(lamp, frame, 100, 200, true)).toEqual({ x: 100, y: 200, head: unit.h - 4 });
+    expect(lampPoint(lamp, frame, 100, 200)).toEqual({ x: 100, y: 200, head: (192 - 39) / 4 });
+    expect(lampPoint(lamp, frame, 100, 200, true)).toEqual(lampPoint(lamp, frame, 100, 200));
+    // the glass is the first run of lit rows from the top of the post's mask
+    const mask = readPng(masked.find((m) => m.name === 'props/lantern_post')!.mask);
+    const rows = Array.from({ length: mask.height }, (_, y) => maskBits(mask.data.subarray(y * mask.width * 4, (y + 1) * mask.width * 4), mask.width).includes(1));
+    const top = rows.indexOf(true);
+    const bottom = rows.indexOf(false, top) - 1;
+    expect(lamp.at[1]).toBe(Math.round((top + bottom) / 2));
+  });
+
+  test('on a painted land, which shows the post 78 art px tall, the light stands where the game lit it when it named the post: 4 units under its top', () => {
+    const lamp = lampOf(ref('props/lantern_post'))!;
+    const frame = app.bundle!.sprites[ref('props/lantern_post')]!;
+    const shown = { ...frame, density: (frame.density * frame.h) / 78 };
+    expect(lampPoint(lamp, shown, 0, 0).head).toBeCloseTo(shown.h / shown.density - 4, 1);
   });
 
   test('a lamp off the middle of its frame is mirrored with its picture, and a foot over the bottom edge lifts the pool', () => {
