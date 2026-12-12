@@ -22,6 +22,8 @@ export interface SheetMaps {
   colours?: SheetColours;
   /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, `glowOf`): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
+  /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
+  full?: boolean;
 }
 
 /**
@@ -58,6 +60,25 @@ export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | un
   const pal = new Uint8Array(list.length * 3);
   list.forEach((c, k) => pal.set([c >>> 16, (c >>> 8) & 0xff, c & 0xff], k * 3));
   return { idx: list.length <= 256 ? Uint8Array.from(wide) : wide, pal };
+}
+
+/** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
+let near: Uint8Array | undefined;
+
+/**
+ * The colours of a picture that is painted, not drawn in a palette (a painted land's piece may show more colours than SheetColours holds): its own when they fit
+ * (`coloursOf`), else each pixel's colour at five bits a channel, at most 4 levels off its own, which the knee reads as well.
+ */
+export function coloursNear(rgba: ArrayLike<number>, n: number): SheetColours {
+  const own = coloursOf(rgba, n);
+  if (own) return own;
+  if (!near) {
+    near = new Uint8Array(32768 * 3);
+    for (let k = 0; k < 32768; k++) near.set([((k >> 10) << 3) | 4, (((k >> 5) & 31) << 3) | 4, ((k & 31) << 3) | 4], k * 3);
+  }
+  const idx = new Uint16Array(n);
+  for (let i = 0; i < n; i++) idx[i] = ((rgba[i * 4]! >> 3) << 10) | ((rgba[i * 4 + 1]! >> 3) << 5) | (rgba[i * 4 + 2]! >> 3);
+  return { idx, pal: near };
 }
 
 /** Which pixels of a sheet (RGBA) are drawn in GLOW_RAMP: one byte a pixel, 1 for a flame's. */
@@ -203,8 +224,8 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       if (at < 0) continue;
       const px = at % maps.aw;
       const py = (at - px) / maps.aw;
-      const nx = Math.min(maps.nw - 1, px >> 1);
-      const ny = Math.min(maps.nh - 1, py >> 1);
+      const nx = Math.min(maps.nw - 1, maps.full ? px : px >> 1);
+      const ny = Math.min(maps.nh - 1, maps.full ? py : py >> 1);
       const q = (ny * maps.nw + nx) * 4;
       const k = j * w + i;
       r.mask[k] = 1;

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -543,5 +543,32 @@ describe("a sheet's colours kept as an index a pixel (code review of #1259: memo
     const col = coloursOf(rgba, n)!;
     expect(col.idx).toBeInstanceOf(Uint16Array);
     expect([col.pal[col.idx[299]! * 3], col.pal[col.idx[299]! * 3 + 1]]).toEqual([299 & 0xff, 1]);
+  });
+});
+
+describe("a painted land's pieces as casters (#1204 step 4c)", () => {
+  test("a relief at the sheet's own size is read a normal a pixel, not at half", () => {
+    // 8 x 8 pixels, the left half turned left and the right half right, at full size
+    const w = 8;
+    const normal = new Uint8ClampedArray(w * w * 4);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) normal.set([x < w / 2 ? 40 : 215, 128, 200, 255], (y * w + x) * 4);
+    const maps: SheetMaps = { normal, nw: w, nh: w, alpha: new Uint8Array(w * w).fill(255), aw: w, ah: w, full: true };
+    // one texel a pixel: the land's art grid at the sheet's own pixels
+    const r = rasterCaster({ bx: 0, by: 0, bw: w, bh: w, cutX: 0, cutY: 0, cutW: w, cutH: w, flipX: false, footY: w }, maps, 1, 0, 0);
+    expect(r.n[(3 * r.w + 3) * 3]!).toBeLessThan(-0.5);
+    expect(r.n[(3 * r.w + 4) * 3]!).toBeGreaterThan(0.5);
+  });
+
+  test('a painted picture with more colours than a palette holds keeps each one within 4 levels', () => {
+    const n = 70000;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([i & 255, (i >> 8) & 255, (i >> 16) * 90, 255], i * 4);
+    expect(coloursOf(rgba, n)).toBeUndefined();
+    const c = coloursNear(rgba, n);
+    for (const i of [0, 1, 12345, 69999]) {
+      for (let ch = 0; ch < 3; ch++) expect(Math.abs(c.pal[c.idx[i]! * 3 + ch]! - rgba[i * 4 + ch]!)).toBeLessThanOrEqual(4);
+    }
+    // a picture that fits keeps its own colours exactly
+    expect(coloursNear(rgba, 100)).toEqual(coloursOf(rgba, 100));
   });
 });
