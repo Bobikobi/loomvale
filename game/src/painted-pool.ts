@@ -35,6 +35,9 @@ const BOX_KEY = 'fx-pool-box';
 const CASTER_KEY = 'fx-pool-caster';
 
 /** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
+/** The light a body drawn at its own colours shows them by (PoolCaster.drawn). */
+const WHITE: readonly number[] = [1, 1, 1];
+
 export interface PoolLight {
   x: number;
   y: number;
@@ -78,6 +81,8 @@ export interface PoolCaster {
   steady?: boolean;
   /** a lamp's post: its own lamp does not light it (pool-casters.ts readyLights) */
   post?: boolean;
+  /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts SELF_LIT, unlit by the pipeline): the knee reads its light from white, not from the night's */
+  drawn?: boolean;
 }
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
@@ -472,7 +477,7 @@ export class PaintedPool {
         if (!r.mask[k]) continue;
         // a flame's pixel shows as drawn, held under white as the rest
         const t = r.glow?.[k] ? (glow ??= glowTexel(base, PAINTED_POOL.passes)) : casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
-        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, base, LIFT, PAINTED_POOL.passes, top) : t;
+        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top) : t;
       }
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);

@@ -10,7 +10,7 @@ const everywhere = { x: -1e4, y: -1e4, width: 2e4, height: 2e4 };
 
 describe('the painted lamps light the night pool (#1204)', () => {
   test('every lamp head in painted-shine.json is a pool light at 22:30, its pool at the post foot under the glass, its light at the glass', () => {
-    expect(heads).toHaveLength(8);
+    expect(heads).toHaveLength(9);
     const lights = lampLights(lamps, 22 * 60 + 30, everywhere);
     expect(lights).toHaveLength(heads.length);
     for (const [x, y, foot] of heads) {
