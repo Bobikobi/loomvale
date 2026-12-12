@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
+import emittersFile from '../painted/valley-v1.emitters.json';
+import piecesFile from '../painted/valley-v1.pieces.json';
 import data from '../src/painted-shine.json';
+import { lampHeads, parseEmitters } from '../src/painted-emitters';
+import { parsePieces } from '../src/painted-pieces';
+import { PLACED } from './valley-lamps';
 import { OVERCAST, sunStrength } from '../src/painted-sun';
 import { STAND_CAP, ironEdge, STAND_ALPHA, STAND_TOP, standShape, sunAcross, underStand, BAND_ADD, FLECK, HEADROOM_TOP, SWEEP, bandShape, bandTexels, fleckAt, leafSpots, sweepAt, phaseOf, peakOffset, viewStep, aheadStep, lampGlintGain, streakShape, FIGURE_WIDTH, WATERLINE_FLOOR, wetGains, PEAK_ADD, afternoonLift, PEAK_LSTAR, classGain, faceGain, glassShape, glintAlpha, glintColour, glintLift, metalShape, piecesOf, shapeOf, sideOf, wetShape, type ShineData, type ShineObject } from '../src/painted-shine-core';
 import { poolAt } from '../src/light';
@@ -198,7 +203,7 @@ describe('the sheen that moves', () => {
     expect(SWEEP.duty / perSecond).toBeGreaterThan(0.3);
     expect(SWEEP.duty / perSecond).toBeLessThan(0.6);
   });
-  const valley = (data as unknown as Record<string, ShineData>)['valley-v1']!;
+  const valley = { windows: (data as unknown as Record<string, ShineData>)['valley-v1']!.windows, lamps: lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED, data['valley-v1'].lampOrder) };
   /** every window and lantern of the valley as [its column, its row] in world px (the painted land lies one tile in, 4 art px to a world px), in `piecesOf`'s key order */
   const spots: [number, number][] = [...valley.windows.map(([x, y, w, h]): [number, number] => [16 + (x + w / 2) / 4, 16 + (y + h / 2) / 4]), ...valley.lamps.map(([x, y]): [number, number] => [16 + x / 4, 16 + y / 4])];
   test('the sheen peaks beside the figure, never behind it: 1.5 to 4 figure widths before the piece or past it, and a walk out and back returns it', () => {

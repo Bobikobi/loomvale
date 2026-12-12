@@ -4,21 +4,11 @@ import piecesFile from '../painted/valley-v1.pieces.json';
 import shineData from '../src/painted-shine.json';
 import { lampHeads, parseEmitters } from '../src/painted-emitters';
 import { parsePieces } from '../src/painted-pieces';
-
-/**
- * The valley's 9 lamp posts as the land's scene.json (sha256 c78778b1..., painted-store-1) places them: scene number, the piece's corner. A new cut renumbers them; the file
- * names them by piece id, so what this pins is the arithmetic, not the numbers: the lamp list written from the emitters is the list painted-shine.json held (#1204, #1265).
- */
-const PLACED = [
-  { i: 8, x0: 1293, y0: 6 }, { i: 11, x0: 997, y0: 10 }, { i: 12, x0: 1092, y0: 12 }, { i: 60, x0: 1494, y0: 83 }, { i: 73, x0: 762, y0: 117 },
-  { i: 93, x0: 1332, y0: 167 }, { i: 94, x0: 1523, y0: 168 }, { i: 100, x0: 996, y0: 212 }, { i: 101, x0: 1098, y0: 213 },
-];
-/** painted-shine.json's `lamps` as they stood on develop before the emitters took them (x, y of the lit glass, the post's foot row), in scene px. */
-const TYPED: [number, number, number][] = [[779, 135, 170], [1099, 27, 70], [1010, 232, 269], [1102, 232, 269], [1320, 20, 62], [1502, 100, 140], [1340, 184, 250], [1533, 185, 250], [1008, 27, 71]];
+import { PLACED, TYPED } from './valley-lamps';
 
 const emitters = parseEmitters(emittersFile, 'valley-v1')!;
 const pieces = parsePieces(piecesFile, 'valley-v1')!;
-const byX = (a: number[], b: number[]): number => a[0]! - b[0]! || a[1]! - b[1]!;
+const lampOrder = shineData['valley-v1'].lampOrder;
 
 describe('the valley\'s emitters (objlib step 2)', () => {
   test('the file is the land\'s: 9 lamps, each of a piece the pieces file names, the light\'s point inside its lit box', () => {
@@ -36,15 +26,13 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     }
   });
 
-  test('the lamp list the engine derives equals the 9 typed triples exactly, byte for byte', () => {
-    const heads = lampHeads(emitters, pieces, PLACED);
-    expect(heads).toHaveLength(9);
-    expect([...heads].sort(byX)).toEqual([...TYPED].sort(byX));
+  test('the lamp list the engine derives equals the 9 typed triples exactly, byte for byte and in their order', () => {
+    expect(lampHeads(emitters, pieces, PLACED, lampOrder)).toEqual(TYPED);
     // each lamp's pool row is the typed one, not the piece's own lowest row (foot_piece differs by 0 to 5 px: a finding for its own change, with a picture)
     expect(Object.values(emitters.emitters).map((l) => l[0]!.foot_piece - l[0]!.foot).sort()).toEqual([0, 1, 1, 2, 2, 3, 4, 5, 5]);
   });
 
-  test('in scene-number order, whatever order the objects arrive in; a land without either file has no lamp', () => {
+  test('pieces no order names come in scene-number order, whatever order the objects arrive in; a land without either file has no lamp', () => {
     expect(lampHeads(emitters, pieces, [...PLACED].reverse())).toEqual(lampHeads(emitters, pieces, PLACED));
     expect(lampHeads(undefined, pieces, PLACED)).toEqual([]);
     expect(lampHeads(emitters, undefined, PLACED)).toEqual([]);

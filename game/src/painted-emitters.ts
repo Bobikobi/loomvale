@@ -48,13 +48,18 @@ export function parseEmitters(raw: unknown, scene?: string): Emitters | undefine
 }
 
 /**
- * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, in scene-number order, from each placed piece's corner. A land with no file (or
- * no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held until the index took them over.
+ * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, from each placed piece's corner: the pieces `order` names first, in its
+ * order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held
+ * until the index took them over.
  */
-export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[]): [number, number, number][] {
+export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[], order: readonly string[] = []): [number, number, number][] {
   const out: [number, number, number][] = [];
   if (!emitters || !pieces) return out;
-  for (const o of [...objects].sort((a, b) => a.i - b.i)) {
+  const rank = (i: number): number => {
+    const at = order.indexOf(pieceOf(pieces, i) ?? '');
+    return at < 0 ? order.length : at;
+  };
+  for (const o of [...objects].sort((a, b) => rank(a.i) - rank(b.i) || a.i - b.i)) {
     const id = pieceOf(pieces, o.i);
     for (const e of (id && emitters.emitters[id]) || []) if (e.row === 'lamp' && e.drawn === 'lit') out.push([o.x0 + e.at[0], o.y0 + e.at[1], o.y0 + e.foot]);
   }
