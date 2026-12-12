@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureBody, gradeAt, gradeBetween, gradeOf, isIdentity, type GradeRow } from '../src/grade-shader.js';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureBody, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
@@ -214,5 +214,42 @@ describe('the figure keeps her own colour through the grade', () => {
 describe('the shader text', () => {
   test('reads the uniforms the filter sets', () => {
     for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
+  });
+});
+
+describe('the brightest channel through the grade, with no array made (the night pool\'s knee)', () => {
+  test('gradeTop is the largest channel applyGrade gives, at every pool weight, for a fitted row and a made one', () => {
+    const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
+    const evening = gradeAt(rows, 22 * 60);
+    expect(evening.k).toBeGreaterThan(0);
+    const turned: GradeRow = { ...WARM, hue: [8, -5, 0], chroma: [1.2, 0.9, 1] };
+    for (const g of [evening, WARM, turned]) {
+      for (const pool of [0, 0.5, 1]) {
+        for (let i = 0; i < 200; i++) {
+          const c: [number, number, number] = [((i * 37) % 101) / 100, ((i * 53) % 103) / 102, ((i * 71) % 107) / 106];
+          expect(gradeTop(c[0], c[1], c[2], g, pool)).toBeCloseTo(Math.max(...applyGrade(c, g, pool)), 6);
+        }
+      }
+    }
+  });
+
+  test('below(x) is safe: no colour whose brightest channel is under it shows over x, for every evening row and a made one', () => {
+    const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
+    const turned: GradeRow = { ...WARM, hue: [8, -5, 0], chroma: [1.2, 0.9, 1] };
+    for (const g of [...[1200, 1230, 1290, 1320, 1350].map((m) => gradeAt(rows, m)), WARM, turned]) {
+      const top = gradeTopOf(g, 1);
+      for (const x of [0.5, 0.78, 0.9]) {
+        const calm = top.below(x);
+        expect(calm).toBeGreaterThanOrEqual(0);
+        expect(calm).toBeLessThanOrEqual(1);
+        for (let i = 0; i < 400; i++) {
+          const c = [((i * 37) % 101) / 100, ((i * 53) % 103) / 102, ((i * 71) % 107) / 106];
+          const s = calm / Math.max(1e-6, ...c);
+          expect(top(c[0]! * s, c[1]! * s, c[2]! * s)).toBeLessThanOrEqual(x + 1e-9);
+        }
+      }
+    }
+    // the 22:00 row lets a fair share of a dim body skip the grade
+    expect(gradeTopOf(gradeAt(rows, 22 * 60), 1).below(0.78)).toBeGreaterThan(0.5);
   });
 });

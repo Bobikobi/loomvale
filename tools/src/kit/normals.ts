@@ -34,12 +34,30 @@ export function isNormalFile(file: string): boolean {
 }
 
 /**
- * The sprites that carry a normal map, wave by wave (DECISIONS 2026-12-07, the depth track's order): the figure and the three races first, then the animals (creatures/).
- * A later wave widens this; `pnpm check` holds every sprite it names to a current map.
+ * The pieces of `props/` that lie flat on the ground or are no object at all, and so carry no normal map: a leaf canopy seen from above, a rug, a mat, a crossing's
+ * marker, the fog, the map's hazard markers. Every other prop stands (a tree, a rock, a bush, a plant, a house, a wall, a fence, a lamp, a sign, the camp fire's ring).
+ */
+export const FLAT_PROPS = /^props\/(canopy_\d+|crossing_mark|door_mat|runner|fog|hazard_\w+)$/;
+
+/**
+ * The sprites that carry a normal map (DECISIONS 2026-12-07, the depth track, public #1204): the figure and the three races, the animals (`creatures/`), and every kit
+ * sprite that stands: every prop of any kit but the flat ones (FLAT_PROPS). A new standing sprite is covered by where it lies, so `pnpm check` refuses it until
+ * `pnpm kit:normals` (or `kit:gen`, which calls it) has written its map: no list to add it to by hand. The bridge's pieces wait for their names: `tiles/bridge_n` is a
+ * sprite of its own, and the map of `tiles/bridge` would be written over it (`mapClash`).
  */
 export function normalsCover(kitId: string, name: string): boolean {
+  if (/^props\//.test(name)) return !FLAT_PROPS.test(name);
   if (kitId !== 'core/base-kit') return false;
   return /^(chars\/(human|elf|skeleton)_|creatures\/)/.test(name);
+}
+
+/**
+ * Whether a covered sprite's map file would be another sprite's picture (`tiles/bridge` and `tiles/bridge_n`): the map is then never written and the check refuses the
+ * pair, so a map never replaces a drawn picture. `files` are every sprite file of the kit.
+ */
+export function mapClash(spriteFile: string, files: ReadonlySet<string>): string | undefined {
+  const nf = normalFileOf(spriteFile);
+  return files.has(nf) ? `its normal map would be written over the sprite ${nf}: rename that sprite (a sprite's name may not end in _n beside one of the same name without it)` : undefined;
 }
 
 /** The first 16 hex of the sha256 of a file's bytes. */
