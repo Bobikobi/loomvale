@@ -1,7 +1,7 @@
 {
-  "_": "The reflective pieces of the valley land (valley-v1), in scene px. Windows are the panes of the houses; lamps are the 8 lantern heads (x, y of the lit glass, the post's foot row). Provenance: the window rectangles and the lantern points were authored on the same plate for the closed #1056 (tag attempt/2026-11-valley-lamps-fog, painted-town-light.json) and checked by eye against this land's frames (06.12).",
+  "_": "The reflective pieces of the valley land (valley-v1), in scene px. Windows are the panes of the houses; lamps are the 9 lantern heads (x, y of the lit glass, the post's foot row; the ninth, [1008,27,71], read off a 1:1 night frame on 12.12, #1204). Provenance: the window rectangles and the lantern points were authored on the same plate for the closed #1056 (tag attempt/2026-11-valley-lamps-fog, painted-town-light.json) and checked by eye against this land's frames (06.12).",
   "valley-v1": {
     "windows": [[806,30,12,11],[940,3,13,11],[828,197,14,11],[856,198,13,10],[1151,24,13,11],[1170,56,13,12],[1447,25,17,11],[1570,74,10,11],[1590,114,13,14]],
-    "lamps": [[779,135,170],[1099,27,70],[1010,232,269],[1102,232,269],[1320,20,62],[1502,100,140],[1340,184,250],[1533,185,250]]
+    "lamps": [[779,135,170],[1099,27,70],[1010,232,269],[1102,232,269],[1320,20,62],[1502,100,140],[1340,184,250],[1533,185,250],[1008,27,71]]
   }
 }

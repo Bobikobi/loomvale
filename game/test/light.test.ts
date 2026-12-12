@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
   DUSK, HEAD_GLOW, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
+  NIGHT_LAYERS,
+  paintedFogDepth,
   paintedPoolTexel,
   paintedPoolStep,
   PAINTED_LIGHTS,
@@ -574,5 +578,19 @@ describe('the wash walks the ring of keys without a copy', () => {
   ];
   test.each(tables.map((t, i) => [i, t] as const))('table %i: every minute and some between, the same as the copy', (_i, table) => {
     for (let m = -30; m < 1500; m += 0.5) expect(washAt(table, m)).toEqual(washRing(table, m));
+  });
+});
+
+describe('the night fog lies over the light pool, never under its lift (#1204, 4b: the glow left of the camp fire)', () => {
+  test('the painted fog stands over the pool, and over every piece on the land', () => {
+    expect(NIGHT_LAYERS.fog).toBeGreaterThan(NIGHT_LAYERS.pool);
+    expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
+  });
+
+  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
+    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
+    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
+    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
+    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
   });
 });

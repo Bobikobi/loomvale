@@ -17,6 +17,7 @@
       "tier": 1,
       "sprite": "core/base-kit:items/roe-leather-leggings",
       "weight": 1,
+      "size": [2, 2],
       "wear": {
         "slot": "legs",
         "effects": [

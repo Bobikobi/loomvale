@@ -17,6 +17,7 @@
       "tier": 2,
       "sprite": "core/base-kit:items/reed-hat",
       "weight": 1,
+      "size": [2, 2],
       "wear": {
         "slot": "head",
         "effects": [

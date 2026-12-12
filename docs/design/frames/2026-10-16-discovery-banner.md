@@ -9,7 +9,7 @@ In the open-world draft, the first entry to a region or a named area shows its n
 
 1. **card**: the area's name only, "Town square", on one line, in Pixelify Sans at `--text-xl` (32 px) with `--leading-tight`, in ink, inside the game's own frame (`.frame`: paper, a 3 px ink border, a 2 px paper2 inset and the 3 px ink shadow), with the word banner's padding of 6 px by 18 px. It is centred, and its top sits 6 px under the tracker's bottom, the place today's toast for this moment uses. The words follow pillar 2: one line, a name, no verb, no lore, no input asked. Pillar 2 allows a second line; it stays free for a region's name once regions have names.
 2. **low**: as 1, with the card moved down, its top 40 px under the player's feet, still centred. It sits where the eye already is, over the ground just walked: the path south of the square, for this northward entry. A southward entry would cover the ground ahead.
-3. **lettering**: as 1 in place and size, without the card: the same text box and glyph places, the name in paper with a whole-pixel ink outline 2 px wide (one game pixel) on all eight sides, and no blur, box or shadow. It reads as the world's own title, as World of Warcraft's zone text and Elden Ring's area names do, instead of a message.
+3. **lettering**: as 1 in place and size, without the card: the same text box and glyph places, the name in paper with a whole-pixel ink outline 2 px wide (one game pixel) on all eight sides, and no blur, box or shadow. It reads as the world's own title, as the class-based MMO's zone text and the open-world dark fantasy action RPG's area names do, instead of a message.
 
 ## The moment
 

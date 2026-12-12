@@ -69,6 +69,8 @@ export interface Light {
   y: number;
   /** a lamp's head, where its glow sits */
   head?: { x: number; y: number };
+  /** false: the night pool of a painted land lights this lamp's ground (world.ts addLamp), so the layer draws its head's glow alone and no pool or cut of its own */
+  ground?: boolean;
   /** a burning fire dims with its last wood, 0 to 1 */
   strength: number;
   on: boolean;
@@ -226,6 +228,7 @@ export class LightLayer {
       // so a pool inside the ring still cuts it
       if (ring) this.shade.stamp('light-ring', undefined, rx, ry, { tint: shadeFactor(this.wash.tint, keep) });
       for (const { l, gate, flick } of lit) {
+        if (l.ground === false) continue;
         const p = at(l.x, l.y);
         this.shade.stamp(l.kind === 'lamp' ? LAMP_MASK : `light-cut-${l.kind}`, undefined, p.x, p.y, { alpha: gate, scale: flick, blendMode: Phaser.BlendModes.ERASE });
       }
@@ -243,7 +246,7 @@ export class LightLayer {
       }
     }
     for (const { l, gate } of lit) {
-      if (l.kind !== 'lamp') continue;
+      if (l.kind !== 'lamp' || l.ground === false) continue;
       const p = at(l.x, l.y);
       this.pools.stamp(LAMP_MASK, undefined, p.x, p.y, { tint: poolColour(POOL_STEPS[0]!, gate), blendMode: this.lampBlend });
     }
