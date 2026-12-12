@@ -1086,7 +1086,7 @@ export class PaintedMount {
   /** which pieces lie along the ground or are sunk into it (painted-rests.ts), read beside the occluders */
   private rests?: Rests;
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
-  private pieces?: Pieces;
+  private pictureIds?: Pieces;
   private emitters?: Emitters;
   /** the land's footings (painted-occlude.ts), read beside the occluders; `footed` is true while the figure is cut by one */
   private footings?: Footings;
@@ -1820,7 +1820,7 @@ export class PaintedMount {
 
   /** The land's pieces file and emitters file, once read; a land without both has no painted lamp. */
   setEmitters(pieces: unknown, emitters: unknown): void {
-    this.pieces = parsePieces(pieces, this.scene.id);
+    this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
   }
 
@@ -1833,7 +1833,7 @@ export class PaintedMount {
 
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
   private lampHeads(): [number, number, number][] {
-    return lampHeads(this.emitters, this.pieces, this.scene.objects);
+    return lampHeads(this.emitters, this.pictureIds, this.scene.objects);
   }
 
   /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */
