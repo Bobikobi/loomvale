@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly Google Flow pull: new items only, inventory, drafts store
+OnFailure=flow-daily-failed.service
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.claude/tools/heavy.sh %h/browser-agent/venv/bin/python %h/Projects/GAME.worktrees/ops-flow-night/tools/flow/flow_daily.py
+TimeoutStartSec=2h
