@@ -157,6 +157,14 @@ export function easeAlpha(current: number, target: number, deltaMs: number): num
 }
 
 /** the median of numbers (the middle one, the mean of the two middle ones when even) */
+/**
+ * The sole a light she holds lays its pool at, for one sheet (one facing): the median of its frames' soles, held while she walks. An old walk sheet's lowest row moves by up to
+ * 16 sheet px from frame to frame (11 art px on the land), and a pool read per frame would bob with her steps; her contact shadow keeps the per-frame read (the manager, #1204).
+ */
+export function standSole(frameSoles: readonly number[]): number {
+  return median(frameSoles);
+}
+
 export function median(v: readonly number[]): number {
   if (!v.length) return 0;
   const s = [...v].sort((a, b) => a - b);

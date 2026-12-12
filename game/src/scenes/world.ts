@@ -4911,8 +4911,8 @@ export class WorldScene extends Phaser.Scene {
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
-        // its pool lies on the ground under it, at her drawn feet in this frame (heldPoolAt)
-        if (held !== 'none') lights.push({ ...heldPoolAt(...painted.drawnSole(this.player), gr), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0, held: true });
+        // its pool lies on the ground under it, at her feet as the sheet stands them, held while she walks (heldPoolAt)
+        if (held !== 'none') lights.push({ ...heldPoolAt(...painted.standingSole(this.player), gr), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0, held: true });
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
         const t = q.get('testlight');
         if (t) {

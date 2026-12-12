@@ -61,7 +61,7 @@ import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf }
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
@@ -1199,7 +1199,7 @@ export class PaintedMount {
   private contactTarget = 0;
   /** screen pixels per art pixel asked by the query (`figzoom`), 0 = the default, PAINTED_SCREEN_PX_PER_ART_PX */
   figZoom = 0;
-  private feetOff = new Map<string, { x: number; sole: Map<string, number> }>();
+  private feetOff = new Map<string, { x: number; sole: Map<string, number>; stand: number }>();
   /** the scale of the drawn figure against the height the window and halo were tuned at (1 until the sheet is read), read once from the idle sheet facing down */
   private lastDelta = 16;
   private figK = 0;
@@ -4419,13 +4419,23 @@ export class PaintedMount {
   /**
    * Where the figure's feet are drawn in this frame, world units: the middle of the drawn feet across, mirrored with the sprite, and the frame's own sole down
    * (soleOf is the idle frame's). feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit
-   * (06.12), the painted figure's 1. Her contact shadow sits here, and the pool of a light she holds is centred here (heldPoolAt).
+   * (06.12), the painted figure's 1. Her contact shadow sits here; the pool of a light she holds takes the sheet's standing sole (standingSole).
    */
   drawnSole(p: Phaser.GameObjects.Sprite): [number, number] {
     const [sx, sy0] = this.soleOf(p);
     const feet = this.feetOf(p);
     const off = feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
     return [sx + off, sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128)];
+  }
+
+  /**
+   * Where the pool of a light she holds lies, world units: drawnSole across, and down the sheet's standing sole (standSole, one per facing), held while she walks so the
+   * pool does not bob with her steps (heldPoolAt).
+   */
+  standingSole(p: Phaser.GameObjects.Sprite): [number, number] {
+    const [sx, sy0] = this.soleOf(p);
+    const feet = this.feetOf(p);
+    return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), sy0 + (feet.stand - FIGURE_SOLE) * (p.displayHeight / 128)];
   }
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
@@ -4437,7 +4447,7 @@ export class PaintedMount {
    * Where the drawn feet sit, read once per texture key from the sheet: across, the median over its frames of the middle of the lowest three
    * rows (art pixels from the frame's middle); down, each frame's own lowest row (the walk's frames stand 85 to 100 rows down the frame).
    */
-  private feetOf(p: Phaser.GameObjects.Sprite): { x: number; sole: Map<string, number> } {
+  private feetOf(p: Phaser.GameObjects.Sprite): { x: number; sole: Map<string, number>; stand: number } {
     const key = p.texture.key;
     const known = this.feetOff.get(key);
     if (known) return known;
@@ -4456,7 +4466,7 @@ export class PaintedMount {
     const at = (f: number, x: number, y: number): number => px[((fr[f]!.cutY + y) * c.width + fr[f]!.cutX + x) * 4 + 3] ?? 0;
     const sole = new Map<string, number>();
     names.forEach((n, f) => sole.set(n, bottomRow(f, w, h, at) + SOLE_BELOW_BOTTOM));
-    const out = { x: feetOffset(fr.length, w, h, at), sole };
+    const out = { x: feetOffset(fr.length, w, h, at), sole, stand: standSole([...sole.values()]) };
     this.feetOff.set(key, out);
     return out;
   }
