@@ -6053,6 +6053,25 @@ Chosen (fix desk, the manager's ask): a pick that is one of the card's own optio
 Result: 12 tests red before, 90 green after; the dry run on the real answers exits 0 and would add 13 rows. Cards that move a tool's standard, and picks that are no option of their card, are still refused.
 Retry when: a verdict read from a label turns out wrong (supersede the row and list the wording). Model: Claude Sonnet 5.5 (the fix desk).
 
+## 2026-12-08 ✅ The gear window: slots round the player's own figure, the item's card beside the window in its rarity's colour, and a bag that shows whole rows (the owner, gap 5 pick C)
+**What:** the owner picked C of three layouts: five slots a side round the figure, and a card floating beside the window, framed and headed in the colour of the item's rarity. The card is the one item panel the bag, the trader and the shop already share, restyled. The window's figure is the one the world draws at rest (`ownFigure`, figure-base.ts): until now it drew the old walk sheet while the valley showed the base body. The bag's grid is measured and takes only as many rows as fit it, and is never lower than one row: 3 whole rows at 1920x1080, 1 at 1366x768, 2 on the 844x390 phone, none cut. To make that room the load chip moved from beside the filters to the count under the bag, and a short desktop trims the outfit's spare space; ❌ a fixed 250 px floor for the bag left 1366x768 with no whole row and a scrolling outfit.
+**Why:** small plain slots and a figure that was not the player's (the owner). The skin stays the 12-05 surface and metal; a richer frame is its own pick and will reskin this layout.
+**Retry when:** garments get their own pictures: until then a worn garment shows the picture its item borrows. Tree: none: how the bag and the worn things are shown; nothing a player grows in changes.
+Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The windows' theme: a carved metal frame with a crest, a painted loom hall behind the slots, bezelled slots, an engraved bag grid, a glow by grade and cast-metal buttons (the owner, theme pick C)
+**What:** of three levels of detail on the same gear window (A frame, corners and crest; B plus the painted hall and slots shaped by item; C plus the engraved grid, bezels and glow) the owner picked C and asked for a slight softening and for buttons with depth. The hall behind the slots is blurred 1.2 px and dimmed so the figure and the things stand in front; the buttons are drawn plates (raised, gold when chosen, sunk when pressed); the item card lost the worn surface that left dark patches behind its first line. The art lives in `game/public/ui/window/theme-c/`, in the frame's own golds and blacks; the drawings are in the drafts index (`tools/kit-gen/drafts.jsonl`).
+**Why:** the colours were right but the windows lacked detail and depth (the owner). Built on the gear, trader and shop windows; the journal, skill tree, map and settings still wear the plain frame.
+**Retry when:** the other windows take the theme, or the motion pass (light along the edges, opening) is picked. Tree: none: how the windows look.
+Model: Claude Sonnet 5.5.
+
+## 2026-12-08 ✅ The windows' chrome is one warm ramp with dark wells, items stand large in them, and the world steps back behind an open window (amends 2026-12-05 and the carved window of 08.12)
+
+**What:** the first three of a list of gaps the owner asked to close (08.12). A slot and a bag cell are near-black wells shaded from the top left, with a 1 px edge and the grade as a 3 px foot: the carved bezels, the engraved cell and the grade glow go. The item card is near-black with its grade as a band behind the name. On a tall desktop the wells are 76 px (the weapon's 76 x 152, the two jewels under the figure), the bag cells 70 px, and an item's picture shows at 64 px, its own art pixels. While a docked window is open the world is drawn at 0.45 brightness and 0.4 saturation, and the window casts a 160 px shadow on it.
+**Amends:** the 12-05 warm surface stays; only what is sunk into it, and the card, may now be near-black (never a blue one). The window test that held every fill above near-black now checks that instead for the card and the wells.
+**Why:** read against our own window, most of the colour sat in the chrome and the items were small and shared pictures. Sizes below 961 px of height are unchanged.
+**Retry when:** the owner misses the carved bezels or the glow in the stills.
+Model: Claude Sonnet 5.5.
 ## 2026-12-08 ✅ The painted fire ring and the camp fire are one place: the fire stands on the ring, and the ring is not drawn once a fire is built (the manager; open until judged)
 
 Tried: a queue line read the pale crescent beside the fire as a fallen branch cut out wrongly. It is the right half of the stone ring the land paints (scene pieces 317 and 318), 12 art px right and 3 up of the camp fire tile.
@@ -6124,6 +6143,10 @@ Model: Claude Sonnet 5.5.
 - ❌ **Tried first:** the night fade alone: the tufts it changed at the bank stood behind crowns, so nothing visible moved there.
 - **Retry when:** a dark block shows again on a build with this. Model: Claude Sonnet 5.5.
 
+## 2026-12-09 ✅ The windows' names are engraved and the outfit figure stands at 61% of its area (the owner, 08.12: the type is too flat, the figure too small)
+- Cut letters (dark above, a lit lip below) on tabs, plaques, buttons, slot names and the card's title; lines to be read stay plain. The bag filters keep their narrow font: six names in the display capitals wrapped to a second line and cost a bag row.
+- The figure is 3x its own pixels on a tall desktop and 2x on a short one (whole steps); at 3x its pixels read coarser than the frame, so a sharper one needs a larger sheet.
+- ❌ `transform: scale(3)` with a separate `translate` moved it three times too far: the build's CSS compressor folds the two into one transform with the scale first. Write one `transform: translateY() scale()`.
 ## 2026-12-08 ✅ The day light is pick B: a darker ambient, one sun, a longer shade with a warm edge (the owner; frame `docs/design/frames/2026-12-08-day-light-B-picked.png`)
 - **Chosen** from three still sets at 13:00 (A today, B, C = B with the frame's edges falling off). B on the river world's painted land: ambient x0.55, sun x1.6, relief sun height 0.70 from straight opposite the cast shadows, cast shade x1.6, soft edge toward (255,170,105). `game/src/day-light.ts`, laid over the table's rows by a weight that is whole at 13:00 and nothing from 08:30 down and 17:30 on, so the rows themselves are untouched. ❌ The trial's switch (`elev > 0.3`) would have changed the evening and stepped.
 - **One sun** (the owner's reading): every shadow of a moment falls one way and the way turns with the hour. The walls' own shade had been laid right and down at every hour; it now falls with the cast shadows, the evening included. This amends the short-noon bar of the sun table for the river world: the 13:00 shade is 1.6 times the table's.
