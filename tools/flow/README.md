@@ -21,6 +21,6 @@ Logs: `<archive>/daily/flow-daily.log` (one line a run), `detail.log`. Alerts: a
 `<archive>/ALERT.txt`, on a needed click, or two failed nights in a row (an account, the drafts push, or the run itself).
 A run that fails at all also leaves a line in `ALERT.txt` through `OnFailure=`.
 
-Install: a worktree of its own at `~/Projects/GAME.worktrees/ops-flow-night` with `pnpm install` (the drafts push
+Install: write `<archive>/daily/service.env` with one line, `FLOW_WRAPPER=<full path of the job wrapper>`; make a worktree of its own at `~/Projects/GAME.worktrees/ops-flow-night` with `pnpm install` (the drafts push
 writes `tools/kit-gen/drafts.jsonl` there; those lines are committed by pull request), copy the three units to
 `~/.config/systemd/user/`, then `systemctl --user daemon-reload && systemctl --user enable --now flow-daily.timer`.

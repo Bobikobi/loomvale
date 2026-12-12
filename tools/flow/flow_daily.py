@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The nightly Google Flow pull: every account, only what is new, then inventory and drafts.
 
-flow_daily.py [--dry]     (run it through ~/.claude/tools/heavy.sh)
+flow_daily.py [--dry]     (the unit runs it through the machine's job wrapper, named outside git)
 
 --dry lists every account and says what it would fetch and push: nothing is downloaded or uploaded, no alert.
 Accounts: <assets>/daily/accounts.json (not in git), a list in run order of
