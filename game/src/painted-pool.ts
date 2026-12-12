@@ -379,10 +379,10 @@ export class PaintedPool {
           const had = this.casterTex[slots[c]!];
           const fresh = had?.shown === `${casterKeys[c]!};${steady.key}` && had.raster;
           if (!fresh && steadyLeft <= 0) {
-            // over the frame's budget: the texture it has stays (none yet: not drawn this frame), and the pool is drawn again next frame
+            // over the frame's budget: the texture it has stays when it is this piece's (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
             this.drawn = '';
             this.counters.steadyWait++;
-            ct = had?.raster?.count ? had : undefined;
+            ct = had?.raster?.count && had.place === casterKeys[c] ? had : undefined;
           } else {
             if (!fresh) {
               steadyLeft--;

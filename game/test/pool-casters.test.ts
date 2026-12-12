@@ -603,12 +603,14 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
 });
 
 describe("a steady piece's covers", () => {
-  test("a blade's lean is left out of its key; its kind, its place and any other cover stay", () => {
+  test("a blade's or a leaning piece's lean is left out of its key; its kind and its place stay", () => {
     expect(steadyCoverKey('painted:blades:4:-1:cT67:122#__BASE#1@854,835,30,20')).toBe(steadyCoverKey('painted:blades:4:0:cT67:122#__BASE#1@854,835,30,20'));
     expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:2:0#__BASE#1@844,833,30,20'));
     expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:4:0#__BASE#1@845,833,30,20'));
     expect(steadyCoverKey('painted:blades:2:0:cT68:122#__BASE#0@869,837,30,16')).toBe(steadyCoverKey('painted:blades:2:0#__BASE#0@869,837,30,16'));
-    expect(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92')).toBe('painted:wind@0,0#248:0#0@838,754,76,92');
+    // a bush or tree leaning on the wind sheet: its lean is left out too, its piece and place stay
+    expect(steadyCoverKey('painted:wind@0,0#248:2#0@838,754,76,92')).toBe(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92'));
+    expect(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92')).not.toBe(steadyCoverKey('painted:wind@0,0#249:0#0@838,754,76,92'));
   });
 });
 

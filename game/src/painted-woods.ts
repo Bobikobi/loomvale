@@ -109,8 +109,9 @@ export async function readWoods(base: string, off = false): Promise<WoodsLoad | 
     if (!png.ok) return undefined;
     const sheet = await canvasOf(await png.blob());
     // its normal map, when there is one: without it the trees stand as they did
-    const nrm = await fetch(`${base}/woods_n.png`).catch(() => undefined);
-    const normal = nrm?.ok ? await canvasOf(await nrm.blob()).catch(() => undefined) : undefined;
+    const normal = await fetch(`${base}/woods_n.png`)
+      .then(async (nrm) => (nrm.ok ? canvasOf(await nrm.blob()) : undefined))
+      .catch(() => undefined);
     return { data, sheet, normal: normal && normal.width === sheet.width && normal.height === sheet.height ? normal : undefined };
   } catch {
     return undefined;

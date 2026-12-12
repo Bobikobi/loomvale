@@ -93,7 +93,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
     issues.push(...checkWear(b));
-    issues.push(...checkPaintedNormals());
+    issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
     issues.push(...checkEquipment(b));
     issues.push(...checkHunt(b, assembled.origin));
     issues.push(...checkStones(b, assembled.origin));
