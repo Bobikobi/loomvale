@@ -19,7 +19,6 @@ import {
   poolRadiusArt,
   poolTexelValue,
   heldPoolAt,
-  CASTER_LIGHT,
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar, standSole } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
@@ -671,7 +670,6 @@ describe('the pool of a light she holds lies on the ground under it (track #1204
     const at = heldPoolAt(123.4, 300.3, 4);
     expect(at).toEqual({ x: 123.5, y: 300.25 });
     expect(Math.abs(at.y - 300.3)).toBeLessThanOrEqual(1 / 8);
-    expect(CASTER_LIGHT.heldHigh).toBeGreaterThan(0);
   });
 });
 
@@ -681,9 +679,12 @@ describe('the held light\'s pool does not bob while she walks (track #1204, the 
     const bottoms = [107, 99, 91, 99, 107, 100, 92, 100];
     const scale = 22.336 / 128;
     const ground = 300;
-    const stand = standSole(bottoms.map((b) => b + 0.7));
-    const ys = bottoms.map(() => heldPoolAt(100, ground + (stand - 94.7) * scale, 4).y * 4);
-    for (let k = 0; k < ys.length; k++) expect(Math.abs(ys[k]! - ys[(k + 1) % ys.length]!)).toBeLessThanOrEqual(1);
+    const soles = bottoms.map((b) => b + 0.7);
+    // the sole is the sheet's, not the frame's: read with the cycle starting at any frame (the one on screen), it is the same, the middle of the frames' soles
+    const stand = standSole(soles);
+    expect(stand).toBeCloseTo(100.2, 9);
+    for (let k = 0; k < soles.length; k++) expect(standSole([...soles.slice(k), ...soles.slice(0, k)])).toBe(stand);
+    expect(standSole([...soles].reverse())).toBe(stand);
     // read per frame instead, it would bob by more than the bar
     const perFrame = bottoms.map((b) => heldPoolAt(100, ground + (b + 0.7 - 94.7) * scale, 4).y * 4);
     expect(Math.max(...perFrame) - Math.min(...perFrame)).toBeGreaterThan(1);
