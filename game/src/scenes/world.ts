@@ -2021,7 +2021,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** A restore's sprite on one row of its slot: a slot two rows tall or more takes `_n` on its first row and `_s` on its last when the kit has them (the old bridge, rails on the outer sides only). */
+  /** A restore's sprite on one row of its slot: a slot two rows tall or more takes `_north` on its first row and `_south` on its last when the kit has them (the old bridge, rails on the outer sides only; `_n` would be a normal map's name). */
   private restoreRef(ref: string, side: string): string {
     const part = side === '' ? ref : `${ref}_${side}`;
     return part !== ref && this.has(part) ? part : ref;
@@ -2036,7 +2036,7 @@ export class WorldScene extends Phaser.Scene {
       if (unit.w === T && unit.h === T) {
         for (let y = slot.y; y < slot.y + slot.h; y++) {
           for (let x = slot.x; x < slot.x + slot.w; x++) {
-            const side = slot.h > 1 ? (y === slot.y ? 'n' : y === slot.y + slot.h - 1 ? 's' : '') : '';
+            const side = slot.h > 1 ? (y === slot.y ? 'north' : y === slot.y + slot.h - 1 ? 'south' : '') : '';
             art.push(kitImage(this, x * T, y * T, this.restoreRef(r.before, side)).setOrigin(0).setDepth(DEPTH.restore).setData('side', side));
           }
         }
