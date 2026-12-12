@@ -5320,7 +5320,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawRings(s, t);
   }
 
-  /** The marks on the ground (target-ring.ts): under the figure, under the wolf that hunts the figure, and under what A would act on. */
+  /** The marks on the ground (target-ring.ts), drawn only while a fight runs: under the figure, under the wolf that hunts the figure, and under what A would act on. */
   private drawRings(s: GameSession, t: Target | undefined): void {
     if (!this.player.visible || this.falling || this.entering) {
       this.rings.hide();

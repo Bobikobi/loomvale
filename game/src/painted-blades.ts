@@ -43,7 +43,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
-import { GROUND_SQUASH } from './target-ring';
+import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
 const SEAT_KEY = 'painted:log-seat';
@@ -779,7 +779,7 @@ export class PaintedBlades {
     const standing = [{ th: ft, dc }, ...near];
     const marks = (world.groundMarks ?? []).map((r) => {
       const hw = (r.wide * this.art) / 2;
-      return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * GROUND_SQUASH, depth: r.depth };
+      return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * SQUASH, depth: r.depth };
     });
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
