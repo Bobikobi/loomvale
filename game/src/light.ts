@@ -181,19 +181,24 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
   strength: number;
   flicker: { strength: number; radius: number; every: number };
 }
+/** A lit window's pool across, a share of the night pool's full radius: one tile (16 world px, 64 art px) of 125 art px. */
+export const POOL_WINDOW_REACH = 64 / 125;
 export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>> = {
   lantern: { lamp: PAINTED_POOL.lamp, reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
   torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
   // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
   fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
+  // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
+  // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
+  window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.75, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 
 /** The five levels a flame stands at, from -2 (low) to 2 (high); a steady light stands at 0. */
@@ -418,17 +423,26 @@ export function lampLights(
   minute: Minute,
   view: { x: number; y: number; width: number; height: number },
   seed: number = 41,
-): { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] {
-  const share = Math.round(poolAt(minute, 'lamp') * 20) / 20;
+  kind: 'lamp' | 'window' = 'lamp',
+): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number }[] {
+  const share = Math.round(poolAt(minute, kind) * 20) / 20;
   if (share <= 0) return [];
   // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
-  const reach = lightNow(PAINTED_LIGHTS.lamp, FLAME_LEVELS).radius / 4;
-  const out: { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] = [];
+  const reach = lightNow(PAINTED_LIGHTS[kind], FLAME_LEVELS).radius / 4;
+  const out: { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    if (near) out.push({ x: l.x, y: l.y, kind: 'lamp', seed: seed + k, share, high: l.head });
+    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head });
   }
   return out;
+}
+
+/**
+ * The night pool's lit windows now (track #1204): a lit window is one more kind of the night pool, read as a lamp is (GATES.window, none by day), its pool on the ground in front of
+ * its wall and its light at the glass's height. Drawn under the sprites like every night pool, so a body standing in it is lit by its own normal map and the pool is not painted over it.
+ */
+export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x: number; y: number; width: number; height: number }): ReturnType<typeof lampLights> {
+  return lampLights(windows, minute, view, 71, 'window');
 }
 
 /** A lit window: the glass pixels of the building's own sprite in the fire ramp, the light pane the brighter (STYLE 5). */
