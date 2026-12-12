@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { CAMP_SPOTS } from '../../kernel/src/world.js';
+import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
+import { parsePieces } from '../src/painted-pieces.js';
 import { LIP, type Rests, cutLip, hearthAlpha, lipHeights, paintsProp, restOf } from '../src/painted-rests.js';
+import { PLACED } from './valley-lamps.js';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
 
@@ -44,7 +47,8 @@ describe("the valley's painted lamp 7 is the town lantern", () => {
     const prop = map.props.find((p) => p.id === 'core/town-lantern')!;
     const foot = rests.stands?.['core/town-lantern'];
     expect(foot).toEqual([1340, 250]);
-    const lamps = read<Record<string, { lamps: [number, number, number][] }>>('game/src/painted-shine.json')['valley-v1']!.lamps;
+    // the lamps are data of their pieces: derived by the reader the game uses, from the posts' corners (valley-lamps.ts)
+    const lamps = lampHeads(parseEmitters(read('game/painted/valley-v1.emitters.json'), 'valley-v1'), parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1'), PLACED);
     expect(lamps.some(([x, , y]) => x === foot![0] && y === foot![1])).toBe(true);
     // the painted land lies one tile in, 64 art px a tile
     expect([prop.x, prop.y]).toEqual([Math.floor(foot![0] / 64) + 1, Math.floor(foot![1] / 64) + 1]);
