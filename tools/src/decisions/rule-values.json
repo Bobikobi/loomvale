@@ -1,0 +1,109 @@
+[
+  {
+    "id": "camera-pitch",
+    "value": "30 degrees (range 24-36 degrees)",
+    "decision": "2026-12-07 The game's camera is 30 degrees",
+    "source": {
+      "file": "tools/src/angles/range.json",
+      "format": "30 degrees (range {lo}-{hi} degrees)"
+    },
+    "stale": [
+      "\\babout 35 degrees\\b",
+      "\\b50[- ]degree renders\\b",
+      "\\brendered at a 50[- ]degree camera\\b"
+    ]
+  },
+  {
+    "id": "painted-figure-height",
+    "value": "67 art px at native sheet scale (1 art px per sheet px)",
+    "decision": "2026-12-07 The figure stands at 67 art px",
+    "source": {
+      "file": "game/src/contact.ts",
+      "format": "{FIGURE_ART_H} art px at native sheet scale ({KIT_ART_PX} art px per sheet px)"
+    },
+    "stale": [
+      "\\bthe (?:adult )?figure (?:(?:is|was|stands at) )?51 (?:art )?px tall\\b",
+      "\\b50 (?:art )?px figure\\b"
+    ]
+  },
+  {
+    "id": "live-valley-size",
+    "value": "the painted valley with a 41 by 30 content map",
+    "decision": "2026-12-05 The V1 painted valley is the game's valley",
+    "source": {
+      "file": "content/core/map.json",
+      "format": "the painted valley with a {map.width} by {map.height} content map"
+    },
+    "stale": [
+      "\\bships (?:one )?(?:hand-made )?64 by 64 valley\\b",
+      "\\b64 by 64 valley is live\\b"
+    ]
+  },
+  {
+    "id": "movement-pace",
+    "value": "364 ms per tile at a light run, 520 ms per tile at a slow walk",
+    "decision": "2026-12-05 The figure's normal movement is the light run at pace c",
+    "source": {
+      "file": "content/core/params.json",
+      "format": "{params.load.light_step_ms.value} ms per tile at a light run, {params.load.slow_walk_step_ms.value} ms per tile at a slow walk"
+    },
+    "stale": [
+      "\\bat 190 ms a tile(?= the body moves)\\b"
+    ]
+  },
+  {
+    "id": "pay-gap-step",
+    "value": "406 ms per step for the pay-gap check",
+    "decision": "2026-11-29 The figure walks at 4.0 body heights a second",
+    "source": {
+      "file": "content/core/params.json",
+      "format": "{params.walk_step_ms.value} ms per step for the pay-gap check"
+    },
+    "stale": [
+      "\\bat 190 ms a step(?=, that is 236 \\+ 5)\\b"
+    ]
+  },
+  {
+    "id": "new-sprite-grid",
+    "value": "64 art px per tile for new sprites",
+    "decision": "2026-10-23 The whole game is rich",
+    "source": {
+      "file": "tools/anim/anim.json",
+      "format": "{tile_px} art px per tile for new sprites"
+    },
+    "stale": [
+      "\\b(?:draw|make|create) new sprites (?:at|on) (?:the )?16 (?:art )?px\\b",
+      "^pnpm kit:import assets/gen/maru_walk_2\\.png content/kit/core/chars/maru_walk_2\\.png 16 24\\s*$"
+    ]
+  },
+  {
+    "id": "human-bag-columns",
+    "value": "bag_columns adds 1 column to a worn bag",
+    "decision": "2026-12-12 The bag grid as built",
+    "source": {
+      "file": "content/core/races/human.json",
+      "format": "{race.body.effects.0.effect} adds {race.body.effects.0.value} column to a worn bag"
+    },
+    "stale": [
+      "\\bbag_places\\b(?!`? (?:to `?bag_columns\\b|\\+2\\) becomes))",
+      "\\bthose three race files are unchanged from `main`"
+    ]
+  },
+  {
+    "id": "camp-bag-rows",
+    "value": "camp upgrades keep at least the same bag_rows",
+    "decision": "2026-12-12 The bag grid as built",
+    "stale": [
+      "\\bkeeps at least its tier and its bag bonus\\b"
+    ]
+  },
+  {
+    "id": "art-review-frame",
+    "value": "judge at the full 1920 x 1080 desktop frame",
+    "decision": "2026-11-04 Foundations alignment",
+    "stale": [
+      "\\b1x on a phone, next to the stock sprites\\b",
+      "\\bjudged (?:in the game )?on a phone\\b"
+    ]
+  }
+]
