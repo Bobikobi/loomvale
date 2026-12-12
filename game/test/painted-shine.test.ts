@@ -172,10 +172,10 @@ describe('what shines on the valley: the four classes only', () => {
       expect(q.rect.y + q.rect.h).toBeLessThanOrEqual(ob.h);
     }
   });
-  test('the valley\'s data: 9 windows and 9 lantern heads, all inside the 1..1700 x 1..400 plate', () => {
+  test('the valley\'s data: 9 windows in the file (the 9 lantern heads are its emitters now: painted-emitters.test.ts)', () => {
     const v = (data as unknown as Record<string, ShineData>)['valley-v1']!;
     expect(v.windows).toHaveLength(9);
-    expect(v.lamps).toHaveLength(9);
+    expect(v.lamps).toBeUndefined();
   });
 });
 

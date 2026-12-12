@@ -34,6 +34,8 @@ import { PaintedShine } from './painted-shine';
 import { PaintedFlecks } from './painted-flecks';
 import { SWEEP, faceGain, travelOf, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
+import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
+import { parsePieces, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
@@ -1083,6 +1085,9 @@ export class PaintedMount {
   private occ?: OccIndex<StreamUnitMeta>;
   /** which pieces lie along the ground or are sunk into it (painted-rests.ts), read beside the occluders */
   private rests?: Rests;
+  /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
+  private pictureIds?: Pieces;
+  private emitters?: Emitters;
   /** the land's footings (painted-occlude.ts), read beside the occluders; `footed` is true while the figure is cut by one */
   private footings?: Footings;
   private footed = false;
@@ -1811,6 +1816,24 @@ export class PaintedMount {
   /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
   setRests(data: Rests | undefined): void {
     this.rests = data && data.scene === this.scene.id ? data : undefined;
+  }
+
+  /** The land's pieces file and emitters file, once read; a land without both has no painted lamp. */
+  setEmitters(pieces: unknown, emitters: unknown): void {
+    this.pictureIds = parsePieces(pieces, this.scene.id);
+    this.emitters = parseEmitters(emitters, this.scene.id);
+  }
+
+  /** The land's reflective pieces' data: its glass panes (painted-shine.json) and its lamp heads (derived from its emitters). */
+  private shineData(): ShineData | undefined {
+    const windows = (shineData as unknown as Record<string, { windows: ShineData['windows'] } | undefined>)[this.scene.id]?.windows;
+    const lamps = this.lampHeads();
+    return windows || lamps.length ? { windows: windows ?? [], lamps } : undefined;
+  }
+
+  /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
+  private lampHeads(): [number, number, number][] {
+    return lampHeads(this.emitters, this.pictureIds, this.scene.objects);
   }
 
   /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */
@@ -3768,10 +3791,9 @@ export class PaintedMount {
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
 
-  /** The lamps painted into this land's ground (painted-shine.json `lamps`), in world px: the night pool and the light layer read this one list. */
+  /** The lamps painted into this land's ground (its emitters, derived by lampHeads), in world px: the night pool and the light layer read this one list. */
   lamps(): Lamp[] {
-    const data = (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id];
-    return paintedLamps(data?.lamps ?? [], this.origin[0], this.origin[1]);
+    return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */
@@ -3846,7 +3868,7 @@ export class PaintedMount {
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
-      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id]);
+      this.shine = new PaintedShine(this.world, this.scene.objects, this.sprites, this.origin, this.shineData());
       this.flecks = new PaintedFlecks(this.world, this.scene.objects, this.sprites);
     }
     if (!this.shine) return;
@@ -5236,6 +5258,8 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<Rests>('rests.json').catch(() => undefined);
+  const pieces = read<unknown>('pieces.json').catch(() => undefined);
+  const emitters = read<unknown>('emitters.json').catch(() => undefined);
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const woods = readWoods(base, q.has('nowoods'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
@@ -5246,6 +5270,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
+  mount.setEmitters(await pieces, await emitters);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));
