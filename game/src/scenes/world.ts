@@ -70,7 +70,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
-import { type CasterBody, type CasterCover, type SheetMaps, bodiesInReach } from '../pool-casters';
+import { type CasterBody, type CasterCover, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
@@ -4807,7 +4807,9 @@ export class WorldScene extends Phaser.Scene {
       const maps = painted.pieceMaps(p.i, budget);
       if (!maps) continue;
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers: this.coversOf(p.spr, b), depth: p.spr.depth });
+      // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
+      const covers = this.coversOf(p.spr, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true });
     }
     return out;
   }

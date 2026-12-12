@@ -8,7 +8,7 @@
  * refills a light's box: only its own rectangle is worked.
  */
 import type { GradeTop } from './grade-shader';
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -637,3 +637,40 @@ export function casterSlots(keys: readonly string[], held: string[]): number[] {
   return out;
 }
 
+
+/** A light as a steady body reads it: kind, place on the land's art grid, whether she holds it, and its share of the row's strength (a fire's burn stage). */
+export interface SteadyLightIn {
+  kind: PaintedLightKind;
+  x: number;
+  y: number;
+  held?: boolean;
+  share?: number;
+}
+
+/**
+ * The lights a piece that never moves (a plate piece, `PoolCaster.steady`) is lit by: each light at its steady level (flame level 0), so a flame's flicker never lights the piece
+ * again; the flicker stays on the ground's pool (#1204 step 4c, the manager's ruling of 12.12). `key` changes only when a light comes or goes, moves an art pixel, its burn stage
+ * (share) or the hour's light (`base`, `night`) moves the gain a step of 255, or the tail (the grade, the body's top) changes.
+ */
+export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string } {
+  const all: CasterLight[] = [];
+  const gains: [number, number, number][] = [];
+  const parts: string[] = [];
+  for (const l of lights) {
+    const row = PAINTED_LIGHTS[l.kind];
+    const now = lightNow(row, 0);
+    const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true });
+    gains.push(g);
+    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+  }
+  return { all, gains, key: `${parts.join(';')}|${tail}` };
+}
+
+/**
+ * A cover's key as a steady piece reads it: a grass blade's lean frame and its own cut copy at that lean (`painted:blades:<kind>:<lean>[:c<T|S><x>:<y>]`, the pixels a placed thing stands in cleared, painted-blades.ts bladeTex) left out, so a blade swaying in front of a plate piece does not light the
+ * piece again each lean. The cut is the blade's frame at the piece's last fill; a lean moves a blade's edge by an art pixel at most (painted-blades-core.ts).
+ */
+export function steadyCoverKey(key: string): string {
+  return key.replace(/^painted:blades:(\d+):-?\d+(?::c[TS]\d+:\d+)?/, 'painted:blades:$1:~');
+}

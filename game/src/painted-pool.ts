@@ -22,7 +22,7 @@ import * as Phaser from 'phaser';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, coverCaster, glowTexel, kneeTexel, lightBody, liftTable, rasterCaster, readyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, coverCaster, glowTexel, kneeTexel, lightBody, liftTable, rasterCaster, readyLights, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -72,6 +72,8 @@ export interface PoolCaster {
   maps: SheetMaps;
   /** the sprites drawn in front of it over its bounds, each with a key that names its frame and where it stands (they keep the ground's light) */
   covers?: readonly (CasterCover & { key: string })[];
+  /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
+  steady?: boolean;
 }
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
@@ -161,6 +163,8 @@ function towardOf(size: number): [Int8Array, Int8Array] {
 /** The colour a share `f` of a light's core takes in the box, per channel: poolTexelValue(f) x the light's gain on that channel, 1/255 steps of f up to the most a facing pixel or a caster's lit side takes (FACE_SHARE, CASTER_LIGHT). */
 const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high);
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
+/** The steady pieces (PoolCaster.steady) lit again in one frame at most: a safety net for nightfall or a land coming into view, not a pace (a flame's flicker lights none of them). */
+const STEADY_FILLS = 2;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
 const LIFT = liftTable(PAINTED_POOL.passes);
 
@@ -192,7 +196,7 @@ interface Box {
 
 export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -362,8 +366,31 @@ export class PaintedPool {
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
       const slots = casterSlots(casterKeys, this.casterSlot);
+      // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
+      // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
+      const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
+      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share })), world.base, world.night, tail) : undefined;
+      const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
+      let steadyLeft = STEADY_FILLS;
       for (let c = 0; c < casters.length; c++) {
-        const ct = this.fillCaster(slots[c]!, casters[c]!, casterKeys[c]!, lightsKey, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
+        const cs = casters[c]!;
+        let ct: CasterTex | undefined;
+        if (cs.steady && steady) {
+          const had = this.casterTex[slots[c]!];
+          const fresh = had?.shown === `${casterKeys[c]!};${steady.key}` && had.raster;
+          if (!fresh && steadyLeft <= 0) {
+            // over the frame's budget: the texture it has stays (none yet: not drawn this frame), and the pool is drawn again next frame
+            this.drawn = '';
+            this.counters.steadyWait++;
+            ct = had?.raster?.count ? had : undefined;
+          } else {
+            if (!fresh) {
+              steadyLeft--;
+              this.counters.steadyFill++;
+            }
+            ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, steady.key, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy);
+          }
+        } else ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, lightsKey, all, luts, world.bodyTop ?? world.base, top, landOx, landOy);
         if (ct) map.stamp(ct.key, undefined, ct.raster!.x + (landOx - ox) * ART, ct.raster!.y + (landOy - oy) * ART, { originX: 0, originY: 0 });
       }
       this.counters.casters += casters.length;

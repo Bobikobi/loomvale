@@ -3,13 +3,13 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -570,5 +570,43 @@ describe("a painted land's pieces as casters (#1204 step 4c)", () => {
     }
     // a picture that fits keeps its own colours exactly
     expect(coloursNear(rgba, 100)).toEqual(coloursOf(rgba, 100));
+  });
+});
+
+describe('a steady piece reads its lights at their steady level (#1204 step 4c, the cost of the plate pieces)', () => {
+  const base = [0.18, 0.2, 0.3];
+  const fire = { kind: 'fire' as const, x: 400, y: 300 };
+  test('a flame that flickers moves the pool, never the steady key: fifteen seconds of flicker at the camp light no piece again', () => {
+    const row = PAINTED_LIGHTS.fire;
+    const levels = new Set<number>();
+    const keys = new Set<string>();
+    for (let ms = 0; ms <= 15_000; ms += 50) {
+      levels.add(lightNow(row, flameLevel(row, ms, 3)).radius);
+      // the inputs a frame hands over: the lights' places, burn stage and the hour; the flame's level is not one of them
+      keys.add(steadyLights([fire, { kind: 'lantern', x: 420, y: 310, held: true }], base, 1, 'g').key);
+    }
+    expect(levels.size).toBeGreaterThan(1);
+    expect(keys.size).toBe(1);
+    const s = steadyLights([fire], base, 1, 'g');
+    expect(s.all[0]!.R).toBe(lightNow(row, 0).radius);
+  });
+  test('it changes when a light comes, moves an art pixel, burns down a stage, or the hour steps the gain', () => {
+    const k = (ls: Parameters<typeof steadyLights>[0], night = 1) => steadyLights(ls, base, night, 'g').key;
+    const at = k([fire]);
+    expect(k([fire, { kind: 'lamp', x: 10, y: 10 }])).not.toBe(at);
+    expect(k([{ ...fire, x: 401 }])).not.toBe(at);
+    expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
+    expect(k([fire], 0.5)).not.toBe(at);
+    expect(k([fire], 0.9999)).toBe(at);
+  });
+});
+
+describe("a steady piece's covers", () => {
+  test("a blade's lean is left out of its key; its kind, its place and any other cover stay", () => {
+    expect(steadyCoverKey('painted:blades:4:-1:cT67:122#__BASE#1@854,835,30,20')).toBe(steadyCoverKey('painted:blades:4:0:cT67:122#__BASE#1@854,835,30,20'));
+    expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:2:0#__BASE#1@844,833,30,20'));
+    expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:4:0#__BASE#1@845,833,30,20'));
+    expect(steadyCoverKey('painted:blades:2:0:cT68:122#__BASE#0@869,837,30,16')).toBe(steadyCoverKey('painted:blades:2:0#__BASE#0@869,837,30,16'));
+    expect(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92')).toBe('painted:wind@0,0#248:0#0@838,754,76,92');
   });
 });
