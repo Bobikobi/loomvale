@@ -20,7 +20,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 async function worktrees(repo: string) {
   const list = await git(repo, 'worktree', 'list', '--porcelain', '-z');
   return list.split('\0\0').filter(Boolean).map((record) => {
-    const [path, ...fields] = record.split('\0');
+    const [path = '', ...fields] = record.split('\0');
     return { path: path.slice('worktree '.length), locked: fields.some((field) => field === 'locked' || field.startsWith('locked ')) };
   });
 }
@@ -33,6 +33,8 @@ async function retire(args: string[]): Promise<number> {
 
   const repo = process.cwd();
   const registered = await worktrees(repo);
+  const main = registered[0]?.path;
+  if (!main) throw new Error('No worktree list from git');
   const requested = resolve(target);
   const available = registered.filter(({ path }) => existsSync(path));
   if (!existsSync(requested)) throw new Error('Path does not identify a registered worktree of this repository');
@@ -41,7 +43,7 @@ async function retire(args: string[]): Promise<number> {
   const worktree = matches.find(({ path }) => path === requested) ?? (matches.length === 1 ? matches[0] : undefined);
   if (!worktree) throw new Error('Path does not identify a registered worktree of this repository');
   const { path } = worktree;
-  if (path === registered[0].path) throw new Error('Cannot retire the main checkout');
+  if (path === main) throw new Error('Cannot retire the main checkout');
 
   const real = realpathSync(path);
   const checkout = (await git(path, 'rev-parse', '--show-toplevel')).trimEnd();
@@ -77,7 +79,6 @@ async function retire(args: string[]): Promise<number> {
   }
 
   const originalDirectory = linked ? statSync(real) : undefined;
-  const main = registered[0].path;
   try {
     await git(main, 'worktree', 'remove', '--', path);
   } catch (error) {
