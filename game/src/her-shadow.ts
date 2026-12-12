@@ -10,7 +10,6 @@
  */
 import { FALLOFF, type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
 import { SQUASH } from './ring';
-import { bayerAt } from './standing';
 import { PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
 
 /** A light as the pool reports it, in world px: where it stands, how far it reaches now, how strongly it burns, and whether she holds it. */
@@ -31,6 +30,9 @@ export interface HerSun extends Sun {
   add: readonly [number, number, number];
 }
 
+/** The steps her night shadow's share is laid in: a sixteenth of its strength each, too fine to read as rings (the lit pool steps 5 to 9% of its light, DECISIONS 2026-12-12). */
+export const SHARE_STEPS = 16;
+
 export const HER_SHADOW = {
   /** at most this many lights cast: the nearest by how far their pool reaches her */
   lights: 2,
@@ -48,7 +50,7 @@ export const HER_SHADOW = {
    * area then stays over 60% of its largest as the light goes round her (bar H1; at 6 it fell to 49%, at 8 to 59%) */
   depth: 10,
   /** the share left at the tip of a shadow, as a fraction of its share at her feet: the share falls in a straight line along the shadow's length, so the band is a shadow and not a checker box (manager ruling 08.12, amending 13.11 #16 bar H1) */
-  tip: 0.25,
+  tip: 0.2,
   /** art px at the very end over which the share also runs down to nothing, so the end is not squared */
   taper: 4,
 } as const;
@@ -101,7 +103,7 @@ export function fadeAlong(t: number, left: number): number {
 }
 
 /**
- * The shadows laid as one: a pixel is in it when it lies in a shadow whose share beats the art pixel's ordered-dither threshold, so a share of 1 is solid and a quarter is one pixel in four. `shadows` and
+ * The shadows laid as one: a pixel is in it when it lies in a shadow, laid solid at its share in steps of 1 / SHARE_STEPS (`Shadow.a`; the stronger where two meet), never as a dot grid. `shadows` and
  * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other. When the suns that cast them are given (`suns`, in the same order), each shadow's
  * share falls along its length (`fadeAlong`): how far along it lies is the height that throws the pixel over the tallest (so her feet keep the whole share), and the end is tapered along the sun's shear.
  */
@@ -115,7 +117,8 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
   const y1 = Math.max(...boxes.map((b) => b.y + b.h));
   const w = x1 - x0;
   const h = y1 - y0;
-  const on = new Uint8Array(w * h);
+  // the share each pixel is laid at, in steps of 1 / SHARE_STEPS (0: not in the shadow)
+  const on = new Float32Array(w * h);
   // the lowest height that throws each pixel (FALLOFF): a run breaks where its height changes, so each keeps its band
   const zAt = new Float32Array(w * h).fill(Number.POSITIVE_INFINITY);
   shadows.forEach((s, i) => {
@@ -147,8 +150,10 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
         const at = (span.y - y0) * w + (x - x0);
         const u = x * ux + span.y * uy;
         const share = norm > 0 && run >= 1 && zTop > 0 ? a * fadeAlong((z - zLow) / zTop, hi - u) : a;
-        if (share > bayerAt(x & 3, span.y & 3) || share >= 1) {
-          on[at] = 1;
+        // laid at its share, in steps, solid: no dot grid (the manager, 12.12; the lit pool's own rule, DECISIONS 2026-12-12); where two shadows meet the stronger holds
+        const step = Math.round(Math.min(1, share) * SHARE_STEPS) / SHARE_STEPS;
+        if (step > 0) {
+          if (step > on[at]!) on[at] = step;
           if (z < zAt[at]!) zAt[at] = z;
         }
       }
@@ -156,6 +161,7 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
   });
   const spans: ShadowSpan[] = [];
   const zs: number[] = [];
+  const as: number[] = [];
   let minX = Infinity;
   let maxX = -Infinity;
   let height = 0;
@@ -168,13 +174,15 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
       }
       const a = x;
       const z = zAt[y * w + x]!;
-      while (x < w && on[y * w + x] && zAt[y * w + x] === z) x++;
+      const share = on[y * w + x]!;
+      while (x < w && on[y * w + x] === share && zAt[y * w + x] === z) x++;
       spans.push({ x: a + x0, y: y + y0, w: x - a });
       zs.push(z);
+      as.push(share);
       minX = Math.min(minX, a + x0);
       maxX = Math.max(maxX, x - 1 + x0);
       height = Math.max(height, y + y0 + 1);
     }
   }
-  return { spans, minX: spans.length ? minX : 0, maxX, height, contact: first.contact, base: first.base, z: zs };
+  return { spans, minX: spans.length ? minX : 0, maxX, height, contact: first.contact, base: first.base, z: zs, a: as };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HER_SHADOW, composeShadows, herSuns } from '../src/her-shadow';
+import { HER_SHADOW, SHARE_STEPS, composeShadows, herSuns } from '../src/her-shadow';
 import { FALLOFF, type Mask, bandOf, maskOfAlpha, shadowOf } from '../src/cast';
 import { SQUASH } from '../src/ring';
 
@@ -98,12 +98,18 @@ describe('her shadows by night', () => {
       const [sun] = herSuns(120, 100, [torch(100, 100)], 1);
       const raw = shadowOf(mask, sun!);
       const faded = composeShadows([raw], [sun!.alpha], [sun!]);
+      // the strength laid per column: each pixel at its run's share (Shadow.a; a run without one is whole), each pixel once
       const count = (sh: typeof raw) => {
         const m = new Map<number, number>();
-        for (const c of px(sh)) {
-          const x = Number(c.split(',')[0]);
-          m.set(x, (m.get(x) ?? 0) + 1);
-        }
+        const seen = new Set<string>();
+        sh.spans.forEach((sp, j) => {
+          for (let x = sp.x; x < sp.x + sp.w; x++) {
+            const k = `${x},${sp.y}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            m.set(x, (m.get(x) ?? 0) + (sh.a?.[j] ?? 1));
+          }
+        });
         return m;
       };
       const a = count(raw);
@@ -147,6 +153,35 @@ describe('her shadows by night', () => {
         // the hard one laid her silhouette in band 0, sharp and whole
         const hard = shadowOf(mask, { ...sun!, soft: false });
         expect(hard.z!.some((z) => bandOf(z) === 0)).toBe(true);
+      }
+    });
+    it('is laid in solid steps, never a dot grid: no hole inside a row, no pixel standing alone (the manager, 12.12; the lit pool\'s rule)', () => {
+      const mask = figure();
+      for (const [x, y] of [[120, 100], [100 + 14, 100 + 14 * SQUASH], [100, 100 + 16 * SQUASH]] as const) {
+        const [sun] = herSuns(x, y, [torch(100, 100)], 1);
+        const sh = composeShadows([shadowOf(mask, sun!)], [sun!.alpha], [sun!]);
+        const at = new Map<string, number>();
+        sh.spans.forEach((sp, j) => {
+          for (let px = sp.x; px < sp.x + sp.w; px++) at.set(`${px},${sp.y}`, Math.max(at.get(`${px},${sp.y}`) ?? 0, sh.a![j]!));
+        });
+        const rows = new Map<number, number[]>();
+        for (const k of at.keys()) {
+          const [px, py] = k.split(',').map(Number);
+          rows.set(py!, [...(rows.get(py!) ?? []), px!]);
+        }
+        for (const [py, xs] of rows) {
+          xs.sort((a, b) => a - b);
+          for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!, `hole in row ${py}`).toBeLessThanOrEqual(1);
+        }
+        // a dot grid is pixels standing alone: a share no neighbour in the shadow shares (the Bayer of a half share was all of them)
+        let alone = 0;
+        for (const [k, v] of at) {
+          const [px, py] = k.split(',').map(Number);
+          const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => at.get(`${px! + dx!},${py! + dy!}`)).filter((n) => n !== undefined);
+          if (near.length > 0 && near.every((n) => n !== v)) alone++;
+        }
+        expect(alone / at.size, `alone at ${x},${y}`).toBeLessThan(0.02);
+        expect(sh.a!.every((a) => Math.abs(a * SHARE_STEPS - Math.round(a * SHARE_STEPS)) < 1e-9)).toBe(true);
       }
     });
     it('a share of one is still solid where the shadow starts', () => {

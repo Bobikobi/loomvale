@@ -191,6 +191,7 @@ export class BandPainter {
     for (const d of draws) {
       const spans = d.shadow.spans;
       const zs = d.shadow.z;
+      const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
         const y = d.y + sp.y;
@@ -199,7 +200,7 @@ export class BandPainter {
         const xb = Math.min(w, d.x + sp.x + sp.w);
         if (xb <= xa) continue;
         const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
-        runs[b]!.push(y * w + xa, xb - xa);
+        runs[b]!.push(y * w + xa, xb - xa, as?.[i] ?? 1);
         const bx = box[b]!;
         if (xa < bx.x0) bx.x0 = xa;
         if (xb > bx.x1) bx.x1 = xb;
@@ -220,7 +221,7 @@ export class BandPainter {
       let src = this.cov;
       let dst = this.tmp;
       for (let y = y0; y < y1; y++) src.fill(0, y * w + x0, y * w + x1);
-      for (let i = 0; i < list.length; i += 2) src.fill(1, list[i]!, list[i]! + list[i + 1]!);
+      for (let i = 0; i < list.length; i += 3) src.fill(list[i + 2]!, list[i]!, list[i]! + list[i + 1]!);
       for (const r of radii) {
         boxRows(src, dst, w, x0, y0, x1, y1, r);
         [src, dst] = [dst, src];
@@ -329,6 +330,8 @@ export interface Shadow {
   contact: Row;
   /** per run, the height (layer px over the ground) of what throws it: the run's band of strength and blur (FALLOFF); absent, every run is drawn at the full depth */
   z?: readonly number[];
+  /** per run, the share of its band's strength it is laid at (0 to 1, in steps: her night shadow's fade, her-shadow.ts composeShadows); absent, every run is whole */
+  a?: readonly number[];
   /**
    * The feet row, in rows from the frame's bottom edge (negative: up). A sprite stands on its bottom edge, so its
    * lowest solid row is the row above that edge, -1 when nothing is clear below the feet. The shadow's row 0 is
