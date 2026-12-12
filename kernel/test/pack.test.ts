@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Action, type Bundle, type GameEvent, type State, newState, packsAt, serialize, step } from '@game/kernel';
+import { type Action, type Bundle, type GameEvent, type State, bagUsed, newState, packsAt, serialize, step } from '@game/kernel';
 
 import { loadPixelBundle } from '../../tools/test/helpers/world.js';
 
@@ -229,8 +229,9 @@ describe('the pack a fall leaves', () => {
     // the pack held three berries; the bag takes one of them
     s.player.packs![0]!.items = { 'core/berry': 3 };
     b.params.place_stack = 1;
-    const keep = Object.keys(s.player.bag).length;
-    b.params.bag_base = keep + 1;
+    // one cell a unit, whatever its size: the room is counted in things
+    for (const it of Object.values(b.items)) delete it.size;
+    b.params.bag_grid = { columns: bagUsed(b, s) + 1, rows: 1 };
     const r = ok(b, s, { t: 'takepack', pack: 1, at: [6, 22] }, NEXT_NOON);
     expect(r.state.player.bag['core/berry']).toBe(1);
     expect(r.state.player.packs).toMatchObject([{ id: 1, items: { 'core/berry': 2 }, until: fell.tick + b.params.day_length_ms }]);

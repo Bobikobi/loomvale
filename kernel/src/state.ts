@@ -5,6 +5,7 @@
  */
 import type { ItemDef, SchoolNodeDef } from '@game/schema';
 import type { BodyEffectName, Bundle, SchoolDef, Verb } from './bundle';
+import { cellsUsed, reconcile, unplacedCount, type GridInput, type GridResult, type LayoutEntry, type Size } from './grid';
 import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
@@ -207,6 +208,11 @@ export interface Player {
    */
   boundGold: number;
   bag: Record<string, number>;
+  /**
+   * Where the bag's loose units sit on its grid (DECISIONS.md, 2026-12-09). Derived from `bag` and kept by `step`;
+   * absent in a save from before the grid, which the next step lays out by first fit.
+   */
+  layout?: LayoutEntry[];
   /** uses already taken from the tool unit in hand, per tool item */
   wear: Record<string, number>;
   /**
@@ -596,43 +602,90 @@ export function hpCap(bundle: Bundle, state: PublicState): number {
 }
 
 /**
- * The places the bag's things take (DECISIONS.md, 2026-10-23): things of one kind share a place, up to
- * `place_stack` of them, so a place holds a stack. What is on the body takes none: the units worn on
- * either layer, the tool in the hand and ONE tool at the belt - the owner's answer of 23.10, not one of
- * each kind. A hand with no tool worn in it holds one of the bag's tools. Every other tool goes in the
- * places. Weight still counts every unit (`loadWeight`).
+ * The cells the bag's things take (DECISIONS.md, 2026-12-09; the stack of ten of 2026-10-23 now fills one cell).
+ * What is on the body takes none: the units worn on either layer, the tool in the hand and ONE tool at the belt
+ * (`looseCounts`). Weight still counts every unit (`loadWeight`).
  */
 export function bagUsed(bundle: Bundle, state: PublicState): number {
-  return placesWith(bundle, state, {});
+  return usedWith(bundle, state, {});
 }
 
-/** The places the bag would take with `delta` units added to (or taken from) it. */
-export function placesWith(bundle: Bundle, state: PublicState, delta: Record<string, number>): number {
+/** The footprint of an item, `[columns, rows]`: 1 x 1 when its content names none. */
+export function itemSize(bundle: Bundle, itemId: string): Size {
+  return bundle.items[itemId]?.size ?? [1, 1];
+}
+
+/**
+ * The units that need a cell, with `delta` units added to (or taken from) the bag: its counts less what is worn,
+ * less the tools that hang on the body. The hand holds one tool and the belt one more, so up to two tool units
+ * (one when a tool is worn in the hand) sit outside the grid, the lowest item ids first.
+ */
+export function looseCounts(bundle: Bundle, state: PublicState, delta: Record<string, number>): Record<string, number> {
   const p = state.player;
-  const stack = Math.max(1, bundle.params.place_stack);
   const worn = onBodyCounts(state);
-  let n = 0;
-  let single = 0;
+  const loose: Record<string, number> = {};
   for (const id of new Set([...Object.keys(p.bag), ...Object.keys(delta)])) {
-    const loose = Math.max(0, (p.bag[id] ?? 0) + (delta[id] ?? 0) - (worn[id] ?? 0));
-    n += idivUp(loose, stack);
-    // a tool carried on the body saves a place where that tool's last stack holds just one
-    if (bundle.items[id]?.tool !== undefined && loose % stack === 1) single++;
+    const n = Math.max(0, (p.bag[id] ?? 0) + (delta[id] ?? 0) - (worn[id] ?? 0));
+    if (n > 0) loose[id] = n;
   }
-  // the belt holds one tool, and the hand one more unless a tool is worn there already
-  const onBody = p.worn.hand === undefined ? 2 : 1;
-  return n - Math.min(onBody, single);
+  let hanging = p.worn.hand === undefined ? 2 : 1;
+  for (const id of Object.keys(loose).sort()) {
+    if (hanging < 1) break;
+    if (bundle.items[id]?.tool === undefined) continue;
+    const take = Math.min(loose[id]!, hanging);
+    hanging -= take;
+    loose[id]! -= take;
+    if (loose[id] === 0) delete loose[id];
+  }
+  return loose;
 }
 
-/** How many more units of one kind fit in the places: up to the free places, or into what is left of its own stacks when over. */
+function gridInput(bundle: Bundle, state: PublicState, delta: Record<string, number>): GridInput {
+  return {
+    grid: bagGrid(bundle, state),
+    stack: bundle.params.place_stack,
+    sizeOf: (id) => itemSize(bundle, id),
+    loose: looseCounts(bundle, state, delta),
+    layout: state.player.layout,
+  };
+}
+
+/** Where everything sits, with `delta` units added to (or taken from) the bag, and what found no spot. */
+export function bagLayout(bundle: Bundle, state: PublicState, delta: Record<string, number> = {}): GridResult {
+  return reconcile(gridInput(bundle, state, delta));
+}
+
+/** Units of the bag with no spot on the grid: only an old save that holds more than its grid fits has any. */
+export function unplacedWith(bundle: Bundle, state: PublicState, delta: Record<string, number>): number {
+  return unplacedCount(bagLayout(bundle, state, delta));
+}
+
+/** The cells the bag would take with `delta` units added: placed and not. */
+export function usedWith(bundle: Bundle, state: PublicState, delta: Record<string, number>): number {
+  const r = bagLayout(bundle, state, delta);
+  const sizeOf = (id: string): Size => itemSize(bundle, id);
+  let n = cellsUsed(r.layout, sizeOf);
+  for (const id of Object.keys(r.unplaced)) {
+    const size = sizeOf(id);
+    n += size[0] === 1 && size[1] === 1 ? idivUp(r.unplaced[id]!, Math.max(1, bundle.params.place_stack)) : size[0] * size[1] * r.unplaced[id]!;
+  }
+  return n;
+}
+
+/**
+ * How many more units of one kind fit: as many as place without more units left over than there are now. An
+ * old save that holds more than its grid fits keeps what it has and so takes nothing new until a spot is free.
+ */
 export function placeRoom(bundle: Bundle, state: PublicState, itemId: string): number {
-  const ceiling = Math.max(bagCapacity(bundle, state), bagUsed(bundle, state));
-  const stack = Math.max(1, bundle.params.place_stack);
+  const base = unplacedWith(bundle, state, {});
+  const [cols, rows] = bagGrid(bundle, state);
+  const size = itemSize(bundle, itemId);
+  const stack = size[0] === 1 && size[1] === 1 ? Math.max(1, bundle.params.place_stack) : 1;
   let lo = 0;
-  let hi = (ceiling + 2) * stack;
+  let hi = (cols * rows + 2) * stack;
   while (lo < hi) {
     const mid = hi - idiv(hi - lo, 2);
-    if (placesWith(bundle, state, { [itemId]: mid }) <= ceiling) lo = mid;
+    if (unplacedWith(bundle, state, { [itemId]: mid }) <= base) lo = mid;
     else hi = mid - 1;
   }
   return lo;
@@ -684,24 +737,31 @@ export function senseReach(bundle: Bundle, senses: number): number {
 }
 
 /**
- * The places the player has (DECISIONS.md, 2026-10-23): what is on the back decides, `bag_base` with
- * nothing there (hands and belt) and the bag's own `wear.places` with a bag, plus the race's
- * `bag_places` in any bag (never bare hands), plus a camp chest's `bag_bonus`. Might no longer adds
- * places: it raises the weight limit (`loadLimit`).
+ * The grid the player has, `[columns, rows]` (DECISIONS.md, 2026-10-23, 2026-12-09): what is on the back decides,
+ * `bag_grid` with nothing there (hands and belt) and the bag's own `wear.grid` with a bag; the race's
+ * `bag_columns` add columns to any bag (never to bare hands), and a camp chest's `bag_rows` add rows. Might no
+ * longer adds room: it raises the weight limit (`loadLimit`).
  */
-export function bagCapacity(bundle: Bundle, state: PublicState): number {
-  const places = backBag(bundle, state)?.places;
-  let cap = places === undefined ? bundle.params.bag_base : places + bodyValue(bundle, state, 'bag_places', 0);
-  for (const id of state.player.camp) cap += bundle.camps[id]?.bag_bonus ?? 0;
-  return cap;
+export function bagGrid(bundle: Bundle, state: PublicState): Size {
+  const grid = backBag(bundle, state)?.grid;
+  const cols = grid === undefined ? bundle.params.bag_grid.columns : grid[0] + bodyValue(bundle, state, 'bag_columns', 0);
+  let rows = grid === undefined ? bundle.params.bag_grid.rows : grid[1];
+  for (const id of state.player.camp) rows += bundle.camps[id]?.bag_rows ?? 0;
+  return [cols, rows];
 }
 
-/** The bag on the back's work layer: its places and what it adds to the weight limit, or undefined with none there. */
-export function backBag(bundle: Bundle, state: PublicState): { item: string; places: number; load_bonus: number } | undefined {
+/** The cells the grid has. */
+export function bagCapacity(bundle: Bundle, state: PublicState): number {
+  const [cols, rows] = bagGrid(bundle, state);
+  return cols * rows;
+}
+
+/** The bag on the back's work layer: its grid and what it adds to the weight limit, or undefined with none there. */
+export function backBag(bundle: Bundle, state: PublicState): { item: string; grid: Size; load_bonus: number } | undefined {
   const id = state.player.worn.back;
   const w = id === undefined ? undefined : bundle.items[id]?.wear;
-  if (!w || w.look || w.places === undefined) return undefined;
-  return { item: id!, places: w.places, load_bonus: w.load_bonus ?? 0 };
+  if (!w || w.look || w.grid === undefined) return undefined;
+  return { item: id!, grid: w.grid, load_bonus: w.load_bonus ?? 0 };
 }
 
 /** One effect of the race's body fact (DECISIONS.md, 2026-10-23), or `fallback` when its body names none. */

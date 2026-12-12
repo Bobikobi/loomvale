@@ -190,9 +190,9 @@ export interface Params {
     trap: { harm_pct: number };
     deep_water: { harm_pct: number };
   };
-  /** places with nothing on the back: hands and belt (a bag on the back gives its own `wear.places`) */
-  bag_base: number;
-  /** things of one kind that share one place (a stack) */
+  /** the grid with nothing on the back: hands and belt (a bag on the back gives its own `wear.grid`) */
+  bag_grid: { columns: number; rows: number };
+  /** things of one cell that share it (a stack) */
   place_stack: number;
   /**
    * Weight and pace (DECISIONS.md, 2026-10-23): the limit is `base` + `per_point.might` per point + a frame bag's
