@@ -6229,3 +6229,10 @@ Before the knee read drawn bodies from white, the kit post beside lamp 7 clipped
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
 - Model: sonnet. Track #60. PR #1263.
+
+## 2026-12-12 ✅ What stands is drawn at full height: only the ground is compressed by the camera (the owner)
+**What was decided:** the owner, 12.12 in the manager chat ("כן", on the manager's recommendation): walls, trunks, posts, props, figures and animals are drawn at full height, never shortened by the camera's cosine (0.866 at 30 degrees); only what lies on the ground is compressed (a circle on it reads 0.50, the ruler's number). Written in `docs/art/ANGLE_RULER.md`, "The range".
+**Why:** a study of the 30-degree camera (private research library, angle) warned that a game must hold ONE vertical factor on every kind of thing, 0.866 or full height, or things made by different routes stand at different heights beside each other. The game already draws full height: the engine places tiles on one square grid for both axes (`game/src/config.ts` `T`), and the painted valley, the kit and the walls are drawn that way, so 0.866 would have lowered everything. The rule was never written down.
+**Known gap:** the figures' Blender camera (35, `tools/anim/anim.json`) shortens uprights to 0.82 in a render; a figure's height is set by its sheet (67 art px, DECISIONS 2026-12-07), not by that camera; the study's other route (scaling the blockout's height by 1/cos of the camera) waits for the owner's word with the rest of his angle trial.
+**Retry when:** the owner asks for a true orthographic look (uprights at 0.866), which would mean redrawing the valley.
+**Model:** Claude Opus 5.5 (the manager) · branch docs/uprights-full-height.
