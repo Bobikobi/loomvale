@@ -84,6 +84,19 @@ describe('footprints and the grid', () => {
   });
 });
 
+describe('a new player', () => {
+  test('wears the whole outfit, looks too, so every race carries one oak\'s three logs beside the staff and the axe', () => {
+    for (const race of Object.keys(b.races)) {
+      const r = step(b, newState(b, 1), { t: 'start', race, name: 'Carrier' }, 0);
+      if (!r.ok) throw new Error(r.error);
+      expect(bagUsed(b, r.state), race).toBe(0);
+      r.state.player.bag['core/walking-staff'] = 1;
+      r.state.player.bag['core/axe'] = 1;
+      expect(placeRoom(b, r.state, 'core/log'), race).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
 describe('first fit', () => {
   test('a gain goes to the first free spot, rows top to bottom and cells left to right', () => {
     let s = started();

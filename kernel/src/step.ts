@@ -723,14 +723,16 @@ function start(ctx: Ctx, a: Extract<Action, { t: 'start' }>): void {
   s.player.hp = hpCap(b, s);
   s.player.movedAt = ctx.tick;
   s.player.recipes = startRecipes(b);
-  // the race's outfit is worn from the first morning; the pocket's tools lie on the ground by the wake tile (its own spots), never in the bag
+  // the race's outfit is worn from the first morning, its looks too (a piece on the body takes no cell of the bag);
+  // the pocket's tools lie on the ground by the wake tile (its own spots), never in the bag
   // a format 1 starter carried only its kit (its pocket's tools, now in the bag, their spots spent) and no race outfit, so a logged game rolls as it did
   const firstMorning = legacy ? [...pocket.ground] : [...(race.outfit ?? [])];
   if (legacy) for (const id of groundSpots(b, pocketId)) s.nodes[id] = { readyAt: 0, draws: 1 };
   for (const stack of firstMorning) addItem(ctx, stack.item, stack.qty);
   for (const stack of firstMorning) {
     const w = b.items[stack.item]?.wear;
-    if (w && w.look !== true && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(s.player.worn).includes(stack.item)) wear(ctx, stack.item, undefined);
+    const layer = w?.look === true ? s.player.looks : s.player.worn;
+    if (w && (s.player.bag[stack.item] ?? 0) > 0 && !Object.values(layer).includes(stack.item)) wear(ctx, stack.item, undefined);
   }
 }
 

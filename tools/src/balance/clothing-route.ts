@@ -426,6 +426,10 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
     player.waitUntil(player.tick + run.nightMs);
     begin = player.tick;
     hands.strict = true;
+    // the route measures the time the clothing takes, not the room: its copy of the world carries a wide bag from here
+    // on (a stone or a log takes two cells and does not stack, so a bare back holds too few for a player who gathers
+    // for two jobs at once)
+    b.params = { ...b.params, bag_grid: { columns: 20, rows: 10 } };
 
     // 1. the first piece: a hare for the leather, a roe for the thread, the work stone and two flakes, two herbs
     if (!player.state.player.camp.includes('core/work-stone')) {

@@ -54,11 +54,6 @@ describe('opening sequence', () => {
       expect(planner.state.player.name).toBe('Tester');
       expect(planner.state.tick).toBe(0);
       expect(hourOf(bundle, planner.state.tick)).toBe(12);
-      // the outfit's look pieces (the boots) lie in the bag; a player puts them on, and what is worn takes no cell
-      for (const id of Object.keys(planner.state.player.bag)) {
-        const w = bundle.items[id]?.wear;
-        if (w?.look === true) planner.act({ t: 'wear', item: id });
-      }
       const spawn: Tile = [bundle.map.spawn.x, bundle.map.spawn.y];
       const wake = bundle.pockets[pocket]!.wake;
       expect(planner.state.player.at).toEqual([wake.x, wake.y]);
