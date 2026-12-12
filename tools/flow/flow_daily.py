@@ -114,7 +114,8 @@ def rig_browser():
         if started and listener(port):
             import urllib.request
             tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=10))
-            if all(t["url"] == "about:blank" for t in tabs if t["type"] == "page"):  # nobody else came in
+            ours = ("about:blank", "https://flow.google.com/", "https://accounts.google.com/")  # a blocked tab of ours too
+            if all(t["url"].startswith(ours) for t in tabs if t["type"] == "page"):  # nobody else came in
                 os.kill(listener(port), signal.SIGTERM)
                 time.sleep(3)
                 for pid in xvfb_pids() - before:
@@ -127,7 +128,7 @@ def pull(account, dry):
     try:
         with browser as port:
             cmd = [str(PY), str(HERE / "flowdl.py"), account["name"], str(port), "--root", str(ASSETS)]
-            run = subprocess.run(cmd + (["--list-only"] if dry else []), capture_output=True, text=True, timeout=1800)
+            run = subprocess.run(cmd + (["--list-only"] if dry else []), capture_output=True, text=True, timeout=3600)
     except Exception as e:
         return "failed", str(e).splitlines()[0][:200]
     with (DAILY / "detail.log").open("a") as f:

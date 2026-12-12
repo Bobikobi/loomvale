@@ -6201,4 +6201,4 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 - The direct media address (the 2026-12-08 trial) gives a smaller rendition: 127,761 bytes against 1,256,513 for one clip. Do not fetch by address.
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
-- Model: sonnet. Track #60.
+- Model: sonnet. Track #60. PR #1263.

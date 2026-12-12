@@ -18,6 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
@@ -138,8 +139,8 @@ class Account:
 
     def guard(self):
         url = self.pg.url
-        if not url.startswith(HOME):
-            raise Blocked(f"left Flow for {url.split('?')[0]}")
+        if not url.startswith(HOME) or not re.match(r"(project/[0-9a-f-]{36}(/(edit/[0-9a-f-]{36}|trash))?)?/?$", url[len(HOME):].split("?")[0]):
+            raise Blocked(f"sent to {url.split('?')[0]}")
         if self.pg.locator("mat-dialog-container:visible, [role=dialog]:visible, [role=alertdialog]:visible").count():
             raise Blocked("a dialog window is on screen")
         if self.pg.get_by_role("button", name=BLOCK_BUTTONS).locator("visible=true").count():
@@ -222,6 +223,11 @@ class Account:
         if size < 1000:
             path.unlink()
             raise RuntimeError("empty download")
+        if row["bytes_listed"] and size != row["bytes_listed"]:  # another item's file, or another rendition
+            aside = self.dir / "unmatched"
+            aside.mkdir(exist_ok=True)
+            path.replace(aside / path.name)
+            raise RuntimeError(f"{size} bytes, Flow lists {row['bytes_listed']}: set aside in unmatched/")
         row = {**row, "status": "downloaded", "path": str(path), "bytes": size, "menu_entry": label,
                "route": route, "downloaded": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
         write_sidecar(path, row, self.name)
@@ -240,24 +246,27 @@ class Account:
         self.save()
         log("FAILED", row["media_id"][:8], why)
 
+    def tokens_of(self, element):
+        urls = element.evaluate("e => [...(e.matches('img,video') ? [e] : e.querySelectorAll('img,video'))].flatMap(m => [m.currentSrc, m.src, m.poster])")
+        return {token(u) for u in urls} - {None}
+
     def from_tiles(self, pending, budget):
         for _ in range(3):
             self.scroll(-4000)
-        tried, still = set(), 0
+        tried, still, shown = set(), 0, set()
         while still < 3 and budget[0] > 0:
-            new = 0
-            for tile in self.pg.locator("flow-grid-tile-container").all():
+            before = len(shown)
+            for tile in self.pg.locator("flow-grid-tile-container").element_handles():
                 try:  # the grid is virtual: a tile can be gone by the time it is read
-                    urls = tile.evaluate("e => [...e.querySelectorAll('img,video')].flatMap(m => [m.currentSrc, m.src, m.poster])", timeout=3000)
-                except PlaywrightTimeout:
+                    tokens = self.tokens_of(tile)
+                except PlaywrightError:
                     continue
-                tokens = {token(u) for u in urls} - {None}
+                shown |= tokens
                 hit = [i for i, (_, thumb, _t) in pending.items() if thumb in tokens]
                 if len(hit) != 1 or hit[0] in tried:
                     continue
                 mid = hit[0]
                 tried.add(mid)
-                new += 1
                 row = pending[mid][0]
                 if budget[0] <= 0:
                     break
@@ -265,6 +274,8 @@ class Account:
                 self.room()
                 try:
                     tile.scroll_into_view_if_needed()
+                    if pending[mid][1] not in self.tokens_of(tile):
+                        raise RuntimeError("the tile changed while scrolling")
 
                     tile.click(button="right")
                     self.pg.wait_for_timeout(1000)
@@ -282,11 +293,12 @@ class Account:
                 except Blocked:
                     raise
                 except Exception as e:
+                    self.guard()
                     self.fail(row, f"tile menu: {str(e).splitlines()[0][:200]}")
                 self.pg.keyboard.press("Escape")
                 self.pg.wait_for_timeout(600)
                 self.guard()
-            still = 0 if new else still + 1
+            still = 0 if len(shown) > before else still + 1
             self.scroll(600)
 
     def from_history(self, pid, pending, budget):
@@ -298,14 +310,14 @@ class Account:
             for mid, (row, thumb, tokens) in [(i, v) for i, v in pending.items() if v[0]["workflow_id"] == wf]:
                 if budget[0] <= 0:
                     return
-                card = None
-                for el in self.pg.locator("img, video").all():
+                cards = []
+                for el in self.pg.locator("img, video").element_handles():
                     box = el.bounding_box()
-                    if box and box["x"] > 900 and box["width"] > 150 and token(el.evaluate("e => e.currentSrc || e.src")) in tokens:
-                        card = el
-                        break
-                if card is None:
+                    if box and box["x"] > 900 and box["width"] > 150 and thumb in self.tokens_of(el):
+                        cards.append(el)
+                if len(cards) != 1:
                     continue
+                card = cards[0]
                 budget[0] -= 1
                 self.room()
                 try:
@@ -333,6 +345,7 @@ class Account:
                 except Blocked:
                     raise
                 except Exception as e:
+                    self.guard()
                     self.fail(row, f"history: {str(e).splitlines()[0][:200]}")
                 self.pg.keyboard.press("Escape")
                 self.pg.wait_for_timeout(600)
@@ -377,14 +390,15 @@ class Account:
                 listing["items"].append(row)
                 if mid in self.already:
                     self.state[mid] = {**row, "status": "already here", "path": self.already[mid]}
-            (self.dir / "listing.json").write_text(json.dumps(listing, ensure_ascii=False, indent=1))
             self.save()
             pending = {i: v for i, v in found.items() if not self.held(i)}
             if list_only or not pending or budget[0] <= 0:
                 continue
             self.go(f"{HOME}project/{pid}", 11000)
+            for _ in range(8):
+                self.scroll(1500)
             fresh = self.media(pid)
-            pending = {i: fresh[i] for i in pending if i in fresh}
+            pending = {i: fresh.get(i, pending[i]) for i in pending}
             for v in pending.values():
                 v[0]["project"] = title
             self.from_tiles(pending, budget)
@@ -393,6 +407,9 @@ class Account:
             if older:
                 self.from_history(pid, older, budget)
             self.in_trash(pid, {i: v for i, v in left.items() if not self.held(i)}, budget)
+        tmp = self.dir / "listing.tmp"
+        tmp.write_text(json.dumps(listing, ensure_ascii=False, indent=1))
+        tmp.replace(self.dir / "listing.json")
         ids = [i["media_id"] for i in listing["items"]]
         status = [self.state.get(i, {}).get("status") for i in ids]
         failed = status.count("failed")
