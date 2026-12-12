@@ -8,7 +8,7 @@
  * this one shades). The shares are realised as an ordered dither on the art pixel, never a gradient, and two shadows are composed by union: where they overlap the ground is no darker than under one
  * of them, so the pass takes a light's strength away and never doubles it. All numbers are whole steps (a sixteenth of a turn, a tenth of a height, a quarter of a share), so a walk reuses few shadows.
  */
-import { type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
+import { FALLOFF, type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
 import { SQUASH } from './ring';
 import { bayerAt } from './standing';
 import { PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
@@ -84,7 +84,9 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const length = Math.round(10 * (lo + (hi - lo) * (l.d / l.r))) / 10;
     // a sixteenth of a turn, like a light's own sun (poolSun)
     const turn = Math.round((Math.atan2(l.dy, l.dx) / (2 * Math.PI)) * 16) * ((2 * Math.PI) / 16);
-    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick: HER_SHADOW.depth, add: l.add });
+    // soft, as a night pool's sun is (cast.ts Sun.soft, #1277): the ground at her feet is the pool's own contact, so the shadow lays no slab of its own there and its rows lie a band
+    // softer; a light level with her no longer lays her silhouette as a sharp checker block in the contact band (closes DECISIONS 2026-12-08's retry when, track #1204)
+    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick: HER_SHADOW.depth, soft: true, add: l.add });
   }
   return out;
 }
@@ -103,7 +105,7 @@ export function fadeAlong(t: number, left: number): number {
  * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other. When the suns that cast them are given (`suns`, in the same order), each shadow's
  * share falls along its length (`fadeAlong`): how far along it lies is the height that throws the pixel over the tallest (so her feet keep the whole share), and the end is tapered along the sun's shear.
  */
-export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy'>[]): Shadow {
+export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy' | 'soft'>[]): Shadow {
   const first = shadows[0];
   if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0, z: [] };
   const boxes = shadows.map(shadowBox);
@@ -135,14 +137,16 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
       }
     }
     const run = hi - lo;
-    // the height that throws a pixel is how far along the shadow it lies (the shear is per art px of height): the feet are the whole share, the head's end a quarter of it
-    const zTop = Math.max(0, ...(s.z ?? []).filter(Number.isFinite));
+    // the height that throws a pixel is how far along the shadow it lies (the shear is per art px of height): the feet are the whole share, the head's end a quarter of it.
+    // A soft sun's rows carry their height a band up (cast.ts shadowOf); the fade reads the height over the ground, so it runs the same with the contact band left to the pool
+    const zLow = sun?.soft ? FALLOFF.bands[1].to : 0;
+    const zTop = Math.max(0, ...(s.z ?? []).filter(Number.isFinite)) - zLow;
     s.spans.forEach((span, j) => {
       const z = s.z?.[j] ?? 0;
       for (let x = span.x; x < span.x + span.w; x++) {
         const at = (span.y - y0) * w + (x - x0);
         const u = x * ux + span.y * uy;
-        const share = norm > 0 && run >= 1 && zTop > 0 ? a * fadeAlong(z / zTop, hi - u) : a;
+        const share = norm > 0 && run >= 1 && zTop > 0 ? a * fadeAlong((z - zLow) / zTop, hi - u) : a;
         if (share > bayerAt(x & 3, span.y & 3) || share >= 1) {
           on[at] = 1;
           if (z < zAt[at]!) zAt[at] = z;

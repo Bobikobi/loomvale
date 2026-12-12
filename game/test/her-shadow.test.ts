@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HER_SHADOW, composeShadows, herSuns } from '../src/her-shadow';
-import { type Mask, maskOfAlpha, shadowOf } from '../src/cast';
+import { FALLOFF, type Mask, bandOf, maskOfAlpha, shadowOf } from '../src/cast';
 import { SQUASH } from '../src/ring';
 
 const torch = (x: number, y: number, extra = {}) => ({ x, y, radius: 128, strength: 1, ...extra });
@@ -134,20 +134,20 @@ describe('her shadows by night', () => {
       expect(share(n - 3, n)).toBeLessThan(share(n - 8, n - 3));
       expect(share(n - 1, n)).toBeLessThanOrEqual(0.15);
     });
-    it('the pixels thrown by her feet keep the whole share on a slant too: the contact stays solid', () => {
+    it('lays no contact band of her own: the ground at her feet is the pool\'s contact, and a light level with her lays no sharp checker block (closes DECISIONS 2026-12-08\'s retry when)', () => {
       const mask = figure();
-      const [sun] = herSuns(100 + 14, 100 + 14 * SQUASH, [torch(100, 100)], 1);
-      const raw = shadowOf(mask, sun!);
-      const whole = composeShadows([raw], [1], [sun!]);
-      const feet = (sh: typeof raw) => {
-        const set = new Set<string>();
-        sh.spans.forEach((sp, j) => {
-          if ((sh.z?.[j] ?? 0) === 0) for (let x = sp.x; x < sp.x + sp.w; x++) set.add(`${x},${sp.y}`);
-        });
-        return set;
-      };
-      expect(feet(raw).size).toBeGreaterThan(0);
-      expect(feet(whole)).toEqual(feet(raw));
+      for (const [x, y] of [[100 + 14, 100 + 14 * SQUASH], [120, 100]] as const) {
+        const [sun] = herSuns(x, y, [torch(100, 100)], 1);
+        expect(sun!.soft).toBe(true);
+        const raw = shadowOf(mask, sun!);
+        const whole = composeShadows([raw], [1], [sun!]);
+        // no pixel is thrown from the contact band, and every row lies at least a band softer
+        expect(raw.z!.every((z) => z > FALLOFF.bands[0].to + FALLOFF.bands[1].to)).toBe(true);
+        expect(whole.z!.every((z) => bandOf(z) >= 2)).toBe(true);
+        // the hard one laid her silhouette in band 0, sharp and whole
+        const hard = shadowOf(mask, { ...sun!, soft: false });
+        expect(hard.z!.some((z) => bandOf(z) === 0)).toBe(true);
+      }
     });
     it('a share of one is still solid where the shadow starts', () => {
       const mask = figure();
