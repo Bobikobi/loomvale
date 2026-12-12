@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Google Flow pull: new items only, inventory, drafts store
+OnFailure=flow-daily-failed.service
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# FLOW_WRAPPER, the machine's job-throttling wrapper, is named in this local file (outside git)
+EnvironmentFile=/mnt/data/flow-assets/daily/service.env
+ExecStart=/bin/sh -c 'exec "$$FLOW_WRAPPER" "$$HOME/browser-agent/venv/bin/python" "$$HOME/Projects/GAME.worktrees/ops-flow-night/tools/flow/flow_daily.py"'
+TimeoutStartSec=2h

@@ -6210,3 +6210,10 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 **Why kept:** the depth gate's normals-kit item names the bridge pieces, an unpainted land will place the kit bridge, and the run-on edges serve tiles later (queue line tiles-normals-name-clash). The maps serve unpainted places and the classic door once it lights kit images.
 **Retry when:** a lit door draws the kit bridge: shoot the bridge there before and after at 1:1.
 **Model:** Claude Opus 5.5 · branch feat/bridge-normals · stills `.scratch/n6/bridge-classic-*` and `.scratch/n6/bridge-*` (local).
+
+## 2026-12-12 ✅ Google Flow is pulled nightly by a script through its own Download menu (`tools/flow/`)
+- Tried: tile menu > Download > "Original size" with Playwright, bound to Flow's listing by the thumbnail address; 50 files, each the byte size Flow lists.
+- The direct media address (the 2026-12-08 trial) gives a smaller rendition: 127,761 bytes against 1,256,513 for one clip. Do not fetch by address.
+- An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
+- Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
+- Model: sonnet. Track #60. PR #1263.
