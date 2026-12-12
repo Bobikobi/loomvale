@@ -377,14 +377,42 @@ export function lampPoolWeight(d: number): number {
  */
 export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }] } as const;
 
+/** A lamp in the world: `x`, `y` the post's foot, where its pool lies; `head` the lit glass's height above the foot. World px. */
+export interface Lamp {
+  x: number;
+  y: number;
+  head: number;
+}
+
 /**
- * Lamps painted into the valley's ground, with no map prop of their own (the two ornate posts flanking the town lantern, owner 06.12: the pale post
- * had a halo and these had none). World units: `x`, `y` the foot where the pool lies, `head` the lantern's height above the foot.
+ * The lamps painted into a land's ground, with no map prop of their own: its lamp heads (painted-shine.json `lamps`: x, y of the lit glass and the
+ * post's foot row, in scene px, 4 to a world px) set in the world from the land's corner `ox`, `oy`. One list, read by the night pool and by the light layer's glow.
  */
-export const PAINTED_LAMPS: readonly { x: number; y: number; head: number }[] = [
-  { x: 351.25, y: 78, head: 16.5 },
-  { x: 399.1, y: 78, head: 16.5 },
-];
+export function paintedLamps(heads: readonly (readonly [number, number, number])[], ox: number, oy: number): Lamp[] {
+  return heads.map(([x, y, foot]) => ({ x: ox + x / 4, y: oy + foot / 4, head: (foot - y) / 4 }));
+}
+
+/**
+ * The night pool's lamp lights now: a pool at each lamp's foot, its light at the head's height for the bodies it lights, at the hour's share (GATES.lamp, in steps of 1/20, so the dusk lights the pieces again a few times
+ * and not every minute), none by day, and none for a lamp whose pool cannot reach the view (a world rectangle).
+ */
+export function lampLights(
+  lamps: readonly Lamp[],
+  minute: Minute,
+  view: { x: number; y: number; width: number; height: number },
+  seed: number = 41,
+): { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] {
+  const share = Math.round(poolAt(minute, 'lamp') * 20) / 20;
+  if (share <= 0) return [];
+  // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
+  const reach = lightNow(PAINTED_LIGHTS.lamp, FLAME_LEVELS).radius / 4;
+  const out: { x: number; y: number; kind: 'lamp'; seed: number; share: number; high: number }[] = [];
+  for (const [k, l] of lamps.entries()) {
+    const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
+    if (near) out.push({ x: l.x, y: l.y, kind: 'lamp', seed: seed + k, share, high: l.head });
+  }
+  return out;
+}
 
 /** A lit window: the glass pixels of the building's own sprite in the fire ramp, the light pane the brighter (STYLE 5). */
 export const WINDOW = { glass: [0x8f94a8, 0xc6cad6], lit: [0xeda83a, 0xf8de62] } as const;
