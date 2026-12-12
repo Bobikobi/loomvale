@@ -15,6 +15,7 @@
  */
 import * as Phaser from 'phaser';
 import type { Sun } from './cast';
+import { SQUASH } from './ring';
 
 import {
   HEAD_GLOW,
@@ -281,10 +282,11 @@ export class LightLayer {
       const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
       if (gate <= 0) continue;
       const r = POOL_RADIUS[l.kind][0] * TILE;
-      const d = Math.hypot(x - l.x, y - l.y);
+      // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep): the feet's distance down counts 1 / SQUASH
+      const d = Math.hypot(x - l.x, (y - l.y) / SQUASH);
       if (d < TILE / 4 || d > r || d >= near) continue;
       near = d;
-      const sun = poolSun(x - l.x, y - l.y, r, alpha, gate);
+      const sun = poolSun(x - l.x, y - l.y, r, alpha, gate, d);
       // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
       const c = Math.round(r * ART);
       const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);

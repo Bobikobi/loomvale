@@ -372,10 +372,11 @@ describe('the lantern on a painted land: light, not paint', () => {
       for (let x = 0; x < 2 * c; x++) {
         const f = paintedPoolTexel(x, y, c);
         seen.add(f);
-        const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+        // the distance on the ground: the pool lies at the camera's slant (SQUASH)
+        const d = Math.hypot(x + 0.5 - c, (y + 0.5 - c) / SQUASH);
         if (d > R) expect(f).toBe(0);
         // the middle of one boundary's band, which wanders with the angle: both levels appear
-        const edge = PAINTED_POOL.edges[3]! * R + poolJitter(3, Math.atan2(y + 0.5 - c, x + 0.5 - c));
+        const edge = PAINTED_POOL.edges[3]! * R + poolJitter(3, Math.atan2((y + 0.5 - c) / SQUASH, x + 0.5 - c));
         if (d > edge - PAINTED_POOL.band / 2 - 0.5 && d <= edge - PAINTED_POOL.band / 2 + 0.5) {
           inBand++;
           if (f === PAINTED_POOL.levels[4]) broken++;
@@ -626,5 +627,38 @@ describe('the lit pool shows no dot grid (track #1204, the manager\'s measure)',
       }
     }
     expect(alone / n).toBeLessThan(0.125);
+  });
+});
+
+describe('the night pool lies at the camera\'s slant (track #1204; the camera rule, DECISIONS 2026-12-07)', () => {
+  test('the stamp is SQUASH as tall as it is wide, 0.50 within 0.02, and reaches the full radius across (P6, a world distance)', () => {
+    const R = poolRadiusArt();
+    const size = 2 * Math.ceil(R) + 4;
+    const c = size / 2;
+    // the shape of each step's whole area (its spread down over its spread across), averaged over the steps: each boundary wanders with a phase of its own (poolJitter),
+    // which leaves a single step 0.45 to 0.53, and the steps together the ground's ellipse; and the farthest lit texel across
+    const ratios: number[] = [];
+    let across = 0;
+    for (let i = 0; i < PAINTED_POOL.edges.length; i++) {
+      let sxx = 0;
+      let syy = 0;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const k = paintedPoolStep(x, y, c, R);
+          if (k === 0 || k > i + 1) continue;
+          const dx = x + 0.5 - c;
+          const dy = y + 0.5 - c;
+          sxx += dx * dx;
+          syy += dy * dy;
+          if (Math.abs(dy) < 1) across = Math.max(across, Math.abs(dx));
+        }
+      }
+      ratios.push(Math.sqrt(syy / sxx));
+    }
+    expect(Math.abs(ratios.reduce((p, q) => p + q, 0) / ratios.length - 0.5)).toBeLessThanOrEqual(0.02);
+    // the outermost step ends at 0.94 of the radius plus its wander; the ground past the radius is never lit
+    expect(across).toBeGreaterThan(0.94 * R - 8);
+    expect(across).toBeLessThanOrEqual(R);
+    expect(SQUASH).toBe(0.5);
   });
 });

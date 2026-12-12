@@ -81,7 +81,9 @@ export function poolJitter(i: number, th: number): number {
  */
 export function paintedPoolStep(x: number, y: number, c: number, R: number = poolRadiusArt()): number {
   const dx = x + 0.5 - c;
-  const dy = y + 0.5 - c;
+  // the pool is light lying on the ground, seen at the camera's slant: a circle on the ground reads SQUASH as tall as it is wide (the camera rule, DECISIONS 2026-12-07,
+  // ANGLE_RULER "The range"), so a texel's distance down counts 1 / SQUASH and the reach across stays R (P6, a world distance)
+  const dy = (y + 0.5 - c) / SQUASH;
   const d = Math.hypot(dx, dy);
   const { edges, levels, band } = PAINTED_POOL;
   if (d > R) return 0;
@@ -605,10 +607,11 @@ export function bodyLight(src: Uint8ClampedArray | Uint8Array, w: number, h: num
 
 /**
  * A light's sun by night (STYLE 4 "Night"): a body standing in a pool casts away from the light's foot, longer the
- * farther it stands, at the shadow's own alpha times the pool's gate. Undefined outside the pool: nothing casts.
+ * farther it stands, at the shadow's own alpha times the pool's gate. Undefined outside the pool: nothing casts. `ground`: how far from the light the feet stand on the
+ * ground, as the pool reads it (a night pool lies at the camera's slant, light-layer.ts nightSun); the plain distance when left out.
  */
-export function poolSun(dx: number, dy: number, radius: number, alpha: number, gate: number): { up: true; sx: number; sy: number; length: number; alpha: number } | undefined {
-  const d = Math.hypot(dx, dy);
+export function poolSun(dx: number, dy: number, radius: number, alpha: number, gate: number, ground?: number): { up: true; sx: number; sy: number; length: number; alpha: number } | undefined {
+  const d = ground ?? Math.hypot(dx, dy);
   if (gate <= 0 || d > radius || radius <= 0) return undefined;
   // in whole steps (a sixteenth of a turn, a tenth of a height), so a body walking in a pool reuses a few shadows
   const length = Math.round(10 * (0.3 + 0.8 * (d / radius))) / 10;

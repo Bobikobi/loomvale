@@ -8,6 +8,7 @@
  * refills a light's box: only its own rectangle is worked.
  */
 import type { GradeTop } from './grade-shader';
+import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
@@ -424,7 +425,9 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   for (let i = 0; i < lights.length; i++) {
     const L = lights[i]!;
     const px = sx + 0.5 - L.x;
-    const py = sy + 0.5 - L.y;
+    // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts paintedPoolStep); a standing body's own
+    // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
+    const py = r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
     const q = Math.round(Math.sqrt(px * px + py * py) * 4);
     const lev = q < L.table.length ? L.table[q]! : 0;
     levels[i] = lev;
@@ -560,7 +563,8 @@ export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights
     for (const l of lights) {
       const R = lightNow(PAINTED_LIGHTS[l.kind], FLAME_LEVELS).radius / art;
       const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
-      const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h));
+      // the pool lies at the camera's slant (light.ts paintedPoolStep): the ground's distance down counts 1 / SQUASH (the box's nearest row: never past what a pixel reads)
+      const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h)) / SQUASH;
       if (dx * dx + dy * dy < R * R) {
         out.push(b);
         break;
@@ -744,7 +748,8 @@ export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mas
   let near = Infinity;
   let from: CasterLight | undefined;
   for (const L of lights) {
-    const d = Math.hypot(fx - L.x, fy - L.y);
+    // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep)
+    const d = Math.hypot(fx - L.x, (fy - L.y) / SQUASH);
     if (d < L.R && d < near) [near, from] = [d, L];
   }
   if (!from) return undefined;
