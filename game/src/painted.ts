@@ -13,6 +13,7 @@
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
+import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
@@ -36,7 +37,7 @@ import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt, paintedFogDepth } from './light';
+import { nightAt, paintedFogDepth, paintedLamps, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -800,7 +801,7 @@ const WALK_BUDGET_MS = 8;
 /**
  * B4b (private #44): a sprite with a filter draws it into a framebuffer of its own frame's size, and the context pool is keyed by that size, so every crown of a new size made a framebuffer (or resized an old one:
  * checkFramebufferStatus, 15 to 42 ms in the stutter walk's profile, h/prof-4b0). The filter's size is the next multiple of FILTER_BUCKET over the frame, by an even margin so the sprite stays on whole pixels in it,
- * and the sprite's focus keeps the frame's centre. Returns the margin on each side (frame pixels) the mask's place must add. Held off by `nobucket4b`.
+ * and the sprite's focus moves the camera's origin with it (filter-bucket.ts). Returns the margin on each side (frame pixels) the mask's place must add. Held off by `nobucket4b`.
  */
 const FILTER_BUCKET = 128;
 /** whether the grass mask's columns are the frame's own (true) or the mirrored sprite's (false); read off a rig's still */
@@ -843,8 +844,11 @@ function bucketFilter(s: Phaser.GameObjects.Sprite): [number, number] {
     base.call(this);
     const fc = this.filterCamera;
     if (fc && (fc.width !== W || fc.height !== H)) {
+      // the camera's origin moves with the bigger frame, or every sprite whose origin is not its middle (a crown's foot, the figure) is drawn off its place and clipped (filter-bucket.ts, DECISIONS 2026-12-12)
+      const x = bucketCamera(this.x, fc.originX, w, W);
+      const y = bucketCamera(this.y, fc.originY, h, H);
       this.setFilterSize(W, H);
-      fc.centerOn(this.x + w * (0.5 - this.originX), this.y + h * (0.5 - this.originY));
+      fc.setOrigin(x.origin, y.origin).centerOn(x.centre, y.centre);
     }
     return this;
   };
@@ -1022,10 +1026,12 @@ export class PaintedMount {
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
-  /** Objects in front of the figure fade while they cover it; off unless the query has `seethrough=1` (it meets W2 and the depth cues: the owner rules) */
+  /** Objects in front of the figure fade while they cover it; on in the game's default query (trial.ts) and the preview, off when the query says `seethrough=0` or names no option (it meets W2 and the depth cues: the owner rules) */
   seeThrough: boolean;
   private contact?: Phaser.GameObjects.Image;
   private halo?: Phaser.GameObjects.Image;
+  /** the figure as the glow's cut-out sees it: her frame at her place in the glow's own pixels (see stepHalo) */
+  private haloCut?: Phaser.GameObjects.Sprite;
   /** the preview: the valley stays the start and a way is cut from its east lane into the scene (`link`), and the first minute is the device's own (`clock=device`) */
   readonly link: boolean;
   /** the valley as the painted land (V5, private #44, `base=1`): the bundle's own map IS the scene's cells with one ring round them, so the scene sits at tile (1, 1) and nothing is glued on; the session starts where the content says */
@@ -1341,11 +1347,11 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
-      this.stepHalo();
       this.stepStrips();
       this.stepFooting();
       this.blades?.step(time, delta);
       this.stepGrassCut();
+      this.stepHalo(); // after what crops and masks her: its cut-out is cut the same way
       this.stepCreatureCuts();
       this.stepWoods();
     });
@@ -3762,6 +3768,12 @@ export class PaintedMount {
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
 
+  /** The lamps painted into this land's ground (painted-shine.json `lamps`), in world px: the night pool and the light layer read this one list. */
+  lamps(): Lamp[] {
+    const data = (shineData as unknown as Record<string, ShineData | undefined>)[this.scene.id];
+    return paintedLamps(data?.lamps ?? [], this.origin[0], this.origin[1]);
+  }
+
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */
   private flatLight: [number, number, number] = [1, 1, 1];
   private noonWater: Lit | undefined;
@@ -4606,9 +4618,12 @@ export class PaintedMount {
     if (!this.halo) {
       this.halo = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
       w.noCast.add(this.halo);
-      // the figure's own pixels are cut out of the glow, drawn where the figure is in the world
+      // the figure's own pixels are cut out of the glow. The mask is a copy of her frame placed in the glow's own pixels and seen through a camera that moves and
+      // zooms nothing, as the see-through masks are (a mask of the figure itself is seen through the game camera, which carries it off the glow's frame and cuts nothing)
       this.halo.enableFilters();
-      this.halo.filters?.internal.addMask(p, true);
+      this.haloCut = new Phaser.GameObjects.Sprite(w, 0, 0, p.texture.key, p.frame.name);
+      this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
+      this.halo.filters?.internal.addMask(this.haloCut, true, this.seeCam, 'local');
     }
     const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
     const lightNow = luma([l.amb[0] + l.sun[0] * l.elev, l.amb[1] + l.sun[1] * l.elev, l.amb[2] + l.sun[2] * l.elev]);
@@ -4620,12 +4635,22 @@ export class PaintedMount {
     // behind a tall thing the window is open and the glow is what shows in it: the race's own extra strength, as far as the window is open
     const strength = dim + (spec.night - dim) * out + spec.window * this.seeAmount;
     const [sx, sy] = this.soleOf(p);
+    const fk = this.figScale(p);
+    const hx = sx, hy = sy - (SEE_LOCAL.figH * fk) / 2 / ART;
+    // her frame in the glow's pixels: one pixel of the glow is fk / ART of the world, so her sprite is drawn ART / fk times larger and at her offset from the glow's middle
+    const to = ART / fk;
+    const cut = this.haloCut!;
+    cut.setTexture(p.texture.key, p.frame.name).setFlipX(p.flipX).setOrigin(p.originX, p.originY).setScale(p.scaleX * to, p.scaleY * to).setPosition(haloData.shape.w / 2 + (p.x - hx) * to, haloData.shape.h / 2 + (p.y - hy) * to);
+    // only what is drawn of her is cut out of the glow: a wall's base or a fall crops her (and the grass masks her, grassCut), and the glow has no hole where she is hidden
+    const crop = p.isCropped ? (p as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
+    if (crop) cut.setCrop(crop.x, crop.y, crop.width, crop.height);
+    else if (cut.isCropped) cut.setCrop();
     this.halo
       .setTint(packRgb(spec.colour.map((c) => c / 255)))
       .setBlendMode(spec.blend === 'add' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setAlpha(strength)
-      .setScale(this.figScale(p) / ART)
-      .setPosition(sx, sy - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART)
+      .setScale(fk / ART)
+      .setPosition(hx, hy)
       .setDepth(9650)
       .setVisible(p.visible && strength > 0.004);
   }
@@ -4844,7 +4869,7 @@ export class PaintedMount {
         }
         mirrorSafe(s);
         const ctrl = list.addMask(img, true, this.seeCam, 'local');
-        const [padX, padY] = bucketFilter(s);
+        const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
         img.setPosition(fw / 2 + padX, fh / 2 + padY);
         m = { img, tex, ctrl, w: fw, h: fh, rows: new Int32Array(fw).fill(-1) };
         this.creatureCuts.set(s, m);
@@ -4874,7 +4899,7 @@ export class PaintedMount {
   grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
     const w = this.world;
     const p = w.player;
-    const sprites = [p, ...this.edge];
+    const sprites = [p, ...this.edge, ...(this.haloCut ? [this.haloCut] : [])];
     const drop = (): void => {
       const m = this.grassMask;
       if (!m) return;
@@ -4903,7 +4928,7 @@ export class PaintedMount {
       this.grassMask = { img, tex, padX: 0, padY: 0, w: fw, h: fh, on: new Map() };
     }
     const m = this.grassMask;
-    // her sprite and her eight rim copies wear the same mask (a copy is the same frame, a quarter world px off)
+    // her sprite, her eight rim copies and the glow's cut-out wear the same mask (each is the same frame)
     for (const s of sprites) {
       if (m.on.has(s)) continue;
       s.enableFilters();
@@ -4911,7 +4936,7 @@ export class PaintedMount {
       if (!list) continue;
       mirrorSafe(s);
       m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
-      const [padX, padY] = bucketFilter(s);
+      const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
       if (s === p) {
         m.padX = padX;
         m.padY = padY;

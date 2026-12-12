@@ -35,6 +35,9 @@ const BOX_KEY = 'fx-pool-box';
 const CASTER_KEY = 'fx-pool-caster';
 
 /** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
+/** The light a body drawn at its own colours shows them by (PoolCaster.drawn). */
+const WHITE: readonly number[] = [1, 1, 1];
+
 export interface PoolLight {
   x: number;
   y: number;
@@ -45,6 +48,8 @@ export interface PoolLight {
   held?: boolean;
   /** a share of the row's strength, 0 to 1 (a fire's last wood dims it); 1 when left out */
   share?: number;
+  /** how high over its pool's centre the light stands, world px, as the bodies read it (a lamp's head on its post); a flame's height (CASTER_LIGHT.groundHigh) when left out */
+  high?: number;
 }
 
 /** What the lights need to know of the world to be drawn. */
@@ -74,6 +79,10 @@ export interface PoolCaster {
   covers?: readonly (CasterCover & { key: string })[];
   /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
   steady?: boolean;
+  /** a lamp's post: its own lamp does not light it (pool-casters.ts readyLights) */
+  post?: boolean;
+  /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts SELF_LIT, unlit by the pipeline): the knee reads its light from white, not from the night's */
+  drawn?: boolean;
 }
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
@@ -361,7 +370,7 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0], at[k]![1], { blendMode: this.blends.max });
     if (casters.length) {
       const t0 = performance.now();
-      const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true }));
+      const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, high: l.high === undefined ? undefined : Math.round(l.high * ART) }));
       const luts = gains.map((g) => casterLut(g, LUT_N));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
@@ -369,7 +378,7 @@ export class PaintedPool {
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
       const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
-      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share })), world.base, world.night, tail) : undefined;
+      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share, high: all[k]!.high })), world.base, world.night, tail) : undefined;
       const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
       let steadyLeft = STEADY_FILLS;
       for (let c = 0; c < casters.length; c++) {
@@ -456,7 +465,7 @@ export class PaintedPool {
       ct.place = place;
     }
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
-    const body = (this.bodyLight = lightBody(r, readyLights(r, lights), this.bodyLight));
+    const body = (this.bodyLight = lightBody(r, readyLights(r, lights, cs.post === true), this.bodyLight));
     if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
     const out = ct.u32;
     out.fill(0);
@@ -468,7 +477,7 @@ export class PaintedPool {
         if (!r.mask[k]) continue;
         // a flame's pixel shows as drawn, held under white as the rest
         const t = r.glow?.[k] ? (glow ??= glowTexel(base, PAINTED_POOL.passes)) : casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n);
-        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, base, LIFT, PAINTED_POOL.passes, top) : t;
+        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top) : t;
       }
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);

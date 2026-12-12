@@ -74,7 +74,7 @@ import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodies
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, PAINTED_LAMPS, READ, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, lampLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
@@ -136,7 +136,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { SELF_LIT, adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, layOnGround, rel, retex, setRel, takesHour, unitOf } from '../kitart';
+import { LAMP_POST, SELF_LIT, adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, layOnGround, rel, retex, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
@@ -418,6 +418,8 @@ export class WorldScene extends Phaser.Scene {
   private shade!: Phaser.GameObjects.Rectangle;
   /** the hour's shade with every light's pool cut out of it, the pools added over it (LIGHTING.md, C) */
   private light: LightLayer | undefined;
+  /** every lamp of the land, painted or a lantern post (addLamp): the night pool lights the ones whose pool reaches the view */
+  private readonly lamps: Lamp[] = [];
   /** the gust over the meadow's light greens and the water's dashes (motion.ts), with motion on and WebGL */
   private gust: Sway | undefined;
   private bar!: Phaser.GameObjects.Graphics;
@@ -764,7 +766,10 @@ export class WorldScene extends Phaser.Scene {
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
     yield;
     const read = this.b.params.light?.read;
-    if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: DEPTH.shade + 0.2 });
+    // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
+    this.lamps.length = 0;
+    // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
+    if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: app.painted ? NIGHT_LAYERS.pool + 0.25 : DEPTH.shade + 0.2 });
     yield;
     this.buildGround();
     yield;
@@ -791,8 +796,8 @@ export class WorldScene extends Phaser.Scene {
     this.player = kitSprite(this, 0, 0, firstKey, standingFrame(this.b.sprites[firstKey], 1)).setOrigin(0.5, footOrigin(firstKey)).setVisible(false);
     performance.mark('boot:painted');
     app.painted?.build(this);
-    // lamps painted into the ground have no prop to light them: the table in light.ts gives each its pool and its head
-    if (this.light && app.painted) for (const l of PAINTED_LAMPS) this.light.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head } });
+    // lamps painted into the ground have no prop to light them: the land's shine data gives each its pool and its head, for the night pool and the light layer alike
+    if (app.painted) for (const l of app.painted.lamps()) this.addLamp(l);
     performance.mark('boot:painted-built');
     if (RICH.detail) this.buildCasters();
     app.painted?.afterCasters();
@@ -1468,7 +1473,7 @@ export class WorldScene extends Phaser.Scene {
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         img.setDepth(p.solid ? bottom : DEPTH.flat);
         // the lamp's pool lies at its foot; its head glows in the top 8 px of the post
-        if (name === 'lantern_post') this.light?.add({ kind: 'lamp', x: cx, y: bottom, head: { x: cx, y: bottom - unit.h + 4 } });
+        if (name === 'lantern_post') this.addLamp({ x: cx, y: bottom, head: unit.h - 4 });
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -4706,7 +4711,14 @@ export class WorldScene extends Phaser.Scene {
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
 
+  /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
+  private addLamp(l: Lamp): void {
+    this.lamps.push(l);
+    this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
+  }
+
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
+
   /**
    * The fires that light a painted land's pool now: a camp's built fire, and every fire on the map or of her own that burns, dimmed with its
    * last wood (STAGE_LOOK's glow). Their light stands on the hearth, where the fire's pool stood in the light layer.
@@ -4749,11 +4761,13 @@ export class WorldScene extends Phaser.Scene {
     for (const g of this.children.list) {
       if (!(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite) || g === this.player) continue;
       if (!g.visible || g.alpha <= 0 || !n.has(g.texture.key)) continue;
-      // a piece the hour lights, or a light itself (a fire) once the pool lights it (fireCasts)
+      // a piece the hour lights, or a light itself: a fire once the pool lights it (fireCasts), a lamp's post
       const sheet = sheetKeyOf(g.texture.key);
       // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body or not at all
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
-      if (!takesHour(sheet) && !(SELF_LIT.test(sheet) && g.lighting)) continue;
+      // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
+      // ground's lift under the pool would light its drawn colours a second time
+      if (!takesHour(sheet) && !(SELF_LIT.test(sheet) && (g.lighting || LAMP_POST.test(sheet)))) continue;
       const bw = Math.abs(g.displayWidth);
       const bh = Math.abs(g.displayHeight);
       const bx = g.x - g.originX * bw;
@@ -4787,7 +4801,7 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, post: LAMP_POST.test(p.texture.key), drawn: SELF_LIT.test(p.texture.key) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => c);
   }
@@ -4908,8 +4922,9 @@ export class WorldScene extends Phaser.Scene {
           lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
         }
       }
-      // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out)
+      // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
       lights.push(...this.fireLights(s));
+      lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
       this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight() });
       return;
