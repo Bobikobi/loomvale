@@ -229,7 +229,7 @@ Algorithm, move check (stage 2a):
 - The rule: no walkable tile may lie farther than `floor(pay_gap_ms / (2 x walk_step_ms)) + sight` steps (4-way) from a pay.
   - `pay_gap_ms` = 90,000 (pillar 1, GAME_RULES.md:33-35).
   - `sight` = 5. The fit keeps at least about 15 x 10 tiles in view (world.ts:2334-2344), so a tile 5 steps away is on screen. It needs no B2; it also equals B2's clear circle (dec 1267).
-  - At 190 ms a step, that is 236 + 5 = 241 steps.
+  - At `walk_step_ms` 406 ms a step (content/core/params.json), that is 110 + 5 = 115 steps.
 - A pay is one of these:
   - a live instance;
   - a slot;
