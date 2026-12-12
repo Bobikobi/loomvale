@@ -6303,6 +6303,13 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
 
+## 2026-12-12 ✅ A painted lamp is data of the piece that draws it: emitters keyed by piece id, the typed pool row kept (the manager; amends 2026-12-12, every lamp lights the night pool)
+**What:** the valley's 9 lamp heads left `painted-shine.json`; each lamp picture carries an emitter (`game/painted/valley-v1.emitters.json`, written from the object index), and the engine derives the lamp list from it and the scene's piece ids (`painted-emitters.ts`). Window panes stay in `painted-shine.json`.
+**Why:** a list typed in scene coordinates goes stale at the next export of the land.
+**Kept:** the pool's row is the typed one (`foot`), so no pool moves. `foot_piece` (the piece's lowest drawn row, 0 to 5 px lower) is written beside it and nothing reads it.
+**Order:** the list's order is data too, since the sheen (public #1267) takes each light's side and offset from its place in it: `lampOrder` in `painted-shine.json` keeps the typed order by piece id. Listed by scene number, two pairs of one frame peaked together (CI red on 42b57a1e3 after a merge with no textual conflict); the first test sorted both lists and could not see it.
+**Open:** which of the two rows is right (queue `lamp-pool-foot-rows`).
+**Retry when:** that is judged, or the kit's lantern posts and an emissive mask move to the index too. Model: Claude Sonnet 5.5.
 ## 2026-12-12 ✅ The figure stays 67 art px tall and becomes the new dressed figure, drawn on the world's 3 px grid; the base body's pixel was uneven after all (the owner; amends 2026-12-07 "The figure stands at 67 art px")
 **What:** the owner's pick on the hub card figure-size-1212 (12.12 18:10, "מאשר המלצת 67"). Frame: `docs/design/frames/2026-12-12-figure-67-new.webp` (the town stairs at 13:00, 1920x1080, one art pixel to three device pixels, real GPU). The card showed three stills from one build, made on a local trial branch that never became a PR:
 - today's bare base body at 67;
