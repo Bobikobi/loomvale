@@ -6283,3 +6283,8 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **What:** the look was judged by eye and does not change. `tools/test/painted-bark-kinds.test.ts` holds the oak by name at the measured gaps: at least 7 to the dead tree (7.15), at most 12 to the plate oak (11.56). Every other pair keeps the general bars.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
+
+## 2026-12-12 ✅ On the painted valley the town lantern is painted lamp 7: no kit post beside it (the manager)
+**Tried:** the kit `lantern_post` of `core/town-lantern` stood 9 px from painted lamp 7, inside its light: two lamps side by side once every lamp lit (#1265). **Result:** the prop moved to the lamp's foot, (22, 4) to (21, 4); `valley-v1.rests.json` names it under `stands`, so the painted land draws no kit post and adds no light there (the pattern of the hearth's foot). The classic door keeps its post; the quest `a-coin-for-maru` is unchanged.
+**Cost:** the post is solid, so the innkeeper's post and Maru's east round moved one tile east to (22, 4), on both doors; the opening's coin leg is 55 steps where the world lock says 57. The line stays and the lock is not re-anchored (GAME_RULES section 6, the G59 exception).
+**Retry when:** the painting loses that lamp. Tree: none: a map and draw fix. Model: Claude Sonnet 5.5 · branch fix/town-lantern-painted.
