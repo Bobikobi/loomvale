@@ -1,0 +1,6 @@
+[Unit]
+Description=Note a failed Google Flow night (also when the script itself never ran)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "$(date "+%%F %%H:%%M") flow-daily.service failed: see daily/flow-daily.log and journalctl --user -u flow-daily" >> /mnt/data/flow-assets/ALERT.txt'
