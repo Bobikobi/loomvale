@@ -88,7 +88,7 @@ import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTextur
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
-import { BASE_FRAME, standSheet } from '../figure-base';
+import { BASE_FRAME, bareSheet, isBaseFigure, standSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -2775,9 +2775,7 @@ export class WorldScene extends Phaser.Scene {
   /** The race's sprite for a direction, in the look the player picked (races wear today's sheets until their own art). */
   playerFrame(dir: Dir, pose = 'walk', look?: Facing8): { key: string; flip: boolean } {
     const p = this.session?.state.player;
-    const race = p ? this.b.races[p.race] : undefined;
-    const first = Object.values(this.b.races)[0];
-    const bare = (p?.look === 1 && race?.sprite_alt) || race?.sprite || first?.sprite || '';
+    const bare = bareSheet(this.b, p);
     const has = (k: string) => k in this.b.sprites;
     // a complete clothing set is drawn whole on the figure (public #772); the other poses stay the bare figure
     const base = p && pose === 'walk' ? wornSetSheet(this.b, this.session!.state, bare, has, window.location.search) : bare;
@@ -2876,11 +2874,7 @@ export class WorldScene extends Phaser.Scene {
    * set is drawn whole (its walk sheet is not the race's own).
    */
   private figureIsClipFigure(s: GameSession): boolean {
-    const p = s.state.player;
-    const race = this.b.races[p.race];
-    if (p.look === 1 && race?.sprite_alt) return false;
-    const bare = race?.sprite || Object.values(this.b.races)[0]?.sprite || '';
-    return wornSetSheet(this.b, s.state, bare, (k) => k in this.b.sprites, window.location.search) === bare;
+    return isBaseFigure(this.b, s.state, window.location.search);
   }
 
   /**
@@ -5326,7 +5320,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawRings(s, t);
   }
 
-  /** The marks on the ground (target-ring.ts): under the figure, under the wolf that hunts the figure, and under what A would act on. */
+  /** The marks on the ground (target-ring.ts), drawn only while a fight runs: under the figure, under the wolf that hunts the figure, and under what A would act on. */
   private drawRings(s: GameSession, t: Target | undefined): void {
     if (!this.player.visible || this.falling || this.entering) {
       this.rings.hide();

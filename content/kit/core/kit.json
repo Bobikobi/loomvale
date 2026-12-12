@@ -10017,6 +10017,117 @@
           "fit_permille": 562
         },
         "scale": 0.81
+      },
+      "items/frame-pack": {
+        "file": "items/frame-pack.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "grey"
+        ]
+      },
+      "items/reed-hat": {
+        "file": "items/reed-hat.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:1"
+        }
+      },
+      "items/woven-reed-coat": {
+        "file": "items/woven-reed-coat.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood",
+          "red"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:2"
+        }
+      },
+      "items/roe-leather-leggings": {
+        "file": "items/roe-leather-leggings.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:3"
+        }
+      },
+      "items/reed-sandals": {
+        "file": "items/reed-sandals.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:4"
+        }
+      },
+      "items/walking-staff": {
+        "file": "items/walking-staff.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:5"
+        }
+      },
+      "items/lucky-charm": {
+        "file": "items/lucky-charm.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "red",
+          "wood",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:6"
+        }
+      },
+      "items/satchel": {
+        "file": "items/satchel.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/gear-icons.json",
+          "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:7"
+        }
       }
     },
     "ramps": [

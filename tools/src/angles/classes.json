@@ -68,6 +68,7 @@
   "core/items/basket": "item-icon",
   "core/items/branch": "item-icon",
   "core/items/trowel": "item-icon",
+  "core/items/walking-staff": "item-icon",
   "core/props/fog": "effect"
  }
 }

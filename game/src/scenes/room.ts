@@ -472,7 +472,7 @@ export class RoomScene extends Phaser.Scene {
       this.prompt = label;
       app.ui.setPrompt(label);
     }
-    // the ring under the figure (target-ring.ts), and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
+    // the fight's ring (target-ring.ts, drawn only while a fight runs) under the figure, and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
     const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
     const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];
