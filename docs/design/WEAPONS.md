@@ -409,19 +409,19 @@ The line is PEGI 16 and ESRB T (DECISIONS 2026-10-23 "The line is PEGI 16 and ES
 | Skip a swing | COMBAT 4.9 | One cooldown for the hand; a swap waits for it. |
 | Strike in a town, a camp or a house | SETTLEMENT 3.9 as COMBAT 4.5 reads it (docs/design/COMBAT.md:209) | No foe stands there (G80); no player harms another there. |
 
-## 14. Beyond RuneScape, on purpose
+## 14. Beyond the skill-based MMO, on purpose
 
-| Row | RuneScape (Old School) | Loomvale | When |
+| Row | the skill-based MMO (Old School) | Loomvale | When |
 |---|---|---|---|
-| Tools by the animal they take | Hunter is built on method-specific tools: a separate tool for each way of catching and each kind of creature ([Hunter](https://oldschool.runescape.wiki/w/Hunter)) | One ladder by prey size, not by creature: a smaller tool still takes, one quality lower, and a hunt is never refused for the wrong tool (HUNTING 5); the same sling, spear or bow later becomes the first fight hand (section 1). | waits (the take verb, then combat) |
-| Wield requirement | A level requirement to wield, per weapon ([Rune scimitar](https://oldschool.runescape.wiki/w/Rune_scimitar)) | The soft wear requirement: held at any level, its harm active up to one tier above the wearer's own (section 8). | waits (combat) |
-| Making | Smithing levels gate which items can be made ([Smithing](https://oldschool.runescape.wiki/w/Smithing)) | No level wall on making (G40); a recipe above the level runs at a lower chance. | built (G40) |
-| Wear and repair | Some items lose a charge per hitsplat and are repaired at a cost ([Item degradation](https://oldschool.runescape.wiki/w/Item_degradation)) | No hand wears: a player keeps a weapon as long as he likes and keeps ammunition stocked instead; tools wear and are mended at a bench with a whetstone or cord; no repair for gold (sections 6, 7). | waits (the first shot; the first mend, for tools) |
-| Special moves | Special attacks belong to specific weapons and spend the player's special energy ([Special attacks](https://oldschool.runescape.wiki/w/Special_attacks)) | Moves live in the build's active slots and read a class; a few named rare tier-3 weapons add one signature technique that takes a slot like any other, so the build stays the limit and no energy bar is added (section 9). | waits (combat) |
-| The hit | A maximum hit from strength and the bonus offset by a constant, then a roll ([Maximum melee hit](https://oldschool.runescape.wiki/w/Maximum_melee_hit)) | A fixed hit per hand, no roll; an offset of our own that only sets the unit of harm (section 4). | waits (combat) |
-| Tempo | Attack speed in game ticks per weapon ([Attack speed](https://oldschool.runescape.wiki/w/Attack_speed)) | Three named tempos on one cooldown, and a rate cap so tempo trades size for openings, never output (sections 3 and 4). | waits (combat) |
-| Ammunition | Worn in its own slot; a share of fired ammunition comes back with a device, the rest breaks or drops ([Ammunition](https://oldschool.runescape.wiki/w/Ammunition); [Ava's device](https://oldschool.runescape.wiki/w/Ava%27s_device)) | Ammunition with a tier and a head: a launcher fires only its class at its own tier or below, and a head suits a prey size; carried in a quiver that takes the bag's place; no recovery roll (section 6). | waits (the first shot) |
-| Tool and weapon | A pickaxe has one level to use and another to wield ([Pickaxe](https://oldschool.runescape.wiki/w/Pickaxe)) | Two blocks, two readers; both only by a named recipe with a cap (section 1). | this wave: the block and its refusing row; the mark waits (combat) |
+| Tools by the animal they take | Hunter is built on method-specific tools: a separate tool for each way of catching and each kind of creature (Hunter (source in the private research library)) | One ladder by prey size, not by creature: a smaller tool still takes, one quality lower, and a hunt is never refused for the wrong tool (HUNTING 5); the same sling, spear or bow later becomes the first fight hand (section 1). | waits (the take verb, then combat) |
+| Wield requirement | A level requirement to wield, per weapon (Rune scimitar (source in the private research library)) | The soft wear requirement: held at any level, its harm active up to one tier above the wearer's own (section 8). | waits (combat) |
+| Making | Smithing levels gate which items can be made (Smithing (source in the private research library)) | No level wall on making (G40); a recipe above the level runs at a lower chance. | built (G40) |
+| Wear and repair | Some items lose a charge per hitsplat and are repaired at a cost (Item degradation (source in the private research library)) | No hand wears: a player keeps a weapon as long as he likes and keeps ammunition stocked instead; tools wear and are mended at a bench with a whetstone or cord; no repair for gold (sections 6, 7). | waits (the first shot; the first mend, for tools) |
+| Special moves | Special attacks belong to specific weapons and spend the player's special energy (Special attacks (source in the private research library)) | Moves live in the build's active slots and read a class; a few named rare tier-3 weapons add one signature technique that takes a slot like any other, so the build stays the limit and no energy bar is added (section 9). | waits (combat) |
+| The hit | A maximum hit from strength and the bonus offset by a constant, then a roll (Maximum melee hit (source in the private research library)) | A fixed hit per hand, no roll; an offset of our own that only sets the unit of harm (section 4). | waits (combat) |
+| Tempo | Attack speed in game ticks per weapon (Attack speed (source in the private research library)) | Three named tempos on one cooldown, and a rate cap so tempo trades size for openings, never output (sections 3 and 4). | waits (combat) |
+| Ammunition | Worn in its own slot; a share of fired ammunition comes back with a device, the rest breaks or drops (Ammunition (source in the private research library); Ava's device (source in the private research library)) | Ammunition with a tier and a head: a launcher fires only its class at its own tier or below, and a head suits a prey size; carried in a quiver that takes the bag's place; no recovery roll (section 6). | waits (the first shot) |
+| Tool and weapon | A pickaxe has one level to use and another to wield (Pickaxe (source in the private research library)) | Two blocks, two readers; both only by a named recipe with a cap (section 1). | this wave: the block and its refusing row; the mark waits (combat) |
 
 ## 15. New against existing rules
 
@@ -535,16 +535,16 @@ The foes, their patterns and tiers' content (COMBAT section 6); the techniques' 
 
 Outside games (comparison rows only):
 
-- Old School RuneScape wiki, Hunter: method-specific tools, a separate tool for each way of catching and each kind of creature. https://oldschool.runescape.wiki/w/Hunter
-- Old School RuneScape wiki, Attack speed: hit intervals in game ticks of 0.6 s. https://oldschool.runescape.wiki/w/Attack_speed
-- Old School RuneScape wiki, Maximum melee hit: base damage from effective strength times the bonus plus a constant offset, over a divisor. https://oldschool.runescape.wiki/w/Maximum_melee_hit
-- Old School RuneScape wiki, Special attacks: unique abilities of specific weapons, paid from the player's special attack energy. https://oldschool.runescape.wiki/w/Special_attacks
-- Old School RuneScape wiki, Rune scimitar: a level requirement to wield. https://oldschool.runescape.wiki/w/Rune_scimitar
-- Old School RuneScape wiki, Smithing: different levels are required to make different items. https://oldschool.runescape.wiki/w/Smithing
-- Old School RuneScape wiki, Item degradation: a charge lost per hitsplat, repaired at a cost. https://oldschool.runescape.wiki/w/Item_degradation
-- Old School RuneScape wiki, Ammunition: worn in the ammunition slot, the quiver; consumed by ranged weapons. https://oldschool.runescape.wiki/w/Ammunition
-- Old School RuneScape wiki, Ava's device: a share of fired ammunition retrieved, the rest broken or dropped. https://oldschool.runescape.wiki/w/Ava%27s_device
-- Old School RuneScape wiki, Pickaxe: one level to use, another to wield (EQUIPMENT S6). https://oldschool.runescape.wiki/w/Pickaxe
+- The classic quest-focused MMO wiki, Hunter: method-specific tools, a separate tool for each way of catching and each kind of creature. (source in the private research library)
+- The classic quest-focused MMO wiki, Attack speed: hit intervals in game ticks of 0.6 s. (source in the private research library)
+- The classic quest-focused MMO wiki, Maximum melee hit: base damage from effective strength times the bonus plus a constant offset, over a divisor. (source in the private research library)
+- The classic quest-focused MMO wiki, Special attacks: unique abilities of specific weapons, paid from the player's special attack energy. (source in the private research library)
+- The classic quest-focused MMO wiki, Rune scimitar: a level requirement to wield. (source in the private research library)
+- The classic quest-focused MMO wiki, Smithing: different levels are required to make different items. (source in the private research library)
+- The classic quest-focused MMO wiki, Item degradation: a charge lost per hitsplat, repaired at a cost. (source in the private research library)
+- The classic quest-focused MMO wiki, Ammunition: worn in the ammunition slot, the quiver; consumed by ranged weapons. (source in the private research library)
+- The classic quest-focused MMO wiki, Ava's device: a share of fired ammunition retrieved, the rest broken or dropped. (source in the private research library)
+- The classic quest-focused MMO wiki, Pickaxe: one level to use, another to wield (EQUIPMENT S6). (source in the private research library)
 
 Ours:
 

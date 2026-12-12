@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
+import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -52,8 +52,11 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
   let written = 0;
   let current = 0;
   for (const kit of kitsOf(root)) {
+    const files = new Set(Object.values(kit.sprites).map((s) => s.file));
     for (const [name, s] of Object.entries(kit.sprites)) {
       if (!normalsCover(kit.id, name) || (names.length > 0 && !names.includes(name))) continue;
+      // a map is never written over another sprite's picture (the check names the pair)
+      if (mapClash(s.file, files)) continue;
       const key = `${kit.id}:${name}`;
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) continue;

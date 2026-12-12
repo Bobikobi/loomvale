@@ -45,12 +45,12 @@ What `pnpm tree:coverage` adds, quoted from its run on 31.10: the tree holds 76 
 
 | Game | What a path is | What makes it rich | Source |
 |---|---|---|---|
-| Old School RuneScape | 24 skills to level 99 (15 free, 9 members) | Each skill's levels unlock things you can see: a pickaxe is a new grade at Mining level 1, 6, 11, 21, 31, 41, 61 and 71, with an Attack level to wield it besides | S1, S2 |
-| World of Warcraft | primary professions, two to a character; gathering and crafting; secondary professions without a limit | Skill rises by gathering or crafting; recipes come from trainers, the world and quests; a primary can be unlearned, losing its recipes | S3 |
-| Stardew Valley | five skills (farming, fishing, foraging, mining, combat) | At level 5 a profession of two, at level 10 a second of two, which depends on the first | S4 |
-| Valheim | skills that level up by use, to 100 | A skill moves what you do (spear damage, stamina in running); crafting at 100 gives faster crafting and an extra item chance | S5, S6 |
+| the classic quest-focused MMO | 24 skills to level 99 (15 free, 9 members) | Each skill's levels unlock things you can see: a pickaxe is a new grade at Mining level 1, 6, 11, 21, 31, 41, 61 and 71, with an Attack level to wield it besides | S1, S2 |
+| the class-based MMO | primary professions, two to a character; gathering and crafting; secondary professions without a limit | Skill rises by gathering or crafting; recipes come from trainers, the world and quests; a primary can be unlearned, losing its recipes | S3 |
+| the farming RPG | five skills (farming, fishing, foraging, mining, combat) | At level 5 a profession of two, at level 10 a second of two, which depends on the first | S4 |
+| the biome-based survival game | skills that level up by use, to 100 | A skill moves what you do (spear damage, stamina in running); crafting at 100 gives faster crafting and an extra item chance | S5, S6 |
 
-Two lessons carry over to Loomvale, and both are already in the progression map. First, **a path unlocks visible things at a steady rhythm** (OSRS's tool grades, Stardew's two forks). Loomvale's bands (PROGRESSION.md 3.3) and its tool tiers by level (6, 11, 16, 21, proposed in 5.6) are that rhythm. Second, **choice inside the path matters more than size**: Stardew's forks, Valheim's use-based skills and Loomvale's branches and corner nodes (PROGRESSION.md 4.3) make two players of one path differ.
+Two lessons carry over to Loomvale, and both are already in the progression map. First, **a path unlocks visible things at a steady rhythm** (the classic quest-focused MMO's tool grades, the farming RPG's two forks). Loomvale's bands (PROGRESSION.md 3.3) and its tool tiers by level (6, 11, 16, 21, proposed in 5.6) are that rhythm. Second, **choice inside the path matters more than size**: the farming RPG's forks, the biome-based survival game's use-based skills and Loomvale's branches and corner nodes (PROGRESSION.md 4.3) make two players of one path differ.
 
 ## 4. The floor every path should reach (proposed)
 
@@ -140,11 +140,11 @@ For each built path: what to add, with numbers, and what the path pays. All cont
 
 Outside games (read on 31.10.2026):
 
-- S1: Old School RuneScape wiki, Skills: 24 skills, max level 99, 15 free and 9 members. https://oldschool.runescape.wiki/w/Skills
-- S2: Old School RuneScape wiki, Pickaxe: Mining and Attack levels per grade. https://oldschool.runescape.wiki/w/Pickaxe
-- S3: Warcraft wiki, Profession: two primary professions, gathering and crafting, unlearning a primary. https://warcraft.wiki.gg/wiki/Profession
-- S4: Tom's Guide forums, Stardew Valley profession guide: five skills, a profession at level 5 and at level 10, two choices each. https://forums.tomsguide.com/faq/stardew-valley-profession-guide-what%E2%80%99s-best-and-how-to-choose-which-profession-to-follow.201704
-- S5: Valheim, Wikipedia: skills to level 100 with different effects (spear damage, stamina while running). https://en.wikipedia.org/wiki/Valheim
-- S6: Prima Games, Valheim skills: skills level up with use; crafting at level 100 (faster crafting, a chance of an extra item), read as quoted in a search result (the page itself was not opened). https://primagames.com/tips/valheim-list-all-skills
+- S1: the classic quest-focused MMO wiki, Skills: 24 skills, max level 99, 15 free and 9 members. (source in the private research library)
+- S2: the classic quest-focused MMO wiki, Pickaxe: Mining and Attack levels per grade. (source in the private research library)
+- S3: the class-based MMO wiki, Profession: two primary professions, gathering and crafting, unlearning a primary. (source in the private research library)
+- S4: Tom's Guide forums, the farming RPG profession guide: five skills, a profession at level 5 and at level 10, two choices each. (source in the private research library)
+- S5: the biome-based survival game, Wikipedia: skills to level 100 with different effects (spear damage, stamina while running). (source in the private research library)
+- S6: Prima Games, the biome-based survival game skills: skills level up with use; crafting at level 100 (faster crafting, a chance of an extra item), read as quoted in a search result (the page itself was not opened). (source in the private research library)
 
 Ours: `pnpm paths:depth` (this page's table) and `pnpm tree:coverage` (section 2's quoted numbers); DECISIONS 2026-10-23 "The skill tree's format", 2026-10-25 "The progression map, Q1", "Tree first, both ways"; [PROGRESSION.md](PROGRESSION.md) sections 3.3, 4.2, 4.3, 4.5, 4.6, 4.9, 5.6, 6.1, 6.5; [BODY_CLOCKS.md](BODY_CLOCKS.md) section 7; [GAME_RULES.md](GAME_RULES.md) G39; NEXT.md section 19; the quests in `content/core/quests/`.

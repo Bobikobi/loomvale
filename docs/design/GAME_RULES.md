@@ -160,7 +160,7 @@ and G10 are the ones `pnpm check` can test today (section 8).
 
 ### Variety
 
-Top-tier games (Skyrim, The Witcher 3, Fallout) keep a player for hundreds of
+Top-tier games (the open-world fantasy RPG, the third monster-hunting RPG, the post-apocalyptic RPG) keep a player for hundreds of
 hours not because each quest is good but because the next one asks for a
 different kind of effort and pays a different feeling. The need behind each
 feeling is known: competence (I can), autonomy (I chose), relatedness (someone
@@ -187,20 +187,20 @@ what it looks like in the valley.
 
 | Type | What the player does | Feeling | Need | Model | Here |
 |---|---|---|---|---|---|
-| `investigation` | Reads the scene, follows marks, deduces where. | "I worked it out." | Competence, curiosity | The Witcher 3 contracts (witcher senses) | Moss, footprints and a glow lead to the right dig; senses shortens the search. |
-| `discovery` | Goes where nothing sends them and finds a place. | "I found it myself." | Autonomy, wonder | Skyrim's far peaks and cave mouths | A place in the mist that opens when you stand at the arch at night. |
-| `fetch_twist` | Brings a thing that is not where it should be, or that someone else wants too. | "So that is where it was." | Competence, surprise | Fallout's "simple" deliveries | The berries grow only where the bells rang (three-fruits after P-3). |
-| `dilemma` | Chooses between two answers with no right one; both lead on. | "That was my call." | Autonomy, meaning | The Witcher 3's choices; Fallout's water chip | Give the old coin to Maru, or trade it with Pell; the valley remembers either. |
-| `skill` | Beats a challenge of nerve and reading that the world sets, never a work: the right moment to cross is the player's to find. | "Nailed it." | Competence, hard fun | Skyrim's sneaking; Fallout's VATS | A moonreed crossing while the wolf's eyes are turned (G35). |
-| `collection` | Completes a set shown in one place. | "One more." | Completion, ownership | Skyrim's Stones of Barenziah; Fallout's bobbleheads | A set of treasures on a shelf that NPCs notice when it is full ([the shelf's future](../../DECISIONS.md#5-known-breaches-on-2026-10-07), row 1). |
-| `tending` | Keeps something alive or safe over time. | "They needed me." | Relatedness, care | Companions in Skyrim; animals in Stardew Valley | Keep the fire lit through one night; a sapling watered three mornings. |
-| `riddle` | Reads clues in the world and answers with an action. | "Aha." | Insight, hard fun | Skyrim's pillar puzzles; The Witcher 3's riddles | The three ruin stones and the dig under the hill-facing statue. |
-| `mastery` | Learns a technique and uses it on something harder. | "I am getting better." | Competence over time | Skyrim's smithing; The Witcher 3's alchemy | A stew that needs two techniques the player has levelled. |
-| `gamble` | Takes a known risk for a rare find. | "Lucky me." | Thrill, variable reward | Fallout's luck | A dig spot with one rare find in five; luck changes the odds. |
-| `persuasion` | Asks the right question or brings the right fact. | "I talked my way in." | Relatedness, autonomy | Fallout's speech checks; The Witcher 3's talks | The trade opens only after the player asks Pell about the mist. |
-| `errand` | Repeats a known task for a known pay. | "Easy coins." | Routine, easy fun | Skyrim's radiant quests; The Witcher 3's notice boards | Pell's standing order for herbs, marked as an errand, only after the main beat (G4). |
-| `maze` | Finds the way through a place whose shape is the question: dead ends, a landmark seen over the trees, a sign that tells the right turn. | "I found the way." | Competence, autonomy (the route is the player's own) | The Lost Woods in Zelda (the route is read from the world, a wrong turn sends you back); Tunic (paths hide in plain sight until a page shows them) | A tangle of forest beyond the ruins, drawn in the map alone: dead ends that cost a walk back, one landmark over the canopy, the moss side of the trunks for the player who looks; the step is a `visit` of the clearing at its heart, nothing new in the kernel. |
-| `stealth` | Passes a hazard unseen: learns its loop, waits for the window, takes the route it does not watch. | "It never saw me." | Thrill, competence | Breath of the Wild's Yiga hideout (a walked loop with a window to cross); Untitled Goose Game (being seen costs a retreat, never a life) | The wolf's round at night, over G30-G35: a loop the player learns by its eyes in the dark, reeds and shadow that hide the player, running back to a safe place as the way out when it fails; seen means a chase and the walk back to the fire, never a fight (G35). |
+| `investigation` | Reads the scene, follows marks, deduces where. | "I worked it out." | Competence, curiosity | Monster contracts that use heightened senses to follow clues | Moss, footprints and a glow lead to the right dig; senses shortens the search. |
+| `discovery` | Goes where nothing sends them and finds a place. | "I found it myself." | Autonomy, wonder | Visible peaks and cave entrances that invite detours | A place in the mist that opens when you stand at the arch at night. |
+| `fetch_twist` | Brings a thing that is not where it should be, or that someone else wants too. | "So that is where it was." | Competence, surprise | Straightforward deliveries that turn into a different task | The berries grow only where the bells rang (three-fruits after P-3). |
+| `dilemma` | Chooses between two answers with no right one; both lead on. | "That was my call." | Autonomy, meaning | Choices with consequences, including a hunt for a community's water chip | Give the old coin to Maru, or trade it with Pell; the valley remembers either. |
+| `skill` | Beats a challenge of nerve and reading that the world sets, never a work: the right moment to cross is the player's to find. | "Nailed it." | Competence, hard fun | Sneaking and aimed attacks that reward reading the situation | A moonreed crossing while the wolf's eyes are turned (G35). |
+| `collection` | Completes a set shown in one place. | "One more." | Completion, ownership | Collectible gems and figurines scattered through the world | A set of treasures on a shelf that NPCs notice when it is full ([the shelf's future](../../DECISIONS.md#5-known-breaches-on-2026-10-07), row 1). |
+| `tending` | Keeps something alive or safe over time. | "They needed me." | Relatedness, care | Keeping companions safe and looking after farm animals | Keep the fire lit through one night; a sapling watered three mornings. |
+| `riddle` | Reads clues in the world and answers with an action. | "Aha." | Insight, hard fun | Pillar puzzles and riddles solved through clues in the world | The three ruin stones and the dig under the hill-facing statue. |
+| `mastery` | Learns a technique and uses it on something harder. | "I am getting better." | Competence over time | Smithing and alchemy that reward growing proficiency | A stew that needs two techniques the player has levelled. |
+| `gamble` | Takes a known risk for a rare find. | "Lucky me." | Thrill, variable reward | Luck modifies the odds of a find | A dig spot with one rare find in five; luck changes the odds. |
+| `persuasion` | Asks the right question or brings the right fact. | "I talked my way in." | Relatedness, autonomy | Speech checks and conversations that open ways forward | The trade opens only after the player asks Pell about the mist. |
+| `errand` | Repeats a known task for a known pay. | "Easy coins." | Routine, easy fun | Procedural errands and tasks posted on notice boards | Pell's standing order for herbs, marked as an errand, only after the main beat (G4). |
+| `maze` | Finds the way through a place whose shape is the question: dead ends, a landmark seen over the trees, a sign that tells the right turn. | "I found the way." | Competence, autonomy (the route is the player's own) | A forest maze read from the world, where a wrong turn sends you back, and paths that hide in plain sight until a manual page reveals them | A tangle of forest beyond the ruins, drawn in the map alone: dead ends that cost a walk back, one landmark over the canopy, the moss side of the trunks for the player who looks; the step is a `visit` of the clearing at its heart, nothing new in the kernel. |
+| `stealth` | Passes a hazard unseen: learns its loop, waits for the window, takes the route it does not watch. | "It never saw me." | Thrill, competence | A hideout guarded by a patrol with a window to cross, and a stealth puzzle where being seen forces a retreat | The wolf's round at night, over G30-G35: a loop the player learns by its eyes in the dark, reeds and shadow that hide the player, running back to a safe place as the way out when it fails; seen means a chase and the walk back to the fire, never a fight (G35). |
 
 `maze` and `stealth` entered on 9.10 by the owner's word (DECISIONS.md); each
 joins `quest.type` with its first quest, and the schema's count follows.
@@ -760,9 +760,9 @@ the e2e run prints the audio state line on every pull request.
 - Nir Eyal, "Hooked" (2014): trigger, action, variable reward, investment.
 - Mark Brown, Game Maker's Toolkit, "What Makes a Good Puzzle?": the catch and
   the reveal in G6.
-- Pawel Sasko, GDC 2022, "10 Key Quest Design Lessons from The Witcher 3 and
-  Cyberpunk 2077": a quest is a story with a question, not a list.
-- Jeff Kaplan, GDC 2009, on World of Warcraft's quest mistakes: the Christmas
+- Pawel Sasko, GDC 2022, 10 quest-design lessons from a monster-hunting RPG and
+  a science-fiction RPG set in 2077: a quest is a story with a question, not a list.
+- Jeff Kaplan, GDC 2009, on the class-based MMO's quest mistakes: the Christmas
   tree, the fetch with no context.
 - Celia Hodent, "The Gamer's Brain" (2017): usability and engage-ability,
   behind G13-G15.

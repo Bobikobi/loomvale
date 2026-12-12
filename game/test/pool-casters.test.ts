@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
+import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
+import lightTables from '../src/painted-light.json';
+
 import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
-import { type CasterLight, type SheetMaps, bodiesInReach, casterKey, casterLut, casterTexel, coverCaster, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { join } from 'node:path';
+
+import { CORE_RAMPS } from '../../tools/src/kit/palette';
+import { CONTENT_DIR } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
+import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
@@ -332,5 +340,208 @@ describe('a lit body keeps its texture while nothing it hangs on moves', () => {
     expect(key({ ...view, bx: 10.35 })).not.toBe(key());
     expect(key({ ...view, by: 20.35, footY: 28.25 })).not.toBe(key());
     expect(key(view, 'wolf#0#0', [{ key: 'her#3#0@12,30' }])).not.toBe(key());
+  });
+});
+
+describe('nothing in the pool passes white, flat or mapped, before the grade or after it (#1204, 4b)', () => {
+  const passes = PAINTED_POOL.passes;
+  const lift = liftTable(passes);
+  const base = [0.17315, 0.19546, 0.39625];
+  const texel = (r: number, g: number, b: number) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+  const bytes = (t: number) => [t & 0xff, (t >>> 8) & 0xff, (t >>> 16) & 0xff] as const;
+  const shown = (t: number, c: readonly number[]) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
+  const pale = new Float32Array([0.95, 0.9, 0.85]);
+  const fur = new Float32Array([0.47, 0.35, 0.21]);
+  const evening = gradeAt((lightTables.worlds as unknown as Record<string, { rows: { minute: number }[] }>).river!.rows as never, 22 * 60);
+
+  test('a dim pixel keeps its texel; a pale one at the fire\'s core rolls off under the top', () => {
+    const low = texel(40, 40, 30);
+    expect(kneeTexel(low, fur, 0, base, lift, passes)).toBe(low);
+    const core = texel(255, 230, 120);
+    expect(Math.max(...shown(core, pale))).toBeGreaterThan(1);
+    const held = kneeTexel(core, pale, 0, base, lift, passes);
+    expect(Math.max(...shown(held, pale))).toBeLessThanOrEqual(KNEE.top + 0.01);
+    expect(Math.max(...shown(held, pale))).toBeGreaterThan(KNEE.from);
+  });
+
+  test('the hue holds: every channel\'s light is scaled by one factor, and no lift drops under 1', () => {
+    const core = texel(255, 200, 90);
+    const held = kneeTexel(core, pale, 0, base, lift, passes);
+    const before = bytes(core).map((b) => lift[b]!);
+    const after = bytes(held).map((b) => lift[b]!);
+    const k = after.map((a, i) => a / before[i]!);
+    for (const x of k) expect(x).toBeCloseTo(k[0]!, 1);
+    for (const a of after) expect(a).toBeGreaterThanOrEqual(1);
+  });
+
+  test('with the evening\'s grade on, the graded pixel stays under the top too (where the grade darkens the light end, the knee lets more through)', () => {
+    expect(evening.k).toBeGreaterThan(0);
+    for (const c of [pale, fur, new Float32Array([0.8, 0.45, 0.2])]) {
+      const core = texel(255, 255, 255);
+      const held = kneeTexel(core, c, 0, base, lift, passes, gradeTopOf(evening, 1));
+      const s = shown(held, c);
+      expect(gradeTop(s[0]!, s[1]!, s[2]!, evening, 1)).toBeLessThanOrEqual(KNEE.top + 0.01);
+      expect(gradeTop(s[0]!, s[1]!, s[2]!, evening, 1)).toBeGreaterThan(KNEE.from - 0.05);
+    }
+  });
+});
+
+describe('a texel the body covers only in part is the body\'s (#1204, 4b: the edge of a small animal by the fire)', () => {
+  test('a body whose edge falls past a texel\'s middle still takes that texel, and a row it does not touch stays the ground\'s', () => {
+    // three sheet pixels over four texels (a sprite pixel is four thirds of a texel), the body's left edge at 0.7 of texel 10
+    const maps = sheet(3, 3, [0, 0, 1]);
+    const v = { bx: 10.7 / 4, by: 20 / 4, bw: 4 / 4, bh: 3 / 4, cutX: 0, cutY: 0, cutW: 3, cutH: 3, flipX: false, footY: 23 / 4 };
+    const r = rasterCaster(v, maps, 4, 0, 0);
+    const col = (tx: number) => [0, 1, 2].some((ty) => r.mask[(ty + 20 - r.y) * r.w + (tx - r.x)] === 1);
+    expect(r.x).toBe(10);
+    expect(col(10)).toBe(true);
+    expect(col(14)).toBe(true);
+    // a row past its feet touches nothing
+    expect(r.mask.subarray(3 * r.w, 4 * r.w).every((m) => m === 0)).toBe(true);
+  });
+});
+
+describe('a fire stood in the pool shows its flame as drawn and turns its stones to it (#1204, 4b: the hearth stones)', () => {
+  test('the flame colours are the kit palette\'s fire ramp', () => {
+    const fire = CORE_RAMPS.find((r) => r.id === 'fire')!;
+    expect(GLOW_RAMP.map((c) => `#${c.toString(16).padStart(6, '0')}`)).toEqual(fire.steps);
+  });
+
+  test('only the pixels drawn in the fire ramp glow, and the camp fire\'s flame is among them', () => {
+    const rgba = new Uint8ClampedArray([0xf8, 0xde, 0x62, 255, 0x8f, 0x94, 0xa8, 255, 0xf8, 0xde, 0x62, 0]);
+    expect([...glowOf(rgba, 3)]).toEqual([1, 0, 0]);
+    const png = readPng(join(CONTENT_DIR, 'kit', 'core', 'props', 'campfire_lit.png'));
+    const g = glowOf(png.data, png.width * png.height);
+    const n = g.reduce((a, b) => a + b, 0);
+    // the flame is a few hundred pixels in the middle; the stones round it are none of them
+    expect(n).toBeGreaterThan(150);
+    expect(n).toBeLessThan(800);
+    for (let x = 0; x < png.width; x++) expect(g[(png.height >> 1) * png.width + x] && (x < 8 || x >= png.width - 8)).toBeFalsy();
+  });
+
+  test('a glowing pixel ends at its drawn colour under the night\'s light, held under white', () => {
+    const base = [0.17315, 0.19546, 0.39625];
+    const t = glowTexel(base, PAINTED_POOL.passes);
+    const lift = liftTable(PAINTED_POOL.passes);
+    for (let c = 0; c < 3; c++) expect(base[c]! * lift[(t >>> (8 * c)) & 0xff]!).toBeCloseTo(1, 1);
+    // the palest flame pixel is held by the knee as any lit pixel is
+    const pale = new Float32Array([1, 0xf3 / 255, 0xa8 / 255]);
+    const k = kneeTexel(t, pale, 0, base, lift, PAINTED_POOL.passes);
+    const shown = [0, 1, 2].map((c) => pale[c]! * base[c]! * lift[(k >>> (8 * c)) & 0xff]!);
+    expect(Math.max(...shown)).toBeLessThanOrEqual(KNEE.top + 1e-6);
+    expect(Math.max(...shown)).toBeGreaterThan(KNEE.from);
+  });
+
+  test('a laid sheet marks its glowing texels, a sheet with none marks none', () => {
+    const s = sheet(8, 8, [0, 0, 1]);
+    const r0 = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, s, 4, 0, 0);
+    expect(r0.glow).toBeUndefined();
+    const glow = new Uint8Array(64);
+    glow[3 * 8 + 3] = 1;
+    const r = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, { ...s, glow }, 4, 0, 0);
+    expect(r.glow![3 * r.w + 3]).toBe(1);
+    expect(r.glow!.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+});
+
+describe('a caster keeps its texture while it is listed (#1204, 4b: the kit\'s standing pieces)', () => {
+  test('a body that comes into the light before a standing tree leaves the tree its texture', () => {
+    const held: string[] = [];
+    expect(casterSlots(['tree', 'rock'], held)).toEqual([0, 1]);
+    expect(casterSlots(['hare', 'tree', 'rock'], held)).toEqual([2, 0, 1]);
+    // the hare goes; a moved hare (a new key) takes the free texture
+    expect(casterSlots(['tree', 'hare@2', 'rock'], held)).toEqual([0, 2, 1]);
+    expect(held).toEqual(['tree', 'rock', 'hare@2']);
+  });
+});
+
+describe('a ring lying round its fire turns its inner faces to the flame (#1204, 4b: the hearth stones)', () => {
+  // a ring of stones 48 art px across, each stone's inner half facing the middle and its outer half facing out; the fire in its middle
+  const S = 48;
+  const c = S / 2;
+  const band = (x: number, y: number) => {
+    const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+    return d >= 14 && d <= 22;
+  };
+  const maps = sheet(S, S, (mx, my) => {
+    const dx = mx * 2 + 1 - c;
+    const dy = my * 2 + 1 - c;
+    const d = Math.hypot(dx, dy) || 1;
+    const out = d > 18 ? 1 : -1;
+    // right, up (the picture's up is -y), toward the viewer
+    const nx = (out * dx) / d;
+    const ny = (-out * dy) / d;
+    const k = Math.hypot(nx, ny, 0.6);
+    return [nx / k, ny / k, 0.6 / k];
+  }, band);
+  const fx = 100;
+  const fy = 100;
+  const light: CasterLight[] = [{ x: fx, y: fy, R: 125, held: false }];
+  const split = (lying: boolean) => {
+    const r = rasterCaster({ ...view(S, S, fx, fy + c), lying }, maps, 4, 0, 0);
+    const body = lightBody(r, readyLights(r, light));
+    const side = (north: boolean, inner: boolean) => {
+      let sum = 0;
+      let n = 0;
+      for (let k = 0; k < r.w * r.h; k++) {
+        if (!r.mask[k]) continue;
+        const x = r.x + (k % r.w) + 0.5 - fx;
+        const y = r.y + Math.floor(k / r.w) + 0.5 - fy;
+        if (Math.abs(x) > 6 || y < 0 === !north) continue;
+        if (Math.hypot(x, y) < 18 !== inner) continue;
+        sum += body.share[k]!;
+        n++;
+      }
+      return sum / n;
+    };
+    return { north: side(true, true) / side(true, false), south: side(false, true) / side(false, false) };
+  };
+
+  test('lying: the inner faces north and south of the flame take more light than the outer ones', () => {
+    const s = split(true);
+    expect(s.north).toBeGreaterThan(1.15);
+    expect(s.south).toBeGreaterThan(1.15);
+  });
+
+  test('lying, north and south of the flame turn alike; read as a card standing at its feet they did not (3.1 against 1.8)', () => {
+    const s = split(true);
+    expect(Math.abs(s.north / s.south - 1)).toBeLessThan(0.05);
+    const t = split(false);
+    expect(Math.abs(t.north / t.south - 1)).toBeGreaterThan(0.3);
+  });
+});
+
+describe('the knee under a steep grade with one channel lifted far more than the others (code review of #1259)', () => {
+  test('a warm lift on a pale pixel ends at or under the roll-off top once graded, not over it', () => {
+    const passes = 3;
+    const lift = liftTable(passes);
+    // a grade that lifts the light end steeply (x1.6), so even the weakest channel's lift taken back leaves the red over the roll-off
+    const top = Object.assign((r: number, g: number, b: number) => 1.6 * Math.max(r, g, b), { below: (x: number) => x / 1.6 });
+    const pale = new Float32Array([0.9, 0.9, 0.9]);
+    const base = [0.15, 0.15, 0.15];
+    // red lifted x8, green and blue barely
+    const texel = (0xff000000 | (10 << 16) | (10 << 8) | 255) >>> 0;
+    const held = kneeTexel(texel, pale, 0, base, lift, passes, top);
+    const shown = top(0.9 * 0.15 * lift[held & 0xff]!, 0.9 * 0.15 * lift[(held >>> 8) & 0xff]!, 0.9 * 0.15 * lift[(held >>> 16) & 0xff]!);
+    expect(shown).toBeLessThanOrEqual(KNEE.top + 0.01);
+  });
+});
+
+describe("a sheet's colours kept as an index a pixel (code review of #1259: memory)", () => {
+  test('the camp fire sheet comes back pixel for pixel, a byte a pixel', () => {
+    const png = readPng(join(CONTENT_DIR, 'kit/core/props/campfire_lit.png'));
+    const n = png.width * png.height;
+    const col = coloursOf(png.data, n)!;
+    expect(col.idx).toBeInstanceOf(Uint8Array);
+    for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) expect(col.pal[col.idx[i]! * 3 + ch]).toBe(png.data[i * 4 + ch]);
+  });
+
+  test('past 256 colours it takes two bytes a pixel and still comes back', () => {
+    const n = 300;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([i & 0xff, i >> 8, 7, 255], i * 4);
+    const col = coloursOf(rgba, n)!;
+    expect(col.idx).toBeInstanceOf(Uint16Array);
+    expect([col.pal[col.idx[299]! * 3], col.pal[col.idx[299]! * 3 + 1]]).toEqual([299 & 0xff, 1]);
   });
 });

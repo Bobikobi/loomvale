@@ -4,7 +4,7 @@ Status: this is a draft for the owner, under the request rule in GAME_RULES.md s
 
 **Owner direction, 17.10.2026: the world has no end** (DECISIONS.md, 2026-10-17). Generated ground from one seed surrounds the hand-made valley, danger by distance replaces doors, authored places are stamped in, the community grows the world, and it opens ring by ring. G50's 1024-tile cap, the grid edge (G54) and crossings as the only way on (G55, G58) are to be rewritten to match; the edge lip of D1 waits. Until that rewrite, read the sections below through that entry.
 
-**Owner decision, 16.10.2026: D3 is decided, option 3.** The valley becomes the first region of a named land, and each region carries its own small story (OSRS kingdoms, WoW zones); G7 and G22 become "the region's". STORY 35 and 38 and the ladder's frame (GAME_RULES.md:61-63) are rewritten to match, in a docs change the owner reviews. Everything below that assumed option 1 (a fold giving back the valley's own land) follows option 3; ground past the valley's edge is open, so the work gated on D3 can start.
+**Owner decision, 16.10.2026: D3 is decided, option 3.** The valley becomes the first region of a named land, and each region carries its own small story (the classic quest-focused MMO kingdoms, the class-based MMO zones); G7 and G22 become "the region's". STORY 35 and 38 and the ladder's frame (GAME_RULES.md:61-63) are rewritten to match, in a docs change the owner reviews. Everything below that assumed option 1 (a fold giving back the valley's own land) follows option 3; ground past the valley's edge is open, so the work gated on D3 can start.
 
 Short names: `s` = `schema/src/index.ts`; `dec` = `DECISIONS.md`; `spec` = `docs/spec/product-spec-v4.6.html`; `NEXT` = `docs/team/NEXT.md`; `WORKFLOW` = `docs/team/WORKFLOW.md`. SETTLEMENT, STORY, GRUNT and kernel-review are the design docs of those names, cited by line.
 
@@ -122,7 +122,7 @@ Algorithm, stitch (in `assemble`, lifting the one-map refusal at assemble.ts:212
 - Each player opens a crossing by restoring it, by hand or through a quest's `reward.opens` (G58), and it stays open for that player (dec 1064).
 - New rule, not a citation: a seen far bank always opens in the end.
   - Pillar 4 (GAME_RULES.md:42-44) says world objects change where the player can go; it makes no promise about far banks.
-  - The WoW Greymane Wall and the OSRS River Salve are the pattern.
+  - The class-based MMO Greymane Wall and the classic quest-focused MMO River Salve are the pattern.
 
 **G56. Borders hold in the kernel at stage 2a.**
 - A band must stop a jump as well as a walk.
@@ -214,9 +214,9 @@ Algorithm, move check (stage 2a):
   - That is how a new town or road near old content is caught.
 
 **G61. Shortcuts, fast routes and other gates come later, in this shape.**
-- A shortcut is gated by a trait or skill and is measured in steps saved (like OSRS agility shortcuts). It needs G58's WorldView change and the owner's answer to dec 1346.
-- A fast route is earned by walking to it once (WoW flight masters, BotW shrines).
-  - It moves the person and not the basket (Valheim portals refuse ore).
+- A shortcut is gated by a trait or skill and is measured in steps saved (like the classic quest-focused MMO agility shortcuts). It needs G58's WorldView change and the owner's answer to dec 1346.
+- A fast route is earned by walking to it once (the class-based MMO flight masters, BotW shrines).
+  - It moves the person and not the basket (the biome-based survival game portals refuse ore).
   - It never shortens a wait (dec 1097).
 - Whether either one enters V is part of D5. V11 says a new shortcut near the mine re-prices every mine item in one merge, caught by R11.
 - Whether to add any is the owner's call when that stage comes. No stage in section 5 builds one.
@@ -389,7 +389,7 @@ move_reach_max?, walk_band_steps?, pay_gap_ms?, danger_band_steps?, fall_walk_st
 | 3D is a second door and the classic game never waits for it, dec 1339-1342, NEXT:187; parallel-3d has no owner, docs/team/streams.json | Stages 5, 6 | Supports 2D first, but 3D shows a border from far off | Edge fog, void and the seam land with the first border; the rest at 3D's pace; stage 6 needs an owner |
 | Direction by stills first, dec 378; NEXT:21 names art style, camera, character look and UI frame; visual changes start with criteria the owner can measure, WORKFLOW:41 | D1, G54, G63 | Supports the process | Landmarks, the edge's look and the banner go as phone stills with criteria |
 | Exploring is the common task, dec 672-679; the best pay is far out and high on the scale (677; SETTLEMENT 97); seasons add content and it stays, dec 688, 692 | G57, G64, G65 | Collides if G65 caps the scale | `fall_walk_steps` at least 8 x `danger_band_steps` |
-| Progress per player, like WoW phasing, dec 1064 | G55, G58 | Supports | Crossings open per player |
+| Progress per player, like the class-based MMO phasing, dec 1064 | G55, G58 | Supports | Crossings open per player |
 | Sleep only in a town or at a burning camp, dec 1093; "No way back is ever closed", dec 1094; nothing shortens a wait, dec 1097; tier-2 tools wear out, dec 423 | G58, G61, G65 | Collides with tool gates | Restore gates only, never closing; fast routes never shorten a wait |
 | One camp, the first camp slot (kernel/src/world.ts:141-147; danger.ts:153); outside a town, a tent, one at a time, with no chest (SETTLEMENT 63-64; dec 506-510, 1150) | G65 | Collides with "the nearest camp" and with camps on roads | One camp slot, checked; long trips use the tent |
 | A store chest in each town, SETTLEMENT 62, dec 1150 | G65 | Supports | A far town is a whole town, chest included |
@@ -412,15 +412,15 @@ move_reach_max?, walk_band_steps?, pay_gap_ms?, danger_band_steps?, fall_walk_st
 
 Each item is a hole the rules leave, closed the way a known game closes it. Items that turned out to be calls have moved to section 4.
 
-1. **A bump line on every border.** A band says why it stops you. Once its crossing is live, it also says what would open it, like the OSRS doors and gates that name what is missing. Never a silent wall (G53).
-2. **Region sound.** Each region names its own ambience beds, played with its name on first entry, like OSRS music per region (G26, and dec 1369-1371's three beds by distance). Sound never carries anything alone (G27, GAME_RULES.md:269).
-3. **Falls far from home.** A far region has its own town. A fall wakes the player there once they have stood in it, like a WoW hearthstone bound at the last inn (G33, G65).
-4. **Night on long trips.** The player pitches their own tent, one at a time and with no chest (SETTLEMENT 64; dec 506-510), and sleeps there or in a town (dec 1093). This is like Valheim beds, which the player builds and places (G65).
-5. **A save on a tile that turned solid.** The player is placed in the town they were last in, never put through a fall. WoW does the same when it moves a player out of a reset instance to its entrance (G52).
-6. **Map reveal by area, not by tile.** Like WoW zone maps, which uncover by subzone (G66).
-7. **The grid's outer edge.** Fog that never lifts, with a look of its own, like Valheim's world-edge waterfall and the OSRS ocean (G54).
-8. **Gates are mends, not keys.** A mended bridge, a ferry post put back, a thicket cleared by a clearing quest (dec 527). This is like OSRS Priest in Peril, a quest that opens the way past the Salve (G58). No gate is a tool or kit the player must carry.
-9. **Expeditions in other regions.** The entrance and the exit sit inside the same region, and the last-bell walk-out (G49) ends there, like WoW instance portals that sit in their own zone.
+1. **A bump line on every border.** A band says why it stops you. Once its crossing is live, it also says what would open it, like the classic quest-focused MMO doors and gates that name what is missing. Never a silent wall (G53).
+2. **Region sound.** Each region names its own ambience beds, played with its name on first entry, like the classic quest-focused MMO music per region (G26, and dec 1369-1371's three beds by distance). Sound never carries anything alone (G27, GAME_RULES.md:269).
+3. **Falls far from home.** A far region has its own town. A fall wakes the player there once they have stood in it, like a class-based MMO hearthstone bound at the last inn (G33, G65).
+4. **Night on long trips.** The player pitches their own tent, one at a time and with no chest (SETTLEMENT 64; dec 506-510), and sleeps there or in a town (dec 1093). This is like the biome-based survival game beds, which the player builds and places (G65).
+5. **A save on a tile that turned solid.** The player is placed in the town they were last in, never put through a fall. The class-based MMO does the same when it moves a player out of a reset instance to its entrance (G52).
+6. **Map reveal by area, not by tile.** Like the class-based MMO zone maps, which uncover by subzone (G66).
+7. **The grid's outer edge.** Fog that never lifts, with a look of its own, like the biome-based survival game's world-edge waterfall and the classic quest-focused MMO ocean (G54).
+8. **Gates are mends, not keys.** A mended bridge, a ferry post put back, a thicket cleared by a clearing quest (dec 527). This is like the classic quest-focused MMO Priest in Peril, a quest that opens the way past the Salve (G58). No gate is a tool or kit the player must carry.
+9. **Expeditions in other regions.** The entrance and the exit sit inside the same region, and the last-bell walk-out (G49) ends there, like the class-based MMO instance portals that sit in their own zone.
 
 ## 4. Direction calls for the owner
 
@@ -429,7 +429,7 @@ Each item is a hole the rules leave, closed the way a known game closes it. Item
 - A landmark layer and the edge's look are still looks. So they go to the owner as stills first (dec 378), with criteria the owner can see and measure (WORKFLOW:41).
 - B2 and one mist are settled (dec 1267, 1143) and stay in every option.
 
-1. **Recommended:** add one landmark per region, drawn above the mist (a light, smoke, a tower top). Show it first as two or three phone stills, together with the grid edge's own look. Why: long walks need a goal the eye can hold (BotW towers, the WoW skyline), and B2 and one mist stay as picked.
+1. **Recommended:** add one landmark per region, drawn above the mist (a light, smoke, a tower top). Show it first as two or three phone stills, together with the grid edge's own look. Why: long walks need a goal the eye can hold (BotW towers, the class-based MMO skyline), and B2 and one mist stay as picked.
 2. B2 only: a narrow river carries the seen far bank, and nothing else is seen from afar. Why not first: beyond the valley, the only thing pulling a player along a long walk is the next pay.
 3. Landmarks by sound: a far bell or a fire heard before it is seen, on the distance beds (dec 1369-1371). Why not first: nothing important lives only in sound (G27, GAME_RULES.md:269), so sound can join a seen landmark but cannot stand in for one.
 
@@ -457,7 +457,7 @@ Nothing is built on it until then. Its art side (grounds and height carried as d
 
 1. **Recommended:** a fold may bring ground past the valley's present edge, read as the valley's own land that the mist had folded away. G7 and G22 then read "the valley" as all the ground the mist gives back. Why: no rule or rung is rewritten, and the world can grow past 48 x 49 tiles.
 2. A fold is always found inside the valley's present ground: an interior, a layer under the ruins, an older face of a known place. Why not first: the world then grows only inward, and this draft's regions, borders and crossings have nothing to open onto.
-3. The valley becomes the first region of a named land, and each region carries its own small story (OSRS kingdoms, WoW zones); G7 and G22 become "the region's". Why not: it reverses STORY 35 and 38 and rewrites the ladder's frame (GAME_RULES.md:61-63).
+3. The valley becomes the first region of a named land, and each region carries its own small story (the classic quest-focused MMO kingdoms, the class-based MMO zones); G7 and G22 become "the region's". Why not: it reverses STORY 35 and 38 and rewrites the ladder's frame (GAME_RULES.md:61-63).
 
 **D4. What is a safe place far from a town?**
 - G34's check needs a safe place within a run of every hunting tile (hazards.ts:180-208).
