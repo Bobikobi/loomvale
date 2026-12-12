@@ -119,6 +119,32 @@ export function kindOf(set: BarkSet, piece: string): Kind | undefined {
   return k ? set.kinds[k] : undefined;
 }
 
+/** The kit dithers its trunk's browns into the foliage, one pixel at a time; drawn from the wood ramp each is a bright red dot in the crown. A wood pixel with no wood among its 8 neighbours and leaf
+ * colour on half of them or more is such a speck: a leaf. Only for the pieces that hold a crown (`oakPick`); `group` is each pixel's class by the plan. */
+function specks(data: Uint8ClampedArray, w: number, h: number, group: readonly (BarkClass | null)[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < w * h; i++) {
+    if (group[i] !== 'wood') continue;
+    let wood = 0;
+    let leaf = 0;
+    let opaque = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const u = (i % w) + dx;
+        const v = Math.floor(i / w) + dy;
+        if ((!dx && !dy) || u < 0 || v < 0 || u >= w || v >= h) continue;
+        const q = v * w + u;
+        if (data[q * 4 + 3]! < 8) continue;
+        opaque++;
+        if (group[q] === 'wood') wood++;
+        else if (classOf(data[q * 4]!, data[q * 4 + 1]!, data[q * 4 + 2]!) === 'leaf') leaf++;
+      }
+    }
+    if (wood === 0 && 2 * leaf >= opaque) out.push(i);
+  }
+  return out;
+}
+
 export interface Recoloured {
   data: Uint8ClampedArray;
   /** the pixels (indices, not offsets) drawn from the wood ramp: the ones a kind's offset and a tree's variant shift */
@@ -136,10 +162,14 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
   const L0 = new Float32Array(w * h).fill(-1);
   for (let i = 0; i < w * h; i++) if (data[i * 4 + 3]! >= 8) L0[i] = labOf(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!)[0];
   const group: Record<BarkClass, [number, number][]> = { leaf: [], wood: [] };
+  const cls: (BarkClass | null)[] = [];
   for (let i = 0; i < w * h; i++) {
-    if (L0[i]! < 0) continue;
     const p = i * 4;
-    const k = pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h);
+    cls.push(L0[i]! < 0 ? null : pick(classOf(data[p]!, data[p + 1]!, data[p + 2]!), L0[i]!, Math.floor(i / w) / h));
+  }
+  if (pick === oakPick) for (const i of specks(data, w, h, cls)) cls[i] = 'leaf';
+  for (let i = 0; i < w * h; i++) {
+    const k = cls[i];
     if (!k) continue;
     const X = i % w;
     const Y = Math.floor(i / w);

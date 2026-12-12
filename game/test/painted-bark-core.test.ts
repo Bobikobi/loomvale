@@ -69,6 +69,20 @@ describe('the kit piece in the painting\'s colours', () => {
     expect(has(ramps.leaf, 2 * w + 3)).toBe(true);
   });
 
+  it('a lone brown speck in a crown is a leaf, not bark: no red dot (the art dithers its trunk\'s browns into the foliage)', () => {
+    const { data, w, h } = oak();
+    const specks = [2 * w + 2, 2 * w + 4, 4 * w + 2, 4 * w + 4];
+    for (const i of specks) data.set([110, 66, 38, 255], i * 4);
+    const r = recolour(data, w, h, 'tree_oak', set);
+    const trunk = new Set(r.trunk);
+    for (const i of specks) {
+      expect(trunk.has(i)).toBe(false);
+      expect(ramps.leaf.some((c) => c[0] === r.data[i * 4] && c[1] === r.data[i * 4 + 1] && c[2] === r.data[i * 4 + 2])).toBe(true);
+    }
+    // the trunk below stays bark, and so does a lone pixel of it that no leaves surround
+    expect(trunk.has(7 * w + 3)).toBe(true);
+  });
+
   it('a piece with no plan comes back as it was, and a berry\'s red stays', () => {
     const { data, w, h } = oak();
     expect(Array.from(recolour(data, w, h, 'standing_stone', set).data)).toEqual(Array.from(data));

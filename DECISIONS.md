@@ -6217,3 +6217,9 @@ Tree: extends the tree: the bag sizes ride the handcraft bags (`content/core/sch
 - An upload has no size menu (Download gives the file at once); older versions of an edited item sit on the edit page's history; the Trash offers no Download.
 - Invisible browsers (Xvfb) with the signed-in profiles work. Account names stay outside git; git sees aliases. Retry when: Flow's menu or listing changes.
 - Model: sonnet. Track #60. PR #1263.
+
+## 2026-12-12 ✅ A lone brown pixel among leaves is a leaf to the bark recolour: the camp oak's grid of red dots (amends 2026-12-06, the kit trees in the painting's ramps)
+**What:** `recolour` drew every wood-coloured pixel from the painting's wood ramp. The kit's crowns dither trunk browns into the foliage one pixel at a time (221 in `tree_oak`, 72 in `young_tree`, 2 in `sapling`), so each became a bright red-orange dot. A wood pixel with no wood among its 8 neighbours and leaf colour on half of them or more is now a leaf (`painted-bark-core.ts`, `specks`).
+**Found:** the line called it a plate piece; hiding the objects one at a time showed the kit prop `tree_oak`. The plate's sheets and the index flags were not the cause. The art is unchanged: the unpainted door still shows the dark brown specks of the source.
+**Check:** `tools/test/painted-bark-specks.test.ts` fails a crown piece whose recolour leaves a bark pixel alone among leaves.
+Tree: none: rendering. Model: Claude Sonnet 5.5.
