@@ -1,0 +1,37 @@
+import { describe, expect, test } from 'vitest';
+import { GATES, PAINTED_POOL, PAINTED_LIGHTS, lampLights, paintedLamps } from '../src/light.js';
+import shineData from '../src/painted-shine.json';
+
+/** The valley sits one tile in from the map's corner (painted.ts x0 = y0 = 1), so its scene px start at world 16. */
+const ORIGIN = 16;
+const heads = (shineData as unknown as Record<string, { lamps: [number, number, number][] }>)['valley-v1']!.lamps;
+const lamps = paintedLamps(heads, ORIGIN, ORIGIN);
+const everywhere = { x: -1e4, y: -1e4, width: 2e4, height: 2e4 };
+
+describe('the painted lamps light the night pool (#1204)', () => {
+  test('every lamp head in painted-shine.json is a pool light at 22:30, its pool at the post foot under the glass, its light at the glass', () => {
+    expect(heads).toHaveLength(9);
+    const lights = lampLights(lamps, 22 * 60 + 30, everywhere);
+    expect(lights).toHaveLength(heads.length);
+    for (const [x, y, foot] of heads) {
+      const at = lights.find((l) => l.x === ORIGIN + x / 4 && l.y === ORIGIN + foot / 4);
+      expect(at, `lamp ${x},${y}`).toMatchObject({ kind: 'lamp', share: 1, high: (foot - y) / 4 });
+    }
+    // the light layer's glow reads the same list: the head stands over the foot by the post's height
+    for (const [k, [x, y, foot]] of heads.entries()) expect(lamps[k]).toEqual({ x: ORIGIN + x / 4, y: ORIGIN + foot / 4, head: (foot - y) / 4 });
+  });
+
+  test('the lamps keep their hours: none by day, half at 17:00, whole by 19:00', () => {
+    expect(lampLights(lamps, 13 * 60, everywhere)).toEqual([]);
+    expect(lampLights(lamps, GATES.lamp.on, everywhere).every((l) => l.share === GATES.lamp.from)).toBe(true);
+    expect(lampLights(lamps, GATES.lamp.full, everywhere).every((l) => l.share === 1)).toBe(true);
+  });
+
+  test('a lamp whose pool cannot reach the view is left out, one at its edge stays', () => {
+    const reach = (PAINTED_POOL.radius * PAINTED_LIGHTS.lamp.reach) / 4;
+    const one = [{ x: 100, y: 100, head: 10 }];
+    const view = (x: number) => ({ x, y: 50, width: 160, height: 90 });
+    expect(lampLights(one, 1350, view(100 + reach - 1))).toHaveLength(1);
+    expect(lampLights(one, 1350, view(100 + reach + 1))).toHaveLength(0);
+  });
+});
