@@ -3,7 +3,7 @@
  * where the piece stands (the weather's share and the cloud's shade over it, painted-sun.ts). The piece's own sprite is the source, so a streamed land's piece shines once its picture is there and stops when it goes.
  */
 import * as Phaser from 'phaser';
-import { IRON_WARM, STAND_TOP, SWEEP, bandAlpha, bandShape, bandTexels, standAlpha, standShape, sunAcross, sweepAt, sweepAxisOf, underStand, wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
+import { IRON_WARM, STAND_TOP, SWEEP, bandAlpha, bandShape, bandTexels, standAlpha, standShape, sunAcross, sweepAt, restOf, underStand, wetGains, glintAlpha, glintColour, glintLift, piecesOf, shapeOf, sideOf, type Side, type ShineData, type ShineObject, type ShinePiece } from './painted-shine-core';
 
 const ART = 4;
 
@@ -24,7 +24,6 @@ interface Entry {
   across?: number;
   /** the sweep's pictures, one frame each, and what sets this piece's clock apart */
   band?: Phaser.GameObjects.Image;
-  seed: number;
   failed?: boolean;
 }
 
@@ -32,6 +31,8 @@ export class PaintedShine {
   readonly entries: Entry[] = [];
   /** the strongest glint alpha shown at the last step, per class, for a measurement */
   readonly shown: Record<string, number> = {};
+  /** the column the view rests in, and since when */
+  private readonly rest = { x: Number.NaN, since: 0 };
   /** a rig holds every band at one place of its sweep (a still picture needs a fixed phase) */
   force?: number;
 
@@ -52,8 +53,6 @@ export class PaintedShine {
         at: [origin[0] + (o.x0 + piece.rect.x + piece.rect.w / 2) / ART, origin[1] + (o.y0 + piece.rect.y + piece.rect.h / 2) / ART],
         built: '',
         tex: `painted:shine:${this.entries.length}`,
-        // a lantern's glass and its post sweep as one; the windows of one house one after another
-        seed: (piece.obj * 0.618 + (piece.cls === 'glass' && !piece.lit ? piece.rect.x * 0.07 : 0)) % 1,
       });
     }
   }
@@ -61,7 +60,7 @@ export class PaintedShine {
   /**
    * Once a frame: each glint's alpha and colour from the hour (`elev`, `sun`), and `s(x, y)` the sun strength where the piece stands. `on` false (the shine held off, or the sun down) hides them all.
    */
-  step(on: boolean, elev: number, sun: readonly number[], sl: number, s: (x: number, y: number) => number, view?: { cameraOnAxis: number; seconds: number }): void {
+  step(on: boolean, elev: number, sun: readonly number[], sl: number, s: (x: number, y: number) => number, view?: { x: number; seconds: number }): void {
     const side = sideOf(sl);
     const colour = glintColour(sun);
     const lift = glintLift(colour);
@@ -71,6 +70,7 @@ export class PaintedShine {
     const iron = Phaser.Display.Color.GetColor(...(colour.map((v, k) => Math.round(v * IRON_WARM[k]! * STAND_TOP * 255)) as [number, number, number]));
     const tint = Phaser.Display.Color.GetColor(Math.round(colour[0] * 255), Math.round(colour[1] * 255), Math.round(colour[2] * 255));
     for (const k of ['glass', 'metal', 'wet']) this.shown[k] = 0;
+    const rest = view ? restOf(this.rest, view.x, view.seconds) : 0;
     for (const e of this.entries) {
       const here = on ? s(e.at[0], e.at[1]) : 0;
       const a = on ? Math.min(1, glintAlpha(e.piece.cls, elev, sun, here) * lift) : 0;
@@ -84,7 +84,7 @@ export class PaintedShine {
         if (up) e.stand.setAlpha(h).setTint(e.piece.cls === 'metal' ? iron : lit).setDepth(e.spr.depth + 0.015);
       }
       if (e.band) {
-        const pos = view ? (this.force ?? sweepAt(view.cameraOnAxis, sweepAxisOf(...e.at), view.seconds, e.seed)) : -1;
+        const pos = view ? (this.force ?? sweepAt(view.x, e.at[0], rest)) : -1;
         const b = on && pos >= 0 ? Math.min(1, bandAlpha(e.piece.cls, elev, sun, here) * lift) : 0;
         const up = b > 0.002 && !!key && e.spr.visible;
         e.band.setVisible(up);

@@ -241,15 +241,15 @@ export function shapeOf(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: 
 
 /**
  * The sheen that moves (the owner, 07.12: a still highlight does not read at game size, a moving one does). A soft tilted band with a bright core sweeps across a piece's own reflective texels, from
- * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its phase follows the camera's position relative to the piece, with a slow clock so it also passes now and then while the figure stands.
+ * just off one side to just off the other at a steady pace (an eased one left it waiting off a piece this small for about a second). Its phase follows the view's column relative to the piece's; a slow clock moves it on only while the view rests, so it also passes now and then while the figure stands.
  * Between two sweeps there is nothing.
  */
 export const SWEEP = {
   /** the pictures one sweep is cut into */
   frames: 16,
-  /** world px of separation along the sweep axis for one cycle */
+  /** world px of walking for one cycle, more than the frame is wide */
   span: 200,
-  /** vertical motion counts half as much as sideways motion */
+  /** on the river's dashes vertical motion counts half as much as sideways motion */
   yWeight: 0.5,
   /** seconds for one cycle with the view at rest */
   seconds: 15,
@@ -365,9 +365,21 @@ export function underStand(cls: ShineClass, rgba: ArrayLike<number>, stand: Uint
 /** Project a world position in pixels onto the sweep axis. */
 export const sweepAxisOf = (x: number, y: number): number => x + SWEEP.yWeight * y;
 
-/** Where a piece's band is at a moment: 0 to 1 along its sweep, or -1 between two sweeps. `seed` sets the pieces apart. */
-export function sweepAt(cameraOnAxis: number, pieceOnAxis: number, seconds: number, seed: number): number {
-  const u = (cameraOnAxis - pieceOnAxis) / SWEEP.span + seconds / SWEEP.seconds + seed;
+/** The seconds the view has rested in one column. The sheen's clock runs only then, so a walking view carries the band by itself. `rest` is the caller's memory. */
+export function restOf(rest: { x: number; since: number }, viewX: number, seconds: number): number {
+  if (!(Math.abs(viewX - rest.x) <= 0.01) || seconds < rest.since) {
+    rest.x = viewX;
+    rest.since = seconds;
+  }
+  return seconds - rest.since;
+}
+
+/**
+ * Where a piece's band is: 0 to 1 along its sweep, or -1 between two sweeps. It is at its middle as the view's middle crosses the piece; walking back returns it.
+ * Only the column counts (world px across): a height in the sum would move the middle off the crossing. `rest` is `restOf`'s answer.
+ */
+export function sweepAt(viewX: number, pieceX: number, rest: number): number {
+  const u = (viewX - pieceX) / SWEEP.span + rest / SWEEP.seconds + SWEEP.duty / 2;
   const f = u - Math.floor(u);
   return f < SWEEP.duty ? f / SWEEP.duty : -1;
 }

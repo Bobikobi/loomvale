@@ -32,7 +32,7 @@ import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedFlecks } from './painted-flecks';
-import { faceGain, sweepAxisOf, type ShineData } from './painted-shine-core';
+import { faceGain, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
@@ -3853,7 +3853,7 @@ export class PaintedMount {
     }
     if (!this.shine) return;
     const nosun = this.hold.has('nosun');
-    const view = this.hold.has('nosweep') ? undefined : { cameraOnAxis: sweepAxisOf(cameraX, cameraY), seconds: this.waterTime };
+    const view = this.hold.has('nosweep') ? undefined : { x: cameraX, seconds: this.waterTime };
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.shine.step(true, l.elev, l.sun, l.sl, strength, view);
     this.flecks?.step(!!view && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
