@@ -90,10 +90,16 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   before `art:drafts verify` shows its drafts in the store.
   `pnpm art:stray` lists every art file under a registered worktree's `.scratch`,
   `assets/gen` or run folder whose hash is not in the index (exit 1 when any, 0 when
-  none), and `pnpm check` prints its count as a `!` line: run it before removing a
-  worktree, and push what it names. Build output (`dist*`, `*-dist`) and captures
+  none), and `pnpm check` prints its count as a `!` line. Build output (`dist*`, `*-dist`) and captures
   (`e2e*`, `shots*`, and those taken for a pick or a review: `refs`, `ref-*`,
   `stills*`, `owner-*`, `*-pick`) are regenerable and are not listed.
+
+  Use `pnpm wt:retire <worktree path> [--dry]` to remove a landed worktree. It checks for
+  tracked changes and remote branch reachability, scans that worktree with the same stray
+  rules, and lists the files and backfill command if any drafts need pushing. Use `--dry`
+  to preview removal. A successful retirement also clears a registered symlink and keeps
+  the local branch.
+
 - **Review states are the sorting.** `keep` is the library of good material;
   `reuse-parts` names the part worth cutting out; `rework` and `archive` stay
   retrievable. A drawing that fails its brief but is clean keeps a tag for its

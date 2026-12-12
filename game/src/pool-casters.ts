@@ -691,3 +691,94 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
 export function steadyCoverKey(key: string): string {
   return key.replace(/^painted:blades:(\d+):-?\d+(?::c[TS]\d+:\d+)?/, 'painted:blades:$1:~').replace(/^(painted:wind@[^#]*#\d+):-?\d+/, '$1:~');
 }
+
+/**
+ * The night's contact (track #1204, contact-shadows step 1): the ground under a standing body's feet keeps less of the pool's lift, so it stands on the ground and does not
+ * float in the light. `share` the lift taken away at the feet, fading to none `reach` art px out (counted half as far down the ground as along it, the shade lies flat);
+ * `lean` art px the shade leans away from the light that holds the feet; `band` how far over the lowest foot row a column's lowest pixel may be and still stand on the ground.
+ */
+export const CONTACT = { share: 0.7, reach: 6, lean: 2, band: 3 } as const;
+
+/** A body's contact shade on the land's art grid: `keep` the share of the pool's lift each texel keeps, 0..255, row by row over `w` x `h` from (x, y). */
+export interface ContactShade {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  keep: Uint8Array;
+  /** the light it leans from, in whole eighths of a turn (-1: straight down, a held light), for the cache */
+  turn: number;
+}
+
+/**
+ * The contact shade of body `r` (its whole mask, `mask`, before what stands in front took pixels away) under `lights`, or undefined: a lying body has none (it hugs the ground,
+ * the manager's ruling of 12.12), nor a body whose feet no light's pool reaches. The feet are each column's lowest opaque pixel within CONTACT.band of the body's lowest; the
+ * shade is darkest on them and fades out to CONTACT.reach, moved CONTACT.lean art px away from the nearest light that holds them.
+ */
+export function contactShade(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask): ContactShade | undefined {
+  const f = contactFeet(r, lights, mask);
+  return f && contactGrid(r, f);
+}
+
+/** Where a body's contact stands (contactShade's first half, cheap: its feet and the light it leans from), or undefined when it casts none. */
+export interface ContactFeet {
+  foot: Int16Array;
+  low: number;
+  turn: number;
+}
+
+export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask): ContactFeet | undefined {
+  if (r.lying || !r.count) return undefined;
+  const foot = new Int16Array(r.w);
+  let low = -1;
+  for (let i = 0; i < r.w; i++) {
+    let j = r.h - 1;
+    while (j >= 0 && !mask[j * r.w + i]) j--;
+    foot[i] = j;
+    if (j > low) low = j;
+  }
+  if (low < 0) return undefined;
+  // the nearest light whose pool holds the feet (the body's foot centre, art px of the land)
+  const fx = r.cx;
+  const fy = r.y + low;
+  let near = Infinity;
+  let from: CasterLight | undefined;
+  for (const L of lights) {
+    const d = Math.hypot(fx - L.x, fy - L.y);
+    if (d < L.R && d < near) [near, from] = [d, L];
+  }
+  if (!from) return undefined;
+  const turn = from.held || near < 1 ? -1 : (Math.round(Math.atan2(fy - from.y, fx - from.x) / (Math.PI / 4)) + 8) % 8;
+  return { foot, low, turn };
+}
+
+/** The contact shade's grid from its feet (contactShade's second half). */
+export function contactGrid(r: CasterRaster, f: ContactFeet): ContactShade {
+  const T = CONTACT;
+  const { foot, low, turn } = f;
+  const lx = turn < 0 ? 0 : Math.round(Math.cos((turn * Math.PI) / 4) * T.lean);
+  const ly = turn < 0 ? 0 : Math.round(Math.sin((turn * Math.PI) / 4) * T.lean);
+  const feet: [number, number][] = [];
+  for (let i = 0; i < r.w; i++) if (foot[i]! >= 0 && foot[i]! >= low - T.band) feet.push([r.x + i + lx, r.y + foot[i]! + ly]);
+  const pad = T.reach;
+  const x = r.x - pad + Math.min(0, lx);
+  const y = r.y + low - T.band - pad + Math.min(0, ly);
+  const w = r.w + 2 * pad + Math.abs(lx);
+  const h = T.band + 2 * pad + 1 + Math.abs(ly);
+  const keep = new Uint8Array(w * h).fill(255);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const gx = x + i;
+      const gy = y + j;
+      let d = Infinity;
+      for (const [px, py] of feet) {
+        const dy = gy - py;
+        const e = Math.hypot(gx - px, dy * 2);
+        if (e < d) d = e;
+      }
+      if (d >= T.reach) continue;
+      keep[j * w + i] = Math.round(255 * (1 - T.share * (1 - d / T.reach)));
+    }
+  }
+  return { x, y, w, h, keep, turn };
+}
