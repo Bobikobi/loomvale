@@ -11,7 +11,7 @@
 export interface Standing {
   w: number;
   h: number;
-  /** 1 where a standing piece has an opaque pixel */
+  /** 1 where a standing piece has an opaque pixel, 2 where that pixel is a window's glass (the night pool gives it no lamp light) */
   mask: Uint8Array;
   /** the outward direction of the silhouette at the pixel, times how near to an edge it lies (0 in the middle of a stand): -127 to 127 */
   nx: Int8Array;
