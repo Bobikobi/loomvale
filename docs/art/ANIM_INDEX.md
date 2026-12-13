@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 493; in game 249, draft only 63, missing 181. Cells the game asks for: 362, of which missing 91. Tagged drafts counted: 14131.
+Cells: 497; in game 249, draft only 64, missing 184. Cells the game asks for: 362, of which missing 91. Tagged drafts counted: 14159.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 20 in game, 8 draft only, 82 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -33,7 +33,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 
 | verb | front | back | side | three-quarter |
 | --- | --- | --- | --- | --- |
-| `walk` | in game (11 frames, core/chars/human_down.png); 11 draft takes | in game (11 frames, core/chars/human_up.png); 12 draft takes | in game (11 frames, core/chars/human_left.png); 17 draft takes | draft only (1 take, groups 02eb0cdc26eeb630 0421a8508557f985 0da6ce87be03b199 +14) |
+| `walk` | in game (11 frames, core/chars/human_down.png); 11 draft takes | in game (11 frames, core/chars/human_up.png); 12 draft takes | in game (11 frames, core/chars/human_left.png); 18 draft takes | draft only (1 take, groups 02eb0cdc26eeb630 0421a8508557f985 0da6ce87be03b199 +14) |
 | `strike` | in game (45 frames, core/chars/human_strike_front.png); 11 draft takes | in game (45 frames, core/chars/human_strike_back.png); 11 draft takes | in game (45 frames, core/chars/human_strike_left.png); 10 draft takes | missing |
 | `guard` | in game (9 frames, core/chars/human_guard_front.png); 8 draft takes | in game (45 frames, core/chars/human_guard_back.png); 13 draft takes | in game (55 frames, core/chars/human_guard_left.png); 9 draft takes | missing |
 | `dodge` | in game (45 frames, core/chars/human_dodge_front.png); 12 draft takes | in game (45 frames, core/chars/human_dodge_back.png); 14 draft takes | in game (45 frames, core/chars/human_dodge_left.png); 9 draft takes | missing |
@@ -66,6 +66,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `kick` | missing | missing | draft only (1 take, groups 0648e835c5e184da 4192668b3a844ec1 5d658d26e733eba5 +1) | missing |
 | `punch` | missing | missing | draft only (6 takes, groups 01a2b09fc24721e4 02a1a2317baa73c7 034cea5a7743ea28 +8) | missing |
 | `slash` | draft only (1 take, groups bda6ed7689aefa58) | draft only (1 take, groups fc0e30b3a346ab30) | draft only (1 take, groups 7f4597ecfb868140) | missing |
+| `stand` | missing | missing | draft only (2 takes) | missing |
 | `talk` | draft only (1 take, groups 2ae521e55643946c 5a4b5b50240d07ca) | missing | missing | missing |
 | `thrust` | missing | missing | draft only (1 take, groups 3ee8178a9af369ec) | missing |
 
@@ -122,7 +123,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `fish` | in game (45 frames, core/chars/skeleton_fish_front.png); 3 draft takes | in game (45 frames, core/chars/skeleton_fish_back.png); 3 draft takes | in game (45 frames, core/chars/skeleton_fish_left.png); 5 draft takes |
 | `pickup` | in game (9 frames, core/chars/skeleton_pickup_front.png); 4 draft takes | in game (45 frames, core/chars/skeleton_pickup_back.png); 4 draft takes | in game (44 frames, core/chars/skeleton_pickup_left.png); 3 draft takes |
 | `dig` | draft only (5 takes, groups 0bc3b668a121a18e 4281b26d2786a63c 4d3a24b8c1c43d4f +1) | draft only (2 takes) | in game (8 frames, core/chars/skeleton_dig_left.png); 6 draft takes |
-| `carry` | in game (9 frames, core/chars/skeleton_carry_front.png); 4 draft takes | in game (9 frames, core/chars/skeleton_carry_back.png); 4 draft takes | in game (9 frames, core/chars/skeleton_carry_left.png); 4 draft takes |
+| `carry` | in game (9 frames, core/chars/skeleton_carry_front.png); 5 draft takes | in game (9 frames, core/chars/skeleton_carry_back.png); 5 draft takes | in game (9 frames, core/chars/skeleton_carry_left.png); 5 draft takes |
 | `throw` | in game (9 frames, core/chars/skeleton_throw_front.png); 4 draft takes | in game (9 frames, core/chars/skeleton_throw_back.png); 3 draft takes | in game (9 frames, core/chars/skeleton_throw_left.png); 4 draft takes |
 | `push` | in game (9 frames, core/chars/skeleton_push_front.png); 2 draft takes | in game (9 frames, core/chars/skeleton_push_back.png); 3 draft takes | in game (9 frames, core/chars/skeleton_push_left.png); 4 draft takes |
 | `lift` | in game (9 frames, core/chars/skeleton_lift_front.png); 3 draft takes | in game (9 frames, core/chars/skeleton_lift_back.png); 3 draft takes | in game (9 frames, core/chars/skeleton_lift_left.png); 3 draft takes |

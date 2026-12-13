@@ -1,14 +1,14 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 493,
+  "cells": 497,
   "in game": 249,
-  "draft only": 63,
-  "missing": 181,
+  "draft only": 64,
+  "missing": 184,
   "asked": 362,
   "askedMissing": 91
  },
- "tagged_drafts": 14131,
+ "tagged_drafts": 14159,
  "required": [
   {
    "gap": "B4",
@@ -443,7 +443,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_left.png",
-     "takes": 17,
+     "takes": 18,
      "groups": [
       "009822197fcbbe79",
       "00b9de463da7ef5a",
@@ -3967,6 +3967,50 @@
     },
     {
      "body": "human",
+     "verb": "stand",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
+     "view": "side",
+     "state": "draft only",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 2,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "stand",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
      "verb": "talk",
      "view": "front",
      "state": "draft only",
@@ -7108,7 +7152,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "06dc7d9c6085ba04",
       "236cf8db55ea689f",
@@ -7124,7 +7168,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "05fd862191ebc27f",
       "161abd0183c55edb",
@@ -7145,7 +7189,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0e012de1b2109f86",
       "120a677a87ac5d41",

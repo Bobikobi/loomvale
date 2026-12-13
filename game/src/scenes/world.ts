@@ -108,7 +108,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bang
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { soundscape } from '../soundscape';
+import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
@@ -1830,11 +1830,13 @@ export class WorldScene extends Phaser.Scene {
       f.stage = stage;
     }
     // beside a fire burning at night: in its light, cut out of the haze and the frame like the player, and warm
+    // a person the night pool lights as a body (townCasters) takes the fire's warmth from it and no tint of their own, as she does on a painted land (review of #1311)
+    let pooled: Set<object> | undefined;
     for (const n of this.fireSide) {
       const lit = this.night > 0 && fireBurns(s.state, n.fire, s.tick);
       if (n.cut.visible === lit) continue;
       n.cut.setVisible(lit);
-      if (lit) n.img.setTint(LIGHT.tint);
+      if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
       else n.img.clearTint();
     }
   }
@@ -3196,9 +3198,21 @@ export class WorldScene extends Phaser.Scene {
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
-      sound.weather(this.rainNow, wind, this.room !== undefined);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn());
+      sound.weather(this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
+    }
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.rainNow, this.room !== undefined, app.perf?.settings);
+    this.room?.setFlash(flash);
+    if (this.grade) this.grade.setFlash(flash);
+    else {
+      // Fold the light into the existing hour tint, including on the canvas renderer.
+      const shade = this.light ? 0 : shadeAt(this.night);
+      const alpha = shade * (1 - flash) + flash;
+      const white = alpha > 0 ? flash / alpha : 0;
+      const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
+      this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha);
     }
     this.hopFrame(s);
     this.walk(s, real);
@@ -3670,7 +3684,10 @@ export class WorldScene extends Phaser.Scene {
     this.look = agrees(look, facing) ? look : facing;
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
-    for (const tile of this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs)) {
+    const { x, y, walked } = this.body;
+    const tiles = this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
@@ -4820,13 +4837,15 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Asks for the maps of the sheets she and the animals show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
+   * Asks for the maps of the sheets she, the animals, the kit's pieces and the town's people show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
    * update, not only from the night's pool: the day's sun reads the same maps, and a day with no lantern lit has no pool (review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
     for (const o of this.kitCasters()) n.of(o.texture.key);
+    // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
+    for (const p of this.people) n.of(p.texture.key);
     return n.of(this.player.texture.key);
   }
 
@@ -4845,7 +4864,7 @@ export class WorldScene extends Phaser.Scene {
       if (!g.visible || g.alpha <= 0 || !n.has(g.texture.key)) continue;
       // a piece the hour lights, or a light itself: a fire once the pool lights it (fireCasts), a lamp's post
       const sheet = sheetKeyOf(g.texture.key);
-      // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body or not at all
+      // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body (townCasters) or not at all
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
       // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
       // ground's lift under the pool would light its drawn colours a second time
@@ -4863,14 +4882,24 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player and the animals a light reaches, each once its sheet's map is here
-   * (`askNormals`), back to front.
+   * The town's people standing in the world (the elder, the trader: `people`), lit as a body by the night's pool like the figure once their sheet's map is here (night-face-backlit,
+   * #1204): before, they took the ground's light under each pixel, so a lit window or a lamp's head behind one lit the crown over a dark face. `?hold=nopeoplecast` leaves them so.
+   */
+  private townCasters(): readonly Standing[] {
+    if (!app.painted?.baseMode || this.noKitNormals || app.painted.hold.has('nopeoplecast')) return [];
+    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    return this.people.filter((p) => n.has(p.texture.key));
+  }
+
+  /**
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
+   * map is here (`askNormals`), back to front.
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.kitCasters()]) {
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters()]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = n.of(spr.texture.key);
