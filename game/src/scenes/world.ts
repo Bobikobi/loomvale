@@ -3156,6 +3156,17 @@ export class WorldScene extends Phaser.Scene {
       this.showSignatures(s);
       this.hearPlace(s);
     }
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.rainNow, this.room !== undefined, app.perf?.settings);
+    this.room?.setFlash(flash);
+    if (this.grade) this.grade.setFlash(flash);
+    else {
+      // Fold the light into the existing hour tint, including on the canvas renderer.
+      const shade = this.light ? 0 : shadeAt(this.night);
+      const alpha = shade * (1 - flash) + flash;
+      const white = alpha > 0 ? flash / alpha : 0;
+      const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
+      this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha);
+    }
     this.hopFrame(s);
     this.walk(s, real);
     this.releaseStones(this.time.now);
@@ -3611,7 +3622,10 @@ export class WorldScene extends Phaser.Scene {
     this.look = agrees(look, facing) ? look : facing;
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
-    for (const tile of this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs)) {
+    const { x, y, walked } = this.body;
+    const tiles = this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);

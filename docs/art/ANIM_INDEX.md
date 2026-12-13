@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 493; in game 249, draft only 63, missing 181. Cells the game asks for: 362, of which missing 91. Tagged drafts counted: 14134.
+Cells: 497; in game 249, draft only 64, missing 184. Cells the game asks for: 362, of which missing 91. Tagged drafts counted: 14180.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 20 in game, 8 draft only, 82 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -33,7 +33,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 
 | verb | front | back | side | three-quarter |
 | --- | --- | --- | --- | --- |
-| `walk` | in game (11 frames, core/chars/human_down.png); 11 draft takes | in game (11 frames, core/chars/human_up.png); 12 draft takes | in game (11 frames, core/chars/human_left.png); 17 draft takes | draft only (1 take, groups 02eb0cdc26eeb630 0421a8508557f985 0da6ce87be03b199 +14) |
+| `walk` | in game (11 frames, core/chars/human_down.png); 11 draft takes | in game (11 frames, core/chars/human_up.png); 12 draft takes | in game (11 frames, core/chars/human_left.png); 19 draft takes | draft only (1 take, groups 02eb0cdc26eeb630 0421a8508557f985 0da6ce87be03b199 +14) |
 | `strike` | in game (45 frames, core/chars/human_strike_front.png); 11 draft takes | in game (45 frames, core/chars/human_strike_back.png); 11 draft takes | in game (45 frames, core/chars/human_strike_left.png); 10 draft takes | missing |
 | `guard` | in game (9 frames, core/chars/human_guard_front.png); 8 draft takes | in game (45 frames, core/chars/human_guard_back.png); 13 draft takes | in game (55 frames, core/chars/human_guard_left.png); 9 draft takes | missing |
 | `dodge` | in game (45 frames, core/chars/human_dodge_front.png); 12 draft takes | in game (45 frames, core/chars/human_dodge_back.png); 14 draft takes | in game (45 frames, core/chars/human_dodge_left.png); 9 draft takes | missing |
@@ -66,6 +66,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `kick` | missing | missing | draft only (1 take, groups 0648e835c5e184da 4192668b3a844ec1 5d658d26e733eba5 +1) | missing |
 | `punch` | missing | missing | draft only (6 takes, groups 01a2b09fc24721e4 02a1a2317baa73c7 034cea5a7743ea28 +8) | missing |
 | `slash` | draft only (1 take, groups bda6ed7689aefa58) | draft only (1 take, groups fc0e30b3a346ab30) | draft only (1 take, groups 7f4597ecfb868140) | missing |
+| `stand` | missing | missing | draft only (2 takes) | missing |
 | `talk` | draft only (1 take, groups 2ae521e55643946c 5a4b5b50240d07ca) | missing | missing | missing |
 | `thrust` | missing | missing | draft only (1 take, groups 3ee8178a9af369ec) | missing |
 

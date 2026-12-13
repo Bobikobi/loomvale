@@ -1,4 +1,5 @@
 /** Lazy, self-contained sound system for Loomvale's music, ambience, and cues. */
+import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer } from './beds';
 import { Crackle } from './crackle';
@@ -6,9 +7,12 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import type { NatureFrame } from './nature-schedule';
+import { THUNDER_RAIN, type NatureFrame } from './nature-schedule';
+import { LightningClock } from '../lightning';
+import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
 import { playSfx } from './sfx';
+import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
@@ -59,11 +63,14 @@ export interface SoundApi {
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
+  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
+  /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
+  storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
@@ -76,6 +83,8 @@ export interface SoundApi {
 
 let context: ReturnType<typeof createContext> | null = null;
 let graph: AudioGraph | null = null;
+const lightning = new LightningClock();
+const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
 let wasUnlocked = false;
@@ -172,6 +181,7 @@ function installVisibility(): void {
   if (!page) return;
   visibilityInstalled = true;
   page.addEventListener('visibilitychange', () => {
+    if (page.hidden) lightning.reset();
     if (!context) return;
     if (page.hidden) {
       graph?.nature.reset();
@@ -213,6 +223,7 @@ function unlock(): void {
 }
 
 function installUnlock(target?: EventTarget): void {
+  installVisibility();
   const actual = target ?? (typeof document === 'undefined' ? undefined : document);
   if (!actual || unlockTargets.has(actual)) return;
   unlockTargets.add(actual);
@@ -260,6 +271,29 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   lastPlayed = id;
 }
 
+function footsteps(
+  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter,
+): void {
+  if (to.walked <= from.walked || !context || context.state !== 'running' || isMuted || !graph) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const contacts = footfallsBetween(from.walked, to.walked, tilePx);
+  if (!contacts.length) return;
+  // Each body has its own variation, derived from distance without keeping per-body audio state.
+  const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
+  let at = context.currentTime;
+  for (const walked of contacts) {
+    const along = (walked - from.walked) / (to.walked - from.walked);
+    const x = Math.floor((from.x + (to.x - from.x) * along) / tilePx);
+    const y = Math.floor((from.y + (to.y - from.y) * along) / tilePx);
+    const voice = stepVoiceAt(ground, restored, x, y);
+    if (voice === 'none') continue;
+    const contact = Math.round(walked / (tilePx / 2));
+    playStep(context, graph.effects, voice, seed + contact, running, at, body);
+    // A slow frame can deliver two contacts together. Give each its own onset.
+    at += running ? 0.03 : 0.04;
+  }
+}
+
 function bed(id: BedId, level: number, pan = 0): void {
   loadPreference();
   bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan };
@@ -267,6 +301,7 @@ function bed(id: BedId, level: number, pan = 0): void {
 }
 
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void {
+  if (!nature) lightning.reset();
   rainRequest = Math.max(0, Math.min(1, rain));
   windRequest = Math.max(0, Math.min(1, wind));
   shelterRequest = sheltered;
@@ -274,6 +309,20 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.beds.setWeather(rainRequest, windRequest, sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
   }
+}
+
+function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+  if (globalThis.document?.hidden) {
+    lightning.reset();
+    return 0;
+  }
+  const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
+  const reduced = motionReduced(settings, phoneAsksReducedMotion());
+  const { lift, thunder } = lightning.update(seed, tick, rain, performance.now(), sheltered, reduced, audible !== undefined);
+  audible?.updateThunder(thunder, sheltered);
+  const next = lightning.nextStrike;
+  if (next && rain >= THUNDER_RAIN && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  return lift;
 }
 
 function crackle(level: number, pan = 0): void {
@@ -301,6 +350,7 @@ function ambience(kind: AmbienceKind | null): void {
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
+  if (muted) lightning.silence();
   writeMuted(storage(), muted);
   if (!context || !graph) return;
   if (muted) graph.nature.reset();
@@ -363,9 +413,11 @@ export const sound: SoundApi = {
   music,
   jingle,
   sfx,
+  footsteps,
   ambience,
   bed,
   weather,
+  storm,
   crackle,
   level,
   get muted() {
