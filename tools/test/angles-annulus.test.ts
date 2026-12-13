@@ -183,6 +183,12 @@ describe('the command line', () => {
     expect(Math.abs(Number(m![1]) - 30)).toBeLessThan(1.5);
   }, 60_000);
 
+  it('refuses a missing or bad value for --every and --init instead of falling back silently', () => {
+    expect(cli('--video', 'x.mp4', '--every', '0').status).toBe(2);
+    expect(cli('--video', 'x.mp4', '--init').stderr).toMatch(/--init takes four numbers/);
+    expect(cli('--video', 'x.mp4', '--init', '--ring').status).toBe(2);
+  }, 60_000);
+
   it('does not give the opaque picture a number: a frame of a video has no cutout, so --measure warns and points at --video', () => {
     if (!hasFfmpeg) return;
     const f = render({ pitch: 30, kind: 'ring' });

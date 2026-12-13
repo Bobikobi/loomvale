@@ -44,7 +44,9 @@ function parseInit(s: string | undefined): Ellipse | undefined {
 async function video(clip: string): Promise<number> {
   const ei = args.indexOf('--every');
   const every = ei >= 0 ? Number(args[ei + 1]) : METHOD.every;
+  if (!Number.isInteger(every) || every < 1) throw new Error('--every takes a whole number of frames, 1 or more');
   const ii = args.indexOf('--init');
+  if (ii >= 0 && (args[ii + 1] === undefined || args[ii + 1]!.startsWith('--'))) throw new Error('--init takes four numbers: centre x, centre y, semi-long, semi-short (pixels of the frame)');
   const init = parseInit(ii >= 0 ? args[ii + 1] : undefined);
   const start: StartMode = args.includes('--ring') ? 'ring' : args.includes('--invert') ? 'platform-invert' : 'platform';
   const frames = await sampleFrames(clip, every);
