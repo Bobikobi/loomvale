@@ -1817,11 +1817,13 @@ export class WorldScene extends Phaser.Scene {
       f.stage = stage;
     }
     // beside a fire burning at night: in its light, cut out of the haze and the frame like the player, and warm
+    // a person the night pool lights as a body (townCasters) takes the fire's warmth from it and no tint of their own, as she does on a painted land (review of #1311)
+    let pooled: Set<object> | undefined;
     for (const n of this.fireSide) {
       const lit = this.night > 0 && fireBurns(s.state, n.fire, s.tick);
       if (n.cut.visible === lit) continue;
       n.cut.setVisible(lit);
-      if (lit) n.img.setTint(LIGHT.tint);
+      if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
       else n.img.clearTint();
     }
   }
@@ -4756,13 +4758,15 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Asks for the maps of the sheets she and the animals show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
+   * Asks for the maps of the sheets she, the animals, the kit's pieces and the town's people show (the first ask of a sheet fetches it, normal-maps.ts) and gives hers once it has come. Called every frame from
    * update, not only from the night's pool: the day's sun reads the same maps, and a day with no lantern lit has no pool (review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
     for (const o of this.kitCasters()) n.of(o.texture.key);
+    // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
+    for (const p of this.people) n.of(p.texture.key);
     return n.of(this.player.texture.key);
   }
 

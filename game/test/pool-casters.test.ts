@@ -217,7 +217,9 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
       base = Math.min(base, t1 - t0);
       lit = Math.min(lit, t2 - t1);
     }
-    expect(lit / base).toBeLessThan(RATIO_BAR);
+    // a coarse timer can read the raster as 0 ms: the baseline is floored at a twentieth of a ms, and a loose ceiling in ms stays beside the ratio
+    expect(lit / Math.max(base, 0.05)).toBeLessThan(RATIO_BAR);
+    expect(lit).toBeLessThan(50);
   });
 });
 
