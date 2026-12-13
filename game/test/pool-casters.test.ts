@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { SQUASH } from '../src/ring';
 import { describe, expect, test } from 'vitest';
 
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
@@ -65,7 +66,7 @@ describe('the pool under a lit body is a smooth slope (#1204)', () => {
         let round = 0;
         for (let k = 0; k < 64; k++) {
           const th = (k / 64) * 2 * Math.PI;
-          round += paintedPoolTexel(Math.floor(c + (d + 0.5) * Math.cos(th)), Math.floor(c + (d + 0.5) * Math.sin(th)), c, R);
+          round += paintedPoolTexel(Math.floor(c + (d + 0.5) * Math.cos(th)), Math.floor(c + (d + 0.5) * SQUASH * Math.sin(th)), c, R);
         }
         stepped += round / 64;
         n++;
@@ -128,7 +129,8 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
 
   test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the mean smooth level a body with no map takes over the same pixels', () => {
     const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
-    for (const fire of [[light(140, 200)], [light(100, 240)], [light(70, 150)], [light(100, 160, true)]]) {
+    // the pool lies at the camera's slant (SQUASH): a light d art px of ground before or behind the feet (row 200) stands d x SQUASH from them on screen
+    for (const fire of [[light(140, 200)], [light(100, 200 + 40 * SQUASH)], [light(70, 200 - 50 * SQUASH)], [light(100, 200 - 40 * SQUASH, true)]]) {
       const ready = readyLights(r, fire);
       let sum = 0;
       let flat = 0;
@@ -676,5 +678,33 @@ describe('the night contact under a standing body (track #1204 contact step 1)',
     // a light on the right pushes the darkest column left of the body's own right edge, and the other way round
     expect(keepAt(right, 101, 109)).toBeLessThan(keepAt(left, 101, 109));
     expect(keepAt(left, 106, 109)).toBeLessThan(keepAt(right, 106, 109));
+  });
+});
+
+describe('the lit bodies and the contact read the pool at the camera\'s slant (track #1204)', () => {
+  const flat = sheet(6, 10, [0, 0, 1]);
+  const footLevel = (fx: number, fy: number, L: CasterLight): number => {
+    const r = rasterCaster(view(6, 10, fx, fy), flat, 4, 0, 0);
+    const levels = new Float32Array(1);
+    lightCaster(r, (r.h - 1) * r.w + 3, [L], levels);
+    return levels[0]!;
+  };
+
+  test('a body drawn r x SQUASH above the light is lit as one r to its side', () => {
+    const L: CasterLight = { x: 100, y: 200, R: 120, held: false };
+    for (const r of [20, 40, 70]) {
+      const above = footLevel(100, 200 - r * SQUASH, L);
+      const side = footLevel(100 + r, 200, L);
+      expect(side).toBeGreaterThan(0);
+      expect(Math.abs(above - side)).toBeLessThan(0.03);
+    }
+  });
+
+  test('the contact\'s reach is the pool\'s: in at 0.9 of the radius down x SQUASH, out at 1.1, and across at the full radius', () => {
+    const body: CasterRaster = { x: 100, y: 100, w: 6, h: 10, foot: 110, mask: new Uint8Array(60).fill(1), n: new Float32Array(180), cx: 103, cy: 105, count: 60 };
+    const lamp = (x: number, y: number): CasterLight => ({ x, y, R: 120, held: false });
+    expect(contactShade(body, [lamp(103, 109 + 0.9 * 120 * SQUASH)])).toBeDefined();
+    expect(contactShade(body, [lamp(103, 109 + 1.1 * 120 * SQUASH)])).toBeUndefined();
+    expect(contactShade(body, [lamp(103 + 0.9 * 120, 109)])).toBeDefined();
   });
 });

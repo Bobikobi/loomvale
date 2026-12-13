@@ -9,6 +9,7 @@
  * of them, so the pass takes a light's strength away and never doubles it. All numbers are whole steps (a sixteenth of a turn, a tenth of a height, a quarter of a share), so a walk reuses few shadows.
  */
 import { type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
+import { SQUASH } from './ring';
 import { bayerAt } from './standing';
 import { PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
 
@@ -60,7 +61,8 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     if (l.held || l.radius <= 0) continue;
     const dx = x - l.x;
     const dy = y - l.y;
-    const d = Math.hypot(dx, dy);
+    // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep): she casts from a light whose pool holds her
+    const d = Math.hypot(dx, dy / SQUASH);
     const r = l.radius / 4;   // the pool's radius is in art px, the world's in px
     if (d < HER_SHADOW.post || d >= r) continue;
     // the pool's own step where she stands (art px about the pool's centre): the share of the core's light the ground holds there

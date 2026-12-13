@@ -5,6 +5,7 @@ vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: '
 import { LightLayer, NIGHT_THICK } from '../src/light-layer';
 import { planeTint } from '../src/cast-layer';
 import { HEAD_GLOW, tableOf, type LightKey } from '../src/light';
+import { SQUASH } from '../src/ring';
 
 /** a render texture that keeps the commands since its last clear/fill (what it holds), and counts its renders */
 class Rec {
@@ -146,4 +147,14 @@ test('a night sun lays the footprint across the ground, so a light level with a 
   expect(s?.thick).toBe(NIGHT_THICK);
   // the pool's contact is the ground's at the feet: the cast lays none of its own (cast.ts Sun.soft)
   expect(s?.soft).toBe(true);
+});
+
+describe('the night sun\'s gate is the pool\'s reach at the camera\'s slant (track #1204)', () => {
+  test('a lamp casts on feet 0.9 of its radius down x SQUASH or 0.9 across, and not on feet 0.6 of it straight down on screen', () => {
+    const n = night();
+    // the lamp at (420, 90), its pool 1.5 tiles across: 24 world px
+    expect(n.layer.nightSun(420, 90 + 0.9 * 24 * SQUASH, 1350, 0.3)).toBeDefined();
+    expect(n.layer.nightSun(420 + 0.9 * 24, 90, 1350, 0.3)).toBeDefined();
+    expect(n.layer.nightSun(420, 90 + 0.6 * 24, 1350, 0.3)).toBeUndefined();
+  });
 });
