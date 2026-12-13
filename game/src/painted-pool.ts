@@ -24,7 +24,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -266,6 +266,10 @@ export class PaintedPool {
   noPieceShade = false;
   /** a measure's lever (`hold=norim`): a painted piece's rim takes the body's light as before the lamp line (pool-casters.ts rimOf), the before of its pairs */
   noRim = false;
+  /** hold=noglass: a lamp's lit glass shows as any surface by night, the before of the glass pairs (a measure's lever) */
+  noGlass = false;
+  /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
+  private glassLit: { tint: readonly number[]; burn: number }[] = [];
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
   readonly laid = new Set<object>();
   /** the shadows' texels laid over the map (pool-casters.ts shadePatch) */
@@ -405,6 +409,7 @@ export class PaintedPool {
       this.counters.resize++;
     }
     this.lastLights.length = 0;
+    this.glassLit.length = 0;
     const at: (readonly [number, number])[] = [];
     const gains: number[][] = [];
     const radii: number[] = [];
@@ -416,6 +421,8 @@ export class PaintedPool {
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(now.radius);
       gains.push(poolGain(world.base, world.night * now.strength * (l.share ?? 1), row.lamp));
+      const most = Math.max(...row.lamp);
+      this.glassLit.push({ tint: row.lamp.map((v) => v / most), burn: l.share ?? 1 });
       this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
@@ -427,7 +434,7 @@ export class PaintedPool {
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, world.night) : [];
-    const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}`;
+    const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
     if (key === this.drawn) return;
     this.drawn = key;
     // her contact and her shadows are the last drawing's: none when no body is lit
@@ -748,7 +755,7 @@ export class PaintedPool {
 
   /** What a body's texture was filled for: its frame and place, the lights, whether it is a lamp's post and whether the rims are left the ground's light (the one key fillCaster stamps and the steady pieces are read fresh by). */
   private shownOf(cs: PoolCaster, place: string, lightsKey: string): string {
-    return `${place};${lightsKey}${cs.post ? ';post' : ''}${this.noRim ? ';norim' : ''}`;
+    return `${place};${lightsKey}${cs.post ? ';post' : ''}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
   }
 
   /**
@@ -781,7 +788,11 @@ export class PaintedPool {
       ct.place = place;
     }
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
-    const body = (this.bodyLight = lightBody(r, readyLights(r, lights, cs.post === true), this.bodyLight));
+    const ready = readyLights(r, lights, cs.post === true);
+    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight));
+    // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
+    const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own) : -1;
+    const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
     // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
     const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
     if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
@@ -796,7 +807,16 @@ export class PaintedPool {
         const k = j * r.w + i;
         if (!r.mask[k] || rim?.[k]) continue;
         // a flame's pixel shows as drawn, held under white as the rest
-        const t = r.glow?.[k] ? (glow ??= glowTexel(base, PAINTED_POOL.passes)) : casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n, keep);
+        let t: number;
+        if (r.glow?.[k]) t = glow ??= glowTexel(base, PAINTED_POOL.passes);
+        else {
+          t = casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n, keep);
+          // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
+          if (lit && r.glass![k]) {
+            const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, PAINTED_POOL.passes, r.glass![k] === 2);
+            t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, LIFT);
+          }
+        }
         out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top) : t;
       }
     }

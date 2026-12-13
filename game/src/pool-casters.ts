@@ -11,7 +11,7 @@ import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, GLASS, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -25,6 +25,8 @@ export interface SheetMaps {
   colours?: SheetColours;
   /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, the sheet's emissive mask): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
+  /** a lamp's lit glass (`aw` x `ah`: 1 a pixel of the emitters file's box on a painted lamp, 2 one of its palest, the flame's heart): while its own light burns it shows at the light's colour by its painted lightness, its heart as painted (`glassTexel`) */
+  glass?: Uint8Array;
   /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
   full?: boolean;
 }
@@ -87,6 +89,31 @@ export function glowTexel(base: readonly number[], passes: number): number {
   return (0xff000000 | (b(2) << 16) | (b(1) << 8) | b(0)) >>> 0;
 }
 
+/**
+ * The texel of a lamp's lit glass while its light burns (the owner 13.12 23:0x; the manager's glass bars of 14.12): the glass shows its painted lightness at the light's colour,
+ * `tint` (the light's colour over its brightest channel, times how far it burns, 0 to 1), never a flat fill, so its panes, bars and frame keep their drawing; at 0 it is the
+ * night's colour as any surface. A pixel of the flame's heart (`heart`, GLASS.core) shows its painted colour instead. The lift per channel that turns the drawn colour `c` (three from `ci`) under the night's light `base` into that colour, as far as the map can.
+ */
+export function glassTexel(c: Float32Array, ci: number, base: readonly number[], tint: readonly number[], burn: number, passes: number, heart = false): number {
+  const luma = 0.299 * c[ci]! + 0.587 * c[ci + 1]! + 0.114 * c[ci + 2]!;
+  const b = (k: number) => {
+    const night = c[ci + k]! * base[k]!;
+    const lit = heart ? c[ci + k]! : Math.min(1, luma * GLASS.gain * tint[k]!);
+    const want = night + (lit - night) * burn;
+    return backLift(want, 1 / Math.max(1e-3, night), passes);
+  };
+  return (0xff000000 | (b(2) << 16) | (b(1) << 8) | b(0)) >>> 0;
+}
+
+/**
+ * Of two texels for the drawn colour `c` (three from `ci`) under the night's light `base`, the one that shows it warmer (red less blue, through `lift`, liftTable): a lit glass
+ * takes the light's colour only as far as its own lit painting falls short of it, so a glass already painted as a flame keeps its orange (the 14.12 probe).
+ */
+export function warmerTexel(a: number, b: number, c: Float32Array, ci: number, base: readonly number[], lift: Float32Array): number {
+  const warm = (t: number) => c[ci]! * base[0]! * lift[t & 0xff]! - c[ci + 2]! * base[2]! * lift[(t >>> 16) & 0xff]!;
+  return warm(b) > warm(a) ? b : a;
+}
+
 /** What the pool reads of a sprite in a frame: its bounds in world px, its frame's rectangle in the sheet, whether it is flipped, and its feet (world px). */
 export interface CasterView {
   bx: number;
@@ -135,6 +162,8 @@ export interface CasterRaster {
   c?: Float32Array;
   /** 1 where the texel's centre shows a pixel that is a light itself (`SheetMaps.glow`); absent on a sheet with none */
   glow?: Uint8Array;
+  /** 1 where the texel's centre shows a lamp's lit glass (`SheetMaps.glass`); absent on a sheet with none */
+  glass?: Uint8Array;
   /** it lies on the ground (CasterView.lying) */
   lying?: boolean;
 }
@@ -183,6 +212,10 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     if (!r.glow || r.glow.length < size) r.glow = new Uint8Array(Math.max(size, r.mask.length));
     r.glow.fill(0, 0, size);
   } else r.glow = undefined;
+  if (maps.glass) {
+    if (!r.glass || r.glass.length < size) r.glass = new Uint8Array(Math.max(size, r.mask.length));
+    r.glass.fill(0, 0, size);
+  } else r.glass = undefined;
   let ax = 0;
   let ay = 0;
   let an = 0;
@@ -227,6 +260,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const k = j * w + i;
       r.mask[k] = 1;
       if (r.glow) r.glow[k] = maps.glow![at]!;
+      if (r.glass) r.glass[k] = maps.glass![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
       r.n[k * 3] = v.flipX ? -sx : sx;
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;

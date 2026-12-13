@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -652,7 +652,11 @@ describe('a lamp lights its own post, bounded (#1204, the owner 13.12 23:0x)', (
   const row = (s: Float32Array, j: number) => {
     let sum = 0;
     let n = 0;
-    for (let i = 1; i < body.w; i++) if (body.mask[j * body.w + i]) (sum += at(s, i, j)), n++;
+    for (let i = 1; i < body.w; i++) {
+      if (!body.mask[j * body.w + i]) continue;
+      sum += at(s, i, j);
+      n++;
+    }
     expect(n).toBeGreaterThan(0);
     return sum / n;
   };
@@ -760,5 +764,72 @@ describe('the lit bodies and the contact read the pool at the camera\'s slant (t
     expect(contactShade(body, [lamp(103, 109 + 0.9 * 120 * SQUASH)])).toBeDefined();
     expect(contactShade(body, [lamp(103, 109 + 1.1 * 120 * SQUASH)])).toBeUndefined();
     expect(contactShade(body, [lamp(103 + 0.9 * 120, 109)])).toBeDefined();
+  });
+});
+
+describe('a lamp\'s lit glass by night (#1204, the manager\'s glass bars 14.12)', () => {
+  const passes = PAINTED_POOL.passes;
+  const lift = liftTable(passes);
+  const base = [0.32, 0.34, 0.45];
+  const tint = [1, 0.744, 0.385];
+  // what the pixel shows: its drawn colour under the night's light times the texel's lift, per channel
+  const shown = (c: Float32Array, t: number) => [0, 1, 2].map((k) => c[k]! * base[k]! * lift[(t >>> (8 * k)) & 0xff]!);
+  const pale = Float32Array.from([248, 237, 200].map((v) => v / 255));
+  const amber = Float32Array.from([236, 214, 136].map((v) => v / 255));
+  const bar = Float32Array.from([70, 60, 50].map((v) => v / 255));
+
+  test('out (burn 0) it is the night\'s colour as any surface: no lift', () => {
+    expect(glassTexel(pale, 0, base, tint, 0, passes) & 0xffffff).toBe(0);
+  });
+
+  test('lit, a glass painted near white and one painted amber show one colour, the light\'s, within 15 of red less blue', () => {
+    const a = shown(pale, glassTexel(pale, 0, base, tint, 1, passes)).map((v) => Math.min(255, v * 255));
+    const b = shown(amber, glassTexel(amber, 0, base, tint, 1, passes)).map((v) => Math.min(255, v * 255));
+    expect(Math.abs(a[0]! - a[2]! - (b[0]! - b[2]!))).toBeLessThanOrEqual(15);
+    for (const s of [a, b]) {
+      expect(s[0]).toBeGreaterThan(s[1]!);
+      expect(s[1]).toBeGreaterThan(s[2]!);
+    }
+  });
+
+  test('a tint, never a flat fill: a dark bar across the glass stays dark, a pane stays bright', () => {
+    const p = shown(pale, glassTexel(pale, 0, base, tint, 1, passes));
+    const d = shown(bar, glassTexel(bar, 0, base, tint, 1, passes));
+    expect(d[0]!).toBeLessThan(p[0]! * 0.5);
+  });
+
+  test('half lit (the hour\'s fade) lies between out and lit on every channel', () => {
+    const out = shown(pale, glassTexel(pale, 0, base, tint, 0, passes));
+    const half = shown(pale, glassTexel(pale, 0, base, tint, 0.5, passes));
+    const lit = shown(pale, glassTexel(pale, 0, base, tint, 1, passes));
+    for (const k of [0, 1]) {
+      expect(half[k]!).toBeGreaterThan(out[k]!);
+      expect(half[k]!).toBeLessThan(lit[k]!);
+    }
+  });
+});
+
+describe('the flame\'s heart in a lit glass keeps its painted colour (#1204, the 14.12 probe)', () => {
+  test('lit, a heart pixel shows as drawn; out, it is the night\'s as any surface', () => {
+    const passes = PAINTED_POOL.passes;
+    const lift = liftTable(passes);
+    const base = [0.32, 0.34, 0.45];
+    const white = Float32Array.from([250, 245, 225].map((v) => v / 255));
+    const t = glassTexel(white, 0, base, [1, 0.744, 0.385], 1, passes, true);
+    const s = [0, 1, 2].map((k) => white[k]! * base[k]! * lift[(t >>> (8 * k)) & 0xff]!);
+    for (const k of [0, 1, 2]) expect(Math.abs(s[k]! - white[k]!)).toBeLessThan(0.02);
+    expect(glassTexel(white, 0, base, [1, 0.744, 0.385], 0, passes, true) & 0xffffff).toBe(0);
+  });
+});
+
+describe('a lit glass takes the light\'s colour only as far as its painting falls short (#1204, the 14.12 probe)', () => {
+  test('of two texels, the one that shows the colour warmer', () => {
+    const lift = liftTable(PAINTED_POOL.passes);
+    const base = [0.32, 0.34, 0.45];
+    const c = Float32Array.from([0.9, 0.6, 0.3]);
+    const cool = 0xff000000 | (200 << 16) | (40 << 8) | 40;
+    const warm = 0xff000000 | (10 << 16) | (40 << 8) | 200;
+    expect(warmerTexel(cool, warm, c, 0, base, lift)).toBe(warm);
+    expect(warmerTexel(warm, cool, c, 0, base, lift)).toBe(warm);
   });
 });
