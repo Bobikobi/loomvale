@@ -31,21 +31,23 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour,
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
+import { PaintedWindows } from './painted-windows';
+import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
 import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
-import { parsePieces, type Pieces } from './painted-pieces';
+import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
-import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
+import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
-import { type Rests, cutLip, hearthAlpha, restOf, paintsProp } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -912,6 +914,8 @@ export class PaintedMount {
   private cloudShade?: CloudShade;
   /** the shine of glass, metal and wet stone (painted-shine.ts) */
   private shine?: PaintedShine;
+  /** the houses' lit windows by night (painted-windows.ts), from the openings of the pieces */
+  private windows?: PaintedWindows;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
@@ -1822,16 +1826,19 @@ export class PaintedMount {
   }
 
   /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
-  setRests(data: Rests | undefined): void {
-    this.rests = data && data.scene === this.scene.id ? data : undefined;
+  setRests(data: unknown): void {
+    this.rests = parseRests(data, this.scene.id);
   }
 
-  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane, and one without the others, none of theirs. */
+  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane and every piece stands, and one without the others, none of theirs. */
   setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
     this.openings = parseOpenings(openings, this.scene.id);
     if ((pieces && !this.pictureIds) || (emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s pieces, emitters or openings file was refused, no painted lamps or panes`);
+    // the rests name pieces by id: one this land lacks, or every one with no pieces file, stands, and a fire ring so missed is not used (hearthSpot)
+    const lost = lostRests(this.rests, this.pictureIds).length;
+    if (lost) console.warn(`painted: ${this.scene.id}'s rests name ${lost} pieces ${this.pictureIds ? 'that this land lacks' : 'with no pieces file to find them by'}: they stand`);
   }
 
   /** The land's reflective pieces' data: its glass panes (derived from its openings) and its lamp heads (derived from its emitters). */
@@ -1846,9 +1853,9 @@ export class PaintedMount {
     return lampHeads(this.emitters, this.pictureIds, this.scene.objects);
   }
 
-  /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */
+  /** Where the camp's fire stands, in world units, on a land that paints its fire ring and can take it away; undefined keeps the fire on its tile. */
   hearthFoot(): [number, number] | undefined {
-    const foot = this.rests?.hearth?.foot;
+    const foot = hearthSpot(this.rests, this.pictureIds);
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
   }
 
@@ -1860,7 +1867,7 @@ export class PaintedMount {
   /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
   hearthBuilt(built: boolean): void {
     if (!this.baseMode) return;
-    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.spriteObj[k]!.i, built)));
+    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.pictureIds, this.spriteObj[k]!.i, built)));
   }
 
   /**
@@ -1869,15 +1876,15 @@ export class PaintedMount {
    * Made once a unit (a few dozen small pieces), dropped with the unit. `hold=nolip` keeps the pieces whole (a measure's before). A land laid whole has no lip.
    */
   private lipUnit(unit: StreamUnitMeta): void {
-    const rests = this.rests;
-    if (!rests || rests.embedded.length === 0 || !this.tiles || this.hold.has('nolip')) return;
+    const sunk = sunkPieces(this.rests, this.pictureIds);
+    if (sunk.length === 0 || !this.tiles || this.hold.has('nolip')) return;
     const textures = this.world.textures;
     const ck = layerKey(unit, 'objects');
     const nk = layerKey(unit, 'objects-n');
     if (!textures.exists(ck) || !textures.exists(nk) || this.bandJobs.has(ck) || this.bandJobs.has(nk)) return;
     const ui = this.tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy);
     const mine: { k: number; o: PaintedObject; sx: number; sy: number }[] = [];
-    for (const i of rests.embedded) {
+    for (const i of sunk) {
       const at = this.tiles.pieces[i];
       const k = this.spriteObj.findIndex((o) => o.i === i);
       const spr = this.sprites[k];
@@ -3558,7 +3565,7 @@ export class PaintedMount {
     this.sprites.forEach((spr, k) => {
       if (this.massOf(this.spriteObj[k]!)) return;
       // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.spriteObj[k]!.i));
+      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
     });
     this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
     if (this.animal) cast.add(this.animal, 'standing', 'moving');
@@ -3802,6 +3809,10 @@ export class PaintedMount {
     for (let k = 0; k < clusters.length; k++) {
       yield* standingRegionSteps(set.mask, width, height, clusters[k]!, k === 0 ? since : undefined, set, undefined, 8, sc);
     }
+    // a window's glass takes no lamp's light (2 in the mask, painted-pool.ts fill): a lit pane is its own light, and a dark one stays as painted
+    for (const [x0, y0, x1, y1] of this.glassRects()) {
+      for (let y = Math.max(0, y0); y < Math.min(height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(width, x1); x++) if (set.mask[y * width + x]) set.mask[y * width + x] = 2;
+    }
     this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
@@ -3882,6 +3893,7 @@ export class PaintedMount {
       this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
       this.still.setView(cameraX, cameraY);
     }
+    this.stepWindows();
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
@@ -3895,6 +3907,41 @@ export class PaintedMount {
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
+  }
+
+  /**
+   * The houses' windows: made once the pieces are sprites, then each pane at its house's share of the night. The houses' minutes are the land's own (its id is their seed), the
+   * same for every player; the world's seed is the server's alone.
+   */
+  private stepWindows(): void {
+    if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
+      const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
+      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
+    }
+    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+  }
+
+  /** Every window's glass of the land's pieces, [x0, y0, x1, y1] in scene px (a scene px is an art px of the standing mask). */
+  private glassRects(): [number, number, number, number][] {
+    return paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin).map((w) => {
+      const o = this.scene.objects[w.obj]!;
+      return [o.x0 + w.box[0], o.y0 + w.box[1], o.x0 + w.box[2], o.y0 + w.box[3]];
+    });
+  }
+
+  /** The minute the land's last windows are out by: its light table's first daylit row (painted-table.ts dawnOf), or light.ts's fallback for a table with none. */
+  houseDawn(): number {
+    return dawnOf(this.rows) ?? HOUSE_NIGHT.dawn;
+  }
+
+  /** The seed of this land's houses' minutes (light.ts houseLit): its id's hash. */
+  houseSeed(): number {
+    return houseHash(this.scene.id, 0);
+  }
+
+  /** The lit windows' pools and lights, world px, each with its house (light.ts houseWindowLights); none until the pieces are sprites. */
+  windowLamps(): ReturnType<PaintedWindows['lamps']> {
+    return this.hold.has('nowindows') ? [] : (this.windows?.lamps() ?? []);
   }
 
   /** the camera followed the figure at the last render, so the shine is aimed there */
@@ -5306,7 +5353,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the small side files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
-  const rests = read<Rests>('rests.json').catch(() => undefined);
+  const rests = read<unknown>('rests.json').catch(() => undefined);
   // the painted lamps and panes come from these three: a land with none answers 404, and any other failure would put its lamps out with no word
   const lampFile = (name: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, no painted lamps or panes (${String(e)})`)));
   const pieces = lampFile('pieces.json');

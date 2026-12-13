@@ -37,6 +37,29 @@ export function shearOf(h: { sq: number; sl: number }): { right: number; down: n
   return { right: Math.round(h.sq * h.sl * 1.9 * 100), down: Math.round(-h.sq * 100) };
 }
 
+/**
+ * The land's dawn: the first row of its light table whose ambient has left the night's level, after a row at it (06:30 on every world today: the first daylit row, ambient luma
+ * 0.21 to 0.64 on the river table, 0.18 to 0.29 on the undead one). The night's level is the table's darkest ambient. The houses' last windows are out by then (light.ts houseLit;
+ * the owner, 13.12: "by the sunrise, when there is enough light for the players"; the manager: the moment the light is enough, not the sun-up row), so they follow the table if
+ * its morning moves. undefined for a table with no such turn.
+ */
+export function dawnOf(rows: readonly { minute: number; amb: readonly number[] }[]): number | undefined {
+  const luma = (r: { amb: readonly number[] }): number => 0.299 * r.amb[0]! + 0.587 * r.amb[1]! + 0.114 * r.amb[2]!;
+  const byMinute = [...rows].sort((a, b) => a.minute - b.minute);
+  const n = byMinute.length;
+  if (!n) return undefined;
+  const night = Math.min(...byMinute.map(luma)) + 0.005;
+  // a morning only: a rise found outside DAWN_WINDOW (a table whose midnight row is a little above its evening) is no dawn
+  for (let k = 0; k < n; k++) {
+    const r = byMinute[k]!;
+    if (luma(r) > night && luma(byMinute[(k + n - 1) % n]!) <= night && r.minute >= DAWN_WINDOW[0] && r.minute <= DAWN_WINDOW[1]) return r.minute;
+  }
+  return undefined;
+}
+
+/** The minutes a land's dawn may fall in (03:00 to 09:00): dawnOf finds none outside them. */
+export const DAWN_WINDOW = [3 * 60, 9 * 60] as const;
+
 /** The rows of a land's light: its world's table, with the fields the land overrides (painted-light.json `overrides`, by land id). */
 export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[] {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: LightRow[] }>;
