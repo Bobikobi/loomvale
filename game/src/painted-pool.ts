@@ -261,7 +261,7 @@ export class PaintedPool {
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
   readonly laid = new Set<object>();
   /** the shadows' texels laid over the map (pool-casters.ts shadePatch) */
-  private herTex: { tex: Phaser.Textures.CanvasTexture; w: number; h: number } | undefined;
+  private herTex: { tex: Phaser.Textures.CanvasTexture; key: string; w: number; h: number; shown: string; at: [number, number] }[] = [];
   /** the last shades on the land's grid, by the body's place and frame, the sun and the blur: a flame's step draws the pool again but casts no shadow again */
   private herShades = new Map<string, HerShade | undefined>();
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
@@ -575,40 +575,57 @@ export class PaintedPool {
    * The night shadows laid over the map, hers (ruling A of 12.12) and every standing thing's (contact step 3): each takes its share of the light that casts it away inside that light's box (pool-casters.ts shadePatch); the boxes' texels
    * there are composed again on the CPU and laid in place of the map's, before the contacts and the bodies, so a body in front keeps its own light.
    */
-  private layHer(land: readonly { li: number; sh: HerShade }[], landOx: number, landOy: number, ox: number, oy: number): void {
+  private layHer(land: readonly { li: number; key: string; sh: HerShade }[], landOx: number, landOy: number, ox: number, oy: number): void {
     const map = this.map!;
     const dx = Math.round((landOx - ox) * ART);
     const dy = Math.round((landOy - oy) * ART);
     const shades = land.map(({ li, sh }) => ({ ...sh, x: sh.x + dx, y: sh.y + dy, k: li }));
     const boxes = this.boxes.slice(0, this.lastLights.length);
-    // composed per group of touching shades (shadeGroups), laid in one canvas clear between them: the stamp leaves the map as it is where the canvas is clear
-    const patches = shadeGroups(shades).map((g) => shadePatch(boxes, this.size, g.map((i) => shades[i]!), SHADE)).filter((p) => p !== undefined);
-    if (!patches.length) return;
-    const x0 = Math.min(...patches.map((p) => p.x));
-    const y0 = Math.min(...patches.map((p) => p.y));
-    const pw = Math.max(...patches.map((p) => p.x + p.w)) - x0;
-    const ph = Math.max(...patches.map((p) => p.y + p.h)) - y0;
-    let t = this.herTex;
-    if (!t || t.w < pw || t.h < ph) {
-      if (this.scene.textures.exists(HER_KEY)) this.scene.textures.remove(HER_KEY);
-      const w = Math.max(pw, t?.w ?? 0) + 16;
-      const h = Math.max(ph, t?.h ?? 0) + 16;
-      const tex = this.scene.textures.createCanvas(HER_KEY, w, h);
-      if (!tex) return;
-      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      t = this.herTex = { tex, w, h };
+    const half = this.size / 2;
+    // composed per group of touching shades (shadeGroups), each in its own canvas: a group is composed again only when one of its shades or a box it lies in changed, so a fire's
+    // flicker composes the shadows in that fire's light and leaves the ones under a steady lamp as they are (the manager, 13.12)
+    const groups = shadeGroups(shades);
+    for (const [g, idx] of groups.entries()) {
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const i of idx) {
+        const sh = shades[i]!;
+        x0 = Math.min(x0, sh.x);
+        y0 = Math.min(y0, sh.y);
+        x1 = Math.max(x1, sh.x + sh.w);
+        y1 = Math.max(y1, sh.y + sh.h);
+      }
+      const under = boxes.map((b, k) => (b.at[0] - half < x1 && b.at[0] + half > x0 && b.at[1] - half < y1 && b.at[1] + half > y0 ? `${k}:${b.shown}@${b.at.join(',')}` : '')).filter((t) => t).join('|');
+      const shown = `${dx},${dy};${idx.map((i) => `${land[i]!.li}:${land[i]!.key}`).join('+')};${under}`;
+      let t = this.herTex[g];
+      if (t?.shown !== shown) {
+        const patch = shadePatch(boxes, this.size, idx.map((i) => shades[i]!), SHADE);
+        if (!patch) continue;
+        if (!t || t.w < patch.w || t.h < patch.h) {
+          const key = `${HER_KEY}-${g}`;
+          if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+          const w = Math.max(patch.w, t?.w ?? 0) + 16;
+          const h = Math.max(patch.h, t?.h ?? 0) + 16;
+          const tex = this.scene.textures.createCanvas(key, w, h);
+          if (!tex) continue;
+          tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+          t = this.herTex[g] = { tex, key, w, h, shown: '', at: [0, 0] };
+        }
+        const ctx = t.tex.getContext();
+        const img = ctx.createImageData(patch.w, patch.h);
+        new Uint32Array(img.data.buffer).set(patch.u32);
+        ctx.clearRect(0, 0, t.w, t.h);
+        ctx.putImageData(img, 0, 0);
+        t.tex.refresh();
+        t.shown = shown;
+        t.at = [patch.x, patch.y];
+        this.counters.herFill++;
+      }
+      // the canvas is larger than the patch; outside it, and wherever no shade lies inside it, it is clear and the map keeps its own
+      map.stamp(t.key, undefined, t.at[0], t.at[1], { originX: 0, originY: 0 });
     }
-    const ctx = t.tex.getContext();
-    ctx.clearRect(0, 0, t.w, t.h);
-    for (const patch of patches) {
-      const img = ctx.createImageData(patch.w, patch.h);
-      new Uint32Array(img.data.buffer).set(patch.u32);
-      ctx.putImageData(img, patch.x - x0, patch.y - y0);
-    }
-    t.tex.refresh();
-    this.counters.herFill++;
-    // the canvas is larger than the patches; outside them it is clear
-    map.stamp(HER_KEY, undefined, x0, y0, { originX: 0, originY: 0 });
   }
 
   /** Caster `c`'s contact shade under `lights`, made again only when its body's place or the light it leans from changed; undefined when it casts none. */
@@ -736,9 +753,9 @@ export class PaintedPool {
     this.casterTex = [];
     for (const t of this.contactTex) this.scene.textures.remove(t.key);
     this.contactTex = [];
-    if (this.herTex) this.scene.textures.remove(HER_KEY);
+    for (const t of this.herTex) this.scene.textures.remove(t.key);
     this.herShades.clear();
-    this.herTex = undefined;
+    this.herTex = [];
     this.casterSlot = [];
   }
 }

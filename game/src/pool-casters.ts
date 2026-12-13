@@ -940,11 +940,16 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
       }
     }
   }
+  const ks = q.flatMap((g, k) => (g ? [k] : []));
   const u32 = new Uint32Array(w * h);
   const half = size / 2;
   for (let j = 0; j < h; j++) {
     const gy = y + j;
     for (let i = 0; i < w; i++) {
+      // a texel no shade lies on stays clear: laid over the map, it leaves the map's own texel (the boxes as they met there)
+      let any = false;
+      for (const k of ks) if (q[k]![j * w + i]) any = true;
+      if (!any) continue;
       const gx = x + i;
       let r = 0;
       let g = 0;
