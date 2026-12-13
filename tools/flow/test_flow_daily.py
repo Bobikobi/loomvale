@@ -173,6 +173,29 @@ class CommitStep(unittest.TestCase):
         self.assertEqual([c for c, _, _ in fakes.calls if c[:3] == ["gh", "pr", "create"]], [])
         self.assertNotIn("ops/flow-night-index", git(self.origin, "branch", "--list"))
 
+    def test_a_tool_that_times_out_or_a_bad_line_on_develop_is_a_counted_failure_not_a_crash(self):
+        self.append(10)
+
+        class Slow(Fakes):
+            def __call__(self, args, cwd=None, env=None, **kw):
+                if args[0] == "pnpm" and "pages" in args:
+                    raise subprocess.TimeoutExpired(args, 900)
+                return super().__call__(args, cwd=cwd, env=env, **kw)
+
+        text, bad = self.step(Slow())
+        self.assertTrue(bad, text)
+        self.assertIn("1 wait", text)
+        self.assertIn("TimeoutExpired", text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2) + row(10))
+        self.assertEqual(list(self.work.iterdir()), [], "the throwaway worktree is gone")
+        # one malformed line in develop's own index
+        (self.seed / INDEX).write_text(row(1) + row(2) + row(9) + "not json\n")
+        git(self.seed, "commit", "-qam", "broken line"), git(self.seed, "push", "-q", "origin", "develop")
+        text, bad = self.step(Fakes())
+        self.assertTrue(bad, text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2) + row(10))
+        self.assertEqual(list(self.work.iterdir()), [])
+
     def test_only_the_nights_own_branch_is_pushed_with_the_token_not_in_the_arguments(self):
         self.append(10)
         fakes = Fakes()

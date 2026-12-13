@@ -237,6 +237,8 @@ def commit_index_lines(repo, dry, run=None, work=None, keep=None, stamp=None):
         return f"index lines: {len(tail)} wait; no worktree: {made.stderr.strip()[-150:]}", True
     try:
         return _index_pr(repo, tree, branch, tail, stamp, run, env)
+    except Exception as e:  # a timeout or a bad line on develop is a counted failure, not a crash that skips the count
+        return f"index lines: {len(tail)} wait; {type(e).__name__}: {str(e)[:150]}", True
     finally:
         run(["git", "worktree", "remove", "--force", str(tree)], cwd=repo)
         run(["git", "branch", "-D", branch], cwd=repo)
