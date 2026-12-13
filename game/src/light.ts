@@ -500,7 +500,8 @@ export function poolAt(minute: Minute, kind: LightKind): number {
  * the night, some light again for a spell after midnight, and all are dark by the land's dawn. Each house's minutes come from its
  * piece id and the world's seed, so every player sees the same house lit. A village's profile: about two houses in three lit at 22:30, about one in four at 01:00. A change of
  * light is a fade of `fade` minutes, never a flicker. Minutes of the day; a night runs from `lit` to the land's dawn across midnight. The last window is out by the dawn: the
- * first minute of the land's light table with the sun up (painted-table.ts dawnOf), the owner's word of 13.12, "by the sunrise, when there is enough light for the players".
+ * first row of the land's light table whose ambient leaves the night's level (painted-table.ts dawnOf, 06:30 today), the owner's word of 13.12, "by the sunrise, when there is
+ * enough light for the players". A relight spell may run up to it less the fade, so a few windows may still burn in the grey dawn.
  */
 export const HOUSE_NIGHT = {
   /** the first house lights at sunset, the last `litSpread` minutes after */
@@ -515,7 +516,7 @@ export const HOUSE_NIGHT = {
   againSpread: 210,
   spellMin: 20,
   spellSpread: 40,
-  /** the dawn where no light table gives one (a test, a land with no table): the tables' sunrise today, 05:30 */
+  /** the dawn where no light table gives one (a test, a land with no table): the tables' sunrise, 05:30 */
   dawn: 5 * 60 + 30,
   fade: 3,
 } as const;

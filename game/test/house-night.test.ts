@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dawnOf } from '../src/painted-table';
+import { dawnOf, lightRowsOf } from '../src/painted-table';
 import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
@@ -99,18 +99,20 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(lights.map((l) => l.x)).toEqual([100, 120].filter((x) => houseLit(x === 100 ? a! : b!, at, 7) > 0));
   });
 
-  it("puts the last window out by the land's sunrise, read from its light table, and follows it when it moves", () => {
-    const rows = (up: number): { minute: number; sunUp: boolean }[] => [
-      { minute: 0, sunUp: false },
-      { minute: 180, sunUp: false },
-      { minute: up, sunUp: true },
-      { minute: 780, sunUp: true },
-      { minute: 1230, sunUp: true },
-      { minute: 1290, sunUp: false },
+  it("puts the last window out when the land's light table turns to day, and follows it when it moves", () => {
+    const night = [0.17, 0.2, 0.4];
+    const rows = (day: number): { minute: number; amb: number[] }[] => [
+      { minute: 0, amb: night },
+      { minute: 180, amb: night },
+      { minute: 330, amb: night },
+      { minute: day, amb: [0.64, 0.64, 0.7] },
+      { minute: 780, amb: [0.62, 0.63, 0.66] },
+      { minute: 1230, amb: night },
     ];
-    expect(dawnOf(rows(330))).toBe(330);
-    expect(dawnOf([{ minute: 0, sunUp: true }])).toBeUndefined();
-    for (const dawn of [330, 260]) {
+    expect(dawnOf(rows(390))).toBe(390);
+    expect(dawnOf([{ minute: 0, amb: night }])).toBeUndefined();
+    expect(dawnOf(lightRowsOf({ id: 'valley-v1' }))).toBe(390);
+    for (const dawn of [390, 260]) {
       const at = dawnOf(rows(dawn))!;
       for (const id of ids.slice(0, 200)) {
         expect(houseLit(id, at, 7, undefined, at)).toBe(0);

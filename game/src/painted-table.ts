@@ -38,12 +38,17 @@ export function shearOf(h: { sq: number; sl: number }): { right: number; down: n
 }
 
 /**
- * The land's dawn: the first minute of its light table with the sun up after a row with it down (the tables' sunrise, 05:30 today). The houses' last windows are out by then (light.ts
- * houseLit; the owner, 13.12: "by the sunrise, when there is enough light for the players"), so they follow the table if its sunrise moves. undefined for a table with no such turn.
+ * The land's dawn: the first row of its light table whose ambient has left the night's level, after a row at it (06:30 on every world today: the first daylit row, ambient luma
+ * 0.21 to 0.64 on the river table, 0.18 to 0.29 on the undead one). The night's level is the table's darkest ambient. The houses' last windows are out by then (light.ts houseLit;
+ * the owner, 13.12: "by the sunrise, when there is enough light for the players"; the manager: the moment the light is enough, not the sun-up row), so they follow the table if
+ * its morning moves. undefined for a table with no such turn.
  */
-export function dawnOf(rows: readonly { minute: number; sunUp: boolean }[]): number | undefined {
+export function dawnOf(rows: readonly { minute: number; amb: readonly number[] }[]): number | undefined {
+  const luma = (r: { amb: readonly number[] }): number => 0.299 * r.amb[0]! + 0.587 * r.amb[1]! + 0.114 * r.amb[2]!;
   const n = rows.length;
-  for (let k = 0; k < n; k++) if (rows[k]!.sunUp && !rows[(k + n - 1) % n]!.sunUp) return rows[k]!.minute;
+  if (!n) return undefined;
+  const night = Math.min(...rows.map(luma)) + 0.005;
+  for (let k = 0; k < n; k++) if (luma(rows[k]!) > night && luma(rows[(k + n - 1) % n]!) <= night) return rows[k]!.minute;
   return undefined;
 }
 

@@ -3926,7 +3926,7 @@ export class PaintedMount {
     });
   }
 
-  /** The minute the land's last windows are out by: its light table's sunrise (painted-table.ts dawnOf), or light.ts's fallback for a table with none. */
+  /** The minute the land's last windows are out by: its light table's first daylit row (painted-table.ts dawnOf), or light.ts's fallback for a table with none. */
   houseDawn(): number {
     return dawnOf(this.rows) ?? HOUSE_NIGHT.dawn;
   }
