@@ -11,7 +11,7 @@ import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -331,6 +331,8 @@ export interface ReadyLight {
   table: Float32Array;
   /** the mean over the body's opaque pixels of what each takes from this light (`shadeOf`): the share a pixel's own shade is measured against */
   mean: number;
+  /** the light is this body's own (a lamp on its post): `table` runs from the flame (OWN_LIGHT) */
+  own?: boolean;
 }
 
 /** The night's relief normal of pixel `k` (the map's slope times CASTER_LIGHT.relief), into `out`. */
@@ -361,11 +363,35 @@ function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Om
   return fo * (0.5 + 0.5 * ((n[0]! * lx + n[1]! * ly + n[2]! * lz) / d));
 }
 
+/**
+ * The texels on a painted piece's rim, `width` rings deep: an opaque texel with a side (left, right, up or down) on a clear texel, off the raster, or on an outer ring. A painted
+ * land's piece is cut from the painting with a pixel or two of what was painted round it (the ground, a halo: the valley lamps' outermost pixel is drawn twice as pale as the
+ * dark outline inside it, 13.12 probe): lit as the body, that pixel took the body's light and showed as a pale line round the silhouette (the owner's ring round the valley's
+ * lamps, 13.12 22:05). The pool leaves the rim the ground's light. `into` is reused when large enough.
+ */
+export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Uint8Array {
+  const { w, h, mask } = r;
+  const rim = into && into.length >= w * h ? into : new Uint8Array(w * h);
+  rim.fill(0, 0, w * h);
+  // ring by ring inward: a texel is on ring d when a side touches clear, off the raster, or ring d - 1
+  for (let d = 1; d <= width; d++) {
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const k = j * w + i;
+        if (!mask[k] || rim[k]) continue;
+        const out = (q: number) => !mask[q] || (rim[q] !== 0 && rim[q]! < d);
+        if (i === 0 || j === 0 || i === w - 1 || j === h - 1 || out(k - 1) || out(k + 1) || out(k - w) || out(k + w)) rim[k] = d;
+      }
+    }
+  }
+  return rim;
+}
+
+/** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
+const PIECE_RIM = 2;
 const NORMAL = new Float64Array(3);
 /** A quarter tile in art px: a lamp's pool centre this close to a lamp post's foot is that post's own lamp. */
 const OWN_POST = 16;
-/** The level table of a light that reaches no pixel of the body. */
-const NO_LIGHT = new Float32Array(0);
 
 /**
  * The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT); and under each,
@@ -391,10 +417,11 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
       n++;
     }
-    // a lamp lights not its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre): the light is in its glass, over the post, as a light's own
-    // post casts no shadow from it (light-layer.ts nightSun); any other body standing there takes the lamp's light
+    // a lamp lights its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre) from its glass, bounded (OWN_LIGHT): its level falls off from
+    // the flame over the flame's height, so the foot takes none of it; any other body standing there takes the lamp's light as the pool lights the ground
     const own = post && Lt.high !== undefined && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST;
-    return { x: Lt.x, y: Lt.y, ...L, table: own ? NO_LIGHT : smoothOf(Lt.R), mean: n ? sum / n : 0 };
+    if (own) return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Math.max(1, gh * OWN_LIGHT.reach)), mean: n ? sum / n : 0, own: true };
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
   });
 }
 
@@ -416,7 +443,8 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     const px = sx + 0.5 - L.x;
     // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts paintedPoolStep); a standing body's own
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
-    const py = r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
+    // its own light runs from the flame, its height over the foot, across the body as drawn (OWN_LIGHT)
+    const py = L.own ? sy + 0.5 - (r.foot - L.gh) : r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
     const q = Math.round(Math.sqrt(px * px + py * py) * 4);
     const lev = q < L.table.length ? L.table[q]! : 0;
     levels[i] = lev;

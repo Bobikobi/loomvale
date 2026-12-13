@@ -24,7 +24,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolStep, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -87,7 +87,7 @@ export interface PoolCaster {
   steady?: boolean;
   /** how it rests as the cast layer knows it (cast.ts Rest): only a standing piece casts its own shadow in the pool, by its height; a lying or embedded one's sprite height is its footprint */
   rest?: string;
-  /** a lamp's post: its own lamp does not light it (pool-casters.ts readyLights) */
+  /** a lamp's post: its own lamp lights it bounded, from the flame and by how pale each pixel is drawn (pool-casters.ts readyLights, light.ts OWN_LIGHT) */
   post?: boolean;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
   her?: boolean;
@@ -264,6 +264,8 @@ export class PaintedPool {
   herShadow = false;
   /** a measure's lever (`hold=nopiecepool`): every standing thing but her casts by night in the cast layer's one plane, the before of contact step 3 */
   noPieceShade = false;
+  /** a measure's lever (`hold=norim`): a painted piece's rim takes the body's light as before the lamp line (pool-casters.ts rimOf), the before of its pairs */
+  noRim = false;
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
   readonly laid = new Set<object>();
   /** the shadows' texels laid over the map (pool-casters.ts shadePatch) */
@@ -273,6 +275,8 @@ export class PaintedPool {
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
   private steadySuns: HerLight[] = [];
   private bodyLight: BodyLight | undefined;
+  /** the rim texels of the painted piece being filled (pool-casters.ts rimOf), reused */
+  private rim: Uint8Array | undefined;
   private readonly size = boxSize();
   private w = 0;
   private h = 0;
@@ -423,7 +427,7 @@ export class PaintedPool {
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, world.night) : [];
-    const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}`;
+    const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}`;
     if (key === this.drawn) return;
     this.drawn = key;
     // her contact and her shadows are the last drawing's: none when no body is lit
@@ -516,7 +520,7 @@ export class PaintedPool {
         const shadeKey = on.length ? `;s${on.map((e) => `${e.li}:${e.key}`).join('+')}` : '';
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
-          const fresh = had?.shown === `${casterKeys[c]!};${steady.key}${shadeKey}` && had.raster;
+          const fresh = had?.shown === this.shownOf(cs, casterKeys[c]!, `${steady.key}${shadeKey}`) && had.raster;
           if (!fresh && steadyLeft <= 0) {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
             this.drawn = '';
@@ -742,13 +746,18 @@ export class PaintedPool {
     return made;
   }
 
+  /** What a body's texture was filled for: its frame and place, the lights, whether it is a lamp's post and whether the rims are left the ground's light (the one key fillCaster stamps and the steady pieces are read fresh by). */
+  private shownOf(cs: PoolCaster, place: string, lightsKey: string): string {
+    return `${place};${lightsKey}${cs.post ? ';post' : ''}${this.noRim ? ';norim' : ''}`;
+  }
+
   /**
    * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightBody`, the body kept at its pool level on the whole), coloured by each light
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
   private fillCaster(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[] = []): CasterTex | undefined {
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
-    const shown = `${place};${lightsKey}`;
+    const shown = this.shownOf(cs, place, lightsKey);
     const had = this.casterTex[c];
     if (had?.shown === shown && had.raster) {
       this.counters.casterKept++;
@@ -773,6 +782,8 @@ export class PaintedPool {
     }
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
     const body = (this.bodyLight = lightBody(r, readyLights(r, lights, cs.post === true), this.bodyLight));
+    // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
+    const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
     if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
     const out = ct.u32;
     out.fill(0);
@@ -783,7 +794,7 @@ export class PaintedPool {
     for (let j = 0; j < r.h; j++) {
       for (let i = 0; i < r.w; i++) {
         const k = j * r.w + i;
-        if (!r.mask[k]) continue;
+        if (!r.mask[k] || rim?.[k]) continue;
         // a flame's pixel shows as drawn, held under white as the rest
         const t = r.glow?.[k] ? (glow ??= glowTexel(base, PAINTED_POOL.passes)) : casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n, keep);
         out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top) : t;

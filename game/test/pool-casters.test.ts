@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -635,24 +635,65 @@ describe('the pieces lit as lying (#1204)', () => {
   });
 });
 
-describe('a lamp lights not its own post (#1204, the lamps in the pool)', () => {
+describe('a lamp lights its own post, bounded (#1204, the owner 13.12 23:0x)', () => {
   const flat = (): [number, number, number] => [0, 0, 1];
-  // a body 16 x 64 art px standing at (200, 200), a lamp's pool centre at its foot with the light at its glass
-  const body = rasterCaster(view(16, 64, 200, 200), sheet(16, 64, flat), 4, 0, 0);
-  const lamp = (x: number, high: number | undefined): CasterLight => ({ x, y: 200, R: poolRadiusArt(), held: false, ...(high === undefined ? {} : { high }) });
-  const lit = (l: CasterLight, post: boolean) => {
-    const b = lightBody(body, readyLights(body, [l], post));
-    let sum = 0;
-    for (let k = 0; k < body.w * body.h; k++) if (body.mask[k]) sum += b.share[k]!;
-    return sum;
+  // a body 16 x 64 art px standing at (200, 200), a lamp's pool centre at its foot with the light at its glass 60 art px up
+  const W = 16, H = 64;
+  const maps = (): SheetMaps => {
+    const m = sheet(W, H, flat);
+    const rgba = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) rgba.set(i % W === 0 ? [30, 25, 20, 255] : [200, 190, 170, 255], i * 4);
+    return { ...m, colours: coloursOf(rgba, W * H) };
   };
-  test('its own lamp gives the post no light; the same lamp a tile away lights it; a flame at its foot still does', () => {
-    expect(lit(lamp(200, 60), true)).toBe(0);
-    expect(lit(lamp(264, 60), true)).toBeGreaterThan(0);
-    expect(lit(lamp(200, undefined), true)).toBeGreaterThan(0);
+  const body = rasterCaster(view(W, H, 200, 200), maps(), 4, 0, 0);
+  const lamp = (x: number, high: number | undefined): CasterLight => ({ x, y: 200, R: poolRadiusArt(), held: false, ...(high === undefined ? {} : { high }) });
+  const shares = (l: CasterLight, post: boolean) => lightBody(body, readyLights(body, [l], post)).share;
+  const at = (s: Float32Array, i: number, j: number) => s[j * body.w + i]!;
+  const row = (s: Float32Array, j: number) => {
+    let sum = 0;
+    let n = 0;
+    for (let i = 1; i < body.w; i++) if (body.mask[j * body.w + i]) (sum += at(s, i, j)), n++;
+    expect(n).toBeGreaterThan(0);
+    return sum / n;
+  };
+  // the body's lowest drawn row, its foot
+  const footRow = (() => {
+    for (let j = body.h - 1; j >= 0; j--) for (let i = 1; i < body.w; i++) if (body.mask[j * body.w + i]) return j;
+    return 0;
+  })();
+  test('its own light falls off from the flame: the head is lit, the foot takes none of it', () => {
+    const s = shares(lamp(200, 60), true);
+    const head = body.foot - 60 - body.y;
+    expect(row(s, head)).toBeGreaterThan(0);
+    expect(row(s, head)).toBeGreaterThan(row(s, head + 20));
+    expect(row(s, head + 20)).toBeGreaterThan(row(s, footRow));
+    expect(row(s, footRow)).toBe(0);
   });
-  test('a body that is not a post, standing at the lamp\'s foot (her, an animal, a tree), takes its light', () => {
-    expect(lit(lamp(200, 60), false)).toBeGreaterThan(0);
+  test('a painted piece\'s rim, the painting\'s ground the cut kept round it, is every opaque texel with a side on a clear one', () => {
+    const rim = rimOf(body, undefined, 1);
+    let inner = 0;
+    for (let j = 0; j < body.h; j++) {
+      for (let i = 0; i < body.w; i++) {
+        const k = j * body.w + i;
+        if (!body.mask[k]) expect(rim[k]).toBe(0);
+        else {
+          const side = i === 0 || j === 0 || i === body.w - 1 || j === body.h - 1 || !body.mask[k - 1] || !body.mask[k + 1] || !body.mask[k - body.w] || !body.mask[k + body.w];
+          expect(rim[k]).toBe(side ? 1 : 0);
+          if (side) expect(rimOf(body, undefined, 2)[k]).toBe(1);
+          if (!side) inner++;
+        }
+      }
+    }
+    expect(inner).toBeGreaterThan(0);
+  });
+  test('the same lamp a tile away, a flame at its foot or a body that is not a post take the light as the pool gives it', () => {
+    const s = shares(lamp(264, 60), true);
+    const far = shares(lamp(200, 60), false);
+    expect(row(s, 30)).toBeGreaterThan(0);
+    expect(row(shares(lamp(200, undefined), true), footRow)).toBeGreaterThan(0);
+    // not a post: the pool's light, by the ground's distance from its centre at the foot, so the foot is lit
+    expect(row(far, footRow)).toBeGreaterThan(0);
+    expect(at(far, 0, 10)).toBeCloseTo(at(far, 1, 10), 3);
   });
 });
 

@@ -4731,6 +4731,7 @@ export class WorldScene extends Phaser.Scene {
       this.pool.noContact = app.painted.hold.has('nocontact');
       this.pool.noHerShade = app.painted.hold.has('noherpool');
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
+      this.pool.noRim = app.painted.hold.has('norim');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
@@ -4860,7 +4861,9 @@ export class WorldScene extends Phaser.Scene {
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
       const covers = this.coversOf(p.spr, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr });
+      // a painted lamp is its own post: its light, in its glass over its foot, lights it bounded (pool-casters.ts readyLights `post`, light.ts OWN_LIGHT), as the kit's lanterns.
+      // Any other piece is too far from a lamp's foot to be taken for one. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: !app.painted?.hold.has('noplatepost') });
     }
     return out;
   }
