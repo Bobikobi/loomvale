@@ -85,6 +85,8 @@ export interface PoolCaster {
   covers?: readonly (CasterCover & { key: string })[];
   /** a piece that never moves (a plate piece): lit at its lights' steady level, so a flame's flicker does not light it again (steadyLights) */
   steady?: boolean;
+  /** how it rests as the cast layer knows it (cast.ts Rest): only a standing piece casts its own shadow in the pool, by its height; a lying or embedded one's sprite height is its footprint */
+  rest?: string;
   /** a lamp's post: its own lamp does not light it (pool-casters.ts readyLights) */
   post?: boolean;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
@@ -437,7 +439,7 @@ export class PaintedPool {
       const pl = this.pieceLights(lights);
       for (let c = 0; c < casters.length; c++) {
         const cs = casters[c]!;
-        if (c === her || cs.view.lying) continue;
+        if (c === her || cs.view.lying || (cs.rest !== undefined && cs.rest !== 'standing')) continue;
         const ct = this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy);
         if (!ct) continue;
         const r = ct.raster!;

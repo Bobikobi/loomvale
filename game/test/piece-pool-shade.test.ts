@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 
 import { NIGHT_LIGHT_HIGH, SHARE_STEPS, heightLength, herSuns } from '../src/her-shadow';
 import { CASTER_LIGHT, PAINTED_POOL } from '../src/light';
-import { shadeGroups, shadeLut, shadePatch } from '../src/pool-casters';
+import { herShade, shadeGroups, shadeLut, shadePatch } from '../src/pool-casters';
+import { SQUASH } from '../src/ring';
 
 // Contact step 3 (track #1204, the manager's rulings of 13.12): every standing thing casts in the night pool from each light that reaches it, the way she does, and a shadow's
 // length comes from the light's height: a point light throws a thing `height` tall to d / (high - height) heights out, ending at the pool's edge.
@@ -83,3 +84,41 @@ describe('shades in groups, composed per group', () => {
     expect(q.u32[0]! & 0xff).toBe(lut[SHARE_STEPS * 256 + 200]!);
   });
 });
+
+// Bar 8 (the manager, 13.12, from the owner's rule of 07.12: a low close light throws every shadow away from it): the shade's centroid lies away from the light, measured on the
+// ground (a screen row is 1 / SQUASH of ground), for a light on every side, the up-screen case included (a caster north of its light: its shade runs up, behind it).
+describe('every shade in a pool points away from its light (bar 8)', () => {
+  const ART = 4;
+  // a post 4 art px wide, 16 tall, its feet at world (26, 29): art x 102..105, rows 100..115
+  const r = { x: 102, y: 100, w: 4, h: 16, count: 64, lying: false };
+  const mask = new Uint8Array(4 * 16).fill(255);
+  const foot = [26 * ART, 29 * ART] as const;
+  const away = (lx: number, ly: number) => {
+    const suns = herSuns(26, 29, [torch(lx, ly, { high: 16 })], 1, 16 / ART);
+    expect(suns.length).toBe(1);
+    const sh = herShade(r, suns[0]!, mask, 0)!;
+    let n = 0;
+    let cx = 0;
+    let cy = 0;
+    for (let j = 0; j < sh.h; j++) for (let i = 0; i < sh.w; i++) {
+      const v = sh.s[j * sh.w + i]!;
+      n += v;
+      cx += (sh.x + i + 0.5) * v;
+      cy += (sh.y + j + 0.5) * v;
+    }
+    cx /= n;
+    cy /= n;
+    return (cx - foot[0]) * (foot[0] - lx * ART) + ((cy - foot[1]) / SQUASH) * ((foot[1] - ly * ART) / SQUASH);
+  };
+  test('a light south of the caster: the shade runs up-screen, behind it', () => expect(away(26, 35)).toBeGreaterThan(0));
+  test('a light north of it: the shade runs down-screen', () => expect(away(26, 23)).toBeGreaterThan(0));
+  test('a light east or west: the shade runs the other way', () => {
+    expect(away(32, 29)).toBeGreaterThan(0);
+    expect(away(20, 29)).toBeGreaterThan(0);
+  });
+  test('a light on a slant', () => {
+    expect(away(31, 34)).toBeGreaterThan(0);
+    expect(away(21, 24)).toBeGreaterThan(0);
+  });
+});
+
