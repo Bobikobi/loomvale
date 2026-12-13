@@ -1,4 +1,4 @@
-/** Crossfaded procedural day and night beds with cancellable wildlife timers. */
+/** The procedural night bed with cancellable cricket and bell timers. */
 import { playSfx } from './sfx';
 import { wavePeriodic } from './synth';
 
@@ -31,7 +31,7 @@ export class AmbiencePlayer {
       setTimeout(() => this.dispose(old), 2_050);
       this.active = null;
     }
-    if (!kind) return;
+    if (kind !== 'night') return;
     const bed: Bed = {
       gain: this.context.createGain(),
       sources: [],
@@ -41,39 +41,8 @@ export class AmbiencePlayer {
     bed.gain.gain.setValueAtTime(0, now);
     bed.gain.gain.linearRampToValueAtTime(1, now + 2);
     bed.gain.connect(this.destination);
-    if (kind === 'day') this.startDay(bed);
-    else this.startNight(bed);
+    this.startNight(bed);
     this.active = bed;
-  }
-
-  private startDay(bed: Bed): void {
-    const birds = (): void => {
-      if (bed.stopped) return;
-      const at = this.context.currentTime + 0.02;
-      const panner = this.context.createStereoPanner();
-      const birdGain = this.context.createGain();
-      panner.pan.value = Math.random() * 1.6 - 0.8;
-      birdGain.gain.value = 0.12;
-      panner.connect(birdGain).connect(bed.gain);
-      const count = 2 + Math.floor(Math.random() * 3);
-      for (let index = 0; index < count; index += 1) {
-        const oscillator = this.context.createOscillator();
-        const envelope = this.context.createGain();
-        const start = at + index * 0.09;
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(2_800 + Math.random() * 300, start);
-        oscillator.frequency.exponentialRampToValueAtTime(3_800 + Math.random() * 400, start + 0.065);
-        envelope.gain.setValueAtTime(0, start);
-        envelope.gain.linearRampToValueAtTime(1, start + 0.01);
-        envelope.gain.linearRampToValueAtTime(0, start + 0.07);
-        oscillator.connect(envelope).connect(panner);
-        oscillator.start(start);
-        oscillator.stop(start + 0.075);
-        bed.sources.push(oscillator);
-      }
-      this.later(bed, birds, randomBetween(8, 20));
-    };
-    this.later(bed, birds, randomBetween(8, 20));
   }
 
   private startNight(bed: Bed): void {

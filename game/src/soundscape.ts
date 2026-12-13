@@ -4,8 +4,10 @@
  * the bundle, the state and a position in tiles; the world scene reads it every quarter second
  * and hands the levels to the sound bus.
  */
-import { OWN_FIRE, type Bundle, campTile, fireBurns, hazardsOf, isNight, isSafe, tagAt, windowOpen, type PublicState } from '@game/kernel';
+import { OWN_FIRE, type Bundle, campTile, cardAt, fireBurns, hazardsOf, isNight, isSafe, minuteOfDay, tagAt, windowOpen, type PublicState } from '@game/kernel';
+import { FROG_RANGE, GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround } from './audio/nature-schedule';
 import { falloff, panFor } from './audio/spatial';
+import { seedOf } from './flicker';
 
 /** [near, far] in tiles: full volume inside near, silent beyond far. */
 export const FIRE_RANGE = [1.5, 12] as const;
@@ -27,16 +29,23 @@ interface Spot {
   y: number;
 }
 
-const tilesCache = new WeakMap<Bundle, { water: Spot[]; ruin: Spot[] }>();
+interface GroundSpots {
+  water: Spot[];
+  grove: Spot[];
+  ruin: Spot[];
+}
 
-function tiles(b: Bundle): { water: Spot[]; ruin: Spot[] } {
+const tilesCache = new WeakMap<Bundle, GroundSpots>();
+
+function tiles(b: Bundle): GroundSpots {
   let found = tilesCache.get(b);
   if (!found) {
-    found = { water: [], ruin: [] };
+    found = { water: [], grove: [], ruin: [] };
     for (let y = 0; y < b.map.height; y += 1) {
       for (let x = 0; x < b.map.width; x += 1) {
         const tag = tagAt(b.map, x, y);
         if (tag === 'water') found.water.push({ x, y });
+        else if (tag === 'grove') found.grove.push({ x, y });
         else if (tag === 'ruin') found.ruin.push({ x, y });
       }
     }
@@ -58,6 +67,28 @@ function nearest(spots: readonly Spot[], x: number, y: number): { distance: numb
   return { distance: best, spot: at };
 }
 
+function groundSound(spots: readonly Spot[], x: number, y: number, far: number): NearbyGround {
+  const { distance, spot } = nearest(spots, x, y);
+  return { distance, pan: spot ? panFor(spot.x + 0.5 - x, far) : 0 };
+}
+
+/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units. */
+export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE): NatureFrame {
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
+  const ground = tiles(b);
+  return {
+    seed: seedOf(b.map.id),
+    tick,
+    minute: minuteOfDay(b, tick),
+    sunrise,
+    cover,
+    warmMeadow: tagAt(b.map, tx, ty) === 'meadow' && cardAt(b, tx, ty)?.climate !== 'cold',
+    water: groundSound(ground.water, x, y, FROG_RANGE[1]),
+    grove: groundSound(ground.grove, x, y, GROVE_RANGE[1]),
+  };
+}
+
 /** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. */
 export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number): Scape {
   const none = { level: 0, pan: 0 };
@@ -71,13 +102,8 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
     scape.fire = { level: falloff(d, FIRE_RANGE[0], FIRE_RANGE[1]), pan: panFor(fire[0] + 0.5 - x, FIRE_RANGE[1]) };
   }
 
-  const water = nearest(tiles(b).water, x, y);
-  if (water.spot) {
-    scape.stream = {
-      level: falloff(water.distance, STREAM_RANGE[0], STREAM_RANGE[1]),
-      pan: panFor(water.spot.x + 0.5 - x, STREAM_RANGE[1]),
-    };
-  }
+  const water = groundSound(tiles(b).water, x, y, STREAM_RANGE[1]);
+  scape.stream = { level: falloff(water.distance, ...STREAM_RANGE), pan: water.pan };
 
   // dread: the ruins, and a predator's ground while it hunts; never on safe ground, softer by day
   const here: [number, number] = [Math.floor(x), Math.floor(y)];
