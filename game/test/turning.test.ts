@@ -101,8 +101,7 @@ describe('a press commits the turn, and from rest it runs twice as fast', () => 
 
   test('a facing set from outside drops the pending turn', () => {
     const pace = new TurnPace();
-    let look: Facing8 = 'down';
-    look = pace.step(look, 'left', 40, true);
+    pace.step('down', 'left', 40, true);
     expect(pace.pending).toBe('left');
     expect(pace.step('up', undefined, 500, true)).toBe('up');
     expect(pace.pending).toBeUndefined();
