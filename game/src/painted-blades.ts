@@ -36,6 +36,7 @@ import {
   pieceRgba,
   pieceTops,
   poolsOf,
+  restFrame,
   type BladesData,
   type Occluder,
   type Pools,
@@ -574,8 +575,8 @@ export class PaintedBlades {
   /** A placed sprite's silhouette above its foot band in scene px, kept while the sprite stands as it did (a swaying tree is read at its first frame). */
   private placedOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Occluder | null {
     let f = a.frame;
-    const wind = /^(\d+):\d+$/.exec(String(f.name));
-    if (wind && a.texture.has(`${wind[1]}:0`)) f = a.texture.get(`${wind[1]}:0`);
+    const rest = restFrame(String(f.name));
+    if (rest && a.texture.has(rest)) f = a.texture.get(rest);
     const sx = Math.abs(a.scaleX);
     const sy = Math.abs(a.scaleY);
     const sw = f.cutWidth * sx * this.art;
