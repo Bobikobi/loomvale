@@ -1927,7 +1927,8 @@ export class WorldScene extends Phaser.Scene {
     const her = this.cast.add(this.player, 'standing', 'moving', !app.painted);
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
     if (app.painted) {
-      her.suns = (x, y) => (this.pool ? herSuns(x, y, this.pool.lastLights, this.night) : []);
+      // while the pool lays them in its own light (ruling A of 12.12, painted-pool.ts layHer) the cast layer lays none of its own
+      her.suns = (x, y) => (this.pool && !this.pool.herShadow ? herSuns(x, y, this.pool.lastLights, this.night) : []);
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
     }
     // by night a body in a light's pool casts from that light, and nothing casts outside every pool (STYLE 4)
@@ -4723,6 +4724,7 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');
+      this.pool.noHerShade = app.painted.hold.has('noherpool');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
@@ -4817,7 +4819,7 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => c);
   }
@@ -4946,7 +4948,7 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed()));
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
-      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight() });
+      this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), shadowBlur: this.cast?.multiply?.blur });
       return;
     }
     if (lit && this.lantern) {

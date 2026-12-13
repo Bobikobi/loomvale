@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import piecesFile from '../painted/valley-v1.pieces.json';
-import shineData from '../src/painted-shine.json';
+import { existsSync } from 'node:fs';
 import { lampHeads, parseEmitters } from '../src/painted-emitters';
 import { parsePieces } from '../src/painted-pieces';
 import { PLACED, TYPED } from './valley-lamps';
@@ -46,10 +46,8 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     expect(lampHeads(emitters, pieces, PLACED.filter((o) => o.i !== 60))).toHaveLength(8);
   });
 
-  test('painted-shine.json no longer holds the lamps, the panes stay', () => {
-    const v = (shineData as unknown as Record<string, { windows: unknown[]; lamps?: unknown }>)['valley-v1']!;
-    expect(v.lamps).toBeUndefined();
-    expect(v.windows).toHaveLength(9);
+  test('painted-shine.json is gone: the lamps are the emitters\' and the panes the openings\'', () => {
+    expect(existsSync(new URL('../src/painted-shine.json', import.meta.url))).toBe(false);
   });
 
   test('a file that is not the land\'s, or whose light has a shape the reader does not know, is refused', () => {
