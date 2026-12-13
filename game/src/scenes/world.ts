@@ -4781,7 +4781,7 @@ export class WorldScene extends Phaser.Scene {
       if (!g.visible || g.alpha <= 0 || !n.has(g.texture.key)) continue;
       // a piece the hour lights, or a light itself: a fire once the pool lights it (fireCasts), a lamp's post
       const sheet = sheetKeyOf(g.texture.key);
-      // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body or not at all
+      // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body (townCasters) or not at all
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
       // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
       // ground's lift under the pool would light its drawn colours a second time
@@ -4799,14 +4799,24 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player and the animals a light reaches, each once its sheet's map is here
-   * (`askNormals`), back to front.
+   * The town's people standing in the world (the elder, the trader: `people`), lit as a body by the night's pool like the figure once their sheet's map is here (night-face-backlit,
+   * #1204): before, they took the ground's light under each pixel, so a lit window or a lamp's head behind one lit the crown over a dark face. `?hold=nopeoplecast` leaves them so.
+   */
+  private townCasters(): readonly Standing[] {
+    if (!app.painted?.baseMode || this.noKitNormals || app.painted.hold.has('nopeoplecast')) return [];
+    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    return this.people.filter((p) => n.has(p.texture.key));
+  }
+
+  /**
+   * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
+   * map is here (`askNormals`), back to front.
    */
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.kitCasters()]) {
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters()]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = n.of(spr.texture.key);

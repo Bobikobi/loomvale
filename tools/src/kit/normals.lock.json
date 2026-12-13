@@ -3,6 +3,8 @@
  "maps": {
   "ceosisrael/kit:props/fig_bush": "8c35b46c383b75b0",
   "ceosisrael/kit:props/fig_bush_empty": "92d7d166db86f877",
+  "core/base-kit:chars/elder": "de758623a527fb46",
+  "core/base-kit:chars/elder_blink": "2158ee0decf5714e",
   "core/base-kit:chars/elf_carry_back": "c698caa7b3a08cc8",
   "core/base-kit:chars/elf_carry_front": "84110a026590491f",
   "core/base-kit:chars/elf_carry_left": "7cf0c016dc41f41a",
@@ -214,6 +216,8 @@
   "core/base-kit:chars/skeleton_throw_front": "5c079aa4345dc822",
   "core/base-kit:chars/skeleton_throw_left": "70b6abd3e78d3bca",
   "core/base-kit:chars/skeleton_up": "26cba16fd29486c3",
+  "core/base-kit:chars/trader": "0150dbdbbca614b3",
+  "core/base-kit:chars/trader_blink": "0c2c092b7040c2d4",
   "core/base-kit:creatures/crow_idle_back": "f6da3debe3628f18",
   "core/base-kit:creatures/crow_idle_front": "39933e2260f528fb",
   "core/base-kit:creatures/crow_idle_left": "221d941929320702",

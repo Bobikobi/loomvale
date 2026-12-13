@@ -85,13 +85,15 @@ describe('the maps the kit carries', () => {
     root = '';
   });
 
-  test('cover the figure and the three races, the animals, and every kit sprite that stands', () => {
+  test('cover the figure and the three races, the town\'s people, the animals, and every kit sprite that stands', () => {
     expect(normalsCover('core/base-kit', 'chars/human_down')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/elf_jog_front')).toBe(true);
     expect(normalsCover('core/base-kit', 'chars/skeleton_left')).toBe(true);
     expect(normalsCover('core/base-kit', 'creatures/wolf_walk_left')).toBe(true);
     expect(normalsCover('core/base-kit', 'creatures/roe')).toBe(true);
-    expect(normalsCover('core/base-kit', 'chars/elder')).toBe(false);
+    // the town's people and their blink sheets (night-face-backlit, #1204); a sheet of theirs that is not a pose they stand in stays without
+    for (const name of ['chars/elder', 'chars/elder_blink', 'chars/trader', 'chars/trader_blink']) expect(normalsCover('core/base-kit', name), name).toBe(true);
+    expect(normalsCover('core/base-kit', 'chars/elder_old')).toBe(false);
     expect(normalsCover('ceosisrael/kit', 'chars/human_down')).toBe(false);
     // what stands: trees, rocks, plants, houses, walls, fences, lamps, the camp fire's ring, in any kit; and the old bridge's pieces, the one kind of tile
     for (const name of ['props/tree_oak', 'props/rock_mossy', 'props/bush_berry', 'props/house_small', 'props/ruin_wall', 'props/fence', 'props/lantern_post', 'props/campfire_lit']) expect(normalsCover('core/base-kit', name)).toBe(true);
@@ -100,7 +102,7 @@ describe('the maps the kit carries', () => {
     // a map is never a piece's name: no bridge piece's map would be written over another sprite
     for (const name of ['tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_north', 'tiles/bridge_south']) expect(normalsCover('core/base-kit', `${name}_n`), name).toBe(false);
     // what lies flat or is no object, and the ground
-    for (const name of ['props/door_mat', 'props/runner', 'props/crossing_mark', 'props/fog', 'props/canopy_1', 'props/hazard_pit', 'tiles/grass', 'items/axe', 'chars/elder']) expect(normalsCover('core/base-kit', name)).toBe(false);
+    for (const name of ['props/door_mat', 'props/runner', 'props/crossing_mark', 'props/fog', 'props/canopy_1', 'props/hazard_pit', 'tiles/grass', 'items/axe']) expect(normalsCover('core/base-kit', name)).toBe(false);
   });
 
   test('are written beside each covered sprite with the lock, kept while current, and a changed sprite is stale until written again', () => {
