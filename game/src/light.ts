@@ -472,6 +472,62 @@ export function poolAt(minute: Minute, kind: LightKind): number {
 }
 
 /**
+ * A house's windows by night (track #1204, the owner's light note L13 of 15.11 and his word of 29.11): every house lights from sunset, then each goes dark at its own minute through
+ * the night, some light again for a spell after midnight, and all are dark by `dark` (the manager's default inside L13, the owner may move it). Each house's minutes come from its
+ * piece id and the world's seed, so every player sees the same house lit. A village's profile: about two houses in three lit at 22:30, about one in four at 01:00. A change of
+ * light is a fade of `fade` minutes, never a flicker. Minutes of the day; a night runs from `lit` to `dark` across midnight.
+ */
+export const HOUSE_NIGHT = {
+  /** the first house lights at sunset, the last `litSpread` minutes after */
+  lit: 17 * 60,
+  litSpread: 60,
+  /** the minutes a house's light goes out in: from 21:00 to 02:00 */
+  outFrom: 21 * 60,
+  outSpread: 5 * 60,
+  /** one house in `againOneIn` lights again for a spell: it starts between 00:00 and 03:30 and lasts 20 to 60 minutes */
+  againOneIn: 3,
+  againFrom: 0,
+  againSpread: 210,
+  spellMin: 20,
+  spellSpread: 40,
+  /** every window is dark by then (OPEN, the owner) */
+  dark: 5 * 60,
+  fade: 3,
+} as const;
+
+/** A piece id (or any name) and the seed to 32 bits: one string's own hash, so a house keeps its minutes when other houses are added. */
+export function houseHash(id: string, seed: number): number {
+  let h = 0x811c9dc5 ^ (seed | 0);
+  for (let i = 0; i < id.length; i += 1) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  return hash32(h);
+}
+
+/** A house's own minutes of the night (minutes after the day's start, past midnight as 1440 and more): when it lights, when it goes out, and its spell lit again if it has one. */
+export function houseMinutes(id: string, seed: number): { on: number; out: number; again?: [number, number] } {
+  const N = HOUSE_NIGHT;
+  const h = houseHash(id, seed);
+  const pick = (salt: number, n: number): number => hash32(h ^ salt) % n;
+  const on = N.lit + pick(0x1, N.litSpread);
+  const out = N.outFrom + pick(0x2, N.outSpread);
+  if (pick(0x3, N.againOneIn) !== 0) return { on, out };
+  const start = Math.max(out + 2 * N.fade + 10, MINUTES + N.againFrom + pick(0x4, N.againSpread));
+  const end = Math.min(start + N.spellMin + pick(0x5, N.spellSpread), MINUTES + N.dark - N.fade);
+  return end > start + 2 * N.fade ? { on, out, again: [start, end] } : { on, out };
+}
+
+/** How lit a house's windows are at a minute of the day: 0 dark (shown as painted), 1 lit, a fade of HOUSE_NIGHT.fade minutes between. None by day. */
+export function houseLit(id: string, minute: Minute, seed: number): number {
+  const N = HOUSE_NIGHT;
+  const m0 = ((minute % MINUTES) + MINUTES) % MINUTES;
+  // the night's clock: after midnight counts on from 1440, so a night is one run of minutes
+  const m = m0 < N.lit ? m0 + MINUTES : m0;
+  if (m >= MINUTES + N.dark) return 0;
+  const t = houseMinutes(id, seed);
+  const span = (a: number, b: number): number => Math.max(0, Math.min(1, (m - a) / N.fade, (b - m) / N.fade));
+  return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
+}
+
+/**
  * The step of a pool a point falls in: `d` is its distance from the centre as a share of the radius, `odd` the
  * checker's parity at that pixel, so a step's edge is a dither `POOL_DITHER` wide. -1 outside the pool.
  */
