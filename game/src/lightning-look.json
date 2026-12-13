@@ -1,0 +1,14 @@
+{
+  "nearLift": 0.32,
+  "farLift": 0.025,
+  "falloffPower": 2,
+  "strokeMs": 88,
+  "minStrokeScale": 0.64,
+  "onsetLift": 0.75,
+  "riseMs": 12,
+  "minFollowupLift": 0.42,
+  "maxFollowupLift": 0.91,
+  "minGapMs": 50,
+  "maxGapMs": 400,
+  "threeExposureLift": 1.8
+}

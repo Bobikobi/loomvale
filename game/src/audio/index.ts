@@ -6,7 +6,9 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import type { NatureFrame } from './nature-schedule';
+import { THUNDER_RAIN, type NatureFrame } from './nature-schedule';
+import { LightningClock } from '../lightning';
+import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
 import { playSfx } from './sfx';
 import { gapAllows, hearing } from './heard';
@@ -64,6 +66,8 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
+  /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
+  storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
@@ -76,6 +80,8 @@ export interface SoundApi {
 
 let context: ReturnType<typeof createContext> | null = null;
 let graph: AudioGraph | null = null;
+const lightning = new LightningClock();
+const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
 let wasUnlocked = false;
@@ -172,6 +178,7 @@ function installVisibility(): void {
   if (!page) return;
   visibilityInstalled = true;
   page.addEventListener('visibilitychange', () => {
+    if (page.hidden) lightning.reset();
     if (!context) return;
     if (page.hidden) {
       graph?.nature.reset();
@@ -213,6 +220,7 @@ function unlock(): void {
 }
 
 function installUnlock(target?: EventTarget): void {
+  installVisibility();
   const actual = target ?? (typeof document === 'undefined' ? undefined : document);
   if (!actual || unlockTargets.has(actual)) return;
   unlockTargets.add(actual);
@@ -267,6 +275,7 @@ function bed(id: BedId, level: number, pan = 0): void {
 }
 
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void {
+  if (!nature) lightning.reset();
   rainRequest = Math.max(0, Math.min(1, rain));
   windRequest = Math.max(0, Math.min(1, wind));
   shelterRequest = sheltered;
@@ -274,6 +283,20 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.beds.setWeather(rainRequest, windRequest, sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
   }
+}
+
+function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+  if (globalThis.document?.hidden) {
+    lightning.reset();
+    return 0;
+  }
+  const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
+  const reduced = motionReduced(settings, phoneAsksReducedMotion());
+  const { lift, thunder } = lightning.update(seed, tick, rain, performance.now(), sheltered, reduced, audible !== undefined);
+  audible?.updateThunder(thunder, sheltered);
+  const next = lightning.nextStrike;
+  if (next && rain >= THUNDER_RAIN && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  return lift;
 }
 
 function crackle(level: number, pan = 0): void {
@@ -301,6 +324,7 @@ function ambience(kind: AmbienceKind | null): void {
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
+  if (muted) lightning.silence();
   writeMuted(storage(), muted);
   if (!context || !graph) return;
   if (muted) graph.nature.reset();
@@ -366,6 +390,7 @@ export const sound: SoundApi = {
   ambience,
   bed,
   weather,
+  storm,
   crackle,
   level,
   get muted() {
