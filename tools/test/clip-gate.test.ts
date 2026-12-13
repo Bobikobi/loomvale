@@ -154,7 +154,9 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
     const cadence = (k: 'A' | 'B' | 'C') => checkMeta({ ...R7[k], view: 'front' }, undefined).find((c) => c.id === 'cadence');
     expect(cadence('B')).toMatchObject({ info: true, pass: true, value: { cycle_ms: 803.4, steps_per_s: 2.49, step_art_px: 49.2, standing_height_art_px: 67, step_share_of_height: 0.735 } });
     expect(cadence('C')).toMatchObject({ value: { steps_per_s: 4.91, step_art_px: 25, step_share_of_height: 0.373 } });
-    expect(cadence('A')).toMatchObject({ value: { steps_per_s: 7.03, step_art_px: 17.4, step_share_of_height: 0.26 } });
+    // today's shipped walk is 8 cells = two left+right cycles = 4 steps (report-r7d.md: 14.1 steps/s at 8.7 px); the default of two a cycle would read 7.03 and 17.4
+    expect(checkMeta({ ...R7.A, view: 'front', steps_per_cycle: 4 }).find((c) => c.id === 'cadence')).toMatchObject({ value: { steps_per_cycle: 4, steps_per_s: 14.05, step_art_px: 8.7, step_share_of_height: 0.13 } });
+    expect(cadence('A')).toMatchObject({ value: { steps_per_cycle: 2 } });
     expect(cadence('B')?.bar).toMatch(/open/);
   });
 
