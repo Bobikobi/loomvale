@@ -27,6 +27,7 @@ import {
   occluderOf,
   pieceRgba,
   poolsOf,
+  restFrame,
   type BladesData,
   type Spec,
   bladeShade,
@@ -380,5 +381,12 @@ describe("the grass's copies of the shadows", () => {
     let reads = 0;
     const ask = (drawn: number, now: number): number => copies.get('0,1', drawn, now, () => ++reads);
     expect([ask(1, 0), ask(2, 400), ask(2, 1001), ask(2, 9000)]).toEqual([1, 1, 2, 2]);
+  });
+});
+
+describe('restFrame', () => {
+  it('reads a swaying piece at its unleaned frame whichever way it leans, so the sway does not change what the grass is cut around', () => {
+    expect(['152:0', '152:2', '152:-1', '152:-2'].map(restFrame)).toEqual(['152:0', '152:0', '152:0', '152:0']);
+    expect(['__BASE', 'oak-3'].map(restFrame)).toEqual([null, null]);
   });
 });
