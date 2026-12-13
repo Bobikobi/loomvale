@@ -49,6 +49,8 @@ import { skyLook } from '../rain';
 import { gustAt } from '../richground';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
 import { natureAt } from '../soundscape';
+import { seedOf } from '../flicker';
+import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
 import { createScenery, groundY, modelOf, standalone, walkY, WATER_Y, type MapData, type Places, type Scenery } from './scenery';
 import type { GameSession } from '../session-surface';
@@ -67,6 +69,7 @@ const CHAR_HEIGHT = 1.5;
 const ZOOM_MIN = 4;
 const ZOOM_MAX = 18;
 const PITCH = 0.62;
+const SCENE_EXPOSURE = 1.05;
 /** Signatures show over signs this close to the player, in tiles. */
 const SIGN_REACH = 5;
 
@@ -224,6 +227,7 @@ export class World3D implements WorldView {
   private zoom = 11;
   private first = true;
   private ambientTime = 0;
+  private stormRain = 0;
 
   private readonly nodes = new Map<string, NodeView>();
   private readonly nodeAt = new Map<string, string>();
@@ -308,7 +312,7 @@ export class World3D implements WorldView {
     renderer.shadowMap.enabled = !lite;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = SCENE_EXPOSURE;
 
     const hosts = new Set<string>();
     for (const list of [b.resources, b.treasures]) for (const d of Object.values(list)) hosts.add(d.place.slot);
@@ -906,12 +910,15 @@ export class World3D implements WorldView {
       void this.refreshNodes();
       this.showSignatures(s);
       const sky = skyLook(s.sky(), cardAt(this.b, ...s.pos));
+      this.stormRain = sky.rain;
       const day = Math.floor(s.tick / this.b.params.day_length_ms);
       const cover = sky.overcast ? 1 : CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover);
       sound.weather(sky.rain, wind, false, nature);
     }
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
+    this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
     this.shade(s, dt);

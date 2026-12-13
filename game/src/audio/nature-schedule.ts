@@ -65,13 +65,19 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
 /** Full-strength valley rain (1.0), including stronger regional rain such as the coast (1.2). */
 export const THUNDER_RAIN = 1;
 export const NEAR_STRIKE_METRES = 900;
+export const STRIKE_DISTANCE = [450, 2_200] as const;
+export const SHELTERED_STORM_LEVEL = 0.25;
+export const THUNDER_KINDS = ['crack-roll', 'peals', 'rolling-rumble', 'distant-grumble'] as const;
+export type ThunderKind = (typeof THUNDER_KINDS)[number];
 const SOUND_METRES_PER_SECOND = 343;
 const STRIKE_SLOT_MS = 55_000;
 const STRIKE_JITTER_MS = 28_000;
 
 export interface ThunderStrike {
-  /** Game tick in ms. Round 2 can flash at this tick and use the same distance as the audio. */
+  /** Game ticks in ms for the first stroke and its sound arrival. */
   atMs: number;
+  soundAtMs: number;
+  seed: number;
   distanceMetres: number;
   pan: number;
 }
@@ -81,10 +87,16 @@ export function nextThunderStrike(seed: number, rain: number, afterMs: number): 
   if (rain < THUNDER_RAIN) return undefined;
   const slot = Math.max(0, Math.floor(afterMs / STRIKE_SLOT_MS));
   const strikeIn = (index: number): ThunderStrike => {
-    const draw = seeded((seed ^ 0x8394c715) + Math.imul(index, 0x9e3779b9));
+    const strikeSeed = ((seed ^ 0x8394c715) + Math.imul(index, 0x9e3779b9)) >>> 0;
+    const draw = seeded(strikeSeed);
+    const atMs = index * STRIKE_SLOT_MS + 20_000 + Math.floor(draw() * STRIKE_JITTER_MS);
+    const [near, far] = STRIKE_DISTANCE;
+    const distanceMetres = Math.round(near + draw() * (far - near));
     return {
-      atMs: index * STRIKE_SLOT_MS + 20_000 + Math.floor(draw() * STRIKE_JITTER_MS),
-      distanceMetres: Math.round(450 + draw() * 1_750),
+      atMs,
+      soundAtMs: atMs + thunderDelayMs(distanceMetres),
+      seed: strikeSeed,
+      distanceMetres,
       pan: (draw() * 2 - 1) * 0.6,
     };
   };
@@ -92,8 +104,16 @@ export function nextThunderStrike(seed: number, rain: number, afterMs: number): 
   return strike.atMs > afterMs ? strike : strikeIn(slot + 1);
 }
 
-export function thunderVoice(distanceMetres: number): 'thunder-near' | 'thunder-far' {
-  return distanceMetres <= NEAR_STRIKE_METRES ? 'thunder-near' : 'thunder-far';
+export function thunderKind(strike: ThunderStrike, previous?: ThunderKind): ThunderKind {
+  const near = strike.distanceMetres <= NEAR_STRIKE_METRES;
+  const kinds: readonly ThunderKind[] = [
+    near ? 'crack-roll' : 'distant-grumble',
+    'peals',
+    'rolling-rumble',
+  ];
+  const choices = kinds.filter((kind) => kind !== previous);
+  const draw = seeded(strike.seed ^ 0xec6b25ad);
+  return choices[Math.floor(draw() * choices.length)]!;
 }
 
 export function thunderDelayMs(distanceMetres: number): number {
