@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
@@ -22,6 +22,28 @@ describe('one decode per PNG', () => {
       expect(readPng(file)).toBe(first);
       writeFileSync(file, picture([[1, 2, 3, 255], [9, 9, 9, 255]]));
       expect(readPng(file).width).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a file rewritten in place with the same size within the same clock tick is read again (the stamp is the content, not mtime and size)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pngcache-'));
+    try {
+      const file = join(dir, 'x.png');
+      const one = picture([[1, 2, 3, 255]]);
+      const two = picture([[9, 9, 9, 255]]);
+      expect(two.length).toBe(one.length);
+      expect(two.equals(one)).toBe(false);
+      const tick = 1_700_000_000.5; // seconds: one instant, exact in a double
+      writeFileSync(file, one);
+      utimesSync(file, tick, tick);
+      const first = readPng(file);
+      expect([...first.data.subarray(0, 3)]).toEqual([1, 2, 3]);
+      // the file system stamps a write with a coarse clock (a jiffy of 1 to 4 ms), so two writes in one test can share an mtime: make it so
+      writeFileSync(file, two);
+      utimesSync(file, tick, tick);
+      expect([...readPng(file).data.subarray(0, 3)]).toEqual([9, 9, 9]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
