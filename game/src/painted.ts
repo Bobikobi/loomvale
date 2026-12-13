@@ -5433,9 +5433,11 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<unknown>('rests.json').catch(() => undefined);
-  const stand = read<unknown>('stand.json').catch(() => undefined);
-  // the painted lamps and panes come from these three: a land with none answers 404, and any other failure would put its lamps out with no word
-  const lampFile = (name: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, no painted lamps or panes (${String(e)})`)));
+  // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
+  const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
+  const stand = sideFile('stand.json', 'houses cover by their one foot row');
+  // the painted lamps and panes come from these three
+  const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
   const emitters = lampFile('emitters.json');
   const openings = lampFile('openings.json');

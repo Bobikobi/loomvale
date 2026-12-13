@@ -7,7 +7,7 @@
 import Phaser from 'phaser';
 
 import { stripDepth } from './painted-occlude';
-import { type PieceStand, type StandRect, groundMap, standRects } from './painted-stand';
+import { type PieceStand, type StandRect, faceRow, groundMap, standRects } from './painted-stand';
 
 /**
  * A rectangle's depth under its row's foot depth: more than the walls' strips take off, so that a light laid on it (a lit pane, a glint, up to 0.03 above) still lies
@@ -48,9 +48,6 @@ export class PaintedStand {
   /** a measure's lever: the pieces as their own sprites again, the rectangles kept and hidden */
   off = false;
   private readonly entries = new Map<number, Entry>();
-  /** which piece's sprite each rectangle's image belongs to */
-  private readonly owners = new WeakMap<object, Phaser.GameObjects.Sprite>();
-
   constructor(
     private readonly world: Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> },
     private readonly origin: readonly [number, number],
@@ -62,6 +59,8 @@ export class PaintedStand {
   ) {}
 
   add(o: StandPiece, spr: Phaser.GameObjects.Sprite, st: PieceStand): void {
+    // the depth it counts as for whoever reads the scene's objects and not this (target-ring.ts)
+    spr.setData('footDepth', this.own(o));
     this.entries.set(o.i, { o, spr, st, g: groundMap(st, o.fy - o.y0, o.w, o.h), imgs: [], built: '' });
   }
 
@@ -71,7 +70,7 @@ export class PaintedStand {
 
   /** the sprite of the piece `o` is a rectangle of, if it is one */
   spriteOf(o: object): Phaser.GameObjects.Sprite | undefined {
-    return this.owners.get(o);
+    return (o as Phaser.GameObjects.Image).data?.get('rectOf') as Phaser.GameObjects.Sprite | undefined;
   }
 
   private depthAt(o: StandPiece, g: number): number {
@@ -149,8 +148,8 @@ export class PaintedStand {
     const name = `stand:${o.i}:${tag}`;
     if (!tex.has(name)) tex.add(name, 0, cutX + r.x, cutY + r.y, r.w, r.h);
     const im = this.world.add.image(ox + (o.x0 + r.x) / this.art, oy + (o.y0 + r.y) / this.art, key, name);
-    im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true);
-    this.owners.set(im, spr);
+    // 'rectOf': a row of a piece, not a thing of its own; a scan of the scene's objects leaves it out and reads the sprite (the ring's covers, the grass's footings)
+    im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true).setData('rectOf', spr);
     this.world.noCast.add(im);
     return im;
   }
@@ -187,14 +186,14 @@ export class PaintedStand {
   }
 
   /**
-   * The depth just above the rectangles under a box of piece `i` (its own art px, x1 and y1 exclusive): where a light laid on the piece's picture (a lit pane, a glint)
-   * is drawn, over the pixels it lies on and under a body that stands in front of them. Nothing when the piece is drawn by its sprite alone.
+   * The depth just above the rectangles of the face under a box of piece `i` (painted-stand.ts faceRow; its own art px, x1 and y1 exclusive): where a light laid on the
+   * piece's picture (a lit pane, a glint) is drawn, over the pixels it lies on and under a body that stands in front of them. Nothing when the piece is drawn by its
+   * sprite alone.
    */
   over(i: number, x0: number, y0: number, x1: number, y1: number): number | undefined {
     const e = this.byRows(i);
     if (!e) return undefined;
-    let g = -1;
-    for (const r of e.rects!) if (r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0 && r.g > g) g = r.g;
+    const g = faceRow(e.rects!, x0, y0, x1, y1);
     return g < 0 ? this.low : this.depthAt(e.o, g);
   }
 

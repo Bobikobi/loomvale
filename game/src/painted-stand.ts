@@ -165,3 +165,31 @@ export function standRects(g: Int16Array, w: number, h: number, drawn: (x: numbe
   }
   return out;
 }
+
+/** Ground rows no further apart than this, one after another under a box, belong to one face; a step larger than this is another thing standing nearer. */
+const SAME_FACE = 3;
+
+/**
+ * The ground row a light laid on a box of a piece's picture takes (x1 and y1 exclusive): the frontmost row of the face under the box's middle. A nearer thing that only
+ * clips the box (a yard wall before a window) keeps its own row and so is drawn over the light, and a body between the two stands in front of the light. -1 when no
+ * rectangle meets the box.
+ */
+export function faceRow(rects: readonly StandRect[], x0: number, y0: number, x1: number, y1: number): number {
+  const cx = (x0 + x1) >> 1;
+  const cy = (y0 + y1) >> 1;
+  const area = new Map<number, number>();
+  let start = -1;
+  for (const r of rects) {
+    const w = Math.min(x1, r.x + r.w) - Math.max(x0, r.x);
+    const h = Math.min(y1, r.y + r.h) - Math.max(y0, r.y);
+    if (w <= 0 || h <= 0) continue;
+    area.set(r.g, (area.get(r.g) ?? 0) + w * h);
+    if (cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h) start = r.g;
+  }
+  if (!area.size) return -1;
+  // nothing drawn at the middle: the row that holds most of the box
+  if (start < 0) start = [...area].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  let row = start;
+  for (const g of [...area.keys()].sort((a, b) => a - b)) if (g > row && g - row <= SAME_FACE) row = g;
+  return row;
+}

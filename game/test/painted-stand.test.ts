@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { type Pieces } from '../src/painted-pieces.js';
-import { type PieceStand, type Stands, groundAt, groundMap, parseStands, standRects } from '../src/painted-stand.js';
+import { type PieceStand, type Stands, faceRow, groundAt, groundMap, parseStands, standRects } from '../src/painted-stand.js';
 
 /** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
 const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
@@ -93,5 +93,31 @@ describe("the valley's stand file", () => {
     const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
     expect(Object.keys(raw.pieces).filter((id) => !known.has(id))).toEqual([]);
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
+  });
+});
+
+describe('the row a light on a piece takes', () => {
+  // a window on a sloping wall (rows 104 to 107), and the corner of a yard part twelve rows nearer that clips it
+  const rects = [
+    { x: 0, y: 0, w: 20, h: 4, g: 104 },
+    { x: 0, y: 4, w: 20, h: 4, g: 106 },
+    { x: 0, y: 8, w: 20, h: 4, g: 107 },
+    { x: 16, y: 10, w: 4, h: 2, g: 119 },
+  ];
+
+  test('the frontmost row of the face under the middle, not the row of a nearer thing at a corner', () => {
+    expect(faceRow(rects, 4, 0, 20, 12)).toBe(107);
+  });
+
+  test('a box on the nearer thing alone takes its row', () => {
+    expect(faceRow(rects, 17, 10, 19, 12)).toBe(119);
+  });
+
+  test('nothing drawn at the middle: from the row that holds most of the box', () => {
+    expect(faceRow([{ x: 0, y: 0, w: 10, h: 2, g: 50 }, { x: 0, y: 8, w: 2, h: 2, g: 90 }], 0, 0, 10, 10)).toBe(50);
+  });
+
+  test('a box no rectangle meets has no row', () => {
+    expect(faceRow(rects, 40, 40, 44, 44)).toBe(-1);
   });
 });
