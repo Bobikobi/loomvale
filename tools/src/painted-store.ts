@@ -269,7 +269,7 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // the land's occluders (game/painted/<scene>.occluders.json, committed: 60 KB of rectangles, generated from its walls plate) and its footings (written by hand) go beside the pictures
     // and its woods (the trees the land's own plate gives again, placed as data; game/painted/<scene>.woods.json with the sheet <scene>.woods.png beside it)
     // and its blades (the owner's liked grass blades laid in the plate's greens: game/painted/<scene>.grass.json with the sheet <scene>.grass.png beside it)
-    // and its rests (which pieces lie along the ground or are sunk into it: game/painted/<scene>.rests.json, written by looking at the pieces)
+    // and its rests (which pieces lie along the ground or are sunk into it: game/painted/<scene>.rests.json, written from the object library's index)
     // and its pieces (which picture each object is: game/painted/<scene>.pieces.json, one 12-hex id per scene number, written by the land's exporter)
     // and its emitters (the lights those pictures draw, by piece id: game/painted/<scene>.emitters.json, written from the object library's index)
     // and its openings (the doors and windows those pictures draw, by piece id: game/painted/<scene>.openings.json, written from the object library's index)

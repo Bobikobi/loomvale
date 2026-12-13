@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { CAMP_SPOTS } from '../../kernel/src/world.js';
 import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
 import { type Pieces, parsePieces } from '../src/painted-pieces.js';
-import { LIP, type Rests, cutLip, hearthAlpha, lipHeights, paintsProp, parseRests, restOf, sunkPieces } from '../src/painted-rests.js';
+import { LIP, type Rests, cutLip, hearthAlpha, hearthSpot, lipHeights, lostRests, paintsProp, parseRests, restOf, sunkPieces } from '../src/painted-rests.js';
 import { PLACED } from './valley-lamps.js';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
@@ -27,6 +27,18 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
       expect(hearthAlpha(rests, undefined, ring, true)).toBe(1);
     }
     expect(hearthAlpha(rests, pieces, numberOf(rests.lying[0]!), true)).toBe(1);
+  });
+
+  test('the fire moves onto the ring only when the ring can step aside', () => {
+    expect(hearthSpot(rests, pieces)).toEqual(rests.hearth!.foot);
+    expect(lostRests(rests, pieces)).toEqual([]);
+    // no pieces file, or a new cut without one of the ring's pictures: the painted ring stays drawn, so the fire keeps its tile
+    expect(hearthSpot(rests, undefined)).toBeUndefined();
+    expect(lostRests(rests, undefined)).toHaveLength(57);
+    const gone = rests.hearth!.pieces[0]!;
+    const recut: Pieces = { ...pieces, pieces: { ...pieces.pieces, [String(numberOf(gone))]: '000000000000' } };
+    expect(hearthSpot(rests, recut)).toBeUndefined();
+    expect(lostRests(rests, recut)).toEqual([gone]);
   });
 
   test("the fire's foot stays on the camp's fire tile, so a moved camp cannot leave the ring behind unseen", () => {

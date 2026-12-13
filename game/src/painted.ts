@@ -45,7 +45,7 @@ import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
-import { type Rests, cutLip, hearthAlpha, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -1826,14 +1826,15 @@ export class PaintedMount {
     this.rests = parseRests(data, this.scene.id);
   }
 
-  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane, and one without the others, none of theirs. */
+  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane and every piece stands, and one without the others, none of theirs. */
   setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
     this.openings = parseOpenings(openings, this.scene.id);
     if ((pieces && !this.pictureIds) || (emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s pieces, emitters or openings file was refused, no painted lamps or panes`);
-    // the rests name pieces by id: with no pieces file none resolves
-    if (this.rests && !this.pictureIds) console.warn(`painted: ${this.scene.id} has rests and no pieces file to read them by, every piece stands`);
+    // the rests name pieces by id: one this land lacks, or every one with no pieces file, stands, and a fire ring so missed is not used (hearthSpot)
+    const lost = lostRests(this.rests, this.pictureIds).length;
+    if (lost) console.warn(`painted: ${this.scene.id}'s rests name ${lost} pieces ${this.pictureIds ? 'that this land lacks' : 'with no pieces file to find them by'}: they stand`);
   }
 
   /** The land's reflective pieces' data: its glass panes (derived from its openings) and its lamp heads (derived from its emitters). */
@@ -1848,9 +1849,9 @@ export class PaintedMount {
     return lampHeads(this.emitters, this.pictureIds, this.scene.objects);
   }
 
-  /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */
+  /** Where the camp's fire stands, in world units, on a land that paints its fire ring and can take it away; undefined keeps the fire on its tile. */
   hearthFoot(): [number, number] | undefined {
-    const foot = this.rests?.hearth?.foot;
+    const foot = hearthSpot(this.rests, this.pictureIds);
     return this.baseMode && foot ? [this.x0 * T + foot[0] / ART, this.y0 * T + foot[1] / ART] : undefined;
   }
 

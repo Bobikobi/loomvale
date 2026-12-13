@@ -32,8 +32,8 @@ const ID = /^[0-9a-f]{12}$/;
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((e): e is string => typeof e === 'string' && ID.test(e)) : []);
 
 /**
- * The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's). An entry that is not a piece id is left out one by one: a bad
- * entry costs its own piece's shadow and lip, never the rest of the land's, nor the fire ring and the painted props the file also holds.
+ * The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's). An entry of the three id lists that is not a piece id is left
+ * out one by one: a bad entry costs its own piece, never the rest of the land's. The ring's foot and the painted props are taken as written.
  */
 export function parseRests(raw: unknown, scene: string): Rests | undefined {
   const r = raw as Partial<Rests> | null;
@@ -53,6 +53,21 @@ export function paintsProp(rests: Rests | undefined, id: string | undefined): bo
 export function hearthAlpha(rests: Rests | undefined, pieces: Pieces | undefined, i: number, built: boolean): 0 | 1 {
   const id = pieceOf(pieces, i);
   return built && id !== undefined && rests?.hearth?.pieces.includes(id) ? 0 : 1;
+}
+
+/** The ids the file names that no object of this land carries (all of them with no pieces file): such a piece stands, and a piece of the fire ring stays drawn. */
+export function lostRests(rests: Rests | undefined, pieces: Pieces | undefined): string[] {
+  if (!rests) return [];
+  const here = new Set(Object.values(pieces?.pieces ?? {}));
+  // one entry a piece: a ring piece is named in the sunk list too
+  return [...new Set([...rests.lying, ...rests.embedded, ...(rests.hearth?.pieces ?? [])])].filter((id) => !here.has(id));
+}
+
+/** Where the built fire stands on the painted ring, in the scene's art px: only when every piece of the ring is found, so it can step aside; else the fire keeps its tile. */
+export function hearthSpot(rests: Rests | undefined, pieces: Pieces | undefined): [number, number] | undefined {
+  const ring = rests?.hearth;
+  const here = new Set(Object.values(pieces?.pieces ?? {}));
+  return ring && ring.pieces.length > 0 && ring.pieces.every((id) => here.has(id)) ? ring.foot : undefined;
 }
 
 /**
