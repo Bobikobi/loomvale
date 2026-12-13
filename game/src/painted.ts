@@ -33,8 +33,8 @@ import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
-import shineData from './painted-shine.json';
 import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
+import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
@@ -1090,6 +1090,8 @@ export class PaintedMount {
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
   private pictureIds?: Pieces;
   private emitters?: Emitters;
+  /** the doors and windows those pictures draw (painted-openings.ts), read beside them: the land's reflective glass panes come from here */
+  private openings?: Openings;
   /** the land's footings (painted-occlude.ts), read beside the occluders; `footed` is true while the figure is cut by one */
   private footings?: Footings;
   private footed = false;
@@ -1824,18 +1826,19 @@ export class PaintedMount {
     this.rests = data && data.scene === this.scene.id ? data : undefined;
   }
 
-  /** The land's pieces file and emitters file, once read; a land without both has no painted lamp. */
-  setEmitters(pieces: unknown, emitters: unknown): void {
+  /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane, and one without the others, none of theirs. */
+  setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
-    if ((pieces && !this.pictureIds) || (emitters && !this.emitters)) console.warn(`painted: ${this.scene.id}'s pieces or emitters file was refused, no painted lamps`);
+    this.openings = parseOpenings(openings, this.scene.id);
+    if ((pieces && !this.pictureIds) || (emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s pieces, emitters or openings file was refused, no painted lamps or panes`);
   }
 
-  /** The land's reflective pieces' data: its glass panes (painted-shine.json) and its lamp heads (derived from its emitters). */
+  /** The land's reflective pieces' data: its glass panes (derived from its openings) and its lamp heads (derived from its emitters). */
   private shineData(): ShineData | undefined {
-    const windows = (shineData as unknown as Record<string, { windows: ShineData['windows'] } | undefined>)[this.scene.id]?.windows;
+    const windows = shinePanes(this.openings, this.pictureIds, this.scene.objects);
     const lamps = this.lampHeads();
-    return windows || lamps.length ? { windows: windows ?? [], lamps } : undefined;
+    return windows.length || lamps.length ? { windows, lamps } : undefined;
   }
 
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
@@ -5304,10 +5307,11 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<Rests>('rests.json').catch(() => undefined);
-  // the painted lamps come from these two: a land with none answers 404, and any other failure would put its lamps out with no word
-  const lampFile = (name: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, no painted lamps (${String(e)})`)));
+  // the painted lamps and panes come from these three: a land with none answers 404, and any other failure would put its lamps out with no word
+  const lampFile = (name: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, no painted lamps or panes (${String(e)})`)));
   const pieces = lampFile('pieces.json');
   const emitters = lampFile('emitters.json');
+  const openings = lampFile('openings.json');
   const blades = readBlades(base, 'grass', q.has('noblades'));
   const woods = readWoods(base, q.has('nowoods'));
   const [scene, lynx, means] = await Promise.all([read<PaintedScene>('scene.json'), read<Record<string, LynxStrip>>('figures/lynx.json'), read<[number, number, number]>('water.json')]);
@@ -5318,7 +5322,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setOccluders(await occ);
   mount.setFootings(await footings);
   mount.setRests(await rests);
-  mount.setEmitters(await pieces, await emitters);
+  mount.setEmitters(await pieces, await emitters, await openings);
   mount.setBlades(await blades);
   mount.setWoods(await woods);
   if (tiles && !q.has('late')) mount.early.want(earlyUnits(mount, tiles, base));

@@ -56,7 +56,7 @@ export function parseEmitters(raw: unknown, scene?: string): Emitters | undefine
 
 /**
  * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, from each placed piece's corner: the pieces the file's `order` names first,
- * in its order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held
+ * in its order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples the land's shine file's `lamps` held
  * until the index took them over.
  */
 export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[]): [number, number, number][] {
