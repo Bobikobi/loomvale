@@ -6474,3 +6474,9 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - Measured, luma where each seat lies with and without: 12:00 camp -15.9 to -36.8 over 15 seats (16,703 px), grove -22.8 to -43.9 (7,077 px); 09:00 -18.8 to -53.6. The darkest px go 44 to 85 below.
 - Why (proven on the stills): a map lights the log's own faces; the line where the log meets the grass is the seat's alone. Without it the camp's logs lie on the grass like cut-outs, which is the owner's note of 07.12 ("the log floated"). The seats stay.
 - Retry when: the cast layer's own contact band reaches lying pieces. Model: Claude Opus 5.5 · crops .scratch/keep-2026-12-13/edge/seat-crops-1x.png · queue line depth-step5-retire.
+
+## 2026-12-13 ✅ The grass stall: a swaying piece leaning left made the blades recut themselves every frame (track #1310)
+- Broken: the blades' occluder reads a swaying piece at its rest frame, and its pattern knew only unsigned leans, so "152:-1" looked like a new thing: the list was rebuilt and the blades near it got new canvas textures.
+- Measured in the valley, standing still, 241 frames, load 15-20: 25 new textures a frame in the meadow and 24 at the camp before; after the fix 7 and 1 while the clipped leans fill once, then 0.01 and 0. Blade-step p90 1368 / 1529 ms before, 34 / 32 ms after, 10 / 9 ms settled.
+- Why (proven): every signature change was in the frame segment only, and none is left. The pattern now lives in `restFrame` (painted-blades-core.ts) with a test.
+- Model: Claude Sonnet 5.5.
