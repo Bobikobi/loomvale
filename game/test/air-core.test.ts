@@ -23,7 +23,7 @@ describe('the kinds', () => {
 
   test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
     expect(DUST.glow.add).toBe(false);
-    expect(DUST.glow.across).toBeLessThanOrEqual(2);
+    expect(DUST.glow.across).toBeLessThan(FLY.glow.across / 4);
     expect(DUST.crowd).toBeGreaterThan(1);
     const rng = seeded(4);
     for (let i = 0; i < 200; i++) {

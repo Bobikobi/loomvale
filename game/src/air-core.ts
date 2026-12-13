@@ -64,12 +64,13 @@ export const MOTE: AirSpec = {
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
   // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
-  glow: { across: 2, core: 0.67, ink: [PAPER, CREAM], add: false },
+  // (eight screen px across: at six it was lost in the painted ground's own speckle)
+  glow: { across: 8 / 3, core: 0.67, ink: [PAPER, CREAM], add: false },
   life: [2500, 4500],
   vx: [0.3, 1],
   vy: [-0.6, 0.2],
   lift: [6, 24],
-  alpha: [0, 0.9, 0.9, 0],
+  alpha: [0, 1, 1, 0],
   lit: false,
   crowd: 6,
 };
