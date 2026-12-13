@@ -188,8 +188,8 @@ export interface PaintedLightRow {
   strength: number;
   flicker: { strength: number; radius: number; every: number };
 }
-/** A lit window's pool across, a share of the night pool's full radius: one tile (16 world px, 64 art px) of 125 art px. */
-export const POOL_WINDOW_REACH = 64 / 125;
+/** A lit window's pool across, a share of the night pool's full radius: one tile (16 world px, 4 art px each), as the light layer's window pool (POOL_RADIUS.window). */
+export const POOL_WINDOW_REACH = (16 * 4) / PAINTED_POOL.radius;
 export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>> = {
   lantern: { lamp: PAINTED_POOL.lamp, reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
   torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
@@ -200,6 +200,8 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.75, flicker: { strength: 0, radius: 0, every: 0 } },
 };
+/** Every kind of the night pool's table, for the dev hooks that read a kind by name. */
+export const PAINTED_LIGHT_KINDS = Object.keys(PAINTED_LIGHTS) as PaintedLightKind[];
 
 /** The five levels a flame stands at, from -2 (low) to 2 (high); a steady light stands at 0. */
 export const FLAME_LEVELS = 2;
