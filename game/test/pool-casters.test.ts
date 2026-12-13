@@ -13,6 +13,8 @@ import { readPng } from '../../tools/src/pngcache';
 import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
+/** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
+const RATIO_BAR = 40;
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
 /** A sheet of one `w` x `h` frame, every pixel opaque where `solid` says so, every normal `n` (right, up, toward the viewer), or `n` of the map's pixel (half the sheet's). */
@@ -193,20 +195,29 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(lightCaster(r, at(r, 10, 25), [light(1000, 1000)], levels)).toBe(0);
   });
 
-  test('a figure-sized body under three lights is lit in under 3 ms even on a slow machine (the trial refilled every box: +6 ms)', () => {
-    const r = rasterCaster(view(40, 80, 100, 200), sheet(40, 80, [0.3, 0.2, 0.93]), 4, 0, 0);
+  test('a figure-sized body under three lights is lit in a few times what laying its raster takes (the trial refilled every box: +6 ms)', () => {
+    // a wall-clock bar flakes on a loaded machine (3 ms failed at load 20 and passed alone, 13.12): the light is judged against a baseline timed in the same run, laying the same body's
+    // raster, which every body that moves pays anyway. The frame's own cost in ms is measured in the game (the refill bar of track #1204: frame p90 with and without the casters)
+    const v = view(40, 80, 100, 200);
+    const maps = sheet(40, 80, [0.3, 0.2, 0.93]);
+    const r = rasterCaster(v, maps, 4, 0, 0);
     const lights = [light(100, 160, true), light(150, 205), light(60, 190)];
     const ready = readyLights(r, lights);
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) lightRaw(r, k, ready, levels);
-    // the best of 20: a machine busy with other work stretches a run, never shortens one
-    let ms = Infinity;
-    for (let rep = 0; rep < 20; rep++) {
+    // the best of 30 of each, interleaved: a machine busy with other work stretches a run, never shortens one, and both runs share the same moments
+    let lit = Infinity;
+    let base = Infinity;
+    for (let rep = 0; rep < 30; rep++) {
       const t0 = performance.now();
+      rasterCaster(v, maps, 4, 0, 0, r);
+      const t1 = performance.now();
       const now = readyLights(r, lights);
       for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) lightRaw(r, k, now, levels);
-      ms = Math.min(ms, performance.now() - t0);
+      const t2 = performance.now();
+      base = Math.min(base, t1 - t0);
+      lit = Math.min(lit, t2 - t1);
     }
-    expect(ms).toBeLessThan(3);
+    expect(lit / base).toBeLessThan(RATIO_BAR);
   });
 });
 
