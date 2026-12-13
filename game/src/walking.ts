@@ -653,8 +653,10 @@ export function facing8For(input: readonly [number, number], current: Facing8): 
   return EIGHT[Math.round(deg / 45) % 8]!;
 }
 
-/** The time a drawn facing takes for one 45-degree step toward the way the hands push (the owner's rule of 08.12: no snap turns; the brief's 50-70 ms). A full reversal is four steps, 240 ms. */
+/** The time a drawn facing takes for one 45-degree step while the body moves (the owner's rule of 08.12: no snap turns; the brief's 50-70 ms). A full reversal is four steps, 240 ms. */
 export const TURN_STEP_MS = 60;
+/** From rest the turn runs twice as fast (the manager's ruling of 13.12): a half turn is 120 ms, so a tap to face a way is never lost. */
+export const TURN_STEP_REST_MS = 30;
 
 /** The unit step of a drawn facing on the ground (y grows down the screen): a diagonal is a unit vector too, so a body walks no faster on it. */
 export function lookVector(look: Facing8): [number, number] {
@@ -678,30 +680,51 @@ export function turnToward(look: Facing8, target: Facing8): Facing8 {
 }
 
 /**
- * The drawn facing's turn, paced: while it is not the way the hands push, one step of 45 degrees comes each `TURN_STEP_MS`, never two in one
- * frame, so the drawn facing never jumps more than 45 degrees between frames and a full reversal takes four steps. Pure: the scene hands
- * it the frame's time.
+ * The drawn facing's turn, paced: while it is not the way the hands push, one step of 45 degrees comes each `TURN_STEP_MS` (`TURN_STEP_REST_MS` from rest),
+ * never two in one frame, so the drawn facing never jumps more than 45 degrees between frames and a full reversal takes four steps. A press commits the
+ * turn: the hands letting go does not drop it, she finishes turning to the way pressed (a tap is never lost). A facing changed from outside (an action
+ * that faces a tile) drops it. Pure: the scene hands it the frame's time.
  */
 export class TurnPace {
   /** ms the facing has waited to take its next step */
   private waited = 0;
+  /** the way a press asked for, until the facing has turned to it */
+  private target: Facing8 | undefined;
+  /** the facing this returned last: a different one coming in was set from outside */
+  private last: Facing8 | undefined;
 
-  /** One frame of `ms`: the facing after it. */
-  step(look: Facing8, target: Facing8, ms: number): Facing8 {
-    if (look === target) {
+  /** One frame of `ms`: the facing after it. `want` is the way the hands push (undefined when they push nothing), `rest` whether the body stands still. */
+  step(look: Facing8, want: Facing8 | undefined, ms: number, rest = false): Facing8 {
+    if (this.last !== undefined && look !== this.last) this.reset();
+    if (want !== undefined) this.target = want;
+    if (this.target === undefined || this.target === look) {
+      this.target = undefined;
       this.waited = 0;
-      return look;
+      return (this.last = look);
     }
     this.waited += ms;
-    if (this.waited < TURN_STEP_MS) return look;
-    this.waited -= TURN_STEP_MS;
+    const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
+    if (this.waited < step) return (this.last = look);
+    this.waited -= step;
     // a long frame does not bank steps: the next one waits its own time
-    if (this.waited >= TURN_STEP_MS) this.waited = 0;
-    return turnToward(look, target);
+    if (this.waited >= step) this.waited = 0;
+    const next = turnToward(look, this.target);
+    if (next === this.target) {
+      this.target = undefined;
+      this.waited = 0;
+    }
+    return (this.last = next);
+  }
+
+  /** The way a press asked for that the facing has not reached yet. */
+  get pending(): Facing8 | undefined {
+    return this.target;
   }
 
   reset(): void {
     this.waited = 0;
+    this.target = undefined;
+    this.last = undefined;
   }
 }
 

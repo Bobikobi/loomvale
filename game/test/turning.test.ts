@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { contactCells, feetDown, soleRows, stopCorrection } from '../src/foot-track';
-import { EIGHT, type Facing8, TURN_STEP_MS, TurnPace, lookGap, lookVector, turnToward } from '../src/walking';
+import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, TurnPace, lookGap, lookVector, turnToward } from '../src/walking';
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
 function run(from: Facing8, target: Facing8, ms: number, frame: number): Facing8[] {
@@ -67,6 +67,54 @@ describe('the drawn facing turns a step at a time', () => {
     const [x, y] = lookVector('up_left');
     expect(x).toBeLessThan(0);
     expect(y).toBeLessThan(0);
+  });
+});
+
+describe('a press commits the turn, and from rest it runs twice as fast', () => {
+  test('from rest a step is 30 ms, so a half turn is 120 ms', () => {
+    expect(TURN_STEP_REST_MS * 2).toBe(TURN_STEP_MS);
+    const pace = new TurnPace();
+    let look: Facing8 = 'right';
+    let t = 0;
+    while (look !== 'left' && t < 1000) {
+      look = pace.step(look, 'left', 10, true);
+      t += 10;
+    }
+    expect(t).toBe(4 * TURN_STEP_REST_MS);
+  });
+
+  test('a tap is never lost: the turn is finished after the hands let go, and she stays turned', () => {
+    for (const frame of [8, 16, 33]) {
+      const pace = new TurnPace();
+      let look: Facing8 = 'down';
+      look = pace.step(look, 'left', frame, true); // one frame of press
+      let after = 0;
+      while (look !== 'left' && after < 2000) {
+        look = pace.step(look, undefined, frame, true);
+        after += frame;
+      }
+      expect(look).toBe('left');
+      expect(pace.pending).toBeUndefined();
+      expect(pace.step(look, undefined, 500, true)).toBe('left');
+    }
+  });
+
+  test('a facing set from outside drops the pending turn', () => {
+    const pace = new TurnPace();
+    let look: Facing8 = 'down';
+    look = pace.step(look, 'left', 40, true);
+    expect(pace.pending).toBe('left');
+    expect(pace.step('up', undefined, 500, true)).toBe('up');
+    expect(pace.pending).toBeUndefined();
+  });
+
+  test('a new press replaces the old one', () => {
+    const pace = new TurnPace();
+    let look: Facing8 = 'down';
+    look = pace.step(look, 'left', 30, true);
+    expect(look).toBe('down_left');
+    look = pace.step(look, 'right', 30, true);
+    expect(look).toBe('down');
   });
 });
 

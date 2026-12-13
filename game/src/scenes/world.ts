@@ -3637,13 +3637,13 @@ export class WorldScene extends Phaser.Scene {
         this.ramp.reset();
         this.turnPace.reset();
       }
-      // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS); the body walks the way it is drawn facing, and
+      // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); the body walks the way it is drawn facing, and
       // from rest it waits until the facing is within a step of the thumb, so it never sets off the wrong way
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
       const drawn = this.lookOf(s);
-      const want = facing8For(ask.dir, drawn);
-      paced = this.turnPace.step(drawn, want, delta);
-      const ready = this.ramp.speed > 0 || lookGap(paced, want) <= 45;
+      const want = held ? facing8For(ask.dir, drawn) : undefined;
+      paced = this.turnPace.step(drawn, want, delta, this.ramp.speed === 0);
+      const ready = this.ramp.speed > 0 || (want !== undefined && lookGap(paced, want) <= 45);
       const v0 = this.ramp.speed;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
