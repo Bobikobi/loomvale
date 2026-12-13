@@ -4,21 +4,29 @@ import { describe, expect, test } from 'vitest';
 
 import { CAMP_SPOTS } from '../../kernel/src/world.js';
 import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
-import { parsePieces } from '../src/painted-pieces.js';
-import { LIP, type Rests, cutLip, hearthAlpha, lipHeights, paintsProp, restOf } from '../src/painted-rests.js';
+import { type Pieces, parsePieces } from '../src/painted-pieces.js';
+import { LIP, type Rests, cutLip, hearthAlpha, lipHeights, paintsProp, parseRests, restOf, sunkPieces } from '../src/painted-rests.js';
 import { PLACED } from './valley-lamps.js';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
+const valleyRests = (): Rests => parseRests(read('game/painted/valley-v1.rests.json'), 'valley-v1')!;
+const valleyPieces = (): Pieces => parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1')!;
 
 describe("the land's painted fire ring and the camp's fire are one place", () => {
-  const rests = read<Rests>('game/painted/valley-v1.rests.json');
+  const rests = valleyRests();
+  const pieces = valleyPieces();
+  const numberOf = (id: string): number => Number(Object.keys(pieces.pieces).find((i) => pieces.pieces[i] === id));
 
   test('the ring shows while no fire stands, and gives way to the fire built on it', () => {
-    const [ring] = rests.hearth!.pieces;
-    expect(hearthAlpha(rests, ring!, false)).toBe(1);
-    expect(hearthAlpha(rests, ring!, true)).toBe(0);
-    expect(hearthAlpha(rests, rests.lying[0]!, true)).toBe(1);
-    expect(hearthAlpha(undefined, ring!, true)).toBe(1);
+    expect(rests.hearth!.pieces).toHaveLength(2);
+    for (const id of rests.hearth!.pieces) {
+      const ring = numberOf(id);
+      expect(hearthAlpha(rests, pieces, ring, false)).toBe(1);
+      expect(hearthAlpha(rests, pieces, ring, true)).toBe(0);
+      expect(hearthAlpha(undefined, pieces, ring, true)).toBe(1);
+      expect(hearthAlpha(rests, undefined, ring, true)).toBe(1);
+    }
+    expect(hearthAlpha(rests, pieces, numberOf(rests.lying[0]!), true)).toBe(1);
   });
 
   test("the fire's foot stays on the camp's fire tile, so a moved camp cannot leave the ring behind unseen", () => {
@@ -33,7 +41,7 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
 });
 
 describe("the valley's painted lamp 7 is the town lantern", () => {
-  const rests = read<Rests>('game/painted/valley-v1.rests.json');
+  const rests = valleyRests();
 
   test('the painted land draws no kit post for it: the picture holds it', () => {
     expect(paintsProp(rests, 'core/town-lantern')).toBe(true);
@@ -57,12 +65,47 @@ describe("the valley's painted lamp 7 is the town lantern", () => {
 
 /** L16 (the owner, 07.12): a sunk stone's lower edge is covered by a lip of the ground, 1 to 3 art px, with a thin dark seam above it. */
 describe("a sunk piece's ground lip (L16)", () => {
+  const id = (n: number): string => String(n).padStart(12, '0');
+  const three: Pieces = { format: 1, scene: 's', pieces: { '3': id(3), '5': id(5), '7': id(7), '9': id(7) } };
+
   test('a piece the land does not name stands; the named ones lie or are sunk', () => {
-    const rests = { format: 1 as const, scene: 's', lying: [3], embedded: [7] };
-    expect(restOf(rests, 3)).toBe('lying');
-    expect(restOf(rests, 7)).toBe('embedded');
-    expect(restOf(rests, 5)).toBe('standing');
-    expect(restOf(undefined, 7)).toBe('standing');
+    const rests = { format: 1 as const, scene: 's', lying: [id(3)], embedded: [id(7)] };
+    expect(restOf(rests, three, 3)).toBe('lying');
+    expect(restOf(rests, three, 7)).toBe('embedded');
+    expect(restOf(rests, three, 5)).toBe('standing');
+    expect(restOf(rests, three, 4)).toBe('standing');
+    expect(restOf(rests, undefined, 7)).toBe('standing');
+    expect(restOf(undefined, three, 7)).toBe('standing');
+    // the lip is cut on every number that shows a sunk picture
+    expect(sunkPieces(rests, three)).toEqual([7, 9]);
+    expect(sunkPieces(rests, undefined)).toEqual([]);
+    expect(sunkPieces(undefined, three)).toEqual([]);
+  });
+
+  test('a piece keeps its kind when a new cut of the land renumbers it', () => {
+    const rests = { format: 1 as const, scene: 's', lying: [id(3)], embedded: [id(7)] };
+    const recut: Pieces = { format: 1, scene: 's', pieces: { '0': id(7), '1': id(3) } };
+    expect([restOf(rests, recut, 0), restOf(rests, recut, 1)]).toEqual(['embedded', 'lying']);
+    expect(sunkPieces(rests, recut)).toEqual([0]);
+  });
+
+  test("the valley's file names 17 lying and 40 sunk pieces, every one a piece of the land", () => {
+    const rests = valleyRests();
+    const known = new Set(Object.values(valleyPieces().pieces));
+    const named = [...rests.lying, ...rests.embedded];
+    expect([rests.lying.length, rests.embedded.length, new Set(named).size]).toEqual([17, 40, 57]);
+    for (const piece of [...named, ...rests.hearth!.pieces]) expect(known.has(piece), piece).toBe(true);
+    // the reader drops nothing of the file as it stands
+    const raw = read<Rests>('game/painted/valley-v1.rests.json');
+    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, hearth: raw.hearth, stands: raw.stands });
+  });
+
+  test('a bad entry is left out on its own and the rest of the file is read; another format or land is not the file', () => {
+    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } };
+    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } });
+    expect(parseRests(ok, 'other')).toBeUndefined();
+    expect(parseRests({ ...ok, format: 2 }, 's')).toBeUndefined();
+    expect(parseRests(null, 's')).toBeUndefined();
   });
 
   test('the lip is 1 to 3 art px on every column tall enough, and changes by at most one px a column', () => {

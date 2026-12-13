@@ -45,7 +45,7 @@ import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
-import { type Rests, cutLip, hearthAlpha, restOf, paintsProp } from './painted-rests';
+import { type Rests, cutLip, hearthAlpha, parseRests, restOf, paintsProp, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
 import { coloursNear, type CasterView, type SheetMaps } from './pool-casters';
@@ -1820,8 +1820,8 @@ export class PaintedMount {
   }
 
   /** Which pieces lie along the ground and which are sunk into it (painted-rests.ts), once read; a land without the file has every piece standing. */
-  setRests(data: Rests | undefined): void {
-    this.rests = data && data.scene === this.scene.id ? data : undefined;
+  setRests(data: unknown): void {
+    this.rests = parseRests(data, this.scene.id);
   }
 
   /** The land's pieces file and emitters file, once read; a land without both has no painted lamp. */
@@ -1829,6 +1829,8 @@ export class PaintedMount {
     this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
     if ((pieces && !this.pictureIds) || (emitters && !this.emitters)) console.warn(`painted: ${this.scene.id}'s pieces or emitters file was refused, no painted lamps`);
+    // the rests name pieces by id: with no pieces file none resolves
+    if (this.rests && !this.pictureIds) console.warn(`painted: ${this.scene.id} has rests and no pieces file to read them by, every piece stands`);
   }
 
   /** The land's reflective pieces' data: its glass panes (painted-shine.json) and its lamp heads (derived from its emitters). */
@@ -1857,7 +1859,7 @@ export class PaintedMount {
   /** The painted fire ring shows while no fire stands on it. Alpha, not visibility: the streaming shows and hides pieces, and the cast shadow and the grass leave out what is not seen. */
   hearthBuilt(built: boolean): void {
     if (!this.baseMode) return;
-    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.spriteObj[k]!.i, built)));
+    this.sprites.forEach((spr, k) => spr.setAlpha(hearthAlpha(this.rests, this.pictureIds, this.spriteObj[k]!.i, built)));
   }
 
   /**
@@ -1866,15 +1868,15 @@ export class PaintedMount {
    * Made once a unit (a few dozen small pieces), dropped with the unit. `hold=nolip` keeps the pieces whole (a measure's before). A land laid whole has no lip.
    */
   private lipUnit(unit: StreamUnitMeta): void {
-    const rests = this.rests;
-    if (!rests || rests.embedded.length === 0 || !this.tiles || this.hold.has('nolip')) return;
+    const sunk = sunkPieces(this.rests, this.pictureIds);
+    if (sunk.length === 0 || !this.tiles || this.hold.has('nolip')) return;
     const textures = this.world.textures;
     const ck = layerKey(unit, 'objects');
     const nk = layerKey(unit, 'objects-n');
     if (!textures.exists(ck) || !textures.exists(nk) || this.bandJobs.has(ck) || this.bandJobs.has(nk)) return;
     const ui = this.tiles.units.findIndex((u) => u.ux === unit.ux && u.uy === unit.uy);
     const mine: { k: number; o: PaintedObject; sx: number; sy: number }[] = [];
-    for (const i of rests.embedded) {
+    for (const i of sunk) {
       const at = this.tiles.pieces[i];
       const k = this.spriteObj.findIndex((o) => o.i === i);
       const spr = this.sprites[k];
@@ -3555,7 +3557,7 @@ export class PaintedMount {
     this.sprites.forEach((spr, k) => {
       if (this.massOf(this.spriteObj[k]!)) return;
       // a fallen log lies along the ground and a half-buried stone is sunk in it (the land's rests): their shadows hug them (L15, L16)
-      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.spriteObj[k]!.i));
+      cast.add(spr, 'standing', leaning.has(spr) ? 'rest' : 'drawn', false, restOf(this.rests, this.pictureIds, this.spriteObj[k]!.i));
     });
     this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
     if (this.animal) cast.add(this.animal, 'standing', 'moving');
@@ -5303,7 +5305,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   // the small side files at once: each is a round trip, 170 ms on a phone's 4G
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
-  const rests = read<Rests>('rests.json').catch(() => undefined);
+  const rests = read<unknown>('rests.json').catch(() => undefined);
   // the painted lamps come from these two: a land with none answers 404, and any other failure would put its lamps out with no word
   const lampFile = (name: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, no painted lamps (${String(e)})`)));
   const pieces = lampFile('pieces.json');
