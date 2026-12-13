@@ -6303,6 +6303,12 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
 
+## 2026-12-12 ✅ A kit picture that is a light says so as data: `emitters` on its entry and an emissive mask `<name>_e.png`; the game reads no sprite's name to tell a light (a fire's flame animation is still picked by name)
+**Was:** the lamp post and the lit camp fire were told apart by name in four places (two regexes and `=== 'lantern_post'` twice), and their glowing pixels were found by colour at run time.
+**Now:** `emitters` (schema, bundle) gives the lamp's point and foot; the mask is written from the sprite's own fire-ramp pixels by `pnpm kit:emissive` and marks the sprite `emissive`. `game/test/kit-emitters.test.ts` holds each mask to its picture and refuses a light told by name.
+**Watch:** `_e` is also the east edge of four ground tiles (`tiles/shore_e`): a file that is another sprite's picture is never read or written as a mask.
+**The point is the flame's row, 39, not the old arithmetic:** the game had lit the post 4 world units under its top, which falls on the flame only while the painted land shows the post 78 art px tall. Written first as row 16 (that rule at the drawn size) it put the glow on the roof, seen only in a frame pair. Where the post is shown at its drawn size the glow now sits on the glass, 23 art px lower.
+Tree: none: rendering. Model: Claude Sonnet 5.5.
 ## 2026-12-12 ✅ On the painted valley the town lantern is painted lamp 7: no kit post beside it (the manager)
 **Tried:** the kit `lantern_post` of `core/town-lantern` stood 9 px from painted lamp 7, inside its light: two lamps side by side once every lamp lit (#1265). **Result:** the prop moved to the lamp's foot, (22, 4) to (21, 4); `valley-v1.rests.json` names it under `stands`, so the painted land draws no kit post and adds no light there (the pattern of the hearth's foot). The classic door keeps its post; the quest `a-coin-for-maru` is unchanged.
 **Cost:** the post is solid, so the innkeeper's post and Maru's east round moved one tile east to (22, 4), on both doors; the lantern moved and the coin quest walks to it, so its leg is 2 steps shorter.
@@ -6312,7 +6318,7 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **What:** the valley's 9 lamp heads left `painted-shine.json`; each lamp picture carries an emitter (`game/painted/valley-v1.emitters.json`, written from the object index), and the engine derives the lamp list from it and the scene's piece ids (`painted-emitters.ts`). Window panes stay in `painted-shine.json`.
 **Why:** a list typed in scene coordinates goes stale at the next export of the land.
 **Kept:** the pool's row is the typed one (`foot`), so no pool moves. `foot_piece` (the piece's lowest drawn row, 0 to 5 px lower) is written beside it and nothing reads it.
-**Order:** the list's order is data too, since the sheen (public #1267) takes each light's side and offset from its place in it: `lampOrder` in `painted-shine.json` keeps the typed order by piece id. Listed by scene number, two pairs of one frame peaked together (CI red on 42b57a1e3 after a merge with no textual conflict); the first test sorted both lists and could not see it.
+**Order:** the list's order is data too, since the sheen (public #1267) takes each light's side and offset from its place in it: since 13.12 it is the top-level `order` of the emitters file (piece ids, written from the index, where each emitter keeps its place), read by `lampHeads` from the same file; `lampOrder` is gone from `painted-shine.json`. It was the typed order by piece id. Listed by scene number, two pairs of one frame peaked together (CI red on 42b57a1e3 after a merge with no textual conflict); the first test sorted both lists and could not see it.
 **Open:** which of the two rows is right (queue `lamp-pool-foot-rows`).
 **Retry when:** that is judged, or the kit's lantern posts and an emissive mask move to the index too. Model: Claude Sonnet 5.5.
 ## 2026-12-12 ✅ The figure stays 67 art px tall and becomes the new dressed figure, drawn on the world's 3 px grid; the base body's pixel was uneven after all (the owner; amends 2026-12-07 "The figure stands at 67 art px")
