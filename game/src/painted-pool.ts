@@ -382,6 +382,7 @@ export class PaintedPool {
       this.drawn = '';
       this.herContact = false;
       this.herShadow = false;
+      this.laid.clear();
       return;
     }
     const ox = Math.floor(view.x / SNAP) * SNAP;
