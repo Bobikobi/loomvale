@@ -14,14 +14,48 @@ export const PANE_GLOW = {
     [242, 208, 125],
   ],
   bar: [118, 80, 34],
-  /** a pixel darker than this share of the box's middle luma is a bar */
+  /** a pixel darker than this share of the box's middle luma is a bar, when the box's warmth does not tell bars from glass */
   barBelow: 0.62,
+  /** the least spread of warmth (red less blue) in a box that tells its warm wooden bars from its cooler glass */
+  warmSpread: 8,
   /** the spill on the wall round the box: its colour and alpha (0-255) */
   spill: [200, 150, 70],
   spillAlpha: 70,
 } as const;
 
 const luma = (d: ArrayLike<number>, i: number): number => 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
+
+/** The warmth that best parts a box's pixels in two (Otsu's threshold over whole values), or undefined when their spread is under PANE_GLOW.warmSpread. */
+function warmCut(warm: Int16Array): number | undefined {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of warm) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  if (!(hi - lo >= PANE_GLOW.warmSpread)) return undefined;
+  const count = new Float64Array(hi - lo + 1);
+  for (const v of warm) count[v - lo]! += 1;
+  const n = warm.length;
+  let sum = 0;
+  for (let k = 0; k < count.length; k += 1) sum += k * count[k]!;
+  let best = -1;
+  let at = 0;
+  let w0 = 0;
+  let s0 = 0;
+  for (let k = 0; k < count.length - 1; k += 1) {
+    w0 += count[k]!;
+    s0 += k * count[k]!;
+    const w1 = n - w0;
+    if (w0 === 0 || w1 === 0) continue;
+    const between = w0 * w1 * (s0 / w0 - (sum - s0) / w1) ** 2;
+    if (between > best) {
+      best = between;
+      at = k;
+    }
+  }
+  return lo + at;
+}
 
 /**
  * The lit pane for a window's box: `rgba` is the box's painted pixels, `w` by `h`. The result is `w + 2` by `h + 2` rgba (the box and its one px spill ring), opaque over the box.
@@ -33,7 +67,11 @@ export function paneGlow(rgba: ArrayLike<number>, w: number, h: number): { w: nu
   for (let p = 0; p < n; p += 1) L[p] = luma(rgba, p * 4);
   const mid = [...L].sort((a, b) => a - b)[n >> 1] ?? 0;
   const bar = new Uint8Array(n);
-  for (let p = 0; p < n; p += 1) bar[p] = L[p]! < PANE_GLOW.barBelow * mid ? 1 : 0;
+  // the painting's bars and frame are its wood, warmer than its glass (the valley's panes: glass about 0 red less blue, bars 10 to 45, often the brighter): split at the warmth
+  // that best parts the two (Otsu); a box with no spread of warmth parts by darkness
+  const warm = Int16Array.from({ length: n }, (_, p) => rgba[p * 4]! - rgba[p * 4 + 2]!);
+  const cut = warmCut(warm);
+  for (let p = 0; p < n; p += 1) bar[p] = (cut !== undefined ? warm[p]! > cut : L[p]! < PANE_GLOW.barBelow * mid) ? 1 : 0;
   // the glass's own middle: its brighter half is the palest step
   const glassL = [...L].filter((_, p) => !bar[p]).sort((a, b) => a - b);
   const glassMid = glassL[glassL.length >> 1] ?? mid;

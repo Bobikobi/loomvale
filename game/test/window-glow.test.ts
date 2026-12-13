@@ -47,6 +47,24 @@ describe('a lit window`s glass from its painted pane', () => {
   });
 });
 
+describe("a pane painted as the valley's are: dark glass in a brighter wooden frame", () => {
+  // glass 0x1e1e21 (red less blue -3), the frame and a cross of wooden bars 0x593c2d (44): the bars are the warm pixels, not the dark ones
+  const w = 13;
+  const h = 12;
+  const px = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const wood = x === 0 || y === 0 || x === w - 1 || y === h - 1 || x === 6 || y === 6;
+      px.set([...(wood ? [0x59, 0x3c, 0x2d] : x % 3 ? [0x1e, 0x1e, 0x21] : [0x2b, 0x23, 0x21]), 255], (y * w + x) * 4);
+    }
+  }
+  const g = paneGlow(px, w, h);
+  it('keeps the wood as bars and lights the glass between them', () => {
+    for (const [x, y] of [[0, 0], [6, 3], [3, 6], [12, 11]] as const) expect(at(g, x, y).slice(0, 3)).toEqual(PANE_GLOW.bar.map((c) => Math.round(c * 1)));
+    for (const [x, y] of [[2, 2], [9, 9], [3, 3]] as const) expect(luma(at(g, x, y))).toBeGreaterThan(luma([...PANE_GLOW.bar]));
+  });
+});
+
 describe("the land's windows, from its pieces' openings", () => {
   const openings = {
     aaaaaaaaaaaa: [

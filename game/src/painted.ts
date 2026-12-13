@@ -3806,6 +3806,10 @@ export class PaintedMount {
     for (let k = 0; k < clusters.length; k++) {
       yield* standingRegionSteps(set.mask, width, height, clusters[k]!, k === 0 ? since : undefined, set, undefined, 8, sc);
     }
+    // a window's glass takes no lamp's light (2 in the mask, painted-pool.ts fill): a lit pane is its own light, and a dark one stays as painted
+    for (const [x0, y0, x1, y1] of this.glassRects()) {
+      for (let y = Math.max(0, y0); y < Math.min(height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(width, x1); x++) if (set.mask[y * width + x]) set.mask[y * width + x] = 2;
+    }
     this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
@@ -3912,6 +3916,14 @@ export class PaintedMount {
       this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed());
     }
     this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+  }
+
+  /** Every window's glass of the land's pieces, [x0, y0, x1, y1] in scene px (a scene px is an art px of the standing mask). */
+  private glassRects(): [number, number, number, number][] {
+    return paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin).map((w) => {
+      const o = this.scene.objects[w.obj]!;
+      return [o.x0 + w.box[0], o.y0 + w.box[1], o.x0 + w.box[2], o.y0 + w.box[3]];
+    });
   }
 
   /** The seed of this land's houses' minutes (light.ts houseLit): its id's hash. */
