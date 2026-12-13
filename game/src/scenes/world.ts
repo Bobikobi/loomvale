@@ -74,7 +74,7 @@ import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodies
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import type { PaintedLightKind } from '../light';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, lampLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, lampLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
@@ -4913,7 +4913,8 @@ export class WorldScene extends Phaser.Scene {
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
-        if (held !== 'none') lights.push({ x: Math.round(this.player.x * gr) / gr, y: Math.round((this.player.y - 10) * gr) / gr, kind: held === 'torch' ? 'torch' : 'lantern', seed: 0, held: true });
+        // its pool lies on the ground under it, at her feet as the sheet stands them, held while she walks (heldPoolAt)
+        if (held !== 'none') lights.push({ ...heldPoolAt(...painted.standingSole(this.player), gr), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0, held: true });
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
         const t = q.get('testlight');
         if (t) {
