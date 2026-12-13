@@ -26,6 +26,11 @@ export interface Emitters {
   format: 1;
   scene: string;
   emitters: Record<string, Emitter[]>;
+  /**
+   * The piece ids in the order the land lists its lights, when the file gives one (the index keeps each light's place on its emitter): the sheen takes each light's side and
+   * offset from its place in the list, and in scene-number order two pairs of one frame peak together. Not the key order of `emitters`, which is sorted by id.
+   */
+  order?: string[];
 }
 
 const ROWS = new Set(['lamp', 'torch', 'brazier', 'fire']);
@@ -44,17 +49,20 @@ export function parseEmitters(raw: unknown, scene?: string): Emitters | undefine
       if (!e || !ROWS.has(e.row as string) || !pair(e.box, 4) || !pair(e.at, 2) || !whole(e.foot) || !whole(e.foot_piece) || (e.drawn !== 'lit' && e.drawn !== 'dark')) return undefined;
     }
   }
-  return p as Emitters;
+  // `order` is a hint the engine sorts by: a stale or malformed one is trimmed to the file's own pieces (no repeat), never a reason to refuse the lights (the shipped file's order is held whole by a test)
+  const known = Array.isArray(p.order) ? p.order.filter((id, at, all) => typeof id === 'string' && Array.isArray(p.emitters![id]) && all.indexOf(id) === at) : undefined;
+  return (known ? { ...p, order: known } : { ...p, order: undefined }) as Emitters;
 }
 
 /**
- * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, from each placed piece's corner: the pieces `order` names first, in its
- * order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held
+ * The land's lamp list: [x, y of the lit glass, the pool's row] in scene px for every lit lamp, from each placed piece's corner: the pieces the file's `order` names first,
+ * in its order, then the rest in scene-number order. A land with no file (or no pieces file, which names the pieces) has none. The same triples painted-shine.json's `lamps` held
  * until the index took them over.
  */
-export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[], order: readonly string[] = []): [number, number, number][] {
+export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[]): [number, number, number][] {
   const out: [number, number, number][] = [];
   if (!emitters || !pieces) return out;
+  const order = emitters.order ?? [];
   const rank = (i: number): number => {
     const at = order.indexOf(pieceOf(pieces, i) ?? '');
     return at < 0 ? order.length : at;
