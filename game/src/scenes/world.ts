@@ -3608,7 +3608,10 @@ export class WorldScene extends Phaser.Scene {
     this.look = agrees(look, facing) ? look : facing;
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
-    for (const tile of this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs)) {
+    const { x, y, walked } = this.body;
+    const tiles = this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run');
+    for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);

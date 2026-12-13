@@ -7,6 +7,7 @@ import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { jingles, songs } from './songs';
 import { playSfx } from './sfx';
+import { footfallsBetween, playStep, stepVoiceAt, type StepGround, type StepPosition } from './steps';
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
@@ -56,6 +57,7 @@ export interface SoundApi {
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
+  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean): void;
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
@@ -83,6 +85,7 @@ let appliedSong: SongId | null = null;
 let requestedAmbience: AmbienceKind | null = null;
 let appliedAmbience: AmbienceKind | null = null;
 let playedCount = 0;
+let footstepSeed = 0;
 const asked: Record<string, number> = {};
 const played: Record<string, number> = {};
 const silenced: Record<string, number> = {};
@@ -254,6 +257,22 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   lastPlayed = id;
 }
 
+function footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean): void {
+  if (to.walked <= from.walked || !context || context.state !== 'running' || isMuted || !graph) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  let at = context.currentTime;
+  for (const walked of footfallsBetween(from.walked, to.walked, tilePx)) {
+    const along = (walked - from.walked) / (to.walked - from.walked);
+    const x = Math.floor((from.x + (to.x - from.x) * along) / tilePx);
+    const y = Math.floor((from.y + (to.y - from.y) * along) / tilePx);
+    const voice = stepVoiceAt(ground, restored, x, y);
+    if (voice === 'none') continue;
+    playStep(context, graph.effects, voice, footstepSeed++, running, at);
+    // A slow frame can deliver two contacts together. Give each its own onset.
+    at += running ? 0.03 : 0.04;
+  }
+}
+
 function bed(id: BedId, level: number, pan = 0): void {
   loadPreference();
   bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan };
@@ -353,6 +372,7 @@ export const sound: SoundApi = {
   music,
   jingle,
   sfx,
+  footsteps,
   ambience,
   bed,
   weather,
