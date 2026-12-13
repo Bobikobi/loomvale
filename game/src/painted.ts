@@ -4304,18 +4304,25 @@ export class PaintedMount {
   }
 
   private air?: PaintedAir;
-  /** this frame's standing sprites that are not the painting's pieces (people, animals, kit props), listed when the first lit speck asks */
-  private airActors?: Phaser.GameObjects.Sprite[];
+  /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
+  private airActors: Phaser.GameObjects.Sprite[] = [];
+  private airActorsAt = -Infinity;
+  private airActorsX = 0;
+  private airActorsY = 0;
   private readonly airAsk = new Set<number>();
-  /** one pixel wide work: where a source image's pixel is read back */
-  private airPixel?: CanvasRenderingContext2D;
+  /**
+   * Alpha read back once and kept (a read costs a few ms and more, too much for every frame), by the object it came from: a texture made
+   * again, a layer streamed back in or another land has new ones, so nothing here can be stale (nothing listed is repainted in place).
+   * A small sheet's read is the one the shadow pass shares (sheet-alpha.ts); these are for the large sources.
+   */
+  private readonly airFrames = new WeakMap<Phaser.Textures.Frame, Uint8Array>();
+  private readonly airWalls = new WeakMap<Phaser.Textures.Frame, Map<number, Uint8Array>>();
 
   private stepAir(time: number): void {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
     this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
-    this.airActors = undefined;
     this.air.step({ time, view: w.cameras.main.worldView, night: w.darkness >= 0.5, shaft: w.airShaft });
   }
 
@@ -4323,7 +4330,7 @@ export class PaintedMount {
   private standsOver(x: number, y: number, ground: number): boolean {
     const p = this.world.player;
     if (p.visible && p.depth > ground && this.spriteOver(p, x, y)) return true;
-    for (const o of (this.airActors ??= this.standingActors())) if (o.depth > ground && this.spriteOver(o, x, y)) return true;
+    for (const o of this.airBodies()) if (o.active && o.visible && o.depth > ground && o.alpha >= 0.5 && o.rotation === 0 && o.blendMode === Phaser.BlendModes.NORMAL && this.spriteOver(o, x, y)) return true;
     if (this.wallOver(x, y, ground)) return true;
     const pieces = this.sprites.length;
     const woods = this.woods?.sprites ?? [];
@@ -4347,13 +4354,30 @@ export class PaintedMount {
     return false;
   }
 
-  /** What stands in the y order and is drawn plainly, other than her and the painting: the same range the walls' strips cover (stepStrips). */
+  /** The list, made again twice a second and at once when the view has moved on: each one's place and frame are read as it is asked. */
+  private airBodies(): Phaser.GameObjects.Sprite[] {
+    const now = this.world.time.now;
+    const v = this.world.cameras.main.worldView;
+    if (now - this.airActorsAt >= 500 || Math.abs(v.x - this.airActorsX) > 32 || Math.abs(v.y - this.airActorsY) > 32) {
+      this.airActorsAt = now;
+      this.airActorsX = v.x;
+      this.airActorsY = v.y;
+      this.airActors = this.standingActors();
+    }
+    return this.airActors;
+  }
+
+  /** What is in the y order's range, other than her and the painting: whether each shows now, and where, is asked as a speck passes. */
   private standingActors(): Phaser.GameObjects.Sprite[] {
     const w = this.world;
+    const v = w.cameras.main.worldView;
     return (w.children.list as Phaser.GameObjects.Sprite[]).filter((o) => {
       const key = o.texture?.key;
-      if (!key || o === w.player || !o.visible || o.alpha < 0.5 || o.rotation !== 0 || o.blendMode !== Phaser.BlendModes.NORMAL) return false;
-      if (o.depth < STRIP_DEPTH_MIN || o.depth >= STRIP_DEPTH_MAX) return false;
+      if (!key || o === w.player || o.depth < STRIP_DEPTH_MIN || o.depth >= STRIP_DEPTH_MAX) return false;
+      // near the view only: a land has many more than a screen shows, and each speck asks every one listed
+      const wide = o.displayWidth;
+      const high = o.displayHeight;
+      if (o.x + wide < v.x - 64 || o.x - wide > v.right + 64 || o.y + high < v.y - 64 || o.y - high > v.bottom + 64) return false;
       // the painting's own are not listed: its pieces are asked below, its walls above, and a light shows through blades of grass
       return key !== WOODS_KEY && !key.startsWith('painted:') && !key.startsWith('fx-') && !key.startsWith('senses-');
     });
@@ -4368,21 +4392,32 @@ export class PaintedMount {
     if (!o.frame || x < left || y < top || x >= left + wide || y >= top + high) return false;
     const lx = Math.floor((x - left) / Math.abs(o.scaleX));
     const ly = Math.floor((y - top) / Math.abs(o.scaleY));
-    return this.sourceAlpha(o.frame, o.flipX ? o.frame.cutWidth - 1 - lx : lx, ly) > 127;
+    const f = o.frame;
+    const c = o.flipX ? f.cutWidth - 1 - lx : lx;
+    if (c < 0 || ly < 0 || c >= f.cutWidth || ly >= f.cutHeight) return false;
+    const source = f.source.image as CanvasImageSource;
+    if (readsWhole(source)) {
+      const sheet = sheetAlpha(source);
+      return !!sheet && sheet.alpha[(f.cutY + ly) * sheet.w + f.cutX + c]! > 127;
+    }
+    let got = this.airFrames.get(f);
+    if (!got) this.airFrames.set(f, (got = this.readAlpha(f, 0, 0, f.cutWidth, f.cutHeight)));
+    return got[ly * f.cutWidth + c]! > 127;
   }
 
-  /**
-   * The alpha of a frame's pixel, read from its source image (0 outside the frame). The engine's own getPixelAlpha answers nothing for a
-   * bitmap source, which is what a streamed land's layers are.
-   */
-  private sourceAlpha(frame: Phaser.Textures.Frame, x: number, y: number): number {
+  /** The alpha of a part of a frame, read from its source image (all clear when the source cannot be drawn). */
+  private readAlpha(frame: Phaser.Textures.Frame, x: number, y: number, w: number, h: number): Uint8Array {
+    const got = new Uint8Array(w * h);
     const img = frame.source.image as unknown;
-    if (x < 0 || y < 0 || x >= frame.cutWidth || y >= frame.cutHeight) return 0;
-    if (!(img instanceof ImageBitmap || img instanceof HTMLCanvasElement || img instanceof HTMLImageElement)) return 0;
-    const g = (this.airPixel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!);
-    g.clearRect(0, 0, 1, 1);
-    g.drawImage(img, frame.cutX + x, frame.cutY + y, 1, 1, 0, 0, 1, 1);
-    return g.getImageData(0, 0, 1, 1).data[3]!;
+    if (!(img instanceof ImageBitmap || img instanceof HTMLCanvasElement || img instanceof HTMLImageElement)) return got;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, frame.cutX + x, frame.cutY + y, w, h, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < got.length; i++) got[i] = d[i * 4 + 3]!;
+    return got;
   }
 
   /** Whether a wall or a fence on a nearer row has a pixel over the world point: a lit speck is over the depth the walls' strips are laid at, so it asks them itself. */
@@ -4397,9 +4432,20 @@ export class PaintedMount {
     for (const id of this.airAsk) {
       const unit = occ.unitOf(id);
       const key = layerKey(unit, 'walls');
-      if (this.unitImgs.has(key) && this.sourceAlpha(this.world.textures.getFrame(key), Math.floor(px - unit.x), Math.floor(py - unit.y)) > 127) return true;
+      if (this.unitImgs.has(key) && this.wallAlpha(key, Math.floor(px - unit.x), Math.floor(py - unit.y)) > 127) return true;
     }
     return false;
+  }
+
+  /** A walls layer's alpha at its own pixel, a block of 128 at a time. */
+  private wallAlpha(key: string, x: number, y: number): number {
+    const frame = this.world.textures.getFrame(key);
+    let blocks = this.airWalls.get(frame);
+    if (!blocks) this.airWalls.set(frame, (blocks = new Map()));
+    const at = (y >> 7) * 4096 + (x >> 7);
+    let got = blocks.get(at);
+    if (!got) blocks.set(at, (got = this.readAlpha(frame, (x >> 7) * 128, (y >> 7) * 128, 128, 128)));
+    return got[(y & 127) * 128 + (x & 127)]!;
   }
 
   private stepWind(time: number): void {
