@@ -4832,6 +4832,7 @@ export class PaintedMount {
     const sprites = this.sprites;
     if (!this.seeThrough) {
       for (const s of [...this.seeMasks.keys()]) this.dropSeeMask(s);
+      for (const { o } of this.stand?.shown() ?? []) this.stand!.see(o.i, false);
       this.standSee.clear();
       return;
     }
@@ -4892,7 +4893,7 @@ export class PaintedMount {
 
   /**
    * See-through for a piece drawn row by row (painted-stand-draw.ts): its own sprite lies under her, so what hides her is its rectangles in front of her. When enough of
-   * her lies under their pixels, those the soft round reaches are thinned by it, easing in and out as the whole pieces do; the sprite under them is under her too.
+   * her lies under their pixels, those the soft round reaches are thinned by it, easing in and out as the whole pieces do; the sprite behind them sinks out of the way (see()).
    */
   private stepSeeStand(step: number, pts: readonly (readonly [number, number])[], mx: number, my: number): void {
     const stand = this.stand;
@@ -4907,6 +4908,7 @@ export class PaintedMount {
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;
       this.standSee.set(o.i, k);
+      stand.see(o.i, k > 0);
       this.seeAmount = Math.max(this.seeAmount, k);
       for (const im of imgs) {
         const reached = k > 0 && im.depth > p.depth

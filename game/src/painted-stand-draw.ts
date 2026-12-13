@@ -15,6 +15,9 @@ import { type PieceStand, type StandRect, groundMap, standRects } from './painte
  */
 const ROOM = 0.04;
 
+/** Under the painted ground (depth 0.5): where a piece's own sprite lies while the piece is seen through, so that nothing of it shows behind the thinned rectangles. */
+const SUNK = 0.3;
+
 /** What this reads of a piece of the scene: its number, its box on the land (art px) and its one foot row. */
 export interface StandPiece {
   i: number;
@@ -34,6 +37,9 @@ interface Entry {
   rects?: StandRect[];
   drawn?: (x: number, y: number) => boolean;
   imgs: Phaser.GameObjects.Image[];
+  /** the baked ground's rectangles, made the first time the piece is seen through and shown only then */
+  flat?: Phaser.GameObjects.Image[];
+  seen?: boolean;
   /** the texture the rectangles are cut from now ('' : none) */
   built: string;
 }
@@ -95,42 +101,69 @@ export class PaintedStand {
         }
         this.build(e, key);
       }
-      const { alpha, tintTopLeft } = e.spr;
-      const visible = e.spr.visible && !this.off;
-      const depth = this.off ? this.own(e.o) : this.low;
-      if (e.spr.depth !== depth) e.spr.setDepth(depth);
-      for (const im of e.imgs) {
-        if (im.visible !== visible) im.setVisible(visible);
+      this.follow(e);
+    }
+  }
+
+  /** The sprite's depth, and each rectangle shown, faded and tinted as its sprite is. */
+  private follow(e: Entry): void {
+    const seen = !!e.seen && !this.off;
+    const depth = this.off ? this.own(e.o) : seen ? SUNK : this.low;
+    if (e.spr.depth !== depth) e.spr.setDepth(depth);
+    const { alpha, tintTopLeft, visible } = e.spr;
+    for (const [imgs, on] of [[e.imgs, !this.off], [e.flat ?? [], seen]] as const) {
+      for (const im of imgs) {
+        if (im.visible !== (visible && on)) im.setVisible(visible && on);
         if (im.alpha !== alpha) im.setAlpha(alpha);
         if (im.tintTopLeft !== tintTopLeft) im.setTint(tintTopLeft);
       }
     }
   }
 
+  /**
+   * Whether piece `i` is being seen through (painted.ts stepSeeStand). Its sprite then sinks under the ground and its baked ground is drawn as rectangles of its own,
+   * under her and never thinned: what shows through a thinned rectangle is what lies behind the piece, as with a whole piece.
+   */
+  see(i: number, on: boolean): void {
+    const e = this.entries.get(i);
+    if (!e?.built || !!e.seen === on) return;
+    e.seen = on;
+    if (on && !e.flat) {
+      const baked = Int16Array.from(e.g, (g) => (g < 0 ? 0 : -1));
+      e.flat = standRects(baked, e.o.w, e.o.h, e.drawn!).map((r, n) => this.cut(e, e.built, `f${n}`, r, this.low));
+    }
+    this.follow(e);
+  }
+
   private build(e: Entry, key: string): void {
+    e.imgs = e.rects!.map((r, n) => this.cut(e, key, String(n), r, this.depthAt(e.o, r.g)));
+    e.built = key;
+  }
+
+  /** One rectangle of the piece's picture, drawn where the sprite draws it. */
+  private cut(e: Entry, key: string, tag: string, r: StandRect, depth: number): Phaser.GameObjects.Image {
     const { o, spr } = e;
     const [ox, oy] = this.origin;
     const tex = this.world.textures.get(key);
     const { cutX, cutY } = spr.frame;
-    e.imgs = e.rects!.map((r, n) => {
-      const name = `stand:${o.i}:${n}`;
-      if (!tex.has(name)) tex.add(name, 0, cutX + r.x, cutY + r.y, r.w, r.h);
-      const im = this.world.add.image(ox + (o.x0 + r.x) / this.art, oy + (o.y0 + r.y) / this.art, key, name);
-      im.setOrigin(0).setScale(1 / this.art).setDepth(this.depthAt(o, r.g)).setLighting(true);
-      this.owners.set(im, spr);
-      this.world.noCast.add(im);
-      return im;
-    });
-    e.built = key;
+    const name = `stand:${o.i}:${tag}`;
+    if (!tex.has(name)) tex.add(name, 0, cutX + r.x, cutY + r.y, r.w, r.h);
+    const im = this.world.add.image(ox + (o.x0 + r.x) / this.art, oy + (o.y0 + r.y) / this.art, key, name);
+    im.setOrigin(0).setScale(1 / this.art).setDepth(depth).setLighting(true);
+    this.owners.set(im, spr);
+    this.world.noCast.add(im);
+    return im;
   }
 
   private clear(e: Entry): void {
-    for (const im of e.imgs) {
+    for (const im of [...e.imgs, ...(e.flat ?? [])]) {
       this.gone(im);
       this.world.noCast.delete(im);
       im.destroy();
     }
     e.imgs = [];
+    e.flat = undefined;
+    e.seen = false;
     e.built = '';
     e.spr.setDepth(this.own(e.o));
   }
@@ -162,7 +195,7 @@ export class PaintedStand {
     if (!e) return undefined;
     let g = -1;
     for (const r of e.rects!) if (r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0 && r.g > g) g = r.g;
-    return g < 0 ? e.spr.depth : this.depthAt(e.o, g);
+    return g < 0 ? this.low : this.depthAt(e.o, g);
   }
 
   /** How many of the points (art px of the land) lie on pixels of piece `i` drawn in front of depth `depth`. */

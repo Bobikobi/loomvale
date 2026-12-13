@@ -44,6 +44,21 @@ describe('the rectangles a piece is drawn again in', () => {
   });
 });
 
+describe('a piece seen through', () => {
+  const drawn = (x: number, y: number): boolean => (x + y) % 3 !== 0;
+
+  // its sprite sinks under the ground then, so the two sets of rectangles are the whole picture: a pixel twice would be thinned only once of the two
+  test.each(cases)('$name: the rectangles with a ground row and the baked ones hold every drawn pixel exactly once', ({ foot, stand }) => {
+    const g = groundMap(stand ?? undefined, foot, w, h);
+    const baked = Int16Array.from(g, (v) => (v < 0 ? 0 : -1));
+    const held = new Uint8Array(w * h);
+    for (const r of [...standRects(g, w, h, drawn), ...standRects(baked, w, h, drawn)]) {
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (drawn(x, y)) held[y * w + x]!++;
+    }
+    expect([...held]).toEqual(Array.from({ length: w * h }, (_, k) => (drawn(k % w, Math.floor(k / w)) ? 1 : 0)));
+  });
+});
+
 describe("a land's stand file", () => {
   const good: PieceStand = { base: [[0, 4], [9, 6]], parts: [{ box: [1, 1, 3, 3], ground: 7 }], flat: [[[0, 5], [9, 5], [9, 9]]] };
   const file = (pieces: unknown) => ({ format: 1, scene: 'land', pieces });
