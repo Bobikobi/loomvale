@@ -69,9 +69,9 @@ export class PaintedStand {
     return this.entries.has(i);
   }
 
-  /** whether `o` is a rectangle of the piece whose sprite is `spr` */
-  isOf(o: object, spr: object): boolean {
-    return this.owners.get(o) === spr;
+  /** the sprite of the piece `o` is a rectangle of, if it is one */
+  spriteOf(o: object): Phaser.GameObjects.Sprite | undefined {
+    return this.owners.get(o);
   }
 
   private depthAt(o: StandPiece, g: number): number {

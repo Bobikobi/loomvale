@@ -4877,7 +4877,9 @@ export class WorldScene extends Phaser.Scene {
       for (const g of this.children.list) {
         if (g === p || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
         // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
-        if (Math.abs(g.x - p.x) <= 6 * T && g.y >= p.y - 3 * T && g.y <= p.y + 7 * T) list.push(g);
+        // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
+        const at = app.painted?.stand?.spriteOf(g) ?? g;
+        if (Math.abs(at.x - p.x) <= 6 * T && at.y >= p.y - 3 * T && at.y <= p.y + 7 * T) list.push(g);
       }
       near = { x: p.x, y: p.y, at: this.time.now, list };
       this.coverNear.set(p, near);
@@ -4885,7 +4887,7 @@ export class WorldScene extends Phaser.Scene {
     for (const o of near.list) {
       const d = o.depth;
       // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
-      if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.isOf(o, p)) continue;
+      if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
