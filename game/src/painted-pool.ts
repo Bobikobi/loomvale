@@ -324,12 +324,14 @@ export class PaintedPool {
           out[i] = 0;
           continue;
         }
-        let f = levels[code - 1]!;
+        let f: number = levels[code - 1]!;
         if (inY) {
           const sx = x0 + x;
           if (sx >= 0 && sx < st!.w) {
             const si = sy * st!.w + sx;
-            if (st!.mask[si]) f *= facingShare(facingStep(st!.nx[si]!, st!.ny[si]!, ux[i]! / 127, uy[i]! / 127, bayerAt(sx, sy)));
+            // a window's glass (2) takes no light from a lamp; any other piece takes it by its facing
+            if (st!.mask[si] === 2) f = 0;
+            else if (st!.mask[si]) f *= facingShare(facingStep(st!.nx[si]!, st!.ny[si]!, ux[i]! / 127, uy[i]! / 127, bayerAt(sx, sy)));
           }
         }
         const k = Math.round(f * 255) * 3;
