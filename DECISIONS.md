@@ -6434,3 +6434,11 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - 3D door: carries nothing today (its night lights only the glowing mushrooms; no house has a window light). houseLit and houseRanks are pure in light.ts for a 3D house's window emissive; the twin is raised to the manager with this pull request (AGENTS.md, one game two doors), not dropped.
 - Parked: a soft inner gradient in the pane (polish, OPEN, a later line).
 - Retry when: a land's houses read too many or too few lit, or a house gains its own rooms (a lit window per room). Model: Claude Opus 5.5 · branch feat/valley-window-glow.
+
+## 2026-12-13 ❌ Retiring the 8-copy edge: the normal map carries no rim (track #1204, step 5; the manager at 1:1)
+- Tried: the figure's edge and the town people's edge (painted.ts layEdge, eight copies one art pixel out, tinted from the ground under the feet) hidden on the same paused frame, the normal maps ready (28 of 28). Figure at the camp, town elder at the town, each at 22:30 and 12:00, zoom 12, 1920 x 1080; 0 px changed outside the body's window.
+- Measured, rim pixels' luma with the edge on vs off (off = the ground there), and the outer 1 art px band of the body against its surround:
+  - Figure, 22:30: rim 13.5 vs 50.1; band +23.9 on, -12.8 off. 12:00: rim 21.4 vs 84.0; band +39.7 on, -22.8 off.
+  - Elder, 22:30: rim 12.9 vs 37.9; band +31.4 on, +6.3 off. 12:00: rim 26.7 vs 97.0; band +43.9 on, -26.3 off.
+- Why (proven on the stills): the map shades inside the body and draws nothing at the silhouette, so without the edge the only parting left is the sprite's own ink line, at half the contrast or less and of the opposite sign (darker than the ground). At night the body runs into the lit grass and the dark wall. Both edges stay; nothing changes in the code.
+- Retry when: the normal maps draw a silhouette rim of their own. Model: Claude Opus 5.5 · crops in the lane's scratch (.scratch/keep-2026-12-13/edge/fig-crops-1x.png, folk-crops-1x.png) · queue line depth-step5-retire.
