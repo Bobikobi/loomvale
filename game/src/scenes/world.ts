@@ -572,6 +572,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly turnPace = new TurnPace();
   /** the speed a stop began at, art px a second, while the body is letting go of the stick; 0 otherwise (the pose of the stop, `walkFrame`) */
   private stopV0 = 0;
+  /** the last frame's time, ms: a stop plans its distance over the frames it has left */
+  private frameMs = 16.7;
   /** the stop's plan: where its distance began, how far it runs, and how far the pose phase runs ahead over it to end on a contact pose */
   private stopPlan: { from: number; dist: number; corr: number } | undefined;
   /** art px the pose phase is ahead of the distance walked, from the stops so far (a pose is distance-locked, so a stop's correction stays) */
@@ -2918,7 +2920,7 @@ export class WorldScene extends Phaser.Scene {
         this.contacts.set(key, contacts);
       }
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
-      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS);
+      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
     }
     const plan = this.stopPlan;
@@ -3646,6 +3648,7 @@ export class WorldScene extends Phaser.Scene {
       paced = this.turnPace.step(drawn, want, delta, this.ramp.speed === 0);
       const ready = this.ramp.speed > 0 || (want !== undefined && lookGap(paced, want) <= 45);
       const v0 = this.ramp.speed;
+      this.frameMs = delta;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
       // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
       this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 : 0;

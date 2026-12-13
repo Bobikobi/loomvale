@@ -79,9 +79,13 @@ export function stopCorrection(contacts: readonly number[], cells: number, cellP
 }
 
 /**
- * The distance a stop still has to run when its plan is made: the speed has already begun to fall (`now` px a second, from `began`, over `ms`), so the
- * rest of the fall is the triangle under the line from `now` to 0: now x (now / began) x ms / 2, in art px.
+ * The distance a stop still has to run when its plan is made: the speed has already begun to fall (`now` px a second, from `began`, over `ms`), and the body
+ * moves each frame of `dt` ms at the speed of that frame, so what is left is the sum of the frames still to come (not the smooth triangle, which is a third too long at 33 ms a frame).
  */
-export function stopRemaining(began: number, now: number, ms: number): number {
-  return began > 0 && now > 0 ? (now * now * ms) / (2 * began * 1000) : 0;
+export function stopRemaining(began: number, now: number, ms: number, dt: number): number {
+  if (!(began > 0) || !(now > 0) || !(dt > 0) || !(ms > 0)) return 0;
+  const drop = (began / ms) * dt;
+  let sum = 0;
+  for (let v = now - drop; v > 0; v -= drop) sum += (v * dt) / 1000;
+  return sum;
 }

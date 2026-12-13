@@ -153,11 +153,12 @@ describe('a stop ends on a contact pose', () => {
     expect(stopCorrection([], 4, 8, 0, 5)).toBe(0);
   });
 
-  test('the distance a stop has left once its fall has begun is the triangle under what remains', () => {
-    // 175.8 px/s falling over 120 ms: the whole fall is 10.548 px, and after a 33 ms frame (127 px/s left) it is 0.72 of that squared
-    expect(stopRemaining(175.8, 175.8, 120)).toBeCloseTo(10.548, 3);
-    expect(stopRemaining(175.8, 127.0, 120)).toBeCloseTo(10.548 * (127 / 175.8) ** 2, 3);
-    expect(stopRemaining(175.8, 0, 120)).toBe(0);
-    expect(stopRemaining(0, 5, 120)).toBe(0);
+  test('the distance a stop has left is the sum of the frames still to come', () => {
+    // 175.8 px/s falling over 120 ms at 33.3 ms a frame: 127.0, 78.1, 29.3 px/s are walked after the first step, as the recorded stop did (3.58 px)
+    expect(stopRemaining(175.8, 175.8 - (175.8 / 120) * 33.333, 120, 33.333)).toBeCloseTo(3.58, 1);
+    // at a fine step it approaches the triangle
+    expect(stopRemaining(175.8, 175.8, 120, 0.1)).toBeCloseTo(10.548, 1);
+    expect(stopRemaining(175.8, 0, 120, 33)).toBe(0);
+    expect(stopRemaining(0, 5, 120, 33)).toBe(0);
   });
 });
