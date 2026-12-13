@@ -77,3 +77,11 @@ export function stopCorrection(contacts: readonly number[], cells: number, cellP
   }
   return 0;
 }
+
+/**
+ * The distance a stop still has to run when its plan is made: the speed has already begun to fall (`now` px a second, from `began`, over `ms`), so the
+ * rest of the fall is the triangle under the line from `now` to 0: now x (now / began) x ms / 2, in art px.
+ */
+export function stopRemaining(began: number, now: number, ms: number): number {
+  return began > 0 && now > 0 ? (now * now * ms) / (2 * began * 1000) : 0;
+}

@@ -1,7 +1,7 @@
 /** The drawn facing's paced turn and the stop's contact pose (track #1309): pure rules, no page. */
 import { describe, expect, test } from 'vitest';
 
-import { contactCells, feetDown, soleRows, stopCorrection } from '../src/foot-track';
+import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
 import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, TurnPace, lookGap, lookVector, turnToward } from '../src/walking';
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
@@ -151,5 +151,13 @@ describe('a stop ends on a contact pose', () => {
     // already in a contact cell: no correction
     expect(stopCorrection([1, 3], 4, 8, 8, 1)).toBe(0);
     expect(stopCorrection([], 4, 8, 0, 5)).toBe(0);
+  });
+
+  test('the distance a stop has left once its fall has begun is the triangle under what remains', () => {
+    // 175.8 px/s falling over 120 ms: the whole fall is 10.548 px, and after a 33 ms frame (127 px/s left) it is 0.72 of that squared
+    expect(stopRemaining(175.8, 175.8, 120)).toBeCloseTo(10.548, 3);
+    expect(stopRemaining(175.8, 127.0, 120)).toBeCloseTo(10.548 * (127 / 175.8) ** 2, 3);
+    expect(stopRemaining(175.8, 0, 120)).toBe(0);
+    expect(stopRemaining(0, 5, 120)).toBe(0);
   });
 });

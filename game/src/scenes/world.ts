@@ -134,7 +134,7 @@ import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, st
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, lookGap, lookVector, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
-import { contactCells, soleRows, stopCorrection } from '../foot-track';
+import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
@@ -2917,7 +2917,8 @@ export class WorldScene extends Phaser.Scene {
         contacts = contactCells(soleRows((cell, x, y) => (this.textures.getPixelAlpha(x, y, key, cell) ?? 0) > 0, found.frames, w, h));
         this.contacts.set(key, contacts);
       }
-      const dist = (this.stopV0 * RAMP_DOWN_MS) / 2000;
+      // the fall began a frame ago: what is left of it is the distance to plan the correction over
+      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
     }
     const plan = this.stopPlan;
