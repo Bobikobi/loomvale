@@ -345,11 +345,14 @@ export interface DerivedSpec {
  */
 export const DERIVED = { frames: 12, pixelDiff: 64, share: 0.015, measuredTrueMax: 0.0093, measuredOtherMean: 0.025 } as const;
 
-function frameAt(clip: string, seconds: number, info: ClipInfo): Buffer {
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-ss', seconds.toFixed(4), '-i', clip, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
-    { maxBuffer: info.width * info.height * 3 + 1024 });
-  if (raw.length < info.width * info.height * 3) throw new Error(`no frame at ${seconds.toFixed(3)} s in ${clip}`);
-  return raw;
+/** The frames numbered `indices` (ascending) counted from the first frame at or after `start` seconds, the way `ffmpeg -ss start -i clip` begins a cut. */
+function framesAt(clip: string, start: number, indices: number[], info: ClipInfo): Buffer[] {
+  const size = info.width * info.height * 3;
+  const pick = indices.map((n) => `eq(n\\,${n})`).join('+');
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-ss', start.toFixed(4), '-i', clip, '-vf', `select='${pick}'`, '-fps_mode', 'passthrough', '-frames:v', String(indices.length),
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: size * indices.length + 1024 });
+  if (raw.length < size * indices.length) throw new Error(`${clip} has no frame ${indices[indices.length - 1]} after ${start} s`);
+  return indices.map((_, i) => raw.subarray(i * size, (i + 1) * size));
 }
 
 const inside = (b: Box, x: number, y: number): boolean => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
@@ -414,15 +417,15 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
   const worst = parents.map(() => ({ share: 0, at: 0 }));
   if (problems.length === 0) {
     const total = Math.round(childInfo.seconds * fps);
-    for (let n = 0; n < DERIVED.frames; n++) {
-      const k = Math.min(total - 1, Math.floor(((n + 0.5) * total) / DERIVED.frames));
-      const t = (k + 0.5) / fps;
-      const frame = frameAt(child, t, childInfo);
-      parents.forEach(({ part, info }, i) => {
-        const share = mismatch(frame, childInfo, frameAt(part.parent, spec.start + t, info), info, part, spec.ignore);
-        if (share > worst[i]!.share) worst[i] = { share, at: Number(t.toFixed(2)) };
+    const indices = [...new Set(Array.from({ length: DERIVED.frames }, (_, n) => Math.min(total - 1, Math.floor(((n + 0.5) * total) / DERIVED.frames))))];
+    const frames = framesAt(child, 0, indices, childInfo);
+    parents.forEach(({ part, info }, i) => {
+      const theirs = framesAt(part.parent, spec.start, indices, info);
+      indices.forEach((k, n) => {
+        const share = mismatch(frames[n]!, childInfo, theirs[n]!, info, part, spec.ignore);
+        if (share > worst[i]!.share) worst[i] = { share, at: Number(((k + 0.5) / fps).toFixed(2)) };
       });
-    }
+    });
   }
   checks.push({ id: 'frames-match', pass: problems.length === 0 && worst.every((w) => w.share <= DERIVED.share),
     value: problems.length > 0 ? 'not compared' : parents.map(({ part }, i) => ({ parent: part.parent, worst_share: Number(worst[i]!.share.toFixed(4)), at_s: worst[i]!.at })),

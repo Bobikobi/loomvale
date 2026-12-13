@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { PNG } from 'pngjs';
-import { afterAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
 
@@ -225,13 +225,15 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
   const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   const parent = join(dir, 'parent.mp4');
   const other = join(dir, 'other.mp4');
-  // two moving patterns: a few frames of shift change every pixel
-  const wave = (phase: string) => `nullsrc=size=640x360:rate=30:duration=3,geq=lum='128+100*sin(${phase})':cb=128:cr=128`;
-  ff('-f', 'lavfi', '-i', wave('(X+Y)/9+T*20'), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', parent);
-  ff('-f', 'lavfi', '-i', wave('(X-Y)/7+T*13'), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', other);
   const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), ...extra }));
-  passRecord(parent);
-  passRecord(other);
+  // two moving patterns: a few frames of shift change every pixel (made in beforeAll: a skipped suite still runs its body, and CI has no ffmpeg)
+  const wave = (phase: string) => `nullsrc=size=640x360:rate=30:duration=3,geq=lum='128+100*sin(${phase})':cb=128:cr=128`;
+  beforeAll(() => {
+    ff('-f', 'lavfi', '-i', wave('(X+Y)/9+T*20'), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', parent);
+    ff('-f', 'lavfi', '-i', wave('(X-Y)/7+T*13'), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', other);
+    passRecord(parent);
+    passRecord(other);
+  });
   // 1 s from 1.0 s on, the window x 200, y 100, 160 x 90, nearest at 3x
   const cut = (name: string, start = 1, vf = 'crop=160:90:200:100,scale=480:270:flags=neighbor') => {
     const out = join(dir, name);
