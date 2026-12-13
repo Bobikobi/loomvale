@@ -35,7 +35,7 @@ import { PaintedWindows } from './painted-windows';
 import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
-import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
+import { drawsLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
@@ -1846,6 +1846,11 @@ export class PaintedMount {
     const windows = shinePanes(this.openings, this.pictureIds, this.scene.objects);
     const lamps = this.lampHeads();
     return windows.length || lamps.length ? { windows, lamps } : undefined;
+  }
+
+  /** Scene piece `i` draws a lamp (its emitters file gives it a light): a lamp's post, which its own light lights bounded (pool-casters.ts readyLights, light.ts OWN_LIGHT). */
+  pieceIsLamp(i: number): boolean {
+    return drawsLight(this.emitters, this.pictureIds, i);
   }
 
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
