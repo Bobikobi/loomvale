@@ -265,7 +265,7 @@ export class PaintedPool {
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
   readonly laid = new Set<object>();
   /** the shadows' texels laid over the map (pool-casters.ts shadePatch) */
-  private herTex: { tex: Phaser.Textures.CanvasTexture; key: string; w: number; h: number; shown: string; at: [number, number] }[] = [];
+  private herTex: ({ tex: Phaser.Textures.CanvasTexture; key: string; w: number; h: number; shown: string; at: [number, number] } | undefined)[] = [];
   /** the last shades on the land's grid, by the body's place and frame, the sun and the blur: a flame's step draws the pool again but casts no shadow again */
   private herShades = new Map<string, HerShade | undefined>();
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
@@ -338,6 +338,8 @@ export class PaintedPool {
         const code = stamp[i]!;
         if (code === 0) {
           out[i] = 0;
+          // outside the pool now (a flame's step drew it in): her shade over a piece's share reads this, not the last fill's texel
+          if (clean) clean[i] = 0;
           continue;
         }
         let f: number = levels[code - 1]!;
@@ -440,8 +442,10 @@ export class PaintedPool {
         const r = ct.raster!;
         // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
         const ps = herSuns(cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, world.night, Math.max(1, r.foot - r.y) / ART);
-        for (const e of this.herShadesOf(ct, ps, world.shadowBlur ?? 0)) shades.push({ ...e, of: c });
-        if (cs.by) this.laid.add(cs.by);
+        const made = this.herShadesOf(ct, ps, world.shadowBlur ?? 0);
+        for (const e of made) shades.push({ ...e, of: c });
+        // the cast layer leaves it to the pool only when the pool made it a shadow: a piece lit by her held light alone, or a post at its own lamp, keeps the layer's
+        if (cs.by && made.length) this.laid.add(cs.by);
       }
     }
     for (let k = 0; k < lights.length; k++) {
@@ -601,7 +605,8 @@ export class PaintedPool {
       if (!this.herShades.has(key)) {
         sh = herShade(r, sun, ct.full ?? r.mask, blur);
         // a land's standing pieces in view each keep theirs, and her walk's last few
-        if (this.herShades.size >= SHADES_KEPT) this.herShades.clear();
+        // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
+        if (this.herShades.size >= SHADES_KEPT) this.herShades.delete(this.herShades.keys().next().value!);
         this.herShades.set(key, sh);
         this.counters.herCast++;
       }
@@ -623,7 +628,9 @@ export class PaintedPool {
     const half = this.size / 2;
     // composed per group of touching shades (shadeGroups), each in its own canvas: a group is composed again only when one of its shades or a box it lies in changed, so a fire's
     // flicker composes the shadows in that fire's light and leaves the ones under a steady lamp as they are (the manager, 13.12)
-    const groups = shadeGroups(shades);
+    // each group keeps its canvas while she walks: ordered by the lights its shades are of, not by where they come in the list
+    const firstLight = (idx: readonly number[]) => Math.min(...idx.map((i) => land[i]!.li));
+    const groups = shadeGroups(shades).sort((a, b) => firstLight(a) - firstLight(b) || land[a[0]!]!.key.localeCompare(land[b[0]!]!.key));
     for (const [g, idx] of groups.entries()) {
       let x0 = Infinity;
       let y0 = Infinity;
@@ -648,7 +655,10 @@ export class PaintedPool {
           const w = Math.max(patch.w, t?.w ?? 0) + 16;
           const h = Math.max(patch.h, t?.h ?? 0) + 16;
           const tex = this.scene.textures.createCanvas(key, w, h);
-          if (!tex) continue;
+          if (!tex) {
+            this.herTex[g] = undefined;
+            continue;
+          }
           tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
           t = this.herTex[g] = { tex, key, w, h, shown: '', at: [0, 0] };
         }
@@ -792,7 +802,7 @@ export class PaintedPool {
     this.casterTex = [];
     for (const t of this.contactTex) this.scene.textures.remove(t.key);
     this.contactTex = [];
-    for (const t of this.herTex) this.scene.textures.remove(t.key);
+    for (const t of this.herTex) if (t) this.scene.textures.remove(t.key);
     this.herShades.clear();
     this.herTex = [];
     this.casterSlot = [];
