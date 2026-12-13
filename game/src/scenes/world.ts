@@ -4884,7 +4884,8 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const o of near.list) {
       const d = o.depth;
-      if (d <= lo || d >= hi || !o.visible || !o.active || app.painted?.stand?.isOf(o, p)) continue;
+      // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
+      if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.isOf(o, p)) continue;
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);

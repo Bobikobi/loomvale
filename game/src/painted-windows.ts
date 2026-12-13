@@ -89,7 +89,7 @@ export class PaintedWindows {
       // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there; the pane's ring is one art px outside the box
       const left = o.x - o.displayWidth / 2 + (x0 - 1) / ART;
       const top = o.y - o.displayHeight + (y0 - 1) / ART;
-      e.img = this.world.add.image(left, top, e.tex).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false);
+      e.img = this.world.add.image(left, top, e.tex).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false).setData('laidOn', o);   // the night pool's covers read it (world.ts coversOf)
       this.world.noCast.add(e.img);
     } catch (err) {
       e.failed = true;

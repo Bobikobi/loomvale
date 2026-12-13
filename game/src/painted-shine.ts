@@ -149,15 +149,15 @@ export class PaintedShine {
       // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there
       const left = o.x - o.displayWidth / 2 + rect.x / ART;
       const top = o.y - o.displayHeight + rect.y / ART;
-      if (m.some((v) => v)) e.img = this.picture(e.tex, [m], rect, left, top, o.depth + 0.01);
+      if (m.some((v) => v)) e.img = this.picture(e.tex, [m], rect, left, top, o.depth + 0.01).setData('laidOn', o);
       const texels = bandTexels(e.piece.cls, px, rect.w, rect.h, { lit: e.piece.lit, skip, side: across < 0.5 ? -1 : 1 });
       if (texels.some((v) => v)) {
         const high = standShape(e.piece.cls, rect.w, rect.h, texels, across, px);
-        e.stand = this.picture(`${e.tex}:stand`, [high], rect, left, top, o.depth + 0.015, Phaser.BlendModes.NORMAL).setVisible(false);
+        e.stand = this.picture(`${e.tex}:stand`, [high], rect, left, top, o.depth + 0.015, Phaser.BlendModes.NORMAL).setVisible(false).setData('laidOn', o);
         const under = underStand(e.piece.cls, px, high);
         const at = (k: number): number => k / (SWEEP.frames - 1);
         const frames = Array.from({ length: SWEEP.frames }, (_, k) => (e.piece.lit ? streakShape(px, rect.w, rect.h, at(k)) : bandShape(e.piece.cls, under, rect.w, rect.h, texels, m, at(k))));
-        e.band = this.picture(`${e.tex}:band`, frames, rect, left, top, o.depth + 0.02, e.piece.lit ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setVisible(false);
+        e.band = this.picture(`${e.tex}:band`, frames, rect, left, top, o.depth + 0.02, e.piece.lit ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setVisible(false).setData('laidOn', o);
       }
     } catch (err) {
       e.failed = true;
