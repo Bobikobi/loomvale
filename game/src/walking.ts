@@ -728,6 +728,15 @@ export class TurnPace {
   }
 }
 
+/**
+ * The way the body walks a frame in the standard walk. While the drawn facing is still turning to the way pressed (`pending`, or `paced` short of `want`) she walks the way she is drawn;
+ * once it has arrived, and in the glide of a stop, she walks `dir`, the stick's own direction at any angle (DECISIONS 2026-10-18, 2026-10-21), so a thumb at 30 degrees walks at 30.
+ */
+export function driveFor(paced: Facing8, want: Facing8 | undefined, pending: Facing8 | undefined, dir: readonly [number, number]): readonly [number, number] {
+  const turning = pending !== undefined || (want !== undefined && paced !== want);
+  return turning ? lookVector(paced) : dir;
+}
+
 /** Whether a drawn facing agrees with the four-way facing: the same axis, or a diagonal that leans on it. */
 export function agrees(look: Facing8, facing: Dir): boolean {
   return look === facing || look.split('_').includes(facing);

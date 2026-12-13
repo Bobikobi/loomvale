@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'vitest';
 
 import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
-import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, TurnPace, lookGap, lookVector, turnToward } from '../src/walking';
+import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, driveFor, facing8For, lookGap, lookVector, turnToward } from '../src/walking';
+import { SpeedRamp } from '../src/walkfeel';
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
 function run(from: Facing8, target: Facing8, ms: number, frame: number): Facing8[] {
@@ -159,5 +160,68 @@ describe('a stop ends on a contact pose', () => {
     expect(stopRemaining(175.8, 175.8, 120, 0.1)).toBeCloseTo(10.548, 1);
     expect(stopRemaining(175.8, 0, 120, 33)).toBe(0);
     expect(stopRemaining(0, 5, 120, 33)).toBe(0);
+  });
+});
+
+describe('the body walks the stick at any angle once the facing has arrived', () => {
+  const deg = (v: readonly [number, number]): number => (Math.atan2(v[1], v[0]) * 180) / Math.PI;
+  const off = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180);
+
+  /** One held stick from rest, frame by frame, as the scene's walk runs it: the drawn facing, the way walked, and whether the turn was under way. */
+  function hold(angle: number, ms: number, frame: number, from: Facing8): { looks: Facing8[]; drives: (readonly [number, number])[]; turning: boolean[] } {
+    const pace = new TurnPace();
+    const ramp = new SpeedRamp();
+    const stick: [number, number] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    let look = from;
+    const looks: Facing8[] = [];
+    const drives: (readonly [number, number])[] = [];
+    const turning: boolean[] = [];
+    for (let t = 0; t < ms; t += frame) {
+      const want = facing8For(stick, look);
+      look = pace.step(look, want, frame, ramp.speed === 0);
+      const ready = ramp.speed > 0 || lookGap(look, want) <= 45;
+      const speed = ramp.step(stick, ready ? 175.8 : 0, frame, 175.8);
+      looks.push(look);
+      turning.push(pace.pending !== undefined || look !== want);
+      drives.push(speed > 0 ? driveFor(look, want, pace.pending, ramp.dir) : [0, 0]);
+    }
+    return { looks, drives, turning };
+  }
+
+  test('a thumb at 30 degrees from rest walks at 30 degrees after the turn ends, and the facing never jumps over 45 in a frame', () => {
+    for (const frame of [8, 16.7, 33.3]) {
+      // down (90 degrees on screen) to a stick at 30 degrees below the right: two steps round to down_right (45), the nearest of the eight
+      const { looks, drives, turning } = hold(30, 1000, frame, 'down');
+      let before: Facing8 = 'down';
+      for (const l of looks) {
+        expect(lookGap(before, l)).toBeLessThanOrEqual(45);
+        before = l;
+      }
+      expect(looks.at(-1)).toBe('down_right');
+      const done = turning.lastIndexOf(true) + 1;
+      expect(done).toBeLessThan(looks.length - 5);
+      for (const d of drives.slice(done).filter((v) => v[0] !== 0 || v[1] !== 0)) expect(off(deg(d), 30)).toBeLessThan(1);
+      // while it turned she walked the drawn facing, one of the eight
+      for (let i = 0; i < done; i++) {
+        const d = drives[i];
+        if (d && (d[0] !== 0 || d[1] !== 0)) expect(off(deg(d), deg(lookVector(looks[i] as Facing8)))).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  test('in steady walking the way walked is within half a facing step and the pick\'s lead of the drawn facing', () => {
+    const lead = 22.5 + SECTOR_LEAD_DEG;
+    for (let angle = 0; angle < 360; angle += 7) {
+      const { looks, drives, turning } = hold(angle, 1200, 16.7, 'down');
+      for (let i = 0; i < looks.length; i++) {
+        const d = drives[i];
+        if (!d || turning[i] || (d[0] === 0 && d[1] === 0)) continue;
+        expect(off(deg(d), deg(lookVector(looks[i] as Facing8)))).toBeLessThanOrEqual(lead + 1e-9);
+      }
+    }
+  });
+
+  test('a stop keeps the last direction it walked', () => {
+    expect(driveFor('down_right', undefined, undefined, [0.866, 0.5])).toEqual([0.866, 0.5]);
   });
 });

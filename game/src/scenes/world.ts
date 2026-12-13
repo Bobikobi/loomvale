@@ -133,7 +133,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, lookGap, lookVector, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookGap, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -3640,7 +3640,7 @@ export class WorldScene extends Phaser.Scene {
         this.ramp.reset();
         this.turnPace.reset();
       }
-      // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); the body walks the way it is drawn facing, and
+      // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); while it turns the body walks the way it is drawn facing, and
       // from rest it waits until the facing is within a step of the thumb, so it never sets off the wrong way
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
       const drawn = this.lookOf(s);
@@ -3656,7 +3656,7 @@ export class WorldScene extends Phaser.Scene {
       this.paceMs = gaitStepMs(this.b, s.state, gait);
       input = [ask.dir[0], ask.dir[1]];
       stepMs = speed > 0 ? (ART_PX * 1000) / speed : this.paceMs;
-      drive = speed > 0 ? lookVector(paced) : [0, 0];
+      drive = speed > 0 ? driveFor(paced, want, this.turnPace.pending, this.ramp.dir) : [0, 0];
     }
     // a streamed painted land holds the step into a unit not drawn yet, a moment at most (painted.ts holdsWalk): she never walks onto the clear colour
     if (app.painted?.holdsWalk((drive ?? input)[0], (drive ?? input)[1], performance.now())) {
