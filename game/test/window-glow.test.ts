@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PANE_GLOW, paneGlow } from '../src/window-glow';
+import { PANE_GLOW, paintedWindows, paneGlow } from '../src/window-glow';
 
 // a painted pane 12 by 10: grey-blue glass, a dark cross of bars through its middle
 const W = 12;
@@ -46,3 +46,35 @@ describe('a lit window`s glass from its painted pane', () => {
     expect(paneGlow(painted, W, H).data).toEqual(g.data);
   });
 });
+
+describe("the land's windows, from its pieces' openings", () => {
+  const openings = {
+    aaaaaaaaaaaa: [
+      { kind: 'door', box: [0, 40, 20, 80] as const },
+      { kind: 'window', box: [20, 20, 32, 32] as const },
+    ],
+    bbbbbbbbbbbb: [{ kind: 'window', box: [4, 8, 12, 16] as const }],
+  };
+  const pieces: Record<number, string> = { 3: 'aaaaaaaaaaaa', 5: 'bbbbbbbbbbbb' };
+  const objects = [
+    { i: 3, x0: 100, y0: 200, fy: 290 },
+    { i: 4, x0: 0, y0: 0, fy: 10 },
+    { i: 5, x0: 400, y0: 40, fy: 60 },
+  ];
+
+  it("lists every window, a window with no pane place included, each its piece's house, doors left out", () => {
+    const list = paintedWindows(openings, (i) => pieces[i], objects, [16, 32]);
+    expect(list.map((w) => [w.house, w.obj])).toEqual([
+      ['aaaaaaaaaaaa', 0],
+      ['bbbbbbbbbbbb', 2],
+    ]);
+    // the first: glass middle at scene (126, 226), foot row 290, the pool a quarter tile ahead
+    expect(list[0]!.lamp).toEqual({ x: 16 + 126 / 4, y: 32 + 290 / 4 + 4, head: 32 + 290 / 4 + 4 - (32 + 226 / 4) });
+    expect(list[0]!.lamp.head).toBeGreaterThan(0);
+  });
+
+  it('has none without the openings file', () => {
+    expect(paintedWindows(undefined, (i) => pieces[i], objects, [0, 0])).toEqual([]);
+  });
+});
+

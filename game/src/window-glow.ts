@@ -72,3 +72,40 @@ export function paneGlow(rgba: ArrayLike<number>, w: number, h: number): { w: nu
   }
   return { w: W, h: H, data: out };
 }
+
+/** One window of a painted land's pieces, for the lit pane and its pool: the house it belongs to (the piece's id, which keeps its minutes), the object, the glass's box in the piece's px. */
+export interface PaintedWindow {
+  house: string;
+  obj: number;
+  box: readonly [number, number, number, number];
+  /** its pool on the ground in front of the wall and its light at the glass's middle: world px (a scene px is a quarter), `head` up from the pool's centre */
+  lamp: { x: number; y: number; head: number };
+}
+
+/** A tile's quarter in world px: a window's pool lies this far in front of its piece's foot, as a kit building's does (scenes/world.ts lightWindow). */
+const POOL_AHEAD = 4;
+
+/**
+ * Every window the land's pieces draw (`openings` keyed by piece id, painted-openings.ts; `pieceOf` names an object's piece), each one its house's: a window with no place in the
+ * sheen's pane list is lit the same as one with a place. In the objects' order, then the piece's own. `origin` is the scene's top-left in world px.
+ */
+export function paintedWindows(
+  openings: Readonly<Record<string, readonly { kind: string; box: readonly [number, number, number, number] }[]>> | undefined,
+  pieceOf: (i: number) => string | undefined,
+  objects: readonly { i: number; x0: number; y0: number; fy: number }[],
+  origin: readonly [number, number],
+): PaintedWindow[] {
+  const out: PaintedWindow[] = [];
+  if (!openings) return out;
+  for (const [obj, o] of objects.entries()) {
+    const house = pieceOf(o.i);
+    for (const e of (house && openings[house]) || []) {
+      if (e.kind !== 'window') continue;
+      const x = origin[0] + (o.x0 + (e.box[0] + e.box[2]) / 2) / 4;
+      const y = origin[1] + o.fy / 4 + POOL_AHEAD;
+      const glass = origin[1] + (o.y0 + (e.box[1] + e.box[3]) / 2) / 4;
+      out.push({ house: house!, obj, box: e.box, lamp: { x, y, head: y - glass } });
+    }
+  }
+  return out;
+}

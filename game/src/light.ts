@@ -198,7 +198,7 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
-  window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.75, flicker: { strength: 0, radius: 0, every: 0 } },
+  window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /** Every kind of the night pool's table, for the dev hooks that read a kind by name. */
 export const PAINTED_LIGHT_KINDS = Object.keys(PAINTED_LIGHTS) as PaintedLightKind[];
@@ -447,6 +447,29 @@ export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x
   return lampLights(windows, minute, view, 71, 'window');
 }
 
+/**
+ * A painted land's lit windows now (track #1204, L13): each window is its house's, and its pool takes the hour's window gate times its house's own share (houseLit), in steps of
+ * 1/20, so a house going dark fades its pool with its pane. None for a dark house, by day, or for a window whose pool cannot reach the view.
+ */
+export function houseWindowLights(
+  windows: readonly (Lamp & { house: string; rank?: HouseRank })[],
+  minute: Minute,
+  view: { x: number; y: number; width: number; height: number },
+  seed: number,
+): ReturnType<typeof lampLights> {
+  const gate = poolAt(minute, 'window');
+  if (gate <= 0) return [];
+  const reach = lightNow(PAINTED_LIGHTS.window, FLAME_LEVELS).radius / 4;
+  const out: ReturnType<typeof lampLights> = [];
+  for (const [k, l] of windows.entries()) {
+    const share = Math.round(gate * houseLit(l.house, minute, seed, l.rank) * 20) / 20;
+    if (share <= 0) continue;
+    const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
+    if (near) out.push({ x: l.x, y: l.y, kind: 'window', seed: 91 + k, share, high: l.head });
+  }
+  return out;
+}
+
 /** A lit window: the glass pixels of the building's own sprite in the fire ramp, the light pane the brighter (STYLE 5). */
 export const WINDOW = { glass: [0x8f94a8, 0xc6cad6], lit: [0xeda83a, 0xf8de62] } as const;
 
@@ -502,13 +525,28 @@ export function houseHash(id: string, seed: number): number {
   return hash32(h);
 }
 
-/** A house's own minutes of the night (minutes after the day's start, past midnight as 1440 and more): when it lights, when it goes out, and its spell lit again if it has one. */
-export function houseMinutes(id: string, seed: number): { on: number; out: number; again?: [number, number] } {
+/**
+ * A house's place among its land's houses, for `houseMinutes`: `k` of `n` in the order of their hashes (houseRanks). A land of a few houses drawn each on its own lands far from
+ * the profile by chance (8 houses gave 4 lit at 22:30 and none at 01:00); with its place, each house goes out inside its own slice of the night, so the land holds the profile.
+ */
+export type HouseRank = { k: number; n: number };
+
+/** Every house of a land with its place (HouseRank): ids in the order of their hashes, ties by id. The same ids and seed give the same places. */
+export function houseRanks(ids: readonly string[], seed: number): Map<string, HouseRank> {
+  const uniq = [...new Set(ids)].sort((a, b) => houseHash(a, seed) - houseHash(b, seed) || (a < b ? -1 : a > b ? 1 : 0));
+  return new Map(uniq.map((id, k) => [id, { k, n: uniq.length }]));
+}
+
+/**
+ * A house's own minutes of the night (minutes after the day's start, past midnight as 1440 and more): when it lights, when it goes out, and its spell lit again if it has one.
+ * With its place among its land's houses (`rank`), it goes out inside slice k of n of the hours lights go out in; alone, anywhere in them.
+ */
+export function houseMinutes(id: string, seed: number, rank?: HouseRank): { on: number; out: number; again?: [number, number] } {
   const N = HOUSE_NIGHT;
   const h = houseHash(id, seed);
   const pick = (salt: number, n: number): number => hash32(h ^ salt) % n;
   const on = N.lit + pick(0x1, N.litSpread);
-  const out = N.outFrom + pick(0x2, N.outSpread);
+  const out = rank && rank.n > 0 ? N.outFrom + Math.floor(((rank.k + (hash32(h ^ 0x2) % 1000) / 1000) * N.outSpread) / rank.n) : N.outFrom + pick(0x2, N.outSpread);
   if (pick(0x3, N.againOneIn) !== 0) return { on, out };
   const start = Math.max(out + 2 * N.fade + 10, MINUTES + N.againFrom + pick(0x4, N.againSpread));
   const end = Math.min(start + N.spellMin + pick(0x5, N.spellSpread), MINUTES + N.dark - N.fade);
@@ -516,13 +554,13 @@ export function houseMinutes(id: string, seed: number): { on: number; out: numbe
 }
 
 /** How lit a house's windows are at a minute of the day: 0 dark (shown as painted), 1 lit, a fade of HOUSE_NIGHT.fade minutes between. None by day. */
-export function houseLit(id: string, minute: Minute, seed: number): number {
+export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseRank): number {
   const N = HOUSE_NIGHT;
   const m0 = ((minute % MINUTES) + MINUTES) % MINUTES;
   // the night's clock: after midnight counts on from 1440, so a night is one run of minutes
   const m = m0 < N.lit ? m0 + MINUTES : m0;
   if (m >= MINUTES + N.dark) return 0;
-  const t = houseMinutes(id, seed);
+  const t = houseMinutes(id, seed, rank);
   const span = (a: number, b: number): number => Math.max(0, Math.min(1, (m - a) / N.fade, (b - m) / N.fade));
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
 }
