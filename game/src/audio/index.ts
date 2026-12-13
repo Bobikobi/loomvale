@@ -6,6 +6,8 @@ import { Crackle } from './crackle';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
+import { NaturePlayer } from './nature-player';
+import type { NatureFrame } from './nature-schedule';
 import { jingles, songs } from './songs';
 import { playSfx } from './sfx';
 import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGround, type StepPosition } from './steps';
@@ -48,6 +50,7 @@ interface AudioGraph {
   ambiencePlayer: AmbiencePlayer;
   beds: BedPlayer;
   crackle: Crackle;
+  nature: NaturePlayer;
   analyser: AnalyserNode;
 }
 
@@ -62,8 +65,8 @@ export interface SoundApi {
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
-  /** Sets the local rain and wind levels, 0..1. Shelter muffles the rain. */
-  weather(rain: number, wind: number, sheltered: boolean): void;
+  /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
+  weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
@@ -159,6 +162,7 @@ function ensureGraph(): AudioGraph {
     ambiencePlayer: new AmbiencePlayer(audio, ambience),
     beds: new BedPlayer(audio, ambience),
     crackle: new Crackle(audio, ambience),
+    nature: new NaturePlayer(audio, ambience),
     analyser,
   };
   installVisibility();
@@ -172,8 +176,10 @@ function installVisibility(): void {
   visibilityInstalled = true;
   page.addEventListener('visibilitychange', () => {
     if (!context) return;
-    if (page.hidden) void context.suspend();
-    else if (wasUnlocked) void context.resume().then(syncRequests).catch(() => undefined);
+    if (page.hidden) {
+      graph?.nature.reset();
+      void context.suspend();
+    } else if (wasUnlocked) void context.resume().then(syncRequests).catch(() => undefined);
   });
 }
 
@@ -286,11 +292,14 @@ function bed(id: BedId, level: number, pan = 0): void {
   if (graph && context?.state === 'running') graph.beds.set(id, bedRequests[id].level, pan);
 }
 
-function weather(rain: number, wind: number, sheltered: boolean): void {
+function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void {
   rainRequest = Math.max(0, Math.min(1, rain));
   windRequest = Math.max(0, Math.min(1, wind));
   shelterRequest = sheltered;
-  if (graph && context?.state === 'running') graph.beds.setWeather(rainRequest, windRequest, sheltered);
+  if (graph && context?.state === 'running') {
+    graph.beds.setWeather(rainRequest, windRequest, sheltered);
+    if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+  }
 }
 
 function crackle(level: number, pan = 0): void {
@@ -320,6 +329,7 @@ function setMuted(muted: boolean): void {
   isMuted = muted;
   writeMuted(storage(), muted);
   if (!context || !graph) return;
+  if (muted) graph.nature.reset();
   const now = context.currentTime;
   graph.master.gain.cancelScheduledValues(now);
   graph.master.gain.setValueAtTime(graph.master.gain.value, now);

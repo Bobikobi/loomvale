@@ -16,6 +16,7 @@ import {
   type Gait,
   type Slot,
   campTile,
+  cardAt,
   carriedKind,
   findSlot,
   gaitStepMs,
@@ -44,6 +45,10 @@ import { emptySlots, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
+import { skyLook } from '../rain';
+import { gustAt } from '../richground';
+import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
+import { natureAt } from '../soundscape';
 import { FrameProbe, liteUrl } from './lite';
 import { createScenery, groundY, modelOf, standalone, walkY, WATER_Y, type MapData, type Places, type Scenery } from './scenery';
 import type { GameSession } from '../session-surface';
@@ -573,6 +578,7 @@ export class World3D implements WorldView {
     for (const off of this.unbind) off();
     this.fightWords.clear();
     this.session = session;
+    if (!session.started) sound.weather(0, 0, false);
     this.body.place(session.pos);
     this.auto = null;
     this.held.clear();
@@ -899,6 +905,12 @@ export class World3D implements WorldView {
       this.refreshIn = 250;
       void this.refreshNodes();
       this.showSignatures(s);
+      const sky = skyLook(s.sky(), cardAt(this.b, ...s.pos));
+      const day = Math.floor(s.tick / this.b.params.day_length_ms);
+      const cover = sky.overcast ? 1 : CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
+      const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover);
+      sound.weather(sky.rain, wind, false, nature);
     }
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
