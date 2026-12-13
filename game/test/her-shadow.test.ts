@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HER_SHADOW, composeShadows, herSuns } from '../src/her-shadow';
 import { type Mask, maskOfAlpha, shadowOf } from '../src/cast';
+import { SQUASH } from '../src/ring';
 
 const torch = (x: number, y: number, extra = {}) => ({ x, y, radius: 128, strength: 1, ...extra });
 
@@ -8,9 +9,11 @@ describe('her shadows by night', () => {
   it('casts away from a light within 15 degrees at eight places round it', () => {
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4;
-      const [sun] = herSuns(100 + 20 * Math.cos(a), 100 + 20 * Math.sin(a), [torch(100, 100)], 1);
+      // a ring of the pool on the ground: it lies at the camera's slant, SQUASH as tall as it is wide; away from the light is away as the screen shows it
+      const [sun] = herSuns(100 + 20 * Math.cos(a), 100 + 20 * SQUASH * Math.sin(a), [torch(100, 100)], 1);
       expect(sun).toBeDefined();
-      const err = Math.abs((((Math.atan2(sun!.sy, sun!.sx) - a) * 180) / Math.PI + 540) % 360 - 180);
+      const away = Math.atan2(SQUASH * Math.sin(a), Math.cos(a));
+      const err = Math.abs((((Math.atan2(sun!.sy, sun!.sx) - away) * 180) / Math.PI + 540) % 360 - 180);
       expect(err).toBeLessThanOrEqual(15);
     }
   });
@@ -74,7 +77,7 @@ describe('her shadows by night', () => {
     const areas: number[] = [];
     for (let k = 0; k < 24; k++) {
       const a = (k * Math.PI) / 12;
-      const [sun] = herSuns(100 + 20 * Math.cos(a), 100 + 20 * Math.sin(a), [torch(100, 100)], 1);
+      const [sun] = herSuns(100 + 20 * Math.cos(a), 100 + 20 * SQUASH * Math.sin(a), [torch(100, 100)], 1);
       const cells = [...px(shadowOf(mask, sun!))].map((c) => c.split(',').map(Number) as [number, number]);
       areas.push(cells.length);
       // the thin side: along the axis the shadow runs on, the fewest cells in any line of the middle half
@@ -133,7 +136,7 @@ describe('her shadows by night', () => {
     });
     it('the pixels thrown by her feet keep the whole share on a slant too: the contact stays solid', () => {
       const mask = figure();
-      const [sun] = herSuns(100 + 14, 100 + 14, [torch(100, 100)], 1);
+      const [sun] = herSuns(100 + 14, 100 + 14 * SQUASH, [torch(100, 100)], 1);
       const raw = shadowOf(mask, sun!);
       const whole = composeShadows([raw], [1], [sun!]);
       const feet = (sh: typeof raw) => {

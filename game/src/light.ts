@@ -81,7 +81,9 @@ export function poolJitter(i: number, th: number): number {
  */
 export function paintedPoolStep(x: number, y: number, c: number, R: number = poolRadiusArt()): number {
   const dx = x + 0.5 - c;
-  const dy = y + 0.5 - c;
+  // the pool is light lying on the ground, seen at the camera's slant: a circle on the ground reads SQUASH as tall as it is wide (the camera rule, DECISIONS 2026-12-07,
+  // ANGLE_RULER "The range"), so a texel's distance down counts 1 / SQUASH and the reach across stays R (P6, a world distance)
+  const dy = (y + 0.5 - c) / SQUASH;
   const d = Math.hypot(dx, dy);
   const { edges, levels, band } = PAINTED_POOL;
   if (d > R) return 0;
@@ -130,14 +132,23 @@ export function poolSmoothLevel(d: number, R: number = poolRadiusArt()): number 
 }
 
 /**
+ * Where the pool of a light she holds lies: on the ground under it, at her feet as her sheet stands them (`x`, `soleY`, world px; painted standingSole, held while she walks), on the pool's grid of `gr` steps a world px. A pool is light lying
+ * on the ground, so it is centred on the ground point under its light, as a lamp's is on its post's foot; the hand's height is the light's own (CASTER_LIGHT.heldHigh) and is
+ * read only by the lit bodies. Centred at her hand (10 world px over her feet) it lay 53 art px above her soles, and at the camera's slant her feet stood outside it (the manager at 1:1, #1204).
+ */
+export function heldPoolAt(x: number, soleY: number, gr: number): { x: number; y: number } {
+  return { x: Math.round(x * gr) / gr, y: Math.round(soleY * gr) / gr };
+}
+
+/**
  * How a sprite with a normal map takes the pool's light (the depth track, #1204; the trial's pick C, DECISIONS 2026-12-07). Each light stands somewhere in three dimensions:
- * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool's centre is drawn `heldCentreUp` above them), one on the ground `groundHigh` up. A texel's
+ * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool is centred on her sole, heldPoolAt), one on the ground `groundHigh` up. A texel's
  * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
  * times the light's fall-off across the body (the square of the body centre's distance to it over the texel's, clamped to `foLow`..`foHigh`). The texel takes the pool's
  * smooth level times 1 + `gain` x (its shade over the body's mean shade, less 1), clamped to `low`..`high`: the body keeps the pool's light on the whole wherever the light
  * stands, and the light only adds form on top of the drawing.
  */
-export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, heldCentreUp: 40, groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
+export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
 
 /**
  * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
@@ -605,10 +616,11 @@ export function bodyLight(src: Uint8ClampedArray | Uint8Array, w: number, h: num
 
 /**
  * A light's sun by night (STYLE 4 "Night"): a body standing in a pool casts away from the light's foot, longer the
- * farther it stands, at the shadow's own alpha times the pool's gate. Undefined outside the pool: nothing casts.
+ * farther it stands, at the shadow's own alpha times the pool's gate. Undefined outside the pool: nothing casts. `ground`: how far from the light the feet stand on the
+ * ground, as the pool reads it (a night pool lies at the camera's slant, light-layer.ts nightSun); the plain distance when left out.
  */
-export function poolSun(dx: number, dy: number, radius: number, alpha: number, gate: number): { up: true; sx: number; sy: number; length: number; alpha: number } | undefined {
-  const d = Math.hypot(dx, dy);
+export function poolSun(dx: number, dy: number, radius: number, alpha: number, gate: number, ground?: number): { up: true; sx: number; sy: number; length: number; alpha: number } | undefined {
+  const d = ground ?? Math.hypot(dx, dy);
   if (gate <= 0 || d > radius || radius <= 0) return undefined;
   // in whole steps (a sixteenth of a turn, a tenth of a height), so a body walking in a pool reuses a few shadows
   const length = Math.round(10 * (0.3 + 0.8 * (d / radius))) / 10;
