@@ -73,8 +73,8 @@ import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../paint
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
-import type { PaintedLightKind } from '../light';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, lampLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
@@ -420,6 +420,8 @@ export class WorldScene extends Phaser.Scene {
   private light: LightLayer | undefined;
   /** every lamp of the land, painted or a lantern post (addLamp): the night pool lights the ones whose pool reaches the view */
   private readonly lamps: Lamp[] = [];
+  /** the lit windows of a painted land: their pools are the night pool's (windowLights) */
+  private readonly windows: Lamp[] = [];
   /** the gust over the meadow's light greens and the water's dashes (motion.ts), with motion on and WebGL */
   private gust: Sway | undefined;
   private bar!: Phaser.GameObjects.Graphics;
@@ -774,6 +776,7 @@ export class WorldScene extends Phaser.Scene {
     const read = this.b.params.light?.read;
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
     this.lamps.length = 0;
+    this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
     if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: app.painted ? NIGHT_LAYERS.pool + 0.25 : DEPTH.shade + 0.2 });
     yield;
@@ -1516,7 +1519,11 @@ export class WorldScene extends Phaser.Scene {
     if (!win) return;
     const glass = this.add.image(img.x, img.y, win.key).setOrigin(img.originX, img.originY).setScale(img.scaleX, img.scaleY).setDepth(DEPTH.shade + 0.3).setVisible(false);
     const left = img.x - img.displayWidth * img.originX;
-    this.light?.add({ kind: 'window', x: left + (win.box.x + win.box.w / 2) * img.scaleX, y: bottom + 4, glass });
+    const x = left + (win.box.x + win.box.w / 2) * img.scaleX;
+    // on a painted land the night pool lights its ground (windowLights) and the layer shows the glass alone; the light stands at the glass's middle
+    const top = img.y - img.displayHeight * img.originY;
+    if (app.painted) this.windows.push({ x, y: bottom + 4, head: bottom + 4 - (top + (win.box.y + win.box.h / 2) * img.scaleY) });
+    this.light?.add({ kind: 'window', x, y: bottom + 4, glass, ground: !app.painted });
   }
 
   /**
@@ -4922,19 +4929,20 @@ export class WorldScene extends Phaser.Scene {
           for (const [i, one] of t.split(';').entries()) {
             const [cx, cy] = one.split(',').map(Number);
             const want = kinds[Math.min(i, kinds.length - 1)] ?? '';
-            const kind = (['lantern', 'torch', 'lamp', 'fire'].includes(want) ? want : 'lantern') as PaintedLightKind;
+            const kind = (PAINTED_LIGHT_KINDS.includes(want as PaintedLightKind) ? want : 'lantern') as PaintedLightKind;
             if (Number.isFinite(cx) && Number.isFinite(cy)) lights.push({ x: (painted.x0 + cx! + 0.5) * 16, y: (painted.y0 + cy! + 0.5) * 16, kind, seed: 1 + i });
           }
         }
         // the same from the page, for a measure that changes the lights between frames: window.__testlights = [{ c, r, kind }]
         for (const [i, d] of ((window as unknown as { __testlights?: { c: number; r: number; kind: string }[] }).__testlights ?? []).entries()) {
-          const kind = (['lantern', 'torch', 'lamp', 'fire'].includes(d.kind) ? d.kind : 'lantern') as PaintedLightKind;
+          const kind = (PAINTED_LIGHT_KINDS.includes(d.kind as PaintedLightKind) ? d.kind : 'lantern') as PaintedLightKind;
           lights.push({ x: (painted.x0 + d.c + 0.5) * 16, y: (painted.y0 + d.r + 0.5) * 16, kind, seed: 11 + i });
         }
       }
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
       lights.push(...this.fireLights(s));
       lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
+      lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
       this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight() });
       return;

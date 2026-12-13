@@ -290,7 +290,8 @@ export class LightLayer {
       // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
       const c = Math.round(r * ART);
       const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);
-      const lamp = PAINTED_LIGHTS[l.kind === 'fire' ? 'fire' : 'lamp'].lamp;
+      // every kind of the layer is a row of the night pool's table: a lit window's colour is its glass's (track #1204)
+      const lamp = PAINTED_LIGHTS[l.kind].lamp;
       best = sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
     }
     return best;
