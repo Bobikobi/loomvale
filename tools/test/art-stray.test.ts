@@ -76,12 +76,14 @@ describe('the stray art check', () => {
 
   test('build output and captures are skipped by directory name, a draft beside them is still counted', () => {
     const wt = worktree('skip');
-    for (const dir of ['signin-dist', 'dist', 'dist-3d', 'e2e3d', 'shots-before', 'refs', 'ref-natural-joins', 'stills2', 'owner-page-3010', 'tint-pick']) {
+    for (const dir of ['signin-dist', 'dist', 'dist-3d', 'dist-after', 'dist-before-grade', 'e2e3d', 'shots-before', 'refs', 'ref-natural-joins', 'stills2', 'owner-page-3010', 'tint-pick']) {
       mkdirSync(join(wt, '.scratch', dir), { recursive: true });
       writeFileSync(join(wt, '.scratch', dir, 'out.png'), png(7));
     }
     mkdirSync(join(wt, '.scratch/nested/signin-dist'), { recursive: true });
     writeFileSync(join(wt, '.scratch/nested/signin-dist/out.png'), png(7));
+    mkdirSync(join(wt, '.scratch/gates-engine/dist-after/fx'), { recursive: true });
+    writeFileSync(join(wt, '.scratch/gates-engine/dist-after/fx/spark.png'), png(7));
     writeFileSync(join(wt, '.scratch/study/draft.png'), png(8));
     expect(findStrays([wt], indexedHashes([wt])).map((s) => s.file)).toEqual(['.scratch/study/draft.png']);
   });

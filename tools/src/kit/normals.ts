@@ -53,7 +53,8 @@ export function normalsCover(kitId: string, name: string): boolean {
   if (kitId !== 'core/base-kit') return false;
   // the old bridge, whole and broken, and its two-row halves: a deck with rails and posts that stands over the water (its halves are `_north` and `_south`, so `_n` is its map, #1260)
   if (BRIDGE_PIECES.test(name)) return true;
-  return /^(chars\/(human|elf|skeleton)_|creatures\/)/.test(name);
+  // the town's people (the elder, the trader, and their blink sheets): lit as a body by the night's pool like the figure (#1204, night-face-backlit)
+  return /^(chars\/(human|elf|skeleton)_|chars\/(elder|trader)(_blink)?$|creatures\/)/.test(name);
 }
 
 /**
