@@ -203,6 +203,8 @@ export class CastLayer {
   private warm: [number, number, number] | undefined;
   /** the tint a shadow of a lamp's takes: what the light it adds leaves of the ground's flat light (by night, when the sun's own tint is none); set by a painted land */
   nightTint: ((add: readonly number[]) => number) | undefined;
+  /** by night, whether the scene lays a caster's shadow elsewhere (the night pool lays each standing thing's in the light's own box, painted-pool.ts `laid`, contact step 3): the layer lays none of its own then */
+  pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
   /**
    * The share (0 to 1) of the light a cover already takes at a world point: a moving caster's own shadow weakens by it, so under a wood's cover the figure's shadow is not a second
    * shade laid on the first. Unset leaves every shadow whole.
@@ -339,6 +341,7 @@ export class CastLayer {
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
+      if (!day.up && !mine && this.pooled?.(img)) continue;
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is
       const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
       const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;

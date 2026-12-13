@@ -10,7 +10,7 @@
  */
 import { FALLOFF, type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
 import { SQUASH } from './ring';
-import { PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
+import { CASTER_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
 
 /** A light as the pool reports it, in world px: where it stands, how far it reaches now, how strongly it burns, and whether she holds it. */
 export interface HerLight {
@@ -21,6 +21,23 @@ export interface HerLight {
   held?: boolean;
   /** which kind of light it is (PAINTED_LIGHTS): its colour is what its shadow takes away */
   kind?: PaintedLightKind;
+  /** how high the light stands over its pool's centre, world px (a lamp's head on its post); a flame's height (`NIGHT_LIGHT_HIGH`) when left out. Read only for a caster whose height is given (casterSuns) */
+  high?: number;
+}
+
+/** A flame's height over the ground, world px, when a light gives none: the one the bodies read (light.ts CASTER_LIGHT.groundHigh, in the pool's art px, 4 a world px as `radius` below) */
+export const NIGHT_LIGHT_HIGH = CASTER_LIGHT.groundHigh / 4;
+
+/**
+ * A standing thing's shadow length per height of it (cast.ts Sun.length) from a light `high` world px up, its feet `d` world px out on the ground of a pool `r` world px wide (track #1204, contact step 3; the
+ * manager's ruling of 13.12 on #1277's "open for step 3"): a point light throws the top of a thing `height` tall to `d / (high - height)` heights out, and a thing as tall as its light or taller casts
+ * to the pool's edge, where its light ends and a shadow has nothing left to take away. Never past the edge. In tenths, so a still piece keeps one shadow.
+ */
+export function heightLength(d: number, r: number, high: number, height: number): number {
+  if (height <= 0) return 0;
+  const edge = Math.max(0, (r - d) / height);
+  const thrown = high > height ? d / (high - height) : Infinity;
+  return Math.round(10 * Math.min(edge, thrown)) / 10;
 }
 
 /** One shadow of hers: the shear per art px of her height away from a light, and its share of the strongest shadow. */
@@ -57,8 +74,11 @@ export const HER_SHADOW = {
   taper: 4,
 } as const;
 
-/** The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. */
-export function herSuns(x: number, y: number, lights: readonly HerLight[], night: number): HerSun[] {
+/**
+ * The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. Every other standing thing takes the same (casterSuns): given its `height` (world px,
+ * feet to top), a shadow's length comes from the light's height (heightLength); without it, her table (`HER_SHADOW.length`).
+ */
+export function herSuns(x: number, y: number, lights: readonly HerLight[], night: number, height?: number): HerSun[] {
   if (night <= 0) return [];
   const reach: { d: number; r: number; dx: number; dy: number; f: number; add: [number, number, number]; k: number }[] = [];
   for (const [k, l] of lights.entries()) {
@@ -85,7 +105,8 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const alpha = Math.round(share * HER_SHADOW.steps) / HER_SHADOW.steps;
     if (alpha <= 0) continue;
     const [lo, hi] = HER_SHADOW.length;
-    const length = Math.round(10 * (lo + (hi - lo) * (l.d / l.r))) / 10;
+    const length = height === undefined ? Math.round(10 * (lo + (hi - lo) * (l.d / l.r))) / 10 : heightLength(l.d, l.r, lights[l.k]!.high ?? NIGHT_LIGHT_HIGH, height);
+    if (length <= 0) continue;
     // a sixteenth of a turn, like a light's own sun (poolSun)
     const turn = Math.round((Math.atan2(l.dy, l.dx) / (2 * Math.PI)) * 16) * ((2 * Math.PI) / 16);
     // soft, as a night pool's sun is (cast.ts Sun.soft, #1277): the ground at her feet is the pool's own contact, so the shadow lays no slab of its own there and its rows lie a band

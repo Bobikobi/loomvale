@@ -915,10 +915,31 @@ export interface PoolBoxTexels {
  */
 export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades: readonly (HerShade & { k: number })[], lut: Uint8Array): { x: number; y: number; w: number; h: number; u32: Uint32Array } | undefined {
   if (!shades.length) return undefined;
-  const x = Math.min(...shades.map((s) => s.x));
-  const y = Math.min(...shades.map((s) => s.y));
-  const w = Math.max(...shades.map((s) => s.x + s.w)) - x;
-  const h = Math.max(...shades.map((s) => s.y + s.h)) - y;
+  let x = Infinity;
+  let y = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const s of shades) {
+    x = Math.min(x, s.x);
+    y = Math.min(y, s.y);
+    x1 = Math.max(x1, s.x + s.w);
+    y1 = Math.max(y1, s.y + s.h);
+  }
+  const w = x1 - x;
+  const h = y1 - y;
+  // each light's share over the patch, the most of its shades at a texel: laid once per shade, so a texel reads one byte per light however many shades lie on it (every standing thing casts, step 3)
+  const q: (Uint8Array | undefined)[] = [];
+  for (const s of shades) {
+    if (s.k >= boxes.length) continue;
+    const g = (q[s.k] ??= new Uint8Array(w * h));
+    for (let j = 0; j < s.h; j++) {
+      const row = (s.y - y + j) * w + (s.x - x);
+      for (let i = 0; i < s.w; i++) {
+        const v = s.s[j * s.w + i]!;
+        if (v > g[row + i]!) g[row + i] = v;
+      }
+    }
+  }
   const u32 = new Uint32Array(w * h);
   const half = size / 2;
   for (let j = 0; j < h; j++) {
@@ -934,14 +955,7 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
         const by = gy - (box.at[1] - half);
         if (bx < 0 || by < 0 || bx >= size || by >= size) continue;
         const t = box.u32[by * size + bx]!;
-        let q = 0;
-        for (const s of shades) {
-          if (s.k !== k) continue;
-          const sx = gx - s.x;
-          const sy = gy - s.y;
-          if (sx >= 0 && sy >= 0 && sx < s.w && sy < s.h) q = Math.max(q, s.s[sy * s.w + sx]!);
-        }
-        const o = q * 256;
+        const o = (q[k]?.[j * w + i] ?? 0) * 256;
         r = Math.max(r, lut[o + (t & 0xff)]!);
         g = Math.max(g, lut[o + ((t >>> 8) & 0xff)]!);
         b = Math.max(b, lut[o + ((t >>> 16) & 0xff)]!);
@@ -950,6 +964,33 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
     }
   }
   return { x, y, w, h, u32 };
+}
+
+/**
+ * The shades in groups whose rectangles touch, each group's indices in `shades`: a patch is composed per group (shadePatch), so the ground between two pieces' shadows far apart is not composed again
+ * (step 3: every standing thing in a pool casts, and one patch over them all spanned the pool).
+ */
+export function shadeGroups(shades: readonly Pick<HerShade, 'x' | 'y' | 'w' | 'h'>[]): number[][] {
+  const up = shades.map((_, i) => i);
+  const root = (i: number): number => {
+    while (up[i] !== i) i = up[i] = up[up[i]!]!;
+    return i;
+  };
+  for (let a = 0; a < shades.length; a++) {
+    const p = shades[a]!;
+    for (let b = a + 1; b < shades.length; b++) {
+      const o = shades[b]!;
+      if (p.x < o.x + o.w && o.x < p.x + p.w && p.y < o.y + o.h && o.y < p.y + p.h) up[root(a)] = root(b);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  for (let i = 0; i < shades.length; i++) {
+    const r = root(i);
+    const g = groups.get(r);
+    if (g) g.push(i);
+    else groups.set(r, [i]);
+  }
+  return [...groups.values()];
 }
 
 /**
