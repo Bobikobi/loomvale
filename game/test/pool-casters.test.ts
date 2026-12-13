@@ -7,10 +7,9 @@ import lightTables from '../src/painted-light.json';
 import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
-import { CORE_RAMPS } from '../../tools/src/kit/palette';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, GLOW_RAMP, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowOf, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glowTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
@@ -408,22 +407,7 @@ describe('a texel the body covers only in part is the body\'s (#1204, 4b: the ed
 });
 
 describe('a fire stood in the pool shows its flame as drawn and turns its stones to it (#1204, 4b: the hearth stones)', () => {
-  test('the flame colours are the kit palette\'s fire ramp', () => {
-    const fire = CORE_RAMPS.find((r) => r.id === 'fire')!;
-    expect(GLOW_RAMP.map((c) => `#${c.toString(16).padStart(6, '0')}`)).toEqual(fire.steps);
-  });
 
-  test('only the pixels drawn in the fire ramp glow, and the camp fire\'s flame is among them', () => {
-    const rgba = new Uint8ClampedArray([0xf8, 0xde, 0x62, 255, 0x8f, 0x94, 0xa8, 255, 0xf8, 0xde, 0x62, 0]);
-    expect([...glowOf(rgba, 3)]).toEqual([1, 0, 0]);
-    const png = readPng(join(CONTENT_DIR, 'kit', 'core', 'props', 'campfire_lit.png'));
-    const g = glowOf(png.data, png.width * png.height);
-    const n = g.reduce((a, b) => a + b, 0);
-    // the flame is a few hundred pixels in the middle; the stones round it are none of them
-    expect(n).toBeGreaterThan(150);
-    expect(n).toBeLessThan(800);
-    for (let x = 0; x < png.width; x++) expect(g[(png.height >> 1) * png.width + x] && (x < 8 || x >= png.width - 8)).toBeFalsy();
-  });
 
   test('a glowing pixel ends at its drawn colour under the night\'s light, held under white', () => {
     const base = [0.17315, 0.19546, 0.39625];

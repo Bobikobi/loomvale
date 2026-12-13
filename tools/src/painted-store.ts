@@ -239,7 +239,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|woods|grass|rests|pieces)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|woods|grass|rests|pieces|emitters)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -271,7 +271,8 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its blades (the owner's liked grass blades laid in the plate's greens: game/painted/<scene>.grass.json with the sheet <scene>.grass.png beside it)
     // and its rests (which pieces lie along the ground or are sunk into it: game/painted/<scene>.rests.json, written by looking at the pieces)
     // and its pieces (which picture each object is: game/painted/<scene>.pieces.json, one 12-hex id per scene number, written by the land's exporter)
-    for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests', 'pieces']) {
+    // and its emitters (the lights those pictures draw, by piece id: game/painted/<scene>.emitters.json, written from the object library's index)
+    for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests', 'pieces', 'emitters']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       copyFileSync(file, join(opts.out, m.scene, `${side}.json`));

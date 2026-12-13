@@ -6302,3 +6302,74 @@ Tree: none: rendering. Model: Claude Sonnet 5.5.
 **What:** the look was judged by eye and does not change. `tools/test/painted-bark-kinds.test.ts` holds the oak by name at the measured gaps: at least 7 to the dead tree (7.15), at most 12 to the plate oak (11.56). Every other pair keeps the general bars.
 **Not taken:** setting the oak's `bark` from -13 to -8 passes the old bars but lightens the oak, stump and log trunks by about 5 L*.
 **Retry when:** the oak's bark is redrawn or its ramp moves. Model: Claude Sonnet 5.5.
+
+## 2026-12-12 ✅ A Flow clip's camera is the camera of its start still: draw the still free x4, keep one whose ring measures 28-32, then spend credits (flow-gen, track #62)
+**What:** the same wolf start still with camera words "30 degrees" (W1) and "45 degrees steeply" (W3) both measure 20.9 by the annulus fit of the ring (every 8th frame, Canny annulus plus fitEllipse, two outlier rounds, asin of short over long, as in VERDICT_ANGLE_1212 section 6); the same skeleton prompt from two stills gave S1 16.7 and S1b 31.1 (the still S1b started from measured 30.3). The words did not move the pitch; the still did. Nano Banana stills cost 0 credits (about 30 s, x1 to x4). The wording "High-angle camera looking down at 55 degrees, the glowing ring on the platform appears as an ellipse about 0.6 as tall as it is wide" gave 19 to 31 on the wolf and 29 to 35 on the human, with up to 5 degrees between images of the same wording, so draw x4 and measure. From a kept still (wolf 31.0, human 30.6, the owner's figure 29.4) nine clips of the second 50 credits measured 28.9 to 31.3 (W5 30.9, W6 31.3, W7 30.9, H6 29.6, F1 to F5 28.9 to 30.7). An elf on a bare stone platform stayed near 15 degrees; with a glowing ring on the platform it reached about 31 (hand fit: the auto fit fails on a pale ring).
+**Form:** idle clips are made on a static platform with a fixed facing and the camera carried by the still; rotating-platform clips repaint the figure smoother and one (no camera words) cut the feet out of frame. Video gives timing and poses only (DECISIONS 2026-12-12, video pixels at 67 px).
+**Gap:** `pnpm valley:angles --measure` reads only alpha, so an opaque video frame always answers 34.2 and a platform rim reading ran 3 to 30 degrees away (S1b: rim 61, fit 31); an annulus-fit video mode is the fix (queue line `fixer angles-video-annulus`).
+**Retry when:** Flow's model follows camera words. Model: Claude Sonnet 5.5. Link: the day's LEDGER (outside git); tools/flow now presses Download again when it returns an empty file (3 tries, test `tools/test/flow-download.test.ts`).
+
+## 2026-12-12 ✅ A pixel-level style block goes into figure prompts, not creature prompts: a small edge gain on a figure, nothing on a wolf, both still soft (flow-gen, track #62; queue line flow-prompt-docs-pixel)
+**What:** Google's own documentation names no pixel art, crisp pixels or no-smoothing control for Flow, Omni Flash or Veo (the Veo guide contains none of pixel, voxel, 8-bit or sprite); the notes are in the private research repo. A block was tried anyway: "each art pixel is a crisp hard-edged square block of the same size as in the reference image and it stays that size in every frame; a small fixed palette of flat colours taken from the reference; a one-pixel dark outline; no anti-aliasing, no soft gradients, no blur, no motion blur, no smoothing or interpolation between frames; the scale of the figure and the camera never change", appended to the same prompt on the same start still and model (Omni 1.2 Flash, 360p). Measured on every 8th frame of the 640x360 clip: grid score (share of edge energy on one grid phase, 1.0 for a hard sprite, 0.05 to 0.11 for the same sprite blurred), colours holding 0.2% or more after a 5-bit quantise, share of edge pixels that are blends (0 for the sprite, 0.88 to 0.95 blurred).
+**Numbers:** figure F1 0.12 / 73 / 0.475; the same prompt run again, F1r 0.15 / 70 / 0.481 (the noise floor: grid +-0.03, blends +-0.006, colours +-3); with the block F1B 0.22 / 75 / 0.446. Wolf W5 0.07 / 60 / 0.555; with the block W5B 0.08 / 61 / 0.545 (inside the noise).
+**Why:** on the figure the grid score rises 0.07 (about twice the noise) and the blend share falls 0.03 (about five times the noise); on the wolf nothing beyond noise. Both stay deep in the soft regime (0.14 to 0.22 against 1.0 for a hard sprite; 45% of edge pixels are blends), so the block does not make a video's own pixels usable: it agrees with 2026-12-12 (video gives timing and poses only). One pair per subject is a lead, not proof.
+**Rule:** figure prompts keep the block (it costs nothing and measured no harm); creature prompts leave it out; no further credits go to this A/B.
+**Retry when:** a model documents a pixel or hard-edge control, or a second figure pair contradicts the lead. Model: Claude Sonnet 5.5. Link: the day's LEDGER rows F1, F1r, F1B, W5, W5B (outside git).
+## 2026-12-12 ✅ A kit picture that is a light says so as data: `emitters` on its entry and an emissive mask `<name>_e.png`; the game reads no sprite's name to tell a light (a fire's flame animation is still picked by name)
+**Was:** the lamp post and the lit camp fire were told apart by name in four places (two regexes and `=== 'lantern_post'` twice), and their glowing pixels were found by colour at run time.
+**Now:** `emitters` (schema, bundle) gives the lamp's point and foot; the mask is written from the sprite's own fire-ramp pixels by `pnpm kit:emissive` and marks the sprite `emissive`. `game/test/kit-emitters.test.ts` holds each mask to its picture and refuses a light told by name.
+**Watch:** `_e` is also the east edge of four ground tiles (`tiles/shore_e`): a file that is another sprite's picture is never read or written as a mask.
+**The point is the flame's row, 39, not the old arithmetic:** the game had lit the post 4 world units under its top, which falls on the flame only while the painted land shows the post 78 art px tall. Written first as row 16 (that rule at the drawn size) it put the glow on the roof, seen only in a frame pair. Where the post is shown at its drawn size the glow now sits on the glass, 23 art px lower.
+Tree: none: rendering. Model: Claude Sonnet 5.5.
+## 2026-12-12 ✅ On the painted valley the town lantern is painted lamp 7: no kit post beside it (the manager)
+**Tried:** the kit `lantern_post` of `core/town-lantern` stood 9 px from painted lamp 7, inside its light: two lamps side by side once every lamp lit (#1265). **Result:** the prop moved to the lamp's foot, (22, 4) to (21, 4); `valley-v1.rests.json` names it under `stands`, so the painted land draws no kit post and adds no light there (the pattern of the hearth's foot). The classic door keeps its post; the quest `a-coin-for-maru` is unchanged.
+**Cost:** the post is solid, so the innkeeper's post and Maru's east round moved one tile east to (22, 4), on both doors; the lantern moved and the coin quest walks to it, so its leg is 2 steps shorter.
+**World lock:** `pnpm world:lock` re-anchored that one leg (57 to 55): the manager's ruling under the G59 exception (GAME_RULES section 6), as on 05.12, **not the owner's yes**, so the exception stays open.
+**Retry when:** the painting loses that lamp. Tree: none: a map and draw fix. Model: Claude Sonnet 5.5 · branch fix/town-lantern-painted.
+## 2026-12-12 ✅ A painted lamp is data of the piece that draws it: emitters keyed by piece id, the typed pool row kept (the manager; amends 2026-12-12, every lamp lights the night pool)
+**What:** the valley's 9 lamp heads left `painted-shine.json`; each lamp picture carries an emitter (`game/painted/valley-v1.emitters.json`, written from the object index), and the engine derives the lamp list from it and the scene's piece ids (`painted-emitters.ts`). Window panes stay in `painted-shine.json`.
+**Why:** a list typed in scene coordinates goes stale at the next export of the land.
+**Kept:** the pool's row is the typed one (`foot`), so no pool moves. `foot_piece` (the piece's lowest drawn row, 0 to 5 px lower) is written beside it and nothing reads it.
+**Order:** the list's order is data too, since the sheen (public #1267) takes each light's side and offset from its place in it: since 13.12 it is the top-level `order` of the emitters file (piece ids, written from the index, where each emitter keeps its place), read by `lampHeads` from the same file; `lampOrder` is gone from `painted-shine.json`. It was the typed order by piece id. Listed by scene number, two pairs of one frame peaked together (CI red on 42b57a1e3 after a merge with no textual conflict); the first test sorted both lists and could not see it.
+**Open:** which of the two rows is right (queue `lamp-pool-foot-rows`).
+**Retry when:** that is judged, or the kit's lantern posts and an emissive mask move to the index too. Model: Claude Sonnet 5.5.
+## 2026-12-12 ✅ The figure stays 67 art px tall and becomes the new dressed figure, drawn on the world's 3 px grid; the base body's pixel was uneven after all (the owner; amends 2026-12-07 "The figure stands at 67 art px")
+**What:** the owner's pick on the hub card figure-size-1212 (12.12 18:10, "מאשר המלצת 67"). Frame: `docs/design/frames/2026-12-12-figure-67-new.webp` (the town stairs at 13:00, 1920x1080, one art pixel to three device pixels, real GPU). The card showed three stills from one build, made on a local trial branch that never became a PR:
+- today's bare base body at 67;
+- the new dressed figure at 67, the front view the owner picked on 07.12 (queue figures-look-gemini), drawn by PixelLab's faithful job from a 268 px reduction (the recipe of #659);
+- the same figure at 50.
+
+`FIGURE_ART_H` stays 67. The new figure is drawn at fit 1000, so one of her pixels is one art pixel.
+**Result:** the share of the figure's colour edges on the world's 3 px phase was 34.08% for today's body, 87.74% for the new figure at 67 and 95.82% at 50 (a grass patch reads 82.45%).
+- At 67 she has a 7 px face with two 1x1 eyes, a 1 art px outline, and a head that is 0.194 of her height.
+- At 50 the face is 5 px with no readable eye, and the dress merges into three materials.
+- Not yet passed at 67: 76.8% of her pixels sit in single-pixel runs, so the leather is grainy. She shows 5 of the 6 materials asked for, and the dark leather meets the outline at the arms and legs.
+
+**Correction to 2026-12-07:** its Open line says "no kit pixel is uneven now". That is wrong for the base body. Its clips are fit 698 of a 128 px sheet (`human_hit_front`, `fit_permille` 698 in `content/kit/core/kit.json`), so one drawn pixel is 2.09 device px at 1080.
+- On the camp noon still, 49-54% of her edges sat on the world's phase, against 100% for the grass and the totem.
+- Her colour runs averaged 1.8 (face) to 2.26 (torso), against the world's 2.74-3.11.
+
+The frame rule's premise is corrected. The uneven pixel goes away with the new figure.
+**Next:** a clean redraw at 67 on the same drawer:
+- at most 1 in 3 dress pixels a single speck;
+- at least 6 materials, each pair at ΔE 10 or more;
+- on 90% of the outline, the pixel inside it at least 25 luma above the ink.
+
+Then the same still is taken again. After that come her sheets (stand, walk, run, hits) for the new body.
+**Retry when:** the drawer cannot pass the grain bar; or the houses step finds the doors too small beside her (the Open of 2026-12-07 stands).
+**Model:** Claude Opus 5.5 (the manager) · trials on Codex · Tree: none: a record of the figure's look; nothing a player grows in changes.
+
+## 2026-12-12 ✅ The new figure is draw 08 with its face redrawn, as the default; draw 08's first face stays as a character-creation option (the owner; closes the Next of the entry above)
+**What:** the owner's pick in the manager chat, 12.12 19:5x: "אהבתי את I2 ואת I1 אולי נשאיר את שניהם לבחירת השחקן בעת הרכבת הדמות, ברירת מחדל 2". Frame: `docs/design/frames/2026-12-12-figure-08-face.webp` (the same town stairs still at 13:00, 1920x1080, one art pixel to three device pixels, real GPU, a local trial branch that never became a PR).
+- The figure is draw 08 of the fourth trial. The painted design was first repainted flat by Codex's image tool, then drawn at 67 by PixelLab from a 16-colour input.
+- The default face (I2): only the head was redrawn, by PixelLab's inpaint with draw 08 as the start picture and its palette as the colour reference. Every pixel below the chin is unchanged, compared on all four channels.
+- The option (I1): draw 08's own first face, kept for the character-creation step.
+
+**Result:** trials three to five (33 PixelLab generations) passed no draw on every bar by number. The speck bar counts exact-colour single pixels, so it also counts deliberate 1 px details and tone edges; it is not a bar again until a contrast-weighted measure exists. The owner judged by eye at full size. He answered "none of these" on the hub cards figure-clean-1212 and figure-faces-1212 (19:55-19:56), then picked 08 from the six stills opened again. Figure edges on the world's 3 px phase: 86.86% for I2 and 85.22% for I1 (a grass patch reads 82.45%). Draw 08 holds 18 colours, and her head is 0.212 of her height.
+**Owed when her sheets are drawn:**
+- she stands 66 art px, one short of 67;
+- the hair's outer edge is brown where the rest of her outline keeps the navy ink.
+
+**Not taken:** 02 (copper hair) was the manager's pick for the clearest face. 05 (dark hair) got a new face with mottled hair. Both stay as drafts with their provenance, as candidates for character creation.
+**Retry when:** her face loses its eyes or boils in motion on her sheets at 67; or the houses step finds the doors too small beside her.
+**Model:** Claude Opus 5.5 (the manager) · trials on Codex with PixelLab · Tree: none: a record of the figure's look; nothing a player grows in changes.
