@@ -133,7 +133,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningTo, walkMs, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -3637,6 +3637,8 @@ export class WorldScene extends Phaser.Scene {
     let stepMs: number;
     // the drawn facing after this frame's turn step, in the standard walk
     let paced: Facing8 | undefined;
+    // the time the body walks this frame: the frame, or one turn step of it while the facing is still turning
+    let walkTime = delta;
     if (app.controls.mode === 'old') {
       input = control ? app.controls.vector() : [0, 0];
       const asked = app.controls.gait(performance.now());
@@ -3671,6 +3673,7 @@ export class WorldScene extends Phaser.Scene {
       input = [ask.dir[0], ask.dir[1]];
       stepMs = speed > 0 ? (ART_PX * 1000) / speed : this.paceMs;
       drive = speed > 0 ? driveFor(paced, want, this.turnPace.pending, this.ramp.dir) : [0, 0];
+      walkTime = walkMs(delta, speed > 0 && turningTo(paced, want, this.turnPace.pending));
     }
     // a streamed painted land holds the step into a unit not drawn yet, a moment at most (painted.ts holdsWalk): she never walks onto the clear colour
     if (app.painted?.holdsWalk((drive ?? input)[0], (drive ?? input)[1], performance.now())) {
@@ -3685,7 +3688,7 @@ export class WorldScene extends Phaser.Scene {
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
-    const tiles = this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
     sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);

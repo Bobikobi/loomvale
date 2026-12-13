@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
-import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, driveFor, facing8For, lookGap, lookVector, turnToward } from '../src/walking';
+import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, driveFor, facing8For, lookGap, lookVector, turnToward, turningTo, walkMs } from '../src/walking';
 import { SpeedRamp } from '../src/walkfeel';
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
@@ -234,5 +234,40 @@ describe('the body walks the stick at any angle once the facing has arrived', ()
       // the way it is drawn is the way pressed (nearest of the eight) from its first moving frame
       expect(looks[first]).toBe(facing8For([Math.cos((stick * Math.PI) / 180), Math.sin((stick * Math.PI) / 180)], from));
     }
+  });
+});
+
+describe('a slow frame does not stretch the arc of a turn', () => {
+  test('while the facing turns, a frame walks one turn step at most', () => {
+    expect(walkMs(250, true)).toBe(TURN_STEP_MS);
+    expect(walkMs(16.7, true)).toBe(16.7);
+    expect(walkMs(250, false)).toBe(250);
+  });
+
+  test('turningTo: a committed target, or a facing short of the way pressed', () => {
+    expect(turningTo('left', 'right', undefined)).toBe(true);
+    expect(turningTo('right', 'right', undefined)).toBe(false);
+    expect(turningTo('right', undefined, 'down')).toBe(true);
+    expect(turningTo('right', undefined, undefined)).toBe(false);
+  });
+
+  test('a reversal walked at the pace drifts the same few pixels at 16.7 ms frames and at 250 ms ones', () => {
+    // she walks left at full pace, the hands swing to the right: the arc she walks while the facing turns (45 degrees a step, one step a frame)
+    const arc = (frame: number): number => {
+      const pace = new TurnPace();
+      const speed = 175.82;
+      let look: Facing8 = 'left';
+      let y = 0;
+      for (let t = 0; t < 600; t += frame) {
+        const want = facing8For([1, 0], look);
+        look = pace.step(look, want, frame, false);
+        const drive = driveFor(look, want, pace.pending, [1, 0]);
+        const ms = walkMs(frame, turningTo(look, want, pace.pending));
+        y += (drive[1] * speed * ms) / 1000;
+      }
+      return Math.abs(y);
+    };
+    expect(arc(250)).toBeLessThan(40);
+    expect(Math.abs(arc(250) - arc(16.7))).toBeLessThan(40);
   });
 });

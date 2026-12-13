@@ -733,8 +733,20 @@ export class TurnPace {
  * once it has arrived, and in the glide of a stop, she walks `dir`, the stick's own direction at any angle (DECISIONS 2026-10-18, 2026-10-21), so a thumb at 30 degrees walks at 30.
  */
 export function driveFor(paced: Facing8, want: Facing8 | undefined, pending: Facing8 | undefined, dir: readonly [number, number]): readonly [number, number] {
-  const turning = pending !== undefined || (want !== undefined && paced !== want);
-  return turning ? lookVector(paced) : dir;
+  return turningTo(paced, want, pending) ? lookVector(paced) : dir;
+}
+
+/** Whether the drawn facing is still turning to the way pressed (the frames in which the body walks the way it is drawn). */
+export function turningTo(paced: Facing8, want: Facing8 | undefined, pending: Facing8 | undefined): boolean {
+  return pending !== undefined || (want !== undefined && paced !== want);
+}
+
+/**
+ * The time a frame walks the body: a frame in which the facing is still turning walks at most one turn step, so a slow frame (a busy machine, a tab coming back) does not carry
+ * the body four steps of a turn's length along the arc: the arc a reversal draws is the same few pixels at any frame rate.
+ */
+export function walkMs(delta: number, turning: boolean): number {
+  return turning ? Math.min(delta, TURN_STEP_MS) : delta;
 }
 
 /** Whether a drawn facing agrees with the four-way facing: the same axis, or a diagonal that leans on it. */
