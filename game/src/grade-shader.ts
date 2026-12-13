@@ -7,7 +7,7 @@
  * table's rows (painted-light.json `grade`) and are drawn between two rows like every other field; a row with no `grade` is the engine's own colour (k = 0), and a line between a graded
  * row and an ungraded one keeps the graded row's numbers and fades only `k`, so the grade comes in and goes out without its colour sliding.
  *
- * `k` 0 is the frame exactly as the engine drew it: the pass is then taken off, not run with nothing to do (painted-grade.ts `active`).
+ * At `k` 0 the frame keeps its engine colours. Lightning adds light after the grade.
  */
 
 /** A row's grade. Missing fields are the engine's own (the matrix the identity, the curve flat, the tints none). */
@@ -251,6 +251,7 @@ uniform mat3 uMat;
 uniform vec4 uCurve;
 uniform vec3 uShadow;
 uniform vec3 uLight;
+uniform float uFlash;
 uniform vec4 uFig;
 uniform vec4 uSecA;
 uniform vec3 uSecB;
@@ -262,7 +263,10 @@ const vec2 SEC2 = vec2(${Math.cos((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFix
 const float SEC_COSW = ${Math.cos((SECOND_HALF_DEG * Math.PI) / 180).toFixed(6)};
 void main () {
   vec4 src = texture2D(uMainSampler, outTexCoord);
-  if (uCurve.w <= 0.0) { gl_FragColor = src; return; }
+  if (uCurve.w <= 0.0) {
+    gl_FragColor = vec4(mix(src.rgb, vec3(src.a), uFlash), src.a);
+    return;
+  }
   vec3 c = src.a > 0.0 ? src.rgb / src.a : src.rgb;
   vec3 v = clamp(uMat * c, 0.0, 1.0);
   v = pow(v, vec3(1.0 / uCurve.x));
@@ -295,6 +299,7 @@ void main () {
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
   float keep = body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
-  gl_FragColor = vec4(mix(mix(c, v, uCurve.w), c, keep) * src.a, src.a);
+  vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
+  gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
 }
 `;
