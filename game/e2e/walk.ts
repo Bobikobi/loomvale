@@ -301,6 +301,8 @@ export class FreeWalk {
             continue;
           }
           gliding = undefined;
+          // the page's let-go cleared the keys it listens to, so the hands let go too, and the steer below presses them afresh
+          await this.release();
           await this.page.eval(`window.__walk.until([${tile[0]}, ${tile[1]}], ${this.touch})`);
         } else gliding = undefined;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
