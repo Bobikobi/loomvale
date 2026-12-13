@@ -549,10 +549,12 @@ export function houseMinutes(id: string, seed: number, rank?: HouseRank, dawn: n
   const h = houseHash(id, seed);
   const pick = (salt: number, n: number): number => hash32(h ^ salt) % n;
   const on = N.lit + pick(0x1, N.litSpread);
-  const out = rank && rank.n > 0 ? N.outFrom + Math.floor(((rank.k + (hash32(h ^ 0x2) % 1000) / 1000) * N.outSpread) / rank.n) : N.outFrom + pick(0x2, N.outSpread);
+  // a land whose day comes early: no house is still lit at its dawn, each fades out before it
+  const last = MINUTES + dawn - N.fade;
+  const out = Math.min(last, rank && rank.n > 0 ? N.outFrom + Math.floor(((rank.k + (hash32(h ^ 0x2) % 1000) / 1000) * N.outSpread) / rank.n) : N.outFrom + pick(0x2, N.outSpread));
   if (pick(0x3, N.againOneIn) !== 0) return { on, out };
   const start = Math.max(out + 2 * N.fade + 10, MINUTES + N.againFrom + pick(0x4, N.againSpread));
-  const end = Math.min(start + N.spellMin + pick(0x5, N.spellSpread), MINUTES + dawn - N.fade);
+  const end = Math.min(start + N.spellMin + pick(0x5, N.spellSpread), last);
   return end > start + 2 * N.fade ? { on, out, again: [start, end] } : { on, out };
 }
 

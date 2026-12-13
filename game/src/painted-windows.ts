@@ -5,7 +5,7 @@
  * (light.ts houseWindowLights, read by the world from `lamps`).
  */
 import * as Phaser from 'phaser';
-import { houseLit, houseRanks, type HouseRank, type Lamp } from './light';
+import { houseLit, houseRanks, poolAt, type HouseRank, type Lamp } from './light';
 import { paneGlow, type PaintedWindow } from './window-glow';
 
 const ART = 4;
@@ -45,10 +45,11 @@ export class PaintedWindows {
     return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house) }));
   }
 
-  /** Once a frame: each pane at its house's share at the clock's minute; `on` false hides them all. */
+  /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
   step(minute: number, on = true): void {
+    const gate = on ? poolAt(minute, 'window') : 0;
     for (const e of this.entries) {
-      const a = on ? houseLit(e.win.house, minute, this.seed, this.ranks.get(e.win.house), this.dawn) : 0;
+      const a = gate > 0 ? gate * houseLit(e.win.house, minute, this.seed, this.ranks.get(e.win.house), this.dawn) : 0;
       const key = e.spr.visible ? e.spr.texture.key : '';
       if (a > 0 && key !== e.built) this.rebuild(e, key);
       if (!e.img) continue;
@@ -95,6 +96,7 @@ export class PaintedWindows {
   }
 
   private drop(e: Entry): void {
+    if (e.img) this.world.noCast.delete(e.img);
     e.img?.destroy();
     e.img = undefined;
     if (this.world.textures.exists(e.tex)) this.world.textures.remove(e.tex);

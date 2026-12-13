@@ -112,12 +112,17 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(dawnOf(rows(390))).toBe(390);
     expect(dawnOf([{ minute: 0, amb: night }])).toBeUndefined();
     expect(dawnOf(lightRowsOf({ id: 'valley-v1' }))).toBe(390);
+    // out of order rows are read by minute; a rise at midnight (00:00 a little above an evening row) is no dawn
+    expect(dawnOf([...rows(390)].reverse())).toBe(390);
+    expect(dawnOf([{ minute: 0, amb: [0.2, 0.22, 0.42] }, { minute: 600, amb: [0.2, 0.22, 0.42] }, { minute: 1300, amb: night }])).toBeUndefined();
     for (const dawn of [390, 260]) {
       const at = dawnOf(rows(dawn))!;
       for (const id of ids.slice(0, 200)) {
         expect(houseLit(id, at, 7, undefined, at)).toBe(0);
         const again = houseMinutes(id, 7, undefined, at).again;
         if (again) expect(again[1]).toBeLessThanOrEqual(1440 + at - HOUSE_NIGHT.fade);
+        // a house fades out before the dawn, never cut at it
+        expect(houseLit(id, 1440 + at - 1, 7, undefined, at)).toBeLessThan(0.34);
       }
     }
   });
