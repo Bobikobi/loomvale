@@ -6480,3 +6480,14 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - Measured in the valley, standing still, 241 frames, load 15-20: 25 new textures a frame in the meadow and 24 at the camp before; after the fix 7 and 1 while the clipped leans fill once, then 0.01 and 0. Blade-step p90 1368 / 1529 ms before, 34 / 32 ms after, 10 / 9 ms settled.
 - Why (proven): every signature change was in the frame segment only, and none is left. The pattern now lives in `restFrame` (painted-blades-core.ts) with a test.
 - Model: Claude Sonnet 5.5.
+
+## 2026-12-13 ✅ Entering a house: a separate, larger room behind a short darken; the roof is never made see-through on painted houses (the owner's pick (a))
+- **Chosen:** walking through a house door takes the player into its own room, larger than the house reads from outside, behind a short fade to dark and back. Rooms already exist this way (`game/src/scenes/room.ts`; DECISIONS 2026-10-28, the shop as a room you walk into), so the valley's houses join that path.
+- **Rejected:** lifting or fading the roof of a painted house so its inside shows in place. The painted houses are whole pictures with no drawn inside, and the room keeps the look of the outside untouched.
+- **For later (the owner, 13.12):** in multiplayer, players who enter the same house share its room. If a roof see-through is ever tried, it shows only to the players inside: only someone who goes in knows who is in there. Doors that open as a body passes, with the body fading to a silhouette in the doorway, belong to the animations step (queue line door-open-silhouette).
+- **Retry when:** a house is drawn with an inside of its own at the world's scale. Model: the owner's pick on the manager's recommendation, recorded by Claude Opus 5.5 · Tree: none: how a place is entered, nothing a player grows in changes.
+
+## 2026-12-13 ⏸ The front-walk tempo card is withdrawn: an in-place front walk cannot be judged against a ground that does not move with her feet (item #53, the owner)
+- **What happened:** the card of 13.12 set three front walks side by side (A today's, B slow, C quick; the entry above on the video-to-sprite rounds). The owner could not pick (13.12 14:5x): seen from the front, a walk drawn in place never matches the ground passing under it, so no tempo reads right there.
+- **Instead:** the tempo is judged on a side walk, where a planted foot and the passing ground can be compared (queue line walk-tempo-side-card; the side key and its draft takes are in the drafts store, #1317). The front walk waits for the planted-foot advance (track #1309) before it is shown again.
+- **Retry when:** a side walk passes `clip:gate` with its foot bars, or the front walk's planted foot is anchored to the ground. Model: the owner's word, recorded by Claude Opus 5.5 · Tree: none: a record of how a look is judged.
