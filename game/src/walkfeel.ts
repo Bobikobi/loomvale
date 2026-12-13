@@ -3,7 +3,7 @@
  * games"). The client selects a gait and follows its kernel pace.
  *
  *  1. The stick selects slow walk, normal pace or run by tilt. The old setting keeps the 400 ms hold.
- *  2. The speed ramps: a short rise to the pace the thumb asks for, and a stop within a frame or two.
+ *  2. The speed ramps: a short rise to the pace the thumb asks for, and a stop that eases out over `RAMP_DOWN_MS` (the owner's rule of 08.12: no snap stops).
  *  3. A wall slides the body along it (Walker.frame already does: the x and y of each piece are resolved apart); a head-on push
  *     stops it. Nothing to build for that; game/test/walkfeel.test.ts pins it.
  *
@@ -28,9 +28,12 @@ export const RUN_LEAVE = 0.7;
 /** Below this tilt, the push scales the slow walk up to its full pace. */
 export const WALK_ENTER = 0.4;
 
-/** Milliseconds the body takes to rise from rest to the walk pace (a run takes twice that), and to fall from the walk pace to rest. */
+/**
+ * Milliseconds the body takes to rise from rest to the walk pace (a run takes twice that), and to fall from the speed it has to rest, at
+ * any pace: 120 ms, inside the brief's 100-150 ms (a stop was 25 ms; the owner's rule of 08.12 is that a body stops over a moment, not at once).
+ */
 export const RAMP_UP_MS = 100;
-export const RAMP_DOWN_MS = 25;
+export const RAMP_DOWN_MS = 120;
 
 /** What the hands ask of one frame: a unit direction (or none), the share of the gait's pace, and the gait. */
 export interface Ask {
@@ -64,13 +67,24 @@ export class SpeedRamp {
   speed = 0;
   /** the last direction pushed */
   dir: [number, number] = [0, 0];
+  /** px a second lost each second of the fall under way: the speed the fall began at over `RAMP_DOWN_MS`; 0 when the body is not falling */
+  private fall = 0;
 
   /** One frame of `ms`. `dir` is the unit direction pushed ([0, 0] when none), `target` px a second, `unit` the walk pace in px a second. Returns the speed to walk at. */
   step(dir: readonly [number, number], target: number, ms: number, unit: number): number {
     if (dir[0] !== 0 || dir[1] !== 0) this.dir = [dir[0], dir[1]];
-    const rate = (unit / (target > this.speed ? RAMP_UP_MS : RAMP_DOWN_MS)) * ms;
-    this.speed = target > this.speed ? Math.min(target, this.speed + rate) : Math.max(target, this.speed - rate);
-    if (this.speed === 0) this.dir = [0, 0];
+    if (target > this.speed) {
+      this.fall = 0;
+      this.speed = Math.min(target, this.speed + (unit / RAMP_UP_MS) * ms);
+    } else if (target < this.speed) {
+      // the fall takes the same time from any pace: a run stops as a walk does
+      if (this.fall === 0) this.fall = this.speed / RAMP_DOWN_MS;
+      this.speed = Math.max(target, this.speed - this.fall * ms);
+    }
+    if (this.speed === 0) {
+      this.dir = [0, 0];
+      this.fall = 0;
+    }
     return this.speed;
   }
 
@@ -78,6 +92,7 @@ export class SpeedRamp {
   reset(): void {
     this.speed = 0;
     this.dir = [0, 0];
+    this.fall = 0;
   }
 }
 

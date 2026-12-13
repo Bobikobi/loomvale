@@ -630,7 +630,7 @@ export class StandingReports {
 export type Facing8 = Dir | 'down_left' | 'down_right' | 'up_left' | 'up_right';
 
 /** The eight facings by angle, clockwise from the right in steps of 45 degrees (y grows down the screen). */
-const EIGHT: readonly Facing8[] = ['right', 'down_right', 'down', 'down_left', 'left', 'up_left', 'up', 'up_right'];
+export const EIGHT: readonly Facing8[] = ['right', 'down_right', 'down', 'down_left', 'left', 'up_left', 'up', 'up_right'];
 
 /**
  * How far past a sector's edge the motion leads before the drawn facing turns, in degrees: the four-way pick's
@@ -651,6 +651,58 @@ export function facing8For(input: readonly [number, number], current: Facing8): 
   const off = Math.abs(((deg - held + 540) % 360) - 180);
   if (off <= 22.5 + SECTOR_LEAD_DEG) return current;
   return EIGHT[Math.round(deg / 45) % 8]!;
+}
+
+/** The time a drawn facing takes for one 45-degree step toward the way the hands push (the owner's rule of 08.12: no snap turns; the brief's 50-70 ms). A full reversal is four steps, 240 ms. */
+export const TURN_STEP_MS = 60;
+
+/** The unit step of a drawn facing on the ground (y grows down the screen): a diagonal is a unit vector too, so a body walks no faster on it. */
+export function lookVector(look: Facing8): [number, number] {
+  const a = (EIGHT.indexOf(look) * Math.PI) / 4;
+  return [Math.round(Math.cos(a) * 1e9) / 1e9, Math.round(Math.sin(a) * 1e9) / 1e9];
+}
+
+/** The angle between two drawn facings, in degrees, 0 to 180. */
+export function lookGap(a: Facing8, b: Facing8): number {
+  const d = Math.abs(EIGHT.indexOf(a) - EIGHT.indexOf(b)) % 8;
+  return Math.min(d, 8 - d) * 45;
+}
+
+/** One 45-degree step from `look` toward `target` the short way round; a half turn goes clockwise on the screen. */
+export function turnToward(look: Facing8, target: Facing8): Facing8 {
+  const from = EIGHT.indexOf(look);
+  const to = EIGHT.indexOf(target);
+  if (from === to) return look;
+  const cw = (to - from + 8) % 8;
+  return EIGHT[(from + (cw <= 4 ? 1 : 7)) % 8]!;
+}
+
+/**
+ * The drawn facing's turn, paced: while it is not the way the hands push, one step of 45 degrees comes each `TURN_STEP_MS`, never two in one
+ * frame, so the drawn facing never jumps more than 45 degrees between frames and a full reversal takes four steps. Pure: the scene hands
+ * it the frame's time.
+ */
+export class TurnPace {
+  /** ms the facing has waited to take its next step */
+  private waited = 0;
+
+  /** One frame of `ms`: the facing after it. */
+  step(look: Facing8, target: Facing8, ms: number): Facing8 {
+    if (look === target) {
+      this.waited = 0;
+      return look;
+    }
+    this.waited += ms;
+    if (this.waited < TURN_STEP_MS) return look;
+    this.waited -= TURN_STEP_MS;
+    // a long frame does not bank steps: the next one waits its own time
+    if (this.waited >= TURN_STEP_MS) this.waited = 0;
+    return turnToward(look, target);
+  }
+
+  reset(): void {
+    this.waited = 0;
+  }
 }
 
 /** Whether a drawn facing agrees with the four-way facing: the same axis, or a diagonal that leans on it. */

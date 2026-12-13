@@ -120,7 +120,7 @@ describe('the speed ramps', () => {
     expect(r.step([1, 0], WALK * 0.5, FRAME, WALK)).toBeGreaterThanOrEqual(WALK * 0.5);
   });
 
-  test('it stops within RAMP_DOWN_MS of walking and twice that of running, keeping its way until then', () => {
+  test('it stops within RAMP_DOWN_MS from any pace, keeping its way until then', () => {
     const r = new SpeedRamp();
     r.step([0, 1], RUN, 1000, WALK);
     expect(r.speed).toBe(RUN);
@@ -130,8 +130,25 @@ describe('the speed ramps', () => {
       t += 1;
       if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
     }
-    expect(t).toBeLessThanOrEqual(2 * RAMP_DOWN_MS + 1);
+    expect(t).toBeLessThanOrEqual(RAMP_DOWN_MS + 1);
+    expect(t).toBeGreaterThanOrEqual(RAMP_DOWN_MS - 1);
     expect(r.dir).toEqual([0, 0]);
+  });
+
+  test('a stop is 100 to 150 ms whatever the pace', () => {
+    expect(RAMP_DOWN_MS).toBeGreaterThanOrEqual(100);
+    expect(RAMP_DOWN_MS).toBeLessThanOrEqual(150);
+    for (const pace of [WALK * 0.5, WALK, RUN]) {
+      const r = new SpeedRamp();
+      r.step([1, 0], pace, 1000, WALK);
+      let t = 0;
+      while (r.speed > 0) {
+        r.step([0, 0], 0, 1, WALK);
+        t += 1;
+      }
+      expect(t).toBeGreaterThanOrEqual(100);
+      expect(t).toBeLessThanOrEqual(150);
+    }
   });
 
   test('reset stops the body at once', () => {
@@ -199,9 +216,13 @@ describe('the speed ramps', () => {
     }
   });
 
-  test('the stop glides less than a third of a tile from a run and a tenth of a tile from a walk (the old rule stopped in one frame)', () => {
-    expect(play(1, 1500).glide).toBeLessThan(0.33);
-    expect(play(0.5, 1500).glide).toBeLessThan(0.1);
+  test('the stop runs over RAMP_DOWN_MS: it glides half the pace times that, under 0.4 tile from a run and 0.2 from a walk', () => {
+    const run = play(1, 1500).glide;
+    const walk = play(0.5, 1500).glide;
+    expect(run).toBeLessThan(0.4);
+    expect(run).toBeGreaterThan(0.2);
+    expect(walk).toBeLessThan(0.2);
+    expect(walk).toBeGreaterThan(0.08);
   });
 });
 
