@@ -74,7 +74,7 @@ import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodies
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
@@ -4943,6 +4943,8 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...this.fireLights(s));
       lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
+      // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
+      lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed()));
       const casters = q.get('normals') === '0' ? [] : this.poolCasters(lights);
       this.pool.update(this.cameras.main.worldView, lights, { base: painted.groundLight(), night: this.night, clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight() });
       return;

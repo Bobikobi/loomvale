@@ -31,15 +31,17 @@ import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour,
 import { GrassPass, installGrass } from './painted-grass';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
+import { PaintedWindows } from './painted-windows';
+import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
 import shineData from './painted-shine.json';
 import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
-import { parsePieces, type Pieces } from './painted-pieces';
+import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -912,6 +914,8 @@ export class PaintedMount {
   private cloudShade?: CloudShade;
   /** the shine of glass, metal and wet stone (painted-shine.ts) */
   private shine?: PaintedShine;
+  /** the houses' lit windows by night (painted-windows.ts), from the openings of the pieces */
+  private windows?: PaintedWindows;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
   /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
@@ -3879,6 +3883,7 @@ export class PaintedMount {
       this.still.dash = l && !this.hold.has('noshine') && !this.hold.has('nosweep') ? faceGain(l.elev, l.sun) * this.sunWeather : 0;
       this.still.setView(cameraX, cameraY);
     }
+    this.stepWindows();
     if (!l || this.hold.has('noshine')) return;
     // the pieces are sprites once the land is built (a streamed land builds them in buildStream): the shine takes them on the first step after
     if (!this.shine && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
@@ -3892,6 +3897,28 @@ export class PaintedMount {
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.flecks?.step(!this.hold.has('nosweep') && !this.hold.has('wind'), l.elev, l.sun, strength, this.world.time.now / 1000, this.wind);
+  }
+
+  /**
+   * The houses' windows: made once the pieces are sprites, then each pane at its house's share of the night. The houses' minutes are the land's own (its id is their seed), the
+   * same for every player; the world's seed is the server's alone.
+   */
+  private stepWindows(): void {
+    if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
+      const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
+      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed());
+    }
+    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+  }
+
+  /** The seed of this land's houses' minutes (light.ts houseLit): its id's hash. */
+  houseSeed(): number {
+    return houseHash(this.scene.id, 0);
+  }
+
+  /** The lit windows' pools and lights, world px, each with its house (light.ts houseWindowLights); none until the pieces are sprites. */
+  windowLamps(): ReturnType<PaintedWindows['lamps']> {
+    return this.hold.has('nowindows') ? [] : (this.windows?.lamps() ?? []);
   }
 
   /** the camera followed the figure at the last render, so the shine is aimed there */
