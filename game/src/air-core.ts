@@ -59,12 +59,12 @@ export const MOTE: AirSpec = {
 
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
-  glow: { across: 6, core: 0.35, ink: [PAPER, CREAM], add: true },
+  glow: { across: 8, core: 0.35, ink: [PAPER, CREAM], add: true },
   life: [2500, 4500],
   vx: [1, 4],
   vy: [-3, 1],
   lift: [6, 24],
-  alpha: [0, 0.6, 0.6, 0],
+  alpha: [0, 0.9, 0.9, 0],
   lit: false,
 };
 
