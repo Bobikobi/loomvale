@@ -1,6 +1,7 @@
 /**
  * How a painted land's pieces meet the ground (the owner 07.12, light rules L15 and L16): most stand, a fallen log lies along the ground, a half-buried stone or root
- * is sunk into it. The kind is data per piece (`game/painted/<scene>.rests.json`, written by looking at the pieces), and the cast pass reads it (cast.ts Rest).
+ * is sunk into it. The kind is data per piece (`game/painted/<scene>.rests.json`, written from the object library's index, where the reading made by looking at the
+ * pieces is kept), and the cast pass reads it (cast.ts Rest). It names a piece by its id (painted-pieces.ts), not by the scene number that moves at every cut.
  *
  * A sunk piece also gets its ground lip (L16): the ground seems to rise a little over its lower edge. Its own picture loses its bottom 1 to 3 art px, ragged along
  * the edge and always through the dark outline drawn there, so the land's own ground shows, lit and shaded as the ground around it is (no second copy of the ground
@@ -10,20 +11,37 @@
  * Pure, so a test can hold the lip's height and the seam with no scene.
  */
 import type { Rest } from './cast';
+import { pieceOf, type Pieces } from './painted-pieces';
 
-/** The land's file: the pieces (by their index `i` in scene.json) that lie and those that are sunk; every other piece stands. */
+/** The land's file: the pieces (by their id, painted-pieces.ts) that lie and those that are sunk; every other piece stands. */
 export interface Rests {
   format: 1;
   scene: string;
-  lying: number[];
-  embedded: number[];
+  lying: string[];
+  embedded: string[];
   /**
    * The fire ring the land's picture paints: its pieces, and where the camp's fire stands on it (the bottom centre of the fire's picture, in the scene's art px). The empty
    * ring and the fire built later are one place; the painted ring steps aside once a fire stands (it has stones of its own).
    */
-  hearth?: { pieces: number[]; foot: [number, number] };
+  hearth?: { pieces: string[]; foot: [number, number] };
   /** The map's props the land's picture paints itself, by id, each with the painted foot it stands on (the scene's art px): no kit sprite is drawn for one. */
   stands?: Record<string, [number, number]>;
+}
+
+const ID = /^[0-9a-f]{12}$/;
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((e): e is string => typeof e === 'string' && ID.test(e)) : []);
+
+/**
+ * The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's). An entry of the three id lists that is not a piece id is left
+ * out one by one: a bad entry costs its own piece, never the rest of the land's. The ring's foot and the painted props are taken as written.
+ */
+export function parseRests(raw: unknown, scene: string): Rests | undefined {
+  const r = raw as Partial<Rests> | null;
+  if (!r || r.format !== 1 || r.scene !== scene) return undefined;
+  const out: Rests = { format: 1, scene, lying: ids(r.lying), embedded: ids(r.embedded) };
+  if (r.hearth) out.hearth = { ...r.hearth, pieces: ids(r.hearth.pieces) };
+  if (r.stands) out.stands = r.stands;
+  return out;
 }
 
 /** Whether the land's picture already holds a map prop, so the game draws nothing of its own for it. */
@@ -32,8 +50,24 @@ export function paintsProp(rests: Rests | undefined, id: string | undefined): bo
 }
 
 /** How much a piece of the picture shows: a painted fire ring gives way to the fire built on it. */
-export function hearthAlpha(rests: Rests | undefined, piece: number, built: boolean): 0 | 1 {
-  return built && rests?.hearth?.pieces.includes(piece) ? 0 : 1;
+export function hearthAlpha(rests: Rests | undefined, pieces: Pieces | undefined, i: number, built: boolean): 0 | 1 {
+  const id = pieceOf(pieces, i);
+  return built && id !== undefined && rests?.hearth?.pieces.includes(id) ? 0 : 1;
+}
+
+/** The ids the file names that no object of this land carries (all of them with no pieces file): such a piece stands, and a piece of the fire ring stays drawn. */
+export function lostRests(rests: Rests | undefined, pieces: Pieces | undefined): string[] {
+  if (!rests) return [];
+  const here = new Set(Object.values(pieces?.pieces ?? {}));
+  // one entry a piece: a ring piece is named in the sunk list too
+  return [...new Set([...rests.lying, ...rests.embedded, ...(rests.hearth?.pieces ?? [])])].filter((id) => !here.has(id));
+}
+
+/** Where the built fire stands on the painted ring, in the scene's art px: only when every piece of the ring is found, so it can step aside; else the fire keeps its tile. */
+export function hearthSpot(rests: Rests | undefined, pieces: Pieces | undefined): [number, number] | undefined {
+  const ring = rests?.hearth;
+  const here = new Set(Object.values(pieces?.pieces ?? {}));
+  return ring && ring.pieces.length > 0 && ring.pieces.every((id) => here.has(id)) ? ring.foot : undefined;
 }
 
 /**
@@ -43,12 +77,21 @@ export function hearthAlpha(rests: Rests | undefined, piece: number, built: bool
  */
 export const LIP = { min: 1, max: 3, every: 4, keep: 3, dark: 0.6, seam: 0.3, thinRows: 2, thin: 0.5 } as const;
 
-/** A piece's kind from the land's file; standing when the land has none or does not name it. */
-export function restOf(rests: Rests | undefined, i: number): Rest {
-  if (!rests) return 'standing';
-  if (rests.embedded.includes(i)) return 'embedded';
-  if (rests.lying.includes(i)) return 'lying';
+/** The kind of scene object `i`, from the land's file through its pieces file; standing when the land has neither or the file does not name it. */
+export function restOf(rests: Rests | undefined, pieces: Pieces | undefined, i: number): Rest {
+  const id = pieceOf(pieces, i);
+  if (!rests || id === undefined) return 'standing';
+  if (rests.embedded.includes(id)) return 'embedded';
+  if (rests.lying.includes(id)) return 'lying';
   return 'standing';
+}
+
+/** The scene numbers of the land's sunk pieces, in the order the file names their ids: what the ground lip is cut on. */
+export function sunkPieces(rests: Rests | undefined, pieces: Pieces | undefined): number[] {
+  if (!rests || !pieces) return [];
+  const numbers = new Map<string, number[]>();
+  for (const [i, id] of Object.entries(pieces.pieces)) numbers.set(id, [...(numbers.get(id) ?? []), Number(i)]);
+  return rests.embedded.flatMap((id) => numbers.get(id) ?? []);
 }
 
 /** A small seeded hash in 0..1, so a piece's lip is the same at every load. */

@@ -6434,3 +6434,37 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - 3D door: carries nothing today (its night lights only the glowing mushrooms; no house has a window light). houseLit and houseRanks are pure in light.ts for a 3D house's window emissive; the twin is raised to the manager with this pull request (AGENTS.md, one game two doors), not dropped.
 - Parked: a soft inner gradient in the pane (polish, OPEN, a later line).
 - Retry when: a land's houses read too many or too few lit, or a house gains its own rooms (a lit window per room). Model: Claude Opus 5.5 · branch feat/valley-window-glow.
+
+## 2026-12-13 ❌ Retiring the 8-copy edge: the normal map carries no rim (track #1204, step 5; the manager at 1:1)
+- Tried: the figure's edge and the town people's edge (painted.ts layEdge, eight copies one art pixel out, tinted from the ground under the feet) hidden on the same paused frame, the normal maps ready (28 of 28). Figure at the camp, town elder at the town, each at 22:30 and 12:00, zoom 12, 1920 x 1080; 0 px changed outside the body's window.
+- Measured, rim pixels' luma with the edge on vs off (off = the ground there), and the outer 1 art px band of the body against its surround:
+  - Figure, 22:30: rim 13.5 vs 50.1; band +23.9 on, -12.8 off. 12:00: rim 21.4 vs 84.0; band +39.7 on, -22.8 off.
+  - Elder, 22:30: rim 12.9 vs 37.9; band +31.4 on, +6.3 off. 12:00: rim 26.7 vs 97.0; band +43.9 on, -26.3 off.
+- Why (proven on the stills): the map shades inside the body and draws nothing at the silhouette, so without the edge the only parting left is the sprite's own ink line, at half the contrast or less and of the opposite sign (darker than the ground). At night the body runs into the lit grass and the dark wall. Both edges stay; nothing changes in the code.
+- Retry when: the normal maps draw a silhouette rim of their own. Model: Claude Opus 5.5 · crops in the lane's scratch (.scratch/keep-2026-12-13/edge/fig-crops-1x.png, folk-crops-1x.png) · queue line depth-step5-retire.
+
+## 2026-12-13 ❌ Retiring the night edge: without it the edge glows pale round the body under the pool (track #1204, step 5)
+- Tried: on the same paused frame at 22:30, the edge copies stepped once with the noon depth (nightEdge at 0, so the hour's own tints) instead of the night's dark outline (painted-sun-edge.ts nightEdge, #1203). Figure at the camp, at a lamp, in the town; the elder in the town; zoom 12, normal maps ready.
+- Measured, rim luma with the night edge vs without, and the body's outer band against the rim:
+  - Figure, camp: 13.5 vs 69.7; band +23.9 vs -32.4. Lamp: 6.1 vs 36.9; +13.2 vs -17.6. Town: 6.0 vs 36.8; +14.8 vs -15.9.
+  - Elder, town: 12.8 vs 56.9; +31.3 vs -12.8.
+- Why (proven on the stills): the normal maps change nothing here, because the edge copies are never lit by the engine and the pool multiplies them like the ground. Without the night rule a pale rim brighter than the body rings every figure at night, the glare #1203 fixed. The night edge stays.
+- Retry when: the edge copies take the pool's light by their own normal (or the edge itself is retired). Model: Claude Opus 5.5 · crops .scratch/keep-2026-12-13/edge/nightedge-crops-1x.png · queue line depth-step5-retire.
+
+## 2026-12-13 ❌ Retiring the plants' lit side: a mirrored oak or berry bush still shows its painted light on the right by day (track #1204, step 5)
+- Tried: the valley's thickest cluster of kit things drawn lit from the left (plantlook.ts LIT_LEFT: 5 berry bushes, an oak, a fallen log, a stump in full frame), all mirrored on the same paused frame, normal maps ready, zoom 12. The manager's bar: at 09:00 and 12:00 every mirrored piece keeps left minus right luma positive and within 7.5 of the same piece drawn.
+- Measured, right minus left luma in each piece's box (drawn, then mirrored): 12:00: berry bushes -17.0/+9.7, -4.8/+20.0, -6.1/+17.5, -8.7/+17.6; log -3.0/+9.2; oak -31.7/-4.8; stump +2.2/+0.7. 09:00: oak -23.7/-4.9, log -0.0/+18.8, stump +8.8/+12.3 (the bushes' boxes there are ruled by their morning shadows, +1.8 to +11.4 both ways). 22:30, information only: every piece within 4 either way.
+- Why (proven on the stills): a normal map adds the light of the hour on top of the drawing, but the painted light is in the colours themselves, so a mirrored piece keeps its bright side on the right. Six of seven fail at 12:00. LIT_LEFT and LIT_RIGHT stay.
+- Retry when: a kit plant is drawn unlit (flat colours) and lit by its map alone, or a second drawing per kind exists (DECISIONS 2026-12-06). Model: Claude Opus 5.5 · crops .scratch/keep-2026-12-13/edge/plants-{0900,1200}-crops-1x.png · queue line depth-step5-retire.
+
+## 2026-12-13 ❌ Retiring the shine caps: the normal maps light no highlight on glass, iron or wet stone (track #1204, step 5)
+- Tried: the standing highlight (painted-shine.ts, the sunward patch held under STAND_TOP, round 2 of 08.12) hidden on the same paused frame, every other light kept, the normal maps ready: the town at 09:00, 12:00 and 16:00, a lamp at 12:00, zoom 12; 0 px changed outside the 42 highlights' boxes.
+- Measured at 12:00, luma inside each highlight with and without: panes 142 vs 45 (6 house panes, +91 to +99), small lantern glass +35 to +49, posts' iron 186-193 vs 91-112 (+81 to +95), wet stone +13 to +29 (the well's rim +29.2 over 5652 px). 09:00 and 16:00 a little less (panes +60 to +86, posts +30 to +80).
+- Why (proven on the stills): a normal map shades by how a surface faces the light, so it gives a lit side and never a mirror-like spot. Without the caps the panes go dull and the posts flat. The caps stay.
+- Retry when: the light pass reads a shininess per texel (a specular term from the maps), and a pair shows it carries these spots. Model: Claude Opus 5.5 · crops .scratch/keep-2026-12-13/edge/shine-crops-1x.png · queue line depth-step5-retire.
+
+## 2026-12-13 ❌ Retiring the seat shades: the normal maps give no contact, so a log without its seat floats (track #1204, step 5)
+- Tried: every seat of the land's blades (painted-blades.ts seat: the dark line under a fallen log, and the root band of a kit tree on stone) hidden on the same paused frame, the normal maps ready: the camp and the grove west of it, at 09:00 and 12:00, zoom 12.
+- Measured, luma where each seat lies with and without: 12:00 camp -15.9 to -36.8 over 15 seats (16,703 px), grove -22.8 to -43.9 (7,077 px); 09:00 -18.8 to -53.6. The darkest px go 44 to 85 below.
+- Why (proven on the stills): a map lights the log's own faces; the line where the log meets the grass is the seat's alone. Without it the camp's logs lie on the grass like cut-outs, which is the owner's note of 07.12 ("the log floated"). The seats stay.
+- Retry when: the cast layer's own contact band reaches lying pieces. Model: Claude Opus 5.5 · crops .scratch/keep-2026-12-13/edge/seat-crops-1x.png · queue line depth-step5-retire.
