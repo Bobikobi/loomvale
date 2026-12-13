@@ -14,6 +14,14 @@ Anything with height or no round part: a tree, a rock, a box, a body. Their outl
 
 Tried and dropped (evidence kept in the private research repo): a zero-shot orientation model, a silhouette-arc baseline, a vision-model judge, and a probe learned on pixelised renders. None held on this game's art.
 
+## A video: `--video`
+
+`pnpm valley:angles --video <clip> [--ring | --invert] [--init cx,cy,a,b] [--every N] [--json]` reads a clip. The alpha ruler cannot: every pixel of a video frame is opaque, so `--measure` answers the canvas's own ellipse (34.2 on every 640 x 360 frame, whatever it shows) and now says so. `--video` takes every 8th frame and fits an ellipse to the edge points in a band 0.9 to 1.1 of a start ellipse (Canny at 40 and 110 on the colour frame, two rounds of dropping points more than 1.6 px off the fit), keeps the frames with 40 or more points, a tilt under 6 degrees and a long axis within 30 percent of the clip's median, and prints the median pitch: `raw` (the number to compare with earlier readings) and `calibrated` (minus the method's own 1.2 degrees on a clean blurred ellipse). Code: `tools/src/angles/annulus.ts`, pure TypeScript on the frames ffmpeg decodes.
+
+- The start ellipse is what the fit follows, and the output names it. `--ring`: the saturated bright ring (a glowing ring on a platform); default: the edge of the lit platform (`--invert`: a dark one); `--init`: by hand, in pixels of the frame. A platform with a side wall needs `--init` on its top face, or the start ellipse takes the wall's outline too.
+- Checked on two real clips: a skeleton on a ring (31.1 raw, the OpenCV original 31.1) and a wolf (21.0 against 20.9).
+- Known weak spot: a ring that is pale against its floor (the elf's) gives no clean edge. The tool then prints a warning ("the frames disagree" when the middle half spans more than 5 degrees, or fewer than half the frames kept) or, when the start ellipse is something else that is round and bright, a steady number that is not the ring's. On an elf clip it read 38.9 with a 27 to 45 spread, against a hand fit of about 31 (good to 2 degrees). Such a clip needs a hand fit: put the start ellipse on the ring with `--init`, and look at the frame.
+
 ## Test card for a generator
 
 To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat stone ring on bare ground (a plain disc works too), one object, nothing else, then run `--measure` on the result. A reading far from the asked angle is the generator's, not the ruler's, when `fit` is 0.9 or more and no warning prints.
