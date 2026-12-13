@@ -142,7 +142,7 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
       }
     }
     const run = hi - lo;
-    // the height that throws a pixel is how far along the shadow it lies (the shear is per art px of height): the feet are the whole share, the head's end a quarter of it.
+    // the height that throws a pixel is how far along the shadow it lies (the shear is per art px of height): the feet are the whole share, the head's end HER_SHADOW.tip of it.
     // A soft sun's rows carry their height a band up (cast.ts shadowOf); the fade reads the height over the ground, so it runs the same with the contact band left to the pool
     const zLow = sun?.soft ? FALLOFF.bands[1].to : 0;
     const zTop = Math.max(0, ...(s.z ?? []).filter(Number.isFinite)) - zLow;
@@ -155,8 +155,11 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
         // laid at its share, in steps, solid: no dot grid (the manager, 12.12; the lit pool's own rule, DECISIONS 2026-12-12); where two shadows meet the stronger holds
         const step = Math.round(Math.min(1, share) * SHARE_STEPS) / SHARE_STEPS;
         if (step > 0) {
-          if (step > on[at]!) on[at] = step;
-          if (z < zAt[at]!) zAt[at] = z;
+          // the pixel's band is the stronger shadow's, so its softness is the one its share comes from
+          if (step > on[at]! || (step === on[at]! && z < zAt[at]!)) {
+            on[at] = step;
+            zAt[at] = z;
+          }
         }
       }
     });

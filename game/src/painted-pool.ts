@@ -436,7 +436,7 @@ export class PaintedPool {
         let ct: CasterTex | undefined;
         // the shades its feet stand in (read from where it stands, as rasterCaster lays it), and their part of its key
         const v = cs.view;
-        const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART), foot: Math.round((v.footY - landOy) * ART) };
+        const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART) + 1, foot: Math.round((v.footY - landOy) * ART) };
         const on = c === her ? [] : shades.filter((e) => standsIn(at, e.sh));
         const shadeKey = on.length ? `;s${on.map((e) => `${e.li}:${e.key}`).join('+')}` : '';
         if (cs.steady && steady) {

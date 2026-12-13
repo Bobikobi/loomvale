@@ -221,7 +221,11 @@ export class BandPainter {
       let src = this.cov;
       let dst = this.tmp;
       for (let y = y0; y < y1; y++) src.fill(0, y * w + x0, y * w + x1);
-      for (let i = 0; i < list.length; i += 3) src.fill(list[i + 2]!, list[i]!, list[i]! + list[i + 1]!);
+      // where runs of two casters meet the stronger holds: a run laid at a share (her fading shadow) never lightens a solid one under it
+      for (let i = 0; i < list.length; i += 3) {
+        const v = list[i + 2]!;
+        for (let k = list[i]!, e = k + list[i + 1]!; k < e; k++) if (v > src[k]!) src[k] = v;
+      }
       for (const r of radii) {
         boxRows(src, dst, w, x0, y0, x1, y1, r);
         [src, dst] = [dst, src];
