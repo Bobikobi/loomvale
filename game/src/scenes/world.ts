@@ -4223,6 +4223,11 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
+  /** The sun shaft's line while the shaft lies across the view, for the painted page's own dust (painted-air.ts). */
+  get airShaft(): Phaser.Geom.Line | undefined {
+    return this.shaft?.dust && this.shaft.band.visible ? this.shaft.line : undefined;
+  }
+
   private worldToPage(x: number, y: number): { x: number; y: number } {
     const cam = this.cameras.main;
     // the page is laid out in CSS pixels, the canvas is in the device's

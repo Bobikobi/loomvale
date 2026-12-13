@@ -21,7 +21,8 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
-import { idleEmitter, keptInPainted } from './idle-air';
+import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
+import { PaintedAir } from './painted-air';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -232,6 +233,10 @@ interface WorldShape extends Phaser.Scene {
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
+  /** the hour's dark, 0 by day to 1 (world.ts) */
+  readonly darkness: number;
+  /** the sun shaft's line while it lies across the view (world.ts `placeShaft`) */
+  readonly airShaft?: Phaser.Geom.Line;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -1344,11 +1349,12 @@ export class PaintedMount {
   build(world: unknown): void {
     this.world = world as WorldShape;
     const w = this.world;
+    this.air = undefined;   // its images were the last scene's
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
     w.events.on('addedtoscene', (obj: unknown) => {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
-      if ((key.startsWith('fx-') || key.startsWith('senses-')) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
+      if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
     });
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
@@ -4291,8 +4297,48 @@ export class PaintedMount {
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);
-    // the air's particles are 16 px art at this camera, squares of eight screen pixels; the standard has none, so they stay off here
+    // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
+    this.stepAir(time);
+  }
+
+  private air?: PaintedAir;
+
+  private stepAir(time: number): void {
+    // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
+    if (this.hold.has('air')) return this.air?.hide();
+    const w = this.world;
+    this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
+    this.air.step({ time, view: w.cameras.main.worldView, night: w.darkness >= 0.5, shaft: w.airShaft });
+  }
+
+  /** Whether a painted piece, a woods tree or she, standing on a nearer row than `ground`, has a pixel over the world point. */
+  private standsOver(x: number, y: number, ground: number): boolean {
+    const p = this.world.player;
+    if (p.visible && p.depth > ground && p.frame) {
+      const b = p.getBounds();
+      if (b.contains(x, y)) {
+        const lx = Math.floor((x - b.x) / Math.abs(p.scaleX));
+        const ly = Math.floor((y - b.y) / Math.abs(p.scaleY));
+        if ((this.world.textures.getPixelAlpha(p.flipX ? p.frame.cutWidth - 1 - lx : lx, ly, p.texture.key, p.frame.name) ?? 0) > 127) return true;
+      }
+    }
+    const pieces = this.sprites.length;
+    const woods = this.woods?.sprites ?? [];
+    for (let k = 0; k < pieces + woods.length; k++) {
+      const s = k < pieces ? this.sprites[k]! : woods[k - pieces]!;
+      if (!s.visible || s.depth <= ground) continue;
+      // the box first: it is asked of every nearer piece for every lit speck, every frame, so it allocates nothing
+      const left = s.x - s.displayWidth * s.originX;
+      const top = s.y - s.displayHeight * s.originY;
+      if (x < left || y < top || x >= left + s.displayWidth || y >= top + s.displayHeight) continue;
+      const o = k < pieces ? this.spriteObj[k]! : undefined;
+      let lx = Math.floor((x - left) * ART);
+      const ly = Math.floor((y - top) * ART);
+      if (s.flipX) lx = Math.round(s.displayWidth * ART) - 1 - lx;
+      if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 127) return true;
+    }
+    return false;
   }
 
   private stepWind(time: number): void {
@@ -5134,7 +5180,7 @@ export class PaintedMount {
     for (const obj of this.world.children.list) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
       if (keptInPainted.has(obj)) continue;
-      if (key.startsWith('fx-') || key.startsWith('senses-')) {
+      if (cutFromPainted(key)) {
         (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
         idleEmitter(this.world, obj);
       }
