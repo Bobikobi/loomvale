@@ -57,7 +57,9 @@ export class PaintedWindows {
       if (!e.img) continue;
       const show = a > 0 && !!key && e.spr.visible;
       e.img.setVisible(show);
-      if (show) e.img.setAlpha(a).setDepth((this.depthOver?.(e.win.obj, ...e.win.box) ?? e.spr.depth) + 0.03);
+      const [x0, y0, x1, y1] = e.win.box;
+      // the pane's ring is one art px outside its box, and lies over what is there too
+      if (show) e.img.setAlpha(a).setDepth((this.depthOver?.(e.win.obj, x0 - 1, y0 - 1, x1 + 1, y1 + 1) ?? e.spr.depth) + 0.03);
     }
   }
 
