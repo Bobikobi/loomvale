@@ -37,6 +37,16 @@ export function shearOf(h: { sq: number; sl: number }): { right: number; down: n
   return { right: Math.round(h.sq * h.sl * 1.9 * 100), down: Math.round(-h.sq * 100) };
 }
 
+/**
+ * The land's dawn: the first minute of its light table with the sun up after a row with it down (the tables' sunrise, 05:30 today). The houses' last windows are out by then (light.ts
+ * houseLit; the owner, 13.12: "by the sunrise, when there is enough light for the players"), so they follow the table if its sunrise moves. undefined for a table with no such turn.
+ */
+export function dawnOf(rows: readonly { minute: number; sunUp: boolean }[]): number | undefined {
+  const n = rows.length;
+  for (let k = 0; k < n; k++) if (rows[k]!.sunUp && !rows[(k + n - 1) % n]!.sunUp) return rows[k]!.minute;
+  return undefined;
+}
+
 /** The rows of a land's light: its world's table, with the fields the land overrides (painted-light.json `overrides`, by land id). */
 export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[] {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: LightRow[] }>;

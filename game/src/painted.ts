@@ -39,9 +39,9 @@ import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
-import { litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
+import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -3913,7 +3913,7 @@ export class PaintedMount {
   private stepWindows(): void {
     if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
-      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed());
+      this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
     }
     this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
   }
@@ -3924,6 +3924,11 @@ export class PaintedMount {
       const o = this.scene.objects[w.obj]!;
       return [o.x0 + w.box[0], o.y0 + w.box[1], o.x0 + w.box[2], o.y0 + w.box[3]];
     });
+  }
+
+  /** The minute the land's last windows are out by: its light table's sunrise (painted-table.ts dawnOf), or light.ts's fallback for a table with none. */
+  houseDawn(): number {
+    return dawnOf(this.rows) ?? HOUSE_NIGHT.dawn;
   }
 
   /** The seed of this land's houses' minutes (light.ts houseLit): its id's hash. */

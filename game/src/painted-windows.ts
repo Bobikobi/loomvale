@@ -30,6 +30,8 @@ export class PaintedWindows {
     windows: readonly PaintedWindow[],
     sprites: readonly (Phaser.GameObjects.Sprite | undefined)[],
     private readonly seed: number,
+    /** the minute the land's last windows are out by (painted-table.ts dawnOf) */
+    private readonly dawn: number,
   ) {
     this.ranks = houseRanks(windows.map((w) => w.house), seed);
     for (const win of windows) {
@@ -46,7 +48,7 @@ export class PaintedWindows {
   /** Once a frame: each pane at its house's share at the clock's minute; `on` false hides them all. */
   step(minute: number, on = true): void {
     for (const e of this.entries) {
-      const a = on ? houseLit(e.win.house, minute, this.seed, this.ranks.get(e.win.house)) : 0;
+      const a = on ? houseLit(e.win.house, minute, this.seed, this.ranks.get(e.win.house), this.dawn) : 0;
       const key = e.spr.visible ? e.spr.texture.key : '';
       if (a > 0 && key !== e.built) this.rebuild(e, key);
       if (!e.img) continue;

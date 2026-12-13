@@ -456,13 +456,14 @@ export function houseWindowLights(
   minute: Minute,
   view: { x: number; y: number; width: number; height: number },
   seed: number,
+  dawn: number = HOUSE_NIGHT.dawn,
 ): ReturnType<typeof lampLights> {
   const gate = poolAt(minute, 'window');
   if (gate <= 0) return [];
   const reach = lightNow(PAINTED_LIGHTS.window, FLAME_LEVELS).radius / 4;
   const out: ReturnType<typeof lampLights> = [];
   for (const [k, l] of windows.entries()) {
-    const share = Math.round(gate * houseLit(l.house, minute, seed, l.rank) * 20) / 20;
+    const share = Math.round(gate * houseLit(l.house, minute, seed, l.rank, dawn) * 20) / 20;
     if (share <= 0) continue;
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
     if (near) out.push({ x: l.x, y: l.y, kind: 'window', seed: 91 + k, share, high: l.head });
@@ -496,9 +497,10 @@ export function poolAt(minute: Minute, kind: LightKind): number {
 
 /**
  * A house's windows by night (track #1204, the owner's light note L13 of 15.11 and his word of 29.11): every house lights from sunset, then each goes dark at its own minute through
- * the night, some light again for a spell after midnight, and all are dark by `dark` (the manager's default inside L13, the owner may move it). Each house's minutes come from its
+ * the night, some light again for a spell after midnight, and all are dark by the land's dawn. Each house's minutes come from its
  * piece id and the world's seed, so every player sees the same house lit. A village's profile: about two houses in three lit at 22:30, about one in four at 01:00. A change of
- * light is a fade of `fade` minutes, never a flicker. Minutes of the day; a night runs from `lit` to `dark` across midnight.
+ * light is a fade of `fade` minutes, never a flicker. Minutes of the day; a night runs from `lit` to the land's dawn across midnight. The last window is out by the dawn: the
+ * first minute of the land's light table with the sun up (painted-table.ts dawnOf), the owner's word of 13.12, "by the sunrise, when there is enough light for the players".
  */
 export const HOUSE_NIGHT = {
   /** the first house lights at sunset, the last `litSpread` minutes after */
@@ -513,8 +515,8 @@ export const HOUSE_NIGHT = {
   againSpread: 210,
   spellMin: 20,
   spellSpread: 40,
-  /** every window is dark by then (OPEN, the owner) */
-  dark: 5 * 60,
+  /** the dawn where no light table gives one (a test, a land with no table): the tables' sunrise today, 05:30 */
+  dawn: 5 * 60 + 30,
   fade: 3,
 } as const;
 
@@ -541,7 +543,7 @@ export function houseRanks(ids: readonly string[], seed: number): Map<string, Ho
  * A house's own minutes of the night (minutes after the day's start, past midnight as 1440 and more): when it lights, when it goes out, and its spell lit again if it has one.
  * With its place among its land's houses (`rank`), it goes out inside slice k of n of the hours lights go out in; alone, anywhere in them.
  */
-export function houseMinutes(id: string, seed: number, rank?: HouseRank): { on: number; out: number; again?: [number, number] } {
+export function houseMinutes(id: string, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn): { on: number; out: number; again?: [number, number] } {
   const N = HOUSE_NIGHT;
   const h = houseHash(id, seed);
   const pick = (salt: number, n: number): number => hash32(h ^ salt) % n;
@@ -549,18 +551,18 @@ export function houseMinutes(id: string, seed: number, rank?: HouseRank): { on: 
   const out = rank && rank.n > 0 ? N.outFrom + Math.floor(((rank.k + (hash32(h ^ 0x2) % 1000) / 1000) * N.outSpread) / rank.n) : N.outFrom + pick(0x2, N.outSpread);
   if (pick(0x3, N.againOneIn) !== 0) return { on, out };
   const start = Math.max(out + 2 * N.fade + 10, MINUTES + N.againFrom + pick(0x4, N.againSpread));
-  const end = Math.min(start + N.spellMin + pick(0x5, N.spellSpread), MINUTES + N.dark - N.fade);
+  const end = Math.min(start + N.spellMin + pick(0x5, N.spellSpread), MINUTES + dawn - N.fade);
   return end > start + 2 * N.fade ? { on, out, again: [start, end] } : { on, out };
 }
 
 /** How lit a house's windows are at a minute of the day: 0 dark (shown as painted), 1 lit, a fade of HOUSE_NIGHT.fade minutes between. None by day. */
-export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseRank): number {
+export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn): number {
   const N = HOUSE_NIGHT;
   const m0 = ((minute % MINUTES) + MINUTES) % MINUTES;
   // the night's clock: after midnight counts on from 1440, so a night is one run of minutes
   const m = m0 < N.lit ? m0 + MINUTES : m0;
-  if (m >= MINUTES + N.dark) return 0;
-  const t = houseMinutes(id, seed, rank);
+  if (m >= MINUTES + dawn) return 0;
+  const t = houseMinutes(id, seed, rank, dawn);
   const span = (a: number, b: number): number => Math.max(0, Math.min(1, (m - a) / N.fade, (b - m) / N.fade));
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
 }

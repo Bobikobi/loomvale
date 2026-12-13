@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dawnOf } from '../src/painted-table';
 import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
@@ -25,8 +26,8 @@ describe('a house lights by night on its own schedule (L13)', () => {
   });
 
   it('has every window dark by the night`s end', () => {
-    for (let m = HOUSE_NIGHT.dark; m < HOUSE_NIGHT.lit; m += 7) expect(ids.every((id) => houseLit(id, m, 7) === 0)).toBe(true);
-    expect(ids.every((id) => houseLit(id, HOUSE_NIGHT.dark - 1, 7) === 0)).toBe(true);
+    for (let m = HOUSE_NIGHT.dawn; m < HOUSE_NIGHT.lit; m += 7) expect(ids.every((id) => houseLit(id, m, 7) === 0)).toBe(true);
+    expect(ids.every((id) => houseLit(id, HOUSE_NIGHT.dawn - 1, 7) === 0)).toBe(true);
   });
 
   it('lights some houses again after midnight, each spell inside the night', () => {
@@ -35,7 +36,7 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(again.length / ids.length).toBeLessThan(0.4);
     for (const [a, b] of again) {
       expect(a).toBeGreaterThanOrEqual(1440);
-      expect(b).toBeLessThanOrEqual(1440 + HOUSE_NIGHT.dark);
+      expect(b).toBeLessThanOrEqual(1440 + HOUSE_NIGHT.dawn);
       expect(b - a).toBeGreaterThanOrEqual(HOUSE_NIGHT.spellMin);
     }
   });
@@ -66,7 +67,7 @@ describe('a house lights by night on its own schedule (L13)', () => {
         // at 01:00 the slices still lit and the spells after midnight (drawn house by house, so one land may have a few at once)
         expect(lit(60)).toBeLessThanOrEqual(0.67);
         late += lit(60) / 40;
-        expect(lit(HOUSE_NIGHT.dark)).toBe(0);
+        expect(lit(HOUSE_NIGHT.dawn)).toBe(0);
       }
       expect(late).toBeGreaterThanOrEqual(0.15);
       expect(late).toBeLessThanOrEqual(0.35);
@@ -97,4 +98,26 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(lights.every((l) => l.kind === 'window' && l.x < 400 && l.share > 0 && l.share <= 1)).toBe(true);
     expect(lights.map((l) => l.x)).toEqual([100, 120].filter((x) => houseLit(x === 100 ? a! : b!, at, 7) > 0));
   });
+
+  it("puts the last window out by the land's sunrise, read from its light table, and follows it when it moves", () => {
+    const rows = (up: number): { minute: number; sunUp: boolean }[] => [
+      { minute: 0, sunUp: false },
+      { minute: 180, sunUp: false },
+      { minute: up, sunUp: true },
+      { minute: 780, sunUp: true },
+      { minute: 1230, sunUp: true },
+      { minute: 1290, sunUp: false },
+    ];
+    expect(dawnOf(rows(330))).toBe(330);
+    expect(dawnOf([{ minute: 0, sunUp: true }])).toBeUndefined();
+    for (const dawn of [330, 260]) {
+      const at = dawnOf(rows(dawn))!;
+      for (const id of ids.slice(0, 200)) {
+        expect(houseLit(id, at, 7, undefined, at)).toBe(0);
+        const again = houseMinutes(id, 7, undefined, at).again;
+        if (again) expect(again[1]).toBeLessThanOrEqual(1440 + at - HOUSE_NIGHT.fade);
+      }
+    }
+  });
 });
+
