@@ -43,6 +43,8 @@ export interface AirSpec {
   lit: boolean;
   /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
   crowd?: number;
+  /** it sorts by its ground's tile row, not its own ground row: many small pieces then share a few depths and draw together */
+  byRow?: boolean;
 }
 
 const PAPER = RAMPS[0]![5]!;
@@ -73,6 +75,7 @@ export const DUST: AirSpec = {
   alpha: [0, 1, 1, 0],
   lit: false,
   crowd: 6,
+  byRow: true,
 };
 
 export const FLY: AirSpec = {

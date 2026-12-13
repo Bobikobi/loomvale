@@ -18,6 +18,9 @@ const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 /** over the night's pool and the lamps' heads, under its fog (light.ts NIGHT_LAYERS) */
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 
+/** the middle of the tile row a ground lies in, a fraction off any piece's own foot so the row's specks stay side by side */
+const rowDepth = (ground: number): number => (Math.floor(ground / T) + 0.5) * T + 0.25;
+
 export interface AirNow {
   /** ms on the scene's clock */
   time: number;
@@ -116,7 +119,7 @@ export class PaintedAir {
       img
         .setPosition(now.x, now.y)
         .setAlpha(now.alpha)
-        .setDepth(spec.lit ? LIT_DEPTH : piece.ground)
+        .setDepth(spec.lit ? LIT_DEPTH : spec.byRow ? rowDepth(piece.ground) : piece.ground)
         .setVisible(!spec.lit || !this.covered(now.x, now.y, piece.ground));
     }
   }
