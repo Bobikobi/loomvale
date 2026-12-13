@@ -402,7 +402,7 @@ export interface Lamp {
 }
 
 /**
- * The lamps painted into a land's ground, with no map prop of their own: its lamp heads (painted-shine.json `lamps`: x, y of the lit glass and the
+ * The lamps painted into a land's ground, with no map prop of their own: its lamp heads (derived from its pieces' emitters, painted-emitters.ts: x, y of the lit glass and the
  * post's foot row, in scene px, 4 to a world px) set in the world from the land's corner `ox`, `oy`. One list, read by the night pool and by the light layer's glow.
  */
 export function paintedLamps(heads: readonly (readonly [number, number, number])[], ox: number, oy: number): Lamp[] {

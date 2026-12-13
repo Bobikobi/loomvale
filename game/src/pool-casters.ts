@@ -21,17 +21,11 @@ export interface SheetMaps {
   ah: number;
   /** the sheet's own colours (`aw` x `ah`, coloursOf): how pale each pixel is drawn, so the light never lifts it past white (`kneeTexel`); absent, no pixel is held back */
   colours?: SheetColours;
-  /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, `glowOf`): they show as drawn, whatever light falls on them (`glowTexel`) */
+  /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, the sheet's emissive mask): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
   /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
   full?: boolean;
 }
-
-/**
- * The colours of a flame, the shared ramp `fire` of the kit's palette (tools/src/kit/palette.ts CORE_RAMPS; a test holds the two equal), as 0xRRGGBB: in a sheet that is a light
- * itself (kitart.ts SELF_LIT), the pixels drawn in them are its flame and embers.
- */
-export const GLOW_RAMP: readonly number[] = [0x6e2d14, 0xb8661f, 0xe08a2a, 0xeda83a, 0xf8de62, 0xfff3a8];
 
 /**
  * A sheet's colours as one index a pixel and the table they point into (three bytes a colour). The kit is drawn in its palette, so a sheet holds a few dozen colours:
@@ -80,14 +74,6 @@ export function coloursNear(rgba: ArrayLike<number>, n: number): SheetColours {
   const idx = new Uint16Array(n);
   for (let i = 0; i < n; i++) idx[i] = ((rgba[i * 4]! >> 3) << 10) | ((rgba[i * 4 + 1]! >> 3) << 5) | (rgba[i * 4 + 2]! >> 3);
   return { idx, pal: near };
-}
-
-/** Which pixels of a sheet (RGBA) are drawn in GLOW_RAMP: one byte a pixel, 1 for a flame's. */
-export function glowOf(rgba: ArrayLike<number>, n: number): Uint8Array {
-  const set = new Set(GLOW_RAMP);
-  const out = new Uint8Array(n);
-  for (let i = 0; i < n; i++) if (rgba[i * 4 + 3]! >= 128 && set.has((rgba[i * 4]! << 16) | (rgba[i * 4 + 1]! << 8) | rgba[i * 4 + 2]!)) out[i] = 1;
-  return out;
 }
 
 /**

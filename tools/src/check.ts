@@ -44,6 +44,7 @@ import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkInk } from './ink-check';
+import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
@@ -1184,6 +1185,16 @@ export function checkKits(a: Assembled): Issue[] {
           message: `is ${png.width}x${png.height}, the kit says ${grid.width}x${grid.height} (${s.frames} frame${s.frames > 1 ? 's' : ''} of ${s.w}x${s.h}${grid.rows > 1 ? `, ${grid.cols} to a row` : ''})`,
           level: 'error',
         });
+      }
+      // A light the picture draws lies inside its frame, and its mask is the picture's own glowing pixels (tools/src/kit/emissive.ts)
+      for (const e of s.emitters ?? []) {
+        const problem = emitterProblem(e, s);
+        if (problem) issues.push({ file: kitFile, where, message: problem, level: 'error' });
+      }
+      const mask = join(kit.dir, emissiveFileOf(s.file));
+      if (!Object.values(kit.sprites).some((x) => x.file === emissiveFileOf(s.file)) && existsSync(mask)) {
+        const problem = maskProblem(png, readPng(mask), name, normalsCover(kitId, name));
+        if (problem) issues.push({ file: `${kit.rel}/${emissiveFileOf(s.file)}`, where: '', message: problem, level: 'error' });
       }
       if (s.cols !== undefined && s.cols >= s.frames) {
         issues.push({ file: kitFile, where, message: `cols ${s.cols} wraps nothing: the sheet has ${s.frames} frames. Leave cols out for one row.`, level: 'error' });
