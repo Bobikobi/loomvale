@@ -653,12 +653,13 @@ export class CastLayer {
     for (const d of draws) {
       const spans = d.shadow.spans;
       const zs = d.shadow.z;
+      const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
         const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
         const x = d.x + sp.x;
         const y = d.y + sp.y;
-        runs[b]!.push(x, y, sp.w);
+        runs[b]!.push(x, y, sp.w, as?.[i] ?? 1);
         const bx = box[b]!;
         if (x < bx.x0) bx.x0 = x;
         if (y < bx.y0) bx.y0 = y;
@@ -705,11 +706,14 @@ export class CastLayer {
         acc.fillStyle = '#ffffff';
         if (!first && s < 1) {
           acc.globalCompositeOperation = 'destination-out';
-          for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+          for (let i = 0; i < list.length; i += 4) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
         }
         acc.globalCompositeOperation = 'source-over';
-        acc.globalAlpha = s;
-        for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        // a run laid at a share of the band's strength (Shadow.a) keeps it
+        for (let i = 0; i < list.length; i += 4) {
+          acc.globalAlpha = s * list[i + 3]!;
+          acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        }
         acc.globalAlpha = 1;
         first = false;
         continue;
@@ -725,7 +729,11 @@ export class CastLayer {
       const bh = y1 - y0;
       hard.clearRect(x0, y0, bw, bh);
       hard.fillStyle = '#ffffff';
-      for (let i = 0; i < list.length; i += 3) hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      for (let i = 0; i < list.length; i += 4) {
+        hard.globalAlpha = list[i + 3]!;
+        hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      }
+      hard.globalAlpha = 1;
       // the band blurred: a soft one at half its size (a quarter of the pixels and half the radius, the same softness for a fraction of the cost), laid back up smoothed
       const half = r >= BLUR_HALF;
       const sw = half ? Math.ceil(bw / 2) : bw;
