@@ -108,7 +108,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bang
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { soundscape } from '../soundscape';
+import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
@@ -3151,7 +3151,8 @@ export class WorldScene extends Phaser.Scene {
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
-      sound.weather(this.rainNow, wind, this.room !== undefined);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn());
+      sound.weather(this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
     }

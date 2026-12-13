@@ -198,6 +198,12 @@ export function lean(img: Rgba, k: number): Rgba {
   return { w: W, h: img.h, data: out };
 }
 
+/** A wind-sheet frame is `<piece>:<lean>`, the lean signed: the name of the same piece's unleaned frame, null for any other frame. */
+export function restFrame(name: string): string | null {
+  const wind = /^(\d+):-?\d+$/.exec(name);
+  return wind ? `${wind[1]}:0` : null;
+}
+
 /** A thing that stands in the grass: its foot, the half width of its feet, its height, and whether its foot is on the meadow (a bare foot lets no blade over it). */
 export interface Thing {
   ax: number;
