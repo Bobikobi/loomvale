@@ -4860,9 +4860,7 @@ export class WorldScene extends Phaser.Scene {
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
       const covers = this.coversOf(p.spr, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
-      // a painted lamp is its own post: its light, in its glass over its foot, does not light it (pool-casters.ts readyLights `post`, the kit's lanterns' rule), or every edge of the
-      // post facing out would take the whole light of a lamp stood inside it, a yellow ring round its silhouette (the owner 13.12 21:5x). Any other piece is too far from a lamp's foot to be taken for one
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: true });
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr });
     }
     return out;
   }
