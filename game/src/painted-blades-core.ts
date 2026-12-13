@@ -200,7 +200,7 @@ export function lean(img: Rgba, k: number): Rgba {
 
 /** A wind-sheet frame is `<piece>:<lean>`, the lean signed: the name of the same piece's unleaned frame, null for any other frame. */
 export function restFrame(name: string): string | null {
-  const wind = /^(\d+):\d+$/.exec(name);
+  const wind = /^(\d+):-?\d+$/.exec(name);
   return wind ? `${wind[1]}:0` : null;
 }
 
