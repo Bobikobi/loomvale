@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""The nightly's commit step: the index lines its drafts push leaves in the job's checkout go to a pull request.
+
+Run: python3 -m unittest tools/flow/test_flow_daily.py   (CI does not run Python tests; run it by hand)
+
+A local bare repository stands in for origin; `gh` and `pnpm` are stubs, git is real.
+"""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flow_daily  # noqa: E402
+
+INDEX = "tools/kit-gen/drafts.jsonl"
+SUMMARY = "docs/art/DRAFTS_SUMMARY.md"
+
+
+def row(i):
+    return json.dumps({"id": f"id{i:04d}", "recipe": "google-flow uploaded"}, separators=(",", ":")) + "\n"
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+
+class Fakes:
+    """What run() is given in place of the real tools; every call is kept in `calls`."""
+
+    def __init__(self, open_prs=(), create_fails=False, pages_fails=False):
+        self.calls, self.open_prs, self.create_fails, self.pages_fails = [], list(open_prs), create_fails, pages_fails
+
+    def __call__(self, args, cwd=None, env=None, **kw):
+        self.calls.append((list(args), cwd, env))
+        out = lambda text="", rc=0: subprocess.CompletedProcess(args, rc, text, "")
+        if args[0] == "gh":
+            if args[1:3] == ["auth", "token"]:
+                return out("token-not-printed\n")
+            if args[1:3] == ["pr", "list"]:
+                return out(json.dumps([{"number": n, "headRefName": h} for n, h in self.open_prs]))
+            if args[1:3] == ["pr", "create"]:
+                return out("", 1) if self.create_fails else out("https://github.com/Bobikobi/loomvale/pull/4242\n")
+            raise AssertionError(f"unexpected gh call: {args}")
+        if args[0] == "pnpm":
+            if "pages" in args:
+                if self.pages_fails:
+                    return out("", 1)
+                with (Path(cwd) / SUMMARY).open("a") as f:
+                    f.write("pages regenerated\n")
+            return out()
+        return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
+
+
+class CommitStep(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        origin, seed = self.tmp / "origin.git", self.tmp / "seed"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "develop", str(origin)], check=True)
+        subprocess.run(["git", "clone", "-q", str(origin), str(seed)], check=True, capture_output=True)
+        git(seed, "config", "user.email", "t@example.org"), git(seed, "config", "user.name", "t")
+        (seed / "tools/kit-gen").mkdir(parents=True), (seed / "docs/art").mkdir(parents=True)
+        (seed / INDEX).write_text(row(1) + row(2))
+        (seed / SUMMARY).write_text("summary\n")
+        git(seed, "add", "-A"), git(seed, "commit", "-qm", "base"), git(seed, "push", "-q", "origin", "develop")
+        self.seed, self.origin = seed, origin
+        # the job's checkout: on its own branch, at the base commit
+        self.repo = self.tmp / "job"
+        subprocess.run(["git", "clone", "-q", str(origin), str(self.repo)], check=True, capture_output=True)
+        git(self.repo, "config", "user.email", "t@example.org"), git(self.repo, "config", "user.name", "t")
+        git(self.repo, "switch", "-q", "-c", "ops/flow-night")
+        # origin's develop moves on after the job's checkout was made: another PR appended a line
+        (seed / INDEX).write_text(row(1) + row(2) + row(9))
+        git(seed, "commit", "-qam", "another PR"), git(seed, "push", "-q", "origin", "develop")
+        self.work, self.keep = self.tmp / "work", self.tmp / "keep"
+        self.work.mkdir(), self.keep.mkdir()
+
+    def tearDown(self):
+        subprocess.run(["rm", "-rf", str(self.tmp)])
+
+    def append(self, *ids):
+        with (self.repo / INDEX).open("a") as f:
+            f.writelines(row(i) for i in ids)
+
+    def step(self, fakes, dry=False):
+        return flow_daily.commit_index_lines(self.repo, dry, run=fakes, work=self.work, keep=self.keep, stamp="20261214-0510")
+
+    def branch_file(self, branch="ops/flow-night-index-20261214-0510"):
+        return git(self.origin, "show", f"{branch}:{INDEX}")
+
+    def test_new_lines_go_to_a_branch_off_develop_and_the_checkout_is_restored(self):
+        self.append(10, 11)
+        fakes = Fakes()
+        text, bad = self.step(fakes)
+        self.assertFalse(bad, text)
+        self.assertIn("4242", text)
+        # develop's own file (with the line the checkout never had) plus exactly the two new lines
+        self.assertEqual(self.branch_file(), row(1) + row(2) + row(9) + row(10) + row(11))
+        self.assertIn("pages regenerated", git(self.origin, "show", f"ops/flow-night-index-20261214-0510:{SUMMARY}"))
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2), "checkout is back to its committed state")
+        self.assertEqual(git(self.repo, "status", "--short"), "")
+        self.assertEqual(list(self.work.iterdir()), [], "the throwaway worktree is gone")
+        self.assertEqual((self.keep / "index-lines-20261214-0510.jsonl").read_text(), row(10) + row(11))
+        create = next(c for c, _, _ in fakes.calls if c[:3] == ["gh", "pr", "create"])
+        self.assertEqual(create[create.index("--base") + 1], "develop")
+        self.assertIn("Tree: none: art provenance", create[create.index("--body") + 1])
+        self.assertFalse([c for c, _, _ in fakes.calls if c[:3] == ["gh", "auth", "switch"]])
+
+    def test_a_failed_pull_request_leaves_the_lines_in_the_checkout(self):
+        self.append(10)
+        text, bad = self.step(Fakes(create_fails=True))
+        self.assertTrue(bad, text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2) + row(10))
+        self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_a_failed_pages_run_leaves_the_lines_in_the_checkout(self):
+        self.append(10)
+        text, bad = self.step(Fakes(pages_fails=True))
+        self.assertTrue(bad, text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2) + row(10))
+        self.assertNotIn("ops/flow-night-index-20261214-0510", git(self.origin, "branch", "--list"))
+
+    def test_no_new_lines_and_a_dry_run_do_nothing(self):
+        fakes = Fakes()
+        self.assertEqual(self.step(fakes), ("", False))
+        self.append(10)
+        fakes = Fakes()
+        text, bad = self.step(fakes, dry=True)
+        self.assertFalse(bad)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2) + row(10))
+        self.assertEqual(fakes.calls, [])
+
+    def test_a_file_that_is_not_the_committed_one_plus_appended_lines_is_refused(self):
+        (self.repo / INDEX).write_text(row(2) + row(10))  # the first line was removed
+        fakes = Fakes()
+        text, bad = self.step(fakes)
+        self.assertTrue(bad, text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(2) + row(10), "left exactly as found")
+        self.assertEqual([c for c, _, _ in fakes.calls if c[0] == "gh"], [])
+
+    def test_a_line_that_is_not_an_index_row_is_refused(self):
+        with (self.repo / INDEX).open("a") as f:
+            f.write("not json\n")
+        text, bad = self.step(Fakes())
+        self.assertTrue(bad, text)
+        self.assertEqual(git(self.repo, "status", "--short").strip(), "M tools/kit-gen/drafts.jsonl")
+
+    def test_an_id_already_on_develop_is_skipped(self):
+        self.append(9, 10)  # id 9 reached develop by another PR
+        text, bad = self.step(Fakes())
+        self.assertFalse(bad, text)
+        self.assertEqual(self.branch_file(), row(1) + row(2) + row(9) + row(10))
+        self.assertIn("1 already on develop", text)
+
+    def test_when_every_line_is_already_on_develop_nothing_is_opened_and_the_checkout_is_restored(self):
+        self.append(9)
+        fakes = Fakes()
+        text, bad = self.step(fakes)
+        self.assertFalse(bad, text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2))
+        self.assertEqual([c for c, _, _ in fakes.calls if c[:3] == ["gh", "pr", "create"]], [])
+        self.assertNotIn("ops/flow-night-index", git(self.origin, "branch", "--list"))
+
+    def test_an_earlier_nights_open_pull_request_holds_the_lines_back(self):
+        self.append(10)
+        fakes = Fakes(open_prs=[(1300, "ops/flow-night-index-1213"), (7, "fix/other")])
+        text, bad = self.step(fakes)
+        self.assertFalse(bad, text)
+        self.assertIn("#1300", text)
+        self.assertEqual((self.repo / INDEX).read_text(), row(1) + row(2) + row(10))
+        self.assertEqual([c for c, _, _ in fakes.calls if c[:3] == ["gh", "pr", "create"]], [])
+        self.assertNotIn("ops/flow-night-index", git(self.origin, "branch", "--list"))
+
+    def test_only_the_nights_own_branch_is_pushed_with_the_token_not_in_the_arguments(self):
+        self.append(10)
+        fakes = Fakes()
+        self.step(fakes)
+        self.assertEqual(git(self.origin, "branch", "--list", "--format=%(refname:short)").split(), ["develop", "ops/flow-night-index-20261214-0510"])
+        for c, _, _ in fakes.calls:
+            self.assertNotIn("token-not-printed", " ".join(c))
+        pushes = [(c, e) for c, _, e in fakes.calls if c[:2] == ["git", "push"]]
+        self.assertTrue(pushes and all(e and e.get("GH_TOKEN") == "token-not-printed" for _, e in pushes))
+
+
+if __name__ == "__main__":
+    unittest.main()
