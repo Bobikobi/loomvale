@@ -62,8 +62,14 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [{ ...e, at: [1.5, 2] }] } })).toBeUndefined();
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] } })).toBeDefined();
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: [id] })).toBeDefined();
-    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: [id, id] })).toBeUndefined();
-    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: ['0123456789ab'] })).toBeUndefined();
-    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: 'x' })).toBeUndefined();
+  });
+
+  test('a stale or malformed order never costs the lights: it is trimmed to the file\'s own pieces, once each', () => {
+    const id = Object.keys(emitters.emitters)[0]!;
+    const one = (order: unknown) => parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: emitters.emitters[id] }, order })!;
+    expect(one([id, id, '0123456789ab', 7]).order).toEqual([id]);
+    expect(one('x').order).toBeUndefined();
+    expect(one(undefined).order).toBeUndefined();
+    expect(lampHeads(one(['0123456789ab']), pieces, PLACED)).toHaveLength(1);
   });
 });

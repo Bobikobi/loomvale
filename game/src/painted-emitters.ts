@@ -43,14 +43,15 @@ export function parseEmitters(raw: unknown, scene?: string): Emitters | undefine
   const p = raw as Partial<Emitters> | null;
   if (!p || p.format !== 1 || typeof p.scene !== 'string' || (scene !== undefined && p.scene !== scene)) return undefined;
   if (!p.emitters || typeof p.emitters !== 'object' || Array.isArray(p.emitters)) return undefined;
-  if (p.order !== undefined && (!Array.isArray(p.order) || !p.order.every((id) => typeof id === 'string' && ID.test(id) && Array.isArray(p.emitters![id])) || new Set(p.order).size !== p.order.length)) return undefined;
   for (const [id, list] of Object.entries(p.emitters)) {
     if (!ID.test(id) || !Array.isArray(list)) return undefined;
     for (const e of list as Partial<Emitter>[]) {
       if (!e || !ROWS.has(e.row as string) || !pair(e.box, 4) || !pair(e.at, 2) || !whole(e.foot) || !whole(e.foot_piece) || (e.drawn !== 'lit' && e.drawn !== 'dark')) return undefined;
     }
   }
-  return p as Emitters;
+  // `order` is a hint the engine sorts by: a stale or malformed one is trimmed to the file's own pieces (no repeat), never a reason to refuse the lights (the shipped file's order is held whole by a test)
+  const known = Array.isArray(p.order) ? p.order.filter((id, at, all) => typeof id === 'string' && Array.isArray(p.emitters![id]) && all.indexOf(id) === at) : undefined;
+  return (known ? { ...p, order: known } : { ...p, order: undefined }) as Emitters;
 }
 
 /**
