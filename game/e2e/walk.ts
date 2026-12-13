@@ -32,6 +32,8 @@ const POLL = 25;
 const STUCK_MS = 200;
 /** And over how many drawn frames: a runner in software draws one every 250-400 ms, and a body no frame has walked is not stuck. */
 const STUCK_FRAMES = 3;
+/** How long (ms) the feet stand still after a let-go that was to glide them onto the tile before the walk is armed again (the stop takes 120 ms, RAMP_DOWN_MS in walkfeel.ts). */
+const GLIDE_MS = 300;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
 
@@ -82,7 +84,20 @@ const IN_PAGE = `window.__walk = (() => {
   };
   return {
     /** Let go once the feet's centre is on the tile. */
-    until(tile, touch) { watch(touch, () => { const t = tileOf(); return t[0] === tile[0] && t[1] === tile[1]; }); },
+    until(tile, touch) {
+      // a body that lets go glides on for RAMP_DOWN_MS (walkfeel.ts, 120 ms) at half the pace it had: it lets go where that glide ends on the tile
+      // (the speed and the way are the ramp's own), so the feet stop on the tile as they did when the stop took a frame, not a stride past it
+      const glide = () => {
+        const w = g().world, r = w && w.ramp;
+        if (room() || !r || !(r.speed > 0)) return [0, 0];
+        return [r.dir[0] * r.speed * 0.06, r.dir[1] * r.speed * 0.06];
+      };
+      watch(touch, () => {
+        const b = bodyOf(), d = glide();
+        const t = [Math.floor((b.x + d[0]) / 64), Math.floor((b.y + d[1]) / 64)];
+        return t[0] === tile[0] && t[1] === tile[1];
+      });
+    },
     /** Let go once the feet's centre has passed (tx, ty) along the run's way (sx, sy are -1, 0 or 1): a run of a route over the trunks is a place, not a tile. */
     untilAt(tx, ty, sx, sy, touch) {
       watch(touch, () => {
@@ -268,12 +283,26 @@ export class FreeWalk {
     let last: [number, number] | undefined;
     let stillSince = Date.now();
     let stillFrom = 0;
+    let gliding: { at: [number, number]; since: number; frame: number } | undefined;
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         const [fx, fy] = now.feet;
         const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
-        if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
+        const done = await this.page.eval<boolean>('window.__walk.done()');
+        if (there && done) return;
+        // let go with the glide still to run into the tile: the hands stay off while it ends there (the page holds the way, not the walk)
+        // (a glide that a trunk or a wall ended short of the tile arms the walk again, and the hands go back to it)
+        if (done && !now.stop) {
+          if (!gliding || Math.abs(fx - gliding.at[0]) > 0.5 || Math.abs(fy - gliding.at[1]) > 0.5) gliding = { at: [fx, fy], since: Date.now(), frame: now.drawn };
+          if (Date.now() - gliding.since < GLIDE_MS || now.drawn - gliding.frame < STUCK_FRAMES) {
+            if (Date.now() > end) throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)}`);
+            await sleep(POLL);
+            continue;
+          }
+          gliding = undefined;
+          await this.page.eval(`window.__walk.until([${tile[0]}, ${tile[1]}], ${this.touch})`);
+        } else gliding = undefined;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
         // sees that the tile was not reached and may close a box that opened by itself and walk again
         // a maze's peek (a step into its frame from outside) is no box: it hands the camera back by itself, so the
