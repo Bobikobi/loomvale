@@ -37,7 +37,7 @@ describe('a piece', () => {
   test('moves by fractions of a pixel and ends with its life', () => {
     const p = { born: 0, life: 4000, x: 10, y: 20, vx: 1, vy: -2, ground: 30 };
     expect(pieceAt(p, MOTE, 100)).toMatchObject({ x: 10.1, y: 19.8 });
-    expect(pieceAt(p, MOTE, 2000)?.alpha).toBeCloseTo(0.65);
+    expect(pieceAt(p, MOTE, 2000)?.alpha).toBeCloseTo(0.9);
     expect(pieceAt(p, MOTE, 4000)).toBeUndefined();
   });
 });

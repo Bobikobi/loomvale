@@ -48,23 +48,23 @@ const LEAF_LIGHT = RAMPS[1]![4]!;
 
 export const MOTE: AirSpec = {
   key: 'fx-air-mote',
-  glow: { across: 6, core: 0.3, ink: [PAPER, CREAM], add: false },
+  glow: { across: 8, core: 0.35, ink: [PAPER, YELLOW], add: true },
   life: [4000, 7000],
   vx: [-3, 3],
   vy: [-6, -2],
   lift: [4, 28],
-  alpha: [0, 0.65, 0],
+  alpha: [0, 0.9, 0],
   lit: false,
 };
 
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
-  glow: { across: 5, core: 0.3, ink: [PAPER, CREAM], add: false },
+  glow: { across: 6, core: 0.35, ink: [PAPER, CREAM], add: true },
   life: [2500, 4500],
   vx: [1, 4],
   vy: [-3, 1],
   lift: [6, 24],
-  alpha: [0, 0.45, 0.45, 0],
+  alpha: [0, 0.6, 0.6, 0],
   lit: false,
 };
 
