@@ -85,12 +85,15 @@ const IN_PAGE = `window.__walk = (() => {
   return {
     /** Let go once the feet's centre is on the tile. */
     until(tile, touch) {
-      // a body that lets go glides on for RAMP_DOWN_MS (walkfeel.ts, 120 ms) at half the pace it had: it lets go where that glide ends on the tile
-      // (the speed and the way are the ramp's own), so the feet stop on the tile as they did when the stop took a frame, not a stride past it
+      // a body that lets go glides on while its speed falls to 0 in RAMP_DOWN_MS (walkfeel.ts, 120 ms), a frame's worth of the speed at a time: it lets go where that glide
+      // ends on the tile (the ramp's own speed and way, the game's own frame time), so the feet stop on the tile as they did when the stop took a frame, not a stride past it
       const glide = () => {
         const w = g().world, r = w && w.ramp;
         if (room() || !r || !(r.speed > 0)) return [0, 0];
-        return [r.dir[0] * r.speed * 0.06, r.dir[1] * r.speed * 0.06];
+        const dt = Math.max(1, w.frameMs || 16.7), rate = r.speed / 120;
+        let run = 0;
+        for (let v = r.speed - rate * dt; v > 0; v -= rate * dt) run += (v * dt) / 1000;
+        return [r.dir[0] * run, r.dir[1] * run];
       };
       watch(touch, () => {
         const b = bodyOf(), d = glide();
