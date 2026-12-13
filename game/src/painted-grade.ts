@@ -2,8 +2,7 @@
  * The grade: one colour pass over the whole frame (valley step F3, public #1030). The numbers and the maths are in grade-shader.ts; this file is the camera's filter and its registration, the
  * shape of painted-grass.ts. It is a camera filter (`camera.filters.external`), so it grades what the scene drew, the cast and the kit objects with the land, and the interface (DOM) is not in it.
  *
- * `active` is off whenever the row's `k` is 0 (the night, and every hour no row grades): the pass is then not run at all, which is both the exact engine colour and no cost. `hold=grade` takes it off
- * for a measure or a still of the engine's own colour (stage b fits from stills taken with it).
+ * The pass rests when the row's `k` and the lightning lift are both zero. `hold=grade` removes the hour's colour correction for a measure or still.
  */
 import * as Phaser from 'phaser';
 
@@ -18,6 +17,7 @@ export class GradePass extends Phaser.Filters.Controller {
   grade: GradeRow = IDENTITY_GRADE;
   fig: [number, number] = [0.5, 0.5];
   aspect = 16 / 9;
+  flash = 0;
   constructor(camera: Phaser.Cameras.Scene2D.Camera) {
     super(camera, 'FilterGrade');
     this.active = false;
@@ -28,7 +28,12 @@ export class GradePass extends Phaser.Filters.Controller {
     this.grade = g;
     this.fig = [figX, figY];
     this.aspect = aspect;
-    this.active = !isIdentity(g);
+    this.active = !isIdentity(g) || this.flash > 0;
+  }
+
+  setFlash(lift: number): void {
+    this.flash = lift;
+    this.active = !isIdentity(this.grade) || lift > 0;
   }
 }
 
@@ -55,6 +60,7 @@ export function installGrade(game: Phaser.Game): boolean {
           p.setUniform('uCurve', [g.gamma, g.contrast, g.sat, g.k]);
           p.setUniform('uShadow', [...g.shadow]);
           p.setUniform('uLight', [...g.light]);
+          p.setUniform('uFlash', c.flash);
           p.setUniform('uFig', [c.fig[0], c.fig[1], g.pool, c.aspect]);
           // the secondary: the shifts in radians and a flag (off when every band is neutral, so the shader skips it), then each band's gain less one
           const on = g.hue.some((h) => h !== 0) || g.chroma.some((x) => x !== 1);
