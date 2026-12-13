@@ -24,6 +24,8 @@ export interface Glow {
   ink: readonly [number, number];
   /** added light (a firefly), or laid over */
   add: boolean;
+  /** a hot point in the middle, so it reads as a light and not as a blur: across in art px, a step of a shared ramp */
+  heart?: { across: number; ink: number };
 }
 
 export interface AirSpec {
@@ -39,6 +41,8 @@ export interface AirSpec {
   alpha: readonly number[];
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
+  /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
+  crowd?: number;
 }
 
 const PAPER = RAMPS[0]![5]!;
@@ -59,18 +63,20 @@ export const MOTE: AirSpec = {
 
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
-  glow: { across: 8, core: 0.35, ink: [PAPER, CREAM], add: true },
+  // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
+  glow: { across: 2, core: 0.67, ink: [PAPER, CREAM], add: false },
   life: [2500, 4500],
-  vx: [1, 4],
-  vy: [-3, 1],
+  vx: [0.3, 1],
+  vy: [-0.6, 0.2],
   lift: [6, 24],
   alpha: [0, 0.9, 0.9, 0],
   lit: false,
+  crowd: 6,
 };
 
 export const FLY: AirSpec = {
   key: 'fx-air-fly',
-  glow: { across: 12, core: 0.2, ink: [YELLOW, LEAF_LIGHT], add: true },
+  glow: { across: 12, core: 0.2, ink: [YELLOW, LEAF_LIGHT], add: true, heart: { across: 1, ink: PAPER } },
   life: [3000, 5000],
   vx: [-5, 5],
   vy: [-5, 5],
@@ -103,6 +109,17 @@ export function pieceAt(p: AirPiece, spec: AirSpec, now: number): { x: number; y
   if (u < 0 || u >= 1) return undefined;
   const t = (now - p.born) / 1000;
   return { x: p.x + p.vx * t, y: p.y + p.vy * t, alpha: across(spec.alpha, u) };
+}
+
+/** the share of the sun shaft's width a speck is born in, so its drift keeps it in the light */
+const IN_SHAFT = 0.65;
+
+/** A point inside the sun shaft: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
+export function shaftSpot(rng: () => number, [x1, y1, x2, y2]: readonly [number, number, number, number], width: number): [number, number] {
+  const along = rng();
+  const aside = (rng() - 0.5) * width * IN_SHAFT;
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  return [x1 + (x2 - x1) * along - ((y2 - y1) / len) * aside, y1 + (y2 - y1) * along + ((x2 - x1) / len) * aside];
 }
 
 /** One kind's live pieces, in slots that are reused: one birth each `every` ms while it emits, never more than `cap` alive. */

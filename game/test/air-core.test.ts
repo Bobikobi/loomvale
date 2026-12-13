@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { AirFlight, birth, DUST, FLY, MOTE, pieceAt } from '../src/air-core';
+import { AirFlight, birth, DUST, FLY, MOTE, pieceAt, shaftSpot } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -17,7 +17,18 @@ describe('the kinds', () => {
     const steps = new Set(RAMPS.flat());
     for (const spec of [MOTE, DUST, FLY]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
-      for (const ink of spec.glow.ink) expect(steps.has(ink)).toBe(true);
+      for (const ink of [...spec.glow.ink, ...(spec.glow.heart ? [spec.glow.heart.ink] : [])]) expect(steps.has(ink)).toBe(true);
+    }
+  });
+
+  test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
+    expect(DUST.glow.add).toBe(false);
+    expect(DUST.glow.across).toBeLessThanOrEqual(2);
+    expect(DUST.crowd).toBeGreaterThan(1);
+    const rng = seeded(4);
+    for (let i = 0; i < 200; i++) {
+      const [x, y] = shaftSpot(rng, [0, 0, 100, 100], 16);
+      expect(Math.abs(x - y) / Math.SQRT2).toBeLessThanOrEqual(8);
     }
   });
 

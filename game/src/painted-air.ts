@@ -4,12 +4,12 @@
  * squares of twelve screen pixels at this camera. `?hold=air` draws none of it (a measure's before).
  */
 import * as Phaser from 'phaser';
-import { AirFlight, DUST, FLY, MOTE, pieceAt, type AirSpec } from './air-core';
+import { AirFlight, DUST, FLY, MOTE, pieceAt, shaftSpot, type AirSpec } from './air-core';
 import { ambientOf } from './ambient';
-import { RICH } from './config';
+import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { seeded } from './flicker';
-import { NIGHT_LAYERS } from './light';
+import { NIGHT_LAYERS, SHAFT } from './light';
 
 /** art px to a world px */
 const ART = 4;
@@ -49,6 +49,17 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   fill.addColorStop(1, css(halo, 0));
   g.fillStyle = fill;
   g.fillRect(0, 0, size, size);
+  const { heart } = spec.glow;
+  if (heart) {
+    // solid over its own width, then one screen px of soft edge
+    const r = (heart.across * TEXELS) / ART / 2;
+    const point = g.createRadialGradient(half, half, 0, half, half, r + 1);
+    point.addColorStop(0, css(heart.ink, 1));
+    point.addColorStop(r / (r + 1), css(heart.ink, 1));
+    point.addColorStop(1, css(heart.ink, 0));
+    g.fillStyle = point;
+    g.fillRect(0, 0, size, size);
+  }
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
@@ -67,7 +78,8 @@ export class PaintedAir {
     const amb = ambientOf(RICH);
     const kind = (spec: AirSpec, rate: { every: number; cap: number }): Kind => {
       bake(scene, spec);
-      return { spec, flight: new AirFlight(spec, rate, this.rng), imgs: [] };
+      const crowd = spec.crowd ?? 1;
+      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [] };
     };
     this.mote = kind(MOTE, amb.motes);
     this.dust = kind(DUST, amb.dust);
@@ -82,10 +94,7 @@ export class PaintedAir {
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     this.draw(this.mote, time, !night, inView);
     this.draw(this.fly, time, night, inView);
-    this.draw(this.dust, time, !!shaft, () => {
-      const at = shaft!.getPoint(this.rng());
-      return [at.x, at.y];
-    });
+    this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
   }
 
   private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number]): void {
