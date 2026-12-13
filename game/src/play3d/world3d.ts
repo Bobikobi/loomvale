@@ -942,7 +942,7 @@ export class World3D implements WorldView {
     this.fell = false;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(input, delta, gaitStepMs(this.b, s.state, gait), (x, y, from) => this.canWalk(s, x, y, from));
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run');
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
     this.moveRate = delta > 0 ? ((this.body.walked - walked) * this.b.params.load.light_step_ms) / (ART_PX * delta) : 0;
     for (const tile of tiles) {
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk

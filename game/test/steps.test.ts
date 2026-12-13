@@ -1,7 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
-import { footfallsBetween, renderStep, RUN_STEP_GAIN, STEP_VOICE, STEP_VOICES, stepParams, stepVoiceAt, type StepGround } from '../src/audio/steps';
+import {
+  footfallsBetween, renderStep, RUN_STEP_GAIN, STEP_BODIES, STEP_VOICE, STEP_VOICES, stepParams, stepSeconds, stepVoiceAt, type StepGround,
+} from '../src/audio/steps';
+
+const voices = Object.keys(STEP_VOICES) as (keyof typeof STEP_VOICES)[];
+const peak = (samples: Float32Array) => samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
 
 test('every valley ground tag has a voice or is explicitly silent', () => {
   const { map } = JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')) as { map: StepGround['map'] };
@@ -45,23 +50,87 @@ test('seeded parameters vary between contacts and stay in their ranges', () => {
   }
 });
 
-test('every voice stays below -3 dBFS and starts and ends at zero', () => {
+test('every core race has its own body profile, and unknown races render as human', () => {
+  const races = new URL('../../content/core/races/', import.meta.url);
+  for (const file of readdirSync(races).filter((name) => name.endsWith('.json'))) {
+    const { id } = JSON.parse(readFileSync(new URL(file, races), 'utf8')) as { id: string };
+    expect(Object.hasOwn(STEP_BODIES, id), id).toBe(true);
+  }
+  const rate = 44_100;
+  const human = new Float32Array(Math.ceil(stepSeconds('stone', 'core/human') * rate));
+  renderStep(human, rate, 'stone', 42, false, 'core/human');
+  for (const race of ['', 'core/unknown', 'toString']) {
+    const samples = new Float32Array(Math.ceil(stepSeconds('stone', race) * rate));
+    renderStep(samples, rate, 'stone', 42, false, race);
+    expect(samples).toEqual(human);
+  }
+});
+
+test('every race and voice stays below -3 dBFS and starts and ends at zero', () => {
   const rate = 44_100;
   const peakLimit = 10 ** (-3 / 20);
-  for (const voice of Object.keys(STEP_VOICES) as (keyof typeof STEP_VOICES)[]) {
-    const { gain, seconds } = STEP_VOICES[voice];
-    // The envelope, filter and blend are bounded by 1. Running at maximum draw is the loudest case.
-    expect(gain * RUN_STEP_GAIN).toBeLessThanOrEqual(peakLimit);
-    const samples = new Float32Array(Math.ceil(seconds * rate));
-    for (const running of [false, true]) {
-      for (let seed = 0; seed < 8; seed += 1) {
-        renderStep(samples, rate, voice, seed, running);
-        expect(Math.abs(samples[0]!)).toBe(0);
-        expect(Math.abs(samples.at(-1)!)).toBe(0);
-        const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
-        expect(peak).toBeGreaterThan(0);
-        expect(peak).toBeLessThanOrEqual(gain * (running ? RUN_STEP_GAIN : 1));
+  for (const voice of voices) {
+    for (const [race, body] of Object.entries(STEP_BODIES)) {
+      // The envelopes, filter and blend are bounded by 1. Running at maximum draw is the loudest case.
+      const cap = STEP_VOICES[voice].gain * Math.max(body.gain, body.softGain);
+      expect(cap * RUN_STEP_GAIN).toBeLessThanOrEqual(peakLimit);
+      const samples = new Float32Array(Math.ceil(stepSeconds(voice, race) * rate));
+      for (const running of [false, true]) {
+        for (let seed = 0; seed < 8; seed += 1) {
+          renderStep(samples, rate, voice, seed, running, race);
+          expect(Math.abs(samples[0]!)).toBe(0);
+          expect(Math.abs(samples.at(-1)!)).toBe(0);
+          expect(peak(samples)).toBeGreaterThan(0);
+          expect(peak(samples)).toBeLessThanOrEqual(cap * (running ? RUN_STEP_GAIN : 1));
+        }
       }
+    }
+  }
+});
+
+test('elf peaks are at least 6 dB quieter than matching human contacts on every voice and gait', () => {
+  const rate = 44_100;
+  const maxRatio = 10 ** (-6 / 20);
+  for (const voice of voices) {
+    const human = new Float32Array(Math.ceil(stepSeconds(voice, 'core/human') * rate));
+    const elf = new Float32Array(Math.ceil(stepSeconds(voice, 'core/elf') * rate));
+    for (const running of [false, true]) {
+      for (let seed = 0; seed < 256; seed += 1) {
+        renderStep(human, rate, voice, seed, running, 'core/human');
+        renderStep(elf, rate, voice, seed, running, 'core/elf');
+        expect(peak(elf), `${voice}, ${running ? 'run' : 'walk'}, seed ${seed}`).toBeLessThanOrEqual(peak(human) * maxRatio);
+      }
+    }
+  }
+});
+
+test('a skeleton on stone has a distinct, quieter second onset 25–40 ms after contact', () => {
+  const rate = 48_000;
+  const race = 'core/skeleton';
+  const samples = new Float32Array(Math.ceil(stepSeconds('stone', race) * rate));
+  const samplesPerMs = rate / 1000;
+
+  // Locate each pulse by the energy in 1 ms windows, independent of its waveform phase.
+  function loudestWindow(fromMs: number, toMs: number): { ms: number; rms: number } {
+    let best = { ms: fromMs, rms: 0 };
+    for (let ms = fromMs; ms < toMs; ms += 1) {
+      const start = ms * samplesPerMs;
+      const rms = Math.hypot(...samples.subarray(start, start + samplesPerMs)) / Math.sqrt(samplesPerMs);
+      if (rms > best.rms) best = { ms, rms };
+    }
+    return best;
+  }
+
+  for (const running of [false, true]) {
+    for (let seed = 0; seed < 16; seed += 1) {
+      renderStep(samples, rate, 'stone', seed, running, race);
+      const first = loudestWindow(0, 12);
+      const gap = loudestWindow(12, 25);
+      const second = loudestWindow(25, 43);
+      expect(second.ms - first.ms).toBeGreaterThanOrEqual(25);
+      expect(second.ms - first.ms).toBeLessThanOrEqual(40);
+      expect(second.rms).toBeGreaterThan(2 * gap.rms);
+      expect(second.rms).toBeLessThan(0.5 * first.rms);
     }
   }
 });
