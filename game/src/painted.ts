@@ -1840,8 +1840,7 @@ export class PaintedMount {
 
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
   private lampHeads(): [number, number, number][] {
-    const order = (shineData as unknown as Record<string, { lampOrder?: string[] } | undefined>)[this.scene.id]?.lampOrder;
-    return lampHeads(this.emitters, this.pictureIds, this.scene.objects, order);
+    return lampHeads(this.emitters, this.pictureIds, this.scene.objects);
   }
 
   /** Where the camp's fire stands, in world units, on a land that paints its fire ring; undefined keeps the fire on its tile. */

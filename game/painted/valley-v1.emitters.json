@@ -11,5 +11,6 @@
   "d1e3ebbde67a": [{"row":"lamp","box":[15,16,4,4],"at":[17,18],"foot":53,"foot_piece":58,"drawn":"lit"}],
   "dc65d22681c3": [{"row":"lamp","box":[26,14,4,5],"at":[27,14],"foot":56,"foot_piece":61,"drawn":"lit"}],
   "e3422b0d04a8": [{"row":"lamp","box":[4,12,5,5],"at":[7,15],"foot":58,"foot_piece":61,"drawn":"lit"}]
- }
+ },
+ "order": ["d1e3ebbde67a","e3422b0d04a8","89005ef206a7","a7400decf582","dc65d22681c3","0ccd8a2b1d14","8156151fc07c","21d514131160","767dc5367b80"]
 }
