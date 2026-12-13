@@ -29,7 +29,7 @@ export interface Heights {
 const ID = /^[0-9a-f]{12}$/;
 const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
-/** A polyline as written: two or more points (one for a single column), x rising, every coordinate a whole number of art px. */
+/** A polyline as written: one or more points (a single point for a single column), x rising, every coordinate a whole number of art px. */
 function line(v: unknown): v is [number, number][] {
   if (!Array.isArray(v) || v.length === 0) return false;
   let last = -1;

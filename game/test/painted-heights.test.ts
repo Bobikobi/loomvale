@@ -15,12 +15,11 @@ describe("the valley's heights file", () => {
 
   test('names every piece of the land once, and the reader drops nothing of it', () => {
     const known = new Set(Object.values(pieces.pieces));
-    expect(Object.keys(heights.pieces)).toHaveLength(652);
     expect(new Set(Object.keys(heights.pieces))).toEqual(known);
     expect(heights).toEqual({ format: 1, scene: 'valley-v1', pieces: raw.pieces });
   });
 
-  test("every piece's foot line passes through its own points, inside its height", () => {
+  test("every piece's foot line passes through its own points", () => {
     for (const [piece, h] of Object.entries(heights.pieces)) {
       expect(h.height_max, piece).toBeGreaterThanOrEqual(0);
       for (const pts of h.foot_line) for (const [x, y] of pts) expect(footRowAt(h, x), `${piece} at ${x}`).toBe(y);
