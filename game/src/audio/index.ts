@@ -1,12 +1,16 @@
 /** Lazy, self-contained sound system for Loomvale's music, ambience, and cues. */
+import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer } from './beds';
 import { Crackle } from './crackle';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
+import { NaturePlayer } from './nature-player';
+import type { NatureFrame } from './nature-schedule';
 import { jingles, songs } from './songs';
 import { playSfx } from './sfx';
+import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
@@ -46,6 +50,7 @@ interface AudioGraph {
   ambiencePlayer: AmbiencePlayer;
   beds: BedPlayer;
   crackle: Crackle;
+  nature: NaturePlayer;
   analyser: AnalyserNode;
 }
 
@@ -56,11 +61,12 @@ export interface SoundApi {
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
+  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
-  /** Sets the local rain and wind levels, 0..1. Shelter muffles the rain. */
-  weather(rain: number, wind: number, sheltered: boolean): void;
+  /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
+  weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
@@ -156,6 +162,7 @@ function ensureGraph(): AudioGraph {
     ambiencePlayer: new AmbiencePlayer(audio, ambience),
     beds: new BedPlayer(audio, ambience),
     crackle: new Crackle(audio, ambience),
+    nature: new NaturePlayer(audio, ambience),
     analyser,
   };
   installVisibility();
@@ -169,8 +176,10 @@ function installVisibility(): void {
   visibilityInstalled = true;
   page.addEventListener('visibilitychange', () => {
     if (!context) return;
-    if (page.hidden) void context.suspend();
-    else if (wasUnlocked) void context.resume().then(syncRequests).catch(() => undefined);
+    if (page.hidden) {
+      graph?.nature.reset();
+      void context.suspend();
+    } else if (wasUnlocked) void context.resume().then(syncRequests).catch(() => undefined);
   });
 }
 
@@ -254,17 +263,43 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   lastPlayed = id;
 }
 
+function footsteps(
+  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter,
+): void {
+  if (to.walked <= from.walked || !context || context.state !== 'running' || isMuted || !graph) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const contacts = footfallsBetween(from.walked, to.walked, tilePx);
+  if (!contacts.length) return;
+  // Each body has its own variation, derived from distance without keeping per-body audio state.
+  const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
+  let at = context.currentTime;
+  for (const walked of contacts) {
+    const along = (walked - from.walked) / (to.walked - from.walked);
+    const x = Math.floor((from.x + (to.x - from.x) * along) / tilePx);
+    const y = Math.floor((from.y + (to.y - from.y) * along) / tilePx);
+    const voice = stepVoiceAt(ground, restored, x, y);
+    if (voice === 'none') continue;
+    const contact = Math.round(walked / (tilePx / 2));
+    playStep(context, graph.effects, voice, seed + contact, running, at, body);
+    // A slow frame can deliver two contacts together. Give each its own onset.
+    at += running ? 0.03 : 0.04;
+  }
+}
+
 function bed(id: BedId, level: number, pan = 0): void {
   loadPreference();
   bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan };
   if (graph && context?.state === 'running') graph.beds.set(id, bedRequests[id].level, pan);
 }
 
-function weather(rain: number, wind: number, sheltered: boolean): void {
+function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void {
   rainRequest = Math.max(0, Math.min(1, rain));
   windRequest = Math.max(0, Math.min(1, wind));
   shelterRequest = sheltered;
-  if (graph && context?.state === 'running') graph.beds.setWeather(rainRequest, windRequest, sheltered);
+  if (graph && context?.state === 'running') {
+    graph.beds.setWeather(rainRequest, windRequest, sheltered);
+    if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+  }
 }
 
 function crackle(level: number, pan = 0): void {
@@ -294,6 +329,7 @@ function setMuted(muted: boolean): void {
   isMuted = muted;
   writeMuted(storage(), muted);
   if (!context || !graph) return;
+  if (muted) graph.nature.reset();
   const now = context.currentTime;
   graph.master.gain.cancelScheduledValues(now);
   graph.master.gain.setValueAtTime(graph.master.gain.value, now);
@@ -353,6 +389,7 @@ export const sound: SoundApi = {
   music,
   jingle,
   sfx,
+  footsteps,
   ambience,
   bed,
   weather,

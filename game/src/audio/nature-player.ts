@@ -1,0 +1,192 @@
+import { seeded } from '../flicker';
+import { birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs, thunderVoice } from './nature-schedule';
+import type { BirdCall, NatureFrame, ThunderStrike } from './nature-schedule';
+import { renderNatureVoice } from './nature-voices';
+import type { NatureVoice } from './nature-voices';
+
+class CallClock {
+  private remaining: number | undefined;
+
+  due(elapsed: number, draw: () => number, min: number, max: number): boolean {
+    if (this.remaining === undefined) this.remaining = min + draw() * (max - min);
+    this.remaining -= elapsed;
+    if (this.remaining > 0) return false;
+    this.remaining = min + draw() * (max - min);
+    return true;
+  }
+
+  reset(): void {
+    this.remaining = undefined;
+  }
+}
+
+interface PlayingVoice {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+}
+
+const FADE = 0.05;
+const FRAME_GAP_MS = 1_000;
+
+export class NaturePlayer {
+  private readonly outdoors: GainNode;
+  private readonly thunder: GainNode;
+  private readonly buffers = new Map<NatureVoice, AudioBuffer>();
+  private readonly loops = new Map<'insects' | 'leaves', PlayingVoice>();
+  private readonly birds = new CallClock();
+  private readonly owls = new CallClock();
+  private readonly frogs = new CallClock();
+  private lastBird: BirdCall | undefined;
+  private previous: NatureFrame | undefined;
+  private pendingThunder: ThunderStrike | undefined;
+  private birdDraw = seeded(0);
+  private owlDraw = seeded(0);
+  private frogDraw = seeded(0);
+  private sheltered = false;
+  private active = false;
+
+  constructor(private readonly context: AudioContext, destination: AudioNode) {
+    this.outdoors = context.createGain();
+    this.thunder = context.createGain();
+    this.outdoors.gain.value = 0;
+    this.thunder.gain.value = 0;
+    this.outdoors.connect(destination);
+    this.thunder.connect(destination);
+  }
+
+  update(frame: NatureFrame | undefined, rain: number, wind: number, sheltered: boolean): void {
+    if (!frame) {
+      this.reset();
+      return;
+    }
+    const previous = this.previous;
+    const elapsedMs = previous?.seed === frame.seed ? frame.tick - previous.tick : -1;
+    const continued = elapsedMs >= 0 && elapsedMs <= FRAME_GAP_MS;
+    if (!continued) {
+      this.clearSchedule();
+      const seed = (frame.seed ^ Math.floor(frame.tick / 60_000)) >>> 0;
+      this.birdDraw = seeded(seed ^ 0x64dfba82);
+      this.owlDraw = seeded(seed ^ 0x36e8a927);
+      this.frogDraw = seeded(seed ^ 0x9c67fe17);
+      if (previous?.seed !== frame.seed && previous) this.lastBird = undefined;
+    }
+    this.previous = frame;
+    if (!this.active || sheltered !== this.sheltered) {
+      this.active = true;
+      this.sheltered = sheltered;
+      this.glide(this.outdoors.gain, sheltered ? 0 : 1);
+      this.glide(this.thunder.gain, sheltered ? 0.25 : 1);
+    }
+    this.playWildlife(frame, continued ? elapsedMs / 1_000 : 0, rain, wind, sheltered);
+    if (continued && elapsedMs > 0) this.playThunder(frame, rain, frame.tick - elapsedMs);
+  }
+
+  reset(): void {
+    if (!this.active) return;
+    this.active = false;
+    this.previous = undefined;
+    this.clearSchedule();
+    this.glide(this.outdoors.gain, 0);
+    this.glide(this.thunder.gain, 0);
+    this.loop('insects', 0, 0);
+    this.loop('leaves', 0, 0);
+  }
+
+  private clearSchedule(): void {
+    this.birds.reset();
+    this.owls.reset();
+    this.frogs.reset();
+    this.pendingThunder = undefined;
+  }
+
+  private playWildlife(frame: NatureFrame, seconds: number, rain: number, wind: number, sheltered: boolean): void {
+    const bird = birdSchedule(frame.minute, frame.sunrise, rain, sheltered);
+    if (bird.level <= 0) this.birds.reset();
+    else if (this.birds.due(seconds / bird.gap, this.birdDraw, 0.65, 1.35)) {
+      this.lastBird = pickBird(this.birdDraw(), this.lastBird);
+      this.play(this.lastBird, bird.level, (this.birdDraw() * 2 - 1) * 0.72, this.outdoors, 0.92 + this.birdDraw() * 0.16);
+    }
+
+    if (sheltered || !owlAt(frame.minute, frame.sunrise)) this.owls.reset();
+    else if (this.owls.due(seconds, this.owlDraw, 25, 70)) {
+      this.play('owl', 0.55, (this.owlDraw() * 2 - 1) * 0.55, this.outdoors);
+    }
+
+    const frogs = frogLevel(frame.minute, frame.water.distance, sheltered);
+    if (frogs <= 0) this.frogs.reset();
+    else if (this.frogs.due(seconds, this.frogDraw, 4, 9)) {
+      this.play('frog', frogs, frame.water.pan, this.outdoors, 0.88 + this.frogDraw() * 0.24);
+    }
+
+    this.loop('insects', insectLevel(frame.minute, frame.warmMeadow, rain, frame.cover, sheltered), 0);
+    this.loop('leaves', leafLevel(wind, frame.grove.distance, sheltered), frame.grove.pan);
+  }
+
+  private playThunder(frame: NatureFrame, rain: number, previousTick: number): void {
+    const next = nextThunderStrike(frame.seed, rain, previousTick);
+    if (next && next.atMs <= frame.tick) this.pendingThunder = next;
+    const strike = this.pendingThunder;
+    // The flash tick and the sound arrival are distinct, even if the player walks out of the rain while it travels.
+    if (!strike || frame.tick < strike.atMs + thunderDelayMs(strike.distanceMetres)) return;
+    this.pendingThunder = undefined;
+    this.play(thunderVoice(strike.distanceMetres), 1, strike.pan, this.thunder);
+  }
+
+  private makeVoice(voice: NatureVoice, destination: AudioNode): PlayingVoice {
+    let buffer = this.buffers.get(voice);
+    if (!buffer) {
+      const samples = renderNatureVoice(voice, this.context.sampleRate);
+      buffer = this.context.createBuffer(1, samples.length, this.context.sampleRate);
+      buffer.getChannelData(0).set(samples);
+      this.buffers.set(voice, buffer);
+    }
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    const gain = this.context.createGain();
+    const pan = this.context.createStereoPanner();
+    source.connect(gain).connect(pan).connect(destination);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      pan.disconnect();
+    };
+    return { source, gain, pan };
+  }
+
+  private play(voice: NatureVoice, level: number, pan: number, destination: AudioNode, rate = 1): void {
+    const nodes = this.makeVoice(voice, destination);
+    nodes.gain.gain.value = level;
+    nodes.pan.pan.value = pan;
+    nodes.source.playbackRate.value = rate;
+    nodes.source.start();
+  }
+
+  private loop(voice: 'insects' | 'leaves', level: number, pan: number): void {
+    let nodes = this.loops.get(voice);
+    if (level <= 0) {
+      if (!nodes) return;
+      const now = this.context.currentTime;
+      const end = now + FADE * 4;
+      nodes.gain.gain.setValueAtTime(nodes.gain.gain.value, now);
+      nodes.gain.gain.linearRampToValueAtTime(0, end);
+      nodes.source.stop(end);
+      this.loops.delete(voice);
+      return;
+    }
+    if (!nodes) {
+      nodes = this.makeVoice(voice, this.outdoors);
+      nodes.gain.gain.value = 0;
+      nodes.pan.pan.value = pan;
+      nodes.source.loop = true;
+      nodes.source.start();
+      this.loops.set(voice, nodes);
+    }
+    this.glide(nodes.gain.gain, level);
+    this.glide(nodes.pan.pan, pan);
+  }
+
+  private glide(param: AudioParam, target: number): void {
+    param.setTargetAtTime(target, this.context.currentTime, FADE);
+  }
+}
