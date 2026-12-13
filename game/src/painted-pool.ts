@@ -84,7 +84,7 @@ export interface PoolCaster {
   post?: boolean;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
   her?: boolean;
-  /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts SELF_LIT, unlit by the pipeline): the knee reads its light from white, not from the night's */
+  /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
   drawn?: boolean;
 }
 
