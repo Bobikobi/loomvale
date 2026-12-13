@@ -115,6 +115,15 @@ export function pieceAt(p: AirPiece, spec: AirSpec, now: number): { x: number; y
   return { x: p.x + p.vx * t, y: p.y + p.vy * t, alpha: across(spec.alpha, u) };
 }
 
+/**
+ * The column of a painted piece's own picture under column `lx` of the frame drawn: a swaying frame is padded alike on both sides of the piece.
+ * Undefined in the padding. (Its rows also shear by a few art px, which a soft light does not show.)
+ */
+export function pieceColumn(lx: number, frameWide: number, wide: number, flip: boolean): number | undefined {
+  const c = (flip ? frameWide - 1 - lx : lx) - ((frameWide - wide) >> 1);
+  return c >= 0 && c < wide ? c : undefined;
+}
+
 /** the share of the sun shaft's width a speck is born in, so its drift keeps it in the light */
 const IN_SHAFT = 0.65;
 

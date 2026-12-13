@@ -23,6 +23,7 @@ import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from '.
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir } from './painted-air';
+import { pieceColumn } from './air-core';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -4303,40 +4304,100 @@ export class PaintedMount {
   }
 
   private air?: PaintedAir;
+  /** this frame's standing sprites that are not the painting's pieces (people, animals, kit props), listed when the first lit speck asks */
+  private airActors?: Phaser.GameObjects.Sprite[];
+  private readonly airAsk = new Set<number>();
+  /** one pixel wide work: where a source image's pixel is read back */
+  private airPixel?: CanvasRenderingContext2D;
 
   private stepAir(time: number): void {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
     this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
+    this.airActors = undefined;
     this.air.step({ time, view: w.cameras.main.worldView, night: w.darkness >= 0.5, shaft: w.airShaft });
   }
 
-  /** Whether a painted piece, a woods tree or she, standing on a nearer row than `ground`, has a pixel over the world point. */
+  /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */
   private standsOver(x: number, y: number, ground: number): boolean {
     const p = this.world.player;
-    if (p.visible && p.depth > ground && p.frame) {
-      const b = p.getBounds();
-      if (b.contains(x, y)) {
-        const lx = Math.floor((x - b.x) / Math.abs(p.scaleX));
-        const ly = Math.floor((y - b.y) / Math.abs(p.scaleY));
-        if ((this.world.textures.getPixelAlpha(p.flipX ? p.frame.cutWidth - 1 - lx : lx, ly, p.texture.key, p.frame.name) ?? 0) > 127) return true;
-      }
-    }
+    if (p.visible && p.depth > ground && this.spriteOver(p, x, y)) return true;
+    for (const o of (this.airActors ??= this.standingActors())) if (o.depth > ground && this.spriteOver(o, x, y)) return true;
+    if (this.wallOver(x, y, ground)) return true;
     const pieces = this.sprites.length;
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < pieces + woods.length; k++) {
       const s = k < pieces ? this.sprites[k]! : woods[k - pieces]!;
-      if (!s.visible || s.depth <= ground) continue;
+      // a fire ring with a fire built on it is drawn at no opacity (hearthBuilt)
+      if (!s.visible || s.alpha === 0 || s.depth <= ground) continue;
       // the box first: it is asked of every nearer piece for every lit speck, every frame, so it allocates nothing
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
       if (x < left || y < top || x >= left + s.displayWidth || y >= top + s.displayHeight) continue;
       const o = k < pieces ? this.spriteObj[k]! : undefined;
-      let lx = Math.floor((x - left) * ART);
+      const lx = Math.floor((x - left) * ART);
       const ly = Math.floor((y - top) * ART);
-      if (s.flipX) lx = Math.round(s.displayWidth * ART) - 1 - lx;
-      if ((o ? this.alphaAt(o, ly, lx) : this.woods!.alphaAt(s, ly, lx)) > 127) return true;
+      const wide = Math.round(s.displayWidth * ART);
+      // a swaying piece's frame is padded on both sides, and its own picture knows nothing of the padding
+      const c = o ? pieceColumn(lx, wide, o.w, s.flipX) : s.flipX ? wide - 1 - lx : lx;
+      if (c === undefined) continue;
+      if ((o ? this.alphaAt(o, ly, c) : this.woods!.alphaAt(s, ly, c)) > 127) return true;
+    }
+    return false;
+  }
+
+  /** What stands in the y order and is drawn plainly, other than her and the painting: the same range the walls' strips cover (stepStrips). */
+  private standingActors(): Phaser.GameObjects.Sprite[] {
+    const w = this.world;
+    return (w.children.list as Phaser.GameObjects.Sprite[]).filter((o) => {
+      const key = o.texture?.key;
+      if (!key || o === w.player || !o.visible || o.alpha < 0.5 || o.rotation !== 0 || o.blendMode !== Phaser.BlendModes.NORMAL) return false;
+      if (o.depth < STRIP_DEPTH_MIN || o.depth >= STRIP_DEPTH_MAX) return false;
+      // the painting's own are not listed: its pieces are asked below, its walls above, and a light shows through blades of grass
+      return key !== WOODS_KEY && !key.startsWith('painted:') && !key.startsWith('fx-') && !key.startsWith('senses-');
+    });
+  }
+
+  /** Whether a sprite's frame has a solid pixel over the world point. */
+  private spriteOver(o: Phaser.GameObjects.Sprite, x: number, y: number): boolean {
+    const wide = o.displayWidth;
+    const high = o.displayHeight;
+    const left = o.x - wide * o.originX;
+    const top = o.y - high * o.originY;
+    if (!o.frame || x < left || y < top || x >= left + wide || y >= top + high) return false;
+    const lx = Math.floor((x - left) / Math.abs(o.scaleX));
+    const ly = Math.floor((y - top) / Math.abs(o.scaleY));
+    return this.sourceAlpha(o.frame, o.flipX ? o.frame.cutWidth - 1 - lx : lx, ly) > 127;
+  }
+
+  /**
+   * The alpha of a frame's pixel, read from its source image (0 outside the frame). The engine's own getPixelAlpha answers nothing for a
+   * bitmap source, which is what a streamed land's layers are.
+   */
+  private sourceAlpha(frame: Phaser.Textures.Frame, x: number, y: number): number {
+    const img = frame.source.image as unknown;
+    if (x < 0 || y < 0 || x >= frame.cutWidth || y >= frame.cutHeight) return 0;
+    if (!(img instanceof ImageBitmap || img instanceof HTMLCanvasElement || img instanceof HTMLImageElement)) return 0;
+    const g = (this.airPixel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!);
+    g.clearRect(0, 0, 1, 1);
+    g.drawImage(img, frame.cutX + x, frame.cutY + y, 1, 1, 0, 0, 1, 1);
+    return g.getImageData(0, 0, 1, 1).data[3]!;
+  }
+
+  /** Whether a wall or a fence on a nearer row has a pixel over the world point: a lit speck is over the depth the walls' strips are laid at, so it asks them itself. */
+  private wallOver(x: number, y: number, ground: number): boolean {
+    const occ = this.occ;
+    if (!occ) return false;
+    const [ox, oy] = this.origin;
+    const px = (x - ox) * ART;
+    const py = (y - oy) * ART;
+    this.airAsk.clear();
+    occ.query(px, py, px + 1, py + 1, ground - oy, ART, this.airAsk);
+    for (const id of this.airAsk) {
+      const unit = occ.unitOf(id);
+      const key = layerKey(unit, 'walls');
+      if (this.unitImgs.has(key) && this.sourceAlpha(this.world.textures.getFrame(key), Math.floor(px - unit.x), Math.floor(py - unit.y)) > 127) return true;
     }
     return false;
   }

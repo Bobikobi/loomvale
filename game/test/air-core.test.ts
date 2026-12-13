@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { AirFlight, birth, DUST, FLY, MOTE, pieceAt, shaftSpot } from '../src/air-core';
+import { AirFlight, birth, DUST, FLY, MOTE, pieceAt, pieceColumn, shaftSpot } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -77,5 +77,18 @@ describe('a flight', () => {
     expect(flight.slots.filter(Boolean)).toHaveLength(1);
     flight.step(MOTE.life[1] + 1, false, () => [0, 0]);
     expect(flight.slots.filter(Boolean)).toHaveLength(0);
+  });
+});
+
+describe('a covering piece that sways', () => {
+  test('is read through the padding of its wind frame, both ways round', () => {
+    // a piece 10 wide leaning up to 3: its frame is 16, three columns of nothing on each side
+    expect(pieceColumn(3, 16, 10, false)).toBe(0);
+    expect(pieceColumn(12, 16, 10, false)).toBe(9);
+    expect(pieceColumn(12, 16, 10, true)).toBe(0);
+    for (const lx of [0, 2, 13, 15]) expect(pieceColumn(lx, 16, 10, false)).toBeUndefined();
+    // a still piece's frame is its own width
+    expect(pieceColumn(4, 10, 10, false)).toBe(4);
+    expect(pieceColumn(4, 10, 10, true)).toBe(5);
   });
 });
