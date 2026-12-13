@@ -22,6 +22,8 @@ interface Entry {
 
 export class PaintedWindows {
   readonly entries: Entry[] = [];
+  /** the depth a pane lies at on a piece that is drawn row by row (painted-stand-draw.ts `over`); nothing for a piece drawn by its sprite */
+  depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
   /** each house's place among the land's houses, so the land holds the night's profile (light.ts HouseRank) */
   private readonly ranks: Map<string, HouseRank>;
 
@@ -55,7 +57,7 @@ export class PaintedWindows {
       if (!e.img) continue;
       const show = a > 0 && !!key && e.spr.visible;
       e.img.setVisible(show);
-      if (show) e.img.setAlpha(a).setDepth(e.spr.depth + 0.03);
+      if (show) e.img.setAlpha(a).setDepth((this.depthOver?.(e.win.obj, ...e.win.box) ?? e.spr.depth) + 0.03);
     }
   }
 

@@ -4840,7 +4840,7 @@ export class WorldScene extends Phaser.Scene {
       if (!maps) continue;
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
-      const covers = this.coversOf(p.spr, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
+      const covers = this.coversOf(p.spr, b, p.coverFrom).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
       out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true });
     }
     return out;
@@ -4850,11 +4850,12 @@ export class WorldScene extends Phaser.Scene {
    * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
    * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
    */
-  private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle): NonNullable<PoolCaster['covers']> {
+  private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
     const out: (CasterCover & { key: string })[] = [];
     const alphas = (this.frameAlpha ??= new FrameAlpha());
-    const lo = p.depth;
-    const hi = Math.min(DEPTH.mist, p.depth + 8 * T);
+    // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
+    const lo = from;
+    const hi = Math.min(DEPTH.mist, from + 8 * T);
     // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
     let near = this.coverNear.get(p);
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
@@ -4869,7 +4870,7 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const o of near.list) {
       const d = o.depth;
-      if (d <= lo || d >= hi || !o.visible || !o.active) continue;
+      if (d <= lo || d >= hi || !o.visible || !o.active || app.painted?.stand?.isOf(o, p)) continue;
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);

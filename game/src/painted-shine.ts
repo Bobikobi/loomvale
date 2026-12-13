@@ -63,6 +63,14 @@ export class PaintedShine {
     }
   }
 
+  /** the depth a glint lies at on a piece that is drawn row by row (painted-stand-draw.ts `over`); nothing for a piece drawn by its sprite */
+  depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
+
+  private under(e: Entry): number {
+    const { obj, rect } = e.piece;
+    return this.depthOver?.(obj, rect.x, rect.y, rect.x + rect.w, rect.y + rect.h) ?? e.spr.depth;
+  }
+
   /**
    * Once a frame: each glint's alpha and colour from the hour (`elev`, `sun`), and `s(x, y)` the sun strength where the piece stands. `on` false (the shine held off, or the sun down) hides them all.
    */
@@ -87,7 +95,7 @@ export class PaintedShine {
         const h = on && view ? standAlpha(e.piece.cls, elev, sun, here) : 0;
         const up = h > 0.02 && !!key && e.spr.visible;
         e.stand.setVisible(up);
-        if (up) e.stand.setAlpha(h).setTint(e.piece.cls === 'metal' ? iron : lit).setDepth(e.spr.depth + 0.015);
+        if (up) e.stand.setAlpha(h).setTint(e.piece.cls === 'metal' ? iron : lit).setDepth(this.under(e) + 0.015);
       }
       if (e.band) {
         let pos = -1;
@@ -103,7 +111,7 @@ export class PaintedShine {
           : Math.min(1, bandAlpha(e.piece.cls, elev, sun, here) * lift);
         const up = b > 0.002 && !!key && e.spr.visible;
         e.band.setVisible(up);
-        if (up) e.band.setFrame(Math.round(pos * (SWEEP.frames - 1))).setAlpha(b).setTint(lantern ? 0xfffffa : tint).setDepth(e.spr.depth + 0.02);
+        if (up) e.band.setFrame(Math.round(pos * (SWEEP.frames - 1))).setAlpha(b).setTint(lantern ? 0xfffffa : tint).setDepth(this.under(e) + 0.02);
       }
       if (!e.img) continue;
       // a post's older still line takes its side from a coarser reading of the sun and at midday lies on the shade edge: the standing line takes its place
@@ -111,7 +119,7 @@ export class PaintedShine {
       e.img.setVisible(show);
       if (!show) continue;
       // the sprite's depth moves (a low piece sinks under the figure beside it): the glint goes with it
-      e.img.setAlpha(a).setTint(tint).setDepth(e.spr.depth + 0.01);
+      e.img.setAlpha(a).setTint(tint).setDepth(this.under(e) + 0.01);
       this.shown[e.piece.cls] = Math.max(this.shown[e.piece.cls]!, a);
     }
   }

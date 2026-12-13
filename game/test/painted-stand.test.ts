@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+
+import { describe, expect, test } from 'vitest';
+
+import { type Pieces } from '../src/painted-pieces.js';
+import { type PieceStand, type Stands, groundAt, groundMap, parseStands, standRects } from '../src/painted-stand.js';
+
+/** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
+const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
+  w: number;
+  h: number;
+  cases: { name: string; foot: number; stand: PieceStand | null; g: number[][] }[];
+};
+
+describe('the ground row a pixel stands over', () => {
+  test.each(cases)('$name', ({ foot, stand, g }) => {
+    const got = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => groundAt(stand ?? undefined, foot, x, y) ?? -1));
+    expect(got).toEqual(g);
+  });
+});
+
+describe('the rectangles a piece is drawn again in', () => {
+  // a picture with holes: every third pixel of a diagonal is undrawn
+  const drawn = (x: number, y: number): boolean => (x + y) % 3 !== 0;
+
+  test.each(cases)('$name: every drawn pixel with a ground row once, under its own row', ({ foot, stand }) => {
+    const g = groundMap(stand ?? undefined, foot, w, h);
+    const seen = new Int16Array(w * h).fill(-1);
+    for (const r of standRects(g, w, h, drawn)) {
+      for (let y = r.y; y < r.y + r.h; y++) {
+        for (let x = r.x; x < r.x + r.w; x++) {
+          if (!drawn(x, y)) continue;
+          expect(seen[y * w + x], `${x},${y} taken twice`).toBe(-1);
+          seen[y * w + x] = r.g;
+        }
+      }
+    }
+    const want = Array.from(g, (row, k) => (drawn(k % w, Math.floor(k / w)) ? row : -1));
+    expect(Array.from(seen)).toEqual(want);
+  });
+
+  test('neighbours of one row are one rectangle, across undrawn pixels', () => {
+    expect(standRects(groundMap(undefined, 9, 8, 8), 8, 8, drawn)).toEqual([{ x: 0, y: 0, w: 8, h: 8, g: 9 }]);
+  });
+});
+
+describe("a land's stand file", () => {
+  const good: PieceStand = { base: [[0, 4], [9, 6]], parts: [{ box: [1, 1, 3, 3], ground: 7 }], flat: [[[0, 5], [9, 5], [9, 9]]] };
+  const file = (pieces: unknown) => ({ format: 1, scene: 'land', pieces });
+
+  test('keeps a sound entry as it is', () => {
+    expect(parseStands(file({ '000000000001': good }), 'land')).toEqual(file({ '000000000001': good }));
+  });
+
+  test('a bad entry costs its own piece only', () => {
+    const bad = {
+      short: good,
+      '000000000002': { base: [[4, 1], [4, 2]] },
+      '000000000003': { parts: [{ box: [3, 0, 1, 2], ground: 4 }] },
+      '000000000004': { flat: [[[0, 0], [1, 1]]] },
+      '000000000005': {},
+    };
+    expect(Object.keys(parseStands(file({ ...bad, '000000000001': good }), 'land')!.pieces)).toEqual(['000000000001']);
+  });
+
+  test('is not read for another land or another format', () => {
+    expect(parseStands(file({}), 'other')).toBeUndefined();
+    expect(parseStands({ ...file({}), format: 2 }, 'land')).toBeUndefined();
+    expect(parseStands(file([]), 'land')).toBeUndefined();
+  });
+});
+
+describe("the valley's stand file", () => {
+  const file = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../painted/${path}`, import.meta.url), 'utf8')) as T;
+  const raw = file<Stands>('valley-v1.stand.json');
+
+  test('names pieces of the land only, and the reader drops nothing of it', () => {
+    const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
+    expect(Object.keys(raw.pieces).filter((id) => !known.has(id))).toEqual([]);
+    expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
+  });
+});
