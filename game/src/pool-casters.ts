@@ -907,6 +907,9 @@ export function shadeLut(passes: number): Uint8Array {
 export interface PoolBoxTexels {
   u32: Uint32Array;
   at: readonly [number, number];
+  /** the pieces' shadows already laid into the box (contact step 3): their share per texel, and the texel before it */
+  share?: Uint8Array;
+  clean?: Uint32Array;
 }
 
 /**
@@ -959,8 +962,11 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
         const bx = gx - (box.at[0] - half);
         const by = gy - (box.at[1] - half);
         if (bx < 0 || by < 0 || bx >= size || by >= size) continue;
-        const t = box.u32[by * size + bx]!;
-        const o = (q[k]?.[j * w + i] ?? 0) * 256;
+        const bi = by * size + bx;
+        // over a piece's shadow in the same light the shares do not add: the most of the two, on the texel as it was before the piece's
+        const ps = box.share?.[bi] ?? 0;
+        const t = ps ? box.clean![bi]! : box.u32[bi]!;
+        const o = Math.max(q[k]?.[j * w + i] ?? 0, ps) * 256;
         r = Math.max(r, lut[o + (t & 0xff)]!);
         g = Math.max(g, lut[o + ((t >>> 8) & 0xff)]!);
         b = Math.max(b, lut[o + ((t >>> 16) & 0xff)]!);

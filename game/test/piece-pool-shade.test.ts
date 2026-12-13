@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { NIGHT_LIGHT_HIGH, heightLength, herSuns } from '../src/her-shadow';
+import { NIGHT_LIGHT_HIGH, SHARE_STEPS, heightLength, herSuns } from '../src/her-shadow';
 import { CASTER_LIGHT, PAINTED_POOL } from '../src/light';
-import { SHARE_STEPS } from '../src/her-shadow';
 import { shadeGroups, shadeLut, shadePatch } from '../src/pool-casters';
 
 // Contact step 3 (track #1204, the manager's rulings of 13.12): every standing thing casts in the night pool from each light that reaches it, the way she does, and a shadow's
@@ -58,5 +57,29 @@ describe('shades in groups, composed per group', () => {
     expect(px(8)).toBe(one.u32[0]! & 0xff);
     expect(px(10)).toBe(0);
     expect(px(12)).toBe(0);
+  });
+  test('her shade over a piece\'s shadow already in the box takes the stronger share, on the texel as it was before it', () => {
+    const size = 8;
+    const grey = (v: number) => (0xff000000 | (v << 16) | (v << 8) | v) >>> 0;
+    const lut = shadeLut(PAINTED_POOL.passes);
+    const halfOf = (v: number) => lut[(SHARE_STEPS / 2) * 256 + v]!;
+    // the box holds a piece's half shadow over its left half: there the texel shows darkened, and the clean one is kept
+    const share = new Uint8Array(size * size);
+    const clean = new Uint32Array(size * size);
+    const u32 = new Uint32Array(size * size).fill(grey(200));
+    for (let i = 0; i < size * size; i++) if (i % size < 4) {
+      share[i] = SHARE_STEPS / 2;
+      clean[i] = grey(200);
+      u32[i] = grey(halfOf(200));
+    }
+    const boxes = [{ u32, at: [10, 10] as const, share, clean }];
+    // her half shade across the row: over the piece's half it stays a half, past it it is a half on the lit texel
+    const p = shadePatch(boxes, size, [{ k: 0, x: 6, y: 8, w: 8, h: 1, s: new Uint8Array(8).fill(SHARE_STEPS / 2) }], lut)!;
+    const px = (x: number) => p.u32[x - p.x]! & 0xff;
+    expect(px(7)).toBe(halfOf(200));
+    expect(px(12)).toBe(halfOf(200));
+    // a whole shade over it is whole
+    const q = shadePatch(boxes, size, [{ k: 0, x: 6, y: 8, w: 2, h: 1, s: new Uint8Array(2).fill(SHARE_STEPS) }], lut)!;
+    expect(q.u32[0]! & 0xff).toBe(lut[SHARE_STEPS * 256 + 200]!);
   });
 });
