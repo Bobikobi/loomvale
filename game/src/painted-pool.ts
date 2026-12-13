@@ -440,7 +440,14 @@ export class PaintedPool {
         const r = ct.raster!;
         // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
         const ps = herSuns(cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, world.night, Math.max(1, r.foot - r.y) / ART);
-        for (const e of this.herShadesOf(ct, ps, world.shadowBlur ?? 0)) shades.push({ ...e, of: c });
+        for (const e of this.herShadesOf(ct, ps, world.shadowBlur ?? 0)) {
+          // a light set in the piece itself (a house's own window) throws no shadow of it: the light stands inside its body, and the shade would fall over its own wall
+          const l = lights[e.li]!;
+          const lx = Math.round((l.x - landOx) * ART);
+          const ly = Math.round((l.y - landOy) * ART);
+          if (lx >= r.x && lx < r.x + r.w && ly >= r.y && ly <= r.foot) continue;
+          shades.push({ ...e, of: c });
+        }
         if (cs.by) this.laid.add(cs.by);
       }
     }
