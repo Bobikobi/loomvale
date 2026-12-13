@@ -186,14 +186,15 @@ export class PaintedStand {
   }
 
   /**
-   * The depth just above the rectangles of the face under a box of piece `i` (painted-stand.ts faceRow; its own art px, x1 and y1 exclusive): where a light laid on the
+   * The depth just above the rectangles a light lies on. Over the whole piece (a glint on wet stone, on iron) it is above every row of it; otherwise above the rectangles of the face under a box of piece `i` (painted-stand.ts faceRow; its own art px, x1 and y1 exclusive): where a light laid on the
    * piece's picture (a lit pane, a glint) is drawn, over the pixels it lies on and under a body that stands in front of them. Nothing when the piece is drawn by its
    * sprite alone.
    */
   over(i: number, x0: number, y0: number, x1: number, y1: number): number | undefined {
     const e = this.byRows(i);
     if (!e) return undefined;
-    const g = faceRow(e.rects!, x0, y0, x1, y1);
+    const whole = x0 <= 0 && y0 <= 0 && x1 >= e.o.w && y1 >= e.o.h;
+    const g = whole ? e.rects!.reduce((m, r) => Math.max(m, r.g), -1) : faceRow(e.rects!, x0, y0, x1, y1);
     return g < 0 ? this.low : this.depthAt(e.o, g);
   }
 

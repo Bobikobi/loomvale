@@ -121,3 +121,17 @@ describe('the row a light on a piece takes', () => {
     expect(faceRow(rects, 40, 40, 44, 44)).toBe(-1);
   });
 });
+
+describe("the land's own readings", () => {
+  const data = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../painted/valley-v1.${name}.json`, import.meta.url), 'utf8')) as T;
+  const stands = parseStands(data('stand'), 'valley-v1')!;
+  const { openings } = data<{ openings: Record<string, { kind: string; box: [number, number, number, number] }[]> }>('openings');
+  const windows = Object.entries(stands.pieces).flatMap(([id, st]) => (openings[id] ?? []).filter((e) => e.kind === 'window').map((e) => [id, st, e.box] as const));
+
+  // a part's box that takes in a window would draw its wall's pixels as a nearer thing: over the lit pane, and over a body before the wall
+  test.each(windows)('%s: no nearer part reaches into a window', (_id, st, [x0, y0, x1, y1]) => {
+    const wall = groundAt({ base: st.base! }, -1, (x0 + x1) >> 1, y0)!;
+    const near = (st.parts ?? []).filter((p) => p.box[0] <= x1 && p.box[2] >= x0 - 1 && p.box[1] <= y1 && p.box[3] >= y0 - 1 && p.ground > wall + 3);
+    expect(near).toEqual([]);
+  });
+});
