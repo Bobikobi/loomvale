@@ -40,6 +40,14 @@ describe('parseOpenings', () => {
     expect(p.openings['0123456789ab']).toEqual([good]);
   });
 
+  test('a pane on anything but a window, and a place in the pane list taken twice, are trimmed: no two panes tie', () => {
+    const second = { ...good, box: [10, 2, 14, 6], pane: 1 };
+    const p = parseOpenings(raw([good, { ...good, kind: 'door', pane: 2 }, { ...second, pane: 0 }, second]), 'x')!;
+    expect(p.openings['0123456789ab']).toEqual([good, second]);
+    const across = parseOpenings(raw([good], { '0123456789ac': [{ ...good, pane: 0 }, second] }), 'x')!;
+    expect(across.openings['0123456789ac']).toEqual([second]);
+  });
+
   test('a file that is not the land\'s, or has no table, is refused as a whole', () => {
     expect(parseOpenings(raw([good]), 'y')).toBeUndefined();
     expect(parseOpenings({ format: 2, scene: 'x', openings: {} }, 'x')).toBeUndefined();

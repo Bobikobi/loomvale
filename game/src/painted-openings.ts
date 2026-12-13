@@ -45,22 +45,30 @@ function opening(o: unknown): Opening | undefined {
   const [x0, y0, x1, y1] = e.box as number[];
   if (x0! < 0 || y0! < 0 || x1! <= x0! || y1! <= y0!) return undefined;
   if (e.step !== null && !ints(e.step, 2)) return undefined;
-  if (e.pane !== undefined && !(int(e.pane) && e.pane >= 0)) return undefined;
+  if (e.pane !== undefined && !(int(e.pane) && e.pane >= 0 && e.kind === 'window')) return undefined;
   return e as Opening;
 }
 
 /**
  * The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's when `scene` is given, no table of pieces). A piece id that is not 12 hex
- * and an opening of a shape this reader does not know are left out one by one: a bad row costs its own pane or door, never the rest of the land's.
+ * and an opening of a shape this reader does not know (a `pane` on anything but a window included) are left out one by one: a bad row costs its own pane or door, never the rest of the
+ * land's. A place in the pane list taken twice keeps its first window (in the file's order) and drops the later ones, so two panes never tie on a place and the order stays the file's.
  */
 export function parseOpenings(raw: unknown, scene?: string): Openings | undefined {
   const p = raw as Partial<Openings> | null;
   if (!p || p.format !== 1 || typeof p.scene !== 'string' || (scene !== undefined && p.scene !== scene)) return undefined;
   if (!p.openings || typeof p.openings !== 'object' || Array.isArray(p.openings)) return undefined;
   const out: Record<string, Opening[]> = {};
+  const taken = new Set<number>();
   for (const [id, list] of Object.entries(p.openings)) {
     if (!ID.test(id) || !Array.isArray(list)) continue;
-    const ok = (list as unknown[]).map(opening).filter((o): o is Opening => o !== undefined);
+    const ok = (list as unknown[]).map(opening).filter((o): o is Opening => {
+      if (o === undefined) return false;
+      if (o.pane === undefined) return true;
+      if (taken.has(o.pane)) return false;
+      taken.add(o.pane);
+      return true;
+    });
     if (ok.length) out[id] = ok;
   }
   return { format: 1, scene: p.scene, openings: out };
