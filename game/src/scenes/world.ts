@@ -133,7 +133,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookGap, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -3641,12 +3641,12 @@ export class WorldScene extends Phaser.Scene {
         this.turnPace.reset();
       }
       // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); while it turns the body walks the way it is drawn facing, and
-      // from rest it waits until the facing is within a step of the thumb, so it never sets off the wrong way
+      // from rest it waits until the facing has arrived (30 ms a step, 60 ms for a quarter turn), so the first step is drawn in the way it goes and never sets off the wrong way
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
       const drawn = this.lookOf(s);
       const want = held ? facing8For(ask.dir, drawn) : undefined;
       paced = this.turnPace.step(drawn, want, delta, this.ramp.speed === 0);
-      const ready = this.ramp.speed > 0 || (want !== undefined && lookGap(paced, want) <= 45);
+      const ready = this.ramp.speed > 0 || (want !== undefined && paced === want);
       const v0 = this.ramp.speed;
       this.frameMs = delta;
       const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);

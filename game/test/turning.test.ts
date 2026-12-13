@@ -179,7 +179,7 @@ describe('the body walks the stick at any angle once the facing has arrived', ()
     for (let t = 0; t < ms; t += frame) {
       const want = facing8For(stick, look);
       look = pace.step(look, want, frame, ramp.speed === 0);
-      const ready = ramp.speed > 0 || lookGap(look, want) <= 45;
+      const ready = ramp.speed > 0 || look === want;
       const speed = ramp.step(stick, ready ? 175.8 : 0, frame, 175.8);
       looks.push(look);
       turning.push(pace.pending !== undefined || look !== want);
@@ -223,5 +223,16 @@ describe('the body walks the stick at any angle once the facing has arrived', ()
 
   test('a stop keeps the last direction it walked', () => {
     expect(driveFor('down_right', undefined, undefined, [0.866, 0.5])).toEqual([0.866, 0.5]);
+  });
+
+  test('from rest she sets off only once the facing has arrived, so no moving frame is drawn in the wrong view', () => {
+    for (const [from, stick] of [['down', 180], ['down', 90 + 90], ['up', 0], ['right', 90]] as const) {
+      const { looks, drives, turning } = hold(stick, 600, 16.7, from);
+      const first = drives.findIndex((v) => v[0] !== 0 || v[1] !== 0);
+      expect(first).toBeGreaterThan(0);
+      expect(turning[first]).toBe(false);
+      // the way it is drawn is the way pressed (nearest of the eight) from its first moving frame
+      expect(looks[first]).toBe(facing8For([Math.cos((stick * Math.PI) / 180), Math.sin((stick * Math.PI) / 180)], from));
+    }
   });
 });
