@@ -85,7 +85,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     if (l.held || l.radius <= 0) continue;
     const dx = x - l.x;
     const dy = y - l.y;
-    // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep): she casts from a light whose pool holds her
+    // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): she casts from a light whose pool holds her
     const d = Math.hypot(dx, dy / SQUASH);
     const r = l.radius / 4;   // the pool's radius is in art px, the world's in px
     if (d < HER_SHADOW.post || d >= r) continue;
