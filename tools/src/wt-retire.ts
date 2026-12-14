@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -85,6 +85,28 @@ async function archivable(path: string): Promise<string[]> {
   return kept.sort();
 }
 
+/** A lane's live log (STATE*.md, HANDOVER*.md) written less than this long ago means the worktree still has an owner at work. */
+const LIVE_MS = 24 * 3600 * 1000;
+
+/** The live logs of a worktree: every STATE*.md and HANDOVER*.md under its `.scratch`, modified in the last 24 hours (a lane keeps one while it works; 14.12: a retire took depth-light's). */
+function liveLogs(path: string, now = Date.now()): string[] {
+  const found: string[] = [];
+  const walk = (dir: string, depth: number): void => {
+    if (depth > 6) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!REMADE.has(entry.name)) walk(file, depth + 1);
+      } else if (entry.isFile() && /^(STATE|HANDOVER)[^/]*\.md$/.test(entry.name) && now - statSync(file).mtimeMs < LIVE_MS) {
+        found.push(file);
+      }
+    }
+  };
+  const scratch = join(path, '.scratch');
+  if (existsSync(scratch) && lstatSync(scratch).isDirectory()) walk(scratch, 0);
+  return found.sort();
+}
+
 /** `<archive>/wt-retire-<month><day>`: beside the repo's other archives on the data disk when there is one (WT_RETIRE_ARCHIVE_DIR moves it). */
 function archiveFolder(main: string): string {
   const now = new Date();
@@ -114,9 +136,19 @@ async function archive(path: string, files: string[], tar: string): Promise<void
 }
 
 async function retire(args: string[]): Promise<number> {
-  const [target, ...options] = args;
-  if (!target || target.startsWith('--') || options.some((option) => option !== '--dry' && option !== '--no-tar') || new Set(options).size !== options.length) {
-    throw new Error('Usage: pnpm wt:retire <worktree path> [--dry] [--no-tar]');
+  const [target, ...rest] = args;
+  const options: string[] = [];
+  let ownerOk: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    const option = rest[i] ?? '';
+    if (option === '--owner-ok') {
+      const lane = rest[++i];
+      if (!lane || lane.startsWith('--') || ownerOk !== undefined) ownerOk = '';
+      else ownerOk = lane;
+    } else options.push(option);
+  }
+  if (!target || target.startsWith('--') || ownerOk === '' || options.some((option) => option !== '--dry' && option !== '--no-tar') || new Set(options).size !== options.length) {
+    throw new Error('Usage: pnpm wt:retire <worktree path> [--dry] [--no-tar] [--owner-ok <lane>]');
   }
   const dry = options.includes('--dry');
   const noTar = options.includes('--no-tar');
@@ -162,6 +194,11 @@ async function retire(args: string[]): Promise<number> {
   }
 
   if (worktree.locked) throw new Error('Worktree is locked');
+  const live = liveLogs(path);
+  if (live.length > 0 && ownerOk === undefined) {
+    throw new Error(`A lane is still writing here (a STATE or HANDOVER log changed in the last 24 hours): ${live.join(' ')}. Ask its lane, then retire with --owner-ok <lane>`);
+  }
+  if (live.length > 0) writeSync(1, `Live log of ${ownerOk} overridden: ${live.join(' ')}\n`);
   if (status.length > 0) throw new Error('Worktree has untracked files');
   const entry = lstatSync(path);
   const linked = entry.isSymbolicLink();
