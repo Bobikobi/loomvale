@@ -1960,6 +1960,14 @@ export class PaintedMount {
     return id !== undefined && (this.openings?.openings[id]?.some((e) => e.kind === 'window') ?? false);
   }
 
+  /** The woods' trees and the sheet's maps, for the night's pool to light them as it lights the plate's pieces (painted-woods.ts maps); none on a land without woods. */
+  woodsCasters(): { sprites: readonly Phaser.GameObjects.Sprite[]; maps: SheetMaps } | undefined {
+    // `hold=nowoodspool` is a measure's lever: the before of the woods' pairs, the trees left to the ground's light
+    if (this.hold.has('nowoodspool')) return undefined;
+    const maps = this.woods?.maps();
+    return this.woods && maps ? { sprites: this.woods.sprites, maps } : undefined;
+  }
+
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
