@@ -18,6 +18,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
+import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
@@ -1164,6 +1165,29 @@ export class PaintedMount {
     return false;
   }
 
+  /** the thread grass and what it reads of the land */
+  private threads(): PaintedThreads {
+    const unitsOver = (x: number, y: number, w: number, h: number): StreamUnitMeta[] => (this.tiles?.units ?? []).filter((u) => u.x < x + w && u.x + u.w > x && u.y < y + h && u.y + u.h > y);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    return new PaintedThreads(ART, {
+      meadow: (sx, sy) => this.maskAt(sx, sy),
+      ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
+      ground: (x, y, w, h) => {
+        if (canvas.width < w) canvas.width = w;
+        if (canvas.height < h) canvas.height = h;
+        ctx.clearRect(0, 0, w, h);
+        for (const u of unitsOver(x, y, w, h)) ctx.drawImage(this.world.textures.get(layerKey(u, 'ground')).getSourceImage() as CanvasImageSource, u.x - x, u.y - y);
+        return { x, y, w, h, data: ctx.getImageData(0, 0, w, h).data };
+      },
+      shade: (sx, sy) => this.bladeShadeOf(sx, sy),
+      shadeVersion: () => this.world.cast?.version ?? 0,
+      wind: () => this.wind,
+      people: () => this.world.people ?? [],
+      mask: (frame) => this.blades?.maskOf(frame) ?? null,
+    });
+  }
+
   /** how much of the sun a shadow takes at a scene px, 0 to 1: the shadows' own copy of the unit, as the ground cover reads it (sampleShadeUnits) */
   private bladeShadeOf(sx: number, sy: number): number {
     const cast = this.world.cast;
@@ -1377,8 +1401,9 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key) });
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[] });
       this.blades.build(w, x, y);
+      if (!this.hold.has('nothreads')) this.blades.sow(this.threads());
     }
     if (this.woodsLoad) {
       this.woods = new PaintedWoods(this.woodsLoad, ART);

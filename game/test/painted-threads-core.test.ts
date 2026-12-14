@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CELL,
+  CHUNK,
+  HALF,
+  LEAN,
+  SHORT_H,
+  TALL_H,
+  Trail,
+  atlasLayout,
+  bareMask,
+  chunkThreads,
+  footColour,
+  restName,
+  seedAt,
+  shapes,
+  skirtSeeds,
+  stabLayers,
+  threadEdge,
+  tints,
+  type GroundReads,
+  type Patch,
+  type Seed,
+} from '../src/painted-threads-core';
+
+const flat = { mean: [60, 90, 30] as [number, number, number], span: [20, 24, 10] as [number, number, number] };
+const ground = (more: Partial<GroundReads> = {}): GroundReads => ({ meadow: () => true, bare: () => false, colour: () => flat, ...more });
+
+/** a patch of one colour with a block of another */
+function patch(w: number, h: number, base: number[], block?: { x: number; y: number; n: number; c: number[] }): Patch {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = block && x >= block.x && x < block.x + block.n && y >= block.y && y < block.y + block.n ? block.c : base;
+      data.set([c[0]!, c[1]!, c[2]!, 255], (y * w + x) * 4);
+    }
+  }
+  return { x: 0, y: 0, w, h, data };
+}
+
+describe('thread seeds', () => {
+  it('a chunk is made from its own cells alone, whatever else was made', () => {
+    const a = chunkThreads(3, 2, ground());
+    chunkThreads(4, 2, ground());
+    expect(chunkThreads(3, 2, ground())).toEqual(a);
+    expect(a.length).toBeGreaterThan(300);
+    for (const t of a) {
+      expect(t.x).toBeGreaterThanOrEqual(3 * CHUNK.w);
+      expect(t.x).toBeLessThan(4 * CHUNK.w);
+      expect(t.y).toBeGreaterThanOrEqual(2 * CHUNK.h);
+      expect(t.y).toBeLessThan(3 * CHUNK.h);
+    }
+  });
+
+  it('is farthest first, so a nearer thread is drawn over a farther one', () => {
+    const a = chunkThreads(0, 0, ground());
+    for (let i = 1; i < a.length; i++) expect(a[i]!.y).toBeGreaterThanOrEqual(a[i - 1]!.y);
+  });
+
+  it('a chunk holds a whole number of cells', () => {
+    expect(CHUNK.w % CELL.w).toBe(0);
+    expect(CHUNK.h % CELL.h).toBe(0);
+  });
+
+  it('grows 4 to 14 px and never off the meadow or over bare ground', () => {
+    const half = ground({ meadow: (x) => x < 64, bare: (_x, y) => y < 40 });
+    const a = chunkThreads(0, 0, half);
+    expect(a.length).toBeGreaterThan(20);
+    for (const t of a) {
+      expect(t.h).toBeGreaterThanOrEqual(SHORT_H[0]);
+      expect(t.h).toBeLessThanOrEqual(TALL_H[1]);
+      expect(t.x).toBeLessThan(64);
+      // no row of it, foot to tip, stands in the bare strip
+      expect(t.y - (t.h - 1)).toBeGreaterThanOrEqual(40);
+    }
+  });
+
+  it('a seed names a shape of its own height', () => {
+    const list = shapes().list;
+    for (let cy = 0; cy < 60; cy++) {
+      for (let cx = 0; cx < 60; cx++) {
+        const s = seedAt(cx, cy);
+        if (s) expect(list[s.shape]!.dx.length).toBe(s.h);
+      }
+    }
+  });
+});
+
+describe('the ground under a thread', () => {
+  it('takes pale stone and bare earth as bare, the meadow greens not, and a lone speck not', () => {
+    const green = [62, 92, 34];
+    expect([...bareMask(patch(12, 12, green))].some(Boolean)).toBe(false);
+    const stone = bareMask(patch(12, 12, green, { x: 4, y: 4, n: 3, c: [170, 165, 150] }));
+    expect(stone[5 * 12 + 5]).toBe(1);
+    // and the px round it
+    expect(stone[3 * 12 + 5]).toBe(1);
+    expect(stone[1 * 12 + 5]).toBe(0);
+    expect([...bareMask(patch(12, 12, green, { x: 5, y: 5, n: 1, c: [220, 220, 210] }))].some(Boolean)).toBe(false);
+  });
+
+  it('gives its mean and the difference of its light and dark px', () => {
+    const c = footColour(patch(5, 5, [40, 60, 20], { x: 0, y: 0, n: 3, c: [80, 100, 40] }), 2, 2);
+    expect(c.mean[0]).toBeCloseTo((9 * 80 + 16 * 40) / 25);
+    expect(c.span[1]).toBeCloseTo(40);
+  });
+
+  it('a thread is darker at the foot than at the tip, round the ground mean', () => {
+    const t = chunkThreads(0, 0, ground())[0]!;
+    const [lo, hi] = tints(t, 1);
+    const green = (v: number): number => (v >> 8) & 255;
+    expect(green(lo)).toBeLessThan(90);
+    expect(green(hi)).toBeGreaterThan(90);
+  });
+});
+
+describe('the atlas', () => {
+  const a = atlasLayout(1024);
+
+  it('holds every shape at every lean, in the order the shader counts them', () => {
+    const n = shapes().list.length;
+    expect(a.frames.length).toBe(n * (2 * LEAN + 1));
+    for (let id = 0; id < n; id++) {
+      const rest = a.frames.findIndex((f) => f.name === restName(id));
+      for (let k = -LEAN; k <= LEAN; k++) expect(a.frames[rest + k]!.name).toBe(`${id}:${k}`);
+    }
+  });
+
+  it('frames stay on the sheet and apart, and a lean never leaves its frame', () => {
+    const taken = new Uint8Array(a.w * a.h);
+    for (const f of a.frames) {
+      expect(f.x + f.w).toBeLessThanOrEqual(a.w);
+      expect(f.y + f.h).toBeLessThanOrEqual(a.h);
+      for (let y = f.y; y < f.y + f.h; y++) {
+        for (let x = f.x; x < f.x + f.w; x++) {
+          expect(taken[y * a.w + x]).toBe(0);
+          taken[y * a.w + x] = 1;
+        }
+      }
+      expect(f.cols[0]).toBe(HALF);
+      for (const c of f.cols) expect(c >= 0 && c < f.w).toBe(true);
+    }
+    expect(a.h).toBeLessThanOrEqual(1024);
+  });
+});
+
+describe('the layers', () => {
+  it('every item lands in one layer strictly inside its window', () => {
+    let n = 7;
+    const rnd = (): number => (n = (n * 48271) % 2147483647) / 2147483647;
+    const items = Array.from({ length: 300 }, () => {
+      const lb = Math.floor(rnd() * 500);
+      return { lb, ub: rnd() < 0.5 ? Infinity : lb + 1 + Math.floor(rnd() * 60) };
+    });
+    const layers = stabLayers(items);
+    expect(layers.reduce((s, l) => s + l.items.length, 0)).toBe(items.length);
+    for (const l of layers) {
+      for (const q of l.items) {
+        expect(l.depth).toBeGreaterThan(q.lb);
+        expect(l.depth).toBeLessThan(q.ub);
+      }
+    }
+  });
+
+  it('one layer is enough for items that can share a depth', () => {
+    expect(stabLayers([{ lb: 10, ub: Infinity }, { lb: 30, ub: Infinity }, { lb: 20, ub: 40 }])).toHaveLength(1);
+    expect(stabLayers([{ lb: 10, ub: 20 }, { lb: 30, ub: 40 }])).toHaveLength(2);
+  });
+
+  it('an item with no side left takes no layer', () => {
+    expect(stabLayers([{ lb: 20, ub: 10 }])).toHaveLength(0);
+  });
+
+  it('keeps inside a window thinner than its own step', () => {
+    const [l] = stabLayers([{ lb: 5, ub: 5.00002 }]);
+    expect(l!.depth).toBeGreaterThan(5);
+    expect(l!.depth).toBeLessThan(5.00002);
+  });
+});
+
+describe('the cut at the feet', () => {
+  const stand = (h: number): Seed[] => {
+    const shape = shapes().of.values().next().value!;
+    return Array.from({ length: 40 }, (_, i) => ({ x: 80 + i, y: 200, h, shape }));
+  };
+  const hidden = (h: number, capH?: number): number => {
+    const e = threadEdge(stand(h), { ax: 100, ay: 200, hw: 8 }, capH)!;
+    const c = 100 - e.x0;
+    return 200 - e.tips[c]!;
+  };
+
+  it('hides about 11 px in tall grass and about 4 in short, ragged by a few', () => {
+    expect(hidden(11)).toBeGreaterThanOrEqual(8);
+    expect(hidden(11)).toBeLessThanOrEqual(12);
+    expect(hidden(5)).toBeGreaterThanOrEqual(1);
+    expect(hidden(5)).toBeLessThanOrEqual(6);
+  });
+
+  it('goes no higher than a creature may be hidden', () => {
+    expect(hidden(13, 5)).toBeLessThanOrEqual(5 + 1);
+  });
+
+  it('cuts nothing where no thread stands by the feet', () => {
+    expect(threadEdge(stand(11), { ax: 100, ay: 230, hw: 8 })).toBeUndefined();
+    expect(threadEdge([], { ax: 100, ay: 200, hw: 8 })).toBeUndefined();
+  });
+});
+
+describe('the skirt along a log', () => {
+  it('is short threads rooted on its lower edge, about one in three columns', () => {
+    const feet: [number, number][] = Array.from({ length: 90 }, (_, i) => [300 + i, 120]);
+    const s = skirtSeeds(feet);
+    expect(s.length).toBeGreaterThan(15);
+    expect(s.length).toBeLessThan(50);
+    for (const t of s) {
+      expect(t.h).toBeLessThanOrEqual(SHORT_H[1]);
+      expect(t.y - 120).toBeGreaterThanOrEqual(0);
+      expect(t.y - 120).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('the spring back', () => {
+  it('bends fully where the walker is, less where it was, and not at all after a while', () => {
+    const t = new Trail();
+    expect(t.step(0, 0, 0)).toEqual([{ x: 0, y: 0, k: 1 }]);
+    t.step(10, 0, 0.1);
+    const moving = t.step(20, 0, 0.2);
+    expect(moving[0]).toEqual({ x: 20, y: 0, k: 1 });
+    expect(moving.length).toBeGreaterThan(1);
+    for (let i = 2; i < moving.length; i++) expect(moving[i]!.k).toBeLessThan(moving[i - 1]!.k);
+    expect(t.step(20, 0, 2)).toEqual([{ x: 20, y: 0, k: 1 }]);
+  });
+});

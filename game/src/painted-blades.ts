@@ -44,6 +44,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
+import type { Body, PaintedThreads } from './painted-threads';
 import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
@@ -107,6 +108,8 @@ export interface BladesHost {
   wind(): Wind;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
   headOf?(textureKey: string): readonly [number, number] | undefined;
+  /** the other people of the land: the thread grass keeps off what stands behind them */
+  people?(): readonly Phaser.GameObjects.Sprite[];
 }
 
 type World = Phaser.Scene & {
@@ -204,7 +207,34 @@ export class PaintedBlades {
   private shadeAt = -1e9;
   private lastTime = -1;
 
+  /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
+  private threads?: PaintedThreads;
+  private sown = false;
+  private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
+
   constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost) {}
+
+  /** Grow the meadow with threads from now on; false (and the blades stay) where the renderer cannot. */
+  sow(threads: PaintedThreads): boolean {
+    if (!this.world) return false;
+    try {
+      if (!threads.build(this.world, this.x, this.y)) return false;
+    } catch (e) {
+      console.warn(`painted: the thread grass did not start (${String(e)})`);
+      return false;
+    }
+    this.threads = threads;
+    this.grow(true);
+    return true;
+  }
+
+  /** Threads or blades (the stills and a measure switch to compare). */
+  grow(threads: boolean): void {
+    if (!this.threads) return;
+    this.sown = threads;
+    this.threads.show(threads);
+    this.refresh();
+  }
 
   /** The sprouts' sheet, once the scene exists. (x, y) is the land's origin in world px. */
   build(world: World, x: number, y: number): void {
@@ -229,6 +259,7 @@ export class PaintedBlades {
     this.live.length = 0;
     this.cells.clear();
     this.range = '';
+    this.threads?.refresh();
     // the tufts along the logs read the meadow's mask too: made again at the next look
     for (const set of this.logBlades.values()) for (const b of set.blades) this.drop(b);
     this.logBlades.clear();
@@ -551,7 +582,7 @@ export class PaintedBlades {
   }
 
   /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
-  private maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
+  maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
     const img = f.source.image as CanvasImageSource | undefined;
     const key = `${f.texture.key}|${f.name}`;
     const had = this.alphaOf.get(key);
@@ -652,6 +683,8 @@ export class PaintedBlades {
       if (this.lying(a)) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
+        const e = this.edgeOf.get(a);
+        if (e) this.logFeet.set(a, e.feet);
       }
     }
     for (const [a, im] of this.seats) {
@@ -676,7 +709,7 @@ export class PaintedBlades {
   /** The blades along a lying thing's lower edge (a log): a foot every LOG_STEP columns of its length, each the drawing the field gives there, drawn a hair over the thing so the grass stands over its lower edge. Made once for an edge. */
   private stand_log(a: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
     const e = this.edgeOf.get(a);
-    if (!e) return;
+    if (!e || this.sown) return;
     const had = this.logBlades.get(a);
     if (had?.feet === e.feet) return;
     if (had) for (const b of had.blades) this.drop(b);
@@ -759,7 +792,7 @@ export class PaintedBlades {
   step(time: number, delta: number): void {
     const world = this.world;
     if (!world || !this.pools || !this.sheet) return;
-    this.manage();
+    if (!this.sown) this.manage();
     const t = time / 1000;
     const dt = Math.min(0.1, delta / 1000);
     const step = time !== this.lastTime;
@@ -808,6 +841,30 @@ export class PaintedBlades {
         this.sway(b, [ft], t, dt, wind);
       }
     }
+    if (this.sown) this.threadsStep(time, ft, near);
+  }
+
+  /** What the threads need to know of the walker, the creatures, the people and the logs. */
+  private threadsStep(time: number, ft: Thing, near: readonly { th: Thing; dc: number; large: boolean }[]): void {
+    const p = this.world!.player;
+    const body = (th: Thing, depth: number): Body => ({ ax: th.ax, ay: th.ay, hw: th.hw, h: th.h, depth });
+    const movers = near.map((c) => body(c.th, c.dc + c.th.ay / this.art));
+    const v = this.world!.cameras.main.worldView;
+    for (const a of this.host.people?.() ?? []) {
+      if (!a.active || !a.visible || a.x < v.x - 32 || a.x > v.right + 32 || a.y < v.y - 32 || a.y > v.bottom + 64) continue;
+      const th = this.thingOf(a);
+      if (th) movers.push(body(th, a.depth));
+    }
+    movers.sort((u, w) => Math.hypot(u.ax - ft.ax, u.ay - ft.ay) - Math.hypot(w.ax - ft.ax, w.ay - ft.ay));
+    for (const a of this.logFeet.keys()) if (!a.active) this.logFeet.delete(a);
+    this.threads!.step({
+      time,
+      figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
+      movers,
+      logs: [...this.logFeet],
+      flowers: this.load.data.keep ?? [],
+    });
   }
 
   /** A blade's lean now: the gust, plus the bend away from whoever walks there, which comes and goes by its own time. */
@@ -831,6 +888,7 @@ export class PaintedBlades {
 
   /** Where the meadow's grass cuts a thing standing at `ft` now. */
   private edgeFor(ft: Thing, capH?: number): GrassEdge | undefined {
+    if (this.sown) return this.threads!.edge(ft, capH);
     const tops = (piece: number): Int16Array => {
       let t = this.topsOf.get(piece);
       if (!t) this.topsOf.set(piece, (t = pieceTops(this.sheet!, this.pools!.pieces[piece]!)));
