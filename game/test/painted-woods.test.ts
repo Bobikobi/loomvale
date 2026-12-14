@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData } from '../src/painted-woods';
+import { PaintedWoods, readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData, type WoodsLoad } from '../src/painted-woods';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
 vi.mock('phaser', () => {
@@ -108,5 +108,36 @@ describe('the pure parts', () => {
   it('a woods file whose sheet is missing reads none: the land draws as it did', async () => {
     vi.stubGlobal('fetch', async (url: string) => (url.endsWith('.json') ? { ok: true, json: async () => data } : { ok: false, status: 404 }));
     expect(await readWoods('painted/x')).toBeUndefined();
+  });
+});
+
+describe('the woods in the night\'s pool', () => {
+  // a canvas of w x h whose pixels are `px` (RGBA), counting how often it is read
+  const canvasOf = (w: number, h: number, px: number[]) => {
+    const reads = { n: 0 };
+    const c = { width: w, height: h, getContext: () => ({ getImageData: () => (reads.n++, { data: new Uint8ClampedArray(px) }) }) };
+    return { c: c as unknown as HTMLCanvasElement, reads };
+  };
+  const tiny: WoodsData = { format: 1, scene: 'x', sheet: { w: 2, h: 1 }, trees: [], shade: { objects: [], strength: 0.3 } };
+
+  it('a tree is lit by the sheet\'s own normal map, its alpha and colours the sheet\'s, read once', () => {
+    const sheet = canvasOf(2, 1, [200, 180, 40, 255, 0, 0, 0, 0]);
+    const normal = canvasOf(2, 1, [128, 128, 255, 255, 90, 128, 230, 255]);
+    const woods = new PaintedWoods({ data: tiny, sheet: sheet.c, normal: normal.c } as WoodsLoad, 4);
+    const m = woods.maps()!;
+    expect([m.nw, m.nh, m.aw, m.ah]).toEqual([2, 1, 2, 1]);
+    expect([...m.alpha]).toEqual([255, 0]);
+    expect([...m.normal]).toEqual([128, 128, 255, 255, 90, 128, 230, 255]);
+    expect(m.colours).toBeDefined();
+    expect(woods.maps()).toBe(m);
+    expect([sheet.reads.n, normal.reads.n]).toEqual([1, 1]);
+  });
+
+  it('a sheet with no normal map gives none: its trees stay in the ground\'s light as before', () => {
+    const sheet = canvasOf(2, 1, [200, 180, 40, 255, 0, 0, 0, 0]);
+    const woods = new PaintedWoods({ data: tiny, sheet: sheet.c } as WoodsLoad, 4);
+    expect(woods.maps()).toBeUndefined();
+    expect(woods.maps()).toBeUndefined();
+    expect(sheet.reads.n).toBe(1);
   });
 });
