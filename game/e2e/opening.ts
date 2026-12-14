@@ -23,6 +23,7 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { DESKTOP, PHONE } from './viewports';
+import { openGroundScript } from './open-ground';
 import { FreeWalk, OPPOSITE, VEC, legsFault, type Dir } from './walk';
 import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 
@@ -1088,17 +1089,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     // 4b. game feel: the four walks, one press fells a tree on its own, and a step away stops the work
     const walks: string[] = [];
     const room = await me.state();
-    // a tile whose four neighbours are all open, so each direction can be walked and walked back
-    const clear = await page.eval<[number, number] | null>(`(() => {
-      const w = __game.world, s = __game.session, m = __game.bundle.map;
-      let best = null, bestD = 1e9;
-      for (let y = 1; y < m.height - 1; y++) for (let x = 1; x < m.width - 1; x++) {
-        if (![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => w.canWalk(s, x + dx, y + dy))) continue;
-        const d = Math.abs(x - ${room.pos[0]}) + Math.abs(y - ${room.pos[1]});
-        if (d < bestD) { bestD = d; best = [x, y]; }
-      }
-      return best;
-    })()`);
+    // a tile whose four neighbours are all open and none a resource's home, so each direction can be walked and walked back (open-ground.ts)
+    const clear = await page.eval<[number, number] | null>(openGroundScript(room.pos));
     if (!clear) throw new Error('no open ground to show the four walks on');
     await me.walkTo({ x: clear[0], y: clear[1], w: 1, h: 1 }, 'open ground for the walk cycles');
     await me.step((await me.state()).facing); // the walk stops beside it, one step more stands on it

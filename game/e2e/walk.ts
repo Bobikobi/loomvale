@@ -348,7 +348,14 @@ export class FreeWalk {
     // the facing arrives a step at a time and a press is finished after release: read it once it has
     await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
     if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}`);
+      // what the page held at the failure, so a red run on a runner names its own cause (develop's red run 49314759833, the slid bank at 5,14:
+      // the facing stayed down, twice, and nothing in the message said whether the turn was pending, reset, or never asked)
+      const held = await this.page
+        .eval<unknown>(
+          `(() => { const w = window.__game.world, s = window.__game.session; return { facing: s.facing, look: w.look, pending: w.turnPace && w.turnPace.pending, feet: [w.body.x, w.body.y], speed: w.ramp && w.ramp.speed, moving: w.body.moving, drawn: window.__walk.now().drawn }; })()`,
+        )
+        .catch(() => undefined);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
     }
   }
 
