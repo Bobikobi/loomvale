@@ -59,6 +59,10 @@ const PLAYS = [
 const KIT = 'core/clip-fixture';
 const TRIALS = 5;
 
+/** A sampling window closes after `LOOP_MS` of the wall AND this many ticks of the scene, and never later than `WINDOW_MAX` (a page that draws nothing is a failure, not a wait). */
+const WINDOW_TICKS = 10;
+const WINDOW_MAX = 45_000;
+
 const IN_PAGE = `
 window.__clips = (() => {
   const g = () => window.__game;
@@ -66,6 +70,9 @@ window.__clips = (() => {
   const log = [];
   const drawn = [];
   let timer = 0;
+  // the page's own frame gaps from the moment this script is attached until the race's clip sheets are all here (settled() below)
+  const watch = { t0: performance.now(), gaps: [], done: 0 };
+  { let last = watch.t0; const tick = (t) => { watch.gaps.push(t - last); last = t; if (!watch.done) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
   const own = world.showPlayer.bind(world);
   world.showPlayer = (k, frame, flip) => { log.push({ k, frame: Number(frame), t: performance.now() }); return own(k, frame, flip); };
   return {
@@ -108,20 +115,80 @@ window.__clips = (() => {
       return top < 0 ? 0 : bottom - top + 1;
     },
     /** One real beat of a work facing the viewer, looping for ms: the frames of the sheet the player's image held and the scale it was drawn at. */
-    real(kind, ms) {
+    async real(kind, ms) {
       g().session.facing = 'down';
       const verb = { fell: 'fell', mine: 'quarry', dig: 'dig', fish: 'fish', pick: 'pickup' }[kind];
-      const found = world.playClip(verb, ms);
+      // the window opens on a figure nothing else drives and on a clock that is moving, not on whatever the page is doing at that moment
+      await this.ticks(3, 10000);
+      // the clip loops for longer than the window can last, and the window closes on the game's own clock: ms of the wall AND enough ticks of
+      // the scene (a page that draws a frame every two seconds, or stalls for one, still shows the clip as often as it draws, and only then is it judged)
+      const found = world.playClip(verb, ${WINDOW_MAX});
       const rows = [];
       return new Promise((ok) => {
         const t0 = performance.now();
+        let last = world.time.now, ticked = 0;
         const timer = setInterval(() => {
           rows.push([world.player.texture.key, Number(world.player.frame.name), world.player.scaleY]);
-          if (performance.now() - t0 < ms) return;
+          if (world.time.now !== last) { last = world.time.now; ticked++; }
+          const waited = performance.now() - t0;
+          if (waited < ${WINDOW_MAX} && (waited < ms || ticked < ${WINDOW_TICKS})) return;
           clearInterval(timer);
+          world.figure.stop();
+          world.faceFrame();
           const walkKey = world.playerFrame('down', 'walk').key;
           const walk = g().bundle.sprites[walkKey];
-          ok({ found, rows, walkKey, walkFrames: walk.frames, walkDensity: walk.density, w: walk.w, h: walk.h });
+          ok({ found, rows, ticked, walkKey, walkFrames: walk.frames, walkDensity: walk.density, w: walk.w, h: walk.h });
+        }, 15);
+      });
+    },
+    /**
+     * Whether the background fetch of the race's clips is over: the world loads every clip sheet of the race after it wakes (world.loadClips,
+     * 1 to 2 MB each, 180 or more of them), and a runner that draws five frames a second stalls its whole page while they decode. Every sheet of
+     * the race the kit table lists is a texture, and the loader has nothing queued or running.
+     */
+    settled() {
+      const race = g().session.state.player.race;
+      const keys = Object.entries(g().bundle.sprites).filter(([, info]) => info.clip && info.clip.race === race).map(([k]) => k);
+      const ok = !world.load.isLoading() && keys.every((k) => world.textures.exists(k));
+      if (ok && !watch.done) watch.done = performance.now();
+      return ok;
+    },
+    /**
+     * What the background fetch of the race's clip sheets cost the page, for the log: the network span of the sheets (the browser's own
+     * resource timing, from the first request to the last response, in ms from the page's navigation), how long after this script attached
+     * the last one became a texture, and the frame gaps the page drew in between (the stall a player's device would show at the wake).
+     */
+    loadReport() {
+      const race = g().session.state.player.race;
+      const urls = Object.values(g().bundle.sprites).filter((info) => info.clip && info.clip.race === race).map((info) => new URL(info.url, location.href).href);
+      const entries = performance.getEntriesByType('resource').filter((e) => urls.includes(e.name));
+      const sorted = [...watch.gaps].sort((a, b) => a - b);
+      return {
+        sheets: urls.length,
+        fetched: entries.length,
+        firstRequest: entries.length ? Math.round(Math.min(...entries.map((e) => e.startTime))) : null,
+        lastResponse: entries.length ? Math.round(Math.max(...entries.map((e) => e.responseEnd))) : null,
+        settledAfterAttach: watch.done ? Math.round(watch.done - watch.t0) : null,
+        frames: sorted.length,
+        medianGap: sorted.length ? Math.round(sorted[Math.floor(sorted.length / 2)]) : null,
+        maxGap: sorted.length ? Math.round(sorted[sorted.length - 1]) : null,
+      };
+    },
+    /** Nothing else is driving the figure: no fall, no step, no work, no clip under way (a work clip asked for now would be dropped or cut short). */
+    quiet() { return !world.falling && !world.body.moving && !world.auto && !world.figure.active; },
+    /** What the scene holds about the figure, for a failure's message: what the sampler could not tell from the player's image alone. */
+    state() {
+      const p = world.player;
+      return { falling: !!world.falling, moving: !!world.body.moving, auto: !!world.auto, clip: !!world.figure.active, facing: g().session.facing, busy: !!g().session.busy, texture: p.texture.key, frame: String(p.frame.name), loading: world.load.isLoading(), now: Math.round(world.time.now) };
+    },
+    /** Resolves once the game's own clock has moved on by n ticks (the scene's update ran n times), or after maxMs: a page that draws is a page that can show a frame. */
+    ticks(n, maxMs) {
+      return new Promise((ok) => {
+        const t0 = performance.now();
+        let last = world.time.now, seen = 0;
+        const timer = setInterval(() => {
+          if (world.time.now !== last) { last = world.time.now; seen++; }
+          if (seen >= n || performance.now() - t0 > maxMs) { clearInterval(timer); ok(seen); }
         }, 15);
       });
     },
@@ -228,17 +295,27 @@ async function realKit(page: Page, race: string): Promise<string[]> {
     await page.eval(`__clips.drop(${JSON.stringify(`core/base-kit:chars/${broken}`)})`);
     console.log(`clips: BROKEN on purpose, ${broken} removed from the running kit table`);
   }
+  // the race's other clip sheets are fetched in the background after the wake: the windows below open only when that is over (a runner that
+  // draws five frames a second stalled its page for the whole of a window, 1 or 2 frames of the first verb seen), never on a fixed time
+  await page.waitFor('__clips.settled()', `every ${race} clip sheet to be loaded`, 180_000);
+  const load = await page.eval<{ sheets: number; fetched: number; firstRequest: number | null; lastResponse: number | null; settledAfterAttach: number | null; frames: number; medianGap: number | null; maxGap: number | null }>('__clips.loadReport()');
+  const span = load.firstRequest !== null && load.lastResponse !== null ? `${load.firstRequest} to ${load.lastResponse} ms after navigation (${load.lastResponse - load.firstRequest} ms)` : 'not in the resource timing';
+  console.log(`clips: ${race} background load: ${load.sheets} sheets (${load.fetched} fetched), network ${span}; the last was a texture ${load.settledAfterAttach} ms after this script attached, and the page drew ${load.frames} frames meanwhile (median gap ${load.medianGap} ms, longest ${load.maxGap} ms)`);
   for (const w of WORK) {
     const key = `core/base-kit:chars/${stem}_${w.verb}_front`;
     // the clips of the player's race load after the world wakes, not at boot (game/src/clips.ts `raceClips`): wait for the sheet, never a fixed time
     if (key !== `core/base-kit:chars/${broken}`) await page.waitFor(`__clips.loaded(${JSON.stringify(key)})`, `the ${race} ${w.verb} sheet to load`, 60_000);
-    const r = await page.eval<{ found: boolean; rows: [string, number, number][]; walkKey: string; walkFrames: number; walkDensity: number; w: number; h: number }>(`__clips.real(${JSON.stringify(w.kind)}, ${LOOP_MS})`);
+    await page.waitFor('__clips.quiet()', `the figure to stand quiet before the ${race} ${w.verb} clip`, 30_000);
+    const r = await page.eval<{ found: boolean; ticked: number; rows: [string, number, number][]; walkKey: string; walkFrames: number; walkDensity: number; w: number; h: number }>(`__clips.real(${JSON.stringify(w.kind)}, ${LOOP_MS})`);
     const own = r.rows.filter((x) => x[0] === key);
     const distinct = [...new Set(own.map((x) => x[1]))].sort((a, b) => a - b);
     const fallback = r.rows.filter((x) => x[0] === r.walkKey).length;
     const framesOk = distinct.length >= 3;
-    console.log(`clips: ${framesOk ? 'PASS' : 'FAIL'} B3 ${race} ${w.verb}: ${distinct.length} distinct frames [${distinct}] of the sheet in ${LOOP_MS} ms (${fallback} samples of the walk sheet)`);
+    console.log(`clips: ${framesOk ? 'PASS' : 'FAIL'} B3 ${race} ${w.verb}: ${distinct.length} distinct frames [${distinct}] of the sheet in ${LOOP_MS} ms (${fallback} samples of the walk sheet, ${r.ticked} scene ticks)`);
     if (!framesOk) {
+      // what the scene held when it happened: a clip the scene would not play (found false), a figure stopped at once, or a page that stood still
+      const held = await page.eval<unknown>('__clips.state()');
+      console.log(`clips: ${race} ${w.verb}: the scene would${r.found ? '' : ' NOT'} play it; ${r.rows.length} samples over ${r.ticked} ticks of the scene, the scene held ${JSON.stringify(held)}`);
       failures.push(`${race} ${w.verb} shows ${distinct.length} frames of its sheet`);
       continue;
     }
