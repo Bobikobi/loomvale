@@ -20,6 +20,7 @@ import {
   spanOf,
   skirtSeeds,
   meet,
+  rowSlack,
   stabLayers,
   threadEdge,
   tints,
@@ -155,6 +156,11 @@ describe('the atlas', () => {
 });
 
 describe('the layers', () => {
+  it('gives a piece cut from the painting no row of slack, everything else one world px', () => {
+    expect(['painted:wind@0,0', 'painted:wind-low@1,2', 'painted:objects@0,0'].map(rowSlack)).toEqual([0, 0, 0]);
+    expect(['painted:walls@0,0', 'painted:lip@0,0', 'painted:woods', 'core/base-kit:props/rock'].map(rowSlack)).toEqual([1, 1, 1, 1]);
+  });
+
   it('marks a thread whose root a nearer sprite covers, so it is lifted over nothing farther', () => {
     const open = { lb: -Infinity, ub: Infinity };
     meet(open, 10, true, () => true);

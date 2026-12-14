@@ -11,6 +11,8 @@ export const SLOT = 768;
 export const STANDING = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
 /** what lies on the ground, under the grass's own layer: dropped things, dig spots, loose props and the painting's flat pieces. No thread stands over one above its foot band */
 export const LIES = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/)|^painted:(objects|wind)@/;
+/** How far north of a thing's foot (world px) a thread may be rooted and still stand in front of it. None for a piece cut from the painting: where a nearer one hides its trunk its bottom edge is leaves, and that row of slack put blades across them */
+export const rowSlack = (key: string): number => (/^painted:(?:objects|wind|wind-low)@/.test(key) ? 0 : 1);
 /** one candidate thread to a cell of this size */
 export const CELL = { w: 4, h: 3 } as const;
 /** the meadow is made and dropped in chunks of this size (a whole number of cells each way) */

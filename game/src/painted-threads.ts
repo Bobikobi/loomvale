@@ -24,6 +24,7 @@ import {
   chunkThreads,
   footColour,
   meet,
+  rowSlack,
   restName,
   shapes,
   skirtSeeds,
@@ -135,6 +136,8 @@ interface Static {
   /** the drawing and its place: two equal ids overlap the same threads */
   id: string;
   depth: number;
+  /** rowSlack of its picture */
+  slack: number;
   x: number;
   y: number;
   w: number;
@@ -578,12 +581,12 @@ export class PaintedThreads {
   private window(t: Seed, near: readonly Static[], lb = -Infinity): Window {
     let lo = lb;
     let hi = Infinity;
-    const depth = this.y + (t.y + 1) / this.art + 1;
+    const depth = this.y + (t.y + 1) / this.art;
     for (const s of near) {
       const [l, r] = spanOf(t.shape);
       if (!(t.x + r > s.x && t.x + l < s.x + s.w && t.y + 1 > s.y && t.y - t.h < s.y + s.h) || !s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1)) continue;
       const row = s.foot?.get(t.x);
-      const before = row === undefined ? s.depth < depth : t.y >= row;
+      const before = row === undefined ? s.depth < depth + s.slack : t.y >= row;
       if (before) lo = Math.max(lo, s.depth);
       else hi = Math.min(hi, s.depth);
     }
@@ -632,7 +635,7 @@ export class PaintedThreads {
         let win = wins.get(k);
         if (!win) wins.set(k, (win = { lb: -Infinity, ub: Infinity }));
         const row = s.foot?.get(t.x);
-        const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + 1 : t.y >= row;
+        const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + s.slack : t.y >= row;
         meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1));
       }
     }
@@ -730,7 +733,7 @@ export class PaintedThreads {
               }
               return false;
             };
-        was = { id: full, depth: a.depth, ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
+        was = { id: full, depth: a.depth, slack: rowSlack(key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
         this.read.set(a, was);
       }
       (low ? lies : out).push(was);
