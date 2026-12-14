@@ -3,6 +3,14 @@ export const keptInPainted = new WeakSet<object>();
 
 const idled = new WeakSet<object>();
 
+/** The air that is light or gas, drawn smooth at the screen's pixels (air-core.ts): its textures carry this prefix, and the painted page's cut lets it through. */
+export const AIR_PREFIX = 'fx-air-';
+
+/** Whether the painted page hides what wears this texture: the 16 px effects and senses, not the smooth air. A sprite in `keptInPainted` shows whatever its key. */
+export function cutFromPainted(key: string): boolean {
+  return (key.startsWith('fx-') || key.startsWith('senses-')) && !key.startsWith(AIR_PREFIX);
+}
+
 /**
  * An emitter nobody can see is taken off the scene's update list (no `preUpdate` a frame), cleared, and made unable to emit: a burst
  * (`effects.ts`, `effect-layer.ts` `explode`) stays callable and does nothing. Once per emitter; true when it was made idle just now. Only the painted page calls it: the pixel
