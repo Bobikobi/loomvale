@@ -137,16 +137,18 @@ export function heldPoolAt(x: number, soleY: number, gr: number): { x: number; y
 
 /**
  * The torch she holds (track #1204, the manager's call of 14.12, open): in her right hand, `side` art px out over the ground from her standing sole, to the camera's side when she faces left or right so her body never hides the
- * flame, its flame `high` art px up; `shadow` is how long her own shadow from it lies, in her heights. The ground's pool, the lit bodies and the night shadows read it from here, and a drawn torch reads the same, so hand and
+ * flame, its flame `high` art px up; `forward` art px the way she faces (0: level with her; over 0 her shadow leans back and shows her shape); `shadow` is how long her own shadow from it lies, in her heights. The ground's pool, the lit bodies and the night shadows read it from here, and a drawn torch reads the same, so hand and
  * light never disagree. The lantern stays on her centre line (CASTER_LIGHT) and gives her no shadow.
  */
-export const HELD_TORCH = { side: 10, high: 40, shadow: 0.7 } as const;
+export const HELD_TORCH = { side: 10, forward: 0, high: 40, shadow: 0.7 } as const;
 
 /** Where the torch's foot lies on the ground from her standing sole, art px on screen (down the screen at the camera's slant), by the way she faces. */
 export function heldTorchOut(facing: Dir): readonly [number, number] {
-  if (facing === 'down') return [-HELD_TORCH.side, 0];
-  if (facing === 'up') return [HELD_TORCH.side, 0];
-  return [0, HELD_TORCH.side * SQUASH];
+  const { side, forward } = HELD_TORCH;
+  if (facing === 'down') return [-side, forward * SQUASH];
+  // 0 - x, never -x: a forward of 0 stays 0 and not -0
+  if (facing === 'up') return [side, 0 - forward * SQUASH];
+  return [facing === 'left' ? 0 - forward : forward, side * SQUASH];
 }
 
 /** A light she holds as its readers take it: its flame's height over the ground and how far in front of its pool's centre the lit bodies read it (art px), and her standing sole as it was laid (world px). */
@@ -230,7 +232,7 @@ export interface PaintedLightRow {
 export const POOL_WINDOW_REACH = (16 * 4) / PAINTED_POOL.radius;
 export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>> = {
   lantern: { lamp: PAINTED_POOL.lamp, reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
-  torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
+  torch: { lamp: [0.95, 0.46, 0.04], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
   // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
   fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },

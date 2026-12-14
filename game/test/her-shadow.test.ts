@@ -30,14 +30,16 @@ describe('her shadows by night', () => {
     expect(herSuns(110, 100, [torch(100, 100)], 0)).toEqual([]);
   });
   it('of the lights she holds only the torch casts her shadow, away from the hand, whatever the sprite anchor says', () => {
-    // she faces down: her right hand is on the screen's left, so her shadow runs to the right; up: to the left; sideways the torch is on the camera's side, so it runs up
-    const away = { down: 0, up: 180, left: -90, right: -90 } as const;
+    // she faces down: her right hand is on the screen's left, so her shadow runs to the right; up: to the left; sideways the torch is on the camera's side, so it runs up and back
     for (const facing of ['down', 'up', 'left', 'right'] as const) {
       const held = { ...heldLight(true, facing, 100, 100, 4), kind: 'torch' as const, radius: 128, strength: 1 };
       // the point the caster's list gives is the sprite's own anchor, a few px off her sole: it must not turn the shadow
       const [sun] = herSuns(103, 97, [held], 1);
       expect(sun).toBeDefined();
-      expect((Math.atan2(sun!.sy, sun!.sx) * 180) / Math.PI).toBeCloseTo(away[facing], 0);
+      // away from the hand, within the half step a sixteenth of a turn rounds to
+      const [ox, oy] = heldTorchOut(facing);
+      const err = Math.abs((((Math.atan2(sun!.sy, sun!.sx) - Math.atan2(-oy, -ox)) * 180) / Math.PI + 540) % 360 - 180);
+      expect(err).toBeLessThanOrEqual(11.25);
       expect(sun!.length).toBe(HELD_TORCH.shadow);
     }
     const lantern = { ...heldLight(false, 'down', 100, 100, 4), kind: 'lantern' as const, radius: 128, strength: 1 };
@@ -56,9 +58,10 @@ describe('her shadows by night', () => {
     }
   });
   it('the torch stands where the one constant says, on the pool grid', () => {
-    expect(heldTorchOut('down')).toEqual([-HELD_TORCH.side, 0]);
-    expect(heldTorchOut('right')).toEqual([0, HELD_TORCH.side * SQUASH]);
-    expect(heldLight(true, 'down', 100, 100, 4)).toMatchObject({ x: 100 - HELD_TORCH.side / 4, y: 100 });
+    const { side, forward } = HELD_TORCH;
+    expect(heldTorchOut('down')).toEqual([-side, forward * SQUASH]);
+    expect(heldTorchOut('right')).toEqual([forward, side * SQUASH]);
+    expect(heldLight(true, 'down', 100, 100, 4)).toMatchObject({ x: 100 - side / 4, y: 100 + (forward * SQUASH) / 4 });
     expect(heldLight(false, 'down', 100, 100, 4)).toMatchObject({ x: 100, y: 100 });
   });
   it('two lights cast two shadows, each fainter than it is alone, and no more than two', () => {
