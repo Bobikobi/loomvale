@@ -5082,6 +5082,9 @@ export class WorldScene extends Phaser.Scene {
       if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
       // a speck in the air is no cover to take her light from her
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX)) continue;
+      // a fire's flame the pool lights is no cover either: it is a light and a caster of its own, laid after what it stands before. As a cover, its changing frames lit the lamp
+      // behind it again and again, past the steady pieces' budget of a frame, and the lamp blinked
+      if (o.lighting && o.texture.key === EFFECTS.campfire.texture) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);

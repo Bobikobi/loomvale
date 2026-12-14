@@ -46,3 +46,17 @@ describe('the flame under the night\'s pool', () => {
     expect([maps.aw, maps.ah, maps.nw, maps.nh]).toEqual([2, 1, 1, 1]);
   });
 });
+
+const { WorldScene } = await import('../src/scenes/world');
+const Phaser = await import('phaser');
+
+describe('a flame before a lamp\'s post', () => {
+  test('is no cover of it once the pool lights it: its frames would light the post again each time, over the pool\'s budget, and the lamp blinked', () => {
+    const thing = (key: string, lighting: boolean) => ({ x: 208, y: 64, depth: 64, alpha: 1, visible: true, active: true, rotation: 0, blendMode: Phaser.BlendModes.NORMAL, lighting, texture: { key }, frame: {}, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, flipX: false });
+    const post = { x: 208, y: 62 };
+    const list = [thing('fx-pvfx-campfire', true), thing('fx-pvfx-campfire', false), thing('a-bush', false)];
+    const scene = { time: { now: 0 }, coverNear: new Map([[post, { x: post.x, y: post.y, at: 0, list }]]), frameAlpha: { of: () => ({ alpha: new Uint8Array(1), w: 1, h: 1 }) } };
+    const covers = (WorldScene.prototype as unknown as { coversOf(this: unknown, p: unknown, b: unknown, from: number): { key: string }[] }).coversOf.call(scene, post, { x: 200, y: 40, right: 216, bottom: 64 }, 40);
+    expect(covers.map((c) => c.key.split('#')[0])).toEqual(['fx-pvfx-campfire', 'a-bush']);
+  });
+});
