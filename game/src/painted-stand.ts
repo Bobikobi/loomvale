@@ -1,0 +1,195 @@
+/**
+ * Where the walls, the yard and the parts of a standing piece meet the ground, pixel by pixel. The land's file (`game/painted/<scene>.stand.json`, written from the object
+ * library's index, where each piece was read by eye) names a piece by its id (painted-pieces.ts) and gives, in the piece's own art px (origin at the top left of its box):
+ * - `parts`: boxes (inclusive) that stand on their own ground row: eaves, an awning, a fence or a lamp in a yard;
+ * - `flat`: polygons of baked ground (a yard, the ground seen through an arch), which never cover anybody;
+ * - `base`: the foot of the walls, a polyline with x rising;
+ * Anything else stands on the piece's one foot row. A piece that needs only that one row is not listed.
+ *
+ * The rule of who covers whom stays the one of painted-depth.ts and painted-heights.ts: a pixel is drawn over a body when the ground row it stands over is in front of the
+ * body's feet. This file only says which row that is. Pure, so a test can hold it with no scene.
+ */
+
+/** A part of a piece that stands on its own ground row. */
+export interface StandPart {
+  box: [number, number, number, number];
+  ground: number;
+}
+
+/** One piece's reading. */
+export interface PieceStand {
+  base?: [number, number][];
+  parts?: StandPart[];
+  flat?: [number, number][][];
+}
+
+/** The land's file: piece id to its reading. */
+export interface Stands {
+  format: 1;
+  scene: string;
+  pieces: Record<string, PieceStand>;
+}
+
+const ID = /^[0-9a-f]{12}$/;
+const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const point = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && whole(p[0]) && whole(p[1]);
+
+function part(v: unknown): v is StandPart {
+  const p = v as Partial<StandPart> | null;
+  if (!p || !whole(p.ground) || !Array.isArray(p.box) || p.box.length !== 4 || !p.box.every(whole)) return false;
+  return p.box[0] <= p.box[2]! && p.box[1]! <= p.box[3]!;
+}
+
+function entry(v: unknown): PieceStand | undefined {
+  const e = v as Partial<PieceStand> | null;
+  if (!e || typeof e !== 'object') return undefined;
+  if (e.base !== undefined && !(Array.isArray(e.base) && e.base.length > 0 && e.base.every((p, k, a) => point(p) && (k === 0 || p[0] > a[k - 1]![0])))) return undefined;
+  if (e.parts !== undefined && !(Array.isArray(e.parts) && e.parts.every(part))) return undefined;
+  if (e.flat !== undefined && !(Array.isArray(e.flat) && e.flat.every((poly) => Array.isArray(poly) && poly.length >= 3 && poly.every(point)))) return undefined;
+  if (!e.base && !e.parts && !e.flat) return undefined;
+  return { ...(e.base && { base: e.base }), ...(e.parts && { parts: e.parts }), ...(e.flat && { flat: e.flat }) };
+}
+
+/**
+ * The land's file from its parsed json, or undefined when it is not the file (wrong format, not this land's, no map of pieces). An entry that is not a piece id with a
+ * sound reading is left out on its own: that piece keeps its one foot row.
+ */
+export function parseStands(raw: unknown, scene: string): Stands | undefined {
+  const r = raw as Partial<Stands> | null;
+  if (!r || r.format !== 1 || r.scene !== scene || !r.pieces || typeof r.pieces !== 'object' || Array.isArray(r.pieces)) return undefined;
+  const pieces: Record<string, PieceStand> = {};
+  for (const [id, v] of Object.entries(r.pieces)) {
+    const e = ID.test(id) ? entry(v) : undefined;
+    if (e) pieces[id] = e;
+  }
+  return { format: 1, scene, pieces };
+}
+
+/** The base row at column `x`: linear between the points, halves rounded up; undefined outside the base. */
+function baseAt(base: [number, number][], x: number): number | undefined {
+  if (x < base[0]![0] || x > base[base.length - 1]![0]) return undefined;
+  for (let k = 1; k < base.length; k++) {
+    const [x0, y0] = base[k - 1]!;
+    const [x1, y1] = base[k]!;
+    if (x <= x1) return Math.floor(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) + 0.5);
+  }
+  return base[0]![1];
+}
+
+/** Even-odd test of the pixel's centre against a polygon. */
+function inside(poly: [number, number][], x: number, y: number): boolean {
+  const px = x + 0.5;
+  const py = y + 0.5;
+  let yes = false;
+  for (let k = 0; k < poly.length; k++) {
+    const [x0, y0] = poly[k]!;
+    const [x1, y1] = poly[(k + 1) % poly.length]!;
+    if (y0 > py !== y1 > py && px < x0 + ((py - y0) * (x1 - x0)) / (y1 - y0)) yes = !yes;
+  }
+  return yes;
+}
+
+/**
+ * The ground row pixel (x, y) of a piece stands over, in the piece's art px; undefined for baked ground, which never covers. The first match wins: a part's box, then a
+ * flat polygon, then the base at the column, then the piece's one foot row `foot`. Parts come before the baked ground because they stand on it.
+ */
+export function groundAt(st: PieceStand | undefined, foot: number, x: number, y: number): number | undefined {
+  for (const p of st?.parts ?? []) {
+    const [x0, y0, x1, y1] = p.box;
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return p.ground;
+  }
+  for (const poly of st?.flat ?? []) if (inside(poly, x, y)) return undefined;
+  return (st?.base && baseAt(st.base, x)) ?? foot;
+}
+
+/** One rectangle of a piece (its own art px) whose drawn pixels all stand over one ground row `g`. */
+export interface StandRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  g: number;
+}
+
+/** The ground row of every pixel of a `w` x `h` piece, row by row; -1 for baked ground. */
+export function groundMap(st: PieceStand | undefined, foot: number, w: number, h: number): Int16Array {
+  const out = new Int16Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = groundAt(st, foot, x, y) ?? -1;
+  return out;
+}
+
+/**
+ * The drawn pixels of a piece that may cover somebody, as few rectangles as a greedy sweep finds, each of one ground row: every drawn pixel with a ground row lies in
+ * exactly one, and no rectangle holds a drawn pixel of another row or of baked ground. An undrawn pixel may lie in any (it shows nothing), so neighbours that share a
+ * row join across it. `drawn(x, y)` says whether the picture has a pixel there.
+ */
+export function standRects(g: Int16Array, w: number, h: number, drawn: (x: number, y: number) => boolean): StandRect[] {
+  const left = new Uint8Array(w * h);   // 1: a drawn pixel with a ground row, not yet in a rectangle; 2: any other drawn pixel
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (drawn(x, y)) left[y * w + x] = g[y * w + x]! < 0 ? 2 : 1;
+  const out: StandRect[] = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      if (left[k] !== 1) continue;
+      const row = g[k]!;
+      const free = (i: number, j: number): boolean => left[j * w + i] === 0 || (left[j * w + i] === 1 && g[j * w + i] === row);
+      const across = (j: number, a: number, b: number): boolean => { for (let i = a; i < b; i++) if (!free(i, j)) return false; return true; };
+      const column = (i: number, a: number, b: number): boolean => { for (let j = a; j < b; j++) if (!free(i, j)) return false; return true; };
+      // two ways to grow from here, across then down and down then across: the one that takes more drawn pixels
+      const grow = (acrossFirst: boolean): { x0: number; x1: number; y1: number; n: number } => {
+        let [x0, x1, y1] = [x, x + 1, y + 1];
+        if (!acrossFirst) while (y1 < h && free(x, y1)) y1++;
+        while (x1 < w && column(x1, y, y1)) x1++;
+        while (x0 > 0 && column(x0 - 1, y, y1)) x0--;
+        if (acrossFirst) while (y1 < h && across(y1, x0, x1)) y1++;
+        let n = 0;
+        for (let j = y; j < y1; j++) for (let i = x0; i < x1; i++) if (left[j * w + i] === 1) n++;
+        return { x0, x1, y1, n };
+      };
+      const a = grow(true);
+      const b = grow(false);
+      const best = b.n > a.n ? b : a;
+      // trimmed to the drawn pixels it takes
+      let [ax, bx, by] = [w, 0, y];
+      for (let j = y; j < best.y1; j++) {
+        for (let i = best.x0; i < best.x1; i++) {
+          if (left[j * w + i] !== 1) continue;
+          left[j * w + i] = 3;
+          ax = Math.min(ax, i);
+          bx = Math.max(bx, i);
+          by = j;
+        }
+      }
+      out.push({ x: ax, y, w: bx - ax + 1, h: by - y + 1, g: row });
+    }
+  }
+  return out;
+}
+
+/** Ground rows no further apart than this, one after another under a box, belong to one face; a step larger than this is another thing standing nearer. */
+const SAME_FACE = 3;
+
+/**
+ * The ground row a light laid on a box of a piece's picture takes (x1 and y1 exclusive): the frontmost row of the face under the box's middle. A nearer thing that only
+ * clips the box (a yard wall before a window) keeps its own row and so is drawn over the light, and a body between the two stands in front of the light. -1 when no
+ * rectangle meets the box.
+ */
+export function faceRow(rects: readonly StandRect[], x0: number, y0: number, x1: number, y1: number): number {
+  const cx = (x0 + x1) >> 1;
+  const cy = (y0 + y1) >> 1;
+  const area = new Map<number, number>();
+  let start = -1;
+  for (const r of rects) {
+    const w = Math.min(x1, r.x + r.w) - Math.max(x0, r.x);
+    const h = Math.min(y1, r.y + r.h) - Math.max(y0, r.y);
+    if (w <= 0 || h <= 0) continue;
+    area.set(r.g, (area.get(r.g) ?? 0) + w * h);
+    if (cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h) start = r.g;
+  }
+  if (!area.size) return -1;
+  // nothing drawn at the middle: the row that holds most of the box
+  if (start < 0) start = [...area].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  let row = start;
+  for (const g of [...area.keys()].sort((a, b) => a - b)) if (g > row && g - row <= SAME_FACE) row = g;
+  return row;
+}

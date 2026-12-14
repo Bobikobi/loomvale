@@ -141,7 +141,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, 
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { keptInPainted, offTheGround } from '../idle-air';
+import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
@@ -4316,6 +4316,11 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
+  /** The sun shaft's line while the shaft lies across the view, for the painted page's own dust (painted-air.ts). */
+  get airShaft(): Phaser.Geom.Line | undefined {
+    return this.shaft?.dust && this.shaft.band.visible ? this.shaft.line : undefined;
+  }
+
   private worldToPage(x: number, y: number): { x: number; y: number } {
     const cam = this.cameras.main;
     // the page is laid out in CSS pixels, the canvas is in the device's
@@ -4949,7 +4954,7 @@ export class WorldScene extends Phaser.Scene {
       if (!maps) continue;
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
-      const covers = this.coversOf(p.spr, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
+      const covers = this.coversOf(p.spr, b, p.coverFrom).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
       // a painted lamp (a piece its emitters file gives a light) is its own post: its light, in its glass over its foot, lights it bounded (pool-casters.ts readyLights `post`,
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost') });
@@ -4961,11 +4966,12 @@ export class WorldScene extends Phaser.Scene {
    * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
    * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
    */
-  private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle): NonNullable<PoolCaster['covers']> {
+  private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
     const out: (CasterCover & { key: string })[] = [];
     const alphas = (this.frameAlpha ??= new FrameAlpha());
-    const lo = p.depth;
-    const hi = Math.min(DEPTH.mist, p.depth + 8 * T);
+    // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
+    const lo = from;
+    const hi = Math.min(DEPTH.mist, from + 8 * T);
     // the scene holds thousands of things: the ones within a few tiles of the body are listed again when it has gone two tiles or every half second, and only they are read a frame
     let near = this.coverNear.get(p);
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
@@ -4973,15 +4979,19 @@ export class WorldScene extends Phaser.Scene {
       for (const g of this.children.list) {
         if (g === p || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
         // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
-        if (Math.abs(g.x - p.x) <= 6 * T && g.y >= p.y - 3 * T && g.y <= p.y + 7 * T) list.push(g);
+        // a rectangle of a piece drawn row by row is as near as its piece: its own y is its top, not its feet
+        const at = app.painted?.stand?.spriteOf(g) ?? g;
+        if (Math.abs(at.x - p.x) <= 6 * T && at.y >= p.y - 3 * T && at.y <= p.y + 7 * T) list.push(g);
       }
       near = { x: p.x, y: p.y, at: this.time.now, list };
       this.coverNear.set(p, near);
     }
     for (const o of near.list) {
       const d = o.depth;
-      if (d <= lo || d >= hi || !o.visible || !o.active) continue;
-      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
+      // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
+      if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
+      // a speck in the air is no cover to take her light from her
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX)) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);

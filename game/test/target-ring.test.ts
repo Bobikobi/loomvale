@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ BlendModes: { ADD: 1 }, Textures: { FilterMode: { LINEAR: 0 } } }));
-const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, ringDepth, strengths } = await import('../src/target-ring.js');
+const { RING, STILL_LIGHT, TargetRings, coveredPart, lattice, liftAt, lightAt, lots, plantOf, ringDepth, strengths } = await import('../src/target-ring.js');
 const { crossesMark } = await import('../src/painted-blades-core.js');
 const { SQUASH } = await import('../src/ring.js');
 
@@ -147,5 +147,23 @@ describe('the rings on a scene', () => {
     expect(() => rings.show([], 600, false)).not.toThrow();
     expect(() => rings.hide()).not.toThrow();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('a painted piece drawn row by row', () => {
+  const object = (depth: number, data: Record<string, unknown>) => ({
+    texture: { key: 'painted:objects@0,0' },
+    visible: true,
+    alpha: 1,
+    displayHeight: 30,
+    depth,
+    data: { get: (k: string) => data[k] },
+    getBounds: () => ({ x: 0, y: 0, width: 40, height: 30 }),
+  }) as unknown as Parameters<typeof plantOf>[0];
+
+  it('covers the ring once, by its own sprite at its foot: its rows are no covers', () => {
+    expect(plantOf(object(280, { rectOf: {} }))).toBeUndefined();
+    expect(plantOf(object(3.6, { footDepth: 285 }))?.depth).toBe(285);
+    expect(plantOf(object(285, {}))?.depth).toBe(285);
   });
 });
