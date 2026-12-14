@@ -135,7 +135,6 @@ import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
-import { CATCH_UP_CAP, type FootCell, type PlantTrack, footCells, plantTrack, plantsOf } from '../planted-foot';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
@@ -581,16 +580,6 @@ export class WorldScene extends Phaser.Scene {
   private poseShift = 0;
   /** the contact cells of each walk sheet, read from its pixels once (foot-track.ts) */
   private readonly contacts = new Map<string, readonly number[]>();
-  /** The planted-foot advance (planted-foot.ts), behind `?plant=on` and off by default until a sheet passes both the gate's strict slip bar and the manager's eye. */
-  private readonly plantOn = new URLSearchParams(window.location.search).get('plant') === 'on';
-  /** each walk sheet's feet, read from its pixels once, and its offset curve for each look and mirror */
-  private readonly plantSheets = new Map<string, { cells: FootCell[]; tracks: Map<string, PlantTrack> }>();
-  /** how many times the walk's own step the drawn body may move in a frame while it catches up (`?plantcap=N`; the manager's bar is twice) */
-  private readonly plantCap = Number(new URLSearchParams(window.location.search).get('plantcap')) || CATCH_UP_CAP;
-  /** where the drawn body waits behind the body while a foot is planted, in art px; undefined when the advance is off, the body stands or the sheet is a side view */
-  private plantShift: [number, number] | undefined;
-  /** the same shift in game px: how far the drawn body is from the body now (zero with the advance off) */
-  private plantDrift: readonly [number, number] = [0, 0];
   /** what the body is drawn facing: one of eight, leaning on the four-way facing the faced tile is read from */
   private look: Facing8 = 'down';
   /** The kernel's step time of the walk at the gait and load of the last frame (gaitStepMs), in ms a tile. */
@@ -2813,14 +2802,8 @@ export class WorldScene extends Phaser.Scene {
           : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000)) - this.lift;
     // a bite's flinch moves the drawn player only, never where the body stands
     const [fx0, fy0] = this.flinch;
-    // the planted foot's wait (planted-foot.ts), art px to game px, while the body walks
-    const [px, py] = this.body.moving && this.plantShift ? this.plantShift : [0, 0];
-    const fx = fx0 + px * (T / ART_PX);
-    const fy = fy0 + py * (T / ART_PX);
-    // the drawn body's shadow and shade go with the drawing, the body's place, depth and prompt tile stay (depth sorts on the real body)
-    this.plantDrift = [px * (T / ART_PX), py * (T / ART_PX)];
-    const caster = this.cast?.of(this.player);
-    if (caster) caster.drift = this.plantDrift;
+    const fx = fx0;
+    const fy = fy0;
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
@@ -2864,7 +2847,6 @@ export class WorldScene extends Phaser.Scene {
   private faceFrame(frame?: number, pose?: number): void {
     const s = this.session;
     if (!s) return;
-    this.plantShift = undefined;
     if (frame === undefined && pose === undefined && this.carryFigure(false)) return;
     if (frame === undefined && pose === undefined && this.standOnBase(s)) return;
     const { key: k, flip } = this.playerFrame(s.facing, 'walk', this.lookOf(s));
@@ -2916,7 +2898,6 @@ export class WorldScene extends Phaser.Scene {
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
       const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
-        this.plantShift = this.plantOn && found.poseTravel && (s.facing === 'down' || s.facing === 'up') ? this.plantedShift(found, walked) : undefined;
         this.showPlayer(found.key, found.frame, found.flip);
         return;
       }
@@ -2924,31 +2905,6 @@ export class WorldScene extends Phaser.Scene {
     if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
-  }
-
-  /**
-   * Where the drawn body waits behind the body, in art px, so that the planted foot stays on the ground (planted-foot.ts): read from the sheet's own pixels
-   * once, along the way the body walks (the drawn facing). The side views draw their own sweep and keep none.
-   */
-  private plantedShift(found: Found & { frame: number }, walked: number): [number, number] {
-    let sheet = this.plantSheets.get(found.key);
-    if (!sheet) {
-      const key = found.key;
-      const w = this.b.sprites[key]?.w ?? 0;
-      const h = this.b.sprites[key]?.h ?? 0;
-      sheet = { cells: footCells((cell, x, y) => (this.textures.getPixelAlpha(x, y, key, cell) ?? 0) > 0, found.frames, w, h), tracks: new Map() };
-      this.plantSheets.set(key, sheet);
-    }
-    const cellPx = found.poseTravel ?? 0;
-    const tid = `${this.look}|${found.flip}`;
-    let track = sheet.tracks.get(tid);
-    if (!track) {
-      // art px per sheet px as the sprite is drawn
-      const k = (Math.abs(this.player.scaleX) * ART_PX) / T;
-      track = plantTrack(sheet.cells, plantsOf(sheet.cells), cellPx, lookVector(this.look), k, found.flip, this.plantCap);
-      sheet.tracks.set(tid, track);
-    }
-    return track.at(walked / cellPx)
   }
 
   /**
@@ -4971,7 +4927,7 @@ export class WorldScene extends Phaser.Scene {
       const fr = p.frame;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x + this.plantDrift[0], p.y + this.plantDrift[1]] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p === this.player ? p.y + this.plantDrift[1] : p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: p.y, lying }, maps, covers: this.coversOf(p, b), depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));

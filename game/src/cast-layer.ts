@@ -67,8 +67,6 @@ export interface Caster {
   suns?: (x: number, y: number) => readonly HerSun[];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
-  /** how far the drawn body is shifted from the place the image stands at, world px (the planted-foot advance: the drawn body waits behind the body, planted-foot.ts); the shadow goes with the drawing */
-  drift?: readonly [number, number];
 }
 
 /** A moving caster's own shadow: its image, its contact line, and the texture both show now. */
@@ -353,10 +351,9 @@ export class CastLayer {
       // the frame's size in world units: a density-4 sprite is drawn at a quarter of its art pixels
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
-      const left = img.x - width / 2 + (caster.drift?.[0] ?? 0);
+      const left = img.x - width / 2;
       // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
-      // the origin carries a drift's y in the multiply path; the plain path counts it here
-      const feet = (this.multiply ? img.y + (1 - img.originY) * height : img.y + (caster.drift?.[1] ?? 0)) + (caster.lift ?? 0);
+      const feet = (this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0);
       if (!this.inView(left, feet - height, width, height, area)) continue;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
