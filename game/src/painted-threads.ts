@@ -11,16 +11,15 @@ import { restFrame } from './painted-blades-core';
 import { SQUASH } from './ring';
 import {
   CHUNK,
-  COVER_H,
   EDGE,
   HALF,
   SLOT,
   STANDING,
+  TALL_H,
   Trail,
   atlasLayout,
   bareMask,
   chunkThreads,
-  coverOf,
   footColour,
   restName,
   skirtSeeds,
@@ -56,7 +55,7 @@ const AHEAD = { share: 0.012, least: 0.3, most: 1 } as const;
 /** a layer's member, in 32-bit words (Phaser's layout: eight animated values of four, four tints, origin, tint mode, birth, scroll) */
 const WORDS = 42;
 /** the tallest thread of all: how far above its foot's chunk a thread can reach */
-const TOP = COVER_H[1];
+const TOP = TALL_H[1];
 
 export interface ThreadsHost {
   /** whether grass grows at an art px */
@@ -103,8 +102,6 @@ type World = Phaser.Scene & {
   noCast: Set<Phaser.GameObjects.GameObject>;
   player: Phaser.GameObjects.Sprite;
   groundMarks?: readonly { x: number; y: number; wide: number; depth: number }[];
-  /** the cover tiles the kit draws a tuft on: the threads grow tall there */
-  coverTufts?: readonly { x: number; y: number }[];
 };
 
 /** A layer and its own uniforms. */
@@ -231,7 +228,6 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
 
 export class PaintedThreads {
   private world?: World;
-  private cover?: (x: number, y: number) => boolean;
   private x = 0;
   private y = 0;
   private cols = 0;
@@ -288,8 +284,6 @@ export class PaintedThreads {
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
-    // TILE_PX is art px to a tile, the land's corner is in world px
-    this.cover = coverOf(world.coverTufts ?? [], { x, y }, this.art, TILE_PX / this.art);
     return this.makeAtlas(world);
   }
 
@@ -465,7 +459,6 @@ export class PaintedThreads {
     yield;
     const threads = chunkThreads(i, j, {
       meadow: (ax, ay) => this.host.meadow(ax, ay),
-      cover: this.cover,
       bare: (ax, ay) => bare[(ay - y) * w + (ax - x)] === 1 || flower(ax, ay),
       colour: (ax, ay) => footColour(patch, ax, ay),
     }).slice(0, SLOT);

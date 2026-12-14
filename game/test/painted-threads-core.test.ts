@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { coverAt } from '../../kernel/src/danger';
 import {
   CELL,
   CHUNK,
-  COVER_H,
   HALF,
   LEAN,
   SHORT_H,
@@ -16,7 +12,6 @@ import {
   atlasLayout,
   bareMask,
   chunkThreads,
-  coverOf,
   footColour,
   restName,
   seedAt,
@@ -274,59 +269,5 @@ describe('the spring back', () => {
     expect(moving.length).toBeGreaterThan(1);
     for (let i = 2; i < moving.length; i++) expect(moving[i]!.k).toBeLessThan(moving[i - 1]!.k);
     expect(t.step(20, 0, 2)).toEqual([{ x: 20, y: 0, k: 1 }]);
-  });
-});
-
-describe('the tall grass on a cover tile', () => {
-  // the valley's six tufts of tall grass; the land's corner is (0, 16) world px, 4 art px to one, 16 world px to a tile
-  const TILES = [[10, 26], [10, 27], [11, 26], [11, 27], [9, 27], [14, 26]] as const;
-  const cover = coverOf(TILES.map(([x, y]) => ({ x, y })), { x: 0, y: 16 }, 4, 16)!;
-  const chunks = [3, 4, 5, 6, 7].flatMap((i) => [15, 16, 17, 18].map((j) => chunkThreads(i, j, ground({ cover }))));
-  const all = chunks.flat();
-
-  it('the map still has them as cover, and the kernel still hides a body on each', () => {
-    const map = JSON.parse(readFileSync(join(import.meta.dirname, '../../content/core/map.json'), 'utf8')) as { map?: unknown; props: { sprite: string; x: number; y: number; cover?: boolean; solid: boolean }[] };
-    const props = (map.map ?? map) as typeof map;
-    const tufts = props.props.filter((p) => p.cover === true && p.sprite.endsWith('props/grass_tall') && !p.solid);
-    expect(tufts.map((p) => [p.x, p.y])).toEqual(TILES.map((t) => [...t]));
-    for (const at of TILES) expect(coverAt({ map: props } as unknown as Parameters<typeof coverAt>[0], [at[0], at[1]])).toBe(true);
-  });
-
-  it('it grows on a cover tile whatever is painted there, but not on a grey stone', () => {
-    const soil = chunkThreads(5, 17, ground({ cover, meadow: () => false, bare: () => true }));
-    expect(soil.length).toBeGreaterThan(300);
-    expect(soil.every((t) => cover(t.x, t.y))).toBe(true);
-    const grey = { mean: [130, 130, 130] as [number, number, number], span: flat.span };
-    expect(chunkThreads(5, 17, ground({ cover, colour: () => grey })).filter((t) => cover(t.x, t.y))).toHaveLength(0);
-  });
-
-  it('keeps to its tiles but for a ragged edge, and is grass-green on ground that is not', () => {
-    for (const t of all.filter((q) => cover(q.x, q.y))) {
-      const [tx, ty] = [Math.floor((t.x + 0.5) / 64), Math.floor((16 + (t.y + 0.5) / 4) / 16)];
-      expect(TILES.some(([x, y]) => Math.abs(x - tx) <= 1 && Math.abs(y - ty) <= 1)).toBe(true);
-    }
-    const sand = { mean: [190, 165, 95] as [number, number, number], span: flat.span };
-    const t = chunkThreads(5, 17, ground({ cover, colour: () => sand })).find((q) => cover(q.x, q.y))!;
-    expect(t.mean[1]).toBeGreaterThan(t.mean[0]);
-  });
-
-  it('a thread rooted on the tile is tall and one beside it is not', () => {
-    const on = all.filter((t) => cover(t.x, t.y));
-    const off = all.filter((t) => !cover(t.x, t.y));
-    expect(on.length).toBeGreaterThan(6 * 200);
-    for (const t of on) {
-      expect(t.h).toBeGreaterThanOrEqual(COVER_H[0]);
-      expect(t.h).toBeLessThanOrEqual(COVER_H[1]);
-      const dx = shapes().list[t.shape]!.dx;
-      expect(dx).toHaveLength(t.h);
-      expect(Math.abs(dx[dx.length - 1]!) + LEAN).toBeLessThanOrEqual(HALF);
-    }
-    for (const t of off) expect(t.h).toBeLessThanOrEqual(TALL_H[1]);
-  });
-
-  it('a chunk full of it still fits its slot', () => {
-    expect(Math.max(...chunks.map((c) => c.length))).toBeLessThanOrEqual(SLOT);
-    const whole = coverOf(Array.from({ length: 64 }, (_, k) => ({ x: k % 8, y: (k / 8) | 0 })), { x: 0, y: 0 }, 4, 16)!;
-    for (const [i, j] of [[0, 0], [1, 1], [2, 3]] as const) expect(chunkThreads(i, j, ground({ cover: whole })).length).toBeLessThanOrEqual(SLOT);
   });
 });

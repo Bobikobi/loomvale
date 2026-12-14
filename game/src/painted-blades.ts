@@ -118,8 +118,6 @@ type World = Phaser.Scene & {
   body: { x: number; y: number };
   /** the rings lying on the ground (target-ring.ts), in scene px */
   groundMarks?: readonly { x: number; y: number; wide: number; depth: number }[];
-  /** the kit's tufts on the cover tiles, and their tiles (the thread grass is tall there) */
-  coverTufts?: readonly { x: number; y: number; img: { setVisible(on: boolean): unknown } }[];
 };
 
 interface Blade {
@@ -235,8 +233,6 @@ export class PaintedBlades {
     if (!this.threads) return;
     this.sown = threads;
     this.threads.show(threads);
-    // the threads grow tall on a cover tile (GAME_RULES G47), so the kit's tuft there is not drawn over them
-    for (const t of this.world?.coverTufts ?? []) t.img.setVisible(!threads);
     this.refresh();
   }
 
