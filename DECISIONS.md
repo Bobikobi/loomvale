@@ -6586,3 +6586,8 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - **Next:** a man in her style is drawn the same way for his pick (trial 6 on codex-b). Stills come first, because this is a direction.
 - **Not yet:** the swap in the game and clothing as a layer wait until after the valley. The game has 80 human sheets over 28 moves, and her line has one front walk. The 28.11 clothing-lookup trial failed on overhang and hands. His current idea is to split her drawing by garment; the worst case is the drawings duplicated per outfit.
 - **Retry when:** the clothing-layer route is taken up after the valley stage closes. Model: Claude Sonnet 5.5 (written by the fix desk for the manager) · queue line figure-swap-woman-bare.
+## 2026-12-14 ✅ The skeleton's sprite carries no aura; its aura returns later as an effect of tight black smoke with a small trail (the owner)
+- **Chosen:** the owner, 14.12 22:5x in the manager chat. The purple glow around the skeleton in his Gemini pick s2elf-v13 is its aura, and it comes off the sprite. Every skeleton frame is cut with the purple-hue pixels transparent; bones, tools and soil keep their colours.
+- **Later:** the aura comes back as an effect of its own, tight black smoke clinging to the body and leaving a small trail as it moves (queue line `skeleton-smoke-aura`, effect work after the skeleton's sheets exist).
+- **Why:** a glow drawn into the sprite cannot follow light, night or motion, and in the frame-grid trial it dropped from some rows (stage 1, the D sheet), so it read differently cell to cell.
+- **Retry when:** the owner wants the glow back inside the drawing. Model: Claude Opus 5.5 (the manager) · the stage 2 wordings of the frame-grid trial carry "no aura, no glow, no purple".
