@@ -8,7 +8,7 @@
  * the wake spot and one at the middle of every unit of the land. Each still is compared by code with the land composed outside the game from
  * the same deployment's own ground and wall files: once as painted, once with every unit turned over in place (what v0.1.15 showed: the units' layers
  * were uploaded from a plain bitmap, which the browser does not flip). A still passes when it matches the painted ground at MIN_MATCH or more
- * and leads the turned-over one by MIN_LEAD or more. The HUD is hidden for the stills. Exit 0 when every still passes, 1 when one fails, 2 when the run itself broke.
+ * and leads the turned-over one (above MIN_LEAD_EACH, and by MIN_LEAD_MEAN on average over the stills: the lead of a symmetric unit is thin on a right frame). The HUD is hidden for the stills. Exit 0 when every still passes, 1 when one fails, 2 when the run itself broke.
  * GATE_SETTLE_MS (default 180000) is how long a wait for the land to settle may last: a GPU settles in seconds, a software renderer (no E2E_GPU) took 456-459 s.
  * After every production deploy `.github/workflows/post-deploy-gate.yml` runs it on the live page (tools/src/post-deploy-gate.ts), in software GL with 900 s.
  *
@@ -21,7 +21,7 @@ import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { serve, wake } from '../../game/e2e/frame-probe';
-import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes, type Luma } from './painted-match';
+import { MIN_LEAD_EACH, MIN_LEAD_MEAN, MIN_MATCH, lumaGrid, match, meanLead, passes, passesTogether, type Luma } from './painted-match';
 import { blockCount, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type FigureGap, type Percentiles, type Rgba } from './painted-golden';
 import { PAINTED_PLATE_LAYERS } from './painted-plate';
 import { PAINTED_VIEW, type PaintedView } from './painted-view';
@@ -34,7 +34,7 @@ const K = 4;
 
 type Unit = { ux: number; uy: number; x: number; y: number; w: number; h: number };
 type Land = { w: number; h: number; units: Unit[]; plain: string; turned: string };
-export { MIN_LEAD, MIN_MATCH };
+export { MIN_LEAD_EACH, MIN_LEAD_MEAN, MIN_MATCH };
 export type GateRow = { still: string; units: string[]; painted: number; turned: number; pass: boolean };
 
 /** In the page: the land's ground composed from the deployment's own files, as painted and with each unit turned over, as luma at 1/K. */
@@ -262,11 +262,13 @@ async function main(): Promise<number> {
       await sleep(1500);
       rows.push(await still(page, out, `unit-${u.ux}-${u.uy}`, land, plain, turned));
     }
-    const ok = rows.every((r) => r.pass);
-    writeFileSync(join(out, 'gate.json'), JSON.stringify({ target, size: [w, h], renderer, minMatch: MIN_MATCH, minLead: MIN_LEAD, rows, pageErrors: page.errors.slice(0, 20), pass: ok }, null, 1));
+    const ok = passesTogether(rows);
+    const lead = Math.round(meanLead(rows) * 100) / 100;
+    writeFileSync(join(out, 'gate.json'), JSON.stringify({ target, size: [w, h], renderer, minMatch: MIN_MATCH, minLeadEach: MIN_LEAD_EACH, minLeadMean: MIN_LEAD_MEAN, meanLead: lead, rows, pageErrors: page.errors.slice(0, 20), pass: ok }, null, 1));
     console.log(`painted gate: ${target} at ${w}x${h}, ${renderer}`);
     for (const r of rows) console.log(`  ${r.pass ? 'PASS' : 'FAIL'} ${r.still.padEnd(9)} units ${r.units.join(' ').padEnd(8)} as painted ${r.painted.toFixed(2)}  turned over ${r.turned.toFixed(2)}  ${join(out, `${r.still}.png`)}`);
-    console.log(ok ? 'painted gate: PASS' : `painted gate: FAIL (a still must match the painted ground at ${MIN_MATCH} or more and lead the turned-over one by ${MIN_LEAD} or more)`);
+    console.log(`  mean lead over the turned-over ground ${lead.toFixed(2)} (at least ${MIN_LEAD_MEAN})`);
+    console.log(ok ? 'painted gate: PASS' : `painted gate: FAIL (a still must match the painted ground at ${MIN_MATCH} or more and lead the turned-over one, and the stills together by ${MIN_LEAD_MEAN} or more)`);
     return ok ? 0 : 1;
   } finally {
     await browser.close();
