@@ -12,6 +12,7 @@ import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
 import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet, wildRuns } from '../wild-view';
+import { CARDS, type Chaser, chase, moving, viewDir } from '../wild-motion';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -20,7 +21,14 @@ interface Drawn {
   start: number;
   key?: string;
   stride?: Stride;
+  /** the drawn body's chase of the kernel's place (wild-motion.ts), for the kinds it is on for */
+  body?: Chaser;
+  /** the scene clock the body was last stepped at */
+  bodyAt?: number;
 }
+
+/** The kinds whose drawn body follows its card (wild-motion.ts): the rest keep the kernel's place as it is. Each kind joins when its clip has passed the gate. */
+export const MOTION_ON: ReadonlySet<string> = new Set(['core/hare', 'core/roe']);
 
 /** A shown animal where it is drawn now, in tiles: what the hunt's target points at. */
 export interface ShownAnimal {
@@ -80,24 +88,34 @@ export class WildLife {
         d?.spr.setVisible(false);
         continue;
       }
-      const look = this.lookOf(a.kind);
-      if (!look) continue;
+      const lookOf = this.lookOf(a.kind);
+      if (!lookOf) continue;
       if (!d) {
-        const key = 'still' in look ? look.still : creatureSheets(this.b.sprites as CreatureSprites, a.kind)[0]!;
+        const key = 'still' in lookOf ? lookOf.still : creatureSheets(this.b.sprites as CreatureSprites, a.kind)[0]!;
         const spr = kitSprite(this.scene, 0, 0, key, 0).setOrigin(0.5, 1);
         d = { spr, dir: 'down', verb: 'idle', start: now };
         this.drawn.set(a.spot, d);
         this.onSprite(spr);
       }
       const drawn = wildDrawnAt(a, tick);
-      const pose = wildPose(a, drawn, tick);
+      let pose = wildPose(a, drawn, tick);
+      let look: Dir | undefined;
+      const card = MOTION_ON.has(a.kind) ? CARDS[a.kind] : undefined;
+      if (card) {
+        // the body chases the kernel's place (held within half a tile of it); while it still moves it shows a walk, facing where it heads
+        d.body = chase(d.body, pose.at, d.bodyAt === undefined ? 0 : now - d.bodyAt, card);
+        d.bodyAt = now;
+        const run = moving(d.body);
+        look = run ? (d.dir = viewDir(d.body.heading, d.dir)) : undefined;
+        pose = { ...pose, at: d.body.at, pose: run && pose.pose === 'idle' ? 'walk' : pose.pose, ...(run ? { heading: [Math.cos(d.body.heading), Math.sin(d.body.heading)] as [number, number] } : {}) };
+      } else d.body = undefined;
       const x = (pose.at[0] + 0.5) * T;
       const y = (pose.at[1] + 1) * T;
       let dip = pose.pose === 'lowered';
-      if ('sheets' in look) dip = this.dress(d, a.kind, a.c, pose, now, x, y);
+      if ('sheets' in lookOf) dip = this.dress(d, a.kind, a.c, pose, now, x, y, look);
       else d.spr.setPosition(Math.round(x), Math.round(y + (dip ? 0.75 : 0)));
       setRel(d.spr, 1, dip ? 0.91 : 1);
-      d.spr.setDepth(Math.round((drawn.at[1] + 1) * T)).setVisible(true);
+      d.spr.setDepth(Math.round((pose.at[1] + 1) * T)).setVisible(true);
     }
   }
 
@@ -146,8 +164,9 @@ export class WildLife {
    * first frame as it enters that pose. Its feet on (x, y). Says whether the code lowers the head: a head that should be down
    * and has no sheet for it.
    */
-  private dress(d: Drawn, kind: string, c: { id: number; state: Creature['state'] }, drawn: ReturnType<typeof wildPose>, now: number, x: number, y: number): boolean {
-    const face = viewOfHeading(drawn.heading, d.dir);
+  private dress(d: Drawn, kind: string, c: { id: number; state: Creature['state'] }, drawn: ReturnType<typeof wildPose>, now: number, x: number, y: number, look?: Dir): boolean {
+    // a body the chaser moves shows the view its own heading gives; any other takes the step it walks along
+    const face = look ? { dir: look } : viewOfHeading(drawn.heading, d.dir);
     if (face) d.dir = face.dir;
     const walkTiles = THINK_MS / this.b.params.walk_step_ms;
     const { verb, found, dip } = wildSheet(this.b.sprites as CreatureSprites, kind, drawn.pose, c.state, d.dir, wildRuns(drawn.tiles, this.b.params.walk_step_ms));
