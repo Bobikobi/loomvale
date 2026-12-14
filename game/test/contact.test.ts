@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, easeAlpha, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
 
 const AIM = { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 };
 const TINT = 0x1b1a2e;
@@ -46,6 +46,20 @@ describe('the feet offset', () => {
     const feet = [[4, 7], [4, 7], [10, 13]];
     const at = (f: number, x: number, y: number): number => (y >= 13 && y <= 14 && x >= feet[f]![0]! && x <= feet[f]![1]! ? 255 : y < 12 && x === 8 ? 255 : 0);
     expect(feetOffset(3, w, h, at)).toBeCloseTo(6 - 8, 5);
+  });
+});
+
+describe('how far under its ground point a figure is drawn standing', () => {
+  test('is the standing frame\'s drawn sole less the point the sheet names', () => {
+    // the elf's clip sheets stand on row 117 in every facing; the points they name differ
+    expect(feetBelowAnchor(117, 91)).toBeCloseTo(26.7);
+    expect(feetBelowAnchor(117, 100)).toBeCloseTo(17.7);
+    expect(feetBelowAnchor(117, 103)).toBeCloseTo(14.7);
+    // the elf's walk stride rests on its last frame
+    expect(feetBelowAnchor(102, 90)).toBeCloseTo(12.7);
+  });
+  test('an empty frame moves nothing', () => {
+    expect(feetBelowAnchor(-1, 100)).toBe(0);
   });
 });
 

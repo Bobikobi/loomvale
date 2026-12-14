@@ -22,7 +22,7 @@ import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { idleEmitter, keptInPainted } from './idle-air';
-import { takesHour } from './kitart';
+import { feetBelow, takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
@@ -2630,9 +2630,9 @@ export class PaintedMount {
     }
     // the footprint is the box in both directions (round 5, R5): her foot beside the box (within her body's reach of its left or right edge, in its rows) is not in the bush, so the bush
     // sinks under her there and does not draw its edge over her calves; in it, above it or farther off, the depth is the box's bottom as before
-    const [sx, sy] = this.soleOf(p);
+    const [sx] = this.soleOf(p);
     const X = (sx - this.origin[0]) * ART;
-    const Y = (sy - this.origin[1]) * ART;
+    const Y = (this.sortFoot(p) - this.origin[1]) * ART;
     const under = p.depth - 1;
     // one step out (her foot just below the box) she is in front of the bush by a hair, and her rim copies (half a depth under her) and her contact shadow (0.6 under) would still sort under
     // it: the bush drew over her outline along her calves (O3, 43 of 90 pixels at p220). While her depth is within that stack of the bush's, the bush sinks to just under the stack.
@@ -2666,8 +2666,9 @@ export class PaintedMount {
     const p = w.player;
     const [ox, oy] = this.origin;
     if (!this.pieceCutsMade) this.makePieceCuts();
-    const [sx, sy] = this.soleOf(p);
-    const row = Math.floor((sy - oy) * ART);
+    const [sx] = this.soleOf(p);
+    const foot = this.sortFoot(p);
+    const row = Math.floor((foot - oy) * ART);
     // her box: the drawn figure with room round it, not the whole frame (the frame is three times as wide and half again as tall as she is): the windows are cut and uploaded as pixels, so their size is their cost
     const figH = Math.ceil(FIG_REF_ROWS * this.figScale(p));
     const bw = FRONT_BOX.w;
@@ -2687,9 +2688,9 @@ export class PaintedMount {
           this.depthCounters.cuts++;
         }
         cut.spr.setDepth(p.depth + 0.9);
-        const k = this.stepSeeFront(o, row, sx, sy, p.flipX ? -1 : 1, fl);
+        const k = this.stepSeeFront(o, row, sx, foot, p.flipX ? -1 : 1, fl);
         const cap = k > 0 ? this.seeCapsule() : undefined;
-        const [cx, cy] = [(sx - ox) * ART, (sy - oy) * ART - (SEE_LOCAL.figH * this.figScale(p)) / 2];
+        const [cx, cy] = [(sx - ox) * ART, (foot - oy) * ART - (SEE_LOCAL.figH * this.figScale(p)) / 2];
         if (this.herStill && cut.made > 0) { used.add(o.i); continue; }
         cut.show({ x: bx, y: by, w: bw, h: bh }, FRONT_BOX.slack, row, fl, cap ? (x, y) => this.capsuleAt(cap, x - cx, y - cy) * this.seeFade * k : undefined, cap ? `a${k.toFixed(3)}@${Math.floor(cx)},${Math.floor(cy)}` : `a${k.toFixed(3)}`);
         used.add(o.i);
@@ -2710,7 +2711,7 @@ export class PaintedMount {
    * See-through for the mass over her (the pieces thin through their own sprites, stepSeeThrough): when at least `SEE_THROUGH.cover` of the points sampled on her body lie under mass that is in front of her,
    * the window's mask is thinned round her middle by the same capsule, easing in and out as the pieces' masks do. Returns how far open it is (0 to 1).
    */
-  private stepSeeFront(o: PaintedObject, row: number, sx: number, sy: number, flip: number, fl: FootLine): number {
+  private stepSeeFront(o: PaintedObject, row: number, sx: number, foot: number, flip: number, fl: FootLine): number {
     let want = 0;
     if (this.seeThrough && this.hasAlpha()) {
       const [ox, oy] = this.origin;
@@ -2718,7 +2719,7 @@ export class PaintedMount {
       let n = 0;
       for (const [dx, dy] of this.figPts) {
         const X = Math.floor((sx - ox) * ART + dx * flip);
-        const Y = Math.floor((sy - oy) * ART - dy);
+        const Y = Math.floor((foot - oy) * ART - dy);
         if (X < o.x0 || Y < o.y0 || X >= o.x0 + o.w || Y >= o.y0 + o.h || X < 0 || Y < 0 || X >= fl.w || Y >= fl.h) continue;
         if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) n++;
       }
@@ -4617,6 +4618,15 @@ export class PaintedMount {
     return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), sy0 + (feet.stand - FIGURE_SOLE) * (p.displayHeight / 128)];
   }
 
+  /**
+   * The world row the figure sorts by: her drawn feet standing, the same row the scene gives her depth (world.ts sortPlayer). What the land's pixels are compared with;
+   * soleOf stands about 18 art px over it on a kit sheet, and stays where the glow is centred (it shows on open ground too). The see-through's soft round is centred
+   * from this row.
+   */
+  private sortFoot(p: Phaser.GameObjects.Sprite): number {
+    return p.y + feetBelow(p);
+  }
+
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
   private soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
     return [p.x + (0.5 - p.originX) * p.displayWidth, p.y + (FIGURE_SOLE / 128 - p.originY) * p.displayHeight];
@@ -4898,14 +4908,15 @@ export class PaintedMount {
     }
     if (!this.hasAlpha()) return;
     const p = this.world.player;
-    const [sx, sy] = this.soleOf(p);
+    const [sx] = this.soleOf(p);
     // her body: the points sampled on her drawn silhouette (figScale reads them with the scale), from her lowest drawn row up to the head
     const fk = this.figScale(p);
     const flip = p.flipX ? -1 : 1;
-    const pts: [number, number][] = this.figPts.map(([dx, dy]) => [sx + (dx * flip) / ART, sy - dy / ART]);
+    const foot = this.sortFoot(p);
+    const pts: [number, number][] = this.figPts.map(([dx, dy]) => [sx + (dx * flip) / ART, foot - dy / ART]);
     // the middle of the body, where the mask is deepest
     const mx = sx;
-    const my = sy - (SEE_LOCAL.figH * fk) / 2 / ART;
+    const my = foot - (SEE_LOCAL.figH * fk) / 2 / ART;
     const step = delta * SEE_LOCAL.perMs;
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
     const woods = this.woods?.sprites ?? [];

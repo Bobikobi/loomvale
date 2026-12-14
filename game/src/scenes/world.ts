@@ -137,7 +137,7 @@ import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walke
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
@@ -149,6 +149,8 @@ import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
+/** The figure wins a tie by a quarter of a world unit (one art px): a part whose foot row is her feet's row lies under her, one a row further forward covers her. */
+const FEET_TIE = 0.25;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
@@ -2775,9 +2777,19 @@ export class WorldScene extends Phaser.Scene {
     const x = Math.round(this.body.x) * unit;
     const y = Math.round(this.body.y) * unit + T / 2;
     this.player.setPosition(x, y);
-    this.player.setDepth(Math.round(y) + 1);
     this.standOnFeet();
+    this.sortPlayer();
     // the cast layer draws the player's shadow (buildCasters); light-cast has no fx-shadow ellipse
+  }
+
+  /**
+   * The figure's sort row is her drawn feet: what stands with its own foot above them is behind her. From where the body stands, as drawBody places her; the sheet's own
+   * ground point stands over the drawn feet (kitart.ts feetBelow), and sorted by it a low thing just before her covered her shin with the foot showing under it.
+   * Not rounded: a whole world unit is four art px, and a fence that near her feet is told apart.
+   */
+  private sortPlayer(): void {
+    const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
+    this.player.setDepth(y + feetBelow(this.player) + FEET_TIE);
   }
 
   /**
@@ -2838,6 +2850,7 @@ export class WorldScene extends Phaser.Scene {
     retex(this.player, k, frame);
     this.player.setFlipX(flip);
     this.standOnFeet();
+    this.sortPlayer();
   }
 
   /**
