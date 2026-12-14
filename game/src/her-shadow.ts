@@ -2,7 +2,7 @@
  * Her shadows by night on a painted land (13.11, round four, figure presence #16, order 4: "she casts a moving shadow from each light near her").
  *
  * By day she has the one sun's shadow, the land's own (cast.ts). By night every light whose pool reaches her casts one, away from the light, longer the farther she stands from it, and nearer than two of them
- * are dropped. The lantern she holds casts none: it hangs at her side and its shadow would lie behind her body (the same rule as `nightSun`, a light's own post casts nothing from it).
+ * are dropped. Of the lights she holds, the torch casts her shadow and the lantern casts none: it hangs on her centre line and its shadow would lie behind her body. Every other standing thing casts from either (track #1204).
  *
  * A shadow is a share of the strongest one (`alpha`, 0 to 1): it fades from half the light's radius to the pool's edge, and is fainter where a second light also reaches her (the other light lights what
  * this one shades). The shares are realised as an ordered dither on the art pixel, never a gradient, and two shadows are composed by union: where they overlap the ground is no darker than under one
@@ -10,7 +10,7 @@
  */
 import { FALLOFF, type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
+import { CASTER_LIGHT, HELD_TORCH, type Hand, PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
 
 /** A light as the pool reports it, in world px: where it stands, how far it reaches now, how strongly it burns, and whether she holds it. */
 export interface HerLight {
@@ -19,9 +19,11 @@ export interface HerLight {
   radius: number;
   strength: number;
   held?: boolean;
+  /** a light she holds: its flame's height and her sole as it was laid (light.ts heldLight) */
+  hand?: Hand;
   /** which kind of light it is (PAINTED_LIGHTS): its colour is what its shadow takes away */
   kind?: PaintedLightKind;
-  /** how high the light stands over its pool's centre, world px (a lamp's head on its post); a flame's height (`NIGHT_LIGHT_HIGH`) when left out. Read only for a caster whose height is given (casterSuns) */
+  /** how high the light stands over its pool's centre, world px (a lamp's head on its post); a flame's height (`NIGHT_LIGHT_HIGH`) when left out. Read only for a caster whose height is given (a standing thing's) */
   high?: number;
 }
 
@@ -75,20 +77,25 @@ export const HER_SHADOW = {
 } as const;
 
 /**
- * The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. Every other standing thing takes the same (casterSuns): given its `height` (world px,
- * feet to top), a shadow's length comes from the light's height (heightLength); without it, her table (`HER_SHADOW.length`).
+ * The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. Every other standing thing takes the same: given its `height` (world px,
+ * feet to top), a shadow's length comes from the light's height (heightLength), and the lights she holds cast it too; without it, her table (`HER_SHADOW.length`), and her torch's length (HELD_TORCH.shadow).
  */
 export function herSuns(x: number, y: number, lights: readonly HerLight[], night: number, height?: number): HerSun[] {
   if (night <= 0) return [];
   const reach: { d: number; r: number; dx: number; dy: number; f: number; add: [number, number, number]; k: number }[] = [];
   for (const [k, l] of lights.entries()) {
-    if (l.held || l.radius <= 0) continue;
-    const dx = x - l.x;
-    const dy = y - l.y;
+    // of what she holds, only the torch casts her own shadow (the owner, 14.12)
+    const own = height === undefined && l.held === true;
+    if (l.radius <= 0 || (own && l.kind !== 'torch')) continue;
+    // hers from the torch is turned from her sole as the light was laid, so it turns with the hand and never with the sprite's anchor
+    const [fx, fy] = own && l.hand ? l.hand.sole : [x, y];
+    const dx = fx - l.x;
+    const dy = fy - l.y;
     // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): she casts from a light whose pool holds her
     const d = Math.hypot(dx, dy / SQUASH);
     const r = l.radius / 4;   // the pool's radius is in art px, the world's in px
-    if (d < HER_SHADOW.post || d >= r) continue;
+    // the torch stands a hand's width from her, inside the post's own bound
+    if ((d < HER_SHADOW.post && !own) || d >= r) continue;
     // the pool's own step where she stands (art px about the pool's centre): the share of the core's light the ground holds there
     const c = Math.round(l.radius);
     const level = paintedPoolTexel(Math.round(c + (dx * 4) - 0.5), Math.round(c + (dy * 4) - 0.5), c, l.radius);
@@ -105,7 +112,9 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const alpha = Math.round(share * HER_SHADOW.steps) / HER_SHADOW.steps;
     if (alpha <= 0) continue;
     const [lo, hi] = HER_SHADOW.length;
-    const length = height === undefined ? Math.round(10 * (lo + (hi - lo) * (l.d / l.r))) / 10 : heightLength(l.d, l.r, lights[l.k]!.high ?? NIGHT_LIGHT_HIGH, height);
+    const from = lights[l.k]!;
+    const up = from.hand ? from.hand.high / 4 : (from.high ?? NIGHT_LIGHT_HIGH);
+    const length = height !== undefined ? heightLength(l.d, l.r, up, height) : from.held ? HELD_TORCH.shadow : Math.round(10 * (lo + (hi - lo) * (l.d / l.r))) / 10;
     if (length <= 0) continue;
     // a sixteenth of a turn, like a light's own sun (poolSun)
     const turn = Math.round((Math.atan2(l.dy, l.dx) / (2 * Math.PI)) * 16) * ((2 * Math.PI) / 16);

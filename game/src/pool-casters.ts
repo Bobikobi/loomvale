@@ -11,7 +11,7 @@ import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, GLASS, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -174,6 +174,8 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
+  /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the lantern's (CASTER_LIGHT) when left out */
+  hand?: Pick<Hand, 'high' | 'ahead'>;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
   high?: number;
   /** the scene piece whose own light it is (a lit window's house, light.ts houseWindowLights): only that piece takes it as its own (readyLights) */
@@ -452,9 +454,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
-    // a held light's pool lies at her sole (heldPoolAt): the light stands `heldAhead` in front of it
-    const gy = Lt.held ? Lt.y + T.heldAhead : Lt.y;
-    const gh = Lt.held ? T.heldHigh : (Lt.high ?? T.groundHigh);
+    // a held light's pool lies on the ground under it (heldPoolAt): the lantern stands `heldAhead` in front of it, the torch over it (light.ts heldLight)
+    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? T.heldAhead) : Lt.y;
+    const gh = Lt.held ? (Lt.hand?.high ?? T.heldHigh) : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
     const ez = r.lying ? gh : gy - r.foot;
@@ -787,6 +789,8 @@ export interface SteadyLightIn {
   x: number;
   y: number;
   held?: boolean;
+  /** as CasterLight.hand */
+  hand?: CasterLight['hand'];
   share?: number;
   /** art px, as CasterLight.high */
   high?: number;
@@ -809,9 +813,9 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
     const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
-    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
-    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+    parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
   return { all, gains, key: `${parts.join(';')}|${tail}` };
 }

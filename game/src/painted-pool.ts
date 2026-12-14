@@ -23,7 +23,7 @@ import { sunKey } from './cast';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
 import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
@@ -48,8 +48,10 @@ export interface PoolLight {
   kind: PaintedLightKind;
   /** a number that tells one light's flame from another's (the same kind of light does not flicker in step) */
   seed?: number;
-  /** the one she holds: it lights her and her ground and casts no shadow of hers */
+  /** the one she holds: it lights her and her ground and what stands there, and of her own only the torch casts a shadow (her-shadow.ts) */
   held?: boolean;
+  /** a held light's flame and her sole (light.ts heldLight) */
+  hand?: Hand;
   /** a share of the row's strength, 0 to 1 (a fire's last wood dims it); 1 when left out */
   share?: number;
   /** how high over its pool's centre the light stands, world px, as the bodies read it (a lamp's head on its post); a flame's height (CASTER_LIGHT.groundHigh) when left out */
@@ -256,7 +258,7 @@ export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
   readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
-  readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean }[] = [];
+  readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
   noFacing = false;
   private readonly scene: Phaser.Scene;
@@ -448,7 +450,7 @@ export class PaintedPool {
       gains.push(poolGain(world.base, world.night * now.strength * (l.share ?? 1), row.lamp));
       const most = Math.max(...row.lamp);
       this.glassLit.push({ tint: row.lamp.map((v) => v / most), burn: l.share ?? 1 });
-      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held });
+      this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
     const landOx = world.standing?.ox ?? 0;
@@ -528,14 +530,14 @@ export class PaintedPool {
     map.fill(0x000000, 1);
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     if (casters.length) {
-      const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
+      const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
       const luts = gains.map((g) => casterLut(g, LUT_N));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
       const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
-      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, share: l.share, high: all[k]!.high, of: l.of, glass: glassOf(l, landOx) })), world.base, world.night, tail) : undefined;
+      const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, hand: l.hand, share: l.share, high: all[k]!.high, of: l.of, glass: glassOf(l, landOx) })), world.base, world.night, tail) : undefined;
       const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
       let steadyLeft = STEADY_FILLS;
       const bodies: CasterTex[] = [];
@@ -626,7 +628,7 @@ export class PaintedPool {
     out.length = 0;
     for (const l of lights) {
       const now = lightNow(PAINTED_LIGHTS[l.kind], 0);
-      out.push({ x: l.x, y: l.y, radius: now.radius, strength: now.strength * (l.share ?? 1), held: l.held, kind: l.kind, ...(l.high === undefined ? {} : { high: l.high }) });
+      out.push({ x: l.x, y: l.y, radius: now.radius, strength: now.strength * (l.share ?? 1), held: l.held, hand: l.hand, kind: l.kind, ...(l.high === undefined ? {} : { high: l.high }) });
     }
     return out;
   }

@@ -6,6 +6,7 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
+import type { Dir } from './input';
 import { SQUASH } from './ring';
 import { BANK_NIGHT_LIFT } from './sky';
 
@@ -132,6 +133,34 @@ export function poolGroundLevel(d: number, R: number = poolRadiusArt()): number 
  */
 export function heldPoolAt(x: number, soleY: number, gr: number): { x: number; y: number } {
   return { x: Math.round(x * gr) / gr, y: Math.round(soleY * gr) / gr };
+}
+
+/**
+ * The torch she holds (track #1204, the manager's call of 14.12, open): in her right hand, `side` art px out over the ground from her standing sole, to the camera's side when she faces left or right so her body never hides the
+ * flame, its flame `high` art px up; `shadow` is how long her own shadow from it lies, in her heights. The ground's pool, the lit bodies and the night shadows read it from here, and a drawn torch reads the same, so hand and
+ * light never disagree. The lantern stays on her centre line (CASTER_LIGHT) and gives her no shadow.
+ */
+export const HELD_TORCH = { side: 10, high: 40, shadow: 0.7 } as const;
+
+/** Where the torch's foot lies on the ground from her standing sole, art px on screen (down the screen at the camera's slant), by the way she faces. */
+export function heldTorchOut(facing: Dir): readonly [number, number] {
+  if (facing === 'down') return [-HELD_TORCH.side, 0];
+  if (facing === 'up') return [HELD_TORCH.side, 0];
+  return [0, HELD_TORCH.side * SQUASH];
+}
+
+/** A light she holds as its readers take it: its flame's height over the ground and how far in front of its pool's centre the lit bodies read it (art px), and her standing sole as it was laid (world px). */
+export interface Hand {
+  high: number;
+  ahead: number;
+  sole: readonly [number, number];
+}
+
+/** The light she holds, the lantern or the torch, from her standing sole (`x`, `soleY`, world px) on the pool's grid of `gr` steps a world px, which are art px: the pool lies on the ground under it (heldPoolAt). */
+export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number, gr: number): { x: number; y: number; held: true; hand: Hand } {
+  const [dx, dy] = torch ? heldTorchOut(facing) : [0, 0];
+  const hand = { high: torch ? HELD_TORCH.high : CASTER_LIGHT.heldHigh, ahead: torch ? 0 : CASTER_LIGHT.heldAhead, sole: [x, soleY] as const };
+  return { ...heldPoolAt(x + dx / gr, soleY + dy / gr, gr), held: true, hand };
 }
 
 /**
