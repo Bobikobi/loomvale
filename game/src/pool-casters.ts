@@ -525,8 +525,10 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
       const below = qb < L.base.length ? L.base[qb]! : 0;
       const py = sy + 0.5 - L.fy!;
       const [hw, hh] = L.half!;
-      const ring = Math.abs(sx + 0.5 - L.midx!) < hw + 1 && Math.abs(sy + 0.5 - L.mid!) < hh + 1;
-      const fade = Math.min(1, Math.max(0, (sy + 0.5 - L.top!) / Math.max(1, hh)));
+      const side = Math.abs(sx + 0.5 - L.midx!);
+      const ring = side < hw + 1 && Math.abs(sy + 0.5 - L.mid!) < hh + 1;
+      // the fade starts a row lower for every art px out from the frame, so the band beside the glass rounds off at its outer top corner (the manager, pair 2)
+      const fade = Math.min(1, Math.max(0, (sy + 0.5 - L.top! - Math.max(0, side - hw - 1)) / Math.max(1, hh)));
       const qo = Math.round(Math.sqrt((px * L.sx!) ** 2 + py * py) * 4);
       const mine = ring ? 0 : fade * (qo < L.table.length ? L.table[qo]! : 0);
       lev = Math.max(mine, below);
