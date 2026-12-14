@@ -35,13 +35,13 @@ import { PaintedWindows } from './painted-windows';
 import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
-import { lampHeads, parseEmitters, type Emitters } from './painted-emitters';
+import { drawsLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTintsFromHour, nightEdge } from './painted-sun-edge';
 import { fadeBase, isStone, rootBand } from './tree-seat-core';
 import haloData from './painted-halo.json';
@@ -1886,6 +1886,63 @@ export class PaintedMount {
     return windows.length || lamps.length ? { windows, lamps } : undefined;
   }
 
+  /** Scene piece `i` draws a lamp (its emitters file gives it a light): a lamp's post, which its own light lights bounded (pool-casters.ts readyLights, light.ts OWN_LIGHT). */
+  /**
+   * Scene piece `i`'s lit glass as a mask of its own `w` x `h` pixels (pool-casters.ts SheetMaps.glass): 1 inside a lit emitter's box, 2 on that box's palest GLASS.core share of
+   * opaque pixels by their painted `rgba`, read over each pixel's 3 x 3 and grown from the palest as one piece (the flame's heart, which keeps its painted colour), or undefined when it draws no lit glass.
+   */
+  private glassOf(i: number, w: number, h: number, rgba: ArrayLike<number>): Uint8Array | undefined {
+    const id = this.pictureIds?.pieces[String(i)];
+    const list = id ? this.emitters?.emitters[id]?.filter((e) => e.drawn === 'lit') : undefined;
+    if (!list?.length) return undefined;
+    const out = new Uint8Array(w * h);
+    for (const { box: [bx, by, bw, bh], at: [fx, fy] } of list) {
+      const at: number[] = [];
+      for (let y = Math.max(0, by); y < Math.min(h, by + bh); y++) {
+        for (let x = Math.max(0, bx); x < Math.min(w, bx + bw); x++) {
+          const k = y * w + x;
+          if (rgba[k * 4 + 3]! < 128) continue;
+          out[k] = 1;
+          at.push(k);
+        }
+      }
+      // the heart is one blob, not specks: each pixel ranked by the paleness of its 3 x 3 inside the glass, ties to the one nearest the light's own point
+      const luma = (k: number) => 299 * rgba[k * 4]! + 587 * rgba[k * 4 + 1]! + 114 * rgba[k * 4 + 2]!;
+      const soft = new Map<number, number>();
+      for (const k of at) {
+        let sum = 0;
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = (k % w) + dx;
+            const q = k + dy * w + dx;
+            if (x < 0 || x >= w || !out[q]) continue;
+            sum += luma(q);
+            n++;
+          }
+        }
+        soft.set(k, Math.round(sum / n));
+      }
+      const far = (k: number) => ((k % w) - fx) ** 2 + (Math.floor(k / w) - fy) ** 2;
+      const better = (a: number, b: number) => soft.get(b)! - soft.get(a)! || far(a) - far(b) || a - b;
+      // grown from the palest pixel, the palest pixel touching it taken each step, so the heart is one piece
+      const want = Math.round(at.length * GLASS.core);
+      const edge = new Set<number>(at.length ? [[...at].sort(better)[0]!] : []);
+      for (let got = 0; got < want && edge.size; got++) {
+        const k = [...edge].sort(better)[0]!;
+        edge.delete(k);
+        out[k] = 2;
+        const x = k % w;
+        for (const q of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < w * h && out[q] === 1) edge.add(q);
+      }
+    }
+    return out;
+  }
+
+  pieceIsLamp(i: number): boolean {
+    return drawsLight(this.emitters, this.pictureIds, i);
+  }
+
   /** The land's lamp heads [x, y of the lit glass, the pool's row] in scene px, derived from its emitters (painted-emitters.ts lampHeads). */
   private lampHeads(): [number, number, number][] {
     return lampHeads(this.emitters, this.pictureIds, this.scene.objects);
@@ -3503,6 +3560,9 @@ export class PaintedMount {
     const alpha = new Uint8Array(n);
     for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
     const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
+    // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
+    const glass = this.glassOf(i, o.w, o.h, colour);
+    if (glass) maps.glass = glass;
     this.pieceMapsOf.set(i, maps);
     return maps;
   }
