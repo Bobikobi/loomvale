@@ -20,8 +20,8 @@ import { FreeWalk } from './walk';
 
 /** half the body box's height (walking.ts BODY_BOX.h = 16, not imported: the rig runs in node without the game's kernel): a walk from the south stops with the feet this far past the disc's rim */
 const HALF_H = 8;
-/** walking.ts FOOT_DRAWN (not imported, as HALF_H): the discs stand where the body's point stands, half a tile (32 art px) over the drawn feet and the painted trunk's foot */
-const FOOT_DRAWN = 32;
+/** walking.ts FOOT_DRAWN (not imported, as HALF_H): the discs stand where the body's point stands, this far (art px) over the drawn feet and the painted trunk's foot */
+const FOOT_DRAWN = 53;
 const view = (process.env.TRUNKS_VIEW ?? '1920x1080').split('x').map(Number);
 const viewport = { width: view[0]!, height: view[1]!, mobile: false, scale: 1 };
 

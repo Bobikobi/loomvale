@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { STEP_MS } from '../src/config';
-import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, Walker, pushOutOfDiscs, trunkDiscsOf } from '../src/walking';
+import { ART_PX, BODY_BOX, BODY_SOUTH, type Disc, FOOT_DRAWN, Walker, pushOutOfDiscs, trunkDiscsOf } from '../src/walking';
 
 const FRAME = 16;
 const REACH = (ART_PX * FRAME) / STEP_MS;
@@ -39,8 +39,8 @@ function rng(seed: number): () => number {
 }
 
 describe('trunk discs', () => {
-  test("a land's feet become discs at the body's point: the drawn feet, half a tile under it, meet the painted trunk's foot", () => {
-    expect(FOOT_DRAWN).toBe(ART_PX / 2);
+  test("a land's feet become discs at the body's point: the drawn feet, FOOT_DRAWN under it, meet the painted trunk's foot", () => {
+    expect(FOOT_DRAWN).toBe(ART_PX / 2 + BODY_SOUTH);
     expect(trunkDiscsOf([[100, 300, 9]], 2, 3)).toEqual([{ x: 2 * ART_PX + 100, y: 3 * ART_PX + 300 - FOOT_DRAWN, r: 9 }]);
     // On first contact from the south, the drawn feet are a body box's half and the radius from the painted trunk's foot.
     const [d] = trunkDiscsOf([[700, 700, R]], 0, 0) as [Disc];

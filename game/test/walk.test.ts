@@ -11,8 +11,12 @@ import { Controls, DIRS, type Dir, STICK_DEAD, STICK_FULL, stickFrom } from '../
 import { s1Use } from '../src/net/s1';
 import { Session } from '../src/session';
 import { type ClipSprites, clipFor } from '../src/clips';
-import { ART_PX, BODY_BOX, type Facing8, SECTOR_LEAD_DEG, type SheetKind, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, isWalkSheet, landStep, poseSheet } from '../src/walking';
-import { loadPixelBundle, seedFor } from '../../tools/test/helpers/world';
+import { ART_PX, BODY_BOX, BODY_SOUTH, FOOT_DRAWN, type Facing8, SECTOR_LEAD_DEG, type SheetKind, Walker, agrees, canEnter, diagonalSheet, facedTile, facing8For, facingFor, isWalkSheet, landStep, poseSheet } from '../src/walking';
+import { loadBundle, loadPixelBundle, seedFor } from '../../tools/test/helpers/world';
+import { CONTENT_DIR } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
+import { bottomRow, feetBelowAnchor } from '../src/contact';
+import { join } from 'node:path';
 
 /** About sixty frames a second, as the scene runs. */
 const FRAME = 16;
@@ -133,12 +137,25 @@ describe('stopping and walls (measurable 2)', () => {
     expect(w.tile()).toEqual([1, 1]);
   });
 
+  test('a walk from the north stops with her drawn feet above the wall tile, a walk from the south where it did', () => {
+    const isOpen = (_x: number, y: number) => y !== 2;
+    const down = new Walker();
+    down.place([1, 0]);
+    hold(down, [0, 1], 4 * STEP_MS, isOpen);
+    expect(down.y + FOOT_DRAWN).toBeLessThan(2 * ART_PX + FOOT_DRAWN - BODY_SOUTH - BODY_BOX.h / 2 + 1);
+    expect(down.y).toBe(2 * ART_PX - BODY_BOX.h / 2 - BODY_SOUTH);
+    const up = new Walker();
+    up.place([1, 3]);
+    hold(up, [0, -1], 4 * STEP_MS, isOpen);
+    expect(up.y).toBe(3 * ART_PX + BODY_BOX.h / 2);
+  });
+
   test('a diagonal walk along a wall slides along it', () => {
     const isOpen = (_x: number, y: number) => y <= 1;
     const w = new Walker();
     w.place([1, 1]);
     hold(w, [Math.SQRT1_2, Math.SQRT1_2], 5 * STEP_MS, isOpen);
-    expect(w.y).toBe(2 * ART_PX - BODY_BOX.h / 2);
+    expect(w.y).toBe(2 * ART_PX - BODY_BOX.h / 2 - BODY_SOUTH);
     expect(w.tile()[0]).toBeGreaterThanOrEqual(4);
   });
 
@@ -412,4 +429,17 @@ describe('the drawn facing (eight sectors, the rig of 23.10)', () => {
     expect(isWalkSheet({ a_down: { stride: {} }, a_left: {} }, 'a_left', 'a_down')).toBe(false);
     expect(poseSheet({ a_down: { stride: {} }, a_down_left: { stride: {} } }, 'a_down', 'walk', 'down', 'down_left')).toEqual({ key: 'a_down_left', flip: false });
   });
+});
+
+test('BODY_SOUTH is how far under the half tile the sheets draw her feet as she walks toward the viewer: no race draws them further', () => {
+  const { sprites } = loadBundle();
+  const below = ['human', 'elf', 'skeleton'].map((race) => {
+    const info = sprites[`core/base-kit:chars/${race}_jog_front`]! as { url: string; w: number; h: number; clip: { anchor: [number, number]; fit_permille?: number } };
+    const [, creator, , ...file] = info.url.split('/');
+    const { width, data } = readPng(join(CONTENT_DIR, 'kit', creator!, ...file));
+    const bottom = bottomRow(0, info.w, info.h, (_, x, y) => data[(y * width + x) * 4 + 3] ?? 0);
+    return (feetBelowAnchor(bottom, info.clip.anchor[1]) * (info.clip.fit_permille ?? 1000)) / 1000;
+  });
+  expect(Math.max(...below)).toBeLessThanOrEqual(BODY_SOUTH + 0.5);
+  expect(Math.max(...below)).toBeGreaterThan(BODY_SOUTH - 1);
 });

@@ -63,12 +63,12 @@ function rig(kind: string, picked = false) {
 test.each([{ kind: FIG, name: 'ready fig bush' }, { kind: SIGN, name: 'solid sign' }])('$name lets a walk pass at a quarter tile from its foot', ({ kind }) => {
   const { s, b, body, open, discs, nodeAt } = rig(kind);
   const foot = discs[0]!;
-  body.y = foot.y - ART_PX / 4;
+  body.y = foot.y + ART_PX / 4;
   const steps: Tile[] = [];
   for (let i = 0; i < 45; i++) steps.push(...body.frame([1, 0], FRAME, gaitStepMs(b, s.state, 'walk'), open, discs));
   expect(steps).toContainEqual(AT);
   expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
-  expect(body.y).toBeCloseTo(foot.y - ART_PX / 4, 6);
+  expect(body.y).toBeCloseTo(foot.y + ART_PX / 4, 6);
   expect(canEnter(b, makeWalkable(b), nodeAt, s, AT[0], AT[1])).toBe(false);
   expect(jumpTarget(b, makeWalkable(b), nodeAt, s)).toBeUndefined();
 });
@@ -145,7 +145,7 @@ function serverWalk(b: Bundle, start: State, body: Walker, open: Open, discs: re
 
 test.each([FIG, SIGN, OAK])('the server accepts the reported steps past and around %s', (kind) => {
   const { b, s, body, open, discs } = rig(kind);
-  for (const offset of [-ART_PX / 4, 0]) {
+  for (const offset of [ART_PX / 4, 0]) {
     body.place(s.pos);
     body.y = discs[0]!.y + offset;
     const steps = serverWalk(b, s.state, body, open, discs, [1, 0]);

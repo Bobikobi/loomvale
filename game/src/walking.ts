@@ -113,6 +113,14 @@ export function landStep(s: GameSession, to: Tile, gait: Gait = 'walk'): void {
 export const ART_PX = 64;
 /** The body box at the feet, in art pixels and centred on the feet's centre: what meets a tile the walk refuses. */
 export const BODY_BOX = { w: 28, h: 16 } as const;
+/**
+ * How much further south (art px) the box reaches against tiles than `BODY_BOX`: the sheets draw the figure's feet this far under the half tile the sprite's ground
+ * point stands at (the largest of her walk sheets, the elf facing the viewer; walk.test.ts holds it to the sheets), and without it a walk from the north stopped with
+ * her drawn feet past the ground row of a low part, drawn over the fence she had not crossed. The north, east and west edges are BODY_BOX's own, so a walk from the
+ * south stops where it did. Discs need no such reach: they are laid FOOT_DRAWN over their foot.
+ */
+export const BODY_SOUTH = 21;
+const BOX_SOUTH = BODY_BOX.h / 2 + BODY_SOUTH;
 /** The facing turns to the other axis only once the motion leads on it by this much, so a walk near 45 degrees does not flicker. */
 export const TURN_LEAD = 1.25;
 /** The longest piece a frame's motion is walked in, in art pixels: no wall is jumped, and a tile is entered one at a time. */
@@ -160,8 +168,11 @@ function overlapsDisc(x: number, y: number, discs: readonly Disc[]): boolean {
   return false;
 }
 
-/** How far (art px) the figure's drawn feet stand under the body's point: the world draws the sprite's foot half a tile under it (world.ts drawBody, T / 2 world px). */
-export const FOOT_DRAWN = ART_PX / 2;
+/**
+ * How far (art px) the figure's drawn feet stand under the body's point: the world draws the sprite's ground point half a tile under it (world.ts drawBody, T / 2 world
+ * px), and the feet are drawn BODY_SOUTH under that point.
+ */
+export const FOOT_DRAWN = ART_PX / 2 + BODY_SOUTH;
 
 /**
  * A painted land's trunk discs in the world's art px, from its `feet` ([x, y, r] in scene px, at the painted trunk's foot) and the land's tile origin. Each disc is kept where the body's point stands
@@ -186,7 +197,7 @@ export function boxFree(x: number, y: number, open: Open, discs: readonly Disc[]
   if (px !== x || py !== y) return false;
   const last = (v: number, half: number) => Math.floor((v + half - 1e-6) / ART_PX);
   for (let tx = Math.floor((x - BODY_BOX.w / 2) / ART_PX); tx <= last(x, BODY_BOX.w / 2); tx++) {
-    for (let ty = Math.floor((y - BODY_BOX.h / 2) / ART_PX); ty <= last(y, BODY_BOX.h / 2); ty++) if (!open(tx, ty, [tx, ty])) return false;
+    for (let ty = Math.floor((y - BODY_BOX.h / 2) / ART_PX); ty <= last(y, BOX_SOUTH); ty++) if (!open(tx, ty, [tx, ty])) return false;
   }
   return true;
 }
@@ -507,8 +518,9 @@ export class Walker {
   /** Move along one axis (0 is x) as far as the box may go, up to `d` art pixels. Returns how far it went. */
   private slide(axis: 0 | 1, d: number, open: Open): number {
     if (d === 0) return 0;
-    const half = axis === 0 ? BODY_BOX.w / 2 : BODY_BOX.h / 2;
-    const across = axis === 0 ? BODY_BOX.h / 2 : BODY_BOX.w / 2;
+    // the box's reach ahead of the point, and to the two sides of the motion: south reaches further than north (BODY_SOUTH)
+    const half = axis === 0 ? BODY_BOX.w / 2 : d > 0 ? BOX_SOUTH : BODY_BOX.h / 2;
+    const [under, over] = axis === 0 ? [BODY_BOX.h / 2, BOX_SOUTH] : [BODY_BOX.w / 2, BODY_BOX.w / 2];
     const pos = axis === 0 ? this.x : this.y;
     const other = axis === 0 ? this.y : this.x;
     // a face is met on its own edge (G68): a line is entered from the one behind it, each of its tiles from the tile beside it in the line left,
@@ -518,8 +530,8 @@ export class Walker {
     const isOpen = (along: number, side: number) => (axis === 0 ? open(along, side, [along + behind, side]) : open(side, along, [side, along + behind]));
     const meets = (along: number, side: number) => (axis === 0 ? open(along, side, [along, side - 1]) : open(side, along, [side - 1, along]));
     // the lines of tiles the box spans across the motion
-    const first = Math.floor((other - across) / ART_PX);
-    const last = Math.ceil((other + across) / ART_PX) - 1;
+    const first = Math.floor((other - under) / ART_PX);
+    const last = Math.ceil((other + over) / ART_PX) - 1;
     const blocked = (line: number) => {
       for (let side = first; side <= last; side++) if (!isOpen(line, side) || (side > first && !meets(line, side))) return true;
       return false;
