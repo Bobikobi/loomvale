@@ -673,6 +673,20 @@ describe('a lamp lights its own post, bounded (#1204, the owner 13.12 23:0x)', (
     expect(row(s, head + 20)).toBeGreaterThan(row(s, footRow));
     expect(row(s, footRow)).toBe(0);
   });
+  test('a lit window lights its own house the same way, from its glass: only the house it names, never by where it stands (queue 413)', () => {
+    // a window 30 art px up the wall, its pool 16 art px in front of the foot (window-glow.ts POOL_AHEAD) and a tile to the side: no lamp's post test would take it
+    const win = (of: number | undefined): CasterLight => ({ x: 230, y: body.foot + 16, R: poolRadiusArt(), held: false, high: 46, ...(of === undefined ? {} : { of }) });
+    const mine = lightBody(body, readyLights(body, [win(7)], false, 7)).share;
+    const glass = body.foot + 16 - 46 - body.y;
+    expect(readyLights(body, [win(7)], false, 7)[0]!.own).toBe(true);
+    expect(row(mine, glass)).toBeGreaterThan(row(mine, glass + 12));
+    expect(row(mine, footRow)).toBeLessThan(row(mine, glass));
+    // another house's window, a window light with no house, or a house with no windows: as the pool lights the ground
+    for (const [l, piece] of [[win(8), 7], [win(undefined), 7], [win(7), undefined]] as const) expect(readyLights(body, [l], false, piece)[0]!.own).toBeUndefined();
+    // a lamp at a house's foot is not the house's own: a house is no post
+    expect(readyLights(body, [lamp(200, 60)], false, 7)[0]!.own).toBeUndefined();
+  });
+
   test('a painted piece\'s rim, the painting\'s ground the cut kept round it, is every opaque texel with a side on a clear one', () => {
     const rim = rimOf(body, undefined, 1);
     let inner = 0;
