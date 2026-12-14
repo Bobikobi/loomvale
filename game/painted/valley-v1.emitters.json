@@ -2,7 +2,7 @@
  "format": 1,
  "scene": "valley-v1",
  "emitters": {
-  "0ccd8a2b1d14": [{"row":"lamp","box":[8,17,1,2],"at":[8,17],"foot":57,"foot_piece":61,"drawn":"lit"}],
+  "0ccd8a2b1d14": [{"row":"lamp","box":[8,14,6,7],"at":[8,17],"foot":57,"foot_piece":61,"drawn":"lit"}],
   "21d514131160": [{"row":"lamp","box":[7,15,5,6],"at":[10,17],"foot":82,"foot_piece":83,"drawn":"lit"}],
   "767dc5367b80": [{"row":"lamp","box":[7,14,5,5],"at":[11,17],"foot":61,"foot_piece":63,"drawn":"lit"}],
   "8156151fc07c": [{"row":"lamp","box":[7,16,5,6],"at":[8,17],"foot":83,"foot_piece":84,"drawn":"lit"}],
