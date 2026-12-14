@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { PNG } from 'pngjs';
 import { afterAll, describe, expect, test } from 'vitest';
 
 import {
-  type Collected, type Draft, DraftIndex, FILE_KINDS, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
+  type Collected, type Draft, DraftIndex, FILE_KINDS, MAX_DRAFT_BYTES, type Gh, annotateWrongDraws, assetName, collectLine, collectPictures, draftId, fetchDrafts,
   foldIndex, gpuSecondsSince, runCli, indexGrewOnly, noteDraft, parseIndex, parseRunLog, pacing, retry, pngDims, pushCollected, waitForQuota, sha256Hex, tagFor,
   scopeDrafts, verifyDrafts, verifyExitCode, verifyListing, verifyText, wrongDrawOrphans, wrongDrawsText,
 } from '../src/art/drafts.js';
@@ -279,6 +279,28 @@ describe('the drafts repo: push, fetch, verify', () => {
     });
     // the second run has the same kernel run id in the fixture, so both share a release
     expect([...store.keys()]).toEqual([tag]);
+  });
+
+  test('an mp4 clip is a draft too, and one over the size cap is refused', () => {
+    const { gh, store } = fakeGh();
+    const index = DraftIndex.open(join(folder('index-mp4'), 'drafts.jsonl'));
+    const dir = folder('mp4-clips');
+    writeFileSync(join(dir, 'run.mp4'), Buffer.from('not really a video'));
+    const big = join(dir, 'huge.mp4');
+    writeFileSync(big, Buffer.alloc(0));
+    truncateSync(big, MAX_DRAFT_BYTES + 1);
+    const skipped: { name: string; why: string }[] = [];
+    const items = collectPictures([join(dir, 'run.mp4'), big], { label: 'clips', skipped });
+    expect(items.map((i) => i.record.files.raw.ext)).toEqual(['.mp4']);
+    expect(skipped).toEqual([{ name: 'huge.mp4', why: 'over the 100 MB cap' }]);
+    const report = pushCollected(items, index, { gh });
+    expect(report.uploaded).toBe(1);
+    const only = items[0]!;
+    expect(index.drafts.get(only.record.id)?.stored?.assets.raw).toBe(`${only.record.id}.mp4`);
+    expect([...(store.get(index.drafts.get(only.record.id)!.stored!.tag)?.keys() ?? [])]).toEqual([`${only.record.id}.mp4`]);
+    const verified = verifyDrafts(index, null, { gh, cache: folder('cache-mp4') });
+    expect(verified.ok).toBe(1);
+    expect(verifyExitCode(verified)).toBe(0);
   });
 
   test('a jpg and a glb are drafts too: the store keeps their extension, fetch and verify find them', () => {

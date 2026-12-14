@@ -61,13 +61,13 @@ export const ASSETS_PER_RELEASE = 1000;
 export interface FileRef {
   sha256: string;
   bytes: number;
-  /** The file's extension when it is not `.png` (`.jpg`, `.webp`, `.glb`): the asset in the store keeps it. */
+  /** The file's extension when it is not `.png` (`.jpg`, `.webp`, `.glb`, `.mp4`): the asset in the store keeps it. */
   ext?: string;
 }
 
 /** The extensions a draft may have, as the stray check names them; a PNG is the common case and needs no `ext`. */
-export const DRAFT_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.glb'] as const;
-/** A picture or model over this many bytes is not pushed (a raw photoscan runs to hundreds of megabytes). */
+export const DRAFT_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.glb', '.mp4'] as const;
+/** A picture, model or clip over this many bytes is not pushed (a raw photoscan runs to hundreds of megabytes). */
 export const MAX_DRAFT_BYTES = 100 * 1024 * 1024;
 
 export interface Stored {
