@@ -65,8 +65,10 @@ export interface FileRef {
   ext?: string;
 }
 
-/** The extensions a draft may have, as the stray check names them; a PNG is the common case and needs no `ext`. */
-export const DRAFT_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.glb', '.mp4'] as const;
+/** The pictures and models the folder scans pick up (`scopeDrafts`, a folder push): a PNG is the common case and needs no `ext`. A clip is never found by a scan: worktrees hold hundreds of e2e recordings and renders that are not drafts. */
+export const SCAN_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.glb'] as const;
+/** The extensions the store accepts: the scanned ones and `.mp4`, which enters only by an explicit push of the file with its provenance. */
+export const DRAFT_EXTENSIONS = [...SCAN_EXTENSIONS, '.mp4'] as const;
 /** A picture, model or clip over this many bytes is not pushed (a raw photoscan runs to hundreds of megabytes). */
 export const MAX_DRAFT_BYTES = 100 * 1024 * 1024;
 
@@ -916,7 +918,7 @@ export function scopeDrafts(index: DraftIndex, folders: readonly string[]): { id
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, e.name);
       if (e.isDirectory()) walk(path);
-      else if (e.isFile() && (DRAFT_EXTENSIONS as readonly string[]).includes(extname(e.name).toLowerCase())) {
+      else if (e.isFile() && (SCAN_EXTENSIONS as readonly string[]).includes(extname(e.name).toLowerCase())) {
         const id = bySha.get(sha256Hex(readFileSync(path)));
         if (id === undefined) unindexed.push(path);
         else ids.add(id);
@@ -1093,7 +1095,7 @@ function listPictures(dir: string, recursive: boolean): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     if (e.isDirectory()) return recursive ? listPictures(p, true) : [];
-    return e.isFile() && (DRAFT_EXTENSIONS as readonly string[]).includes(extname(e.name).toLowerCase()) ? [p] : [];
+    return e.isFile() && (SCAN_EXTENSIONS as readonly string[]).includes(extname(e.name).toLowerCase()) ? [p] : [];
   }).sort();
 }
 

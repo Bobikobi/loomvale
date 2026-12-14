@@ -301,6 +301,8 @@ describe('the drafts repo: push, fetch, verify', () => {
     const verified = verifyDrafts(index, null, { gh, cache: folder('cache-mp4') });
     expect(verified.ok).toBe(1);
     expect(verifyExitCode(verified)).toBe(0);
+    // a clip enters only by an explicit push of the file: the folder scans never see it
+    expect(scopeDrafts(index, [dir])).toEqual({ ids: [], unindexed: [] });
   });
 
   test('a jpg and a glb are drafts too: the store keeps their extension, fetch and verify find them', () => {
