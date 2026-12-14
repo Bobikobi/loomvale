@@ -686,6 +686,39 @@ describe('a lamp lights its own post, bounded (#1204, the owner 13.12 23:0x)', (
     // a lamp at a house's foot is not the house's own: a house is no post
     expect(readyLights(body, [lamp(200, 60)], false, 7)[0]!.own).toBeUndefined();
   });
+  test('a lit window lights no roof above or beside its glass, and its frame keeps the ground\'s light (queue 413, second pair)', () => {
+    // a window over the body's middle (its raster starts at 192), its glass 8 x 6 art px (half 4 x 3), 30 art px up from its pool
+    const win = (of: number | undefined, glass?: readonly [number, number]): CasterLight => ({ x: 200, y: body.foot + 16, R: poolRadiusArt(), held: false, high: 46, ...(of === undefined ? {} : { of }), ...(glass ? { glass: [glass[0], glass[1], 0, 0] as const } : {}) });
+    const ready = readyLights(body, [win(7, [4, 3])], false, 7);
+    const plain = readyLights(body, [win(undefined)], false, 7);
+    const level = (L: typeof ready, i: number, j: number) => {
+      const lv = new Float32Array(1);
+      lightRaw(body, j * body.w + i, L, lv);
+      return lv[0]!;
+    };
+    const mid = Math.round(ready[0]!.fy! - body.y - 0.5);
+    // over the glass's top (the frame's ring, one row over the glass): as develop's pool lights a body, to the bit
+    for (let j = 0; j < mid - 4; j++) for (const i of [2, 8, 13]) expect(level(ready, i, j)).toBe(level(plain, i, j));
+    // never less than develop's pool gave the house, and past OWN_LIGHT.side x the glass's half width to its side, the same (a narrow glass, half 1 art px wide)
+    const narrow = readyLights(body, [win(7, [1, 3])], false, 7);
+    for (let j = 0; j < body.h; j++) {
+      for (const i of [0, 3, 8]) {
+        if (!body.mask[j * body.w + i]) continue;
+        expect(level(ready, i, j)).toBeGreaterThanOrEqual(level(plain, i, j));
+        if (i < 3) expect(level(narrow, i, j)).toBe(level(plain, i, j));
+      }
+    }
+    // a lamp beside the house is no part of its own light: with the window's own light on, every pixel out of the window's reach is lit by both as develop lit it, to the bit
+    const both = (piece: number | undefined) => lightBody(body, readyLights(body, [lamp(196, 60), win(7, [1, 3])], false, piece)).share;
+    const mineBoth = both(7);
+    const plainBoth = both(undefined);
+    for (let j = 0; j < body.h; j++) for (const i of [0, 1, 2, 14, 15, 16]) if (body.mask[j * body.w + i]) expect(mineBoth[j * body.w + i]).toBe(plainBoth[j * body.w + i]);
+    expect(mineBoth[(mid + 6) * body.w + 8]).toBeGreaterThan(plainBoth[(mid + 6) * body.w + 8]!);
+    // the glass and its frame's ring (one art px outside it) keep the ground's light; right outside the ring the window lights the wall, and falls off down it
+    for (const [i, j] of [[8, mid - 3], [8, mid + 3], [3, mid], [11, mid + 1], [8, mid - 4], [12, mid + 3]] as const) expect(level(ready, i, j)).toBe(level(plain, i, j));
+    expect(level(ready, 8, mid + 6)).toBeGreaterThan(level(plain, 8, mid + 6));
+    expect(level(ready, 8, mid + 6)).toBeGreaterThan(level(ready, 8, mid + 24));
+  });
 
   test('a painted piece\'s rim, the painting\'s ground the cut kept round it, is every opaque texel with a side on a clear one', () => {
     const rim = rimOf(body, undefined, 1);

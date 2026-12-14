@@ -153,8 +153,10 @@ export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, groundHigh: 12, relie
 /**
  * How a light lights its own body (a lamp its post and frame; the owner 13.12 23:0x: it lights its own body as it lights the others, within sensible bounds): its level there
  * falls off from the flame, not from the pool's centre at the foot, as the smooth level over `reach` x the flame's height, so the head is lit and the foot takes none of it.
+ * A lit window lights its house so under its glass's top and `side` x its glass's half width to each side at most, so the roof over and beside a gable window keeps the ground's
+ * light (queue 413).
  */
-export const OWN_LIGHT = { reach: 1 } as const;
+export const OWN_LIGHT = { reach: 1, side: 2 } as const;
 
 /**
  * A lamp's lit glass by night (pool-casters.ts glassTexel): its painted lightness times `gain` at the light's colour, so a glass painted near white and one painted amber read as one
@@ -439,7 +441,7 @@ export function lampLights(
   view: { x: number; y: number; width: number; height: number },
   seed: number = 41,
   kind: 'lamp' | 'window' = 'lamp',
-): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number }[] {
+): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number] }[] {
   const share = Math.round(poolAt(minute, kind) * 20) / 20;
   if (share <= 0) return [];
   // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
@@ -465,7 +467,7 @@ export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x
  * 1/20, so a house going dark fades its pool with its pane. None for a dark house, by day, or for a window whose pool cannot reach the view.
  */
 export function houseWindowLights(
-  windows: readonly (Lamp & { house: string; rank?: HouseRank; piece?: number })[],
+  windows: readonly (Lamp & { house: string; rank?: HouseRank; piece?: number; glass?: readonly [number, number] })[],
   minute: Minute,
   view: { x: number; y: number; width: number; height: number },
   seed: number,
@@ -479,8 +481,8 @@ export function houseWindowLights(
     const share = Math.round(gate * houseLit(l.house, minute, seed, l.rank, dawn) * 20) / 20;
     if (share <= 0) continue;
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    // `of`: the house that draws the window, which its light lights as its own, bounded (pool-casters.ts readyLights)
-    if (near) out.push({ x: l.x, y: l.y, kind: 'window', seed: 91 + k, share, high: l.head, ...(l.piece === undefined ? {} : { of: l.piece }) });
+    // `of`: the house that draws the window, which its light lights as its own, bounded (pool-casters.ts readyLights), below its glass's top (`glass`, its half size)
+    if (near) out.push({ x: l.x, y: l.y, kind: 'window', seed: 91 + k, share, high: l.head, ...(l.piece === undefined ? {} : { of: l.piece }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
   }
   return out;
 }

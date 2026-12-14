@@ -41,8 +41,8 @@ export class PaintedWindows {
   }
 
   /** The windows' pools and lights, world px, each with its house for the night pool's share. */
-  lamps(): (Lamp & { house: string; rank?: HouseRank; piece: number })[] {
-    return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), piece: e.win.piece }));
+  lamps(): (Lamp & { house: string; rank?: HouseRank; piece: number; glass: readonly [number, number] })[] {
+    return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), piece: e.win.piece, glass: [(e.win.box[2] - e.win.box[0]) / 2, (e.win.box[3] - e.win.box[1]) / 2] as const }));
   }
 
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
