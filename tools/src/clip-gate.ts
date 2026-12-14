@@ -132,14 +132,37 @@ function creatures(): { hazard: Hazard; sprite: string }[] {
     .map((hazard) => ({ hazard, sprite: String(map.props.find((p) => p.id === hazard.id)?.sprite ?? '') }));
 }
 
-/** A wild animal that hunts nobody (a deer, a hare) walks one tile a think. */
-function wildPace(body: string): { ms: number; source: string } | undefined {
+/** The wild kind a body names (`hare`, `core/hare`), or undefined. */
+function wildKind(body: string | undefined): string | undefined {
+  if (!body) return undefined;
   const kinds = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')).map.creatures.kinds as Record<string, unknown>;
-  const kind = Object.keys(kinds).find((id) => id === body || id.split('/').pop() === body);
-  if (!kind) return undefined;
-  const think = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/params.json'), 'utf8')).params.wild.think_ms.value as number;
-  return { ms: think, source: `${kind}, one tile a think: ${at('content/core/params.json', '"think_ms"')}` };
+  return Object.keys(kinds).find((id) => id === body || id.split('/').pop() === body);
 }
+
+/**
+ * A wild animal that hunts nobody (a deer, a hare) walks at the walk step a tile: a think carries it one tile or two (`wildRuns`,
+ * game/src/wild-view.ts, counts a think over `ceil(think_ms / walk_step_ms)` tiles as a run). Read from the params, never one pace for every kind.
+ */
+function wildPace(body: string): { ms: number; source: string } | undefined {
+  const kind = wildKind(body);
+  if (!kind) return undefined;
+  const step = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/params.json'), 'utf8')).params.walk_step_ms.value as number;
+  return { ms: step, source: `${kind}, a walk step a tile, two tiles a think: ${at('content/core/params.json', '"walk_step_ms"')}` };
+}
+
+/**
+ * Kinds whose sheet has no planted foot to hold to the ground (measured on the sheets, 15.12): the sparrow and the crow hop on both feet
+ * together (one ground cluster a pose), the trout swims. Their foot-slip and foot-drift are not applicable.
+ */
+const NO_PLANTED_FOOT: Readonly<Record<string, string>> = {
+  'core/sparrow': 'both feet hop together: one ground cluster a pose in every walk sheet',
+  'core/crow': 'both feet hop together: one ground cluster a pose in every walk sheet',
+  'core/trout': 'a fish: no planted foot',
+};
+/** Kinds whose gait the stance linker cannot yet read, with why: their slip, drift and facing show as not measured. */
+const NOT_MEASURED: Readonly<Record<string, string>> = {
+  'core/hare': 'a bounding gait: its walk sheet gives 9 foot links, too few for a stance (a longer clip with at least 30 links first)',
+};
 
 /** The game's pace for a body, ms per tile, with where it came from; or why none can be named. */
 export function gamePace(body: string | undefined): { ms: number; source: string } | { why: string } {
@@ -207,7 +230,14 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
-  addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
+  const wild = wildKind(body);
+  const noFoot = wild === undefined ? undefined : NO_PLANTED_FOOT[wild];
+  const unmeasured = wild === undefined ? undefined : NOT_MEASURED[wild];
+  /** A line that reports why it is not read for this body and holds no bar. */
+  const unread = (id: string, label: string, why: string): void => void checks.push({ id, pass: true, info: true, value: label, bar: `no bar: ${why}`, source: 'the clip gate ruling of 2026-12-15 (DECISIONS), track #1309' });
+  if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
+  else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
+  else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
 
@@ -217,7 +247,9 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     ? [...new Set([...Object.keys(given), ...strides.map(([foot]) => foot).filter((foot) => foot !== 'stride')])].map((foot) => [foot, given[foot]])
     : [['every foot', given]];
   const drifts = moves.map(([foot, d]) => [foot, num(d) && d >= 0 && positive(ground) ? d / ground : undefined] as const);
-  addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
+  if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
+  else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
+  else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
 
@@ -246,7 +278,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const errors = samples?.map((s) => (num(s?.heading_deg) && num(s?.facing_deg) ? Math.abs(((((s.heading_deg - s.facing_deg) % 360) + 540) % 360) - 180) : Number.NaN));
   const worst = errors && errors.length > 0 && errors.every(num) ? Math.max(...errors) : undefined;
   const half = positive(meta.facings) ? 180 / meta.facings : undefined;
-  add('facing', worst !== undefined && half !== undefined && worst <= half + 1e-9, worst === undefined ? undefined : Number(worst.toFixed(2)),
+  if (unmeasured !== undefined && samples === undefined) unread('facing', 'not measured', 'no heading samples for this wild kind yet (its heading comes from the chaser, not the kernel step)');
+  else add('facing', worst !== undefined && half !== undefined && worst <= half + 1e-9, worst === undefined ? undefined : Number(worst.toFixed(2)),
     half === undefined ? 'facings is missing' : `at most ${half} deg, half a facing step`, ORDER);
   return checks;
 }

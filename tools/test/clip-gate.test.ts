@@ -66,9 +66,9 @@ describe('the meta checks', () => {
     expect(gamePace('wolf')).toMatchObject({ ms: 1282 });
     expect(gamePace('figure-walk')).toMatchObject({ ms: expect.closeTo(364, 6) });
     expect(gamePace('dragon')).toHaveProperty('why');
-    // a deer hunts nobody: one tile a think
-    expect(gamePace('core/roe')).toMatchObject({ ms: 800, source: expect.stringContaining('content/core/params.json:') });
-    expect(gamePace('hare')).toMatchObject({ ms: 800 });
+    // a deer hunts nobody: it walks at the walk step a tile, two tiles a think (never one 800 ms for every wild animal)
+    expect(gamePace('core/roe')).toMatchObject({ ms: 406, source: expect.stringContaining('content/core/params.json:') });
+    expect(gamePace('hare')).toMatchObject({ ms: 406 });
   });
 
   test.each([
@@ -135,6 +135,30 @@ const R7 = {
   B: r7({ L: 1.01, R: 1.01 }, { L: 118.21, R: 119.52 }, 10, 803.4),
   C: r7({ L: 1.0, R: 1.0 }, { L: 118.05, R: 115.73 }, 10, 407.4),
 };
+
+// The hare's valley clip of 15.12 (the chaser on, 12 s, stepped 30 fps): its meta as recorded.
+const HARE: ClipMeta = { body: 'hare', elev_deg: CAMERA_DEG, art_px_scale: 1, ground_speed_art_px_per_s: 156, pace_ms_per_tile: 410.3, poses: 8, cycle_ms: 698.2, facings: 4, view: 'side', compare: 'wild animals before the chaser, same seed and hour' };
+
+describe('a wild animal on the clip gate (the manager, 15.12)', () => {
+  test("the hare's pace is the walk step it walks at, not 800 ms a tile", () => {
+    const lines = checkMeta(HARE);
+    expect(lines.find((c) => c.id === 'pace')).toMatchObject({ pass: true });
+    expect(lines.find((c) => c.id === 'ground-speed')).toMatchObject({ pass: true });
+  });
+  test('a hare with no sole measurement shows slip, drift and facing as not measured, with the reason, and no bar', () => {
+    const lines = checkMeta(HARE);
+    for (const id of ['foot-slip', 'foot-drift', 'facing']) expect(lines.find((c) => c.id === id)).toMatchObject({ info: true, pass: true, value: 'not measured' });
+    expect(lines.find((c) => c.id === 'foot-slip')?.bar).toContain('bounding gait');
+    expect(failed(HARE)).toEqual([]);
+  });
+  test.each(['core/sparrow', 'core/crow', 'core/trout'])('%s has no planted foot: slip and drift are not applicable', (body) => {
+    const lines = checkMeta({ ...HARE, body });
+    for (const id of ['foot-slip', 'foot-drift']) expect(lines.find((c) => c.id === id)).toMatchObject({ info: true, pass: true, value: 'not applicable' });
+  });
+  test('a hare that is measured still faces the bar', () => {
+    expect(failed({ ...HARE, stride_art_px: 20, planted_drift_art_px_per_s: 0, heading_samples: [{ heading_deg: 0, facing_deg: 0 }] })).toEqual(['foot-slip']);
+  });
+});
 
 describe('an in-place front or back walk (the manager, 13.12; amends the slip ruling of 2026-12-08)', () => {
   test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the two foot lines: the strict bar is the default', (k) => {
