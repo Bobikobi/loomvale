@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { comment, findPull, judge, MARKER, run, SIGN_PHRASE, signedNames, STATUS_CONTEXT } from '../src/cla/check';
+import { comment, findPull, judge, MARKER, run, SIGN_PHRASE, signedInComments, signedNames, STATUS_CONTEXT } from '../src/cla/check';
 import type { LoopClient } from '../src/loop/github';
 
 const SHA = 'a'.repeat(40);
@@ -30,7 +30,7 @@ function fake(table: Record<string, unknown>, options: { refuse?: boolean } = {}
 const signatures = (...names: string[]) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify({ signedContributors: names.map((name) => ({ name })) })).toString('base64') });
 const R = 'o/r';
 const SIGNATURES = `/repos/${R}/contents/signatures/v1/cla.json?ref=cla-signatures`;
-const world = (opener: string, authors: (string | null)[], signed: string[], comments: { id: number; body: string }[] = []) => ({
+const world = (opener: string, authors: (string | null)[], signed: string[], comments: { id: number; body: string; user?: { login: string } }[] = []) => ({
   [`/repos/${R}/pulls/7`]: { user: { login: opener }, head: { sha: SHA } },
   [`/repos/${R}/pulls/7/commits?per_page=100`]: authors.map((login) => ({ author: login === null ? null : { login } })),
   [SIGNATURES]: signatures(...signed),
@@ -107,4 +107,21 @@ test('no signatures file is no signatures, any other failure is a failure', asyn
 
 test('a status the job\'s token may not write is a failed job, not a quiet pass', async () => {
   await expect(run(fake(world('newcomer', ['newcomer'], []), { refuse: true }).client, R, 7)).rejects.toThrow('refused');
+});
+
+test('an opener who authored none of the commits signs by their own comment of the exact words, nobody else can for them', () => {
+  expect(signedInComments('newcomer', [{ user: { login: 'NewComer' }, body: `  ${SIGN_PHRASE}\n` }])).toBe(true);
+  expect(signedInComments('newcomer', [{ user: { login: 'someone-else' }, body: SIGN_PHRASE }])).toBe(false);
+  expect(signedInComments('newcomer', [{ user: { login: 'newcomer' }, body: `${SIGN_PHRASE} maybe` }, { user: null, body: SIGN_PHRASE }])).toBe(false);
+});
+
+test('a pull request opened by an account that authored no commit passes once the opener has commented the words, and not before', async () => {
+  const commits = ['Bobikobi', 'dependabot[bot]'];
+  const before = fake(world('newcomer', commits, []));
+  expect(await run(before.client, R, 7)).toMatchObject({ state: 'failure', unsigned: ['newcomer'] });
+  const after = fake(world('newcomer', commits, [], [{ id: 5, body: SIGN_PHRASE, user: { login: 'newcomer' } }, { id: 6, body: `${MARKER}\nold`, user: { login: 'github-actions[bot]' } }]));
+  expect(await run(after.client, R, 7)).toMatchObject({ state: 'success' });
+  expect(after.writes.find((write) => write.path === `/repos/${R}/issues/comments/6`)).toMatchObject({ method: 'PATCH' });
+  const other = fake(world('newcomer', commits, [], [{ id: 5, body: SIGN_PHRASE, user: { login: 'someone-else' } }]));
+  expect(await run(other.client, R, 7)).toMatchObject({ state: 'failure' });
 });

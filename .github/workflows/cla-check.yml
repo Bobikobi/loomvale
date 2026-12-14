@@ -24,7 +24,8 @@ concurrency:
 jobs:
   check:
     name: CLA signed
-    if: github.event.workflow_run.event == 'pull_request'
+    # a run CI's concurrency cancelled belongs to a stale head, and a deleted fork has no owner to look the pull request up by
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.owner.login != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

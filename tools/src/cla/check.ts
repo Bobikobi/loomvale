@@ -81,12 +81,23 @@ export async function findPull(client: LoopClient, repository: string, head: { s
   return found.find((pull) => pull.head.sha === head.sha)?.number;
 }
 
+/**
+ * An opener who authored none of the commits cannot sign through the action (it records only a commenter it counts among the commits'
+ * authors), and judge() asks the opener to sign whatever the commits say. So the opener's own comment of the exact words on this pull
+ * request, which GitHub ties to their account, counts here; it is read per pull request and written nowhere.
+ */
+export function signedInComments(opener: string, comments: { user?: { login: string } | null; body: string }[]): boolean {
+  return comments.some((entry) => entry.user != null && same(entry.user.login, opener) && entry.body.trim().toLowerCase() === SIGN_PHRASE.toLowerCase());
+}
+
 export async function run(client: LoopClient, repository: string, number: number): Promise<Verdict> {
   const pull = await client.get<{ user: { login: string }; head: { sha: string } }>(`/repos/${repository}/pulls/${number}`);
-  const verdict = judge(pull.user.login, await client.list<PullCommit>(`/repos/${repository}/pulls/${number}/commits?per_page=100`), await signedNames(client, repository));
+  const comments = await client.list<{ id: number; body: string; user?: { login: string } | null }>(`/repos/${repository}/issues/${number}/comments?per_page=100`);
+  const signed = await signedNames(client, repository);
+  if (signedInComments(pull.user.login, comments)) signed.push(pull.user.login);
+  const verdict = judge(pull.user.login, await client.list<PullCommit>(`/repos/${repository}/pulls/${number}/commits?per_page=100`), signed);
   const claUrl = `https://github.com/${repository}/blob/develop/CLA.md`;
   await write(client, 'POST', `/repos/${repository}/statuses/${pull.head.sha}`, { state: verdict.state, context: STATUS_CONTEXT, description: verdict.description, target_url: claUrl });
-  const comments = await client.list<{ id: number; body: string }>(`/repos/${repository}/issues/${number}/comments?per_page=100`);
   const mine = comments.find((entry) => entry.body.includes(MARKER));
   // no comment for a pull request that never needed one; an earlier one is edited to say it is signed now
   if (mine) await write(client, 'PATCH', `/repos/${repository}/issues/comments/${mine.id}`, { body: comment(verdict, claUrl) });
