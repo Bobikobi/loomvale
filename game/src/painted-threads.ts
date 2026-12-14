@@ -13,6 +13,7 @@ import {
   CHUNK,
   EDGE,
   HALF,
+  SLOT,
   TALL_H,
   Trail,
   atlasLayout,
@@ -35,8 +36,6 @@ export const THREADS_KEY = 'painted:threads';
 const GROUND_DEPTH = 3.6;
 /** depths from here up are the weather and the screen's own marks, never a thing standing in the grass */
 const SKY_DEPTH = 8000;
-/** members to a chunk's slot */
-export const SLOT = 768;
 /** the margin round the view, art px, that threads are made in */
 const MARGIN = 48;
 /** a thread's tint before the shadows: a lit tip is no brighter than the ground it stands on */
@@ -218,8 +217,8 @@ export class PaintedThreads {
   private readonly windNow = new Float32Array(2);
   private readonly land = new Float32Array(3);
   private readonly reach: Float32Array;
-  /** this layer's own CPU time a frame, ms (a rig reads it) */
-  readonly cost = { frames: 0, ms: 0, max: 0, last: 0 };
+  /** this layer's own CPU time, ms (a rig reads it): `frame` is the frame now being made (the step, the feet's cuts and the draws), the rest sum the finished frames */
+  readonly cost = { frames: 0, ms: 0, max: 0, frame: 0 };
 
   constructor(private readonly art: number, private readonly host: ThreadsHost) {
     this.reach = new Float32Array([BEND.rx / art, BEND.ry / art]);
@@ -295,7 +294,7 @@ export class PaintedThreads {
       nodes.renderNodes.startStandAloneRender();
       const t = performance.now();
       step.apply(layer, a);
-      this.cost.last += performance.now() - t;
+      this.cost.frame += performance.now() - t;
     });
     return out;
   }
@@ -652,6 +651,12 @@ export class PaintedThreads {
   step(frame: ThreadFrame): void {
     if (!this.world) return;
     const t0 = performance.now();
+    if (this.cost.frame > 0) {
+      this.cost.frames++;
+      this.cost.ms += this.cost.frame;
+      this.cost.max = Math.max(this.cost.max, this.cost.frame);
+      this.cost.frame = 0;
+    }
     this.scan(frame);
     this.manage(frame);
     this.shade(frame.time);
@@ -660,14 +665,12 @@ export class PaintedThreads {
     this.overFeet(frame);
     this.uniforms(frame);
     this.cuts(frame);
-    const ms = performance.now() - t0;
-    this.cost.frames++;
-    this.cost.ms += ms;
-    this.cost.max = Math.max(this.cost.max, ms);
+    this.cost.frame += performance.now() - t0;
   }
 
   /** Where the threads cut a body standing on the meadow. */
   edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number } | undefined {
+    const t0 = performance.now();
     const reach = body.hw + EDGE.reach + EDGE.side + HALF;
     const seeds: Seed[] = [];
     for (const c of this.slots) {
@@ -684,17 +687,9 @@ export class PaintedThreads {
         if (Math.abs(t.x - body.ax) <= reach) seeds.push(t);
       }
     }
-    return threadEdge(seeds, body, capH);
-  }
-
-  /** The meadow's mask or a unit's ground arrived: the chunks made so far are made again. */
-  refresh(): void {
-    if (this.ground) for (let n = 0; n < this.slots.length; n++) if (this.slots[n]) this.fill(n, undefined);
-    this.stale = [];
-    this.frontSlots = [undefined, undefined, undefined, undefined];
-    this.scannedAt = -1e9;
-    this.logSig = '';
-    this.dirty = true;
+    const out = threadEdge(seeds, body, capH);
+    this.cost.frame += performance.now() - t0;
+    return out;
   }
 
   show(on: boolean): void {

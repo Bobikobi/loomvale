@@ -5,6 +5,8 @@
  */
 import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core';
 
+/** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
+export const SLOT = 768;
 /** one candidate thread to a cell of this size */
 export const CELL = { w: 4, h: 3 } as const;
 /** the meadow is made and dropped in chunks of this size (a whole number of cells each way) */
@@ -106,17 +108,15 @@ export interface Patch {
   data: ArrayLike<number>;
 }
 
-const linear = (v: number): number => {
-  const c = v / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
+/** the sRGB curve of every byte: a chunk asks for it some fifty thousand times */
+const LINEAR = Float64Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
 const labF = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
 
 /** CIE L*a*b* (D65) of an sRGB colour. */
 export function labOf(r: number, g: number, b: number): [number, number, number] {
-  const lr = linear(r);
-  const lg = linear(g);
-  const lb = linear(b);
+  const lr = LINEAR[r] ?? 0;
+  const lg = LINEAR[g] ?? 0;
+  const lb = LINEAR[b] ?? 0;
   const x = labF((0.4124 * lr + 0.3576 * lg + 0.1805 * lb) / 0.95047);
   const y = labF(0.2126 * lr + 0.7152 * lg + 0.0722 * lb);
   const z = labF((0.0193 * lr + 0.1192 * lg + 0.9505 * lb) / 1.08883);
@@ -161,34 +161,44 @@ export function bareMask(p: Patch): Uint8Array {
   return out;
 }
 
-const luma = (d: ArrayLike<number>, q: number): number => 0.3 * d[q]! + 0.6 * d[q + 1]! + 0.1 * d[q + 2]!;
+const near = new Int32Array(25);
+const lumas = new Float64Array(25);
 
 /** The ground's mean colour in the 5 x 5 px round a foot, and its eight lightest px less its eight darkest. */
 export function footColour(p: Patch, x: number, y: number): { mean: [number, number, number]; span: [number, number, number] } {
-  const at: number[] = [];
+  const d = p.data;
+  let count = 0;
   for (let j = -2; j <= 2; j++) {
     const yy = y + j - p.y;
     if (yy < 0 || yy >= p.h) continue;
     for (let i = -2; i <= 2; i++) {
       const xx = x + i - p.x;
-      if (xx >= 0 && xx < p.w) at.push((yy * p.w + xx) * 4);
+      if (xx < 0 || xx >= p.w) continue;
+      const q = (yy * p.w + xx) * 4;
+      const light = 0.3 * d[q]! + 0.6 * d[q + 1]! + 0.1 * d[q + 2]!;
+      // kept sorted by light as they come
+      let at = count++;
+      for (; at > 0 && lumas[at - 1]! > light; at--) {
+        lumas[at] = lumas[at - 1]!;
+        near[at] = near[at - 1]!;
+      }
+      lumas[at] = light;
+      near[at] = q;
     }
   }
-  const d = p.data;
-  at.sort((a, b) => luma(d, a) - luma(d, b));
   const mean: [number, number, number] = [0, 0, 0];
   const span: [number, number, number] = [0, 0, 0];
-  const n = Math.min(8, at.length);
+  const n = Math.min(8, count);
   for (let c = 0; c < 3; c++) {
     let all = 0;
-    for (const q of at) all += d[q + c]!;
+    for (let k = 0; k < count; k++) all += d[near[k]! + c]!;
     let hi = 0;
     let lo = 0;
     for (let k = 0; k < n; k++) {
-      lo += d[at[k]! + c]!;
-      hi += d[at[at.length - 1 - k]! + c]!;
+      lo += d[near[k]! + c]!;
+      hi += d[near[count - 1 - k]! + c]!;
     }
-    mean[c] = at.length ? all / at.length : 0;
+    mean[c] = count ? all / count : 0;
     span[c] = n ? (hi - lo) / n : 0;
   }
   return { mean, span };
@@ -313,12 +323,13 @@ const tipDx = (shape: number): number => {
 };
 
 /** The band of feet that cut a body, px either side of its own foot row, and how far to a side a tip counts for a column. */
-export const EDGE = { band: 3, side: 3, reach: 15, short: 0.75 } as const;
+export const EDGE = { band: 3, side: 3, reach: 15, short: 0.75, gap: 10 } as const;
 
 /**
  * Where the threads cut a body standing at (ax, ay) with half feet `hw`: per art column from `x0`, the first hidden row, Infinity where no grass stands. The line is the threads' own: per column
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
- * hide goes no higher than `capH`. The line is ragged by the world's own teeth. undefined where no thread stands by the feet.
+ * hide goes no higher than `capH`. The line is ragged by the world's own teeth. A column no thread stands beside takes the height of the columns on its two sides (a field has holes, and a leg must
+ * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet.
  */
 export function threadEdge(
   threads: Iterable<Seed>,
@@ -340,11 +351,22 @@ export function threadEdge(
   const amp = capH === undefined ? 3 : Math.max(1, Math.min(3, Math.floor(capH / 3)));
   const tips = new Float32Array(w).fill(Infinity);
   let high = Infinity;
+  const hides = cols.map((list) => (list.length ? list.sort((a, b) => a - b)[list.length >> 1]! : undefined));
+  // a hole of up to `gap` columns with grass on both its sides is bridged, from one side's height to the other's
+  for (let c = 1, last = hides[0] === undefined ? -1 : 0; c < w; c++) {
+    const right = hides[c];
+    if (right === undefined) continue;
+    const wide = c - last - 1;
+    if (last >= 0 && wide > 0 && wide <= EDGE.gap) {
+      const left = hides[last]!;
+      for (let k = 1; k <= wide; k++) hides[last + k] = left + ((right - left) * k) / (wide + 1);
+    }
+    last = c;
+  }
   for (let c = 0; c < w; c++) {
-    const list = cols[c]!;
-    if (!list.length) continue;
-    list.sort((a, b) => a - b);
-    tips[c] = Math.max(body.ay - list[list.length >> 1]!, ceiling) + tooth(x0 + c, amp) - 1;
+    const hidden = hides[c];
+    if (hidden === undefined) continue;
+    tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
     high = Math.min(high, tips[c]!);
   }
   return Number.isFinite(high) ? { x0, tips, high } : undefined;

@@ -172,7 +172,7 @@ export class PaintedBlades {
   private readonly cells = new Map<string, Blade | null>();
   private readonly live: Blade[] = [];
   private readonly frames = new Map<string, Rgba>();
-  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number; face?: number }>();
+  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number; wl: number; wr: number; face?: number }>();
   private readonly seats = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
   private readonly woodOf = new Map<string, boolean>();
   /** the lower edge of each lying thing, per column (scene art px: the foot row), and the blades stood along it */
@@ -259,7 +259,7 @@ export class PaintedBlades {
     this.live.length = 0;
     this.cells.clear();
     this.range = '';
-    this.threads?.refresh();
+    // the threads keep their chunks: each is made only once its ground and its mask are both in
     // the tufts along the logs read the meadow's mask too: made again at the next look
     for (const set of this.logBlades.values()) for (const b of set.blades) this.drop(b);
     this.logBlades.clear();
@@ -523,9 +523,14 @@ export class PaintedBlades {
       const d = x.getImageData(0, 0, c.width, c.height).data;
       let y0 = 1e9;
       let y1 = -1;
+      // the whole drawing's sides (the head and tail reach past the feet)
+      let wl = 1e9;
+      let wr = -1;
       for (let q = 3; q < d.length; q += 4) {
         if ((d[q] ?? 0) > 128) {
           const yy = Math.floor(q / 4 / c.width);
+          wl = Math.min(wl, (q >> 2) % c.width);
+          wr = Math.max(wr, (q >> 2) % c.width);
           y0 = Math.min(y0, yy);
           y1 = Math.max(y1, yy);
         }
@@ -541,17 +546,18 @@ export class PaintedBlades {
         }
       }
       const head = this.host.headOf?.(a.texture.key);
-      m = { y0, y1, l, r, ...(head && y1 >= 0 ? { face: y1 - faceFloor(d, c.width, c.height, head[0], head[1]) } : {}) };
+      m = { y0, y1, l, r, wl, wr, ...(head && y1 >= 0 ? { face: y1 - faceFloor(d, c.width, c.height, head[0], head[1]) } : {}) };
       this.geomOf.set(key, m);
     }
     if (m.y1 < 0) return undefined;
     let l = m.l;
     let r = m.r;
-    if (a.flipX) [l, r] = [f.cutWidth - 1 - m.r, f.cutWidth - 1 - m.l];
+    let [wl, wr] = [m.wl, m.wr];
+    if (a.flipX) [l, r, wl, wr] = [f.cutWidth - 1 - m.r, f.cutWidth - 1 - m.l, f.cutWidth - 1 - m.wr, f.cutWidth - 1 - m.wl];
     const left = a.x - a.originX * a.displayWidth;
     const top = a.y - a.originY * a.displayHeight;
     const s = Math.abs(a.scaleX);
-    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
+    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, body: { ax: (left + ((wl + wr + 1) / 2) * s - this.x) * this.art, hw: (wr - wl + 1) * s * (this.art / 2) }, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
   }
 
   private footing(t: Thing): boolean {
@@ -847,7 +853,7 @@ export class PaintedBlades {
   /** What the threads need to know of the walker, the creatures, the people and the logs. */
   private threadsStep(time: number, ft: Thing, near: readonly { th: Thing; dc: number; large: boolean }[]): void {
     const p = this.world!.player;
-    const body = (th: Thing, depth: number): Body => ({ ax: th.ax, ay: th.ay, hw: th.hw, h: th.h, depth });
+    const body = (th: Thing, depth: number): Body => ({ ax: th.body?.ax ?? th.ax, ay: th.ay, hw: th.body?.hw ?? th.hw, h: th.h, depth });
     const movers = near.map((c) => body(c.th, c.dc + c.th.ay / this.art));
     const v = this.world!.cameras.main.worldView;
     for (const a of this.host.people?.() ?? []) {

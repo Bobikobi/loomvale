@@ -5,6 +5,7 @@ import {
   HALF,
   LEAN,
   SHORT_H,
+  SLOT,
   TALL_H,
   Trail,
   atlasLayout,
@@ -203,6 +204,35 @@ describe('the cut at the feet', () => {
     expect(threadEdge(stand(11), { ax: 100, ay: 230, hw: 8 })).toBeUndefined();
     expect(threadEdge([], { ax: 100, ay: 200, hw: 8 })).toBeUndefined();
   });
+});
+
+describe('a column no thread stands beside', () => {
+  const at = (x: number): Seed => ({ x, y: 200, h: 11, shape: seedAt(0, 0)!.shape });
+  const tipsAt = (xs: number[], col: number): number => {
+    const e = threadEdge(xs.map(at), { ax: 100, ay: 200, hw: 10 })!;
+    return e.tips[col - e.x0]!;
+  };
+
+  it('is cut like its two sides, so a leg does not show through a hole in the field', () => {
+    const e = threadEdge([at(90), at(106)], { ax: 100, ay: 200, hw: 10 })!;
+    const filled = [...e.tips].map((t) => Number.isFinite(t));
+    // one unbroken run from the first cut column to the last
+    expect(filled.slice(filled.indexOf(true), filled.lastIndexOf(true) + 1).every(Boolean)).toBe(true);
+    expect(filled.filter(Boolean).length).toBeGreaterThan(14);
+  });
+
+  it('stays bare where grass stands on one side only, as at a path rim', () => {
+    expect(tipsAt([92], 104)).toBe(Infinity);
+    expect(tipsAt([80, 115], 100)).toBe(Infinity);
+  });
+});
+
+describe('the chunk slot', () => {
+  it('holds the densest chunk of a meadow that covers more land than the valley has', () => {
+    let most = 0;
+    for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) most = Math.max(most, chunkThreads(i, j, ground()).length);
+    expect(most).toBeLessThanOrEqual(SLOT);
+  }, 60_000);
 });
 
 describe('the skirt along a log', () => {
