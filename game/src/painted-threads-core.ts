@@ -324,6 +324,18 @@ export interface Window {
 }
 
 /**
+ * One more sprite a thread overlaps, at `depth`: the thread stands in front of it (`before`) or behind it. One it is behind that also covers its root hides where it grows (`buried`):
+ * such a thread is lifted over nothing, or its tip would show by itself across whatever lies farther, as blades in a tree's crown.
+ */
+export function meet(w: Window & { buried?: boolean }, depth: number, before: boolean, coversRoot: () => boolean): void {
+  if (before) w.lb = Math.max(w.lb, depth);
+  else {
+    w.ub = Math.min(w.ub, depth);
+    w.buried ||= coversRoot();
+  }
+}
+
+/**
  * The fewest drawing layers that keep every item on the right side of every sprite it overlaps: each item takes a layer whose depth lies strictly inside its window. An item with no `ub` is in
  * front of everything it meets. Returns the layers, farthest first; an item with no window left (lb >= ub) takes none.
  */

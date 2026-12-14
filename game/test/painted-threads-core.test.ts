@@ -19,6 +19,7 @@ import {
   shapes,
   spanOf,
   skirtSeeds,
+  meet,
   stabLayers,
   threadEdge,
   tints,
@@ -154,6 +155,18 @@ describe('the atlas', () => {
 });
 
 describe('the layers', () => {
+  it('marks a thread whose root a nearer sprite covers, so it is lifted over nothing farther', () => {
+    const open = { lb: -Infinity, ub: Infinity };
+    meet(open, 10, true, () => true);
+    meet(open, 30, false, () => false);
+    expect(open).toEqual({ lb: 10, ub: 30, buried: false });
+    const hidden = { lb: -Infinity, ub: Infinity };
+    meet(hidden, 30, false, () => true);
+    meet(hidden, 10, true, () => false);
+    meet(hidden, 40, false, () => false);
+    expect(hidden).toEqual({ lb: 10, ub: 30, buried: true });
+  });
+
   it('every item lands in one layer strictly inside its window', () => {
     let n = 7;
     const rnd = (): number => (n = (n * 48271) % 2147483647) / 2147483647;

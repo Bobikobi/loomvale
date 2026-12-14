@@ -23,6 +23,7 @@ import {
   bareMask,
   chunkThreads,
   footColour,
+  meet,
   restName,
   shapes,
   skirtSeeds,
@@ -622,22 +623,21 @@ export class PaintedThreads {
     }
     chunk.near = ids;
     const hits = new Map<string, number[]>();
-    const wins = new Map<number, [number, number]>();
+    const wins = new Map<number, Window & { buried?: boolean }>();
     for (const s of near) {
       const list = chunk.hits.get(s.id) ?? this.overlaps(chunk, s);
       hits.set(s.id, list);
       for (const k of list) {
         const t = chunk.threads[k]!;
         let win = wins.get(k);
-        if (!win) wins.set(k, (win = [-Infinity, Infinity]));
+        if (!win) wins.set(k, (win = { lb: -Infinity, ub: Infinity }));
         const row = s.foot?.get(t.x);
         const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + 1 : t.y >= row;
-        if (before) win[0] = Math.max(win[0], s.depth);
-        else win[1] = Math.min(win[1], s.depth);
+        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1));
       }
     }
     chunk.hits = hits;
-    chunk.wins = [...wins].filter(([, [lb]]) => lb > -Infinity).sort((a, b) => a[0] - b[0]).map(([k, [lb, ub]]) => [k, lb, ub]);
+    chunk.wins = [...wins].filter(([, w]) => w.lb > -Infinity && !w.buried).sort((a, b) => a[0] - b[0]).map(([k, w]) => [k, w.lb, w.ub]);
     this.fronts(chunk);
     return true;
   }
