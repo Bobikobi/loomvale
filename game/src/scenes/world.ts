@@ -3342,6 +3342,8 @@ export class WorldScene extends Phaser.Scene {
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     for (const c of this.cycles) {
+      // the thread grass reads this: a thing whose frames beat (painted-threads.ts scan)
+      if (!c.spr.getData('cycled')) c.spr.setData('cycled', true);
       if (c.clock) {
         if (!c.active) continue;
         const frame = c.clock.frame(time) % (this.b.sprites[c.spr.texture.key]?.frames ?? 1);
@@ -3435,6 +3437,9 @@ export class WorldScene extends Phaser.Scene {
     });
     c.layer('light pools', (visit) => {
       if (this.light) visit(this.light.textures[1]!);
+    });
+    c.layer('light heads', (visit) => {
+      if (this.light) visit(this.light.textures[2]!);
     });
     c.layer('night shade', (visit) => {
       if (this.shade) visit(this.shade);
@@ -4905,6 +4910,7 @@ export class WorldScene extends Phaser.Scene {
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');
       this.pool.noGlass = app.painted.hold.has('noglass');
+      this.pool.artMap = app.painted.hold.has('poolart');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
@@ -5104,6 +5110,9 @@ export class WorldScene extends Phaser.Scene {
         ah: a.h,
       });
     }
+    // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
+    const grass = app.painted?.grassCover(p, pb, from);
+    if (grass) out.push(grass);
     return out;
   }
 
