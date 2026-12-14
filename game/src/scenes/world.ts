@@ -133,22 +133,24 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
-import { FIGURE_ART_H } from '../contact';
+import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
+/** The figure wins a tie by a quarter of a world unit (one art px): a part whose foot row is her feet's row lies under her, one a row further forward covers her. */
+const FEET_TIE = 0.25;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** the lantern's pool, now held with the rest of the light; LIGHT stays as the name world.ts reads */
 const LIGHT = LIGHT_POOL;
@@ -402,6 +404,8 @@ export class WorldScene extends Phaser.Scene {
   private walkable!: ReturnType<typeof makeWalkable>;
   private walkGround!: ReturnType<typeof makeWalkable>;
   private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
+  /** The lowest row she may sort at now (world units): under the foot of a trunk she stands behind; painted.ts compares with the same row. */
+  sortCap = Infinity;
   private session: GameSession | undefined;
   private unbind: (() => void)[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
@@ -2775,9 +2779,23 @@ export class WorldScene extends Phaser.Scene {
     const x = Math.round(this.body.x) * unit;
     const y = Math.round(this.body.y) * unit + T / 2;
     this.player.setPosition(x, y);
-    this.player.setDepth(Math.round(y) + 1);
     this.standOnFeet();
+    this.sortPlayer();
     // the cast layer draws the player's shadow (buildCasters); light-cast has no fx-shadow ellipse
+  }
+
+  /**
+   * The figure's sort row is her drawn feet: what stands with its own foot above them is behind her. From where the body stands, as drawBody places her; the sheet's own
+   * ground point stands over the drawn feet (kitart.ts feetBelow), and sorted by it a low thing just before her covered her shin with the foot showing under it.
+   * Not rounded: a whole world unit is four art px, and a fence that near her feet is told apart.
+   */
+  private sortPlayer(): void {
+    const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
+    // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
+    const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
+    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
+    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1);
+    this.player.setDepth(Math.min(y + feetBelow(this.player), this.sortCap) + FEET_TIE);
   }
 
   /**
@@ -2838,6 +2856,7 @@ export class WorldScene extends Phaser.Scene {
     retex(this.player, k, frame);
     this.player.setFlipX(flip);
     this.standOnFeet();
+    this.sortPlayer();
   }
 
   /**
@@ -4957,7 +4976,9 @@ export class WorldScene extends Phaser.Scene {
       const covers = this.coversOf(p.spr, b, p.coverFrom).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
       // a painted lamp (a piece its emitters file gives a light) is its own post: its light, in its glass over its foot, lights it bounded (pool-casters.ts readyLights `post`,
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost') });
+      // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
+      const owns = painted.pieceHasWindows(p.i) && !painted.hold.has('nowinpost');
+      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
     }
     return out;
   }

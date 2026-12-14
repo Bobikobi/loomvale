@@ -27,7 +27,9 @@ const gate = (pass: boolean): GateFile => ({
   target: 'https://x/play/',
   renderer: 'SwiftShader',
   minMatch: 0.3,
-  minLead: 0.15,
+  minLeadEach: 0,
+  minLeadMean: 0.15,
+  meanLead: pass ? 0.5 : 0.1,
   pass,
   rows: [
     { still: 'wake', units: ['0,0', '0,1'], painted: 0.8, turned: 0.28, pass: true },
@@ -46,6 +48,7 @@ describe('summarize: a run that could not judge is never worded as a pass', () =
     expect(t).toContain('Painted gate: FAIL');
     expect(t).toContain('| unit-1-0 | 1,0 | 0.10 | 0.52 | **FAIL** |');
     expect(t).toContain('0.3 or more');
+    expect(t).toContain('the stills together by 0.15 or more (the mean lead was 0.10)');
   });
   test('2 says it could not run and holds no pass wording', () => {
     const t = summarize(2, null, 'https://x/play/');

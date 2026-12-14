@@ -196,3 +196,22 @@ export function feetOffset(frames: number, w: number, h: number, alphaAt: (f: nu
 
 /** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (FIGURE_SOLE 94.7 on row 94) */
 export const SOLE_BELOW_BOTTOM = 0.7;
+
+/**
+ * How many rows under a sheet's named ground point its figure is drawn standing: the drawn sole of its standing frame (`bottom` its lowest opaque row, -1 when empty)
+ * less the point's row. A character's stride and clip anchors stand over the drawn feet (a creature's stand on them), so the point is not where she is seen to stand.
+ */
+export function feetBelowAnchor(bottom: number, anchorRow: number): number {
+  return bottom < 0 ? 0 : bottom + SOLE_BELOW_BOTTOM - anchorRow;
+}
+
+/**
+ * The disc row (the disc's own y, in the discs' units) of the trunk a body stands against from the north, or Infinity. The walk stops the box at the disc while the
+ * drawn feet hang under the box, past the foot painted `reach` under the disc: by the feet alone she would be drawn over the whole tree she is behind. `halfW` is the
+ * box's half width; a body `reach` or more north of the disc has its feet above the foot already.
+ */
+export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number }[], halfW: number, reach: number): number {
+  let row = Infinity;
+  for (const d of discs) if (y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
+  return row;
+}
