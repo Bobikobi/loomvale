@@ -214,7 +214,7 @@ export class PaintedWoods {
   }
 
   /**
-   * The sheet's maps for the night's pool (pool-casters.ts SheetMaps): the normal map the sun already turns the trees by, the sheet's alpha and colours, read once. So a
+   * The sheet's maps for the night's pool (pool-casters.ts SheetMaps): the normal map the sun already turns the trees by, the sheet's alpha and colours, read once. The normal map is the sheet's own size, one normal a pixel (`full`), not a kit map's half. So a
    * lamp lights a tree by its relief and lays its shadow, as it does every other standing piece (#1204, the contact gate). None without a normal map: the tree stays as before.
    */
   maps(): SheetMaps | undefined {
@@ -228,7 +228,7 @@ export class PaintedWoods {
     }
     const alpha = new Uint8Array(sheet.width * sheet.height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = a[i * 4 + 3]!;
-    this.sheetMaps = { normal: n, nw: normal.width, nh: normal.height, alpha, aw: sheet.width, ah: sheet.height, colours: coloursOf(a, alpha.length) };
+    this.sheetMaps = { normal: n, nw: normal.width, nh: normal.height, alpha, aw: sheet.width, ah: sheet.height, colours: coloursOf(a, alpha.length), full: true };
     return this.sheetMaps;
   }
 

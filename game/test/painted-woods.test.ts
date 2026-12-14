@@ -129,6 +129,8 @@ describe('the woods in the night\'s pool', () => {
     expect([...m.alpha]).toEqual([255, 0]);
     expect([...m.normal]).toEqual([128, 128, 255, 255, 90, 128, 230, 255]);
     expect(m.colours).toBeDefined();
+    // one normal a sheet pixel: the pool reads the map at the texel's own place, not at half (pool-casters.ts `full`)
+    expect(m.full).toBe(true);
     expect(woods.maps()).toBe(m);
     expect([sheet.reads.n, normal.reads.n]).toEqual([1, 1]);
   });
