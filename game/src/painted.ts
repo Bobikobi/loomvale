@@ -1948,6 +1948,12 @@ export class PaintedMount {
     return out;
   }
 
+  /** Scene piece `i` draws a window (its openings): a house, whose lit windows light it as their own (pool-casters.ts readyLights `of`). */
+  pieceHasWindows(i: number): boolean {
+    const id = pieceOf(this.pictureIds, i);
+    return id !== undefined && (this.openings?.openings[id]?.some((e) => e.kind === 'window') ?? false);
+  }
+
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
   }

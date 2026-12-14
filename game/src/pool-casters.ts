@@ -176,6 +176,11 @@ export interface CasterLight {
   held: boolean;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
   high?: number;
+  /** the scene piece whose own light it is (a lit window's house, light.ts houseWindowLights): only that piece takes it as its own (readyLights) */
+  of?: number;
+  /** a lit window's glass, half its width and height, art px, and how far its middle stands over `high` and right of `x` (painted-pool.ts glassOf): its own light lights the
+   *  house under the glass and beside it, not the glass and its frame (readyLights) */
+  glass?: readonly [number, number, number, number];
 }
 
 /** Where a texel is read across (in texels from its corner): its centre, and near each of its corners. */
@@ -365,8 +370,19 @@ export interface ReadyLight {
   table: Float32Array;
   /** the mean over the body's opaque pixels of what each takes from this light (`shadeOf`): the share a pixel's own shade is measured against */
   mean: number;
-  /** the light is this body's own (a lamp on its post): `table` runs from the flame (OWN_LIGHT) */
+  /** the light is this body's own (a lamp on its post, a lit window on its house): `table` runs from the flame (OWN_LIGHT), whose row is `fy` */
   own?: boolean;
+  /** the own light's row, art px: a lamp's flame over the post's foot, a window's glass over its pool */
+  fy?: number;
+  /** a window's own light: the row of its glass's top (its frame's top ring), under which it fades in over its glass's half height; the glass's half size (art px); how much
+   *  faster it falls off sideways than down (`sx`, OWN_LIGHT.side); and the level the ground's pool lights the house with (`base`), which no pixel of the house takes less than */
+  top?: number;
+  half?: readonly [number, number];
+  /** the glass's middle row and column (`fy` and `x` with their parts of an art px) */
+  mid?: number;
+  midx?: number;
+  sx?: number;
+  base?: Float32Array;
 }
 
 /** The night's relief normal of pixel `k` (the map's slope times CASTER_LIGHT.relief), into `out`. */
@@ -432,7 +448,7 @@ const OWN_POST = 16;
  * the body's mean shade (every other opaque pixel read). A pixel's light is its own shade against that mean, so the body keeps the pool's light on the whole and only
  * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her.
  */
-export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false): ReadyLight[] {
+export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number): ReadyLight[] {
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
@@ -453,10 +469,28 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     }
     // a lamp lights its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre) from its glass, bounded (OWN_LIGHT): its level falls off from
     // the flame over the flame's height, so the foot takes none of it; any other body standing there takes the lamp's light as the pool lights the ground
-    const own = post && Lt.high !== undefined && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST;
-    if (own) return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Math.max(1, gh * OWN_LIGHT.reach)), mean: n ? sum / n : 0, own: true };
+    // a lit window lights its own house the same way, from its glass (`of`, the house's `piece`; queue 413, the owner 13.12 23:0x): only the house that draws it, never by
+    // where it stands, so a lamp by a house's door or a neighbour's window is not the house's own
+    const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
+    // a window lights no roof above or beside it: it lights nothing over its glass's top (with its frame's ring, one art px outside the glass's box), fading in down to the
+    // glass's middle, and reaches OWN_LIGHT.side x its glass's half width to each side, and the house never takes less than the ground's pool gave it, so a roof slope beside a gable window keeps develop's light; its
+    // painted frame keeps the ground's light, so it shows its grain as painted and no even ring rounds the glass (queue 413's second pair)
+    const fy = (Lt.of !== undefined ? gy : r.foot) - gh;
+    if (own) {
+      // its reach is the flame's height; a window's never past its own pool radius (a gable window stands higher over its pool than its light reaches: queue 413's
+      // first pair); a lamp's stays the flame's height, as on develop
+      const reach = Math.max(1, (Lt.of !== undefined ? Math.min(gh, Lt.R) : gh) * OWN_LIGHT.reach);
+      const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
+      return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass };
+    }
     return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
   });
+}
+
+/** The brightest light's level `top` times 1 + gain x (the pixel's shade over the body's mean, each light weighted by its level: `ssum` / `wsum`, less 1), clamped (lightCaster). */
+function liftOf(top: number, wsum: number, ssum: number): number {
+  const T = CASTER_LIGHT;
+  return wsum <= 1e-6 ? top : top * Math.max(T.low, Math.min(T.high, 1 + T.gain * (ssum / wsum - 1)));
 }
 
 /**
@@ -464,31 +498,71 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
  * pool colours the share by the lights that reach the pixel). `lights` from readyLights for this caster: the brightest light's smooth level times 1 + gain x (the pixel's
  * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..high.
  */
-export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array): number {
-  const T = CASTER_LIGHT;
+export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array, plain?: { top: number; share: number }): number {
   const sx = r.x + (k % r.w);
   const sy = r.y + Math.floor(k / r.w);
   reliefOf(r, k, NORMAL);
   let top = 0;
   let wsum = 0;
   let ssum = 0;
+  // the same without any window's own light (`plain`): what develop's pool gives the pixel, which a body's mean lift is held to (lightBody)
+  let top0 = 0;
+  let wsum0 = 0;
+  let ssum0 = 0;
+  // a pixel on any lit window's glass or frame ring keeps the ground's light from every window of the house, its own and its neighbours' (the review of #1333)
+  let rung = false;
+  for (const L of lights) {
+    if (L.own && L.base && Math.abs(sx + 0.5 - L.midx!) < L.half![0] + 1 && Math.abs(sy + 0.5 - L.mid!) < L.half![1] + 1) {
+      rung = true;
+      break;
+    }
+  }
   for (let i = 0; i < lights.length; i++) {
     const L = lights[i]!;
     const px = sx + 0.5 - L.x;
     // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts paintedPoolStep); a standing body's own
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
     // its own light runs from the flame, its height over the foot, across the body as drawn (OWN_LIGHT)
-    const py = L.own ? sy + 0.5 - (r.foot - L.gh) : r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
-    const q = Math.round(Math.sqrt(px * px + py * py) * 4);
-    const lev = q < L.table.length ? L.table[q]! : 0;
+    const ground = r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
+    let lev: number;
+    let lev0: number;
+    if (L.own && L.base) {
+      // a window's own light on its house (readyLights): the ground pool's level, or the window's where it is more; the window's falls off from one art px outside the glass
+      // (the glass and its frame's ring keep the ground's: no even, bright ring round the glass), `sx` times faster sideways, and fades in from the glass's top down to its middle
+      const qb = Math.round(Math.sqrt(px * px + ground * ground) * 4);
+      const below = qb < L.base.length ? L.base[qb]! : 0;
+      const py = sy + 0.5 - L.fy!;
+      const [hw, hh] = L.half!;
+      const side = Math.abs(sx + 0.5 - L.midx!);
+      // the fade starts a row lower for every art px out from the frame, so the band beside the glass rounds off at its outer top corner (the manager, pair 2)
+      const fade = Math.min(1, Math.max(0, (sy + 0.5 - L.top! - Math.max(0, side - hw - 1)) / Math.max(1, hh)));
+      const qo = Math.round(Math.sqrt((px * L.sx!) ** 2 + py * py) * 4);
+      const mine = rung ? 0 : fade * (qo < L.table.length ? L.table[qo]! : 0);
+      lev = Math.max(mine, below);
+      lev0 = below;
+    } else {
+      const py = L.own ? sy + 0.5 - L.fy! : ground;
+      const q = Math.round(Math.sqrt(px * px + py * py) * 4);
+      lev = q < L.table.length ? L.table[q]! : 0;
+      lev0 = lev;
+    }
     levels[i] = lev;
     if (lev <= 0) continue;
+    const shade = shadeOf(r, sx, sy, NORMAL, L);
     if (lev > top) top = lev;
     wsum += lev * L.mean;
-    ssum += lev * shadeOf(r, sx, sy, NORMAL, L);
+    ssum += lev * shade;
+    if (plain && lev0 > 0) {
+      if (lev0 > top0) top0 = lev0;
+      wsum0 += lev0 * L.mean;
+      ssum0 += lev0 * shade;
+    }
   }
-  if (wsum <= 1e-6) return top;
-  return top * Math.max(T.low, Math.min(T.high, 1 + T.gain * (ssum / wsum - 1)));
+  if (plain) {
+    plain.top = top0;
+    plain.share = liftOf(top0, wsum0, ssum0);
+  }
+  return liftOf(top, wsum, ssum);
 }
 
 /**
@@ -647,17 +721,15 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const lv = new Float32Array(Math.max(1, n));
   let sumTop = 0;
   let sumShare = 0;
+  // the body's mean lift is held to the plain levels as develop's pool gives them, without a window's own light (lightCaster `plain`), so the window lifts only its own reach
+  const plain = { top: 0, share: 0 };
   for (let k = 0; k < size; k++) {
     if (!r.mask[k]) continue;
-    const v = lightCaster(r, k, lights, lv);
-    let top = 0;
-    for (let l = 0; l < n; l++) {
-      levels[k * n + l] = lv[l]!;
-      if (lv[l]! > top) top = lv[l]!;
-    }
+    const v = lightCaster(r, k, lights, lv, plain);
+    for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
     share[k] = v;
-    sumTop += top;
-    sumShare += v;
+    sumTop += plain.top;
+    sumShare += plain.share;
   }
   if (sumShare > 1e-6 && Math.abs(sumTop - sumShare) > 1e-9) {
     const f = sumTop / sumShare;
@@ -718,6 +790,10 @@ export interface SteadyLightIn {
   share?: number;
   /** art px, as CasterLight.high */
   high?: number;
+  /** as CasterLight.of */
+  of?: number;
+  /** as CasterLight.glass */
+  glass?: readonly [number, number, number, number];
 }
 
 /**
@@ -733,9 +809,9 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
     const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
-    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.high === undefined ? {} : { high: l.high }) });
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
-    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
   return { all, gains, key: `${parts.join(';')}|${tail}` };
 }
