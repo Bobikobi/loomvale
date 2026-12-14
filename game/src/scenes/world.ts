@@ -133,7 +133,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -142,7 +142,7 @@ import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
 import { keptInPainted, offTheGround } from '../idle-air';
-import { FIGURE_ART_H } from '../contact';
+import { FIGURE_ART_H, behindTrunk } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, doorsOf, queueRoomSheets, type RoomScene } from './room';
@@ -404,6 +404,8 @@ export class WorldScene extends Phaser.Scene {
   private walkable!: ReturnType<typeof makeWalkable>;
   private walkGround!: ReturnType<typeof makeWalkable>;
   private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
+  /** The lowest row she may sort at now (world units): under the foot of a trunk she stands behind; painted.ts compares with the same row. */
+  sortCap = Infinity;
   private session: GameSession | undefined;
   private unbind: (() => void)[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
@@ -2789,7 +2791,11 @@ export class WorldScene extends Phaser.Scene {
    */
   private sortPlayer(): void {
     const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
-    this.player.setDepth(y + feetBelow(this.player) + FEET_TIE);
+    // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
+    const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
+    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
+    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1);
+    this.player.setDepth(Math.min(y + feetBelow(this.player), this.sortCap) + FEET_TIE);
   }
 
   /**

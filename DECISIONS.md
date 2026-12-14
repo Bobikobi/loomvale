@@ -6526,6 +6526,7 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 ## 2026-12-14 ✅ She sorts by her drawn feet, not by the sprite's ground point (track #61, queue 414)
 - **Chosen:** her depth, the land's foot lines, the see-through and the front cut compare with the row her standing sheet draws her feet on (`kitart.ts feetBelow`), 12 to 21 art px under the old row (elf facing the viewer 21). The blades about her keep their old order, so no grass crosses her.
 - **Where it shows:** only where she can stand within that window of a thing's ground row and overlaps it: beside or just north of something on open ground. Tile blocking keeps her further than that from fences and house walls.
+- **Trunks (proven):** the walk stops her box at a trunk's disc with the drawn feet 4 to 10 art px past the painted foot, so by the feet alone she was drawn over every tree she stood behind. While her box is against a disc from the north, her row is capped just above that trunk's foot (`contact.ts behindTrunk`).
 - **Retry when:** a sheet's drawn feet move (new walk or stand sheets). Model: Claude Sonnet 5.5 · Tree: none: draw order, nothing a player grows in changes.
 
 ## 2026-12-14 ❌ FOOT_DRAWN 32 -> 53 in walking.ts, with the box reaching 21 art px further south (queue 414)

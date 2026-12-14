@@ -229,6 +229,8 @@ interface WorldShape extends Phaser.Scene {
   noCast: Set<Phaser.GameObjects.GameObject>;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
   readonly herPoolContact?: boolean;
+  /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
+  readonly sortCap?: number;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
@@ -4624,7 +4626,7 @@ export class PaintedMount {
    * from this row.
    */
   private sortFoot(p: Phaser.GameObjects.Sprite): number {
-    return p.y + feetBelow(p);
+    return Math.min(p.y + feetBelow(p), this.world.sortCap ?? Infinity);
   }
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
