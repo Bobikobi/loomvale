@@ -9,6 +9,7 @@
  * Pure parts (`woodsFeet`, `shadeBox`, `readWoods`) are tested; `PaintedWoods` is the thin Phaser part.
  */
 import * as Phaser from 'phaser';
+import { coloursOf, type SheetMaps } from './pool-casters';
 
 /** the sheet's texture key, which the cast pass reads at the density of the picture it was cut from (painted.ts castDensity) */
 export const WOODS_KEY = 'painted:woods';
@@ -142,6 +143,8 @@ export class PaintedWoods {
   private world?: Host;
   private tint = 0xffffff;
   private on = true;
+  /** the sheet's maps for the night's pool, once read (null: the sheet has no normal map) */
+  private sheetMaps?: SheetMaps | null;
 
   constructor(private readonly load: WoodsLoad, private readonly art: number) {}
 
@@ -208,6 +211,25 @@ export class PaintedWoods {
   /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */
   fade(at: ((x: number, y: number) => number) | null): void {
     for (const q of this.shades) q.im.setAlpha(at ? 1 - at(q.im.x, q.im.y) : 1);
+  }
+
+  /**
+   * The sheet's maps for the night's pool (pool-casters.ts SheetMaps): the normal map the sun already turns the trees by, the sheet's alpha and colours, read once. The normal map is the sheet's own size, one normal a pixel (`full`), not a kit map's half. So a
+   * lamp lights a tree by its relief and lays its shadow, as it does every other standing piece (#1204, the contact gate). None without a normal map: the tree stays as before.
+   */
+  maps(): SheetMaps | undefined {
+    if (this.sheetMaps !== undefined) return this.sheetMaps ?? undefined;
+    const { sheet, normal } = this.load;
+    const a = sheet.getContext('2d')?.getImageData(0, 0, sheet.width, sheet.height).data;
+    const n = normal?.getContext('2d')?.getImageData(0, 0, normal.width, normal.height).data;
+    if (!normal || !a || !n) {
+      this.sheetMaps = null;
+      return undefined;
+    }
+    const alpha = new Uint8Array(sheet.width * sheet.height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = a[i * 4 + 3]!;
+    this.sheetMaps = { normal: n, nw: normal.width, nh: normal.height, alpha, aw: sheet.width, ah: sheet.height, colours: coloursOf(a, alpha.length), full: true };
+    return this.sheetMaps;
   }
 
   /** A tree's size in sheet px, and its alpha at a row and column of its own frame (0 outside it). */

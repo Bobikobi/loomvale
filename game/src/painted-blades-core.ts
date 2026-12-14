@@ -213,6 +213,8 @@ export interface Thing {
   on: boolean;
   /** a creature that looks at the player: the art px from the lowest row of its face to its feet, the most the grass may hide of it without covering the muzzle (`faceFloor`) */
   faceH?: number;
+  /** the whole drawing's middle and half width (`ax` and `hw` are the feet's): a head and a tail reach past the feet */
+  body?: { ax: number; hw: number };
 }
 
 /**

@@ -44,6 +44,12 @@ function worktree(name: string): string {
 }
 
 describe('the stray art check', () => {
+  test('an mp4 under .scratch is not stray: recordings and renders are not drafts', () => {
+    const wt = worktree('mp4');
+    writeFileSync(join(wt, '.scratch/study/recording.mp4'), Buffer.from('not really a video'));
+    expect(findStrays([wt], indexedHashes([wt]))).toEqual([]);
+  });
+
   test('one unpushed PNG is named and counted, and after art:drafts push the worktree is clean', () => {
     const wt = worktree('one');
     const file = join(wt, '.scratch/study/well.png');
