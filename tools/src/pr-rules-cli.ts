@@ -4,9 +4,23 @@
  * releases. Prints the verdict and exits 1 on a problem.
  *   git diff --name-status "origin/$BASE...HEAD" | PR_BODY="$BODY" tsx tools/src/pr-rules-cli.ts
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { decide, parseNameStatus } from './pr-rules';
+import { kernelBumpProblem, type KernelFiles } from './kernel-bump';
 import { isReleasePullRequest } from './release-pr';
+
+const STATE = 'kernel/src/state.ts';
+const STEP = 'kernel/src/step.ts';
+
+/** The kernel's two files at the merge base and at the head, when the diff touches either (the version rule, tools/src/kernel-bump.ts). */
+function kernelFiles(base: string, touched: readonly string[]): { base: KernelFiles; head: KernelFiles } | undefined {
+  if (!touched.some((p) => p === STATE || p === STEP)) return undefined;
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const from = git('merge-base', `origin/${base}`, 'HEAD').trim();
+  const at = (rev: string): KernelFiles => ({ state: git('show', `${rev}:${STATE}`), step: git('show', `${rev}:${STEP}`) });
+  return { base: at(from), head: at('HEAD') };
+}
 
 // Drain the workflow's diff pipe even for a release, so git diff can finish under pipefail.
 const diff = readFileSync(0, 'utf8');
@@ -14,7 +28,11 @@ const { BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY, PR_BODY } = process.
 if (isReleasePullRequest(BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY)) {
   console.log('::notice::Release pull request. Each change carried its own lines when it entered develop.');
 } else {
-  const verdict = decide(parseNameStatus(diff), PR_BODY ?? '');
+  const changes = parseNameStatus(diff);
+  const verdict = decide(changes, PR_BODY ?? '');
+  const kernel = BASE ? kernelFiles(BASE, changes.map((c) => c.path)) : undefined;
+  const bump = kernel ? kernelBumpProblem(kernel.base, kernel.head, PR_BODY ?? '') : undefined;
+  if (bump) verdict.problems.push(bump);
   console.log(`quest files changed: ${verdict.quests.length}; story files changed: ${verdict.stories.length}; pictures added under content/kit/: ${verdict.pictures.length}; player-eye pictures: ${verdict.playerEye.length}; privacy files: ${verdict.privacy.length}; tree line: ${verdict.tree}`);
   for (const p of verdict.problems) console.log(`::error::${p}`);
   for (const w of verdict.warnings) console.log(`::warning::${w}`);
