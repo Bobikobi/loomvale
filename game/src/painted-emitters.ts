@@ -73,3 +73,9 @@ export function lampHeads(emitters: Emitters | undefined, pieces: Pieces | undef
   }
   return out;
 }
+
+/** Scene piece `i` draws a light of its own (the file gives its picture an emitter): a lamp's post, which its own light lights bounded (pool-casters.ts readyLights). */
+export function drawsLight(emitters: Emitters | undefined, pieces: Pieces | undefined, i: number): boolean {
+  const id = pieceOf(pieces, i);
+  return id !== undefined && (emitters?.emitters[id]?.length ?? 0) > 0;
+}

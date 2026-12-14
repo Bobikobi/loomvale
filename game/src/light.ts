@@ -151,6 +151,19 @@ export function heldPoolAt(x: number, soleY: number, gr: number): { x: number; y
 export const CASTER_LIGHT = { heldHigh: 30, heldAhead: 12, groundHigh: 12, relief: 1.4, gain: 0.75, low: 0.4, high: 2, foLow: 0.4, foHigh: 2.2 } as const;
 
 /**
+ * How a light lights its own body (a lamp its post and frame; the owner 13.12 23:0x: it lights its own body as it lights the others, within sensible bounds): its level there
+ * falls off from the flame, not from the pool's centre at the foot, as the smooth level over `reach` x the flame's height, so the head is lit and the foot takes none of it.
+ */
+export const OWN_LIGHT = { reach: 1 } as const;
+
+/**
+ * A lamp's lit glass by night (pool-casters.ts glassTexel): its painted lightness times `gain` at the light's colour, so a glass painted near white and one painted amber read as one
+ * lit glass; its palest `core` share of pixels (each glass's own, painted.ts glassOf) keeps its painted colour, the flame's hot heart (the 14.12 probe: tinted whole, the town lamps'
+ * white heart went one flat yellow).
+ */
+export const GLASS = { gain: 1, core: 0.2 } as const;
+
+/**
  * The gain one pass gives per channel (0 to 1, the tint of each pass) for a flat ground of light `base` and a lamp at `strength` (0 to 1, the night's depth):
  * the pool's core takes the ground from `base` to `base + lamp x strength`, so the whole stack of `passes` passes must make that ratio: (1 + t)^passes.
  */

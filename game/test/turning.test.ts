@@ -1,0 +1,308 @@
+/** The drawn facing's paced turn and the stop's contact pose (track #1309): pure rules, no page. */
+import { describe, expect, test } from 'vitest';
+
+import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
+import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, driveFor, facing8For, facingFor, lookGap, lookVector, turnToward, turningFacing, turningTo, walkMs } from '../src/walking';
+import { SpeedRamp } from '../src/walkfeel';
+
+/** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
+function run(from: Facing8, target: Facing8, ms: number, frame: number): Facing8[] {
+  const pace = new TurnPace();
+  let look = from;
+  const out: Facing8[] = [];
+  for (let t = 0; t < ms; t += frame) {
+    look = pace.step(look, target, frame);
+    out.push(look);
+  }
+  return out;
+}
+
+describe('the drawn facing turns a step at a time', () => {
+  test('the step is inside the brief\'s 50-70 ms', () => {
+    expect(TURN_STEP_MS).toBeGreaterThanOrEqual(50);
+    expect(TURN_STEP_MS).toBeLessThanOrEqual(70);
+  });
+
+  test('a step is 45 degrees the short way, a half turn goes clockwise', () => {
+    expect(turnToward('right', 'down')).toBe('down_right');
+    expect(turnToward('right', 'up')).toBe('up_right');
+    expect(turnToward('right', 'left')).toBe('down_right');
+    expect(turnToward('left', 'right')).toBe('up_left');
+    expect(turnToward('down', 'down')).toBe('down');
+  });
+
+  test.each([16, 33, 100, 400])('never more than 45 degrees between frames, at %i ms a frame', (frame) => {
+    for (const from of EIGHT) {
+      for (const to of EIGHT) {
+        let prev = from;
+        for (const look of run(from, to, 2000, frame)) {
+          expect(lookGap(prev, look)).toBeLessThanOrEqual(45);
+          prev = look;
+        }
+        expect(prev).toBe(to);
+      }
+    }
+  });
+
+  test('a full reversal takes at least 200 ms and ends turned', () => {
+    for (const frame of [8, 16, 33]) {
+      const frames = run('right', 'left', 1000, frame);
+      const done = (frames.findIndex((l) => l === 'left') + 1) * frame;
+      expect(done).toBeGreaterThanOrEqual(200);
+      expect(done).toBeLessThanOrEqual(4 * TURN_STEP_MS + frame);
+    }
+  });
+
+  test('a facing that is already right waits for nothing, and a released stick does not bank a step', () => {
+    const pace = new TurnPace();
+    expect(pace.step('down', 'down', 500)).toBe('down');
+    pace.step('down', 'left', 40);
+    pace.step('down', 'down', 40);
+    expect(pace.step('down', 'left', 30)).toBe('down');
+  });
+
+  test('the body walks the drawn facing: a unit vector, a diagonal no faster', () => {
+    expect(lookVector('right')).toEqual([1, 0]);
+    expect(lookVector('down')).toEqual([0, 1]);
+    for (const look of EIGHT) expect(Math.hypot(...lookVector(look))).toBeCloseTo(1, 9);
+    const [x, y] = lookVector('up_left');
+    expect(x).toBeLessThan(0);
+    expect(y).toBeLessThan(0);
+  });
+});
+
+describe('a press commits the turn, and from rest it runs twice as fast', () => {
+  test('from rest a step is 30 ms, so a half turn is 120 ms', () => {
+    expect(TURN_STEP_REST_MS * 2).toBe(TURN_STEP_MS);
+    const pace = new TurnPace();
+    let look: Facing8 = 'right';
+    let t = 0;
+    while (look !== 'left' && t < 1000) {
+      look = pace.step(look, 'left', 10, true);
+      t += 10;
+    }
+    expect(t).toBe(4 * TURN_STEP_REST_MS);
+  });
+
+  test('a tap is never lost: the turn is finished after the hands let go, and she stays turned', () => {
+    for (const frame of [8, 16, 33]) {
+      const pace = new TurnPace();
+      let look: Facing8 = 'down';
+      look = pace.step(look, 'left', frame, true); // one frame of press
+      let after = 0;
+      while (look !== 'left' && after < 2000) {
+        look = pace.step(look, undefined, frame, true);
+        after += frame;
+      }
+      expect(look).toBe('left');
+      expect(pace.pending).toBeUndefined();
+      expect(pace.step(look, undefined, 500, true)).toBe('left');
+    }
+  });
+
+  test('a facing set from outside drops the pending turn', () => {
+    const pace = new TurnPace();
+    pace.step('down', 'left', 40, true);
+    expect(pace.pending).toBe('left');
+    expect(pace.step('up', undefined, 500, true)).toBe('up');
+    expect(pace.pending).toBeUndefined();
+  });
+
+  test('a new press replaces the old one', () => {
+    const pace = new TurnPace();
+    let look: Facing8 = 'down';
+    look = pace.step(look, 'left', 30, true);
+    expect(look).toBe('down_left');
+    look = pace.step(look, 'right', 30, true);
+    expect(look).toBe('down');
+  });
+});
+
+describe('a stop ends on a contact pose', () => {
+  // a sheet of 4 cells 8 px wide: the sole row of each half per cell
+  const sheet = [
+    { left: 7, right: 5 },
+    { left: 7, right: 7 },
+    { left: 5, right: 7 },
+    { left: 6, right: 6 },
+  ];
+  const opaque = (cell: number, x: number, y: number) => y <= (x < 4 ? sheet[cell]!.left : sheet[cell]!.right);
+
+  test('the sole rows are read from the pixels, a foot down is within a pixel of its lowest row', () => {
+    expect(soleRows(opaque, 4, 8, 8)).toEqual(sheet);
+    expect(feetDown(sheet)).toEqual(['L', 'both', 'R', 'both']);
+  });
+
+  test('the contact cells are those with both feet down, or the nearest to it when none is', () => {
+    expect(contactCells(sheet)).toEqual([1, 3]);
+    expect(contactCells([{ left: 7, right: 3 }, { left: 3, right: 7 }, { left: 5, right: 5 }])).toEqual([2]);
+  });
+
+  test('the correction lands the end of the stop in the middle of a contact cell', () => {
+    const cellPx = 8;
+    for (let walked = 0; walked < 64; walked += 1.3) {
+      for (const dist of [8, 10.5, 21]) {
+        const corr = stopCorrection([1, 3], 4, cellPx, walked, dist);
+        expect(corr).toBeGreaterThanOrEqual(0);
+        const end = (walked + dist + corr) / cellPx;
+        expect([1, 3]).toContain(Math.floor(end) % 4);
+      }
+    }
+    // already in a contact cell: no correction
+    expect(stopCorrection([1, 3], 4, 8, 8, 1)).toBe(0);
+    expect(stopCorrection([], 4, 8, 0, 5)).toBe(0);
+  });
+
+  test('the distance a stop has left is the sum of the frames still to come', () => {
+    // 175.8 px/s falling over 120 ms at 33.3 ms a frame: 127.0, 78.1, 29.3 px/s are walked after the first step, as the recorded stop did (3.58 px)
+    expect(stopRemaining(175.8, 175.8 - (175.8 / 120) * 33.333, 120, 33.333)).toBeCloseTo(3.58, 1);
+    // at a fine step it approaches the triangle
+    expect(stopRemaining(175.8, 175.8, 120, 0.1)).toBeCloseTo(10.548, 1);
+    expect(stopRemaining(175.8, 0, 120, 33)).toBe(0);
+    expect(stopRemaining(0, 5, 120, 33)).toBe(0);
+  });
+});
+
+describe('the body walks the stick at any angle once the facing has arrived', () => {
+  const deg = (v: readonly [number, number]): number => (Math.atan2(v[1], v[0]) * 180) / Math.PI;
+  const off = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180);
+
+  /** One held stick from rest, frame by frame, as the scene's walk runs it: the drawn facing, the way walked, and whether the turn was under way. */
+  function hold(angle: number, ms: number, frame: number, from: Facing8): { looks: Facing8[]; drives: (readonly [number, number])[]; turning: boolean[] } {
+    const pace = new TurnPace();
+    const ramp = new SpeedRamp();
+    const stick: [number, number] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    let look = from;
+    const looks: Facing8[] = [];
+    const drives: (readonly [number, number])[] = [];
+    const turning: boolean[] = [];
+    for (let t = 0; t < ms; t += frame) {
+      const want = facing8For(stick, look);
+      look = pace.step(look, want, frame, ramp.speed === 0);
+      const ready = ramp.speed > 0 || look === want;
+      const speed = ramp.step(stick, ready ? 175.8 : 0, frame, 175.8);
+      looks.push(look);
+      turning.push(pace.pending !== undefined || look !== want);
+      drives.push(speed > 0 ? driveFor(look, want, pace.pending, ramp.dir) : [0, 0]);
+    }
+    return { looks, drives, turning };
+  }
+
+  test('a thumb at 30 degrees from rest walks at 30 degrees after the turn ends, and the facing never jumps over 45 in a frame', () => {
+    for (const frame of [8, 16.7, 33.3]) {
+      // down (90 degrees on screen) to a stick at 30 degrees below the right: two steps round to down_right (45), the nearest of the eight
+      const { looks, drives, turning } = hold(30, 1000, frame, 'down');
+      let before: Facing8 = 'down';
+      for (const l of looks) {
+        expect(lookGap(before, l)).toBeLessThanOrEqual(45);
+        before = l;
+      }
+      expect(looks.at(-1)).toBe('down_right');
+      const done = turning.lastIndexOf(true) + 1;
+      expect(done).toBeLessThan(looks.length - 5);
+      for (const d of drives.slice(done).filter((v) => v[0] !== 0 || v[1] !== 0)) expect(off(deg(d), 30)).toBeLessThan(1);
+      // while it turned she walked the drawn facing, one of the eight
+      for (let i = 0; i < done; i++) {
+        const d = drives[i];
+        if (d && (d[0] !== 0 || d[1] !== 0)) expect(off(deg(d), deg(lookVector(looks[i] as Facing8)))).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  test('in steady walking the way walked is within half a facing step and the pick\'s lead of the drawn facing', () => {
+    const lead = 22.5 + SECTOR_LEAD_DEG;
+    for (let angle = 0; angle < 360; angle += 7) {
+      const { looks, drives, turning } = hold(angle, 1200, 16.7, 'down');
+      for (let i = 0; i < looks.length; i++) {
+        const d = drives[i];
+        if (!d || turning[i] || (d[0] === 0 && d[1] === 0)) continue;
+        expect(off(deg(d), deg(lookVector(looks[i] as Facing8)))).toBeLessThanOrEqual(lead + 1e-9);
+      }
+    }
+  });
+
+  test('a stop keeps the last direction it walked', () => {
+    expect(driveFor('down_right', undefined, undefined, [0.866, 0.5])).toEqual([0.866, 0.5]);
+  });
+
+  test('from rest she sets off only once the facing has arrived, so no moving frame is drawn in the wrong view', () => {
+    for (const [from, stick] of [['down', 180], ['down', 90 + 90], ['up', 0], ['right', 90]] as const) {
+      const { looks, drives, turning } = hold(stick, 600, 16.7, from);
+      const first = drives.findIndex((v) => v[0] !== 0 || v[1] !== 0);
+      expect(first).toBeGreaterThan(0);
+      expect(turning[first]).toBe(false);
+      // the way it is drawn is the way pressed (nearest of the eight) from its first moving frame
+      expect(looks[first]).toBe(facing8For([Math.cos((stick * Math.PI) / 180), Math.sin((stick * Math.PI) / 180)], from));
+    }
+  });
+});
+
+describe('a slow frame does not stretch the arc of a turn', () => {
+  test('while the facing turns, a frame walks one turn step at most', () => {
+    expect(walkMs(250, true)).toBe(TURN_STEP_MS);
+    expect(walkMs(16.7, true)).toBe(16.7);
+    expect(walkMs(250, false)).toBe(250);
+  });
+
+  test('turningTo: a committed target, or a facing short of the way pressed', () => {
+    expect(turningTo('left', 'right', undefined)).toBe(true);
+    expect(turningTo('right', 'right', undefined)).toBe(false);
+    expect(turningTo('right', undefined, 'down')).toBe(true);
+    expect(turningTo('right', undefined, undefined)).toBe(false);
+  });
+
+  test('a reversal walked at the pace drifts the same few pixels at 16.7 ms frames and at 250 ms ones', () => {
+    // she walks left at full pace, the hands swing to the right: the arc she walks while the facing turns (45 degrees a step, one step a frame)
+    const arc = (frame: number): number => {
+      const pace = new TurnPace();
+      const speed = 175.82;
+      let look: Facing8 = 'left';
+      let y = 0;
+      for (let t = 0; t < 600; t += frame) {
+        const want = facing8For([1, 0], look);
+        look = pace.step(look, want, frame, false);
+        const drive = driveFor(look, want, pace.pending, [1, 0]);
+        const ms = walkMs(frame, turningTo(look, want, pace.pending));
+        y += (drive[1] * speed * ms) / 1000;
+      }
+      return Math.abs(y);
+    };
+    expect(arc(250)).toBeLessThan(40);
+    expect(Math.abs(arc(250) - arc(16.7))).toBeLessThan(40);
+  });
+});
+
+describe('turning mid-walk is drawn in the view of the way she turns to', () => {
+  test('on a diagonal, the axis the target shares: never the old side view while she steps the new way', () => {
+    expect(turningFacing('down_left', 'down', 'left')).toBe('down');
+    expect(turningFacing('down_left', 'down_right', 'left')).toBe('down');
+    expect(turningFacing('up_left', 'left', 'up')).toBe('left');
+    expect(turningFacing('down_right', 'right', 'down')).toBe('right');
+  });
+
+  test('an axis is its own view, and a diagonal that shares nothing with the target keeps its hysteresis', () => {
+    expect(turningFacing('down', 'right', 'left')).toBe('down');
+    expect(turningFacing('down_left', 'up_right', 'left')).toBe('left');
+    expect(turningFacing('down_left', undefined, 'down')).toBe('down');
+  });
+
+  test('up to down from rest, 30 ms a step: the view changes with the diagonal after the side', () => {
+    const pace = new TurnPace();
+    let look: Facing8 = 'up';
+    let facing: 'up' | 'down' | 'left' | 'right' = 'up';
+    const views: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      look = pace.step(look, 'down', 30, true);
+      const turning = turningTo(look, 'down', pace.pending);
+      facing = turning ? turningFacing(look, pace.pending ?? 'down', facing) : facing8Axis(look, facing);
+      views.push(`${look}:${facing}`);
+    }
+    // a half turn goes the right way round: up_right (keeps up), right, down_right (down: the target's view), down (arrived)
+    expect(views.slice(0, 4)).toEqual(['up_right:up', 'right:right', 'down_right:down', 'down:down']);
+  });
+});
+
+function facing8Axis(look: Facing8, current: 'up' | 'down' | 'left' | 'right'): 'up' | 'down' | 'left' | 'right' {
+  const v = lookVector(look);
+  return facingFor(v, current);
+}

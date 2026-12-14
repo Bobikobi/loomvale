@@ -8,7 +8,7 @@
   "asked": 362,
   "askedMissing": 91
  },
- "tagged_drafts": 14141,
+ "tagged_drafts": 14180,
  "required": [
   {
    "gap": "B4",
@@ -443,7 +443,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_left.png",
-     "takes": 17,
+     "takes": 19,
      "groups": [
       "009822197fcbbe79",
       "00b9de463da7ef5a",
