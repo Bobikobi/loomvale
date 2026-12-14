@@ -25,6 +25,8 @@ interface Drawn {
   body?: Chaser;
   /** the scene clock the body was last stepped at */
   bodyAt?: number;
+  /** the kernel's interpolated place the body chased this frame, in tiles: what the leash is held against (a test and the clip log read it) */
+  aim?: [number, number];
 }
 
 /** The kinds whose drawn body follows its card (wild-motion.ts): the rest keep the kernel's place as it is. Each kind joins when its clip has passed the gate. */
@@ -105,6 +107,7 @@ export class WildLife {
         // the body chases the kernel's place (held within half a tile of it); while it still moves it shows a walk, facing where it heads
         d.body = chase(d.body, pose.at, d.bodyAt === undefined ? 0 : now - d.bodyAt, card);
         d.bodyAt = now;
+        d.aim = [pose.at[0], pose.at[1]];
         const run = moving(d.body);
         look = run ? (d.dir = viewDir(d.body.heading, d.dir)) : undefined;
         pose = { ...pose, at: d.body.at, pose: run && pose.pose === 'idle' ? 'walk' : pose.pose, ...(run ? { heading: [Math.cos(d.body.heading), Math.sin(d.body.heading)] as [number, number] } : {}) };
