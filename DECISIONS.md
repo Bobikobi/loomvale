@@ -6591,3 +6591,13 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - **Later:** the aura comes back as an effect of its own, tight black smoke clinging to the body and leaving a small trail as it moves (queue line `skeleton-smoke-aura`, effect work after the skeleton's sheets exist).
 - **Why:** a glow drawn into the sprite cannot follow light, night or motion, and in the frame-grid trial it dropped from some rows (stage 1, the D sheet), so it read differently cell to cell.
 - **Retry when:** the owner wants the glow back inside the drawing. Model: Claude Opus 5.5 (the manager) · the stage 2 wordings of the frame-grid trial carry "no aura, no glow, no purple".
+## 2026-12-14 ✅ The man with the short beard is the human race's default male look (the owner's pick, trial 6 picture 2)
+- **Chosen:** the owner, 14.12 23:10 in the manager chat, "תמונה 2, הגבר עם הזקן". Of the three men drawn in the orange-haired woman's style (Gemini from her bare source s1fig-v06, then PixelLab faithful at 67 art px; m1 plain, m2 a short full beard, m3 a broader build), m2 becomes the look a player gets on picking human and man. m1 and m3 stay as options for character creation later.
+- **Owed before he enters the game:** his head measures 15 of 67 rows crown to chin against her 13. A faithful redraw alone kept 15-16 (trial 6b), so the change is made at the Gemini source and redrawn; then the same still again at 1:1 (town stairs 13:00, the trial switch on trial/figure-50).
+- **Not yet:** the swap in the game waits with hers until after the valley (entry "The orange-haired woman is the human race's default female look").
+- **Retry when:** the head fix changes his face or beard at 1:1. Model: Claude Opus 5.5 (the manager) · queue lines figure-swap-woman-bare, man-m2-head-13.
+## 2026-12-14 ✅ The races keep different heights on purpose: the elf stands taller than the human and the skeleton shorter (the owner)
+- **Chosen:** the owner, 14.12 23:10 in the manager chat: the size difference between the skeleton and the elf is intentional.
+- **As shipped (measured on develop, the front idle sheets, drawn rows x `fit_permille`):** human 96 x 0.698 = 67.0 art px, elf 96 x 0.790 = 75.8, skeleton 97 x 0.562 = 54.5; so the elf is about 1.13 of the human and the skeleton about 0.81, and the game shows it today.
+- **Rule for new sheets:** a figure drawn for a race keeps that race's height against the human's 67, whatever height the drawing route cuts it to (the frame-grid route cuts every figure to 67; the race's fit or the cut must bring it back). Until a check holds it, the builder states the race's shown height in its proof.
+- **Retry when:** the owner changes a race's height. Model: Claude Opus 5.5 (the manager).
