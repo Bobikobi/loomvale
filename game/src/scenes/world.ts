@@ -432,6 +432,8 @@ export class WorldScene extends Phaser.Scene {
   private light: LightLayer | undefined;
   /** every lamp of the land, painted or a lantern post (addLamp): the night pool lights the ones whose pool reaches the view */
   private readonly lamps: Lamp[] = [];
+  /** the kit's lamp posts (a prop whose picture draws a lamp): at night they take the hour as a fire's ring does, their glass lit by its mask (refreshFires, fireCasts) */
+  private readonly lampPosts: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
   /** the lit windows of a painted land: their pools are the night pool's (windowLights) */
   private readonly windows: Lamp[] = [];
   /** the gust over the meadow's light greens and the water's dashes (motion.ts), with motion on and WebGL */
@@ -803,6 +805,7 @@ export class WorldScene extends Phaser.Scene {
     const read = this.b.params.light?.read;
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
     this.lamps.length = 0;
+    this.lampPosts.length = 0;
     this.windows.length = 0;
     // on a painted land the layer's added light (a lamp's head glow) stands over the night pool and under its fog: the pool lifts the ground, not the glow again (#1204, the lamps)
     if (RICH.light) this.light = new LightLayer(this, this.lightTable, { floor: (read?.floor ?? READ.floor) / 100 }, { shade: DEPTH.shade, pools: app.painted ? NIGHT_LAYERS.pool + 0.25 : DEPTH.shade + 0.2 });
@@ -1510,7 +1513,9 @@ export class WorldScene extends Phaser.Scene {
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         img.setDepth(p.solid ? bottom : DEPTH.flat);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
-        for (const lamp of lampsOf(p.sprite)) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
+        const lamps = lampsOf(p.sprite);
+        for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
+        if (lamps.length > 0) this.lampPosts.push(img);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
@@ -1785,6 +1790,11 @@ export class WorldScene extends Phaser.Scene {
   private refreshFires(s: GameSession): void {
     this.ensureOwnFire(s);
     const over = this.fireNightDepth();
+    // a kit lamp's post takes the hour at night like the painted lamps and a fire's ring: its sheet is a light (`emissive`), so it stood at its drawn colours at midnight and its
+    // own lamp lifted it again over its whole shaft (148,84,44 low on the shaft at 22:30 against 103,74,47 at noon; the manager's Q5, 14.12). Lit by the hour, its own light falls
+    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before. `hold=nokitpost`: the measure's before
+    const posts = this.night > 0.15 && !app.painted?.hold.has('nokitpost');
+    for (const spr of this.lampPosts) this.fireCasts(spr, posts);
     // the camp's built fire stands over the pool at night as the map's fires do, unless the pool lights it by its map (fireCasts)
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
     for (const [id, spr] of this.campArt) {
