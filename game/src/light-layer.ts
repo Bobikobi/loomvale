@@ -282,7 +282,7 @@ export class LightLayer {
       const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
       if (gate <= 0) continue;
       const r = POOL_RADIUS[l.kind][0] * TILE;
-      // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep): the feet's distance down counts 1 / SQUASH
+      // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): the feet's distance down counts 1 / SQUASH
       const d = Math.hypot(x - l.x, (y - l.y) / SQUASH);
       if (d < TILE / 4 || d > r || d >= near) continue;
       near = d;

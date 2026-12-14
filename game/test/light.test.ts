@@ -9,12 +9,12 @@ import {
   NIGHT_LAYERS,
   paintedFogDepth,
   paintedPoolTexel,
-  paintedPoolStep,
+  poolGroundDistance,
+  poolGroundLevel,
   PAINTED_LIGHTS,
   FLAME_LEVELS,
   flameLevel,
   lightNow,
-  poolJitter,
   poolGain,
   poolRadiusArt,
   poolTexelValue,
@@ -351,55 +351,62 @@ describe('the lantern on a painted land: light, not paint', () => {
   test('the full radius is 125 art px of the world, whatever the figure (P6, restated 07.12) and the figure stands whole in the core', () => {
     expect(R).toBe(125);
     // her feet are 40 art px under the lamp (world.ts holds it 10 world px up), her head the rest of her height above: the core's solid part holds both
-    const core = PAINTED_POOL.edges[0]! * R - PAINTED_POOL.band;
+    const core = PAINTED_POOL.edges[0]! * R;
     expect(core).toBeGreaterThan(40);
     expect(core).toBeGreaterThan(FIGURE_ART_H - 40);
   });
-  test('at least 5 whole steps fall from the core to nothing; none above 30 percent of the core, the outermost at most 10 percent (P2)', () => {
-    const lv = [...PAINTED_POOL.levels, 0];
-    expect(PAINTED_POOL.levels[0]).toBe(1);
-    expect(PAINTED_POOL.levels.length).toBeGreaterThanOrEqual(5);
-    for (let i = 0; i < lv.length - 1; i++) expect(lv[i]! - lv[i + 1]!).toBeLessThanOrEqual(0.3);
-    expect(PAINTED_POOL.levels[PAINTED_POOL.levels.length - 1]).toBeLessThanOrEqual(0.1);
-    // the outermost boundary's wanderings stay inside the full radius
-    const room = PAINTED_POOL.jitter.reduce((a, b) => a + b, 0);
-    expect(PAINTED_POOL.edges[PAINTED_POOL.edges.length - 1]! * R + room).toBeLessThanOrEqual(R);
+  test('the light falls smoothly: full to the core\'s edge, through each later ring\'s level at its middle, to nothing inside the full radius (night-pool-smooth)', () => {
+    const { edges, levels } = PAINTED_POOL;
+    expect(levels[0]).toBe(1);
+    expect(poolGroundLevel(0, R)).toBe(1);
+    expect(poolGroundLevel(edges[0]! * R, R)).toBe(1);
+    for (let i = 2; i < edges.length; i++) expect(poolGroundLevel(((edges[i - 1]! + edges[i]!) / 2) * R, R)).toBeCloseTo(levels[i]!, 9);
+    expect(poolGroundLevel(R, R)).toBe(0);
+    // never rises outward
+    let last = 1;
+    for (let d = 0; d <= R; d += 0.25) {
+      const f = poolGroundLevel(d, R);
+      expect(f).toBeLessThanOrEqual(last + 1e-12);
+      last = f;
+    }
   });
-  test('the texture holds the steps and only the steps: a level, or the next level in the dither band, never a ramp (P3)', () => {
-    const seen = new Set<number>();
-    let inBand = 0;
-    let broken = 0;
+  test('the whole light is the steps\' within 0.5%, and the steepest fall is at most 0.97% of the core\'s light a screen pixel across (the manager\'s bar 1, ruling a)', () => {
+    const { edges, levels } = PAINTED_POOL;
+    // the light the fourteen steps held, ring by ring, against the curve's, both over the ground's area
+    let steps = 0;
+    let prev = 0;
+    for (let i = 0; i < edges.length; i++) {
+      steps += levels[i]! * ((edges[i]! * R) ** 2 - prev ** 2) / 2;
+      prev = edges[i]! * R;
+    }
+    let smooth = 0;
+    const dd = 0.01;
+    for (let d = dd / 2; d < R; d += dd) smooth += poolGroundLevel(d, R) * d * dd;
+    expect(Math.abs(smooth / steps - 1)).toBeLessThan(0.005);
+    let steep = 0;
+    for (let d = 0; d < R; d += 0.05) steep = Math.max(steep, (poolGroundLevel(d, R) - poolGroundLevel(d + 0.05, R)) / 0.05);
+    // a screen pixel is a third of an art pixel (contact.ts PAINTED_SCREEN_PX_PER_ART_PX)
+    expect(steep / 3).toBeLessThanOrEqual(0.0097);
+  });
+  test('no ring and no dither: along any ray the texture falls without a step, and every texel at one ground distance holds one level', () => {
+    const byD = new Map<number, number>();
     for (let y = 0; y < 2 * c; y++) {
       for (let x = 0; x < 2 * c; x++) {
         const f = paintedPoolTexel(x, y, c);
-        seen.add(f);
-        // the distance on the ground: the pool lies at the camera's slant (SQUASH)
-        const d = Math.hypot(x + 0.5 - c, (y + 0.5 - c) / SQUASH);
+        const d = poolGroundDistance(x, y, c);
+        expect(Math.abs(d - Math.hypot(x + 0.5 - c, (y + 0.5 - c) / SQUASH))).toBeLessThan(1e-9);
         if (d > R) expect(f).toBe(0);
-        // the middle of one boundary's band, which wanders with the angle: both levels appear
-        const edge = PAINTED_POOL.edges[3]! * R + poolJitter(3, Math.atan2((y + 0.5 - c) / SQUASH, x + 0.5 - c));
-        if (d > edge - PAINTED_POOL.band / 2 - 0.5 && d <= edge - PAINTED_POOL.band / 2 + 0.5) {
-          inBand++;
-          if (f === PAINTED_POOL.levels[4]) broken++;
-        }
+        expect(f).toBeCloseTo(poolGroundLevel(d, R), 12);
+        const k = Math.round(d * 1000);
+        if (byD.has(k)) expect(f).toBeCloseTo(byD.get(k)!, 9);
+        else byD.set(k, f);
       }
     }
-    expect([...seen].sort()).toEqual([0, ...PAINTED_POOL.levels].sort());
-    expect(broken / inBand).toBeGreaterThan(0.2);
-    expect(broken / inBand).toBeLessThan(0.8);
+    // along the row through the centre, two neighbours never differ by more than the curve's own slope allows (3 screen px to the art px)
+    for (let x = 0; x < 2 * c - 1; x++) expect(Math.abs(paintedPoolTexel(x, c, c) - paintedPoolTexel(x + 1, c, c))).toBeLessThanOrEqual(0.0097 * 3 * 1.2);
   });
-  test('no step is a circle: along 16 rays each boundary\'s radius spreads by at least 2 art px (R1)', () => {
-    for (let i = 0; i < PAINTED_POOL.edges.length; i++) {
-      const r: number[] = [];
-      for (let k = 0; k < 16; k++) r.push(PAINTED_POOL.edges[i]! * R + poolJitter(i, ((k + 0.5) / 16) * 2 * Math.PI));
-      const m = r.reduce((a, b) => a + b, 0) / r.length;
-      const sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / r.length);
-      expect(sd).toBeGreaterThanOrEqual(2);
-    }
-  });
-  test('the pattern is the texture\'s own and round: the same texel gives the same value, the four quarters mirror in what they hold', () => {
+  test('the pattern is the texture\'s own and round: the same texel gives the same value, the core holds the full light', () => {
     expect(paintedPoolTexel(20, 30, c)).toBe(paintedPoolTexel(20, 30, c));
-    // a texel inside the first step's solid part holds the core's level
     expect(paintedPoolTexel(c, c, c)).toBe(1);
     expect(paintedPoolTexel(0, 0, c)).toBe(0);
   });
@@ -545,14 +552,13 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
     expect(moved / n).toBeGreaterThan(0.5);
   });
 
-  test('paintedPoolStep and the texel agree, outside is 0, the core is the first step', () => {
+  test('the texel and the curve agree, outside is 0, the core holds the full light', () => {
     const R = poolRadiusArt();
     const c = R + 2;
-    expect(paintedPoolStep(c, c, c)).toBe(1);
-    expect(paintedPoolStep(0, 0, c)).toBe(0);
     expect(paintedPoolTexel(c, c, c)).toBe(PAINTED_POOL.levels[0]);
+    expect(paintedPoolTexel(0, 0, c)).toBe(0);
     // a smaller radius is a smaller pool: nothing lit past it
-    for (let x = 0; x < 2 * c; x++) if (Math.hypot(x + 0.5 - c, 0.5) > R * 0.9 + 1) expect(paintedPoolStep(x, c, c, Math.round(R * 0.9))).toBe(0);
+    for (let x = 0; x < 2 * c; x++) if (Math.hypot(x + 0.5 - c, 0.5) > R * 0.9 + 1) expect(paintedPoolTexel(x, c, c, Math.round(R * 0.9))).toBe(0);
   });
 });
 
@@ -604,30 +610,22 @@ describe('the lit pool shows no dot grid (track #1204, the manager\'s measure)',
   // the light of a flat ground at the step's level: the night's base plus the lamp's share, averaged over the channels
   const lightOf = (f: number) => PAINTED_POOL.nominalBase.reduce((s, b, i) => s + b + PAINTED_POOL.lamp[i]! * f, 0) / 3;
 
-  test('two neighbouring steps differ by less than a tenth of the brighter one\'s light (the outermost, into the dark, by less than 0.12)', () => {
-    const levels = [...PAINTED_POOL.levels, 0];
-    for (let i = 0; i + 1 < levels.length; i++) {
-      const jump = (lightOf(levels[i]!) - lightOf(levels[i + 1]!)) / lightOf(levels[i]!);
-      expect(jump).toBeLessThan(i + 2 === levels.length ? 0.12 : 0.1);
-    }
-  });
-
-  test('the dither between steps is a narrow seam: under an eighth of the pool\'s texels stand alone among their neighbours (develop had 0.27)', () => {
+  test('no texel stands alone among its neighbours: the curve has no checker and no seam (night-pool-smooth; develop had 0.27 with dither, then under 0.125)', () => {
     const R = poolRadiusArt();
     const size = 2 * Math.ceil(R) + 4;
     const c = size / 2;
     let alone = 0;
-    let n = 0;
     for (let y = 1; y < size - 1; y++) {
       for (let x = 1; x < size - 1; x++) {
-        if (Math.hypot(x + 0.5 - c, y + 0.5 - c) > R) continue;
-        n++;
+        if (poolGroundDistance(x, y, c) > R) continue;
         const v = paintedPoolTexel(x, y, c, R);
-        const odd = [paintedPoolTexel(x - 1, y, c, R), paintedPoolTexel(x + 1, y, c, R), paintedPoolTexel(x, y - 1, c, R), paintedPoolTexel(x, y + 1, c, R)].filter((q) => q !== v).length;
-        if (odd >= 3) alone++;
+        const n = [paintedPoolTexel(x - 1, y, c, R), paintedPoolTexel(x + 1, y, c, R), paintedPoolTexel(x, y - 1, c, R), paintedPoolTexel(x, y + 1, c, R)];
+        // a texel brighter than every neighbour or darker than every neighbour is a dot; the centre's flat core is none
+        if (n.every((q) => q < v - 1e-9) || n.every((q) => q > v + 1e-9)) alone++;
       }
     }
-    expect(alone / n).toBeLessThan(0.125);
+    expect(alone).toBe(0);
+    expect(lightOf(1)).toBeGreaterThan(lightOf(0));
   });
 });
 
@@ -636,8 +634,7 @@ describe('the night pool lies at the camera\'s slant (track #1204; the camera ru
     const R = poolRadiusArt();
     const size = 2 * Math.ceil(R) + 4;
     const c = size / 2;
-    // the shape of each step's whole area (its spread down over its spread across), averaged over the steps: each boundary wanders with a phase of its own (poolJitter),
-    // which leaves a single step 0.45 to 0.53, and the steps together the ground's ellipse; and the farthest lit texel across
+    // the shape of the area lit to each ring's level (its spread down over its spread across), averaged over the rings: the ground's ellipse; and the farthest lit texel across
     const ratios: number[] = [];
     let across = 0;
     for (let i = 0; i < PAINTED_POOL.edges.length; i++) {
@@ -645,8 +642,9 @@ describe('the night pool lies at the camera\'s slant (track #1204; the camera ru
       let syy = 0;
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-          const k = paintedPoolStep(x, y, c, R);
-          if (k === 0 || k > i + 1) continue;
+          // the area lit at least to ring i's level
+          const f = paintedPoolTexel(x, y, c, R);
+          if (f <= 0 || f < PAINTED_POOL.levels[i]!) continue;
           const dx = x + 0.5 - c;
           const dy = y + 0.5 - c;
           sxx += dx * dx;
@@ -657,7 +655,7 @@ describe('the night pool lies at the camera\'s slant (track #1204; the camera ru
       ratios.push(Math.sqrt(syy / sxx));
     }
     expect(Math.abs(ratios.reduce((p, q) => p + q, 0) / ratios.length - 0.5)).toBeLessThanOrEqual(0.02);
-    // the outermost step ends at 0.94 of the radius plus its wander; the ground past the radius is never lit
+    // the light runs out a little past the last edge (0.94 of the radius); the ground past the radius is never lit
     expect(across).toBeGreaterThan(0.94 * R - 8);
     expect(across).toBeLessThanOrEqual(R);
     expect(SQUASH).toBe(0.5);

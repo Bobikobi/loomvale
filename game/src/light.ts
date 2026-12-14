@@ -34,25 +34,20 @@ export function paintedFogDepth(): number {
  * The light on a flat patch of ground is `base` (the table's ambient plus the sun's flat share, per channel); a lamp adds its own warm `lamp` to it, so
  * the ground inside the pool shows `albedo x (base + lamp x f)`, which is the night's picture times `1 + lamp x f / base`: a gain per channel, the same on every
  * ground, never a colour of its own. The gain is drawn as a multiply-and-add over the scene (dst x (1 + k), see painted-pool.ts), `passes` times because one pass
- * reaches only x2. `f` falls in `steps` whole-art-pixel steps from the core to nothing (never a smooth gradient), and two steps meet in an ordered dither (a 4 x 4
- * Bayer cell) `band` art px wide, so no edge is a circle. The full radius is `radius` art px, a distance in the world (P6, restated 07.12: it was 2.5 figure heights while the figure was 50, and did not grow with her); the figure stands whole in the core.
- * One texel is one art pixel (`grain` to the world pixel), so the pattern is the texture's own and travels with the figure to the texel.
+ * reaches only x2. `f` falls smoothly from the core to nothing (poolGroundLevel: night-pool-smooth, the owner 14.12, "more ceramic, a more natural blend into the space"; it
+ * fell in fourteen whole-art-pixel steps with a dithered band at each, which read as rings), and the ground takes it at screen resolution while the bodies stay at their art
+ * pixels (painted-pool.ts). The full radius is `radius` art px, a distance in the world (P6, restated 07.12: it was 2.5 figure heights while the figure was 50, and did not grow with her); the figure stands whole in the core.
  */
 export const PAINTED_POOL = {
   grain: 4,
   radius: 125,
   /**
-   * step edges as shares of the full radius, and the share of the core's light each step keeps. Round four (13.11) had seven steps of 0.14 to 0.18 of the core and a dither
-   * band of 8 art px: the bands lay over 59% of the pool, and two levels 11 to 19% of the light apart, mixed in a 4 x 4 cell, read at 1:1 as a fine dot grid over the lit ground
-   * (track #1204, the manager's measure). Now fourteen steps on the same curve (each step's level read off the old one at the step's middle), 5 to 9% of the light apart and
-   * 4.8 art px wide, meeting in a narrow band. Every boundary still wanders: its radius is the nominal one plus `jitter` (a sum of three smooth waves of the angle, a phase of
-   * its own per boundary), so no step is a circle; the outermost nominal edge leaves room for the wanderings inside the full radius.
+   * The ring edges as shares of the full radius and the share of the core's light each ring held while the pool was drawn in steps (round four, 13.11, fourteen steps): kept as
+   * the knots of the smooth curve the ground and the bodies take now (poolGroundLevel, night-pool-smooth 14.12): the core's edge is the first edge, and the curve runs through
+   * each later ring's level at its middle. No ring, no dither and no wandering boundary is drawn.
    */
   edges: [0.44, 0.4785, 0.5169, 0.5554, 0.5938, 0.6323, 0.6708, 0.7092, 0.7477, 0.7862, 0.8246, 0.8631, 0.9015, 0.94],
   levels: [1, 0.917, 0.791, 0.722, 0.654, 0.589, 0.525, 0.46, 0.395, 0.326, 0.257, 0.188, 0.119, 0.066],
-  band: 2,
-  /** the wanderings of each boundary: amplitudes in art px of the 2nd, 3rd and 4th wave of the angle (their sum never passes the room the outer edge leaves) */
-  jitter: [3.5, 2.5, 1.5],
   /** the lamp's own light added to the ground's, per channel (the flat ground's full light at noon is about 1) */
   lamp: [0.72, 0.5, 0.19],
   passes: 3,
@@ -65,44 +60,18 @@ export function poolRadiusArt(): number {
   return PAINTED_POOL.radius;
 }
 
-const BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]] as const;
-
-/** The wandering of boundary `i` at the angle `th`, art px: a sum of three smooth waves, the phase of each fixed by the boundary and the wave (the same on every machine). */
-export function poolJitter(i: number, th: number): number {
-  let sum = 0;
-  for (let k = 0; k < PAINTED_POOL.jitter.length; k++) sum += PAINTED_POOL.jitter[k]! * Math.sin((k + 2) * th + (((i * 37 + k * 91 + 13) % 628) / 100));
-  return sum;
-}
-
 /**
- * The step a texel (x, y) of a square centred on texel `c` holds (a texel is an art pixel): 0 outside, else 1 + the index into `levels` (the dither band included). Each boundary lies at its
- * nominal radius plus its own wandering (poolJitter) at the texel's angle, and the dither band lies on the inside of it. `R` is the full radius of the pool, art px (a flickering light's stamp is
- * a little larger or smaller than the table's).
+ * The distance of texel (x, y) of a square centred on texel `c` from the centre, art px, on the ground: the pool is light lying on the ground, seen at the camera's slant, so a
+ * circle on the ground reads SQUASH as tall as it is wide (the camera rule, DECISIONS 2026-12-07, ANGLE_RULER "The range"): a texel's distance down counts 1 / SQUASH and the
+ * reach across stays R (P6, a world distance).
  */
-export function paintedPoolStep(x: number, y: number, c: number, R: number = poolRadiusArt()): number {
-  const dx = x + 0.5 - c;
-  // the pool is light lying on the ground, seen at the camera's slant: a circle on the ground reads SQUASH as tall as it is wide (the camera rule, DECISIONS 2026-12-07,
-  // ANGLE_RULER "The range"), so a texel's distance down counts 1 / SQUASH and the reach across stays R (P6, a world distance)
-  const dy = (y + 0.5 - c) / SQUASH;
-  const d = Math.hypot(dx, dy);
-  const { edges, levels, band } = PAINTED_POOL;
-  if (d > R) return 0;
-  const th = Math.atan2(dy, dx);
-  for (let i = 0; i < edges.length; i++) {
-    const edge = edges[i]! * R + poolJitter(i, th);
-    if (d > edge) continue;
-    const next = i + 1 < levels.length;
-    const p = (d - (edge - band)) / band;
-    if (p <= 0) return i + 1;
-    return BAYER4[y & 3]![x & 3]! / 16 + 1 / 32 < p ? (next ? i + 2 : 0) : i + 1;
-  }
-  return 0;
+export function poolGroundDistance(x: number, y: number, c: number): number {
+  return Math.hypot(x + 0.5 - c, (y + 0.5 - c) / SQUASH);
 }
 
-/** The share of the core's light the pool holds at texel (x, y): the step's level (paintedPoolStep), 0 outside. */
+/** The share of the core's light the pool holds at texel (x, y) of a square centred on texel `c`: the ground's smooth curve (poolGroundLevel) at its ground distance, 0 outside. `R` the full radius, art px. */
 export function paintedPoolTexel(x: number, y: number, c: number, R: number = poolRadiusArt()): number {
-  const k = paintedPoolStep(x, y, c, R);
-  return k === 0 ? 0 : PAINTED_POOL.levels[k - 1]!;
+  return poolGroundLevel(poolGroundDistance(x, y, c), R);
 }
 
 /**
@@ -129,6 +98,31 @@ export function poolSmoothLevel(d: number, R: number = poolRadiusArt()): number 
   const end = Math.min(R, prev + (prev - prevMid));
   if (d >= end) return 0;
   return prevLevel * (1 - (d - prevMid) / Math.max(1e-6, end - prevMid));
+}
+
+/**
+ * The ground's light in the pool as a smooth curve of the distance `d` on the ground from its centre (night-pool-smooth, the owner 14.12: "a smoother falloff",
+ * DECISIONS 2026-12-14; a body takes poolSmoothLevel, its own curve): the full light out to the core's edge (the first edge, unchanged), then straight from there to the middle of each ring after the first and on
+ * to the next, with no wander and no dither, so nothing reads as a ring or a checker. The first ring's middle is passed over: it lies 2% of the radius past the core's edge, and the
+ * slope to it alone would be the curve's steepest (the manager's bar, at most 0.97% of the light a screen px across for a full-reach light). Past the last ring's middle the light
+ * runs out as far beyond the last edge as that middle lies inside it. The whole light is the steps' within 0.3%. 1 at the core, 0 at the end and beyond; `R` the full radius, art px.
+ */
+export function poolGroundLevel(d: number, R: number = poolRadiusArt()): number {
+  const { edges, levels } = PAINTED_POOL;
+  const n = edges.length;
+  let x0 = edges[0]! * R;
+  let y0: number = levels[0]!;
+  if (d <= x0) return y0;
+  for (let i = 2; i < n; i++) {
+    const mid = ((edges[i - 1]! + edges[i]!) / 2) * R;
+    if (d <= mid) return y0 + ((levels[i]! - y0) * (d - x0)) / Math.max(1e-6, mid - x0);
+    x0 = mid;
+    y0 = levels[i]!;
+  }
+  const last = edges[n - 1]! * R;
+  const end = Math.min(R, last + (last - x0));
+  if (d >= end) return 0;
+  return y0 * (1 - (d - x0) / Math.max(1e-6, end - x0));
 }
 
 /**
