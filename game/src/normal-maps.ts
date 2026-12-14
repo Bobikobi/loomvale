@@ -111,6 +111,19 @@ export class NormalMaps {
     return undefined;
   }
 
+  /**
+   * A sheet that is a light all over and has no maps of its own (the pack's flame loop): its maps are made from its pixels, so the night's pool shows it
+   * as drawn at its own depth instead of lifting it with the ground round it. False where its pixels cannot be read.
+   */
+  wholeLight(key: string): boolean {
+    if (this.ready.has(key)) return true;
+    if (!this.textures.exists(key)) return false;
+    const a = pixelsOf(this.textures.get(key).getSourceImage() as unknown as CanvasImageSource & { width: number; height: number });
+    if (!a) return false;
+    this.ready.set(key, wholeLightMaps(a.data, a.width, a.height));
+    return true;
+  }
+
   private adopt(key: string, img: HTMLImageElement, mask?: HTMLImageElement): void {
     if (!this.textures.exists(key)) {
       this.counts.failed++;
@@ -172,4 +185,11 @@ export class FrameAlpha {
     this.seen.set(key, got);
     return got;
   }
+}
+
+/** The maps of a picture that is a light all over: a flat normal, and every opaque pixel a light itself. */
+export function wholeLightMaps(rgba: ArrayLike<number>, w: number, h: number): SheetMaps {
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3]!;
+  return { normal: new Uint8ClampedArray([128, 128, 255, 255]), nw: 1, nh: 1, alpha, aw: w, ah: h, colours: coloursOf(rgba, alpha.length), glow: alpha.map((v) => (v < 128 ? 0 : 1)) };
 }

@@ -29,6 +29,10 @@ export interface Glow {
   heart?: { across: number; ink: number };
   /** a soft highlight up and to the left of the middle, so a puff reads as a round volume: a step of a shared ramp */
   sheen?: number;
+  /** four thin rays, up, down and to the sides, so it reads as a glint and not as a light in the air: a step of a shared ramp */
+  rays?: number;
+  /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
+  lobes?: boolean;
 }
 
 export interface AirSpec {
@@ -52,6 +56,8 @@ export interface AirSpec {
   grow?: number;
   /** each piece takes one of these, a step of a shared ramp, over a texture baked pale */
   tints?: readonly number[];
+  /** once the hour's shade is deep: a darker colour and this share of its opacity, so the night's pool does not light a puff into a lamp */
+  dusk?: { tint: number; alpha: number };
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
   /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
@@ -112,17 +118,18 @@ export const FLY: AirSpec = {
  */
 export const SMOKE: AirSpec = {
   key: 'fx-air-smoke',
-  glow: { across: 10, core: 0.3, ink: [GREY_PALE, GREY], add: false, sheen: PAPER },
+  glow: { across: 10, core: 0.4, ink: [GREY_PALE, GREY], add: false, sheen: PAPER, lobes: true },
   life: [2200, 3800],
   vx: [-3, 3],
   vy: [-9, -4],
   lift: [0, 0],
-  alpha: [0, 0.65, 0.4, 0],
+  alpha: [0, 0.6, 0.38, 0],
   lit: false,
   grow: 2.5,
+  dusk: { tint: GREY, alpha: 0.6 },
 };
 
-export const CAMP_SMOKE: AirSpec = { ...SMOKE, alpha: [0, 0.4, 0.25, 0], size: 0.75 };
+export const CAMP_SMOKE: AirSpec = { ...SMOKE, alpha: [0, 0.45, 0.3, 0], size: 0.85 };
 
 /** A chimney's thread: the classic door's slower rise, drifting one way. */
 export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3], vy: [-7, -3], alpha: [0, 0.65, 0.45, 0], size: 0.7, grow: 2.2 };
@@ -159,10 +166,10 @@ export const POP: AirSpec = {
   tints: [PAPER, YELLOW],
 };
 
-/** The quest marker's glints over a target: not a fire's embers (rounder, with a white point) and not a firefly (no green). */
+/** The quest marker's glints over a target: four-point stars laid over, so they are not taken for a fire's embers or for fireflies. */
 export const GLINT: AirSpec = {
   key: 'fx-air-glint',
-  glow: { across: 8, core: 0.25, ink: [YELLOW, GOLD], add: true, heart: { across: 1.3, ink: PAPER } },
+  glow: { across: 10, core: 0.1, ink: [YELLOW, GOLD], add: false, heart: { across: 1.3, ink: PAPER }, rays: YELLOW },
   life: [600, 1000],
   vx: [-2, 2],
   vy: [-10, -5],
@@ -208,7 +215,7 @@ export interface FireNow {
 export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
   const at = { ground: f.y };
   return [
-    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 900, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - 12, emitting: f.smokes },
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - 12, emitting: f.smokes },
     { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - 6, emitting: f.sparks },
     { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - 7, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
   ];
@@ -218,7 +225,7 @@ export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number
 export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): AirSource[] {
   const at = { x, ground: y, emitting: true };
   return [
-    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 1500, cap: Math.ceil(amb.fireSmoke / 2) }, y: y - 12 },
+    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - 12 },
     { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 },
   ];
 }
@@ -266,6 +273,16 @@ export function rise(rng: () => number, spec: AirSpec, x: number, y: number, gro
     ...(spec.ax ? { ax: between(rng, spec.ax) } : {}),
     ...(tints ? { tint: tints[Math.floor(rng() * tints.length)]! } : {}),
   };
+}
+
+/**
+ * The tint and the share of its opacity a kind that takes the night shows at this darkness: none of it at 0.15, all of it from 0.5 up,
+ * gradual between, so no puff changes at a step of the clock.
+ */
+export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number): { tint: number; alpha: number } {
+  const k = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
+  const channel = (shift: number): number => Math.round(0xff + (((dusk.tint >> shift) & 0xff) - 0xff) * k) << shift;
+  return { tint: channel(16) | channel(8) | channel(0), alpha: 1 + (dusk.alpha - 1) * k };
 }
 
 /** Where a piece is at `now`, or undefined once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */

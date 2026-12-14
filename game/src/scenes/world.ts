@@ -1586,8 +1586,9 @@ export class WorldScene extends Phaser.Scene {
       .setDepth(DEPTH.shade + 0.5)
       .setAlpha(0);
     let glow: Glow | undefined;
-    // the light pools on the ground around the fire, not over the flame: in the light layer, or as a glow in a valley without it
-    const light = this.light?.add({ kind: 'fire', x: spr.x, y: spr.y - 4, on: false });
+    // the light pools on the ground around the fire, not over the flame: in the light layer, or as a glow in a valley without it. A painted land's night
+    // pool lights every fire's ground itself (`fireLights`), and the layer's disc would lie over the flame, which stands at its own row there
+    const light = this.light?.add({ kind: 'fire', x: spr.x, y: spr.y - 4, on: false, ...(app.painted && { ground: false }) });
     if (RICH.light && !light) {
       glow = this.glow(spr.x, spr.y - 4, false, 'fx-firelight', ring * 0.72);
       this.glows.push(glow);
@@ -1697,8 +1698,12 @@ export class WorldScene extends Phaser.Scene {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
       const fit = (stage === 'full' ? 1 : 0.9) * CAMPFIRE_FIT;
-      f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
+      // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
+      f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
       if (!RICH.motion) f.pv.setFrame(0);
+      // darkened with a painted night and shown as drawn by its pool, as the kit's own fire is (fireCasts); the loop has no maps of its own, it is a light all over
+      if (app.painted?.baseMode && this.pool && night) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).wholeLight(f.pv.texture.key);
+      this.fireCasts(f.pv, night);
       f.spr.setVisible(false);
       f.pvOn = true;
     } else if (f.pvOn) {
@@ -4972,6 +4977,13 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
+  /** The fires' flame loops on a painted land: lights all over, so the night's pool shows them as drawn behind whatever stands in front of them. */
+  private flameCasters(): Phaser.GameObjects.Sprite[] {
+    const out: Phaser.GameObjects.Sprite[] = [];
+    for (const f of this.fires.values()) if (f.pv?.visible && f.pv.lighting) out.push(f.pv);
+    return out;
+  }
+
   /**
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
@@ -4980,7 +4992,7 @@ export class WorldScene extends Phaser.Scene {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters()]) {
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...this.flameCasters()]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = n.of(spr.texture.key);

@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { AirFlight, birth, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, birth, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -17,8 +17,8 @@ describe('the kinds', () => {
     const steps = new Set(RAMPS.flat());
     for (const spec of [MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
-      const { ink, heart, sheen } = spec.glow;
-      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...(sheen === undefined ? [] : [sheen]), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
+      const { ink, heart, sheen, rays } = spec.glow;
+      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, rays, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
     }
   });
 
@@ -150,5 +150,15 @@ describe('what rises from a source', () => {
     expect(flight.slots.filter(Boolean)).toHaveLength(3);
     expect(flight.alive(11)).toBe(true);
     expect(flight.alive(5000)).toBe(false);
+  });
+});
+
+describe('smoke takes the night', () => {
+  test('nothing by day, all of it once the shade is deep, and no step on the way', () => {
+    const dusk = SMOKE.dusk!;
+    expect(duskShade(dusk, 0.15)).toEqual({ tint: 0xffffff, alpha: 1 });
+    expect(duskShade(dusk, 0.5)).toEqual({ tint: dusk.tint, alpha: dusk.alpha });
+    expect(duskShade(dusk, 0.9)).toEqual(duskShade(dusk, 0.5));
+    for (let d = 0; d < 0.7; d += 0.005) expect(Math.abs(duskShade(dusk, d + 0.005).alpha - duskShade(dusk, d).alpha)).toBeLessThan(0.01);
   });
 });

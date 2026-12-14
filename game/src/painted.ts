@@ -4453,7 +4453,7 @@ export class PaintedMount {
       time,
       view: w.cameras.main.worldView,
       night: w.darkness >= 0.5,
-      lifted: w.darkness > 0.15,
+      darkness: w.darkness,
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],
     });
