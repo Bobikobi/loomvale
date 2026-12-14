@@ -2,8 +2,8 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 497,
-  "in game": 254,
-  "draft only": 65,
+  "in game": 253,
+  "draft only": 66,
   "missing": 178,
   "asked": 362,
   "askedMissing": 85
@@ -159,8 +159,8 @@
    "body": "crow",
    "verb": "alert",
    "views": 3,
-   "inGame": 3,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -8215,10 +8215,10 @@
      "body": "crow",
      "verb": "alert",
      "view": "front",
-     "state": "in game",
+     "state": "draft only",
      "asked": true,
-     "frames": 5,
-     "file": "content/kit/core/creatures/crow_alert_front.png",
+     "frames": null,
+     "file": null,
      "takes": 1,
      "groups": []
     },

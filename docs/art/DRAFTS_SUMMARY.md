@@ -18,12 +18,12 @@
 
 | status | drafts |
 | --- | --- |
-| `candidate` | 17774 |
+| `candidate` | 17771 |
 | `untagged` | 7339 |
 | `keep` | 593 |
 | `in-game` | 562 |
 | `rework` | 93 |
-| `archive` | 85 |
+| `archive` | 88 |
 | `reuse-parts` | 31 |
 
 ## By subject

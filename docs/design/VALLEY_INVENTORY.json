@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 297 drawn clip, 108 code-drawn, 0 missing",
+  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 296 drawn clip, 109 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 310,
-    "drawn clip": 297,
-    "code-drawn": 108,
+    "drawn clip": 296,
+    "code-drawn": 109,
     "missing": 0,
     "n/a": 60
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 65,
-      "code-drawn": 61,
+      "drawn clip": 64,
+      "code-drawn": 62,
       "missing": 0,
       "n/a": 0
     },
@@ -1203,11 +1203,11 @@
       "id": "core/crow:alert:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "drawn clip",
-      "frames": 5,
-      "note": "core/base-kit:creatures/crow_alert_front",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
       "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/crow_alert_front.png"
+      "sheet": null
     },
     {
       "id": "core/crow:alert:left",

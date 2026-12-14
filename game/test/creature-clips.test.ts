@@ -189,7 +189,7 @@ describe('the crow in the shipped kit pecks and listens', () => {
     { dir: 'up', view: 'back', flip: false, lead: 0 },
   ] as const;
 
-  test.each(faces)('alert uses the drawn $view sheet when facing $dir', ({ dir, view, flip, lead }) => {
+  test.each(faces.filter(({ view }) => view !== 'front'))('alert uses the drawn $view sheet when facing $dir', ({ dir, view, flip, lead }) => {
     expect(wildSheet(sprites, 'core/crow', 'alert', 'ALERT', dir)).toMatchObject({
       verb: 'alert', dip: false,
       found: { key: `core/base-kit:creatures/crow_alert_${view}`, view, flip, frames: 5, lead },
@@ -200,6 +200,12 @@ describe('the crow in the shipped kit pecks and listens', () => {
     expect(wildSheet(sprites, 'core/crow', 'lowered', 'GRAZE', dir)).toMatchObject({
       verb: 'graze', dip: false,
       found: { key: `core/base-kit:creatures/crow_graze_${view}`, view, flip, frames: 8, lead },
+    });
+  });
+
+  test('front alert has no drawn sheet and stays on the front idle', () => {
+    expect(wildSheet(sprites, 'core/crow', 'alert', 'ALERT', 'down')).toMatchObject({
+      verb: 'idle', found: { key: 'core/base-kit:creatures/crow_idle_front', view: 'front' },
     });
   });
 
