@@ -14,6 +14,14 @@ Anything with height or no round part: a tree, a rock, a box, a body. Their outl
 
 Tried and dropped (evidence kept in the private research repo): a zero-shot orientation model, a silhouette-arc baseline, a vision-model judge, and a probe learned on pixelised renders. None held on this game's art.
 
+## A video: `--video`
+
+`pnpm valley:angles --video <clip> [--ring | --invert] [--init cx,cy,a,b] [--every N] [--json]` reads a clip. The alpha ruler cannot: every pixel of a video frame is opaque, so `--measure` answers the canvas's own ellipse (34.2 on every 640 x 360 frame, whatever it shows) and now says so. `--video` takes every 8th frame and fits an ellipse to the edge points in a band 0.9 to 1.1 of a start ellipse (Canny at 40 and 110 on the colour frame, two rounds of dropping points more than 1.6 px off the fit), keeps the frames with 40 or more points, a tilt under 6 degrees and a long axis within 30 percent of the clip's median, and prints the median pitch: `raw` (the number to compare with earlier readings) and `calibrated` (minus the method's own 1.2 degrees on a clean blurred ellipse). Code: `tools/src/angles/annulus.ts`, pure TypeScript on the frames ffmpeg decodes.
+
+- The start ellipse is what the fit follows, and the output names it. `--ring`: the saturated bright ring (a glowing ring on a platform); default: the edge of the lit platform (`--invert`: a dark one); `--init`: by hand, in pixels of the frame. A platform with a side wall needs `--init` on its top face, or the start ellipse takes the wall's outline too.
+- Checked on two real clips: a skeleton on a ring (31.1 raw, the OpenCV original 31.1) and a wolf (21.0 against 20.9).
+- Known weak spot: a ring that is pale against its floor (the elf's) gives no clean edge. The tool then prints a warning ("the frames disagree" when the middle half spans more than 5 degrees, or fewer than half the frames kept) or, when the start ellipse is something else that is round and bright, a steady number that is not the ring's. On an elf clip it read 38.9 with a 27 to 45 spread, against a hand fit of about 31 (good to 2 degrees). Such a clip needs a hand fit: put the start ellipse on the ring with `--init`, and look at the frame.
+
 ## Test card for a generator
 
 To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat stone ring on bare ground (a plain disc works too), one object, nothing else, then run `--measure` on the result. A reading far from the asked angle is the generator's, not the ruler's, when `fit` is 0.9 or more and no warning prints.
@@ -25,6 +33,8 @@ To learn what a generator drew when asked for 35 or 50 degrees, ask for a flat s
 ## The range
 
 The game's camera is 30 degrees, one number for the ground and for what stands on it: the owner's decision of 2026-12-07 (DECISIONS). `tools/src/angles/range.json` holds the accepted range, 24 to 36: 30 with the ruler's own band of 6. The figures' Blender camera (35, `tools/anim/anim.json`) is inside it. A reading is `inside` when it is in the range, `near` when only its band reaches it and `outside` when not even the band does; `outside` is the blatant case.
+
+Only the ground is compressed by the camera: a circle lying on it reads short over long = sin 30 = 0.50. What stands (walls, trunks, posts, props, figures, animals) is drawn at full height, never shortened by the cosine of the camera (0.866 at 30), on the square tile grid the engine uses for both axes: the owner's decision of 2026-12-12 (DECISIONS). The figures' Blender camera (35) shortens uprights to 0.82 in a render; a figure's height is set by its sheet (67 art px, DECISIONS 2026-12-07), not by that camera.
 
 ## The head as a second cue (a clue, not a measure)
 
@@ -48,7 +58,7 @@ Read on 06.12 from the code and the kit; the ratio is height over width of a fla
 | a drawer asked for `low top-down` | the ring test | 0.34 to 0.54 | 20 to 33 |
 | two reference games, a floor disc set and a campfire ring | private research | 0.80 | 53 |
 
-So the ground has four numbers at once in one frame: a fire's round pool lies round a ring at 52 degrees, beside a tree's shade at 30. Bodies are a separate matter: in this kind of picture the ground is seen from higher than the things that stand on it, so a figure's camera and the ground's are two numbers, and each class keeps its own. Which single ground number the game takes is a direction, the owner's pick from stills; until then `range.json` stays provisional.
+So the ground has four numbers at once in one frame: a fire's round pool lies round a ring at 52 degrees, beside a tree's shade at 30. Bodies are a separate matter: in this kind of picture the ground is often seen from higher than the things that stand on it. The owner settled the game's number on 2026-12-07 (DECISIONS, "The game's camera is 30 degrees", #1169): one number, 30, for the ground and for what stands on it, with 24 to 36 as the range. The figures' Blender camera stays 35 (`tools/anim/anim.json`), inside that range. `tools/src/angles/range.json` holds the range and is no longer provisional.
 
 ## How each kind of thing is held to the camera
 

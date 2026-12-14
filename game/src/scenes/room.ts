@@ -111,6 +111,7 @@ export class RoomScene extends Phaser.Scene {
   private cat: Phaser.GameObjects.Sprite | undefined;
   private window: Phaser.GameObjects.Sprite | undefined;
   private light: Phaser.GameObjects.Graphics | undefined;
+  private stormTint: Phaser.GameObjects.Rectangle | undefined;
   private glow: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
   private nextFlame = 0;
@@ -151,6 +152,7 @@ export class RoomScene extends Phaser.Scene {
     this.counter.clear();
     this.hearth = this.cat = this.window = undefined;
     this.light = undefined;
+    this.stormTint = undefined;
     this.glow = undefined;
     this.motes = undefined;
   }
@@ -334,6 +336,13 @@ export class RoomScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ the day outside
 
+  /** The valley clock supplies the light that reaches the room. */
+  setFlash(lift: number): void {
+    if (!this.ready || (lift === 0 && !this.stormTint)) return;
+    this.stormTint ??= this.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(5_001);
+    this.stormTint.setSize(this.scale.width, this.scale.height).setAlpha(lift).setVisible(lift > 0);
+  }
+
   /** The window's light on the floor leans with the sun and fades at dusk; the stove's glow takes over. */
   private daylight(s: GameSession, time: number): void {
     const night = this.world.darkness;
@@ -472,7 +481,7 @@ export class RoomScene extends Phaser.Scene {
       this.prompt = label;
       app.ui.setPrompt(label);
     }
-    // the ring under the figure (target-ring.ts), and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
+    // the fight's ring (target-ring.ts, drawn only while a fight runs) under the figure, and while the counter is faced a second one round the keeper: the counter hides their feet, so it is drawn over the counter (4.1)
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
     const room = 1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key);
     const at: RingAt[] = [{ x: this.player.x, y: this.player.y - room * this.player.displayHeight, wide: RING.wide }];

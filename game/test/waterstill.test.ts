@@ -11,12 +11,13 @@ test('both streamed painted water passes draw one effect cell on each pixel of t
   const shader = vi.fn((_config: ShaderConfig, _x: number, _y: number, _w: number, _h: number) => quad);
   const scene = { width: 24, height: 12, objects: [], sheet: { w: 1, h: 1 } };
   const baked = { grid: { w: 6, h: 3 }, seam: 0, fieldKey: 'field', baseKey: 'base', rampKey: 'ramp' };
-  const water = new StillWater({ add: { shader } } as never, 0, 0, scene, 4, () => 0, '', 2.6, undefined, undefined, undefined, undefined, baked);
+  const water = new StillWater({ add: { shader } } as never, 12, 8, scene, 4, () => 0, '', 2.6, undefined, undefined, undefined, undefined, baked);
   water.addUnit('1,0', { x: 12, y: 0, w: 12, h: 12, plateKey: 'plate', toneKey: 'tone', shadeKey: 'shade' });
+  water.setView(92, 48);
 
   expect(shader).toHaveBeenCalledTimes(2);
   for (const [config, x, y, w, h] of shader.mock.calls) {
-    expect([x, y, w, h]).toEqual([3, 0, 3, 3]);
+    expect([x, y, w, h]).toEqual([15, 8, 3, 3]);
     const uniforms = new Map<string, unknown>();
     config.setupUniforms((name, value) => uniforms.set(name, value));
     const cell = Number(uniforms.get('uArt'));
@@ -30,6 +31,7 @@ test('both streamed painted water passes draw one effect cell on each pixel of t
     }
     expect(uniforms.get('uFieldCell')).toBe(4);
     expect(uniforms.get('uGrid')).toEqual([6, 3]);
+    expect(uniforms.get('uDashView')).toBe(0.5);
   }
 });
 

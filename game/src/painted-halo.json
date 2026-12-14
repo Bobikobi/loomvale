@@ -19,7 +19,7 @@
       "dim": 0.12,
       "night": 0.129,
       "blend": "add",
-      "window": 0.09
+      "window": 0.045
     },
     "core/skeleton": {
       "colour": [

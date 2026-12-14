@@ -15,11 +15,15 @@
       "rarity": "uncommon",
       "class": "garment",
       "tier": 3,
-      "sprite": "core/base-kit:items/basket",
+      "sprite": "core/base-kit:items/frame-pack",
       "weight": 4,
+      "size": [2, 2],
       "wear": {
         "slot": "back",
-        "places": 36,
+        "grid": [
+          6,
+          6
+        ],
         "load_bonus": 10
       }
     }

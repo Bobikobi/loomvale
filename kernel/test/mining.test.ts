@@ -61,6 +61,7 @@ function emptyHanded(s: State): State {
 
 beforeAll(() => {
   b = loadBundle();
+  b.params = { ...b.params, bag_grid: { columns: 20, rows: 10 } };
   stones = Object.keys(b.instances).sort().find((id) => b.instances[id]!.source === 'core/river-stones')!;
 });
 

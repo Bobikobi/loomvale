@@ -41,7 +41,7 @@ One measure for every sense: the squared distance between the animal's tile and 
 - **Hearing.** A noise of radius `n` (section 4) is heard when `d2 <= (n + ear) * (n + ear)`, where `ear` is the species' -2, 0 or +2.
 - **Smell.** One tile all round, as G47 gives the predator. Wind is not in the first build (section 11, question 6).
 
-Where the memo rolls a chance each step (Brogue's flat quarter), this page counts instead. An animal keeps a counter of the think steps in a row in which it sensed the player. It reaches ALERT when the counter reaches a threshold set by how close the player is:
+Where the memo rolls a chance each step (the open-source dungeon roguelike's flat quarter), this page counts instead. An animal keeps a counter of the think steps in a row in which it sensed the player. It reaches ALERT when the counter reaches a threshold set by how close the player is:
 
 | Where the player is | Steps in a row to notice |
 |---|---|
@@ -79,7 +79,7 @@ Each tool's inputs come from the tier before it, so the hunt climbs (memo E7). N
 | T4 | A bow | Medium prey | 8 | Stave, a sinew string and feather fletching: the goods of T1 to T3 |
 | T5 | A pit trap | Large prey and defenders | Its tile | Timber, rope and bait; dug, so it makes the digging noise |
 
-A tool smaller than the animal still works, at one quality lower (memo E4, from Red Dead Redemption 2's star); a hunt is never refused for the wrong tool, only paid less. Quality runs 1 to 3, set when the animal appears and read by a look within 8 tiles, as a pose and never as a number (G77 proposed).
+A tool smaller than the animal still works, at one quality lower (memo E4, from the open-world Western sequel's star); a hunt is never refused for the wrong tool, only paid less. Quality runs 1 to 3, set when the animal appears and read by a look within 8 tiles, as a pose and never as a number (G77 proposed).
 
 ## 6. The goods, and the carcass that spoils
 
@@ -97,7 +97,7 @@ Three, in the order the goods need them. Two are new and so core-only (G45).
 |---|---|---|---|
 | A fire (exists) | Raw meat | Cooked meat | G48's fire; cooking already has its purpose (G32) |
 | A drying rack (new) | Raw meat | Dried meat that does not spoil | Rain stops it while it falls |
-| A tanning rack (new) | A scraped hide | Leather | A cure of about 5 game days (memo, The Long Dark); its leather feeds the next tier of worn things |
+| A tanning rack (new) | A scraped hide | Leather | A cure of about 5 game days (memo, the wilderness survival simulation); its leather feeds the next tier of worn things |
 
 ## 8. The kinds of animal, by danger tier
 
@@ -163,5 +163,5 @@ What `pnpm check` will print once the creature schema exists, one error line eac
 
 - a comparison study (kept private): the state machine (C), the spawn rules (D), the loop, tool gates and goods (E), the catalogue and the avoid-list, with its 40 sources.
 - a comparison study (kept private): the leash, the give-up, the noise turn and the extra noise rows shared with a fight.
-- Brogue (the stealth range, made here into a count with no roll); Minecraft (flee radii per species); theHunter: Call of the Wild (the readable alert, the head-down rhythm); Don't Starve (tracks and burrows); The Long Dark (the carcass that spoils, the cure); Red Dead Redemption 2 (quality by the tool and the approach); Valheim and Medieval Dynasty (the tool ladder and the tanning rack).
+- The open-source dungeon roguelike (the stealth range, made here into a count with no roll); the block-building sandbox (flee radii per species); the hunting simulation (the readable alert, the head-down rhythm); the survival game with lethal needs (tracks and burrows); the wilderness survival simulation (the carcass that spoils, the cure); the open-world Western sequel (quality by the tool and the approach); the biome-based survival game and the medieval settlement survival RPG (the tool ladder and the tanning rack).
 - In this repository: GAME_RULES.md (G30, G32 to G35, G45, G47, G70); COMBAT.md 4.9; TONE.md sections 3 and 4; FIRST_MAP.md (the danger bands); STORY.md (the spec's order of the first trades).

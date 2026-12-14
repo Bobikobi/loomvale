@@ -2,6 +2,9 @@
  * The mark on the ground (#1220; the owner's pick of 08.12, the engraved sigil, with changes): two thin rings laid flat under the figure, under what A would act on and under a wolf that hunts
  * the figure, joined by straight lines into a lattice, with a small strong light inside the cuts and a slow glint travelling round it. It takes the place of the arrow over the head.
  *
+ * It is the fight's mark alone (the owner, 12.12: "give up the ring and use it only in fights as part of a buff"): outside a fight nothing is drawn (`TargetRings.fight`). No fight stage exists yet, so no
+ * door sets it; the layer is kept whole for the fight buff and the school sigils. The A target is named by the action pill.
+ *
  * The light is alive rather than clockwork (the owner, 08.12: "the gold's motion is still robotic"): the glint eases and hurries and swells and thins, the glow inside breathes
  * unevenly and the cut lines flicker a little, all seeded per ring, so no turn repeats the last. None of it is faster or brighter than the picked ring's.
  *
@@ -13,9 +16,7 @@
  */
 import * as Phaser from 'phaser';
 import { keptInPainted } from './idle-air';
-
-/** How much of its width a circle on the ground keeps in height, seen at the game's angle. */
-export const GROUND_SQUASH = 0.55;
+import { SQUASH } from './ring';
 
 export const RING = {
   /** world px across, under the figure and under a thing: three quarters of the picked still's (the owner: smaller beside the figures) */
@@ -55,7 +56,7 @@ export function lattice(corners: number = RING.corners, inner: number = RING.inn
 }
 
 /** The ring's depth: its north edge on the ground. */
-export const ringDepth = (cy: number, wide: number): number => cy - (wide * GROUND_SQUASH) / 2;
+export const ringDepth = (cy: number, wide: number): number => cy - (wide * SQUASH) / 2;
 
 /** What may hide the ring and lets it show through: a plant or a placed thing of the land taller than the knee. A body never does. */
 const PLANT = /props\/(reeds|herb_plant|bush|fig_bush|fern|tree|young_tree)|painted:(objects|wind)@/;
@@ -98,6 +99,17 @@ export function lots<C extends Cover>(covers: readonly C[], ring: number): C[][]
 
 /** A plant on the scene: its box, and the picture whose own pixels cut the faint line. */
 type Plant = Cover & { of: Phaser.GameObjects.Image };
+
+/**
+ * One object of the scene as a cover of the ring, if it is one. A painted piece drawn row by row (painted-stand-draw.ts) is listed once, by its own sprite at its foot's
+ * depth ('footDepth'), as a piece drawn whole is: its rows ('rectOf') are left out, and its sprite's place in the drawing says nothing of where it stands.
+ */
+export function plantOf(o: Phaser.GameObjects.Image): Plant | undefined {
+  const key = o.texture?.key;
+  if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(key) || o.displayHeight <= KNEE || o.data?.get('rectOf')) return undefined;
+  const b = o.getBounds();
+  return { x: b.x, y: b.y, width: b.width, height: b.height, depth: (o.data?.get('footDepth') as number | undefined) ?? o.depth, of: o };
+}
 
 /** A ring lying on the ground this frame. */
 export interface Lying {
@@ -191,7 +203,7 @@ export function strengths(lift: number) {
 
 /** The ring's lines on a canvas whose origin is its middle; `rx` the outer radius in screen px, `u` one screen px at the 1920 x 1080 frame. */
 function strokeAll(c: CanvasRenderingContext2D, rx: number, u: number, colour: string, main: Stroke, fine: Stroke, dy = 0): void {
-  const ry = rx * GROUND_SQUASH;
+  const ry = rx * SQUASH;
   const ellipse = (r: number, s: Stroke): void => {
     c.globalAlpha = s.alpha;
     c.lineWidth = s.width * u;
@@ -309,7 +321,7 @@ class Ring {
   private build(rx: number, u: number, lift: number): void {
     const pad = Math.ceil(14 * u);
     const w = Math.ceil(rx) * 2 + pad * 2;
-    const h = Math.ceil(rx * GROUND_SQUASH) * 2 + pad * 2;
+    const h = Math.ceil(rx * SQUASH) * 2 + pad * 2;
     const size = `${w}x${h}-${lift}`;
     if (size === this.size) return;
     this.size = size;
@@ -366,7 +378,7 @@ class Ring {
     c.globalCompositeOperation = 'destination-in';
     // the sweep is taken on the ground circle, so it runs evenly round the ellipse
     c.translate(w / 2, h / 2);
-    c.scale(1, GROUND_SQUASH);
+    c.scale(1, SQUASH);
     const g = c.createConicGradient(turn * 2 * Math.PI, 0, 0);
     const a = (v: number): string => `rgba(0,0,0,${v})`;
     const peak = this.rest + (1 - this.rest) * glint;
@@ -375,7 +387,7 @@ class Ring {
     g.addColorStop(0.62, a(this.rest));
     g.addColorStop(1, a(peak));
     c.fillStyle = g;
-    c.fillRect(-w, -h / GROUND_SQUASH, 2 * w, (2 * h) / GROUND_SQUASH);
+    c.fillRect(-w, -h / SQUASH, 2 * w, (2 * h) / SQUASH);
     c.globalCompositeOperation = 'source-over';
     tex.refresh();
   }
@@ -386,6 +398,8 @@ export class TargetRings {
   private readonly rings: Ring[] = [];
   /** the rings on the ground now: the grass reads it and lies under them */
   lying: readonly Lying[] = [];
+  /** whether a fight runs: the fight stage sets it, and outside one `show` draws nothing */
+  fight = false;
   private covers: Plant[] = [];
   private looked = -1;
 
@@ -397,16 +411,18 @@ export class TargetRings {
     this.looked = now;
     this.covers = [];
     for (const o of this.scene.children.list as Phaser.GameObjects.Image[]) {
-      const key = o.texture?.key;
-      if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(key) || o.displayHeight <= KNEE) continue;
-      const b = o.getBounds();
-      this.covers.push({ x: b.x, y: b.y, width: b.width, height: b.height, depth: o.depth, of: o });
+      const plant = plantOf(o);
+      if (plant) this.covers.push(plant);
     }
     return this.covers;
   }
 
   /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. */
   show(at: readonly RingAt[], now: number, motion: boolean, lift = 0): void {
+    if (!this.fight) {
+      this.hide();
+      return;
+    }
     const zoom = this.scene.cameras.main.zoom;
     const covers = this.tall(now);
     at.forEach((spot, i) => {

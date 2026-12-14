@@ -210,6 +210,7 @@ describe('taking', () => {
     // one unit per place, so a place left is exactly one row: the stacking itself is tested in load.test.ts
     const single = structuredClone(b);
     single.params.place_stack = 1;
+    for (const it of Object.values(single.items)) delete it.size;
     const seed = seedWith(2);
     const { s, at } = started(seed);
     const found = ok(search(s, at, 0)).state;

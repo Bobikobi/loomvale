@@ -1,7 +1,8 @@
 /** The figure standing on the painted page is the race's base body B, read against tools/kit-gen/bases/bases.json (DECISIONS 2026-11-28). */
 import { describe, expect, test } from 'vitest';
+import type { Bundle, PublicState } from '@game/kernel';
 import { loadBases, raceOfSheet } from '../../tools/src/kit/bases';
-import { BASE_FRAME, standSheet } from '../src/figure-base';
+import { BASE_FRAME, ownFigure, standSheet } from '../src/figure-base';
 
 const PREFIX = 'core/base-kit:';
 const data = loadBases();
@@ -33,5 +34,24 @@ describe('the painted page stands on B', () => {
   test('a sprite that is not a race walk sheet has no stand of its own', () => {
     expect(standSheet(`${PREFIX}chars/human_hit_front`, 'down')).toBeUndefined();
     expect(standSheet('painted:figure_down', 'down')).toBeUndefined();
+  });
+});
+
+describe("a window's picture of the player is the one the world draws at rest", () => {
+  const stride = { frames: 16, stride: {} };
+  const bundle = {
+    races: { 'core/elf': { sprite: `${PREFIX}chars/elf_down`, sprite_alt: `${PREFIX}chars/elf_w_down` } },
+    sprites: { [`${PREFIX}chars/elf_down`]: stride, [`${PREFIX}chars/elf_w_down`]: stride, [`${PREFIX}chars/elf_hit_front`]: { frames: 45 } },
+    items: {},
+  } as unknown as Bundle;
+  const state = (look: number) => ({ player: { race: 'core/elf', look, worn: {} } }) as unknown as PublicState;
+
+  test('the base body on the painted page', () => {
+    expect(ownFigure(bundle, state(0), true, '')).toEqual({ ref: `${PREFIX}chars/elf_hit_front`, frame: BASE_FRAME });
+  });
+
+  test('the walk sheet at rest off the painted page, and for the other look of a race', () => {
+    expect(ownFigure(bundle, state(0), false, '')).toEqual({ ref: `${PREFIX}chars/elf_down`, frame: 15 });
+    expect(ownFigure(bundle, state(1), true, '')).toEqual({ ref: `${PREFIX}chars/elf_w_down`, frame: 15 });
   });
 });

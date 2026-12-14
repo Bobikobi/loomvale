@@ -17,6 +17,7 @@
       "tier": 1,
       "sprite": "core/base-kit:items/stew-scrap",
       "weight": 1,
+      "size": [2, 2],
       "wear": {
         "slot": "feet",
         "effects": [

@@ -653,7 +653,7 @@ a) The walk:
 - Collision: a small body box at the feet (proposal 28 x 16 art px, a param) against the tiles `canEnter` refuses. Resolve x and y apart, so the body slides along a wall. No corner cut between two refused tiles.
 - Tiles: the tile under the feet's centre is `s.pos`, and `landStep` reports it when it changes. When the centre crosses a corner in one frame, report first the side tile the box crossed, so the reports stay four-connected (G56).
 - Facing: the dominant axis of the motion, with a little hysteresis so a walk near 45 degrees does not flicker; drawn with today's three directions and the mirror. The faced tile is the one beside the feet's tile in that direction, and every action that reads `pos + DIRS[facing]` today reads it.
-- The stride: today's walk frames, advanced by the distance walked (one stride per tile), not by the step count. No new art: a diagonal walk shows its dominant facing, as Stardew Valley does. New poses wait for the owner's pick of Pell A, B or C (wave b).
+- The stride: today's walk frames, advanced by the distance walked (one stride per tile), not by the step count. No new art: a diagonal walk shows its dominant facing, as the farming RPG does. New poses wait for the owner's pick of Pell A, B or C (wave b).
 - Standing still, for `StandingReports`, is a frame with no motion.
 
 b) The phone: the pad becomes a stick. The direction is the finger's offset from the centre at any angle, the dead zone stays 12% of the width, and full speed comes at 40%. A and B do not change, and neither do the keys.
@@ -727,8 +727,8 @@ Status: paused - the owner's idea of 27.10, waits for v0.1.10, the newcomer guid
 The owner asked (27.10) for an NPC that works like a player, a bot. Today every townsperson stands in a slot and talks; nobody else picks, chops, cooks or sells, so the valley is empty between the player's own actions until live presence (ROADMAP stage 7) brings other players.
 
 What the big games do, and where each fits here:
-- A day routine (Stardew Valley's villagers, Animal Crossing): a named character walks between places by the clock and does visible work. Fully single-player, no server. Fits now.
-- Ghosts of real players (Dark Souls' phantoms, Trackmania's ghosts, Death Stranding's shared structures): a recorded run of another player replayed in your world. The kernel is deterministic and replayable, so a run is its inputs; storing and serving them needs accounts and the server (stage 2a). Fits after the server.
+- A day routine (the farming RPG's villagers, the town life sim): a named character walks between places by the clock and does visible work. Fully single-player, no server. Fits now.
+- Ghosts of real players (phantoms, racing ghosts and structures left by other players): a recorded run of another player replayed in your world. The kernel is deterministic and replayable, so a run is its inputs; storing and serving them needs accounts and the server (stage 2a). Fits after the server.
 - Bots that pass for real players (some mobile games fill empty lobbies this way): players feel cheated when they find out. Not here, at any stage.
 
 The recommended first version is the day routine, as a creator-made kind, so a newcomer's townsperson can later get a day of their own:

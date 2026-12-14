@@ -1,8 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { SQUASH } from '../src/ring';
 import { describe, expect, test } from 'vitest';
 
-import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
-import { type CasterLight, type SheetMaps, bodiesInReach, casterKey, casterLut, casterTexel, coverCaster, lightBody, lightCaster as lightRaw, rasterCaster, readyLights } from '../src/pool-casters';
+import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
+import lightTables from '../src/painted-light.json';
 
+import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { join } from 'node:path';
+
+import { CONTENT_DIR } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
+
+/** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
+const RATIO_BAR = 40;
 const lightCaster = (r: ReturnType<typeof rasterCaster>, k: number, lights: CasterLight[], levels: Float32Array) => lightRaw(r, k, readyLights(r, lights), levels);
 
 /** A sheet of one `w` x `h` frame, every pixel opaque where `solid` says so, every normal `n` (right, up, toward the viewer), or `n` of the map's pixel (half the sheet's). */
@@ -51,10 +63,14 @@ describe('the pool under a lit body is a smooth slope (#1204)', () => {
       let n = 0;
       for (let d = Math.ceil(from); d < to; d++) {
         smooth += poolSmoothLevel(d + 0.5, R);
-        // the stepped pool along the row to the right of the centre (its wander and dither average out over many rows; one row is a fair read of the level)
-        let row = 0;
-        for (let y = -8; y < 8; y++) row += paintedPoolTexel(Math.floor(c + d), Math.floor(c + y), c, R);
-        stepped += row / 16;
+        // the stepped pool round the whole circle at this distance: its steps are 4.8 art px wide and their boundaries wander up to 7.5 art px, so one row crosses
+        // several rings and is no read of the level; round the circle the wander averages out
+        let round = 0;
+        for (let k = 0; k < 64; k++) {
+          const th = (k / 64) * 2 * Math.PI;
+          round += paintedPoolTexel(Math.floor(c + (d + 0.5) * Math.cos(th)), Math.floor(c + (d + 0.5) * SQUASH * Math.sin(th)), c, R);
+        }
+        stepped += round / 64;
         n++;
       }
       expect(Math.abs(smooth - stepped) / n).toBeLessThan(0.05);
@@ -115,7 +131,8 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
 
   test('on the whole the body keeps the pool\'s light: its mean share is within a tenth of the mean smooth level a body with no map takes over the same pixels', () => {
     const r = rasterCaster(view(20, 50, 100, 200), sheet(20, 50, [0.4, 0.3, 0.866]), 4, 0, 0);
-    for (const fire of [[light(140, 200)], [light(100, 240)], [light(70, 150)], [light(100, 160, true)]]) {
+    // the pool lies at the camera's slant (SQUASH): a light d art px of ground before or behind the feet (row 200) stands d x SQUASH from them on screen
+    for (const fire of [[light(140, 200)], [light(100, 200 + 40 * SQUASH)], [light(70, 200 - 50 * SQUASH)], [light(100, 200 - 40 * SQUASH, true)]]) {
       const ready = readyLights(r, fire);
       let sum = 0;
       let flat = 0;
@@ -178,20 +195,31 @@ describe('a lit body turns toward the light (#1204, pick C)', () => {
     expect(lightCaster(r, at(r, 10, 25), [light(1000, 1000)], levels)).toBe(0);
   });
 
-  test('a figure-sized body under three lights is lit in under 3 ms even on a slow machine (the trial refilled every box: +6 ms)', () => {
-    const r = rasterCaster(view(40, 80, 100, 200), sheet(40, 80, [0.3, 0.2, 0.93]), 4, 0, 0);
+  test('a figure-sized body under three lights is lit in a few times what laying its raster takes (the trial refilled every box: +6 ms)', () => {
+    // a wall-clock bar flakes on a loaded machine (3 ms failed at load 20 and passed alone, 13.12): the light is judged against a baseline timed in the same run, laying the same body's
+    // raster, which every body that moves pays anyway. The frame's own cost in ms is measured in the game (the refill bar of track #1204: frame p90 with and without the casters)
+    const v = view(40, 80, 100, 200);
+    const maps = sheet(40, 80, [0.3, 0.2, 0.93]);
+    const r = rasterCaster(v, maps, 4, 0, 0);
     const lights = [light(100, 160, true), light(150, 205), light(60, 190)];
     const ready = readyLights(r, lights);
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) lightRaw(r, k, ready, levels);
-    // the best of 20: a machine busy with other work stretches a run, never shortens one
-    let ms = Infinity;
-    for (let rep = 0; rep < 20; rep++) {
+    // the best of 30 of each, interleaved: a machine busy with other work stretches a run, never shortens one, and both runs share the same moments
+    let lit = Infinity;
+    let base = Infinity;
+    for (let rep = 0; rep < 30; rep++) {
       const t0 = performance.now();
+      rasterCaster(v, maps, 4, 0, 0, r);
+      const t1 = performance.now();
       const now = readyLights(r, lights);
       for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) lightRaw(r, k, now, levels);
-      ms = Math.min(ms, performance.now() - t0);
+      const t2 = performance.now();
+      base = Math.min(base, t1 - t0);
+      lit = Math.min(lit, t2 - t1);
     }
-    expect(ms).toBeLessThan(3);
+    // a coarse timer can read the raster as 0 ms: the baseline is floored at a twentieth of a ms, and a loose ceiling in ms stays beside the ratio
+    expect(lit / Math.max(base, 0.05)).toBeLessThan(RATIO_BAR);
+    expect(lit).toBeLessThan(50);
   });
 });
 
@@ -332,5 +360,476 @@ describe('a lit body keeps its texture while nothing it hangs on moves', () => {
     expect(key({ ...view, bx: 10.35 })).not.toBe(key());
     expect(key({ ...view, by: 20.35, footY: 28.25 })).not.toBe(key());
     expect(key(view, 'wolf#0#0', [{ key: 'her#3#0@12,30' }])).not.toBe(key());
+  });
+});
+
+describe('nothing in the pool passes white, flat or mapped, before the grade or after it (#1204, 4b)', () => {
+  const passes = PAINTED_POOL.passes;
+  const lift = liftTable(passes);
+  const base = [0.17315, 0.19546, 0.39625];
+  const texel = (r: number, g: number, b: number) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+  const bytes = (t: number) => [t & 0xff, (t >>> 8) & 0xff, (t >>> 16) & 0xff] as const;
+  const shown = (t: number, c: readonly number[]) => bytes(t).map((b, i) => c[i]! * base[i]! * lift[b]!);
+  const pale = new Float32Array([0.95, 0.9, 0.85]);
+  const fur = new Float32Array([0.47, 0.35, 0.21]);
+  const evening = gradeAt((lightTables.worlds as unknown as Record<string, { rows: { minute: number }[] }>).river!.rows as never, 22 * 60);
+
+  test('a dim pixel keeps its texel; a pale one at the fire\'s core rolls off under the top', () => {
+    const low = texel(40, 40, 30);
+    expect(kneeTexel(low, fur, 0, base, lift, passes)).toBe(low);
+    const core = texel(255, 230, 120);
+    expect(Math.max(...shown(core, pale))).toBeGreaterThan(1);
+    const held = kneeTexel(core, pale, 0, base, lift, passes);
+    expect(Math.max(...shown(held, pale))).toBeLessThanOrEqual(KNEE.top + 0.01);
+    expect(Math.max(...shown(held, pale))).toBeGreaterThan(KNEE.from);
+  });
+
+  test('the hue holds: every channel\'s light is scaled by one factor, and no lift drops under 1', () => {
+    const core = texel(255, 200, 90);
+    const held = kneeTexel(core, pale, 0, base, lift, passes);
+    const before = bytes(core).map((b) => lift[b]!);
+    const after = bytes(held).map((b) => lift[b]!);
+    const k = after.map((a, i) => a / before[i]!);
+    for (const x of k) expect(x).toBeCloseTo(k[0]!, 1);
+    for (const a of after) expect(a).toBeGreaterThanOrEqual(1);
+  });
+
+  test('with the evening\'s grade on, the graded pixel stays under the top too (where the grade darkens the light end, the knee lets more through)', () => {
+    expect(evening.k).toBeGreaterThan(0);
+    for (const c of [pale, fur, new Float32Array([0.8, 0.45, 0.2])]) {
+      const core = texel(255, 255, 255);
+      const held = kneeTexel(core, c, 0, base, lift, passes, gradeTopOf(evening, 1));
+      const s = shown(held, c);
+      expect(gradeTop(s[0]!, s[1]!, s[2]!, evening, 1)).toBeLessThanOrEqual(KNEE.top + 0.01);
+      expect(gradeTop(s[0]!, s[1]!, s[2]!, evening, 1)).toBeGreaterThan(KNEE.from - 0.05);
+    }
+  });
+});
+
+describe('a texel the body covers only in part is the body\'s (#1204, 4b: the edge of a small animal by the fire)', () => {
+  test('a body whose edge falls past a texel\'s middle still takes that texel, and a row it does not touch stays the ground\'s', () => {
+    // three sheet pixels over four texels (a sprite pixel is four thirds of a texel), the body's left edge at 0.7 of texel 10
+    const maps = sheet(3, 3, [0, 0, 1]);
+    const v = { bx: 10.7 / 4, by: 20 / 4, bw: 4 / 4, bh: 3 / 4, cutX: 0, cutY: 0, cutW: 3, cutH: 3, flipX: false, footY: 23 / 4 };
+    const r = rasterCaster(v, maps, 4, 0, 0);
+    const col = (tx: number) => [0, 1, 2].some((ty) => r.mask[(ty + 20 - r.y) * r.w + (tx - r.x)] === 1);
+    expect(r.x).toBe(10);
+    expect(col(10)).toBe(true);
+    expect(col(14)).toBe(true);
+    // a row past its feet touches nothing
+    expect(r.mask.subarray(3 * r.w, 4 * r.w).every((m) => m === 0)).toBe(true);
+  });
+});
+
+describe('a fire stood in the pool shows its flame as drawn and turns its stones to it (#1204, 4b: the hearth stones)', () => {
+
+
+  test('a glowing pixel ends at its drawn colour under the night\'s light, held under white', () => {
+    const base = [0.17315, 0.19546, 0.39625];
+    const t = glowTexel(base, PAINTED_POOL.passes);
+    const lift = liftTable(PAINTED_POOL.passes);
+    for (let c = 0; c < 3; c++) expect(base[c]! * lift[(t >>> (8 * c)) & 0xff]!).toBeCloseTo(1, 1);
+    // the palest flame pixel is held by the knee as any lit pixel is
+    const pale = new Float32Array([1, 0xf3 / 255, 0xa8 / 255]);
+    const k = kneeTexel(t, pale, 0, base, lift, PAINTED_POOL.passes);
+    const shown = [0, 1, 2].map((c) => pale[c]! * base[c]! * lift[(k >>> (8 * c)) & 0xff]!);
+    expect(Math.max(...shown)).toBeLessThanOrEqual(KNEE.top + 1e-6);
+    expect(Math.max(...shown)).toBeGreaterThan(KNEE.from);
+  });
+
+  test('a laid sheet marks its glowing texels, a sheet with none marks none', () => {
+    const s = sheet(8, 8, [0, 0, 1]);
+    const r0 = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, s, 4, 0, 0);
+    expect(r0.glow).toBeUndefined();
+    const glow = new Uint8Array(64);
+    glow[3 * 8 + 3] = 1;
+    const r = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, { ...s, glow }, 4, 0, 0);
+    expect(r.glow![3 * r.w + 3]).toBe(1);
+    expect(r.glow!.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+});
+
+describe('a caster keeps its texture while it is listed (#1204, 4b: the kit\'s standing pieces)', () => {
+  test('a body that comes into the light before a standing tree leaves the tree its texture', () => {
+    const held: string[] = [];
+    expect(casterSlots(['tree', 'rock'], held)).toEqual([0, 1]);
+    expect(casterSlots(['hare', 'tree', 'rock'], held)).toEqual([2, 0, 1]);
+    // the hare goes; a moved hare (a new key) takes the free texture
+    expect(casterSlots(['tree', 'hare@2', 'rock'], held)).toEqual([0, 2, 1]);
+    expect(held).toEqual(['tree', 'rock', 'hare@2']);
+  });
+});
+
+describe('a ring lying round its fire turns its inner faces to the flame (#1204, 4b: the hearth stones)', () => {
+  // a ring of stones 48 art px across, each stone's inner half facing the middle and its outer half facing out; the fire in its middle
+  const S = 48;
+  const c = S / 2;
+  const band = (x: number, y: number) => {
+    const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+    return d >= 14 && d <= 22;
+  };
+  const maps = sheet(S, S, (mx, my) => {
+    const dx = mx * 2 + 1 - c;
+    const dy = my * 2 + 1 - c;
+    const d = Math.hypot(dx, dy) || 1;
+    const out = d > 18 ? 1 : -1;
+    // right, up (the picture's up is -y), toward the viewer
+    const nx = (out * dx) / d;
+    const ny = (-out * dy) / d;
+    const k = Math.hypot(nx, ny, 0.6);
+    return [nx / k, ny / k, 0.6 / k];
+  }, band);
+  const fx = 100;
+  const fy = 100;
+  const light: CasterLight[] = [{ x: fx, y: fy, R: 125, held: false }];
+  const split = (lying: boolean) => {
+    const r = rasterCaster({ ...view(S, S, fx, fy + c), lying }, maps, 4, 0, 0);
+    const body = lightBody(r, readyLights(r, light));
+    const side = (north: boolean, inner: boolean) => {
+      let sum = 0;
+      let n = 0;
+      for (let k = 0; k < r.w * r.h; k++) {
+        if (!r.mask[k]) continue;
+        const x = r.x + (k % r.w) + 0.5 - fx;
+        const y = r.y + Math.floor(k / r.w) + 0.5 - fy;
+        if (Math.abs(x) > 6 || y < 0 === !north) continue;
+        if (Math.hypot(x, y) < 18 !== inner) continue;
+        sum += body.share[k]!;
+        n++;
+      }
+      return sum / n;
+    };
+    return { north: side(true, true) / side(true, false), south: side(false, true) / side(false, false) };
+  };
+
+  test('lying: the inner faces north and south of the flame take more light than the outer ones', () => {
+    const s = split(true);
+    expect(s.north).toBeGreaterThan(1.15);
+    expect(s.south).toBeGreaterThan(1.15);
+  });
+
+  test('lying, north and south of the flame turn alike; read as a card standing at its feet they did not (3.1 against 1.8)', () => {
+    const s = split(true);
+    expect(Math.abs(s.north / s.south - 1)).toBeLessThan(0.05);
+    const t = split(false);
+    expect(Math.abs(t.north / t.south - 1)).toBeGreaterThan(0.3);
+  });
+});
+
+describe('the knee under a steep grade with one channel lifted far more than the others (code review of #1259)', () => {
+  test('a warm lift on a pale pixel ends at or under the roll-off top once graded, not over it', () => {
+    const passes = 3;
+    const lift = liftTable(passes);
+    // a grade that lifts the light end steeply (x1.6), so even the weakest channel's lift taken back leaves the red over the roll-off
+    const top = Object.assign((r: number, g: number, b: number) => 1.6 * Math.max(r, g, b), { below: (x: number) => x / 1.6 });
+    const pale = new Float32Array([0.9, 0.9, 0.9]);
+    const base = [0.15, 0.15, 0.15];
+    // red lifted x8, green and blue barely
+    const texel = (0xff000000 | (10 << 16) | (10 << 8) | 255) >>> 0;
+    const held = kneeTexel(texel, pale, 0, base, lift, passes, top);
+    const shown = top(0.9 * 0.15 * lift[held & 0xff]!, 0.9 * 0.15 * lift[(held >>> 8) & 0xff]!, 0.9 * 0.15 * lift[(held >>> 16) & 0xff]!);
+    expect(shown).toBeLessThanOrEqual(KNEE.top + 0.01);
+  });
+});
+
+describe("a sheet's colours kept as an index a pixel (code review of #1259: memory)", () => {
+  test('the camp fire sheet comes back pixel for pixel, a byte a pixel', () => {
+    const png = readPng(join(CONTENT_DIR, 'kit/core/props/campfire_lit.png'));
+    const n = png.width * png.height;
+    const col = coloursOf(png.data, n)!;
+    expect(col.idx).toBeInstanceOf(Uint8Array);
+    for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) expect(col.pal[col.idx[i]! * 3 + ch]).toBe(png.data[i * 4 + ch]);
+  });
+
+  test('past 256 colours it takes two bytes a pixel and still comes back', () => {
+    const n = 300;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([i & 0xff, i >> 8, 7, 255], i * 4);
+    const col = coloursOf(rgba, n)!;
+    expect(col.idx).toBeInstanceOf(Uint16Array);
+    expect([col.pal[col.idx[299]! * 3], col.pal[col.idx[299]! * 3 + 1]]).toEqual([299 & 0xff, 1]);
+  });
+});
+
+describe("a painted land's pieces as casters (#1204 step 4c)", () => {
+  test("a relief at the sheet's own size is read a normal a pixel, not at half", () => {
+    // 8 x 8 pixels, the left half turned left and the right half right, at full size
+    const w = 8;
+    const normal = new Uint8ClampedArray(w * w * 4);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) normal.set([x < w / 2 ? 40 : 215, 128, 200, 255], (y * w + x) * 4);
+    const maps: SheetMaps = { normal, nw: w, nh: w, alpha: new Uint8Array(w * w).fill(255), aw: w, ah: w, full: true };
+    // one texel a pixel: the land's art grid at the sheet's own pixels
+    const r = rasterCaster({ bx: 0, by: 0, bw: w, bh: w, cutX: 0, cutY: 0, cutW: w, cutH: w, flipX: false, footY: w }, maps, 1, 0, 0);
+    expect(r.n[(3 * r.w + 3) * 3]!).toBeLessThan(-0.5);
+    expect(r.n[(3 * r.w + 4) * 3]!).toBeGreaterThan(0.5);
+  });
+
+  test('a painted picture with more colours than a palette holds keeps each one within 4 levels', () => {
+    const n = 70000;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([i & 255, (i >> 8) & 255, (i >> 16) * 90, 255], i * 4);
+    expect(coloursOf(rgba, n)).toBeUndefined();
+    const c = coloursNear(rgba, n);
+    for (const i of [0, 1, 12345, 69999]) {
+      for (let ch = 0; ch < 3; ch++) expect(Math.abs(c.pal[c.idx[i]! * 3 + ch]! - rgba[i * 4 + ch]!)).toBeLessThanOrEqual(4);
+    }
+    // a picture that fits keeps its own colours exactly
+    expect(coloursNear(rgba, 100)).toEqual(coloursOf(rgba, 100));
+  });
+});
+
+describe('a steady piece reads its lights at their steady level (#1204 step 4c, the cost of the plate pieces)', () => {
+  const base = [0.18, 0.2, 0.3];
+  const fire = { kind: 'fire' as const, x: 400, y: 300 };
+  test('a flame that flickers moves the pool, never the steady key: fifteen seconds of flicker at the camp light no piece again', () => {
+    const row = PAINTED_LIGHTS.fire;
+    const levels = new Set<number>();
+    const keys = new Set<string>();
+    for (let ms = 0; ms <= 15_000; ms += 50) {
+      levels.add(lightNow(row, flameLevel(row, ms, 3)).radius);
+      // the inputs a frame hands over: the lights' places, burn stage and the hour; the flame's level is not one of them
+      keys.add(steadyLights([fire, { kind: 'lantern', x: 420, y: 310, held: true }], base, 1, 'g').key);
+    }
+    expect(levels.size).toBeGreaterThan(1);
+    expect(keys.size).toBe(1);
+    const s = steadyLights([fire], base, 1, 'g');
+    expect(s.all[0]!.R).toBe(lightNow(row, 0).radius);
+  });
+  test('it changes when a light comes, moves an art pixel, burns down a stage, or the hour steps the gain', () => {
+    const k = (ls: Parameters<typeof steadyLights>[0], night = 1) => steadyLights(ls, base, night, 'g').key;
+    const at = k([fire]);
+    expect(k([fire, { kind: 'lamp', x: 10, y: 10 }])).not.toBe(at);
+    expect(k([{ ...fire, x: 401 }])).not.toBe(at);
+    expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
+    expect(k([fire], 0.5)).not.toBe(at);
+    expect(k([fire], 0.9999)).toBe(at);
+  });
+});
+
+describe("a steady piece's covers", () => {
+  test("a blade's or a leaning piece's lean is left out of its key; its kind and its place stay", () => {
+    expect(steadyCoverKey('painted:blades:4:-1:cT67:122#__BASE#1@854,835,30,20')).toBe(steadyCoverKey('painted:blades:4:0:cT67:122#__BASE#1@854,835,30,20'));
+    expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:2:0#__BASE#1@844,833,30,20'));
+    expect(steadyCoverKey('painted:blades:4:0#__BASE#1@844,833,30,20')).not.toBe(steadyCoverKey('painted:blades:4:0#__BASE#1@845,833,30,20'));
+    expect(steadyCoverKey('painted:blades:2:0:cT68:122#__BASE#0@869,837,30,16')).toBe(steadyCoverKey('painted:blades:2:0#__BASE#0@869,837,30,16'));
+    // a bush or tree leaning on the wind sheet: its lean is left out too, its piece and place stay
+    expect(steadyCoverKey('painted:wind@0,0#248:2#0@838,754,76,92')).toBe(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92'));
+    expect(steadyCoverKey('painted:wind@0,0#248:0#0@838,754,76,92')).not.toBe(steadyCoverKey('painted:wind@0,0#249:0#0@838,754,76,92'));
+  });
+});
+
+describe('the pieces lit as lying (#1204)', () => {
+  test('every camp fire sheet and the six bridge pieces, and no other kit sprite or any normal map', () => {
+    const lying: string[] = [];
+    for (const kitDir of ['core', 'ceosisrael']) {
+      const kit = JSON.parse(readFileSync(join(CONTENT_DIR, 'kit', kitDir, 'kit.json'), 'utf8')) as { id: string; kit?: { sprites: Record<string, unknown> }; sprites?: Record<string, unknown> };
+      const sprites = kit.kit?.sprites ?? kit.sprites ?? {};
+      for (const name of Object.keys(sprites)) {
+        if (LYING_PIECES.test(`${kit.id}:${name}`)) lying.push(name);
+        expect(LYING_PIECES.test(`${kit.id}:${name}_n`), `${name}_n`).toBe(false);
+      }
+    }
+    expect(lying.sort()).toEqual(['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/campfire_unlit', 'tiles/bridge', 'tiles/bridge_broken', 'tiles/bridge_broken_north', 'tiles/bridge_broken_south', 'tiles/bridge_north', 'tiles/bridge_south']);
+    // a later camp fire is lying by its name alone
+    expect(LYING_PIECES.test('core/base-kit:props/campfire_embers_2')).toBe(true);
+  });
+});
+
+describe('a lamp lights its own post, bounded (#1204, the owner 13.12 23:0x)', () => {
+  const flat = (): [number, number, number] => [0, 0, 1];
+  // a body 16 x 64 art px standing at (200, 200), a lamp's pool centre at its foot with the light at its glass 60 art px up
+  const W = 16, H = 64;
+  const maps = (): SheetMaps => {
+    const m = sheet(W, H, flat);
+    const rgba = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) rgba.set(i % W === 0 ? [30, 25, 20, 255] : [200, 190, 170, 255], i * 4);
+    return { ...m, colours: coloursOf(rgba, W * H) };
+  };
+  const body = rasterCaster(view(W, H, 200, 200), maps(), 4, 0, 0);
+  const lamp = (x: number, high: number | undefined): CasterLight => ({ x, y: 200, R: poolRadiusArt(), held: false, ...(high === undefined ? {} : { high }) });
+  const shares = (l: CasterLight, post: boolean) => lightBody(body, readyLights(body, [l], post)).share;
+  const at = (s: Float32Array, i: number, j: number) => s[j * body.w + i]!;
+  const row = (s: Float32Array, j: number) => {
+    let sum = 0;
+    let n = 0;
+    for (let i = 1; i < body.w; i++) {
+      if (!body.mask[j * body.w + i]) continue;
+      sum += at(s, i, j);
+      n++;
+    }
+    expect(n).toBeGreaterThan(0);
+    return sum / n;
+  };
+  // the body's lowest drawn row, its foot
+  const footRow = (() => {
+    for (let j = body.h - 1; j >= 0; j--) for (let i = 1; i < body.w; i++) if (body.mask[j * body.w + i]) return j;
+    return 0;
+  })();
+  test('its own light falls off from the flame: the head is lit, the foot takes none of it', () => {
+    const s = shares(lamp(200, 60), true);
+    const head = body.foot - 60 - body.y;
+    expect(row(s, head)).toBeGreaterThan(0);
+    expect(row(s, head)).toBeGreaterThan(row(s, head + 20));
+    expect(row(s, head + 20)).toBeGreaterThan(row(s, footRow));
+    expect(row(s, footRow)).toBe(0);
+  });
+  test('a painted piece\'s rim, the painting\'s ground the cut kept round it, is every opaque texel with a side on a clear one', () => {
+    const rim = rimOf(body, undefined, 1);
+    let inner = 0;
+    for (let j = 0; j < body.h; j++) {
+      for (let i = 0; i < body.w; i++) {
+        const k = j * body.w + i;
+        if (!body.mask[k]) expect(rim[k]).toBe(0);
+        else {
+          const side = i === 0 || j === 0 || i === body.w - 1 || j === body.h - 1 || !body.mask[k - 1] || !body.mask[k + 1] || !body.mask[k - body.w] || !body.mask[k + body.w];
+          expect(rim[k]).toBe(side ? 1 : 0);
+          if (side) expect(rimOf(body, undefined, 2)[k]).toBe(1);
+          if (!side) inner++;
+        }
+      }
+    }
+    expect(inner).toBeGreaterThan(0);
+  });
+  test('the same lamp a tile away, a flame at its foot or a body that is not a post take the light as the pool gives it', () => {
+    const s = shares(lamp(264, 60), true);
+    const far = shares(lamp(200, 60), false);
+    expect(row(s, 30)).toBeGreaterThan(0);
+    expect(row(shares(lamp(200, undefined), true), footRow)).toBeGreaterThan(0);
+    // not a post: the pool's light, by the ground's distance from its centre at the foot, so the foot is lit
+    expect(row(far, footRow)).toBeGreaterThan(0);
+    expect(at(far, 0, 10)).toBeCloseTo(at(far, 1, 10), 3);
+  });
+});
+
+describe('the night contact under a standing body (track #1204 contact step 1)', () => {
+  // a body 6 art px wide and 10 high, its feet on land row 109, standing at land x 100..105
+  const body = (lying = false): CasterRaster => {
+    const w = 6, h = 10;
+    const mask = new Uint8Array(w * h).fill(1);
+    return { x: 100, y: 100, w, h, foot: 110, mask, n: new Float32Array(w * h * 3), cx: 103, cy: 105, count: w * h, lying };
+  };
+  const lamp = (x: number, y: number, R = 120): CasterLight => ({ x, y, R, held: false });
+  const keepAt = (s: ContactShade, gx: number, gy: number) => s.keep[(gy - s.y) * s.w + (gx - s.x)]!;
+
+  test('a lying body casts none, nor a body no light reaches', () => {
+    expect(contactShade(body(true), [lamp(103, 140)])).toBeUndefined();
+    expect(contactShade(body(), [lamp(103, 400)])).toBeUndefined();
+    expect(contactShade(body(), [])).toBeUndefined();
+  });
+
+  test('the ground keeps least of the lift at the feet, all of it past the reach', () => {
+    const s = contactShade(body(), [lamp(103, 160)])!;
+    const lean = s.turn >= 0 ? CONTACT.lean : 0;
+    expect(s).toBeDefined();
+    // the light is straight below: the shade leans up, away from it
+    expect(s.turn).toBe(6);
+    const at = keepAt(s, 103, 109 - lean);
+    expect(at).toBe(Math.round(255 * (1 - CONTACT.share)));
+    expect(keepAt(s, 105 + CONTACT.reach + 1, 109 - lean)).toBe(255);
+    // fading outward
+    expect(keepAt(s, 107, 109 - lean)).toBeGreaterThan(at);
+  });
+
+  test('it leans away from the light that holds the feet', () => {
+    const right = contactShade(body(), [lamp(140, 109)])!;
+    const left = contactShade(body(), [lamp(60, 109)])!;
+    // a light on the right pushes the darkest column left of the body's own right edge, and the other way round
+    expect(keepAt(right, 101, 109)).toBeLessThan(keepAt(left, 101, 109));
+    expect(keepAt(left, 106, 109)).toBeLessThan(keepAt(right, 106, 109));
+  });
+});
+
+describe('the lit bodies and the contact read the pool at the camera\'s slant (track #1204)', () => {
+  const flat = sheet(6, 10, [0, 0, 1]);
+  const footLevel = (fx: number, fy: number, L: CasterLight): number => {
+    const r = rasterCaster(view(6, 10, fx, fy), flat, 4, 0, 0);
+    const levels = new Float32Array(1);
+    lightCaster(r, (r.h - 1) * r.w + 3, [L], levels);
+    return levels[0]!;
+  };
+
+  test('a body drawn r x SQUASH above the light is lit as one r to its side', () => {
+    const L: CasterLight = { x: 100, y: 200, R: 120, held: false };
+    for (const r of [20, 40, 70]) {
+      const above = footLevel(100, 200 - r * SQUASH, L);
+      const side = footLevel(100 + r, 200, L);
+      expect(side).toBeGreaterThan(0);
+      expect(Math.abs(above - side)).toBeLessThan(0.03);
+    }
+  });
+
+  test('the contact\'s reach is the pool\'s: in at 0.9 of the radius down x SQUASH, out at 1.1, and across at the full radius', () => {
+    const body: CasterRaster = { x: 100, y: 100, w: 6, h: 10, foot: 110, mask: new Uint8Array(60).fill(1), n: new Float32Array(180), cx: 103, cy: 105, count: 60 };
+    const lamp = (x: number, y: number): CasterLight => ({ x, y, R: 120, held: false });
+    expect(contactShade(body, [lamp(103, 109 + 0.9 * 120 * SQUASH)])).toBeDefined();
+    expect(contactShade(body, [lamp(103, 109 + 1.1 * 120 * SQUASH)])).toBeUndefined();
+    expect(contactShade(body, [lamp(103 + 0.9 * 120, 109)])).toBeDefined();
+  });
+});
+
+describe('a lamp\'s lit glass by night (#1204, the manager\'s glass bars 14.12)', () => {
+  const passes = PAINTED_POOL.passes;
+  const lift = liftTable(passes);
+  const base = [0.32, 0.34, 0.45];
+  const tint = [1, 0.744, 0.385];
+  // what the pixel shows: its drawn colour under the night's light times the texel's lift, per channel
+  const shown = (c: Float32Array, t: number) => [0, 1, 2].map((k) => c[k]! * base[k]! * lift[(t >>> (8 * k)) & 0xff]!);
+  const pale = Float32Array.from([248, 237, 200].map((v) => v / 255));
+  const amber = Float32Array.from([236, 214, 136].map((v) => v / 255));
+  const bar = Float32Array.from([70, 60, 50].map((v) => v / 255));
+
+  test('out (burn 0) it is the night\'s colour as any surface: no lift', () => {
+    expect(glassTexel(pale, 0, base, tint, 0, passes) & 0xffffff).toBe(0);
+  });
+
+  test('lit, a glass painted near white and one painted amber show one colour, the light\'s, within 15 of red less blue', () => {
+    const a = shown(pale, glassTexel(pale, 0, base, tint, 1, passes)).map((v) => Math.min(255, v * 255));
+    const b = shown(amber, glassTexel(amber, 0, base, tint, 1, passes)).map((v) => Math.min(255, v * 255));
+    expect(Math.abs(a[0]! - a[2]! - (b[0]! - b[2]!))).toBeLessThanOrEqual(15);
+    for (const s of [a, b]) {
+      expect(s[0]).toBeGreaterThan(s[1]!);
+      expect(s[1]).toBeGreaterThan(s[2]!);
+    }
+  });
+
+  test('a tint, never a flat fill: a dark bar across the glass stays dark, a pane stays bright', () => {
+    const p = shown(pale, glassTexel(pale, 0, base, tint, 1, passes));
+    const d = shown(bar, glassTexel(bar, 0, base, tint, 1, passes));
+    expect(d[0]!).toBeLessThan(p[0]! * 0.5);
+  });
+
+  test('half lit (the hour\'s fade) lies between out and lit on every channel', () => {
+    const out = shown(pale, glassTexel(pale, 0, base, tint, 0, passes));
+    const half = shown(pale, glassTexel(pale, 0, base, tint, 0.5, passes));
+    const lit = shown(pale, glassTexel(pale, 0, base, tint, 1, passes));
+    for (const k of [0, 1]) {
+      expect(half[k]!).toBeGreaterThan(out[k]!);
+      expect(half[k]!).toBeLessThan(lit[k]!);
+    }
+  });
+});
+
+describe('the flame\'s heart in a lit glass keeps its painted colour (#1204, the 14.12 probe)', () => {
+  test('lit, a heart pixel shows as drawn; out, it is the night\'s as any surface', () => {
+    const passes = PAINTED_POOL.passes;
+    const lift = liftTable(passes);
+    const base = [0.32, 0.34, 0.45];
+    const white = Float32Array.from([250, 245, 225].map((v) => v / 255));
+    const t = glassTexel(white, 0, base, [1, 0.744, 0.385], 1, passes, true);
+    const s = [0, 1, 2].map((k) => white[k]! * base[k]! * lift[(t >>> (8 * k)) & 0xff]!);
+    for (const k of [0, 1, 2]) expect(Math.abs(s[k]! - white[k]!)).toBeLessThan(0.02);
+    expect(glassTexel(white, 0, base, [1, 0.744, 0.385], 0, passes, true) & 0xffffff).toBe(0);
+  });
+});
+
+describe('a lit glass takes the light\'s colour only as far as its painting falls short (#1204, the 14.12 probe)', () => {
+  test('of two texels, the one that shows the colour warmer', () => {
+    const lift = liftTable(PAINTED_POOL.passes);
+    const base = [0.32, 0.34, 0.45];
+    const c = Float32Array.from([0.9, 0.6, 0.3]);
+    const cool = 0xff000000 | (200 << 16) | (40 << 8) | 40;
+    const warm = 0xff000000 | (10 << 16) | (40 << 8) | 200;
+    expect(warmerTexel(cool, warm, c, 0, base, lift)).toBe(warm);
+    expect(warmerTexel(warm, cool, c, 0, base, lift)).toBe(warm);
   });
 });

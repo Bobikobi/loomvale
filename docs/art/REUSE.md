@@ -90,10 +90,23 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   before `art:drafts verify` shows its drafts in the store.
   `pnpm art:stray` lists every art file under a registered worktree's `.scratch`,
   `assets/gen` or run folder whose hash is not in the index (exit 1 when any, 0 when
-  none), and `pnpm check` prints its count as a `!` line: run it before removing a
-  worktree, and push what it names. Build output (`dist*`, `*-dist`) and captures
+  none), and `pnpm check` prints its count as a `!` line. Build output (`dist*`, `*-dist`) and captures
   (`e2e*`, `shots*`, and those taken for a pick or a review: `refs`, `ref-*`,
   `stills*`, `owner-*`, `*-pick`) are regenerable and are not listed.
+
+  Use `pnpm wt:retire <worktree path> [--dry] [--no-tar]` to remove a landed worktree. It checks for
+  tracked changes and remote branch reachability (a HEAD inside the head of a merged pull
+  request counts when the branch was deleted after the merge: `gh` names the pull request, and
+  its head is fetched from `refs/pull/N/head` if this clone lacks it), scans that worktree with
+  the same stray rules, and lists the files and backfill command if any drafts need pushing.
+  Before it removes anything it writes the folder's untracked and ignored files (not
+  `node_modules`, `dist`, `dist-*`, `build`, test caches) into a restore tar at
+  `<archive>/wt-retire-<month><day>/<folder>.tar`, lists it and compares it with the folder, and
+  refuses over 1 GiB or when a tar of that name exists; `--no-tar` skips the tar, after the
+  folder was archived by hand. `<archive>` is `/mnt/data/archive/<repo>` when that disk exists,
+  else `~/archive/<repo>` (`WT_RETIRE_ARCHIVE_DIR` sets it). Use `--dry` to preview removal and
+  the tar. A successful retirement also clears a registered symlink and keeps the local branch.
+
 - **Review states are the sorting.** `keep` is the library of good material;
   `reuse-parts` names the part worth cutting out; `rework` and `archive` stay
   retrievable. A drawing that fails its brief but is clean keeps a tag for its

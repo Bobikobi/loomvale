@@ -38,7 +38,7 @@ The Pell sprites are the only real 64 px sprites in the stills. The house, well,
 | `2026-10-20-art-L2.png` | The light layer: the hour's warm wash `#e2533f` at 28%, light pools in four steps with a dithered edge against L0's two, and 12% shade under the canopies | As L1 |
 | `2026-10-20-art-L3.png` and `2026-10-20-art-L3-loop.gif` | Motion as a one-second loop beside the still: chimney smoke, the hearth's flame, grass sway and water ripples; the still is frame 0 | As L2 |
 | `2026-10-20-pell-A.png` | Pell at 64x96, the standard as decided: the density-64 redraw, in the 32 core colours with the one `#1b1a2e` outline | The square at 19:00, L0 light |
-| `2026-10-20-pell-B.png` | Drakantos's proportion: the head and hands drawn larger (the face 39 px wide against A's 33, the hands 22 px tall against A's 10), still in the 32 core colours and the one outline | The same square and light as A |
+| `2026-10-20-pell-B.png` | the pixel-art MMO's proportion: the head and hands drawn larger (the face 39 px wide against A's 33, the hands 22 px tall against A's 10), still in the 32 core colours and the one outline | The same square and light as A |
 | `2026-10-20-pell-C.png` | B plus colour craft: 23 local colours in hue-shifted ramps and the outline in the darkest step of the sprite's own ramp (`#5d183e` and `#6b1d3a`), not `#1b1a2e` | The same square and light as A and B |
 
 The Pell frames put the candidate at (190, 620) on the same L0 square, with the house, well, lamp, hearth and path behind. They differ only in the sprite.

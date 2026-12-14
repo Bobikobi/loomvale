@@ -24,7 +24,7 @@ export interface Issue {
 
 export interface PullRequest extends Issue {
   draft: boolean;
-  base: { ref: string };
+  base: { ref: string; sha?: string };
   head: { ref: string; sha: string; repo: { full_name: string } | null };
   merged_at?: string | null;
 }

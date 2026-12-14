@@ -190,9 +190,9 @@ export interface Params {
     trap: { harm_pct: number };
     deep_water: { harm_pct: number };
   };
-  /** places with nothing on the back: hands and belt (a bag on the back gives its own `wear.places`) */
-  bag_base: number;
-  /** things of one kind that share one place (a stack) */
+  /** the grid with nothing on the back: hands and belt (a bag on the back gives its own `wear.grid`) */
+  bag_grid: { columns: number; rows: number };
+  /** things of one cell that share it (a stack) */
   place_stack: number;
   /**
    * Weight and pace (DECISIONS.md, 2026-10-23): the limit is `base` + `per_point.might` per point + a frame bag's
@@ -273,6 +273,10 @@ export interface SpriteInfo {
   cols?: number;
   /** A normal map lies beside the sheet (`<name>_n.png`, half the sheet's size, RGB): the lights shade the sprite by it. Left out, the sprite is lit as a flat card. */
   normal?: true;
+  /** A mask lies beside the sheet (`<name>_e.png`, the sheet's size): its opaque pixels are a light themselves, so the piece keeps its own colours at night. */
+  emissive?: true;
+  /** The lights the picture draws: `at` the light's own point and `foot` the row its pool falls on, in pixels of the frame from its top-left corner. */
+  emitters?: { row: 'lamp'; at: [number, number]; foot: number }[];
 }
 
 /** The widest or tallest sheet the game accepts: 4096 px is what practically every phone's graphics card takes (WebGL 2 only guarantees 2048); a sheet wider than this must wrap (`cols`). */

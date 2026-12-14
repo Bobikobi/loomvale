@@ -2,12 +2,16 @@
  * One decode per PNG per process. The checks (kit.json against the sheet, the colour measure, the holes)
  * each read the same sheets, and the redrawn clip sheets are large, so reading each file once is most of what
  * keeps `pnpm check` and every test that assembles the content quick. A file that changes on disk is read again.
+ *
+ * What says a file is the same is its bytes, never its modification time and size: a file system stamps a write with a coarse clock
+ * (a jiffy, 1 to 4 ms), so a picture rewritten in place with the same size inside one tick keeps its stamp, and a stamp-keyed cache
+ * served the old decode (a flake in `kit-ink.test.ts`, 13.12). Every call reads the bytes (a page-cache hit) and hashes them; the
+ * decode, the expensive part, is done once per content.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 
-const cache = new Map<string, { stamp: string; png: PNG }>();
 /**
  * The decode itself, shared by content: a test world copies the whole kit into a new folder each time, and keying the decode by
  * path alone kept one more full set of decoded sheets (about 200 MB of off-heap buffers, never freed) per world, which grew a
@@ -34,10 +38,6 @@ export function derivedOf<T>(owner: object, key: string, compute: () => T): T {
 
 /** The decoded PNG at `abs`; throws as `PNG.sync.read` does when the file is missing or not a PNG. */
 export function readPng(abs: string): PNG {
-  const stat = statSync(abs);
-  const stamp = `${stat.mtimeMs}:${stat.size}`;
-  const hit = cache.get(abs);
-  if (hit !== undefined && hit.stamp === stamp) return hit.png;
   const bytes = readFileSync(abs);
   const digest = createHash('sha1').update(bytes).digest('hex');
   let png = byContent.get(digest);
@@ -45,7 +45,6 @@ export function readPng(abs: string): PNG {
     png = PNG.sync.read(bytes);
     byContent.set(digest, png);
   }
-  cache.set(abs, { stamp, png });
   return png;
 }
 

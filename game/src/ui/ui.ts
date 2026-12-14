@@ -960,7 +960,7 @@ export class UI {
   campInfo(campId: string): void {
     const c = app.bundle.camps[campId];
     if (!c) return;
-    const extra = c.bag_bonus ? ` It gives your bag ${c.bag_bonus} more places.` : '';
+    const extra = c.bag_rows ? ` It gives your bag ${c.bag_rows} more row${c.bag_rows === 1 ? '' : 's'}.` : '';
     void say(this, null, [`Your ${c.title}.${extra}`]);
   }
 

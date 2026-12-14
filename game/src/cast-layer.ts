@@ -38,6 +38,16 @@ export type NightSun = (x: number, y: number) => Sun | undefined;
 export type CastLayerName = 'under' | 'standing';
 
 /**
+ * A painted land's plane tint: the day's shade by day; by night the shade of the strongest pool its shadows lie in (the light that pool adds, taken
+ * away: painted.ts shadowTintOf). Before, the night drew the planes at the day's tint, white with the sun down, and every shared shadow and contact
+ * vanished at night while hers, drawn on its own, showed (track #1204 contact step 0). One tint for the plane: two pools of different strength in
+ * one view share the stronger one's depth, as the classic door's one night alpha does.
+ */
+export function planeTint(dayUp: boolean, dayTint: number, add: readonly number[] | undefined, nightTint: ((add: readonly number[]) => number) | undefined): number {
+  return !dayUp && add && nightTint ? nightTint(add) : dayTint;
+}
+
+/**
  * How a caster's shadow is drawn: `drawn` from the frame it shows, in its layer; `rest` from its first frame,
  * in its layer (a thing on a beat); `moving` from the frame it shows, through its own image (a thing that walks).
  */
@@ -193,6 +203,8 @@ export class CastLayer {
   private warm: [number, number, number] | undefined;
   /** the tint a shadow of a lamp's takes: what the light it adds leaves of the ground's flat light (by night, when the sun's own tint is none); set by a painted land */
   nightTint: ((add: readonly number[]) => number) | undefined;
+  /** by night, whether the scene lays a caster's shadow elsewhere (the night pool lays each standing thing's in the light's own box, painted-pool.ts `laid`, contact step 3): the layer lays none of its own then */
+  pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
   /**
    * The share (0 to 1) of the light a cover already takes at a world point: a moving caster's own shadow weakens by it, so under a wood's cover the figure's shadow is not a second
    * shade laid on the first. Unset leaves every shadow whole.
@@ -317,6 +329,8 @@ export class CastLayer {
     const lit = this.litSet;
     lit.clear();
     let nightAlpha = 0;
+    let nightAdd: readonly number[] | undefined;
+    let nightAdded = 0;
     for (const caster of this.casters) {
       if (!caster.enabled) continue;
       const img = caster.image;
@@ -327,6 +341,7 @@ export class CastLayer {
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
+      if (!day.up && !mine && this.pooled?.(img)) continue;
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is
       const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
       const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
@@ -347,7 +362,9 @@ export class CastLayer {
       // a sunk thing casts nothing past itself but keeps its contact (the classic door's line under it)
       if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
       if (caster.mode === 'moving') {
-        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, mine && this.nightTint ? this.nightTint(mine[0]!.add) : undefined);
+        // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
+        const added = mine ? mine[0]!.add : sun.add;
+        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
         placed.add(caster);
         continue;
       }
@@ -358,11 +375,14 @@ export class CastLayer {
       const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (this.multiply && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
       draws[caster.layer].push({ layer: caster.layer, shadow, x, y });
       // a plane is drawn at one alpha: by night, the strongest of the gated lights its shadows come from
+      const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
+      if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
       nightAlpha = Math.max(nightAlpha, sun.alpha);
       sig[caster.layer] += `|${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
     }
     for (const [caster, img] of this.bodies) if (!lit.has(caster) && img.visible) img.setVisible(false);
     const alpha = day.up ? day.alpha : nightAlpha;
+    const tint = this.multiply ? planeTint(day.up, this.multiply.tint, nightAdd, this.nightTint) : 0;
     for (const name of ['under', 'standing'] as const) {
       const p = this.planes[name];
       if (sig[name] !== p.painted) {
@@ -371,7 +391,7 @@ export class CastLayer {
       } else if (this.multiply?.lift && this.multiply.lift.key() !== p.liftKey && performance.now() - (p.liftAt ?? 0) >= LIFT_EVERY_MS) this.relift(p, this.multiply.lift);
       for (let i = 0; i < p.used; i++) {
         const cell = p.cells[i]!;
-        if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.multiply.tint).setAlpha(1);
+        if (this.multiply) cell.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint).setAlpha(1);
         else cell.setAlpha(alpha);
       }
       p.contact.setPosition(ox, oy).setVisible(!this.multiply);
@@ -636,12 +656,13 @@ export class CastLayer {
     for (const d of draws) {
       const spans = d.shadow.spans;
       const zs = d.shadow.z;
+      const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
         const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
         const x = d.x + sp.x;
         const y = d.y + sp.y;
-        runs[b]!.push(x, y, sp.w);
+        runs[b]!.push(x, y, sp.w, as?.[i] ?? 1);
         const bx = box[b]!;
         if (x < bx.x0) bx.x0 = x;
         if (y < bx.y0) bx.y0 = y;
@@ -688,11 +709,14 @@ export class CastLayer {
         acc.fillStyle = '#ffffff';
         if (!first && s < 1) {
           acc.globalCompositeOperation = 'destination-out';
-          for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+          for (let i = 0; i < list.length; i += 4) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
         }
         acc.globalCompositeOperation = 'source-over';
-        acc.globalAlpha = s;
-        for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        // a run laid at a share of the band's strength (Shadow.a) keeps it
+        for (let i = 0; i < list.length; i += 4) {
+          acc.globalAlpha = s * list[i + 3]!;
+          acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        }
         acc.globalAlpha = 1;
         first = false;
         continue;
@@ -708,7 +732,11 @@ export class CastLayer {
       const bh = y1 - y0;
       hard.clearRect(x0, y0, bw, bh);
       hard.fillStyle = '#ffffff';
-      for (let i = 0; i < list.length; i += 3) hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      for (let i = 0; i < list.length; i += 4) {
+        hard.globalAlpha = list[i + 3]!;
+        hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      }
+      hard.globalAlpha = 1;
       // the band blurred: a soft one at half its size (a quarter of the pixels and half the radius, the same softness for a fraction of the cost), laid back up smoothed
       const half = r >= BLUR_HALF;
       const sw = half ? Math.ceil(bw / 2) : bw;

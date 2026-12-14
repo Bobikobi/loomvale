@@ -8,11 +8,11 @@ Many things in the world can be searched: a drawer, a cupboard, a book, a shelf,
 
 ## 2. What other games do
 
-- **Stardew Valley's garbage cans** are the closest match. A can is searched once a day, most days it gives nothing, sometimes trash, now and then something good, and the day's luck raises the odds. Players check them on their route without being told to.
-- **Fallout and Skyrim** fill every desk, cupboard and crate with a small loot list, shown in a window with "take all". Containers in the open refill after some in-game days; containers the player owns never refill and keep what is put in them.
-- **Animal Crossing** hides furniture and the odd wasps' nest in trees: a shake is free, the result a small surprise.
+- **The farming RPG's garbage cans** are the closest match. A can is searched once a day, most days it gives nothing, sometimes trash, now and then something good, and the day's luck raises the odds. Players check them on their route without being told to.
+- **The post-apocalyptic RPG and the open-world fantasy RPG** fill every desk, cupboard and crate with a small loot list, shown in a window with "take all". Containers in the open refill after some in-game days; containers the player owns never refill and keep what is put in them.
+- **The town life sim** hides furniture and the odd wasps' nest in trees: a shake is free, the result a small surprise.
 
-Loomvale takes Stardew's daily refill and luck, Fallout's window, and Animal Crossing's surprise. It differs from Fallout in one way: nothing is stored in a searchable (the owner's word); storage stays the camp's chest and Maru's house.
+Loomvale takes the farming RPG's daily refill and luck, the post-apocalyptic RPG's window, and the town life sim's surprise. It differs from the post-apocalyptic RPG in one way: nothing is stored in a searchable (the owner's word); storage stays the camp's chest and Maru's house.
 
 ## 3. The rules
 
@@ -44,7 +44,7 @@ An easter egg is a rare row on an outdoor table: a curiosity with a value and a 
 
 These follow from his rule and from the games above; each is a default he can turn:
 
-- the refill: once a day at dawn (Stardew), rather than every few days (Skyrim);
+- the refill: once a day at dawn (the farming RPG), rather than every few days (the open-world fantasy RPG);
 - the empty line: "Nothing here." rather than silence;
 - the first slice's three outdoor searchables, all off the opening's path.
 

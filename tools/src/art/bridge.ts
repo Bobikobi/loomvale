@@ -1,7 +1,7 @@
 /**
  * The old bridge at 64 px (rich wave 3b), whole and broken, each in three tiles: the whole width (`bridge`, a rail each
- * side) and, for a bridge two tiles wide, its north half (`_n`, the rail and the water above, the deck running off the
- * bottom edge) and south half (`_s`); the world draws the halves on the first and last row of the slot. The water under
+ * side) and, for a bridge two tiles wide, its north half (`_north`, the rail and the water above, the deck running off the
+ * bottom edge) and south half (`_south`; not `_n` and `_s`, which are the names of normal maps, tools/src/kit/normals.ts); the world draws the halves on the first and last row of the slot. The water under
  * it is the world's own (waterbody.ts composes it per pixel), so the sprite leaves it clear, and the shadow under the deck is the teal ramp's darkest step.
  * The deck is eight upright boards a tile with a dark seam, a lit left edge and grain, nails at both ends; a rail beam
  * runs along each side with a post every 32 px, and the deck throws a shadow on the water. The broken one has two
@@ -117,10 +117,10 @@ const BROKEN_S: Options = { ...BROKEN, top: false, snapped: [], gone: [1, 2, 5],
 export function writeBridge(): string[] {
   return writeScripted('tools/src/art/bridge.ts', 'the old bridge at 64 px over the river water', ['wood', 'teal'], [
     { name: 'bridge', frames: [bridgeRows(WHOLE)] },
-    { name: 'bridge_n', frames: [bridgeRows(WHOLE_N)] },
-    { name: 'bridge_s', frames: [bridgeRows(WHOLE_S)] },
+    { name: 'bridge_north', frames: [bridgeRows(WHOLE_N)] },
+    { name: 'bridge_south', frames: [bridgeRows(WHOLE_S)] },
     { name: 'bridge_broken', frames: [bridgeRows(BROKEN)] },
-    { name: 'bridge_broken_n', frames: [bridgeRows(BROKEN_N)] },
-    { name: 'bridge_broken_s', frames: [bridgeRows(BROKEN_S)] },
+    { name: 'bridge_broken_north', frames: [bridgeRows(BROKEN_N)] },
+    { name: 'bridge_broken_south', frames: [bridgeRows(BROKEN_S)] },
   ]);
 }

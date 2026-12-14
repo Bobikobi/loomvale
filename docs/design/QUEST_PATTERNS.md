@@ -52,12 +52,12 @@ the pool is large. One of the three gives.
 
 | Rank | Technique | Who ships it | Cost | How it fails |
 |---|---|---|---|---|
-| 1 | **Deal a small hand, one task per type.** Offers wait as rumours; a giver offers a quest only when no open quest has its type. | Fallen London's opportunity deck: a few storylets dealt from a big collection, never all at once ([Emily Short](https://emshort.blog/2017/05/25/mailbag-high-agency-narrative-systems/)); one per type is our addition | A rumour state, and a line for the giver who waits | Few types eligible at once, so a giver falls silent |
-| 2 | **The type just finished waits one turn.** A cooldown of one completion. | Skyrim's Story Manager: a quest waits its "hours until reset", and an event timer blocks a whole category, such as all seven reactions to a cast spell ([Beyond Skyrim](https://wiki.beyondskyrim.org/wiki/Arcane_University%3AWorld_Interactions)); Yarn Spinner's "best least recently viewed" ([saliency](https://github.com/YarnSpinnerTool/YSDocs/blob/main/docs/write-yarn-scripts/advanced-scripting/saliency.md)) | One remembered type in the save | The only quest left is of that type: offer it anyway |
-| 3 | **Freshness weight over the longer run.** A type seen often weighs less, and recovers. | Wildermyth: an event seen in one campaign is a quarter as likely in the next, and twice as likely again after a campaign without it, up to its default ([wiki](https://wildermyth.com/wiki/Event)) | A short history per player | A small pool suppressed into silence |
-| 4 | **Beats inside a quest differ.** A type is the question; the steps are different motions. | The Witcher 3's contracts ([Sasko, GDC](https://www.gdcvault.com/play/1028897/10-Key-Quest-Design-Lessons)); our G18 | Authoring care | Filler beats stapled on to pass a check |
-| 5 | **Rhythm after tension.** After a hunt or a night out, the next offer is calm. | Left 4 Dead's director: build-up, peak, relax ([Booth](https://steamcdn-a.akamaihd.net/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf)); Blades in the Dark's downtime ([rules](https://bladesinthedark.com/downtime)) | A notion of "tense" per type | The player feels managed |
-| 6 | **Light what is in front, keep what is held.** A few quests give strong signs in the world; the rest wait where they were found, nothing lost. | The counter-case: World of Warcraft caps the quest log at 25, and players say current, old, profession and achievement quests no longer fit ([r/wow](https://www.reddit.com/r/wow/comments/gctdb0)); our "Christmas tree" pattern (G3: no more than two open quests lit up at once) already limits what is lit | A quiet state for a held quest | Held quests that still cover the map in signs |
+| 1 | **Deal a small hand, one task per type.** Offers wait as rumours; a giver offers a quest only when no open quest has its type. | the browser storylet RPG's opportunity deck: a few storylets dealt from a big collection, never all at once ([Emily Short](https://emshort.blog/2017/05/25/mailbag-high-agency-narrative-systems/)); one per type is our addition | A rumour state, and a line for the giver who waits | Few types eligible at once, so a giver falls silent |
+| 2 | **The type just finished waits one turn.** A cooldown of one completion. | the open-world fantasy RPG's Story Manager: a quest waits its "hours until reset", and an event timer blocks a whole category, such as all seven reactions to a cast spell (a modding wiki (source in the private research library)); Yarn Spinner's "best least recently viewed" ([saliency](https://github.com/YarnSpinnerTool/YSDocs/blob/main/docs/write-yarn-scripts/advanced-scripting/saliency.md)) | One remembered type in the save | The only quest left is of that type: offer it anyway |
+| 3 | **Freshness weight over the longer run.** A type seen often weighs less, and recovers. | the procedural party-story RPG: an event seen in one campaign is a quarter as likely in the next, and twice as likely again after a campaign without it, up to its default (source in the private research library) | A short history per player | A small pool suppressed into silence |
+| 4 | **Beats inside a quest differ.** A type is the question; the steps are different motions. | the third monster-hunting RPG's contracts (Sasko, GDC (source in the private research library)); our G18 | Authoring care | Filler beats stapled on to pass a check |
+| 5 | **Rhythm after tension.** After a hunt or a night out, the next offer is calm. | a co-op shooter's pacing director: build-up, peak, relax Booth (source in the private research library); downtime phases in a heist tabletop RPG (source in the private research library) | A notion of "tense" per type | The player feels managed |
+| 6 | **Light what is in front, keep what is held.** A few quests give strong signs in the world; the rest wait where they were found, nothing lost. | The counter-case: the class-based MMO caps the quest log at 25, and players say current, old, profession and achievement quests no longer fit (source in the private research library); our "Christmas tree" pattern (G3: no more than two open quests lit up at once) already limits what is lit | A quiet state for a held quest | Held quests that still cover the map in signs |
 
 **Simulated on our content (18.10).** Ranks 1 and 2 as one gate (a character holds at
 most one open quest per type, the type just finished waits until another quest is done,
@@ -100,7 +100,7 @@ discovery turns into keeping a log).
 
 **Later, not now:** a hinge beat, a short scene of another type slipped in where two of
 one type are about to finish back to back (the light-quests pass's second answer, after
-Left 4 Dead's director). It needs a new step kind and a library of scenes, so it waits
+a co-op shooter's pacing director). It needs a new step kind and a library of scenes, so it waits
 until the pool is large enough to need it, and it is the owner's call.
 
 ## 2. Where a quest comes from
@@ -143,15 +143,14 @@ the other. **Why:** relatedness turns errands into commitments. **Here:** Maru m
 what is left, one thing at a time; Pell sells what can be sold. Neither is wrong (S5),
 and the side a player takes moves their lean (STORY.md section 4). **Fails when:** a
 patron turns petty, or one side is plainly right (G12). **Source:** faction status in
-[Blades in the Dark](https://bladesinthedark.com/faction-game), a standing from -3 to +3
-with each faction; Fallout: New Vegas's standing per faction (STORY.md section 4).
+Faction status in a heist tabletop RPG (source in the private research library), a standing from -3 to +3
+with each faction; the desert-set post-apocalyptic RPG's standing per faction (STORY.md section 4).
 
 ### A place described by its lack and its quarrel
 Give a camp or settlement two tags, what it lacks and what it argues about; the quest
 comes from where they meet. **Why:** the need feels local, not random. **Here:** the town
 lacks dry timber and argues over the old bridge planks: Maru would mend the bridge with
-them, Pell would roof her stall. **Source:** the world tags of Kevin Crawford's *Stars
-Without Number*, where every tag on a place brings its own enemies, friends,
+them, Pell would roof her stall. **Source:** the world tags of Kevin Crawford's *science-fiction tabletop RPG*, where every tag on a place brings its own enemies, friends,
 complications, things and places; the pair of a lack and a quarrel is the valley's
 reading.
 
@@ -160,7 +159,7 @@ When quests are generated, a settlement answers "what do you value, who speaks f
 and the template is filled from that. **Why:** even random combinations read as a
 culture. **Here:** for the generated land beyond the valley: a camp that keeps
 soot-blackened pots asks for a kiln shard; one that fears open flame asks the same shard
-be buried. **Source:** [Grinblat & Bucklew 2020, Caves of Qud](https://ceur-ws.org/Vol-2862/paper5.pdf).
+be buried. **Source:** Grinblat & Bucklew 2020, on filling quests from a generated culture (source in the private research library).
 
 ### What the player wants, what the valley needs
 A material want on the surface, and underneath a choice about the people around. **Why:**
@@ -189,14 +188,14 @@ No single clue gives the answer; three weak ones together do. **Why:** deduction
 closes feels earned, guessing is ruled out. **Here:** whose cairn fell by the birch: a
 chisel in the silt, Maru's word that the carver left in an early frost, fire marks on the
 birch's north side only. **Fails when:** the leap needs knowledge from outside the
-valley. **Source:** *Return of the Obra Dinn* (Lucas Pope, 2018).
+valley. **Source:** a shipboard deduction game (Lucas Pope, 2018).
 
 ### The key is understanding
 The way is open from the start; what the player lacks is knowing how the world works.
 **Why:** the purest curiosity; the answer makes the player feel clever. **Here:** the arch
 by the ruins is only a door at night; nothing is unlocked, the player learns when to
 stand there (a `riddle` with a night slot). **Fails when:** clues are so thin that players
-brute-force it or leave for a wiki. **Source:** *Outer Wilds* (Mobius Digital, 2019).
+brute-force it or leave for a wiki. **Source:** a time-loop exploration game (2019).
 
 ### Secrets that go where the player goes
 Keep a short pool of one-line secrets and let them turn up wherever the player digs or
@@ -224,21 +223,21 @@ Every hazard shows itself before it costs anything: a soft move, then a hard one
 player does not react. **Why:** a loss that was warned feels fair. **Here:** the bank
 wolf's eyes, red and steady in the reeds, before the hunt (already decided, DECISIONS
 2026-10-16). **Fails when:** the window between warning and cost is too short for a
-thumb on a phone. **Source:** [Apocalypse World](http://apocalypse-world.com/), [Dungeon World's GM moves](https://www.dungeonworldsrd.com/gamemastering/).
+thumb on a phone. **Source:** Soft and hard moves in a post-apocalyptic tabletop RPG (source in the private research library), Soft and hard moves in a fantasy tabletop RPG (source in the private research library).
 
 ### A clock you can see
 A danger or a long job is a circle of four to eight segments that fill. **Why:** a
 visible countdown builds suspense better than a hidden roll. **Here:** a `tending` night
 where the fire's ring fills while the player gathers; a `stealth` round where each step
 in the open fills a segment. **Fails when:** the clock fills by time alone, with nothing
-the player can do (G28). **Source:** [Blades in the Dark, progress clocks](https://bladesinthedark.com/progress-clocks).
+The player can do (G28). **Source:** Progress clocks in a heist tabletop RPG (source in the private research library).
 
 ### Signs that something is coming
 A threat in a region advances in stages the player can see, and each stage changes the
 valley a little. **Why:** a loss you can prevent pulls harder than a gain. **Here:** for an
 arc: scratches on the bridge timbers, then Pell closing early, then eyes at the fire's
 edge. **Fails when:** the stages run faster than the player can answer, and play becomes
-putting out fires. Never a stage that punishes being away (G28). **Source:** [Dungeon World, fronts](https://www.dungeonworldsrd.com/gamemastering/fronts/).
+putting out fires. Never a stage that punishes being away (G28). **Source:** Threat fronts in a fantasy tabletop RPG (source in the private research library).
 
 ### A gauntlet that sends you back, not out
 A short, tense run where a mistake means a retreat that teaches, not a loss. **Why:**
@@ -251,7 +250,7 @@ After a hunt or a night out, the next beat is calm: tend, hear what changed, cho
 day question. **Why:** contrast; quiet means something after fear. **Here:** a dawn at the
 fire after the vigil, with Maru's line and a different kind of task. **Fails when:** the
 quiet is bookkeeping, or it interrupts the player at their most curious. **Source:**
-[Blades in the Dark, downtime](https://bladesinthedark.com/downtime); [Left 4 Dead's director](https://steamcdn-a.akamaihd.net/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf).
+Downtime rules for a heist tabletop RPG (source in the private research library); a co-op shooter's pacing director (source in the private research library).
 
 ## 5. The turn and the reward
 
@@ -260,14 +259,14 @@ A quest's type is its question; its steps are different motions, and a turn chan
 the player thought the task was. **Why:** a new rhythm resets attention (G18). **Here:**
 Pell asks for an old weigh-scale from the flooded kiln (a dig); it comes up tied to a
 sealed wax tablet (the turn); Maru wants it kept, Pell wants the wax (the choice).
-**Fails when:** the beats are stapled together to pass a check. **Source:** [Sasko, GDC 2022](https://www.gdcvault.com/play/1028897/10-Key-Quest-Design-Lessons).
+**Fails when:** the beats are stapled together to pass a check. **Source:** Sasko, GDC 2022 (source in the private research library).
 
 ### A story in four movements, without conflict
 Introduction, development, a twist that reframes, and a reconciliation: kishōtenketsu.
 **Why:** drama without an enemy, which is what a valley without combat needs. **Here:**
 dig peat; learn to dry it by the hearth; a dig at dusk turns up a pocket of marsh gas that
 burns blue; build a lamp of it for the camp edge. **Fails when:** the twist has nothing to
-do with the first two movements. **Source:** Koichi Hayashida on *Super Mario 3D Land*;
+do with the first two movements. **Source:** Koichi Hayashida on a 3D platformer;
 the four-movement form of East Asian poetry.
 
 ### The helper who tests you first
@@ -292,14 +291,14 @@ Harmon's story circle, from his story-structure articles for Channel 101.
 Small, ordinary deeds are noticed later in a line. **Why:** the player feels the valley
 is paying attention. **Here:** the `done_bitten` line already does it: the giver knows
 the wolf bit you on the way. More: Maru remarks on a fire let burn low last night.
-**Fails when:** a line remembers something that was undone. **Source:** *Baldur's Gate 3*
-(Larian, 2023).
+**Fails when:** a line remembers something that was undone. **Source:** the third party-based fantasy RPG
+(2023).
 
 ### Priority and once-only
 Reactions are chosen by what just happened, the most specific first, and each plays
 once. **Why:** recognition; the world answers you, and does not repeat itself. **Here:**
 after the first hunt outrun, Maru's line about it outranks his fire lore, once. **Fails
-when:** reactions pile up faster than talks and play late. **Source:** [Supergiant on Hades' dialogue](https://www.gdcvault.com/play/1026975/Breathing-Life-into-Greek-Myth); [the system explained](https://www.youtube.com/watch?v=bwdYL0KFA_U).
+when:** reactions pile up faster than talks and play late. **Source:** a talk on priority and once-only dialogue in a mythological action roguelike (source in the private research library); the system explained (source in the private research library).
 
 ### A loop that grows
 The same short round each dusk, and each time it shows a little more. **Why:** a familiar
@@ -324,16 +323,15 @@ that hold one together.
 - **Many small ways to one slow step.** Different small tasks raise one shared progress;
   when it is full, a new choice opens to spend it, and each spend moves the arc one step,
   like the minute hand driving the hour hand. The tasks that feed it must be different
-  kinds, or the staircase is a counter (G17). Failbetter's Midnight Staircase and
-  Grandfather Clock ([New Narrative Structures](https://www.failbettergames.com/news/new-narrative-structures)).
+  kinds, or the staircase is a counter (G17). two nested progress tracks in a storylet RPG (New Narrative Structures (source in the private research library)).
 - **The task graph before the map.** Write which task opens which, then place the stream,
   the wheel and the door so the ground explains the logic ([Dormans 2010](https://www.pcgworkshop.com/archive/dormans2010adventures.pdf)).
 - **Floating pieces.** Small scenes that wait for a state of the world (a fire low, a
-  night, a debt) rather than a place in a chain: storylets ([Failbetter](https://www.failbettergames.com/news/storynexus-developer-diary-2-fewer-spreadsheets-less-swearing), [Emily Short](https://emshort.blog/2019/11/29/storylets-you-want-them/)).
+  night, a debt) rather than a place in a chain: storylets (a design note on storylets (source in the private research library), [Emily Short](https://emshort.blog/2019/11/29/storylets-you-want-them/)).
 - **Three doors in.** The three wake pockets (and the races' lines) already sort the player at the start and meet
   at the bridge; an arc may open differently for each and close the same.
 - **History makes evidence, not truth.** Let events leave objects and accounts, and let
-  each speaker shape them; contradictions are the mystery ([Qud's histories](https://www.freeholdgames.com/papers/Generation_of_Mythic_Biographies_in_CavesofQud.pdf)). This is S2-S4.
+  each speaker shape them; contradictions are the mystery (Procedurally generated histories in a roguelike (source in the private research library)). This is S2-S4.
 - **Canon in three layers, for hundreds of creators.** The things anyone can see (props,
   places, how the world works) are fixed; the people (Maru, Pell, their voices) are held
   by their sheets; beliefs about the past are open, and may contradict each other as long
@@ -345,12 +343,12 @@ For the endless generated ground (DECISIONS 2026-10-17). Nothing here is built; 
 reading list for when generation starts.
 
 - **Roles bound at start.** Write the quest as roles (giver, place, object) with rules,
-  and bind them from the live world when it starts ([Nesmith on Skyrim's Radiant Story](https://gamesbeat.com/bethesdas-nesmith-reflects-on-the-difficult-birth-of-skyrims-radiant-story-system/)).
-  Fails when the jobs outnumber the stories: Bethesda kept its jobs to the people they
+  and bind them from the live world when it starts (Nesmith on the open-world fantasy RPG's Radiant Story (source in the private research library)).
+  Fails when the jobs outnumber the stories: the role-playing game's developer kept its jobs to the people they
   suit, wrote lines per voice, capped how often an event fires, and ended up writing
   many more pieces by hand.
 - **Reserve before you generate.** When the world is made, mark the places and objects a
-  future quest needs, so a player who arrives early does not break it ([Qud](https://ceur-ws.org/Vol-2862/paper5.pdf)).
+  future quest needs, so a player who arrives early does not break it (source in the private research library).
 - **A model writes the words, the code owns the quest.** Steps, rewards and completion
   come from a validated skeleton; a language model may only propose the two lines a giver
   says, for a person to review. Measured: about one generated quest description in five
@@ -398,10 +396,10 @@ for the one they must; the choice stays theirs (autonomy, the "Three needs" card
 **Here:** the small reward for coming back (the ladder's Day 2 rewards a return) pays on
 the first thing the player finishes, whatever it is. There is no list of the day's chores
 to clear first. **Fails when:** the reward needs one kind of play (then it is a chore
-again), or players hold back what they enjoy to save it for the next return. **Source:** Genshin Impact's
+again), or players hold back what they enjoy to save it for the next return. **Source:** the elemental open-world action RPG's
 Adventure Encounters: from Version 4.8, Encounter Points come from Archon, Character
 Story and Hangout quests, World Quests and events, under a daily limit
-([HoYoverse](https://genshin.hoyoverse.com/m/en/news/detail/124837)).
+(source in the private research library).
 
 ### Seven marks, with any gap between
 A larger reward waits at the seventh mark, and a day gives one mark at most, for any
@@ -410,8 +408,8 @@ days in a row means a week away costs nothing. **Here:** Maru cuts a notch in th
 post for the first quest the player finishes on a day; at the seventh he shows them where
 the ford can be crossed, a new way over (G4). **Fails when:** the player always picks the
 easiest task for the mark, or the seventh reward outshines the quests themselves.
-**Source:** Pokémon GO's Field Research: "one Stamp per day by completing at least one
-Field Research task", and a Research Breakthrough at seven ([Niantic](https://pokemongo.com/news/research)).
+**Source:** the location-based collection game's Field Research: "one Stamp per day by completing at least one
+Field Research task", and a Research Breakthrough at seven (the location-based game's developer (source in the private research library)).
 
 ### A neighbour's small favour
 The `errand`: a named neighbour asks a small thing for a small need, and pays in gold and
@@ -419,13 +417,13 @@ standing. **Why:** a person with a reason turns a delivery into a favour (relate
 and a favour can come back without pretending to be a story. **Here:** Pell's awning tore
 in the night wind. She needs reed that stayed dry, and hints that only the reed under the
 bridge arch did; she pays as an errand pays (G4), and the awning is mended the next time
-the player passes. **Where we differ:** Stardew Valley's Help Wanted notices are random,
+the player passes. **Where we differ:** the farming RPG's Help Wanted notices are random,
 pinned to a board and last two days; the valley's are asked face to face (a board as a
 menu is out, section 1) and they wait (G28). **Fails when:** the asks repeat word for
 word, or the favour is a count with no question (Click-until-done, G1). **Needs:** a
-repeat flag for errands (section 8). **Source:** Stardew Valley's Help Wanted quests,
+repeat flag for errands (section 8). **Source:** the farming RPG's Help Wanted quests,
 paid in "money and sometimes increased friendship with the quest giver", two days to
-finish ([wiki](https://stardewvalleywiki.com/Quests)).
+finish (source in the private research library).
 
 ### A place that heals when its set is full
 The `collection`: a set of different things, each placed in one spot in the world, each
@@ -436,8 +434,8 @@ smokehouse each want one kind of thing: a dried herb, a fired pot, a coil of rop
 filled shelf shows; with all of them full, the smokehouse is a dry place to spend a night
 out. **Fails when:** one rare thing holds up the whole set (G42), or the set is a
 tax on the bag. **Needs:** the set shown in one world place (section 8). **Source:**
-Stardew Valley's Community Center bundles, where a finished room's reward "sometimes
-benefits the entire community" ([wiki](https://stardewvalleywiki.com/Bundles)).
+The farming RPG's Community Center bundles, where a finished room's reward "sometimes
+benefits the entire community" (source in the private research library).
 
 ### A total that only grows
 Show what the player has done as a total that never goes down, never as a streak.
@@ -550,8 +548,8 @@ a use, never a quiz (G9, Quiz talk). **Here:** three waystones near the ruins, e
 what its sign means: one by a fire, one over a pit, one that shows only at dusk. A fourth
 stone carries all three signs and says where to stand at night. **Fails when:** the player
 needs notes outside the game, or a wrong reading gets no answer from the world (G7).
-**Source:** *Moondrop Isle*, whose shore kiosks "teach you a mysterious language" that
-later puzzles use ([IF forum guide](https://intfiction.org/t/moondrop-isle-explorers-guide/80508)).
+**Source:** an interactive fiction puzzle set on an island, whose shore kiosks "teach you a mysterious language" that
+later puzzles use (IF forum guide (source in the private research library)).
 
 ### A crossing that answers experiments
 A place with one hidden rule, where every try leaves a trace to learn from. **Why:** a
@@ -570,9 +568,9 @@ ruins burn blue on some nights? Dig the ash for what was burned, ask Pell who bo
 peat, keep watch at dusk, or try a handful of peat on the player's own fire. **Fails
 when:** the roads end in the same scene, or one is plainly the cheapest. **Needs:** a step
 met by any one of several actions (every step of a quest is required today) and, for the
-word with Pell, the persuasion step (section 8). **Source:** *Fallout: New Vegas*'s Beyond
-the Beef, loved for "the amount of different paths and outcomes"
-([r/patientgamers](https://www.reddit.com/r/patientgamers/comments/17dztgd/in_your_opinion_whats_the_greatest_sidequest_of/)).
+word with Pell, the persuasion step (section 8). **Source:** a branching investigation in a desert-set RPG
+that players praised for "the amount of different paths and outcomes"
+(source in the private research library).
 
 ### A room that remembers its owner
 Tell who someone was through what they left in a place: what they mended, what they kept
@@ -590,9 +588,9 @@ world feel whole. **Here:** under the bridge, a lantern still warm beside a seal
 has spoken of; a season later, when the seals open an arc, Maru asks whether anyone has
 been under the bridge, and a player who has gets another line (the world remembers small
 things, section 5). **Fails when:** the later story ignores it, or the early look gives
-the whole answer away (S6). **Source:** *Deus Ex*, where an optional trip into the sewers
+The whole answer away (S6). **Source:** an immersive sim, where an optional trip into the sewers
 meets "the main enemy faction ... hours before they enter the story properly", and "it
-even influences some dialogue later on" ([r/patientgamers](https://www.reddit.com/r/patientgamers/comments/17dztgd/in_your_opinion_whats_the_greatest_sidequest_of/)).
+even influences some dialogue later on" (source in the private research library).
 
 ### A grove that grows between visits
 Something the player planted or mended keeps growing between visits, and the change is
@@ -601,8 +599,8 @@ return is rewarded (G28), and the player's mark stays in the valley (STORY.md se
 **Here:** saplings set on a burnt slope are shoots on the next visit and a stand of young
 trees a season later. **Fails when:** the growth is a timer in front of something rare
 (G42), or what was planted can wither while the player is away (G28). **Source:**
-*Chrono Trigger*'s Fiona's Forest, a dead forest that "will take hundreds of years of
-labor to regrow" ([r/patientgamers](https://www.reddit.com/r/patientgamers/comments/17dztgd/in_your_opinion_whats_the_greatest_sidequest_of/)).
+*The time-travel party RPG*'s Fiona's Forest, a dead forest that "will take hundreds of years of
+labor to regrow" (source in the private research library).
 
 ### A settlement built from people
 One place grows a person at a time, each found through a different type of quest, and
@@ -611,8 +609,8 @@ play, and its people make it a home; spokes of different types keep the hand var
 every order (section 6). **Here:** the empty camp by the ford gains a potter (a riddle), a
 rope maker (a tending night) and a seed keeper (a discovery); each brings a stall or a
 recipe (G4). **Fails when:** a newcomer is a list of materials, or loses their voice once
-they arrive. **Source:** *Breath of the Wild*'s Tarrey Town, named among the greatest side
-quests on [r/patientgamers](https://www.reddit.com/r/patientgamers/comments/17dztgd/in_your_opinion_whats_the_greatest_sidequest_of/).
+they arrive. **Source:** a town-building quest in an open-world adventure, named among the greatest side
+quests in a player discussion (source in the private research library).
 
 ### The traveller on their own errand
 A traveller met again and again across the map, each time stuck on the way to a promise
@@ -622,9 +620,9 @@ traveller who holds the Waker belief (STORY.md section 3: "Nobody yet; a travell
 player"), met at the ruins, then the ford, then the night arch, carrying an ember to a
 camp nobody has lit; each meeting is a different type. **Fails when:** missing one meeting
 ends the arc without a word (a web, not a line: section 6), or every meeting is the same
-rescue. **Source:** *Dark Souls III*'s Siegward, "a character you run into all the time to
+rescue. **Source:** *the third stamina-based action RPG*'s Siegward, "a character you run into all the time to
 help him out of jams as he's trying to reach his destination and fulfill a promise to an
-old friend" ([r/patientgamers](https://www.reddit.com/r/patientgamers/comments/17dztgd/in_your_opinion_whats_the_greatest_sidequest_of/)).
+old friend" (source in the private research library).
 
 ### Local cases, one valley question
 Several quests each answer their own question, and what they turn up also feeds one
@@ -633,9 +631,9 @@ pattern pulls the player on, and no single case can settle a belief (S4). **Here
 missing bell, a buried road stone and a fire that burns blue each have a local answer;
 their marks fit Maru's reading and a Waker's alike, and the season asks which (S6).
 **Fails when:** a local case feels unfinished without the larger one, or the evidence
-points one way only (S4). **Source:** *Masks of Nyarlathotep* (Chaosium, 1984), local
-investigations in several cities that add up to one conspiracy; The Witcher 3, whose side
-quests "frequently cross paths with main quests" ([GDC Game Narrative Review](https://media.gdcvault.com/gdc2016/GameNarrativeReview/Haque_Game%20Narrative%20Review.pdf)).
+points one way only (S4). **Source:** a tabletop horror campaign (1984), local
+investigations in several cities that add up to one conspiracy; the third monster-hunting RPG, whose side
+quests "frequently cross paths with main quests" (GDC Game Narrative Review (source in the private research library)).
 
 ### A fair of different verbs
 A gathering where every stall is a different short test, so variety is the point of the
@@ -644,8 +642,8 @@ the next is a different kind. **Here:** a gathering at the fire on any night the
 calls it: split a log in three strikes (skill), cross the dark yard by sound alone (maze),
 carry an ember over the stepping stones without letting it die (tending); each stall pays
 in its own kind (G4). **Fails when:** every stall is the same timing test in other art, or
-a prize needs all of them. **Source:** the Stardew Valley Fair, with a slingshot game, a
-spinning wheel and a fortune teller among its stalls ([wiki](https://stardewvalleywiki.com/Stardew_Valley_Fair)).
+a prize needs all of them. **Source:** the farming RPG’s town fair, with a slingshot game, a
+spinning wheel and a fortune teller among its stalls (source in the private research library).
 
 **Not taken from the forums:** a stranger who leads the player to an ambush (*Gothic*, in
 the same Reddit thread): a fight and a theft (G35). A reunion that must happen in the last

@@ -355,7 +355,7 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
   }
 
   for (const c of Object.values(b.camps)) {
-    if (c.provides === undefined && c.bag_bonus === undefined) {
+    if (c.provides === undefined && c.bag_rows === undefined) {
       issues.push({
         file: at(c.id),
         where: 'camp',

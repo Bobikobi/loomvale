@@ -1,6 +1,6 @@
 # The rules of nature: scale, climate, season, weather and light
 
-The owner, 20.10: the world has to obey basic natural law. A tree is taller than a person, a wolf is not; a pastoral town is green and full, a desert village is yellow and bare; winter brings rain and wind, a clear summer day has no clouds; the light under trees is not the light in the open, and a character standing in shade is in shade. The measure he named for the look is Graveyard Keeper (section 9).
+The owner, 20.10: the world has to obey basic natural law. A tree is taller than a person, a wolf is not; a pastoral town is green and full, a desert village is yellow and bare; winter brings rain and wind, a clear summer day has no clouds; the light under trees is not the light in the open, and a character standing in shade is in shade. The measure he named for the look is the graveyard-management sim (section 9).
 
 This page gives those laws one home. It extends [STYLE.md](STYLE.md) (the grid, the proportions table 1b, shadows, the night, height, the depth cues), [ART_SYSTEM.md](ART_SYSTEM.md) (the light module, ramps per material and region, motion, composition) and [REACTIONS.md](REACTIONS.md) (weather by day, phase B). It repeats none of them. Where this page and one of them say the same thing, the older page rules until the owner picks here.
 
@@ -30,7 +30,7 @@ STYLE 1b gives the floor for trees, houses and props. This section adds what it 
 | Thing | Height in characters | Footprint (tiles) | Note |
 |---|---|---|---|
 | Adult | 1 | 1 x 1 | The measure |
-| Child | 0.6 to 0.7 | 1 x 1 | Head larger in proportion (a child's head is about a quarter of its height, an adult's a fifth to a sixth; Drakantos B pushes the adult toward 0.4, the owner's pick) |
+| Child | 0.6 to 0.7 | 1 x 1 | Head larger in proportion (a child's head is about a quarter of its height, an adult's a fifth to a sixth; the pixel-art MMO B pushes the adult toward 0.4, the owner's pick) |
 | Elder | 0.9, stooped | 1 x 1 | A stoop, not a smaller body |
 | Bird (sparrow, crow) | 0.1 to 0.15 | under a tile | Drawn at 16 to 24 px; its shadow on the ground is the depth cue |
 | Hare, cat, hen | 0.25 | 1 x 1 | |
@@ -156,11 +156,11 @@ The sheets were made on 21.10 with the L1 material look (the ladder's L1, since 
 
 What they do not show, on purpose: the final art (every prop is the ladder's script-drawn stand-in), the house's windows (lit in the stand-in at every hour), motion (rain, flakes and leaves stand still), and the night (decided, not reopened).
 
-## 9. The compass: Graveyard Keeper, and the honest distance
+## 9. The compass: the graveyard-management sim, and the honest distance
 
-The owner, 20.10: "the level of Graveyard Keeper 2, if not more". What that game does that the valley does not yet:
+On 20.10 the owner asked to match or exceed the reference’s atmosphere. The rows below compare its lighting and scenery with the valley.
 
-| Graveyard Keeper | The valley today | The path |
+| the graveyard-management sim | The valley today | The path |
 |---|---|---|
 | Painted pixel art: 8 to 12 steps per material, every prop hand-shaded, texture on every surface | 16 px sprites in the 32 core colours, a median of 3 colours per tile sprite (#230's count) | The 64 px redraw waves in ramps (L1) |
 | A real light layer: a coloured day cycle, every lamp a soft pool, the night blue and the fire orange on the walls | Night at 50% in the live game, two-step pools, no hour tints by day (#241: four of five hours are the same picture) | The light module (built) with L2's tints and the four-step pools |
@@ -213,7 +213,7 @@ What the ramp check measures, restated (for the owner reading its numbers): that
 
 ## Sources
 
-- The owner, 20.10: natural law for the look; Graveyard Keeper as the measure.
+- The owner, 20.10: natural law for the look; the graveyard-management sim as the measure.
 - [STYLE.md](STYLE.md) 1b, 3 to 7; [ART_SYSTEM.md](ART_SYSTEM.md) 2 to 5, 8; [REACTIONS.md](REACTIONS.md) phase B and C, Q1, Q2; [OPEN_WORLD.md](OPEN_WORLD.md) G51, G57, the landmark per region; [GAME_RULES.md](GAME_RULES.md) G28, G29, G42, G47, G48, G59.
 - DECISIONS 2026-10-09 (seasons, the real year), 2026-10-18 (the compass, shadows, the night, the cues, 64 px), 2026-10-19 (fog yes, weather never touches a fire), 2026-10-20 (the art system, the ramp rule, the light module).
 - Pull requests #204, #205, #215, #230, #234, #238, #241.

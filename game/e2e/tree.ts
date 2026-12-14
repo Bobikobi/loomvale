@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
 import { bigTree } from '../../tools/test/helpers/bigtree';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { panBudget } from './pan-budget';
+import { panFailure } from './pan-budget';
 import { PHONE_3X } from './viewports';
 import { TAKE_GROUND, seedQuery } from './wakes';
 
@@ -368,34 +368,46 @@ async function desktop(page: Page, url: string): Promise<void> {
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) >= 0.9`, 'the wheel to zoom in on the big tree');
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.drawn) < ${total}`, 'only the nodes on screen drawn');
   await page.eval(`(() => {
-    const v = document.querySelector('.tree-view');
-    v.dataset.drawMax = '0';
     window.__frames = [];
     let last = performance.now();
-    const tick = (t) => { window.__frames.push(t - last); last = t; if (!window.__stopFrames) requestAnimationFrame(tick); };
+    const tick = (t) => {
+      if (window.__stopFrames) return;
+      window.__frames.push(t - last);
+      last = t;
+      requestAnimationFrame(tick);
+    };
     window.__stopFrames = false;
     requestAnimationFrame(tick);
   })()`);
-  // the page's own frame clock first, at rest: a headless Chrome on a busy or idle machine may tick far
-  // slower than 60 a second, and the pan is held to that clock, not to a number the machine cannot keep
-  await page.waitFor(`window.__frames.length > 8`, 'frames at rest');
-  const rest = await page.eval<number[]>(`window.__frames.slice(1)`);
-  await page.eval(`window.__frames = []`);
+  // Record the page's frame pace at rest and during the drag. Software CI can change pace between these samples.
+  await page.waitFor(`window.__frames.length > 8`, 'frames at rest', 15_000, false);
+  const { rest, cam } = await page.eval<{ rest: number[]; cam: string }>(`(() => {
+    const v = document.querySelector('.tree-view');
+    const rest = window.__frames.slice(1);
+    window.__frames = [];
+    delete v.dataset.drawMax;
+    return { rest, cam: v.dataset.cam };
+  })()`);
   await drag(page, false, { x: view.x + 30, y: view.y + 85 }, { x: 600, y: 300 }, 40);
-  await sleep(100);
+  // Let the last queued redraw run and record at least one complete pan interval.
+  await page.eval(`(() => {
+    const finish = () => {
+      if (window.__frames.length < 2) requestAnimationFrame(finish);
+      else window.__stopFrames = true;
+    };
+    requestAnimationFrame(finish);
+  })()`);
+  await page.waitFor(`window.__stopFrames && document.querySelector('.tree-view').dataset.cam !== ${JSON.stringify(cam)}`, 'the big tree to draw at its panned position', 15_000, false);
   const perf = await page.eval<{ frames: number[]; drawMax: number; drawn: number }>(`(() => {
-    window.__stopFrames = true;
     const v = document.querySelector('.tree-view');
     return { frames: window.__frames.slice(1), drawMax: Number(v.dataset.drawMax), drawn: Number(v.dataset.drawn) };
   })()`);
   const medianOf = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
   const median = medianOf(perf.frames);
   const atRest = medianOf(rest);
-  // the draw itself is held to a frame; the frames while panning to the clock at rest (pan-budget.ts: a slow runner is judged in whole frames)
-  const budget = panBudget(atRest);
-  if (perf.drawMax > 30) throw new Error(`a pan draw of the big tree took ${perf.drawMax} ms`);
-  if (median > budget) throw new Error(`the big tree pans at a median frame of ${median.toFixed(1)} ms, ${atRest.toFixed(1)} ms at rest, limit ${budget.toFixed(1)} ms`);
   log(`${total} nodes: shown in ${first} ms, a full draw ${full} ms; panning ${perf.drawn} on screen, longest draw ${perf.drawMax} ms, median frame ${median.toFixed(1)} ms (${atRest.toFixed(1)} ms at rest)`);
+  const failure = panFailure(atRest, median, perf.drawMax, process.env.E2E_GPU === '1');
+  if (failure) throw new Error(failure);
   hadNoErrors(page);
 }
 

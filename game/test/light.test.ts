@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
   DUSK, HEAD_GLOW, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
+  NIGHT_LAYERS,
+  paintedFogDepth,
   paintedPoolTexel,
   paintedPoolStep,
   PAINTED_LIGHTS,
@@ -14,9 +18,11 @@ import {
   poolGain,
   poolRadiusArt,
   poolTexelValue,
+  heldPoolAt,
 } from '../src/light.js';
-import { FIGURE_ART_H, lstar } from '../src/contact.js';
+import { FIGURE_ART_H, lstar, standSole } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
+import { SQUASH } from '../src/ring.js';
 import lightTables from '../src/painted-light.json';
 import params from '../../content/core/params.json';
 
@@ -160,7 +166,9 @@ describe('the lighting ladder (LIGHTING.md, C)', () => {
   test('the pool keeps the four steps and the dither it was picked with', () => {
     expect(POOL_STEPS.map((s) => [s.edge, s.tint, s.pct])).toEqual([[0.25, 0xf8de62, 24], [0.5, 0xeda83a, 18], [0.75, 0xeda83a, 12], [1, 0xb8661f, 8]]);
     expect(POOL_DITHER).toBe(0.03);
-    expect(POOL_RADIUS).toEqual({ lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.625] });
+    expect(POOL_RADIUS).toEqual({ lamp: [1.5, 1.5], fire: [2, 2], window: [1, 0.5] });
+    // a window's pool lies on the ground at the game's slant, the one every ellipse on the ground keeps
+    expect(POOL_RADIUS.window[1] / POOL_RADIUS.window[0]).toBe(SQUASH);
     expect(HEAD_GLOW.steps).toEqual([{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }]);
   });
 
@@ -365,10 +373,11 @@ describe('the lantern on a painted land: light, not paint', () => {
       for (let x = 0; x < 2 * c; x++) {
         const f = paintedPoolTexel(x, y, c);
         seen.add(f);
-        const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+        // the distance on the ground: the pool lies at the camera's slant (SQUASH)
+        const d = Math.hypot(x + 0.5 - c, (y + 0.5 - c) / SQUASH);
         if (d > R) expect(f).toBe(0);
         // the middle of one boundary's band, which wanders with the angle: both levels appear
-        const edge = PAINTED_POOL.edges[3]! * R + poolJitter(3, Math.atan2(y + 0.5 - c, x + 0.5 - c));
+        const edge = PAINTED_POOL.edges[3]! * R + poolJitter(3, Math.atan2((y + 0.5 - c) / SQUASH, x + 0.5 - c));
         if (d > edge - PAINTED_POOL.band / 2 - 0.5 && d <= edge - PAINTED_POOL.band / 2 + 0.5) {
           inBand++;
           if (f === PAINTED_POOL.levels[4]) broken++;
@@ -574,5 +583,110 @@ describe('the wash walks the ring of keys without a copy', () => {
   ];
   test.each(tables.map((t, i) => [i, t] as const))('table %i: every minute and some between, the same as the copy', (_i, table) => {
     for (let m = -30; m < 1500; m += 0.5) expect(washAt(table, m)).toEqual(washRing(table, m));
+  });
+});
+
+describe('the night fog lies over the light pool, never under its lift (#1204, 4b: the glow left of the camp fire)', () => {
+  test('the painted fog stands over the pool, and over every piece on the land', () => {
+    expect(NIGHT_LAYERS.fog).toBeGreaterThan(NIGHT_LAYERS.pool);
+    expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
+  });
+
+  test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
+    const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
+    // the land's fog and the lit fog's quads (fogLitQuad, each map unit's too)
+    expect(src.match(/setDepth\(paintedFogDepth\(\)\)/g)?.length).toBe(2);
+    expect(src).not.toMatch(/setDepth\(f?y \+ \d+\)/);
+  });
+});
+
+describe('the lit pool shows no dot grid (track #1204, the manager\'s measure)', () => {
+  // the light of a flat ground at the step's level: the night's base plus the lamp's share, averaged over the channels
+  const lightOf = (f: number) => PAINTED_POOL.nominalBase.reduce((s, b, i) => s + b + PAINTED_POOL.lamp[i]! * f, 0) / 3;
+
+  test('two neighbouring steps differ by less than a tenth of the brighter one\'s light (the outermost, into the dark, by less than 0.12)', () => {
+    const levels = [...PAINTED_POOL.levels, 0];
+    for (let i = 0; i + 1 < levels.length; i++) {
+      const jump = (lightOf(levels[i]!) - lightOf(levels[i + 1]!)) / lightOf(levels[i]!);
+      expect(jump).toBeLessThan(i + 2 === levels.length ? 0.12 : 0.1);
+    }
+  });
+
+  test('the dither between steps is a narrow seam: under an eighth of the pool\'s texels stand alone among their neighbours (develop had 0.27)', () => {
+    const R = poolRadiusArt();
+    const size = 2 * Math.ceil(R) + 4;
+    const c = size / 2;
+    let alone = 0;
+    let n = 0;
+    for (let y = 1; y < size - 1; y++) {
+      for (let x = 1; x < size - 1; x++) {
+        if (Math.hypot(x + 0.5 - c, y + 0.5 - c) > R) continue;
+        n++;
+        const v = paintedPoolTexel(x, y, c, R);
+        const odd = [paintedPoolTexel(x - 1, y, c, R), paintedPoolTexel(x + 1, y, c, R), paintedPoolTexel(x, y - 1, c, R), paintedPoolTexel(x, y + 1, c, R)].filter((q) => q !== v).length;
+        if (odd >= 3) alone++;
+      }
+    }
+    expect(alone / n).toBeLessThan(0.125);
+  });
+});
+
+describe('the night pool lies at the camera\'s slant (track #1204; the camera rule, DECISIONS 2026-12-07)', () => {
+  test('the stamp is SQUASH as tall as it is wide, 0.50 within 0.02, and reaches the full radius across (P6, a world distance)', () => {
+    const R = poolRadiusArt();
+    const size = 2 * Math.ceil(R) + 4;
+    const c = size / 2;
+    // the shape of each step's whole area (its spread down over its spread across), averaged over the steps: each boundary wanders with a phase of its own (poolJitter),
+    // which leaves a single step 0.45 to 0.53, and the steps together the ground's ellipse; and the farthest lit texel across
+    const ratios: number[] = [];
+    let across = 0;
+    for (let i = 0; i < PAINTED_POOL.edges.length; i++) {
+      let sxx = 0;
+      let syy = 0;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const k = paintedPoolStep(x, y, c, R);
+          if (k === 0 || k > i + 1) continue;
+          const dx = x + 0.5 - c;
+          const dy = y + 0.5 - c;
+          sxx += dx * dx;
+          syy += dy * dy;
+          if (Math.abs(dy) < 1) across = Math.max(across, Math.abs(dx));
+        }
+      }
+      ratios.push(Math.sqrt(syy / sxx));
+    }
+    expect(Math.abs(ratios.reduce((p, q) => p + q, 0) / ratios.length - 0.5)).toBeLessThanOrEqual(0.02);
+    // the outermost step ends at 0.94 of the radius plus its wander; the ground past the radius is never lit
+    expect(across).toBeGreaterThan(0.94 * R - 8);
+    expect(across).toBeLessThanOrEqual(R);
+    expect(SQUASH).toBe(0.5);
+  });
+});
+
+describe('the pool of a light she holds lies on the ground under it (track #1204, the manager at 1:1)', () => {
+  test('its centre is her sole, not her hand: held at hand height, the pool still lies at the feet', () => {
+    // her sole at world y 300.3 on a grid of 4 steps a world px; the lantern hangs at her hand, 10 world px up, which is the light's height and not the pool's place
+    const at = heldPoolAt(123.4, 300.3, 4);
+    expect(at).toEqual({ x: 123.5, y: 300.25 });
+    expect(Math.abs(at.y - 300.3)).toBeLessThanOrEqual(1 / 8);
+  });
+});
+
+describe('the held light\'s pool does not bob while she walks (track #1204, the manager)', () => {
+  test('over a whole walk cycle the pool centre moves by at most 1 art px from frame to frame against her ground point', () => {
+    // the lowest drawn rows of an old walk sheet's frames (human_down: 91 to 107), 22.336 world px a 128 px frame, 4 art px a world px
+    const bottoms = [107, 99, 91, 99, 107, 100, 92, 100];
+    const scale = 22.336 / 128;
+    const ground = 300;
+    const soles = bottoms.map((b) => b + 0.7);
+    // the sole is the sheet's, not the frame's: read with the cycle starting at any frame (the one on screen), it is the same, the middle of the frames' soles
+    const stand = standSole(soles);
+    expect(stand).toBeCloseTo(100.2, 9);
+    for (let k = 0; k < soles.length; k++) expect(standSole([...soles.slice(k), ...soles.slice(0, k)])).toBe(stand);
+    expect(standSole([...soles].reverse())).toBe(stand);
+    // read per frame instead, it would bob by more than the bar
+    const perFrame = bottoms.map((b) => heldPoolAt(100, ground + (b + 0.7 - 94.7) * scale, 4).y * 4);
+    expect(Math.max(...perFrame) - Math.min(...perFrame)).toBeGreaterThan(1);
   });
 });

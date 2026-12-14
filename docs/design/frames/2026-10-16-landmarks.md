@@ -11,7 +11,7 @@ Sizes are in game pixels unless marked CSS px. On a phone the game draws one gam
 
 1. **control**: B2 and the one mist, with nothing beyond. Past the map's west edge (screen x 0-115) lies a band of the kind the draft calls a fog band, drawn as B2's far mist: 15 of 16 game pixels, over the band's ground. Near a border B2's two criteria meet (no mist within 5 tiles, at least 90% at the border), and here the border wins, so the dark starts 2.5 tiles from the player, right past the valley's forest. This is also how the world's edge looks with B2 alone (D1's option 2): the same as a band that will lift.
 2. **smoke**: as 1, plus one landmark above the mist: a column of smoke in the band, 4 tiles tall, rising out of the mist in single puffs and bending a little at its top. Its middle is level with the player, about 4.5 tiles due west of them and 2 tiles past the map's edge, and its source is not shown. In the build a landmark sits at its true place when that is inside the view, and at the view's edge in its direction when it is not. A band is at least half a view deep, so a landmark past one is never inside a phone's view: the still shows that edge place.
-3. **edge**: as 1 on the valley's side; only the band strip changes, to the grid's outer edge, which never lifts. The land ends at a lip on the band's first tile (screen x 83-115): earth and stone one tile wide (wood, wood2, grey, grey2), lit along its outer side by a line of paper one game pixel wide, and broken every 2 to 4 tiles so it reads as ground, not a wall. Past the lip the mist has nothing under it: every game pixel is mist, ink2 with grey streaks 1 game pixel tall and 6 to 16 long running outward, as if the mist pours off the edge (Valheim's world-edge waterfall seen from above), and ink in the 2 game pixels under the lip as its shadow.
+3. **edge**: as 1 on the valley's side; only the band strip changes, to the grid's outer edge, which never lifts. The land ends at a lip on the band's first tile (screen x 83-115): earth and stone one tile wide (wood, wood2, grey, grey2), lit along its outer side by a line of paper one game pixel wide, and broken every 2 to 4 tiles so it reads as ground, not a wall. Past the lip the mist has nothing under it: every game pixel is mist, ink2 with grey streaks 1 game pixel tall and 6 to 16 long running outward, as if the mist pours off the edge (the biome-based survival game's world-edge waterfall seen from above), and ink in the 2 game pixels under the lip as its shadow.
 
 Why smoke for the landmark:
 
@@ -21,7 +21,7 @@ Why smoke for the landmark:
 - The valley's houses already smoke (`game/src/scenes/world.ts:670`), so a far column says people and a place without a word (pillar 2).
 - It needs no new art and stays on the palette.
 
-Why a lip over the open sea (OSRS's edge):
+Why a lip over the open sea (the classic quest-focused MMO's edge):
 
 - Water already means a promise: the draft's river border, where a crossing can come. Border water is at most 4 tiles wide, and wider water waits on this call.
 - A forest means the wall a clearing quest can open.
@@ -103,7 +103,7 @@ Its costs:
 
 ## The 3D client
 
-The 3D client already sees far: its day fog (`FogExp2` at 0.009, `game/src/play3d/scenery.ts:739`) keeps half of a thing's colour up to about 92 units, and its far plane is at 160 (`game/src/play3d/world3d.ts:221`); B2 is not defined there. A landmark would be a real column of smoke, made of particles at its true place with fog turned off on its material, and past the far plane a card on the sky at its bearing. The edge would be a real drop with a sheet of mist falling over it, the Valheim waterfall itself. Nothing of it is captured here.
+The 3D client already sees far: its day fog (`FogExp2` at 0.009, `game/src/play3d/scenery.ts:739`) keeps half of a thing's colour up to about 92 units, and its far plane is at 160 (`game/src/play3d/world3d.ts:221`); B2 is not defined there. A landmark would be a real column of smoke, made of particles at its true place with fog turned off on its material, and past the far plane a card on the sky at its bearing. The edge would be a real drop with a sheet of mist falling over it, the biome-based survival game waterfall itself. Nothing of it is captured here.
 
 ## After the pick
 

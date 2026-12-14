@@ -30,6 +30,9 @@
   --ui-metal-bevel: inset 1px 1px 0 var(--ui-gold-6), inset -1px -1px 0 var(--ui-gold-1);
   --ui-metal-lettering: -1px -1px 0 var(--ui-gold-3), 1px 1px 0 var(--ui-gold-1);
   --ui-cast-lettering: -1px -1px 0 var(--ui-gold-7), 1px 1px 0 var(--ui-gold-3);
+  /* cut letters (the owner, 08.12: the type is too flat): the cut's own shade above, the lit lip below */
+  --ui-engrave-dark: 0 -1px 0 black, 0 1px 0 var(--ui-gold-2);
+  --ui-engrave-gold: 0 -1px 0 color-mix(in srgb, black 55%, transparent), 0 1px 0 var(--ui-gold-7);
 
   /* the paper's softer word (11.2:1 on the black) and the grain's raised fleck, a pressed socket */
   --ui-paper-soft: #c6cad6;

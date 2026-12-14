@@ -7,6 +7,20 @@
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
  *
+ * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
+ * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
+ * line reports the step in art px, as a share of her standing height, and the steps a second (no bar: the owner picks the
+ * tempo). Side views and clips that name no view keep the bar. The record says where the view came from (`view_from`).
+ *
+ * A crop or cut of a gated clip (the form the owner's cards take) is gated in the derived mode:
+ *   pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...]
+ *                            [--start s] [--ignore x,y,w,h]...
+ * `--crop` is the window of the parent (its pixels), `--scale` the nearest-neighbour enlargement, `--at` where the piece sits in
+ * the cut (a side-by-side has one part per parent), `--start` the parent's second the cut begins at, `--ignore` a box of the
+ * cut (a label, a divider) left out of the comparison. Twelve sampled frames must equal the parent's; each parent must have
+ * a passing record written for the very file it holds now (`clip_sha256`). The record carries the parents' verdicts and paths;
+ * the length and the size are the parent's.
+ *
  * The render meta (a field a check needs and does not find fails it):
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
  *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), or `none` for a
@@ -23,6 +37,7 @@
  *   compare                      what the clip stands beside (or `--compare`)
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -31,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { type Bundle, type Hazard, hazardsOf } from '@game/kernel';
 import { PNG } from 'pngjs';
 
-import { KIT_ART_PX } from '../../game/src/contact';
+import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
@@ -51,6 +66,8 @@ const ORDER = 'the order of 2026-12-08';
 export interface Check {
   id: string;
   pass: boolean;
+  /** A line that reports and holds no bar (printed INFO); it never fails the clip unless its own data is missing. */
+  info?: boolean;
   value: unknown;
   bar: unknown;
   source: string;
@@ -69,7 +86,27 @@ export interface ClipMeta {
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
   compare?: string;
+  /** Where the clip looks from: `front` or `back` (in place, slides by construction), or `side`. Absent keeps the strict bar. */
+  view?: string;
+  /** Steps in one cycle; two (left and right) when absent. */
+  steps_per_cycle?: number;
+  /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
+  standing_height_art_px?: number;
 }
+
+export const VIEWS = ['front', 'back', 'side'] as const;
+
+/** The view a clip names, from its meta or from `--view`, and which of the two said it; an error when the two disagree. */
+export function resolveView(meta: ClipMeta | undefined, flag: string | undefined): { view?: string; from?: 'meta' | 'flag'; error?: string } {
+  const named = typeof meta?.view === 'string' ? meta.view : undefined;
+  if (named !== undefined && flag !== undefined && named !== flag) return { error: `the meta says view "${named}" and --view says "${flag}"` };
+  if (named !== undefined) return { view: named, from: 'meta' };
+  if (flag !== undefined) return { view: flag, from: 'flag' };
+  return {};
+}
+
+/** The hash of a clip's bytes: a record names the file it was written for. */
+export const sha256File = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 export const gatePath = (clip: string): string => `${clip}.gate.json`;
 export const sheetPath = (clip: string): string => `${clip}.sheet.png`;
@@ -127,7 +164,7 @@ export function gamePace(body: string | undefined): { ms: number; source: string
 const near = (a: number, b: number, share: number): boolean => Math.abs(a - b) <= share * b + 1e-9;
 
 /** The checks that read the meta alone. */
-export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[] {
+export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => void checks.push({ id, pass, value: value ?? 'missing', bar, source });
@@ -135,6 +172,20 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
   add('camera', num(meta.elev_deg) && Math.abs(meta.elev_deg - CAMERA_DEG) < 1e-6, meta.elev_deg, Number(CAMERA_DEG.toFixed(4)), `asin(SQUASH), ${at('game/src/ring.ts', 'export const SQUASH')}`);
   add('art-px-scale', meta.art_px_scale === KIT_ART_PX, meta.art_px_scale, KIT_ART_PX, at('game/src/contact.ts', 'export const KIT_ART_PX'));
   if (body === 'none') return checks;
+
+  const { view, from, error: viewError } = resolveView(meta, viewFlag);
+  if (viewError) add('view', false, viewError, 'one view, named once', 'the ruling of 2026-12-13 (DECISIONS)');
+  else if (view !== undefined && !(VIEWS as readonly string[]).includes(view)) add('view', false, view, VIEWS.join(', '), 'the ruling of 2026-12-13 (DECISIONS)');
+  else if (view !== undefined) {
+    checks.push({ id: 'view', pass: true, info: true, value: { view, from }, bar: 'what the clip names; a side walk passed as front shows here',
+      source: 'the ruling of 2026-12-13 (DECISIONS), amends 2026-12-08' });
+  }
+  /** A planted foot of an in-place front or back cycle slides by construction: its numbers are reported, no bar holds. */
+  const inPlace = view === 'front' || view === 'back';
+  const addFoot = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => {
+    if (!inPlace) return add(id, pass, value, bar, source);
+    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar: an in-place ${view} cycle slides by construction (the strict bar stays for side views: ${bar})`, source });
+  };
 
   const game = gamePace(body);
   if ('why' in game) {
@@ -154,7 +205,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
-  add('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
+  addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
 
@@ -164,9 +215,24 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body): Check[
     ? [...new Set([...Object.keys(given), ...strides.map(([foot]) => foot).filter((foot) => foot !== 'stride')])].map((foot) => [foot, given[foot]])
     : [['every foot', given]];
   const drifts = moves.map(([foot, d]) => [foot, num(d) && d >= 0 && positive(ground) ? d / ground : undefined] as const);
-  add('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
+  addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
+
+  if (inPlace) {
+    const perCycle = meta.steps_per_cycle ?? 2;
+    const steps = positive(cycle) && positive(perCycle) ? (perCycle * 1000) / cycle : undefined;
+    const height = positive(meta.standing_height_art_px) ? meta.standing_height_art_px : body?.startsWith('figure-') ? FIGURE_ART_H : undefined;
+    const step = steps !== undefined && positive(ground) ? ground / steps : undefined;
+    const round = (v: number, d: number): number => Number(v.toFixed(d));
+    checks.push({ id: 'cadence', pass: step !== undefined && steps !== undefined, info: true,
+      value: step === undefined || steps === undefined ? 'missing' : {
+        cycle_ms: cycle, steps_per_cycle: perCycle, steps_per_s: round(steps, 2), step_art_px: round(step, 1),
+        standing_height_art_px: height ?? 'not named', ...(height === undefined ? {} : { step_share_of_height: round(step / height, 3) }),
+      },
+      bar: 'open until the owner picks the tempo (long slow steps or short quick ones)',
+      source: `ground speed over steps a second; height ${at('game/src/contact.ts', 'export const FIGURE_ART_H')}; the ruling of 2026-12-13 (DECISIONS)` });
+  }
 
   const samples = Array.isArray(meta.heading_samples) ? meta.heading_samples : undefined;
   const errors = samples?.map((s) => (num(s?.heading_deg) && num(s?.facing_deg) ? Math.abs(((((s.heading_deg - s.facing_deg) % 360) + 540) % 360) - 180) : Number.NaN));
@@ -187,13 +253,16 @@ export interface ClipInfo {
   width: number;
   height: number;
   seconds: number;
+  fps?: number;
 }
 
 export function probe(clip: string): ClipInfo {
-  const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', clip], { encoding: 'utf8' }));
+  const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate:format=duration', '-of', 'json', clip], { encoding: 'utf8' }));
   const stream = out.streams?.[0];
   if (!stream) throw new Error(`no video stream in ${clip}`);
-  return { width: stream.width, height: stream.height, seconds: Number(out.format.duration) };
+  const [num, den] = String(stream.r_frame_rate ?? '').split('/').map(Number);
+  const fps = num && den ? num / den : undefined;
+  return { width: stream.width, height: stream.height, seconds: Number(out.format.duration), ...(fps ? { fps } : {}) };
 }
 
 export function checkClip({ width, height, seconds }: ClipInfo): Check[] {
@@ -247,42 +316,221 @@ export function writeSheet(clip: string, info: ClipInfo, out = sheetPath(clip)):
   }
 }
 
-const USAGE = 'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--compare <what it is compared with>]';
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
-export function main(argv: string[]): number {
+export interface DerivedPart {
+  parent: string;
+  crop: Box;
+  scale: number;
+  at: { x: number; y: number };
+}
+
+export interface DerivedSpec {
+  parts: DerivedPart[];
+  start: number;
+  ignore: Box[];
+}
+
+/**
+ * How a cut must equal its parent: twelve frames spread over the cut, the centre of every enlarged block against the parent's own pixel.
+ * Measured on all 135 frames of the r7d card cuts (13.12, label box left out): the encodes of a true cut leave at most 0.93% of the
+ * pixels more than 64 levels off; a cut from the other clip of the same walk (same route, seed and hour: only her body differs) 2.5% on
+ * average and 5.3% at most, and 29 of its 135 frames sit under 1.5% where her pose is the same. The bar sits between; twelve frames
+ * spread over the cut must all pass, so one frame with a shared pose cannot pass a wrong parent (DECISIONS 2026-12-13).
+ */
+export const DERIVED = { frames: 12, pixelDiff: 64, share: 0.015, measuredTrueMax: 0.0093, measuredOtherMean: 0.025 } as const;
+
+/** The frames numbered `indices` (ascending) counted from the first frame at or after `start` seconds, the way `ffmpeg -ss start -i clip` begins a cut. */
+function framesAt(clip: string, start: number, indices: number[], info: ClipInfo): Buffer[] {
+  const size = info.width * info.height * 3;
+  const pick = indices.map((n) => `eq(n\\,${n})`).join('+');
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-ss', start.toFixed(4), '-i', clip, '-vf', `select='${pick}'`, '-fps_mode', 'passthrough', '-frames:v', String(indices.length),
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: size * indices.length + 1024 });
+  if (raw.length < size * indices.length) throw new Error(`${clip} has no frame ${indices[indices.length - 1]} after ${start} s`);
+  return indices.map((_, i) => raw.subarray(i * size, (i + 1) * size));
+}
+
+const inside = (b: Box, x: number, y: number): boolean => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+
+/** The share of pixels of the part's piece that differ from the parent's by more than DERIVED.pixelDiff, ignoring the named boxes of the cut. */
+export function mismatch(child: Buffer, childInfo: ClipInfo, parent: Buffer, parentInfo: ClipInfo, part: DerivedPart, ignore: Box[]): number {
+  const half = Math.floor(part.scale / 2);
+  let bad = 0;
+  let total = 0;
+  for (let j = 0; j < part.crop.h; j++) {
+    for (let i = 0; i < part.crop.w; i++) {
+      const cx = part.at.x + i * part.scale + half;
+      const cy = part.at.y + j * part.scale + half;
+      if (ignore.some((b) => inside(b, cx, cy))) continue;
+      total++;
+      const c = (cy * childInfo.width + cx) * 3;
+      const p = ((part.crop.y + j) * parentInfo.width + part.crop.x + i) * 3;
+      const diff = Math.max(Math.abs(child[c]! - parent[p]!), Math.abs(child[c + 1]! - parent[p + 1]!), Math.abs(child[c + 2]! - parent[p + 2]!));
+      if (diff > DERIVED.pixelDiff) bad++;
+    }
+  }
+  return total === 0 ? 1 : bad / total;
+}
+
+export interface Derived {
+  checks: Check[];
+  parents: { path: string; pass: boolean; clip_sha256?: string; checks?: unknown }[];
+}
+
+/** What a crop or cut of gated clips must show: every parent's passing record for the file it is now, the window inside them, and the frames. */
+export function checkDerived(child: string, spec: DerivedSpec): Derived {
+  const childInfo = probe(child);
+  const fps = childInfo.fps ?? 30;
+  const parents = spec.parts.map((part) => {
+    const info = probe(part.parent);
+    const record = (() => {
+      try {
+        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown };
+      } catch {
+        return undefined;
+      }
+    })();
+    const sha = sha256File(part.parent);
+    const why = record === undefined ? 'no record' : record.pass !== true ? 'its record fails' : record.clip_sha256 === undefined ? 'its record holds no clip_sha256: run clip:gate on it again'
+      : record.clip_sha256 !== sha ? 'its record was written for another file' : undefined;
+    return { part, info, sha, record, why };
+  });
+  const checks: Check[] = [];
+  checks.push({ id: 'parent-gate', pass: parents.every((p) => p.why === undefined), bar: 'every parent has a passing record written for the file it is now',
+    value: parents.map((p) => ({ path: p.part.parent, ...(p.why === undefined ? { pass: true } : { pass: false, why: p.why }) })), source: 'the ruling of 2026-12-13 (DECISIONS)' });
+
+  const problems: string[] = [];
+  for (const { part, info } of parents) {
+    const { crop, scale, at: place } = part;
+    if (crop.x + crop.w > info.width || crop.y + crop.h > info.height) problems.push(`${part.parent}: the crop is outside the clip`);
+    if (place.x + crop.w * scale > childInfo.width || place.y + crop.h * scale > childInfo.height) problems.push(`${part.parent}: the piece is outside the cut`);
+    if (spec.start + childInfo.seconds > info.seconds + 1 / fps) problems.push(`${part.parent}: the cut runs past the parent (${spec.start} + ${childInfo.seconds.toFixed(2)} s > ${info.seconds.toFixed(2)} s)`);
+  }
+  checks.push({ id: 'window', pass: problems.length === 0, value: problems.length === 0 ? { start_s: spec.start, cut_s: Number(childInfo.seconds.toFixed(2)) } : problems,
+    bar: 'the crop, the piece and the time lie inside the parent and the cut', source: 'the ruling of 2026-12-13 (DECISIONS)' });
+
+  const worst = parents.map(() => ({ share: 0, at: 0 }));
+  if (problems.length === 0) {
+    const total = Math.round(childInfo.seconds * fps);
+    const indices = [...new Set(Array.from({ length: DERIVED.frames }, (_, n) => Math.min(total - 1, Math.floor(((n + 0.5) * total) / DERIVED.frames))))];
+    const frames = framesAt(child, 0, indices, childInfo);
+    parents.forEach(({ part, info }, i) => {
+      const theirs = framesAt(part.parent, spec.start, indices, info);
+      indices.forEach((k, n) => {
+        const share = mismatch(frames[n]!, childInfo, theirs[n]!, info, part, spec.ignore);
+        if (share > worst[i]!.share) worst[i] = { share, at: Number(((k + 0.5) / fps).toFixed(2)) };
+      });
+    });
+  }
+  checks.push({ id: 'frames-match', pass: problems.length === 0 && worst.every((w) => w.share <= DERIVED.share),
+    value: problems.length > 0 ? 'not compared' : parents.map(({ part }, i) => ({ parent: part.parent, worst_share: Number(worst[i]!.share.toFixed(4)), at_s: worst[i]!.at })),
+    bar: `at most ${DERIVED.share * 100}% of the pixels more than ${DERIVED.pixelDiff} levels off the parent's, at ${DERIVED.frames} frames over the cut`,
+    source: 'DERIVED, measured on the r7d card (DECISIONS 2026-12-13)' });
+  return { checks, parents: parents.map(({ part, sha, record, why }) => ({ path: part.parent, pass: why === undefined, clip_sha256: sha, checks: record?.checks })) };
+}
+
+const boxOf = (text: string | undefined, name: string): Box => {
+  const n = (text ?? '').split(',').map((v) => (/^\d+$/.test(v.trim()) ? Number(v) : Number.NaN));
+  if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2]! <= 0 || n[3]! <= 0) throw new Error(`${name} wants x,y,w,h in whole pixels (got "${text}")`);
+  return { x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]! };
+};
+
+const USAGE = [
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>]',
+  '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
+].join('\n');
+
+/** The command line, or the reason it cannot be read. */
+function parseArgs(argv: string[]): { clip: string; flags: Record<string, string>; spec?: DerivedSpec } {
   const flags: Record<string, string> = {};
   const rest: string[] = [];
+  const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
+  const ignore: Box[] = [];
+  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore'];
+  const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
-    if (a === '--meta' || a === '--body' || a === '--compare') {
+    if (valued.includes(a)) {
       const v = argv[++i];
-      if (v === undefined) return console.error(USAGE), 2;
-      flags[a.slice(2)] = v;
-    } else if (a.startsWith('--')) {
-      return console.error(`unknown option ${a}\n${USAGE}`), 2;
-    } else rest.push(a);
+      if (v === undefined) throw new Error(`${a} wants a value`);
+      const last = parts[parts.length - 1];
+      if (a === '--derived-from') parts.push({ parent: resolve(from, v), scale: 1, at: { x: 0, y: 0 } });
+      else if (a === '--ignore') ignore.push(boxOf(v, a));
+      else if (a === '--crop' || a === '--scale' || a === '--at') {
+        if (!last) throw new Error(`${a} belongs after a --derived-from`);
+        if (a === '--crop') last.crop = boxOf(v, a);
+        else if (a === '--scale') {
+          if (!/^[1-9]\d*$/.test(v)) throw new Error(`--scale wants a whole number of 1 or more (got "${v}")`);
+          last.scale = Number(v);
+        } else {
+          const at = v.split(',').map((n) => (/^\d+$/.test(n.trim()) ? Number(n) : Number.NaN));
+          if (at.length !== 2 || at.some((n) => !Number.isFinite(n))) throw new Error(`--at wants x,y in whole pixels (got "${v}")`);
+          last.at = { x: at[0]!, y: at[1]! };
+        }
+      } else flags[a.slice(2)] = v;
+    } else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
+    else rest.push(a);
   }
-  if (rest.length !== 1) return console.error(USAGE), 2;
+  if (rest.length !== 1) throw new Error('name one clip');
   // pnpm runs a root script from the repository's root; a relative path is meant from where the person typed it
-  const from = process.env.INIT_CWD ?? process.cwd();
   const clip = resolve(from, rest[0]!);
+  if (parts.length === 0) {
+    if (flags.start !== undefined || ignore.length > 0) throw new Error('--start and --ignore belong to the derived mode (--derived-from)');
+    return { clip, flags };
+  }
+  if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
+  const start = flags.start === undefined ? 0 : Number(flags.start);
+  if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
+  for (const p of parts) if (!p.crop) throw new Error(`${p.parent} has no --crop`);
+  return { clip, flags, spec: { parts: parts.map((p) => ({ parent: p.parent, crop: p.crop!, scale: p.scale, at: p.at })), start, ignore } };
+}
+
+export function main(argv: string[]): number {
+  let parsed: ReturnType<typeof parseArgs>;
+  try {
+    parsed = parseArgs(argv);
+  } catch (error) {
+    return console.error(`${(error as Error).message}\n${USAGE}`), 2;
+  }
+  const { clip, flags, spec } = parsed;
+  const from = process.env.INIT_CWD ?? process.cwd();
   let meta: ClipMeta | undefined;
   let info: ClipInfo;
+  let derived: Derived | undefined;
+  let view: ReturnType<typeof resolveView> = {};
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
     info = probe(clip);
-    writeSheet(clip, info);
+    if (spec) derived = checkDerived(clip, spec);
+    else {
+      view = resolveView(meta, flags.view);
+      if (view.error) throw new Error(view.error);
+      writeSheet(clip, info);
+    }
   } catch (error) {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
-  const checks = [...checkMeta(meta, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info)];
+  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkCompare(meta, flags.compare), ...checkClip(info)];
   const pass = checks.every((c) => c.pass);
-  writeFileSync(gatePath(clip), `${JSON.stringify({ pass, checks }, null, 2)}\n`);
-  for (const c of checks) console.log(`${c.pass ? 'PASS' : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})`);
-  console.log(`${pass ? 'PASS' : 'FAIL'}  ${gatePath(clip)}\n      ${sheetPath(clip)}`);
+  const record = {
+    pass,
+    clip_sha256: sha256File(clip),
+    ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
+    ...(derived && spec ? { derived: { start_s: spec.start, parts: spec.parts, ignore: spec.ignore, parents: derived.parents } } : {}),
+    checks,
+  };
+  writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
+  for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})`);
+  const how = derived ? `cut of ${derived.parents.map((p) => `${p.path} (${p.pass ? 'passing' : 'not passing'})`).join(' and ')}` : view.view === undefined ? '' : `view ${view.view}, from the ${view.from}`;
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${gatePath(clip)}${how ? `  (${how})` : ''}${derived ? '' : `\n      ${sheetPath(clip)}`}`);
   return pass ? 0 : 1;
 }
 

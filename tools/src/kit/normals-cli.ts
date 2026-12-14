@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, normalFileOf, normalSheet, normalsCover, normalsLockPath, readNormalsLock } from './normals';
+import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -32,10 +32,19 @@ export function kitsOf(root = ROOT): { id: string; dir: string; sprites: Record<
   return out;
 }
 
+/** A covered sprite's open sides (openEdgesOf), with the picture of the piece beyond one up or down when the kit has it (partnerOf). */
+function withPartner(dir: string, sprites: Record<string, KitSprite>, name: string): OpenEdges | undefined {
+  const open = openEdgesOf(name);
+  const p = partnerOf(name);
+  const f = p && sprites[p.name] ? join(dir, sprites[p.name]!.file) : undefined;
+  if (!open || !p || !f || !existsSync(f)) return open;
+  return { ...open, [p.side]: PNG.sync.read(readFileSync(f)) };
+}
+
 /** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h. */
-export function writeNormalBeside(abs: string, w: number, h: number): void {
+export function writeNormalBeside(abs: string, w: number, h: number, open?: OpenEdges): void {
   const src = PNG.sync.read(readFileSync(abs));
-  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h)));
+  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h, open)));
 }
 
 /**
@@ -52,17 +61,23 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
   let written = 0;
   let current = 0;
   for (const kit of kitsOf(root)) {
+    const files = new Set(Object.values(kit.sprites).map((s) => s.file));
     for (const [name, s] of Object.entries(kit.sprites)) {
-      if (!normalsCover(kit.id, name) || (names.length > 0 && !names.includes(name))) continue;
+      // a named half brings its partner: the partner's map reads it, so its lock row changes with it (partnerOf)
+      const asked = names.length === 0 || names.includes(name) || (partnerOf(name) !== undefined && names.includes(partnerOf(name)!.name));
+      if (!normalsCover(kit.id, name) || !asked) continue;
+      // a map is never written over another sprite's picture (the check names the pair)
+      if (mapClash(s.file, files)) continue;
       const key = `${kit.id}:${name}`;
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) continue;
-      const hash = fileHash(abs);
+      const p = partnerOf(name);
+      const hash = mapHash(abs, p && kit.sprites[p.name] ? join(kit.dir, kit.sprites[p.name]!.file) : undefined);
       if (!opts.force && !stale && existsSync(normalFileOf(abs)) && lock.maps[key] === hash) {
         current++;
         continue;
       }
-      writeNormalBeside(abs, s.w, s.h);
+      writeNormalBeside(abs, s.w, s.h, withPartner(kit.dir, kit.sprites, name));
       maps[key] = hash;
       written++;
     }
@@ -74,9 +89,41 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
   return { written, current };
 }
 
+/**
+ * Writes the map of every painted land's sheet of plate pieces (the woods: normalRects, one frame a tree) that is missing or stale, and its row of the lock
+ * (`painted:<scene>.woods`, the sheet's and the trees' rectangles' hashes).
+ */
+export function refreshPaintedNormals(opts: { root?: string; force?: boolean } = {}): { written: number; current: number } {
+  const root = opts.root ?? ROOT;
+  const lock = readNormalsLock(root);
+  let written = 0;
+  let current = 0;
+  for (const p of paintedSheetsOf(root)) {
+    if (!opts.force && lock.version === NORMALS.version && !paintedMapProblem(lock, p)) {
+      current++;
+      continue;
+    }
+    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
+    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees)));
+    lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}`;
+    written++;
+  }
+  if (written > 0 && existsSync(dirname(normalsLockPath(root)))) {
+    const sorted = Object.fromEntries(Object.entries(lock.maps).sort(([a], [b]) => a.localeCompare(b)));
+    writeFileSync(normalsLockPath(root), `${JSON.stringify({ version: NORMALS.version, maps: sorted }, null, 1)}\n`);
+  }
+  return { written, current };
+}
+
 function main(argv: string[]): void {
   const t0 = Date.now();
   const r = refreshNormals({ names: argv.filter((a) => !a.startsWith('--')), force: argv.includes('--force') });
+  // the painted lands' plate pieces too, when no names were asked for
+  if (!argv.some((a) => !a.startsWith('--'))) {
+    const q = refreshPaintedNormals({ force: argv.includes('--force') });
+    r.written += q.written;
+    r.current += q.current;
+  }
   console.log(`kit:normals: ${r.written} written, ${r.current} current, generator v${NORMALS.version}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 

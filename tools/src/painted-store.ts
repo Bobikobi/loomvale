@@ -239,7 +239,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|woods|grass|rests)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|woods|grass|rests|pieces|emitters|openings|heights|stand)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -269,8 +269,13 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // the land's occluders (game/painted/<scene>.occluders.json, committed: 60 KB of rectangles, generated from its walls plate) and its footings (written by hand) go beside the pictures
     // and its woods (the trees the land's own plate gives again, placed as data; game/painted/<scene>.woods.json with the sheet <scene>.woods.png beside it)
     // and its blades (the owner's liked grass blades laid in the plate's greens: game/painted/<scene>.grass.json with the sheet <scene>.grass.png beside it)
-    // and its rests (which pieces lie along the ground or are sunk into it: game/painted/<scene>.rests.json, written by looking at the pieces)
-    for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests']) {
+    // and its rests (which pieces lie along the ground or are sunk into it: game/painted/<scene>.rests.json, written from the object library's index)
+    // and its pieces (which picture each object is: game/painted/<scene>.pieces.json, one 12-hex id per scene number, written by the land's exporter)
+    // and its emitters (the lights those pictures draw, by piece id: game/painted/<scene>.emitters.json, written from the object library's index)
+    // and its openings (the doors and windows those pictures draw, by piece id: game/painted/<scene>.openings.json, written from the object library's index)
+    // and its heights (where each of those pictures meets the ground, per column, and its greatest height, by piece id: game/painted/<scene>.heights.json, written from the object library's index)
+    // and its stand readings (where a yard, the walls and the parts of some pieces meet the ground, by piece id: game/painted/<scene>.stand.json, written from the object library's index)
+    for (const side of ['occluders', 'footings', 'woods', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       copyFileSync(file, join(opts.out, m.scene, `${side}.json`));
@@ -281,10 +286,12 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
       copyFileSync(grassSheet, join(opts.out, m.scene, 'grass.png'));
       lines.push(`painted ${m.scene}: grass.png placed (${statSync(grassSheet).size} bytes)`);
     }
-    const woodsSheet = join(opts.manifestDir, `${m.scene}.woods.png`);
-    if (existsSync(woodsSheet)) {
-      copyFileSync(woodsSheet, join(opts.out, m.scene, 'woods.png'));
-      lines.push(`painted ${m.scene}: woods.png placed (${statSync(woodsSheet).size} bytes)`);
+    // the woods' sheet, and its normal map beside it (tools/src/kit/normals.ts normalRects, #1204 step 4c)
+    for (const [from, to] of [[`${m.scene}.woods.png`, 'woods.png'], [`${m.scene}.woods_n.png`, 'woods_n.png']] as const) {
+      const file = join(opts.manifestDir, from);
+      if (!existsSync(file)) continue;
+      copyFileSync(file, join(opts.out, m.scene, to));
+      lines.push(`painted ${m.scene}: ${to} placed (${statSync(file).size} bytes)`);
     }
   }
   return lines;

@@ -1,9 +1,19 @@
 import { describe, expect, test } from 'vitest';
 
 import { PREVIEW_QUERY, presenceOf, zoomOf } from '../src/painted-presence.js';
+import { PAINTED_DEFAULT, paintedQuery } from '../src/trial.js';
 
 /** the query the page hands the mount: main.ts puts the page's own query first, the preview's after it */
 const previewSearch = (own: string): string => `${own}&${PREVIEW_QUERY.slice(1)}`;
+
+describe('see-through on the game\'s own page', () => {
+  test('the valley\'s default query has it on (the owner liked it, DECISIONS 2026-11-12), and the page\'s own seethrough=0 still turns it off', () => {
+    expect(presenceOf(PAINTED_DEFAULT).seeThrough).toBe(true);
+    expect(presenceOf(paintedQuery('')).seeThrough).toBe(true);
+    expect(presenceOf(paintedQuery('?debug&seed=7')).seeThrough).toBe(true);
+    expect(presenceOf(paintedQuery('?debug&seethrough=0')).seeThrough).toBe(false);
+  });
+});
 
 describe('see-through in the private preview', () => {
   test('a plain painted scene has it off: the engine default is the owner\'s to rule', () => {

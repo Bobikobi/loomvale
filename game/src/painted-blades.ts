@@ -36,6 +36,7 @@ import {
   pieceRgba,
   pieceTops,
   poolsOf,
+  restFrame,
   type BladesData,
   type Occluder,
   type Pools,
@@ -43,7 +44,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
-import { GROUND_SQUASH } from './target-ring';
+import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
 const SEAT_KEY = 'painted:log-seat';
@@ -574,8 +575,8 @@ export class PaintedBlades {
   /** A placed sprite's silhouette above its foot band in scene px, kept while the sprite stands as it did (a swaying tree is read at its first frame). */
   private placedOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Occluder | null {
     let f = a.frame;
-    const wind = /^(\d+):\d+$/.exec(String(f.name));
-    if (wind && a.texture.has(`${wind[1]}:0`)) f = a.texture.get(`${wind[1]}:0`);
+    const rest = restFrame(String(f.name));
+    if (rest && a.texture.has(rest)) f = a.texture.get(rest);
     const sx = Math.abs(a.scaleX);
     const sy = Math.abs(a.scaleY);
     const sw = f.cutWidth * sx * this.art;
@@ -643,7 +644,8 @@ export class PaintedBlades {
     const out: Occluder[] = [...this.keeps];
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
-      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10)) continue;
+      // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
+      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
       const b = a.getBounds();
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const o = this.placedOf(a);
@@ -779,7 +781,7 @@ export class PaintedBlades {
     const standing = [{ th: ft, dc }, ...near];
     const marks = (world.groundMarks ?? []).map((r) => {
       const hw = (r.wide * this.art) / 2;
-      return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * GROUND_SQUASH, depth: r.depth };
+      return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * SQUASH, depth: r.depth };
     });
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);

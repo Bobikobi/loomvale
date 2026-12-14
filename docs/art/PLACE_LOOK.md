@@ -26,7 +26,7 @@ The agent that builds a place writes its card first, in `docs/design/places/<pla
 Before the card's materials, shapes and ramps are written, the agent collects references, and only to learn the common language of such a place, never to copy:
 
 - **Real places, 6 to 10 photos**, from a source that states the licence of every image: Wikimedia Commons first (it has an API and a licence on every file). A web image search without a licence is used to look, never stored in the repo.
-- **Games of the same kind, 2 or 3 screenshots**, from the compasses the owner named (Graveyard Keeper for nature, Drakantos for characters, Dimraeth for depth) or a game known for that kind of place. These show how pixel art simplifies the place; they are never traced or redrawn.
+- **Games of the same kind, 2 or 3 screenshots**, from the compasses the owner named (the graveyard-management sim for nature, the pixel-art MMO for characters, the open-world pixel-art reference for depth) or a game known for that kind of place. These show how pixel art simplifies the place; they are never traced or redrawn.
 - **The palette is taken from the photos by a script, not by eye**: the common colours of the references, grouped, then matched to the nearest shared ramps. That gives the card's ramps a reason a reviewer can check.
 
 The references and their sources (URL, licence, author) go in the card. Images under a licence that allows it may be kept in `docs/design/places/<place-id>/refs/`; any other image is linked, not stored.

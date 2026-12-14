@@ -247,7 +247,7 @@ The quests are good; their order in time is not. Three changes to `requires`, no
 
 Tried on a scratch copy of `develop` f3b3778b, not committed: `pnpm quests` shows the most tasks a player can hold at once falling from 5 to 3 for the digger and the explorer, and from 6 to 4 for the forager (its first pickings stay open, R4); no new pair of one type; `pnpm check` 72 files, 0 errors, 0 warnings, as before.
 
-With these the e2e is timed again. If a person still waits over 90 s before dusk, the next step is what the industry does: let the player wait by the fire until evening (the campfire in Breath of the Wild, the bed in Stardew Valley). That is a mechanic and an owner question, after a person has played the reordered day.
+With these the e2e is timed again. If a person still waits over 90 s before dusk, the next step is what the industry does: let the player wait by the fire until evening (the campfire in the open-world adventure with physics puzzles, the bed in the farming RPG). That is a mechanic and an owner question, after a person has played the reordered day.
 
 The agent's own, in one content pull request with the owner's answers: R4 (one herb as a `find`, and a line from Maru, when the tea arrives, that the herbs in the bag are its two), R7 and R8 (each line says what is there now, or gets its speaker), except the long night's lines, which NEXT 21 b rewrites.
 

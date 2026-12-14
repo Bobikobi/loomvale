@@ -12,12 +12,15 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { type Bundle, type Hazard, type Tile, coverAt, hazardsOf, hourOf, makeWalkable, npcTile, predatorAt, hpCap, sees, windowOpen } from '@game/kernel';
+import { type Bundle, type Hazard, type Tile, coverAt, gaitStepMs, hazardsOf, hourOf, lastDusk, makeWalkable, npcTile, predatorAt, hpCap, sees, windowOpen } from '@game/kernel';
+
+import { moonreedCrossingWindow } from '../e2e/stealth-window';
 import { STEP_MS } from '../src/config';
 import { DIRS, type Dir } from '../src/input';
 import { s1Use } from '../src/net/s1';
-import { Session } from '../src/session';
+import { LONGEST_FRAME_MS, Session } from '../src/session';
 import { textView } from '../src/textview';
+import { RAMP_UP_MS } from '../src/walkfeel';
 import { StandingReports, canEnter, landStep } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
@@ -213,6 +216,37 @@ function bankTiles(b: Bundle, wolf: Hazard, me: Play): { moon: [string, Tile]; g
 }
 
 describe('the south bank, played without a browser (game/e2e/stealth.ts)', () => {
+  test('the browser can start early enough to cross, gather and return with slow-frame headroom', () => {
+    const b = bundle;
+    const s = Session.fresh(b);
+    expect(s.act({ t: 'start', starter: 'core/forager', name: 'Tess' }).ok).toBe(true);
+    const wolf = hazardsOf(b).find((h) => h.id === WOLF)!;
+    const step = gaitStepMs(b, s.state, 'walk');
+    const gather = b.resources['core/moon-reeds']!.active_ms;
+    const { approachMs, from, to } = moonreedCrossingWindow(step, gather);
+    expect(to).toBeGreaterThanOrEqual(2 * (step + RAMP_UP_MS) + gather + 8 * LONGEST_FRAME_MS);
+    expect(from).toBe(0);
+
+    const dusk = lastDusk(b, b.params.day_length_ms / 2);
+    const round = wolf.pace * wolf.round!.length;
+    let clearMs = 0;
+    let longestClearMs = 0;
+    let longestClearStart = dusk + round;
+    for (let tick = dusk + round; tick < dusk + 3 * round; tick++) {
+      clearMs = !sees(b, wolf, tick, [10, 25]) && !sees(b, wolf, tick, [10, 26]) ? clearMs + 1 : 0;
+      if (clearMs > longestClearMs) {
+        longestClearMs = clearMs;
+        longestClearStart = tick - clearMs + 1;
+      }
+    }
+    // Leave at least one capped frame of eligible start ticks for the browser's poll.
+    expect(longestClearMs - to).toBeGreaterThanOrEqual(LONGEST_FRAME_MS);
+    // The player can get to the near reeds while the wolf is still watching the open tile.
+    for (let tick = longestClearStart - approachMs; tick < longestClearStart; tick++) {
+      expect(sees(b, wolf, tick, [10, 26])).toBe(false);
+    }
+  });
+
   test('in the reeds before dark, the moonreed taken while the wolf looks away, a chase into the open and home to camp', () => {
     const b = bundle;
     const me = new Play(b);

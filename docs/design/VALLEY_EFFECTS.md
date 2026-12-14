@@ -29,13 +29,13 @@ Lines are `game/src/scenes/world.ts` unless a file is named, as of the lane's fi
 
 Every fact is `(unchecked)`: no page was open.
 
-- **Path of Exile 2** (the level bar): a struck enemy flashes white for a frame or two; a heavy blow freezes the frame a moment; the dodge
+- **The sequel to the passive-tree action RPG** (the level bar): a struck enemy flashes white for a frame or two; a heavy blow freezes the frame a moment; the dodge
   roll throws dust; a level is a column of light on the character with a sound; loot lands with a sound and a short beam. `(unchecked)`
-- **Diablo IV:** footsteps raise dust by ground; a level is a burst of light on the hero; gold flies to the purse; a struck body flashes;
+- **The fourth numbered loot-driven action RPG:** footsteps raise dust by ground; a level is a burst of light on the hero; gold flies to the purse; a struck body flashes;
   a death throws the body and dust. `(unchecked)`
-- **Hades:** a struck enemy flashes white; a crit freezes the frame; the player's hurt reddens the edges of the screen; the dash leaves
+- **The mythological action roguelike:** a struck enemy flashes white; a crit freezes the frame; the player's hurt reddens the edges of the screen; the dash leaves
   dust and an after-image. `(unchecked)`
-- **Stardew Valley** (for the work): a chop throws wood chips and leaves, a rock break throws stone bits, a hoe throws dirt, a tree falls
+- **The farming RPG** (for the work): a chop throws wood chips and leaves, a rock break throws stone bits, a hoe throws dirt, a tree falls
   with a small shake; a fish caught leaps out of the water in a splash with drops; food eaten shows only the bar rising. `(unchecked)`
 
 **The gap, three lines.** (1) A struck body's own white flash, which all four have, was missing: now built (`hurt`, `foe-hurt`).

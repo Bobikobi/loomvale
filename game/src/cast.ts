@@ -59,6 +59,13 @@ export interface Sun {
    * the footprint's depth at every angle. Absent or 0 is none (the day's sun has none: its shadow is the land's own and unchanged).
    */
   thick?: number;
+  /** by night, the light the pool adds at the caster's feet (light-layer.ts nightSun): its shadow takes that light away, so a painted land's plane is tinted from it (cast-layer.ts planeTint) */
+  add?: readonly [number, number, number];
+  /**
+   * a night pool's light (light-layer.ts nightSun): the ground at the feet is the pool's own contact (pool-casters.ts contactShade, soft and fading), so the cast lays no contact band of
+   * its own and its rows fall one band softer. Without it a light level with a post laid the post's lowest rows as a black slab with ruled edges round the base (manager, #1277).
+   */
+  soft?: boolean;
 }
 
 /**
@@ -184,6 +191,7 @@ export class BandPainter {
     for (const d of draws) {
       const spans = d.shadow.spans;
       const zs = d.shadow.z;
+      const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
         const y = d.y + sp.y;
@@ -192,7 +200,7 @@ export class BandPainter {
         const xb = Math.min(w, d.x + sp.x + sp.w);
         if (xb <= xa) continue;
         const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
-        runs[b]!.push(y * w + xa, xb - xa);
+        runs[b]!.push(y * w + xa, xb - xa, as?.[i] ?? 1);
         const bx = box[b]!;
         if (xa < bx.x0) bx.x0 = xa;
         if (xb > bx.x1) bx.x1 = xb;
@@ -213,7 +221,11 @@ export class BandPainter {
       let src = this.cov;
       let dst = this.tmp;
       for (let y = y0; y < y1; y++) src.fill(0, y * w + x0, y * w + x1);
-      for (let i = 0; i < list.length; i += 2) src.fill(1, list[i]!, list[i]! + list[i + 1]!);
+      // where runs of two casters meet the stronger holds: a run laid at a share (her fading shadow) never lightens a solid one under it
+      for (let i = 0; i < list.length; i += 3) {
+        const v = list[i + 2]!;
+        for (let k = list[i]!, e = k + list[i + 1]!; k < e; k++) if (v > src[k]!) src[k] = v;
+      }
       for (const r of radii) {
         boxRows(src, dst, w, x0, y0, x1, y1, r);
         [src, dst] = [dst, src];
@@ -322,6 +334,8 @@ export interface Shadow {
   contact: Row;
   /** per run, the height (layer px over the ground) of what throws it: the run's band of strength and blur (FALLOFF); absent, every run is drawn at the full depth */
   z?: readonly number[];
+  /** per run, the share of its band's strength it is laid at (0 to 1, in steps: her night shadow's fade, her-shadow.ts composeShadows); absent, every run is whole */
+  a?: readonly number[];
   /**
    * The feet row, in rows from the frame's bottom edge (negative: up). A sprite stands on its bottom edge, so its
    * lowest solid row is the row above that edge, -1 when nothing is clear below the feet. The shadow's row 0 is
@@ -425,16 +439,20 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
   const thick = Math.max(0, Math.round(sun.thick ?? 0));
   const k0 = -(thick >> 1);
   const k1 = k0 + Math.max(1, thick) - 1;
+  const soft = sun.soft === true;
   for (let y = 0; y <= mask.feet; y++) {
     const row = mask.rows[y];
     if (!row || row.length === 0) continue;
     const z = mask.feet - y;
+    // a soft sun leaves the contact band to the pool's contact, and its rows lie a band softer
+    if (soft && z <= FALLOFF.bands[0].to) continue;
+    const zb = soft ? z + FALLOFF.bands[1].to : z;
     const dy = roundHalf(z * sun.sy);
     const dx = roundHalf(z * sun.sx);
     for (const [a, b] of row) {
       for (let k = k0; k <= k1; k++) {
         spans.push({ x: a + dx, y: dy + k, w: b - a + 1 });
-        zs.push(z);
+        zs.push(zb);
         height = Math.max(height, dy + k + 1);
       }
       minX = Math.min(minX, a + dx);
@@ -521,7 +539,7 @@ export function footRows(edge: number, shadow: Pick<Shadow, 'base'>): { feet: nu
 
 /** A stable key for the sun's shear, so the scene can tell when the direction moved. */
 export function sunKey(sun: Sun, precision = 64): string {
-  return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}`;
+  return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}${sun.soft ? ':s' : ''}`;
 }
 
 /** One bit per pixel from RGBA bytes: 1 where the alpha is 128 or more (solid), as a shadow's mask reads it. */

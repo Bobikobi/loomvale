@@ -82,7 +82,8 @@ describe('the check, end to end', () => {
   it('refuses a new 16 px sprite and a rich one that names no ramps, and takes a rich one that does', () => {
     expect(errors.some((m) => m.startsWith('kit.sprites.props/rich_16:') && m.includes('the whole game is rich'))).toBe(true);
     expect(errors.some((m) => m.startsWith('kit.sprites.props/rich_64:') && m.includes('names no ramps'))).toBe(true);
-    expect(errors.filter((m) => m.includes('rich_64_ramps'))).toEqual([]);
+    // its normal map is the maps' own rule (kit-normals.test.ts)
+    expect(errors.filter((m) => m.includes('rich_64_ramps') && !m.startsWith('normals.'))).toEqual([]);
   });
 
   it('passes the kit of today with no rich error', () => {

@@ -275,19 +275,19 @@ Everything in this section waits for metal (G45; DECISIONS 2026-10-09 "Metal: th
 
 **The discovery.** CRAFTING_AUDIT already reads metal as a profession on existing verbs, "ore from the ruins and processing at a furnace" (docs/design/CRAFTING_AUDIT.md:190), and the metal decision retries "when metal is discovered (a vote or an accepted proposal), or the next town is designed" (DECISIONS.md:323). This section may serve as that accepted proposal; owner question 1, default: wait for the next town.
 
-## 14. Beyond RuneScape, on purpose
+## 14. Beyond the skill-based MMO, on purpose
 
-What this wave builds and RuneScape lacks comes first; a parity row says so; rows that wait say for what.
+What this wave builds and the skill-based MMO lacks comes first; a parity row says so; rows that wait say for what.
 
-| Loomvale | RuneScape (Old School) and others | Why ours |
+| Loomvale | the skill-based MMO (Old School) and others | Why ours |
 |---|---|---|
-| Built now: a side find is added to the stone, from the node's own small table, and its words are on screen (4.2, 5) | A gem roll of 1 in 256 replaces the ore roll for that attempt ([S1](https://oldschool.runescape.wiki/w/Mining)) | The find is a surprise on top of the work, never a lost blow, and every row has a value (G15) |
-| Built now: a seam keeps hours, 6 to 18 (2.3); seasons later by G42's exception | Each rock returns after its own fixed time, from seconds to minutes, at any hour ([S1](https://oldschool.runescape.wiki/w/Mining)) | A place has a rhythm a player learns, and missing it costs a wait, never a use |
-| Built now: the gem pocket is a dig spot found by its hint and widened by Old signs (4.1) | Gem rocks stand where they are, behind a Mining level, and give one of seven gems from a table out of 128 ([S3](https://oldschool.runescape.wiki/w/Gem_rocks)) | Found by reading the land, not marked on it. Its table is shallower today (three gems against seven) and deepens as the land holds more minerals |
-| Reading the stone is a sight: looks and words now, `vein_sense` later; never the next draw (5) | The rock's "Prospect" option was removed as no longer needed ([S1](https://oldschool.runescape.wiki/w/Mining)) | The seam is read from the world, not from a menu. A reading gains knowledge, never gold, and the next draw stays the server's (G102, docs/design/GAME_RULES.md:303-308) |
-| Parity, not beyond: a pick's tier is speed, and the level and the hours are the gates (2.2, 6) | The same in RuneScape: a pickaxe mines any ore, and a better one rolls more often with no better chance ([S2](https://oldschool.runescape.wiki/w/Pickaxe)). The contrast is Minecraft, where a lower pickaxe gets nothing from iron ore ([S5](https://minecraft.wiki/w/Iron_Ore)) | Kept as RuneScape has it: no tool tier is a wall (G41, G42) |
-| After metal: a failed smelt keeps part of its inputs (13) | Iron smelted at a furnace fails half the time and the ore is lost ([S4](https://oldschool.runescape.wiki/w/Smithing)) | G40: a miss keeps something |
-| After metal: steel takes charcoal from the valley's wood (13) | Steel takes iron ore and two coal ([S4](https://oldschool.runescape.wiki/w/Smithing)) | Wood and stone feed each other: one land, one chain |
+| Built now: a side find is added to the stone, from the node's own small table, and its words are on screen (4.2, 5) | A gem roll of 1 in 256 replaces the ore roll for that attempt (S1 (source in the private research library)) | The find is a surprise on top of the work, never a lost blow, and every row has a value (G15) |
+| Built now: a seam keeps hours, 6 to 18 (2.3); seasons later by G42's exception | Each rock returns after its own fixed time, from seconds to minutes, at any hour (S1 (source in the private research library)) | A place has a rhythm a player learns, and missing it costs a wait, never a use |
+| Built now: the gem pocket is a dig spot found by its hint and widened by Old signs (4.1) | Gem rocks stand where they are, behind a Mining level, and give one of seven gems from a table out of 128 (S3 (source in the private research library)) | Found by reading the land, not marked on it. Its table is shallower today (three gems against seven) and deepens as the land holds more minerals |
+| Reading the stone is a sight: looks and words now, `vein_sense` later; never the next draw (5) | The rock's "Prospect" option was removed as no longer needed (S1 (source in the private research library)) | The seam is read from the world, not from a menu. A reading gains knowledge, never gold, and the next draw stays the server's (G102, docs/design/GAME_RULES.md:303-308) |
+| Parity, not beyond: a pick's tier is speed, and the level and the hours are the gates (2.2, 6) | The same in the skill-based MMO: a pickaxe mines any ore, and a better one rolls more often with no better chance (S2 (source in the private research library)). The contrast is the block-building sandbox, where a lower pickaxe gets nothing from iron ore (S5 (source in the private research library)) | Kept as the skill-based MMO has it: no tool tier is a wall (G41, G42) |
+| After metal: a failed smelt keeps part of its inputs (13) | Iron smelted at a furnace fails half the time and the ore is lost (S4 (source in the private research library)) | G40: a miss keeps something |
+| After metal: steel takes charcoal from the valley's wood (13) | Steel takes iron ore and two coal (S4 (source in the private research library)) | Wood and stone feed each other: one land, one chain |
 | Built now: dressed stone builds the player's own camp (7). After the settlement returns: spoil, cairns and the settlement's stone | - (no comparison row) | Work leaves a mark on the player's camp now; the camp is the player's own save and counts nothing on the boards while houses are paused (kernel/src/step.ts:1185; server/src/boards.ts:12-13), so a mark others see waits for the settlement |
 | After the `mend` mark (WEAPONS 7): mending a tool with a whetstone is the sink (6) | - | A tool never loses value to a timer |
 
@@ -355,11 +355,11 @@ The depth measurement against an outside reference, link by link (a comparison s
 
 Outside games (comparison rows only):
 
-- S1: Old School RuneScape wiki, Mining: rocks need a Mining level, turn grey and return after a time from about five seconds to about twelve minutes; a better pickaxe shortens the mining cycle; each attempt has a 1 in 256 gem roll that replaces the ore roll; the "Prospect" option was removed as no longer necessary. https://oldschool.runescape.wiki/w/Mining
-- S2: Old School RuneScape wiki, Pickaxe: a grade per Mining level; any pickaxe mines any ore, and a higher tier gives more frequent chances to mine, never a better chance per try (also PATHS S2, EQUIPMENT S6). https://oldschool.runescape.wiki/w/Pickaxe
-- S3: Old School RuneScape wiki, Gem rocks: Mining 40; one of seven uncut gems per success, from a weighted table out of 128. https://oldschool.runescape.wiki/w/Gem_rocks
-- S4: Old School RuneScape wiki, Smithing: bars are smelted from ore at a furnace; a bronze bar takes one copper and one tin ore; iron smelts with a 50% chance and a failure destroys the ore; a steel bar takes one iron ore and two coal; smithing is done at an anvil with a hammer. https://oldschool.runescape.wiki/w/Smithing
-- S5: Minecraft wiki, Iron Ore: "A stone pickaxe or better is required to mine this block"; a lower tier yields nothing. https://minecraft.wiki/w/Iron_Ore
+- S1: the classic quest-focused MMO wiki, Mining: rocks need a Mining level, turn grey and return after a time from about five seconds to about twelve minutes; a better pickaxe shortens the mining cycle; each attempt has a 1 in 256 gem roll that replaces the ore roll; the "Prospect" option was removed as no longer necessary. (source in the private research library)
+- S2: the classic quest-focused MMO wiki, Pickaxe: a grade per Mining level; any pickaxe mines any ore, and a higher tier gives more frequent chances to mine, never a better chance per try (also PATHS S2, EQUIPMENT S6). (source in the private research library)
+- S3: the classic quest-focused MMO wiki, Gem rocks: Mining 40; one of seven uncut gems per success, from a weighted table out of 128. (source in the private research library)
+- S4: the classic quest-focused MMO wiki, Smithing: bars are smelted from ore at a furnace; a bronze bar takes one copper and one tin ore; iron smelts with a 50% chance and a failure destroys the ore; a steel bar takes one iron ore and two coal; smithing is done at an anvil with a hammer. (source in the private research library)
+- S5: the block-building sandbox wiki, Iron Ore: "A stone pickaxe or better is required to mine this block"; a lower tier yields nothing. (source in the private research library)
 
 Ours:
 

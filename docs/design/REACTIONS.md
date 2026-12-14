@@ -6,12 +6,12 @@ Facts are read from `origin/develop` @ 2932f334.
 
 ## 1. Why rules, and why now
 
-The world has no end (DECISIONS 2026-10-17). A thing placed by hand makes one screen richer. A rule works on every screen, the generated ones included, and it costs nothing more as the world grows. Loomvale has to be rich in a world nobody can fill by hand, so this is the logic step that most closes the distance to Dimraeth's depth.
+The world has no end (DECISIONS 2026-10-17). A thing placed by hand makes one screen richer. A rule works on every screen, the generated ones included, and it costs nothing more as the world grows. Loomvale has to be rich in a world nobody can fill by hand, so this is the logic step that most closes the distance to the open-world pixel-art reference's depth.
 
 Three games show the method:
-- **Breath of the Wild** calls it a "chemistry engine", in Nintendo's GDC 2017 talk. Elements change materials, elements change each other, and materials do not change each other. A few rules give thousands of situations the designers never placed.
-- **Stardew Valley** keys forage, fish and crops to season, weather and hour as data. The next day's weather is decided ahead and shown on the TV, so a player can plan on it.
-- **Dwarf Fortress** keeps its reactions in plain-text data files that players mod. The community grows the rules, not only the content.
+- **The open-world adventure with physics puzzles** calls it a "chemistry engine", in a GDC 2017 talk by the developers. Elements change materials, elements change each other, and materials do not change each other. A few rules give thousands of situations the designers never placed.
+- **The farming RPG** keys forage, fish and crops to season, weather and hour as data. The next day's weather is decided ahead and shown on the TV, so a player can plan on it.
+- **The colony simulation** keeps its reactions in plain-text data files that players mod. The community grows the rules, not only the content.
 
 Loomvale takes all three: rules as data, keyed on tags, grown by the community through the loop.
 
@@ -170,7 +170,7 @@ It also warns: game-ba's richness check (the "something reacts" count, 1 or more
 - **Schedules for Maru and Pell (R4, after W5).** Same pattern: where a character stands is a pure function of the hour. A reaction may read it ("the stall is open"), and a schedule never writes the world.
 - **The open world (NEXT 19).** The generator writes tile tags, and tag reactions work on every chunk. A region file may add its own reactions as data.
 - **The skill tree (W3).** Its major nodes "change a verb". Many of those are reactions gated by `player_has`: ripe plants glow after dark for a forager with that node, and a felled tree falls the way the player faces. The tree and the reactions share one vocabulary.
-- **Combat (W2).** `wet`, `burning` and `chilled` are reserved as tags now. Dimraeth's status stacks are reactions of the fight.
+- **Combat (W2).** `wet`, `burning` and `chilled` are reserved as tags now. the open-world pixel-art reference's status stacks are reactions of the fight.
 - **Free movement (W7).** It gives the player a facing between tiles, which phase C's "the trunk falls the way you face" reads.
 - **The 3D door.** It reads none of this yet: it draws no appear node, plays no cue and shows no sky. Its kernel is the same one, so an action there is judged as in the pixel game, and a node it does not draw cannot be named. Its twin follows the pixel game's look, once the owner has picked it (pixel first, DECISIONS 2026-10-18).
 
@@ -179,7 +179,7 @@ It also warns: game-ba's richness check (the "something reacts" count, 1 or more
 | Phase | What it builds | Size | Measure that proves it |
 |---|---|---|---|
 | **A: read reactions** | The `reaction` type in the schema; the conditions `hours`, `night`, `ready_for_ms`, `on_tag`, `player_within`, `unseen`, `chance_pct`; the effects `appear`, `wait` and `cue`; the check of section 6; the shared client read with its cache. Core content: windfall berries, birds over a find, and fish rising at dusk on `water` tiles. | Kernel and schema about 400-600 lines, the client about 200, plus tests | A replay of a recorded session gives the same state hash on the client and in a server-style run. The richness check's "reacts" share rises; the number is reported. Under 0.5 ms a frame for the reactions on a phone screen. `pnpm verify` green. |
-| **B: weather by day** | `weather(day)` as a pure function of the seed, the region and the day index: clear, rain or fog, decided a day ahead and shown in the morning toast (Stardew's forecast). The condition `weather`. Core content: mushrooms after rain in the grove (`appear`), reeds regrowing faster by water in rain (`wait`). Fog draws as mist the player can see, and it shortens a predator's sight (`sight`, Q1 a). | About 300 lines, plus art for rain and fog | The same day gives the same weather on every replay. Every rain-only node shares its class with an all-year one (the season rule of 9.10, applied to weather). |
+| **B: weather by day** | `weather(day)` as a pure function of the seed, the region and the day index: clear, rain or fog, decided a day ahead and shown in the morning toast (the farming RPG's forecast). The condition `weather`. Core content: mushrooms after rain in the grove (`appear`), reeds regrowing faster by water in rain (`wait`). Fog draws as mist the player can see, and it shortens a predator's sight (`sight`, Q1 a). | About 300 lines, plus art for rain and fog | The same day gives the same weather on every replay. Every rain-only node shares its class with an all-year one (the season rule of 9.10, applied to weather). |
 | **C: marks the player leaves** | A felled tree falls the way the player faces, and across a stream it is a bridge until it rots back (`open`, after free movement). Tracks in mud after rain. | About 300 lines | The map stays connected in every combination of states (the check). An e2e crosses on a trunk. |
 | **Later, by the owner's word** | The world fire: a front the seed lights in the wild, which players put out together (section 10). A fire set on purpose by a player only in the future. A predator that turns to noise waits for combat (Q1 b). | Not sized | - |
 
@@ -228,7 +228,7 @@ Reactions meet the shared-world rules of 10.10 (DECISIONS, "The shared world: wh
 - A spreading fire is a world event. The seed lights it in the wild, in an area between players, never in a town and never on a plot, a house, a tent or a path. It runs as a front from its tick and its tile, so every client draws the same burn with no messages. It burns shared nodes and grass, which grow back, and never takes from a player's bag.
 - Putting it out pays, and many hands work on one front at once. Each player's work is their own act and is paid as their own (R6), and nobody waits on another to start. What it pays is designed with the fire itself.
 - A fire a player lights burns only what it was lit in: a campfire, a hearth, a torch. Setting a fire on purpose waits for the future, with its own rules then.
-- Minecraft servers often turn fire spread off (the `doFireTick` game rule), because one player's spark burns another's work. That is why spread stays the world's for now.
+- The block-building sandbox servers often turn fire spread off (the `doFireTick` game rule), because one player's spark burns another's work. That is why spread stays the world's for now.
 
 The rule this page proposed under these, that a player's act may open things for others but never close or destroy them, is an open question for the rules session (the owner, 19.10: "I don't know").
 
@@ -236,9 +236,9 @@ The rule this page proposed under these, that a player's act may open things for
 
 ## Sources
 
-- Hidemaro Fujibayashi, Satoru Takizawa and Takuhiro Dohta, "Breaking Conventions with The Legend of Zelda: Breath of the Wild", GDC 2017: the chemistry engine and its three rules.
-- Stardew Valley Wiki, "Weather" and "Foraging": weather decided a day ahead and shown on the TV, and forage and fish by season, weather and hour.
-- Dwarf Fortress Wiki, "Reaction" (raw files): reactions as moddable plain-text data.
-- Paul Bettner and Mark Terrano, "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond", Gamasutra, 2001: deterministic lockstep.
-- Minecraft Wiki, "Game rule": `doFireTick` turns fire spread off.
+- Hidemaro Fujibayashi, Satoru Takizawa and Takuhiro Dohta, "Breaking Conventions with the open-world adventure with physics puzzles", GDC 2017: the chemistry engine and its three rules.
+- The farming RPG Wiki, "Weather" and "Foraging": weather decided a day ahead and shown on the TV, and forage and fish by season, weather and hour.
+- The colony simulation Wiki, "Reaction" (raw files): reactions as moddable plain-text data.
+- Paul Bettner and Mark Terrano, "1500 Archers on a 28.8: Network Programming in the historical RTS series and Beyond", Gamasutra, 2001: deterministic lockstep.
+- The block-building sandbox Wiki, "Game rule": `doFireTick` turns fire spread off.
 - In this repository: kernel/src/state.ts, kernel/src/danger.ts, kernel/src/world.ts and kernel/src/values.ts at 2932f334; docs/kernel-review-v1.md (R1-R12); docs/design/GAME_RULES.md (G15, G28, G29, G35, G42, G47, G48, G62); docs/design/OPEN_WORLD.md (G51, G67); a comparison study (kept private) (sections 3 and 4).

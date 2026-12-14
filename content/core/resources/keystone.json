@@ -15,7 +15,8 @@
       "class": "stone",
       "tier": 1,
       "sprite": "core/base-kit:items/stone",
-      "weight": 3
+      "weight": 3,
+      "size": [1, 2]
     }
   ],
   "node": {

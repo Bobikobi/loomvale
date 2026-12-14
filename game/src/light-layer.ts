@@ -14,6 +14,8 @@
  * view. Nothing is drawn while no light paints and the shade is clear (the day).
  */
 import * as Phaser from 'phaser';
+import type { Sun } from './cast';
+import { SQUASH } from './ring';
 
 import {
   HEAD_GLOW,
@@ -27,6 +29,8 @@ import {
   poolAt,
   poolColour,
   poolDisc,
+  PAINTED_LIGHTS,
+  paintedPoolTexel,
   poolSun,
   readableAlpha,
   washAt,
@@ -61,6 +65,12 @@ function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
   return blend;
 }
 
+/**
+ * Art px of ground a standing thing's footprint is deep under a pool's light (cast.ts `Sun.thick`): a light level with a post or a stone casts a band, not a ruled line one art px thick
+ * across the ground (seen once the night's shadows showed again, track #1204 contact step 1). Her own is deeper (her-shadow.ts HER_SHADOW.depth, a body's width).
+ */
+export const NIGHT_THICK = 4;
+
 /** One thing that gives light. The scene moves it and switches it; the layer reads it every frame. */
 export interface Light {
   kind: LightKind;
@@ -69,6 +79,8 @@ export interface Light {
   y: number;
   /** a lamp's head, where its glow sits */
   head?: { x: number; y: number };
+  /** false: the night pool of a painted land lights this light's ground (world.ts addLamp, the camp's fire), so the layer draws a lamp's head glow alone and no pool or cut of its own; nightSun still casts from it */
+  ground?: boolean;
   /** a burning fire dims with its last wood, 0 to 1 */
   strength: number;
   on: boolean;
@@ -226,6 +238,7 @@ export class LightLayer {
       // so a pool inside the ring still cuts it
       if (ring) this.shade.stamp('light-ring', undefined, rx, ry, { tint: shadeFactor(this.wash.tint, keep) });
       for (const { l, gate, flick } of lit) {
+        if (l.ground === false) continue;
         const p = at(l.x, l.y);
         this.shade.stamp(l.kind === 'lamp' ? LAMP_MASK : `light-cut-${l.kind}`, undefined, p.x, p.y, { alpha: gate, scale: flick, blendMode: Phaser.BlendModes.ERASE });
       }
@@ -237,13 +250,13 @@ export class LightLayer {
     for (let i = POOL_STEPS.length - 1; i >= 0; i -= 1) {
       const step = POOL_STEPS[i]!;
       for (const { l, gate, flick } of lit) {
-        if (l.kind === 'lamp') continue;
+        if (l.kind === 'lamp' || l.ground === false) continue;
         const p = at(l.x, l.y);
         this.pools.stamp(`light-pool-${l.kind}-${i}`, undefined, p.x, p.y, { tint: poolColour(step, gate), scale: flick });
       }
     }
     for (const { l, gate } of lit) {
-      if (l.kind !== 'lamp') continue;
+      if (l.kind !== 'lamp' || l.ground === false) continue;
       const p = at(l.x, l.y);
       this.pools.stamp(LAMP_MASK, undefined, p.x, p.y, { tint: poolColour(POOL_STEPS[0]!, gate), blendMode: this.lampBlend });
     }
@@ -259,19 +272,27 @@ export class LightLayer {
 
   /**
    * The sun of the light whose pool the feet at (x, y) stand in, by night (STYLE 4): the nearest lit pool that holds
-   * them. A light's own post (its foot within a quarter tile) casts nothing from it.
+   * them. A light's own post (its foot within a quarter tile) casts nothing from it. The sun carries the light the pool adds at the
+   * feet (the painted pool's step there, her-shadow.ts herSuns' same sum), which a painted land's shadow takes away.
    */
-  nightSun(x: number, y: number, minute: number, alpha: number): ReturnType<typeof poolSun> {
-    let best: ReturnType<typeof poolSun>;
+  nightSun(x: number, y: number, minute: number, alpha: number): Sun | undefined {
+    let best: Sun | undefined;
     let near = Infinity;
     for (const l of this.lights) {
       const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
       if (gate <= 0) continue;
       const r = POOL_RADIUS[l.kind][0] * TILE;
-      const d = Math.hypot(x - l.x, y - l.y);
+      // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep): the feet's distance down counts 1 / SQUASH
+      const d = Math.hypot(x - l.x, (y - l.y) / SQUASH);
       if (d < TILE / 4 || d > r || d >= near) continue;
       near = d;
-      best = poolSun(x - l.x, y - l.y, r, alpha, gate);
+      const sun = poolSun(x - l.x, y - l.y, r, alpha, gate, d);
+      // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
+      const c = Math.round(r * ART);
+      const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);
+      // every kind of the layer is a row of the night pool's table: a lit window's colour is its glass's (track #1204)
+      const lamp = PAINTED_LIGHTS[l.kind].lamp;
+      best = sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
     }
     return best;
   }

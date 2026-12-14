@@ -247,10 +247,18 @@ function isRelease(options: RunOptions, pr: PullRequest): boolean {
 
 async function collectOpenProposals(options: RunOptions, pulls: PullRequest[], addProposalLabels: boolean): Promise<ProposalState[]> {
   const raw: Omit<ProposalState, 'evaluation'>[] = [];
+  const creatorsByBase = new Map<string, ReadonlySet<string>>();
   for (const pr of pulls.filter((item) => !item.draft && !isRelease(options, item))) {
     const changed = await options.client.list<ChangedFile>(repoPath(options, `/pulls/${pr.number}/files?per_page=100`));
+    const base = pr.base.sha ?? pr.base.ref;
+    if (!await isProposal(pr.user.login, changed, async () => {
+      const cached = creatorsByBase.get(base);
+      if (cached) return cached;
+      const creators = await baseCreators(options, base);
+      creatorsByBase.set(base, creators);
+      return creators;
+    })) continue;
     const files = changed.map((file) => file.filename);
-    if (!isProposal(pr.user.login, changed)) continue;
     if (addProposalLabels && !hasLabel(pr, 'proposal')) await addLabels(options, pr.number, ['proposal']);
     const slots = new Set<string>();
     for (const file of files.filter((path) => path.endsWith('.json') && path.startsWith('content/extensions/'))) {
@@ -459,13 +467,34 @@ function state(states: ProposalState[], number: number): ProposalState {
 const BUILDERS = ['bobikobi', 'justarandomguyfromtheinternet', 'claude'];
 
 /**
- * A pull request is a proposal when it touches an extension path and its author is not one of the repo's builders,
- * or when it adds a file under an extension (a builder's new extension is a proposal too, an edit to one is not).
+ * A community creator's pull request is a proposal when it touches an extension path.
+ * A builder's pull request is a proposal when it adds a file for a handle with neither an extension nor a non-core kit folder on the base.
  */
-export function isProposal(author: string, changed: ChangedFile[]): boolean {
+export async function isProposal(author: string, changed: ChangedFile[], readBaseCreators: () => Promise<ReadonlySet<string>>): Promise<boolean> {
   const touched = changed.filter((file) => isProposalPath(file.filename));
-  if (touched.length === 0) return false;
-  return !BUILDERS.includes(author.toLowerCase()) || touched.some((file) => file.status === 'added');
+  if (!BUILDERS.includes(author.toLowerCase())) return touched.length > 0;
+  const addedCreators = touched.flatMap(({ filename, status }) => {
+    const [, , creator, file] = filename.split('/', 4);
+    return status === 'added' && creator && file ? [creator] : [];
+  });
+  if (addedCreators.length === 0) return false;
+  const existing = await readBaseCreators();
+  return addedCreators.some((creator) => !existing.has(creator));
+}
+
+async function baseCreators(options: RunOptions, base: string): Promise<ReadonlySet<string>> {
+  async function directories(path: string): Promise<string[]> {
+    const entries = await options.client.get<{ name: string; type: string }[]>(
+      repoPath(options, `/contents/${path}?ref=${encodeURIComponent(base)}`),
+    );
+    return entries.filter(({ type }) => type === 'dir').map(({ name }) => name);
+  }
+  const roots = (await directories('content')).filter((name) => name === 'extensions' || name === 'kit');
+  const creators = await Promise.all(roots.map(async (root) => {
+    const names = await directories(`content/${root}`);
+    return root === 'kit' ? names.filter((name) => name !== 'core') : names;
+  }));
+  return new Set(creators.flat());
 }
 
 function isProposalPath(path: string): boolean {

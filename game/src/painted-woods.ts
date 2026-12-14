@@ -50,6 +50,8 @@ export interface WoodsData {
 export interface WoodsLoad {
   data: WoodsData;
   sheet: HTMLCanvasElement;
+  /** the sheet's normal map (`woods_n.png`, one frame a tree: tools/src/kit/normals.ts normalRects), when the land has one: the sun lights each tree by it (#1204 step 4c) */
+  normal?: HTMLCanvasElement;
 }
 
 /** The trunk discs of the woods, [x, y, r] in scene px: the same list the plate's `feet` is (walking.ts trunkDiscsOf). */
@@ -105,16 +107,26 @@ export async function readWoods(base: string, off = false): Promise<WoodsLoad | 
     const data = (await res.json()) as WoodsData;
     const png = await fetch(`${base}/woods.png`);
     if (!png.ok) return undefined;
-    const bmp = await createImageBitmap(await png.blob());
-    const sheet = document.createElement('canvas');
-    sheet.width = bmp.width;
-    sheet.height = bmp.height;
-    sheet.getContext('2d')?.drawImage(bmp, 0, 0);
-    bmp.close();
-    return { data, sheet };
+    const sheet = await canvasOf(await png.blob());
+    // its normal map, when there is one: without it the trees stand as they did
+    const normal = await fetch(`${base}/woods_n.png`)
+      .then(async (nrm) => (nrm.ok ? canvasOf(await nrm.blob()) : undefined))
+      .catch(() => undefined);
+    return { data, sheet, normal: normal && normal.width === sheet.width && normal.height === sheet.height ? normal : undefined };
   } catch {
     return undefined;
   }
+}
+
+/** A picture drawn onto a canvas of its size. */
+async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext('2d')?.drawImage(bmp, 0, 0);
+  bmp.close();
+  return c;
 }
 
 type Host = Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> };
@@ -143,6 +155,8 @@ export class PaintedWoods {
     const { data, sheet } = this.load;
     const tex = world.textures.addCanvas(WOODS_KEY, sheet);
     if (!tex) return;
+    // the trees' normal map as the texture's normal data: the sun (Light2D) turns each tree by its own shape, as it does the kit's pieces
+    if (this.load.normal) tex.setDataSource(this.load.normal);
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     if (!world.textures.exists(SHADE_KEY)) this.makeShade(world, data.shade.strength);
     for (const t of data.trees) {

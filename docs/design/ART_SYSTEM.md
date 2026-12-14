@@ -26,7 +26,7 @@ One scene, one difference per still, as the sets of 18.10 were made (`frames/202
 | L2 | The light layer: the hour's tint as a warm wash, light pools in four steps with dither against the decided two, shade at 12% under the canopies | As L1 |
 | L3 | Motion, as a one-second loop beside the still: smoke from the chimney, the hearth's flame, the grass swaying, ripples on the water | As L2 |
 
-- The character ladder of GAP section 7 (Pell at 64x96: A as decided, B Drakantos's proportion, C B plus colour craft) is made in the same batch, so the owner sees the world and the character once. L1's ramps are the world's half of C.
+- The character ladder of GAP section 7 (Pell at 64x96: A as decided, B the pixel-art MMO's proportion, C B plus colour craft) is made in the same batch, so the owner sees the world and the character once. L1's ramps are the world's half of C.
 - Each pick goes into DECISIONS with its frame. L1 reopens STYLE section 2 (the colours, the outline); L2 reopens section 5 (the pool's steps) and adds the hour table; L3 adds the motion kinds. The rule page changes in the same pull request as the pick, never before it.
 - The script that composes the frames goes into the repository this time (`tools/stills/`, proposal), so the next ladder costs a run and not a rewrite, and a still can be re-made when a number changes.
 - Who: the art stream (`art` in `streams.json`), which made the 18.10 sets and holds the waves. Waits on: nothing. Wave b of NEXT 15 (the cast) waits for the picks, as GAP section 7 already says; wave a (the ground) goes on in the core ramps (section 3 says why that costs nothing).
@@ -106,7 +106,7 @@ GAP section 7 stands unchanged: the stills A, B and C (made with the ladder, sec
 | 7 | The rules in the ring generator and stamps at the cadence | With NEXT 19 b | The open-world stream | 19 a and b | NEXT 19's measures |
 | 8 | Characters, GAP section 7 steps 2 to 5 | Mechanics and production | The art stream | The pick of A, B or C | GAP section 7's measures |
 | 9 | The world's natural laws: the sheets of NATURE.md section 8 (made 21.10, `tools/stills/nature.py`), the owner's picks, then its steps 2 to 7 | Direction, then mechanics | The art stream and the light stream | The L1 to L3 pick for the look; nothing for the sheets | NATURE.md sections 7 and 11 |
-| 10 | The forest as a layered mass: canopy, edge and floor (a comparison study (kept private) section 9, the owner, 21.10) | Direction, then mechanics | The art stream | The ladder pick and the GK2 method pick; NEXT 22 for walking under the canopy | The owner's pick in DECISIONS; then the wood's capture beside its still |
+| 10 | The forest as a layered mass: canopy, edge and floor (a comparison study (kept private) section 9, the owner, 21.10) | Direction, then mechanics | The art stream | The ladder pick and the 3D lighting pick; NEXT 22 for walking under the canopy | The owner's pick in DECISIONS; then the wood's capture beside its still |
 
 Rules for every step: its own pull request off `origin/develop`, never stacked; shared files as PARALLEL.md says (the schema, the check, `assemble.ts`, the `world.ts` window); a look change only after its still is picked; polish inside a pick iterates without asking; the body carries the `pnpm verify` line and the step's measures as PASS or FAIL; a DECISIONS entry "as built" with a `Model:` line closes each step.
 

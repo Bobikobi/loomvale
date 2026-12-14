@@ -436,11 +436,19 @@
         }
       }
     },
-    "bag_base": {
-      "value": 12,
-      "min": 8,
-      "max": 30,
-      "step": 2
+    "bag_grid": {
+      "columns": {
+        "value": 4,
+        "min": 3,
+        "max": 8,
+        "step": 1
+      },
+      "rows": {
+        "value": 3,
+        "min": 2,
+        "max": 8,
+        "step": 1
+      }
     },
     "place_stack": {
       "value": 10,

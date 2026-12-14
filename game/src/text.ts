@@ -145,7 +145,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
   const luckNext = plus('luck');
   const capped = rareFindPermille(b, luckNext) === rareFindPermille(b, s) && rareFindPermille(b, s) >= powerCap(b, s);
   return [
-    // might carries weight, not places (DECISIONS.md, 2026-10-23): the bag on the back gives the places
+    // might carries weight, not room (DECISIONS.md, 2026-10-23): the bag on the back gives the grid
     { attr: 'might', name: 'Might', what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
     { attr: 'senses', name: 'Keen eyes', what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
     { attr: 'agility', name: 'Quick hands', what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
@@ -704,9 +704,9 @@ export function itemBenefit(b: Bundle, id: string): string {
     if (it.food.hurt) parts.push(`hurts: -${it.food.hurt} health`);
     return parts.join(' · ');
   }
-  if (it.wear?.places !== undefined) {
+  if (it.wear?.grid !== undefined) {
     const bonus = it.wear.load_bonus ? ` · carries ${it.wear.load_bonus} more weight` : '';
-    return `On the back: ${it.wear.places} places${bonus}`;
+    return `On the back: ${it.wear.grid[0]} x ${it.wear.grid[1]} cells${bonus}`;
   }
   if (it.fragment) {
     return `Unlocks recipe: ${b.recipes[it.fragment.unlocks]?.title ?? it.fragment.unlocks}`;

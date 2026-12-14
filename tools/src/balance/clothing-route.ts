@@ -24,6 +24,7 @@ import {
   npcTile,
   newState,
   placeCarcass,
+  placeRoom,
   professionLevel,
   publicState,
   step,
@@ -35,6 +36,8 @@ import { firstOpenTick } from '../../../tools/test/helpers/world.js';
 
 const HAND = 'core/handcraft';
 const KIT = 'core/base-kit:items/basket';
+/** The satchel's chain: what is cut and what is made from it. */
+const REED_CHAIN = ['core/reed', 'core/reed-cord', 'core/woven-mat'];
 
 type Piece = { slot: 'head' | 'top' | 'legs' | 'feet'; effects: { effect: string; value: number }[]; set?: string };
 
@@ -64,7 +67,7 @@ export const TIER2_PROPOSED: readonly Row[] = [
 
 /**
  * How the tier-2 recipes are learned: `start`, known from the start inside their level band (every route open, the
- * owner's \`teach\` of 12.11); `found`, the appendix's design: a scrap dug at the gate rubble, four new rows at chance 5.
+ * owner's `teach` of 12.11); `found`, the appendix's design: a scrap dug at the gate rubble, four new rows at chance 5.
  */
 export type Teach = 'start' | 'found';
 
@@ -229,7 +232,7 @@ export interface RouteRun {
 }
 
 const tile = (t: readonly [number, number]) => ({ x: t[0], y: t[1], w: 1, h: 1 });
-/** The hours the route works in: the hare's day (its kind's \`hours\`), outside the wolf's night. */
+/** The hours the route works in: the hare's day (its kind's `hours`), outside the wolf's night. */
 const DAY: [number, number] = [6, 19];
 
 /** The ids of the tier-1 chain as the content has it: what the tan recipes make, the sinew thread and the wear pieces made from them. */
@@ -271,16 +274,28 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
   /** the spots taken so far, by kind and tile: two kinds may share a tile (the painted map lays a hare and a roe on 4,9) */
   const used = new Set<string>();
 
-  /** Leave behind what the route does not need when the bag runs short of places. */
+  /** A thing needs a free spot of its own size on the grid, not only a free cell. */
+  const holds = (item: string) => () => placeRoom(b, player.state, item) >= 1;
+
+  /** Leave behind what the route does not need when the bag runs short of room. */
   const SOLD = ['core/pottery-shard', 'core/old-coin'];
-  const KEEP = new Set([...SOLD, 'core/stone', 'core/stone-flakes', 'core/herb', 'core/branch', 'core/log', 'core/reed', 'core/reed-cord', 'core/hare-hide', 'core/roe-hide', 'core/roe-sinew', ...TIER2_PROPOSED.map((r) => r.id), ...tier1Chain(b)]);
-  const room = async (need: number) => {
-    if (player.freePlaces() >= need) return;
+  const KEEP = new Set([...SOLD, 'core/stone', 'core/stone-flakes', 'core/herb', 'core/branch', 'core/log', 'core/reed', 'core/reed-cord', 'core/woven-mat', 'core/hare-hide', 'core/roe-hide', 'core/roe-sinew', ...TIER2_PROPOSED.map((r) => r.id), ...tier1Chain(b)]);
+  /** the trowel put down to carry stones: it lies on that tile until the digs ask for it */
+  let putDown: { item: string; at: [number, number] } | undefined;
+  const room = async (fits: () => boolean) => {
+    if (fits()) return;
     const spare = Object.keys(player.state.player.bag)
       .filter((id) => !KEEP.has(id) && b.items[id]?.tool === undefined && !Object.values(player.state.player.worn).includes(id) && bag(id) > 0)
       .sort();
     for (const id of spare) {
-      if (player.freePlaces() >= need) return;
+      if (fits()) return;
+      await player.act({ t: 'drop', item: id, qty: bag(id), at: player.at });
+    }
+    // a bare back holds few tall things (the work stone's four stones take all its columns): a player puts down the
+    // trowel, which nothing before the satchel asks for
+    for (const id of Object.keys(player.state.player.bag).filter((id) => b.items[id]?.tool?.kind === 'trowel' && bag(id) > 0).sort()) {
+      if (fits()) return;
+      putDown = { item: id, at: [player.at[0], player.at[1]] };
       await player.act({ t: 'drop', item: id, qty: bag(id), at: player.at });
     }
   };
@@ -297,7 +312,7 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
 
   const gatherUntil = async (source: string, item: string, want: number) => {
     while (bag(item) < want) {
-      await room(1);
+      await room(holds(item));
       const node = instances(source)
         .map((id) => ({ id, ready: player.state.nodes[id]?.readyAt ?? 0 }))
         .sort((x, y) => x.ready - y.ready || x.id.localeCompare(y.id))[0];
@@ -317,7 +332,7 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
   const craft = async (recipe: string, times = 1) => {
     const out = b.recipes[recipe]!.outputs[0]!.item;
     for (let i = 0; i < times; ) {
-      await room(2);
+      await room(holds(out));
       await walk(b.recipes[recipe]!.station === 'fire' ? fire : workshop);
       const before = bag(out);
       await book('craft', async () => {
@@ -327,16 +342,66 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
       if (bag(out) > before) i++;
       else {
         misses++;
-        for (const s of b.recipes[recipe]!.inputs) {
+        // the further down the reed chain first: restocking a mat spends cords
+        for (const s of [...b.recipes[recipe]!.inputs].sort((x, y) => REED_CHAIN.indexOf(y.item) - REED_CHAIN.indexOf(x.item))) {
           if (s.item === 'core/sinew-thread') while (bag(s.item) < s.qty && bag('core/roe-sinew') > 0) await craft('core/sinew-thread');
           if (s.item === 'core/branch' && bag(s.item) < s.qty) {
             await gatherUntil('core/oak-trees', 'core/log', 1);
             await craft('core/split-log');
           }
+          if (REED_CHAIN.includes(s.item)) await reeds(s.item, s.qty);
+          if (s.item === 'core/stone') await gatherUntil('core/river-stones', s.item, s.qty);
+          if (s.item === 'core/log') await gatherUntil('core/oak-trees', s.item, s.qty);
           if (bag(s.item) < s.qty) throw new Error(`A missed ${recipe} left too little ${s.item} to try again.`);
         }
       }
     }
+  };
+
+  /**
+   * `n` crafts of a recipe whose input is tall (a stone, a log: two cells, no stack), carried in as many loads as the
+   * bag needs: take what fits, up to what is left to make, work it, and go back for more.
+   */
+  const inLoads = async (source: string, item: string, recipe: string, n: number): Promise<void> => {
+    const per = b.recipes[recipe]!.inputs.find((s) => s.item === item)!.qty;
+    for (let made = 0; made < n; ) {
+      while (bag(item) < per * (n - made)) {
+        if (bag(item) >= per) {
+          await room(holds(item));
+          if (!holds(item)()) break;
+        }
+        await gatherUntil(source, item, bag(item) + 1);
+      }
+      const k = Math.min(n - made, Math.floor(bag(item) / per));
+      await craft(recipe, k);
+      made += k;
+    }
+  };
+  const knap = (n: number) => inLoads('core/river-stones', 'core/stone', 'core/stone-flakes', n);
+  const splitLogs = (n: number) => inLoads('core/oak-trees', 'core/log', 'core/split-log', n);
+
+  /** Hold `qty` of a step of the reed chain: the reed is cut, the cord and the mat are made from it. */
+  const reeds = async (item: string, qty: number): Promise<void> => {
+    if (item === 'core/reed') return gatherUntil('core/reed-bank', item, qty);
+    while (bag(item) < qty) {
+      for (const s of b.recipes[item]!.inputs) await reeds(s.item, s.qty);
+      await craft(item);
+    }
+  };
+
+  /** The workbench over the work stone (workshop tier 2): the woven mat and the tier-2 pieces are made at it. */
+  const workbench = async (): Promise<void> => {
+  if (!player.state.player.camp.includes('core/workbench')) {
+    await knap(2);
+    await gatherUntil('core/reed-bank', 'core/reed', 4);
+    await craft('core/reed-cord', 2);
+    await splitLogs(3);
+    await walk(workshop);
+    await book('craft', async () => {
+      await player.act({ t: 'build', camp: 'core/workbench', at: player.at });
+      player.waitUntil(player.state.player.busyUntil);
+    });
+  }
   };
 
   const hunt = async (kind: string) => {
@@ -347,9 +412,10 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
       .sort((x, y) => x.d - y.d)[0];
     if (!free) throw new Error(`No ${kind} left to take today.`);
     used.add(`${kind}@${free.s.x},${free.s.y}`);
-    await room(4);
+    // a taken animal gives one-cell things of several kinds
+    await room(() => player.freePlaces() >= 4);
     await walk(tile([free.s.x, free.s.y]));
-    // an animal is about in its own hours only (the kind's \`hours\`): a hunt at night waits for the morning
+    // an animal is about in its own hours only (the kind's `hours`): a hunt at night waits for the morning
     const hours = b.map.creatures!.kinds[kind]!.hours;
     if (hours) {
       const open = firstOpenTick(b, player.tick, hours);
@@ -377,10 +443,17 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
         if (bag(id) > 0 && !player.state.player.recipes.includes(r)) await player.act({ t: 'learn', item: id });
       }
       if (known()) break;
-      await room(1);
+      await room(() => player.freePlaces() >= 1);
       // a trowel wears out (40 uses): a worn-out one is bought again from the trader, walk and price counted
       const hasTrowel = Object.keys(player.state.player.bag).some((id) => b.items[id]?.tool?.kind === 'trowel' && bag(id) > 0);
-      if (!hasTrowel) {
+      if (!hasTrowel && putDown) {
+        // the one put down is fetched before a new one is paid for
+        const { item, at } = putDown;
+        putDown = undefined;
+        await walk(tile(at));
+        await book('walk', () => player.walkTo(at));
+        await player.act({ t: 'pickup', item, at: player.at });
+      } else if (!hasTrowel) {
         const trader = tile(npcTile(b, 'core/trader')!);
         await walk(trader);
         // what the digs turned up pays for it
@@ -436,8 +509,7 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
         player.waitUntil(player.state.player.busyUntil);
       });
     }
-    await gatherUntil('core/river-stones', 'core/stone', 4);
-    await craft('core/stone-flakes', 2);
+    await knap(2);
     await gatherUntil('core/wild-herbs', 'core/herb', 2);
     await hunt('core/hare');
     await hunt('core/roe');
@@ -447,9 +519,18 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
     await wear('core/hare-leather-shoes');
     mark('first piece worn (hare-leather shoes)');
 
+    // the satchel, made as soon as Handcraft 3 allows: a bare back cannot carry the six stones the kit's flakes ask
+    // (the mat asks Handcraft 3 and the workbench; cords are made until the level is reached)
+    await workbench();
+    await reeds('core/reed-cord', 3);
+    while (professionLevel(b, player.state, HAND) < b.recipes['core/woven-mat']!.level) await reeds('core/reed-cord', bag('core/reed-cord') + 1);
+    await reeds('core/woven-mat', 1);
+    await reeds('core/reed-cord', 2);
+    await craft('core/satchel');
+    await wear('core/satchel');
+
     // 2. the tier-1 kit: hood, jerkin, leggings beside the shoes (one more hare, one more roe)
-    await gatherUntil('core/river-stones', 'core/stone', 6);
-    await craft('core/stone-flakes', 3);
+    await knap(3);
     await gatherUntil('core/wild-herbs', 'core/herb', 4);
     await hunt('core/hare');
     await hunt('core/roe');
@@ -464,25 +545,11 @@ export async function playRoute(base: Bundle, seed: number, teach: Teach = 'star
 
     // 3. the first set, the digger leathers (tier 2): the scraps when they are found, the workbench, two more roe boiled, the cap and the boots
     if (teach === 'found') await digFor(['core/boiled-leather', 'core/boiled-leather-cap', 'core/boiled-leather-boots']);
-    if (!player.state.player.camp.includes('core/workbench')) {
-      await gatherUntil('core/river-stones', 'core/stone', 4);
-      await craft('core/stone-flakes', 2);
-      await gatherUntil('core/reed-bank', 'core/reed', 4);
-      await craft('core/reed-cord', 2);
-      await gatherUntil('core/oak-trees', 'core/log', 3);
-      await craft('core/split-log', 3);
-      await walk(workshop);
-      await book('craft', async () => {
-        await player.act({ t: 'build', camp: 'core/workbench', at: player.at });
-        player.waitUntil(player.state.player.busyUntil);
-      });
-    }
-    await gatherUntil('core/river-stones', 'core/stone', 4);
-    await craft('core/stone-flakes', 2);
+    await workbench();
+    await knap(2);
     await gatherUntil('core/wild-herbs', 'core/herb', 2);
     if (bag('core/branch') < 2) {
-      await gatherUntil('core/oak-trees', 'core/log', 1);
-      await craft('core/split-log', 1);
+      await splitLogs(1);
     }
     await hunt('core/roe');
     await hunt('core/roe');
