@@ -6,8 +6,15 @@ export type Luma = { w: number; h: number; data: Float32Array };
 
 /** a still's match to the ground as painted, at least (a right frame measured 0.41 to 0.64 on 29.11, a turned-over one 0.18) */
 export const MIN_MATCH = 0.3;
-/** and its lead over the ground turned over, at least (right: 0.27 to 0.78; turned over: -0.48) */
-export const MIN_LEAD = 0.15;
+/**
+ * and its lead over the ground turned over must be above this, each still. The turned-over ground of a symmetric unit correlates with a right frame too
+ * (unit 1,0's: 0.41 at v0.1.17, 0.38 at v0.1.18 and v0.1.19), so the old per-still bar of 0.15 failed a right valley once the painted score fell to 0.45
+ * (v0.1.18's grass, daylight and shadows lie over the ground the gate compares with). A still that is turned over leads by less than nothing: -0.13 to -0.56
+ * on all five stills (the v0.1.15 fault, built on 14.12.2026), right ones by 0.06 to 0.66.
+ */
+export const MIN_LEAD_EACH = 0;
+/** and the five stills together must lead by this much on average (right: 0.40 to 0.68 over the four releases and the local runs; turned over: -0.37 on 14.12.2026, -0.48 on 29.11.2026) */
+export const MIN_LEAD_MEAN = 0.15;
 
 /** A still's luma, box-averaged onto a grid of cols x rows. */
 export function lumaGrid(png: { width: number; height: number; data: Uint8Array }, cols: number, rows: number): Luma {
@@ -52,4 +59,13 @@ export function match(still: Luma, land: Luma, x0: number, y0: number): number {
   return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;
 }
 
-export const passes = (painted: number, turned: number): boolean => painted >= MIN_MATCH && painted - turned >= MIN_LEAD;
+/** One still: it matches the painted ground, and the painted ground matches it better than the turned-over one does. */
+export const passes = (painted: number, turned: number): boolean => painted >= MIN_MATCH && painted - turned > MIN_LEAD_EACH;
+
+type Numbers = { painted: number; turned: number };
+
+/** The mean of the stills' leads (painted minus turned over). */
+export const meanLead = (rows: readonly Numbers[]): number => (rows.length === 0 ? 0 : rows.reduce((s, r) => s + (r.painted - r.turned), 0) / rows.length);
+
+/** The whole run: every still passes on its own, and the stills lead the turned-over ground together by MIN_LEAD_MEAN or more. */
+export const passesTogether = (rows: readonly Numbers[]): boolean => rows.length > 0 && rows.every((r) => passes(r.painted, r.turned)) && meanLead(rows) >= MIN_LEAD_MEAN;
