@@ -100,6 +100,17 @@ export function lots<C extends Cover>(covers: readonly C[], ring: number): C[][]
 /** A plant on the scene: its box, and the picture whose own pixels cut the faint line. */
 type Plant = Cover & { of: Phaser.GameObjects.Image };
 
+/**
+ * One object of the scene as a cover of the ring, if it is one. A painted piece drawn row by row (painted-stand-draw.ts) is listed once, by its own sprite at its foot's
+ * depth ('footDepth'), as a piece drawn whole is: its rows ('rectOf') are left out, and its sprite's place in the drawing says nothing of where it stands.
+ */
+export function plantOf(o: Phaser.GameObjects.Image): Plant | undefined {
+  const key = o.texture?.key;
+  if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(key) || o.displayHeight <= KNEE || o.data?.get('rectOf')) return undefined;
+  const b = o.getBounds();
+  return { x: b.x, y: b.y, width: b.width, height: b.height, depth: (o.data?.get('footDepth') as number | undefined) ?? o.depth, of: o };
+}
+
 /** A ring lying on the ground this frame. */
 export interface Lying {
   x: number;
@@ -400,10 +411,8 @@ export class TargetRings {
     this.looked = now;
     this.covers = [];
     for (const o of this.scene.children.list as Phaser.GameObjects.Image[]) {
-      const key = o.texture?.key;
-      if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(key) || o.displayHeight <= KNEE) continue;
-      const b = o.getBounds();
-      this.covers.push({ x: b.x, y: b.y, width: b.width, height: b.height, depth: o.depth, of: o });
+      const plant = plantOf(o);
+      if (plant) this.covers.push(plant);
     }
     return this.covers;
   }

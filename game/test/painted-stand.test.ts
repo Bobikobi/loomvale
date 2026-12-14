@@ -1,0 +1,137 @@
+import { readFileSync } from 'node:fs';
+
+import { describe, expect, test } from 'vitest';
+
+import { type Pieces } from '../src/painted-pieces.js';
+import { type PieceStand, type Stands, faceRow, groundAt, groundMap, parseStands, standRects } from '../src/painted-stand.js';
+
+/** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
+const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
+  w: number;
+  h: number;
+  cases: { name: string; foot: number; stand: PieceStand | null; g: number[][] }[];
+};
+
+describe('the ground row a pixel stands over', () => {
+  test.each(cases)('$name', ({ foot, stand, g }) => {
+    const got = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => groundAt(stand ?? undefined, foot, x, y) ?? -1));
+    expect(got).toEqual(g);
+  });
+});
+
+describe('the rectangles a piece is drawn again in', () => {
+  // a picture with holes: every third pixel of a diagonal is undrawn
+  const drawn = (x: number, y: number): boolean => (x + y) % 3 !== 0;
+
+  test.each(cases)('$name: every drawn pixel with a ground row once, under its own row', ({ foot, stand }) => {
+    const g = groundMap(stand ?? undefined, foot, w, h);
+    const seen = new Int16Array(w * h).fill(-1);
+    for (const r of standRects(g, w, h, drawn)) {
+      for (let y = r.y; y < r.y + r.h; y++) {
+        for (let x = r.x; x < r.x + r.w; x++) {
+          if (!drawn(x, y)) continue;
+          expect(seen[y * w + x], `${x},${y} taken twice`).toBe(-1);
+          seen[y * w + x] = r.g;
+        }
+      }
+    }
+    const want = Array.from(g, (row, k) => (drawn(k % w, Math.floor(k / w)) ? row : -1));
+    expect(Array.from(seen)).toEqual(want);
+  });
+
+  test('neighbours of one row are one rectangle, across undrawn pixels', () => {
+    expect(standRects(groundMap(undefined, 9, 8, 8), 8, 8, drawn)).toEqual([{ x: 0, y: 0, w: 8, h: 8, g: 9 }]);
+  });
+});
+
+describe('a piece seen through', () => {
+  const drawn = (x: number, y: number): boolean => (x + y) % 3 !== 0;
+
+  // its sprite sinks under the ground then, so the two sets of rectangles are the whole picture: a pixel twice would be thinned only once of the two
+  test.each(cases)('$name: the rectangles with a ground row and the baked ones hold every drawn pixel exactly once', ({ foot, stand }) => {
+    const g = groundMap(stand ?? undefined, foot, w, h);
+    const baked = Int16Array.from(g, (v) => (v < 0 ? 0 : -1));
+    const held = new Uint8Array(w * h);
+    for (const r of [...standRects(g, w, h, drawn), ...standRects(baked, w, h, drawn)]) {
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (drawn(x, y)) held[y * w + x]!++;
+    }
+    expect([...held]).toEqual(Array.from({ length: w * h }, (_, k) => (drawn(k % w, Math.floor(k / w)) ? 1 : 0)));
+  });
+});
+
+describe("a land's stand file", () => {
+  const good: PieceStand = { base: [[0, 4], [9, 6]], parts: [{ box: [1, 1, 3, 3], ground: 7 }], flat: [[[0, 5], [9, 5], [9, 9]]] };
+  const file = (pieces: unknown) => ({ format: 1, scene: 'land', pieces });
+
+  test('keeps a sound entry as it is', () => {
+    expect(parseStands(file({ '000000000001': good }), 'land')).toEqual(file({ '000000000001': good }));
+  });
+
+  test('a bad entry costs its own piece only', () => {
+    const bad = {
+      short: good,
+      '000000000002': { base: [[4, 1], [4, 2]] },
+      '000000000003': { parts: [{ box: [3, 0, 1, 2], ground: 4 }] },
+      '000000000004': { flat: [[[0, 0], [1, 1]]] },
+      '000000000005': {},
+    };
+    expect(Object.keys(parseStands(file({ ...bad, '000000000001': good }), 'land')!.pieces)).toEqual(['000000000001']);
+  });
+
+  test('is not read for another land or another format', () => {
+    expect(parseStands(file({}), 'other')).toBeUndefined();
+    expect(parseStands({ ...file({}), format: 2 }, 'land')).toBeUndefined();
+    expect(parseStands(file([]), 'land')).toBeUndefined();
+  });
+});
+
+describe("the valley's stand file", () => {
+  const file = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../painted/${path}`, import.meta.url), 'utf8')) as T;
+  const raw = file<Stands>('valley-v1.stand.json');
+
+  test('names pieces of the land only, and the reader drops nothing of it', () => {
+    const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
+    expect(Object.keys(raw.pieces).filter((id) => !known.has(id))).toEqual([]);
+    expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
+  });
+});
+
+describe('the row a light on a piece takes', () => {
+  // a window on a sloping wall (rows 104 to 107), and the corner of a yard part twelve rows nearer that clips it
+  const rects = [
+    { x: 0, y: 0, w: 20, h: 4, g: 104 },
+    { x: 0, y: 4, w: 20, h: 4, g: 106 },
+    { x: 0, y: 8, w: 20, h: 4, g: 107 },
+    { x: 16, y: 10, w: 4, h: 2, g: 119 },
+  ];
+
+  test('the frontmost row of the face under the middle, not the row of a nearer thing at a corner', () => {
+    expect(faceRow(rects, 4, 0, 20, 12)).toBe(107);
+  });
+
+  test('a box on the nearer thing alone takes its row', () => {
+    expect(faceRow(rects, 17, 10, 19, 12)).toBe(119);
+  });
+
+  test('nothing drawn at the middle: from the row that holds most of the box', () => {
+    expect(faceRow([{ x: 0, y: 0, w: 10, h: 2, g: 50 }, { x: 0, y: 8, w: 2, h: 2, g: 90 }], 0, 0, 10, 10)).toBe(50);
+  });
+
+  test('a box no rectangle meets has no row', () => {
+    expect(faceRow(rects, 40, 40, 44, 44)).toBe(-1);
+  });
+});
+
+describe("the land's own readings", () => {
+  const data = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../painted/valley-v1.${name}.json`, import.meta.url), 'utf8')) as T;
+  const stands = parseStands(data('stand'), 'valley-v1')!;
+  const { openings } = data<{ openings: Record<string, { kind: string; box: [number, number, number, number] }[]> }>('openings');
+  const windows = Object.entries(stands.pieces).flatMap(([id, st]) => (openings[id] ?? []).filter((e) => e.kind === 'window').map((e) => [id, st, e.box] as const));
+
+  // a part's box that takes in a window would draw its wall's pixels as a nearer thing: over the lit pane, and over a body before the wall
+  test.each(windows)('%s: no nearer part reaches into a window', (_id, st, [x0, y0, x1, y1]) => {
+    const wall = groundAt({ base: st.base! }, -1, (x0 + x1) >> 1, y0)!;
+    const near = (st.parts ?? []).filter((p) => p.box[0] <= x1 && p.box[2] >= x0 - 1 && p.box[1] <= y1 && p.box[3] >= y0 - 1 && p.ground > wall + 3);
+    expect(near).toEqual([]);
+  });
+});
