@@ -3296,6 +3296,8 @@ export class WorldScene extends Phaser.Scene {
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     for (const c of this.cycles) {
+      // the thread grass reads this: a thing whose frames beat (painted-threads.ts scan)
+      if (!c.spr.getData('cycled')) c.spr.setData('cycled', true);
       if (c.clock) {
         if (!c.active) continue;
         const frame = c.clock.frame(time) % (this.b.sprites[c.spr.texture.key]?.frames ?? 1);
@@ -5053,6 +5055,9 @@ export class WorldScene extends Phaser.Scene {
         ah: a.h,
       });
     }
+    // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
+    const grass = app.painted?.grassCover(p, pb, from);
+    if (grass) out.push(grass);
     return out;
   }
 
