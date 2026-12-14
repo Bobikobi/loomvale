@@ -43,6 +43,8 @@ const SKY_DEPTH = 8000;
 const MARGIN = 48;
 /** a thread's tint before the shadows: a lit tip is no brighter than the ground it stands on */
 const BASE = 0.88;
+/** the short meadow threads' own brightness: at BASE they sat farther from the ground than the blades they replace; the log skirt keeps BASE */
+const SHORT_BASE = 0.96;
 const SHADE_K = 0.5;
 /** the bend away from the walker: its reach, art px */
 const BEND = { rx: 64, ry: 40 } as const;
@@ -444,8 +446,8 @@ export class PaintedThreads {
     layer.memberCount = n;
   }
 
-  private tint(t: Thread): [number, number] {
-    return tints(t, BASE * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))));
+  private tint(t: Thread, base = t.h < TALL_H[0] ? SHORT_BASE : BASE): [number, number] {
+    return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))));
   }
 
   /** The painted flower clumps' px, as keys. */
@@ -741,7 +743,7 @@ export class PaintedThreads {
       }
       // over its own log, and in front of or behind whatever else it meets
       const others = this.statics.filter((o) => o.depth !== a.depth);
-      for (const t of threads) this.skirt.push({ ...this.window(t, others, a.depth), t, tint: this.tint(t) });
+      for (const t of threads) this.skirt.push({ ...this.window(t, others, a.depth), t, tint: this.tint(t, BASE) });
     }
     const placed = this.skirt.map((p) => `${p.t.x},${p.t.y},${p.lb},${p.ub},${p.tint[0]}`).join(';');
     if (placed !== this.skirtSig) this.dirty = true;
@@ -892,7 +894,7 @@ export class PaintedThreads {
       this.shadeSeen = this.host.shadeVersion();
       this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
       for (const s of this.skirt) {
-        const tint = this.tint(s.t as Thread);
+        const tint = this.tint(s.t as Thread, BASE);
         if (tint[0] === s.tint[0] && tint[1] === s.tint[1]) continue;
         s.tint = tint;
         this.dirty = true;
