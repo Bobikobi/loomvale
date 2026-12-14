@@ -52,7 +52,7 @@ describe('the pool under a lit body is a smooth slope (#1204)', () => {
     }
   });
 
-  test('it keeps the rings\' light: across each ring its mean is within 0.05 of the stepped pool\'s along the same line', () => {
+  test('it keeps the rings\' light: across each ring its mean is within 0.05 of the ground\'s round the same circle (the ground is smooth too since night-pool-smooth)', () => {
     const { edges } = PAINTED_POOL;
     const c = R + 4;
     let from = 0;
@@ -63,8 +63,7 @@ describe('the pool under a lit body is a smooth slope (#1204)', () => {
       let n = 0;
       for (let d = Math.ceil(from); d < to; d++) {
         smooth += poolSmoothLevel(d + 0.5, R);
-        // the stepped pool round the whole circle at this distance: its steps are 4.8 art px wide and their boundaries wander up to 7.5 art px, so one row crosses
-        // several rings and is no read of the level; round the circle the wander averages out
+        // the ground's level round the whole circle at this distance (light.ts paintedPoolTexel), read on the art grid
         let round = 0;
         for (let k = 0; k < 64; k++) {
           const th = (k / 64) * 2 * Math.PI;
