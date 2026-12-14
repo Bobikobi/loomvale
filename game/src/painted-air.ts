@@ -1,10 +1,11 @@
 /**
- * The painted page's own air (air-core.ts) on the screen: one soft light per kind, baked at the screen's density and filtered linearly, and a
- * small pool of images that fly over their ground points. The classic door's emitters stay cut here (painted.ts `hideAir`): their art is 16 px,
- * squares of twelve screen pixels at this camera. `?hold=air` draws none of it (a measure's before).
+ * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly, and
+ * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
+ * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
+ * it (a measure's before).
  */
 import * as Phaser from 'phaser';
-import { AirFlight, DUST, FLY, MOTE, pieceAt, shaftSpot, type AirSpec } from './air-core';
+import { AirFlight, DUST, FLY, MOTE, pieceAt, shaftSpot, type AirSource, type AirSpec } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -17,6 +18,10 @@ const ART = 4;
 const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 /** over the night's pool and the lamps' heads, under its fog (light.ts NIGHT_LAYERS) */
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
+/** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
+const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
+/** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
+const OUT_OF_VIEW = 64;
 
 /** the middle of the tile row a ground lies in, a fraction off any piece's own foot so the row's specks stay side by side */
 const rowDepth = (ground: number): number => (Math.floor(ground / T) + 0.5) * T + 0.25;
@@ -26,14 +31,20 @@ export interface AirNow {
   time: number;
   view: { x: number; y: number; width: number; height: number };
   night: boolean;
+  /** the hour's shade is deep enough that a fire's pieces stand over it (world.ts lifts them past 0.15) */
+  lifted: boolean;
   /** the sun shaft's line while the shaft lies across the view */
   shaft?: Phaser.Geom.Line;
+  /** what rises from the world's fires, camp fire, quest targets and chimneys now */
+  sources: readonly AirSource[];
 }
 
 interface Kind {
   spec: AirSpec;
   flight: AirFlight;
   imgs: Phaser.GameObjects.Image[];
+  /** the last burst this flight gave off (a source's) */
+  seq?: number;
 }
 
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
@@ -44,6 +55,7 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   const g = tex.getContext();
   const half = size / 2;
   const [core, halo] = spec.glow.ink;
+  const { sheen } = spec.glow;
   const css = (c: number, a: number): string => `rgba(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255}, ${a})`;
   const fill = g.createRadialGradient(half, half, 0, half, half, half);
   fill.addColorStop(0, css(core, 1));
@@ -52,6 +64,17 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   fill.addColorStop(1, css(halo, 0));
   g.fillStyle = fill;
   g.fillRect(0, 0, size, size);
+  if (sheen !== undefined) {
+    const at = half * 0.7;
+    const light = g.createRadialGradient(at, at, 0, at, at, half * 0.7);
+    light.addColorStop(0, css(sheen, 0.55));
+    light.addColorStop(1, css(sheen, 0));
+    // only where the puff already is, so the highlight keeps its round edge
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = light;
+    g.fillRect(0, 0, size, size);
+    g.globalCompositeOperation = 'source-over';
+  }
   const { heart } = spec.glow;
   if (heart) {
     // solid over its own width, then one screen px of soft edge
@@ -69,6 +92,9 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
 
 export class PaintedAir {
   private readonly rng = seeded(1307);
+  /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
+  private readonly sourceRng = seeded(1308);
+  private readonly sourced = new Map<string, Kind>();
   private readonly mote: Kind;
   private readonly dust: Kind;
   private readonly fly: Kind;
@@ -90,18 +116,52 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const k of [this.mote, this.dust, this.fly]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.mote, this.dust, this.fly, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
   }
 
-  step({ time, view, night, shaft }: AirNow): void {
+  step({ time, view, night, lifted, shaft, sources }: AirNow): void {
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     this.draw(this.mote, time, !night, inView);
     this.draw(this.fly, time, night, inView);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
+    this.stepSources(time, view, lifted, sources);
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number]): void {
+  private stepSources(time: number, view: AirNow['view'], lifted: boolean, sources: readonly AirSource[]): void {
+    const here = new Set<string>();
+    for (const s of sources) {
+      if (s.x < view.x - OUT_OF_VIEW || s.x > view.x + view.width + OUT_OF_VIEW || s.y < view.y - OUT_OF_VIEW || s.y > view.y + view.height + OUT_OF_VIEW) continue;
+      here.add(s.key);
+      let kind = this.sourced.get(s.key);
+      if (!kind || kind.spec !== s.spec) {
+        if (kind) for (const img of kind.imgs) img?.destroy();
+        bake(this.scene, s.spec);
+        // a burst already given before the source came into view is not given again
+        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq };
+        this.sourced.set(s.key, kind);
+      }
+      kind.flight.rate = s.rate;
+      const spot = (): [number, number, number] => [s.x, s.y, s.ground];
+      if (s.burst && s.burst.seq !== kind.seq) {
+        kind.seq = s.burst.seq;
+        kind.flight.burst(time, s.burst.n, spot);
+      }
+      this.draw(kind, time, s.emitting, spot, lifted);
+    }
+    // a source gone or out of view lets what it sent up live out, then its images go
+    for (const [key, kind] of this.sourced) {
+      if (here.has(key)) continue;
+      this.draw(kind, time, false, () => [0, 0, 0], lifted);
+      if (kind.flight.alive(time)) continue;
+      for (const img of kind.imgs) img?.destroy();
+      this.sourced.delete(key);
+    }
+  }
+
+  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], lifted?: boolean): void {
     flight.step(time, emitting, spot);
+    // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
+    const lit = spec.lit && lifted !== false;
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
@@ -111,16 +171,18 @@ export class PaintedAir {
         continue;
       }
       if (!img) {
-        img = imgs[i] = this.scene.add.image(0, 0, spec.key).setScale(1 / TEXELS);
+        img = imgs[i] = this.scene.add.image(0, 0, spec.key);
         // a medium moves by the screen's pixels: never rounded to a coarser grid
         img.vertexRoundMode = 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
+      if (piece.tint !== undefined) img.setTint(piece.tint);
       img
         .setPosition(now.x, now.y)
+        .setScale(now.scale / TEXELS)
         .setAlpha(now.alpha)
-        .setDepth(spec.lit ? LIT_DEPTH : spec.byRow ? rowDepth(piece.ground) : piece.ground)
-        .setVisible(!spec.lit || !this.covered(now.x, now.y, piece.ground));
+        .setDepth(lit ? (lifted === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
+        .setVisible(!lit || !this.covered(now.x, now.y, piece.ground));
     }
   }
 }

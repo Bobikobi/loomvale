@@ -108,6 +108,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bang
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
+import { campAir, fireAir, glintAir, type AirSource } from '../air-core';
 import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
@@ -264,6 +265,10 @@ interface Fire {
   /** a spark that pops now and then (with motion on), and when the next one is due on the wall clock (CR-110) */
   pop: Emitter | undefined;
   nextPop: number;
+  /** the last pop and how many sparks it threw, and the ms between embers at this burn: read by the painted page's air (`airSources`) */
+  popSeq: number;
+  popN: number;
+  emberEvery: number;
   /** the fire's own breath: its light's strength and radius and its crackle wander together inside a band (CR-110) */
   breath: FireFlicker | undefined;
   /** the fire's own draws, for its sparks */
@@ -280,6 +285,8 @@ const FIRE_LIT_SPRITE = 'core/base-kit:props/campfire_lit';
 const FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit';
 /** A flame's frame time: the kit's three frames while the fire is full. */
 const FLAME_MS = 120;
+/** The wind on a fire's flame and column at a moment: -1 to 1. */
+const fireWind = (time: number): number => Math.sin(time / 1700) * 0.6 + Math.sin(time / 4700 + 1.3) * 0.4;
 /** How strongly a fire's warm pool sits over the night's shade, by stage: the safe ring is lit, not merely haloed. */
 const NIGHT_LIGHT: Record<FireStage, number> = { full: 0.9, steady: 0.75, low: 0.52, embers: 0.28, out: 0 };
 /** The ember tint at the burn's end: the flame cools before it goes. */
@@ -535,6 +542,9 @@ export class WorldScene extends Phaser.Scene {
   private drifting: Drifters[] = [];
   /** sparks over the targets of the first open step of the main task; rebuilt by refresh() */
   private glints: Local[] = [];
+  private glintSpots: { x: number; top: number; ground: number }[] = [];
+  /** the built camp parts that burn (the fire slot's), for the painted page's air */
+  private readonly campLit = new Set<string>();
   private glintKey = '';
   private viewRect = new Phaser.Geom.Rectangle(0, 0, T, T);
   private meadowZone: TileZone | undefined;
@@ -1657,6 +1667,9 @@ export class WorldScene extends Phaser.Scene {
       smoke,
       pop,
       nextPop: 0,
+      popSeq: 0,
+      popN: 0,
+      emberEvery: 0,
       breath: this.flicker ? new FireFlicker(seed, this.flicker) : undefined,
       rng: seeded(seed ^ 0x5bd1e995),
     };
@@ -1824,7 +1837,8 @@ export class WorldScene extends Phaser.Scene {
       if (f.sparks) {
         f.sparks.emitting = stage !== 'out' && stage !== 'embers';
         const share = stage === 'full' ? 1 : stage === 'steady' ? 0.7 : 0.4;
-        f.sparks.frequency = this.flicker ? emberEvery(this.flicker, share) : stage === 'full' ? 550 : stage === 'steady' ? 800 : 1300;
+        f.emberEvery = this.flicker ? emberEvery(this.flicker, share) : stage === 'full' ? 550 : stage === 'steady' ? 800 : 1300;
+        f.sparks.frequency = f.emberEvery;
       }
       f.pop?.setDepth(night ? over + 0.95 : f.baseDepth + 0.03);
       if (f.smoke) {
@@ -3075,6 +3089,8 @@ export class WorldScene extends Phaser.Scene {
       }
       const embers = this.embers.get(id);
       if (embers) this.setEmitting(embers, built);
+      if (built) this.campLit.add(id);
+      else this.campLit.delete(id);
       const glow = this.campGlows.get(id);
       if (glow) glow.lit = built;
       const light = this.campLights.get(id);
@@ -3111,9 +3127,11 @@ export class WorldScene extends Phaser.Scene {
       if (i >= 0) this.locals.splice(i, 1);
     }
     this.glints = [];
+    this.glintSpots = [];
     for (const t of targets) {
       const cx = Math.round((t.x + 0.5) * T);
       const top = Math.round((t.y + 1) * T - t.h);
+      this.glintSpots.push({ x: cx, top, ground: (t.y + 1) * T });
       const emitter = this.add
         .particles(cx, top, 'fx-spark', {
           x: { min: -6, max: 6 },
@@ -3130,6 +3148,28 @@ export class WorldScene extends Phaser.Scene {
       this.glints.push(g);
       this.locals.push(g);
     }
+  }
+
+  /**
+   * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
+   * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
+   */
+  airSources(): AirSource[] {
+    if (!RICH.motion) return [];
+    const amb = ambientOf(RICH);
+    const caps = { fireSmoke: amb.fireSmoke, fireEmbers: this.flicker ? amb.fireEmbers : amb.fireSparks };
+    const lean = fireWind(this.time.now);
+    const out: AirSource[] = [];
+    for (const [id, f] of this.fires) {
+      const smokes = f.stage === 'full' || f.stage === 'steady' || f.stage === 'low';
+      out.push(...fireAir({ id, x: f.spr.x, y: f.spr.y, smokes, sparks: f.stage !== 'out' && f.stage !== 'embers', emberEvery: f.emberEvery, lean, popSeq: f.popSeq, popN: f.popN }, caps));
+    }
+    for (const id of this.campLit) {
+      const art = this.embers.has(id) ? this.campArt.get(id) : undefined;
+      if (art) out.push(...campAir(id, art.x, art.y, amb));
+    }
+    for (const g of this.glintSpots) out.push(glintAir(g.x, g.top, g.ground, amb.glints));
+    return out;
   }
 
   private refreshNodes(): void {
@@ -3320,7 +3360,7 @@ export class WorldScene extends Phaser.Scene {
       this.gust.scroll = [cam.worldView.x * cam.zoom, cam.worldView.y * cam.zoom];
     }
     if (RICH.motion) {
-      const wind = Math.sin(time / 1700) * 0.6 + Math.sin(time / 4700 + 1.3) * 0.4;
+      const wind = fireWind(time);
       for (const f of this.fires.values()) {
         if (!f.flame.visible) continue;
         if (!f.lick && this.gust) this.lickFlame(f);
@@ -3897,7 +3937,9 @@ export class WorldScene extends Phaser.Scene {
       if (!f.pop || !burning || f.stage === 'embers' || !f.flame.visible && !f.spr.visible) continue;
       if (f.nextPop === 0) f.nextPop = time + sparkGap(this.flicker, f.rng);
       if (time < f.nextPop) continue;
-      f.pop.setPosition(f.spr.x, f.spr.y - 7).explode(1 + Math.floor(f.rng() * 3));
+      f.popN = 1 + Math.floor(f.rng() * 3);
+      f.popSeq++;
+      f.pop.setPosition(f.spr.x, f.spr.y - 7).explode(f.popN);
       f.nextPop = time + sparkGap(this.flicker, f.rng);
     }
     // the crackle breathes on a short beat, not every frame

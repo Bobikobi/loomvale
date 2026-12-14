@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { AirFlight, birth, DUST, FLY, MOTE, pieceAt, pieceColumn, shaftSpot } from '../src/air-core';
+import { AirFlight, birth, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -15,9 +15,10 @@ const FULL = ambientOf({ motion: true, motionFull: true });
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
     const steps = new Set(RAMPS.flat());
-    for (const spec of [MOTE, DUST, FLY]) {
+    for (const spec of [MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
-      for (const ink of [...spec.glow.ink, ...(spec.glow.heart ? [spec.glow.heart.ink] : [])]) expect(steps.has(ink)).toBe(true);
+      const { ink, heart, sheen } = spec.glow;
+      for (const c of [...ink, ...(heart ? [heart.ink] : []), ...(sheen === undefined ? [] : [sheen]), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
     }
   });
 
@@ -90,5 +91,64 @@ describe('a covering piece that sways', () => {
     // a still piece's frame is its own width
     expect(pieceColumn(4, 10, 10, false)).toBe(4);
     expect(pieceColumn(4, 10, 10, true)).toBe(5);
+  });
+});
+
+describe('what rises from a source', () => {
+  const amb = { fireSmoke: 6, fireEmbers: 10, campEmbers: 12 };
+  const fire: FireNow = { id: 'core/elder-hearth', x: 100, y: 200, smokes: true, sparks: true, emberEvery: 300, lean: 0, popSeq: 2, popN: 3 };
+
+  test('keeps the source\'s ground row wherever it was born and however far it rises', () => {
+    const rng = seeded(7);
+    for (let i = 0; i < 100; i++) expect(rise(rng, EMBER, 100, 194, 200, 0).ground).toBe(200);
+  });
+
+  test('a fire sends smoke, embers and its pops from the classic door\'s points over its own row', () => {
+    const [smoke, embers, pop] = fireAir(fire, amb);
+    expect([smoke!.spec, embers!.spec, pop!.spec]).toEqual([SMOKE, EMBER, POP]);
+    expect([smoke!.y, embers!.y, pop!.y]).toEqual([188, 194, 193]);
+    expect(new Set([smoke!.ground, embers!.ground, pop!.ground])).toEqual(new Set([200]));
+    expect([smoke!.emitting, embers!.emitting]).toEqual([true, true]);
+    expect(pop!.burst).toEqual({ seq: 2, n: 3 });
+    const out = fireAir({ ...fire, smokes: false, sparks: false }, amb);
+    expect(out.map((s) => s.emitting)).toEqual([false, false, false]);
+  });
+
+  test('the camp fire\'s smoke is the tended fire\'s, thinner and fainter', () => {
+    const [smoke, embers] = campAir('core/campfire', 50, 80, amb);
+    const [tended] = fireAir(fire, amb);
+    expect(smoke!.spec.key).toBe(tended!.spec.key);
+    expect(smoke!.rate.cap).toBeLessThan(tended!.rate.cap);
+    expect(smoke!.rate.every).toBeGreaterThan(tended!.rate.every);
+    expect(Math.max(...smoke!.spec.alpha)).toBeLessThan(Math.max(...tended!.spec.alpha));
+    expect(smoke!.spec.size!).toBeLessThan(1);
+    expect([smoke!.ground, embers!.ground]).toEqual([80, 80]);
+    expect(embers!.spec).toBe(CAMP_EMBER);
+  });
+
+  test('a glint and a chimney stand over their own rows', () => {
+    expect(glintAir(10, 20, 48, 6)).toMatchObject({ spec: GLINT, y: 20, ground: 48 });
+    expect(chimneyAir(10, 20, 90, 10)).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
+  });
+
+  test('smoke grows and rises, a popped spark falls back', () => {
+    const rng = seeded(3);
+    const puff = rise(rng, SMOKE, 0, 0, 10, 0);
+    const early = pieceAt(puff, SMOKE, 100)!;
+    const late = pieceAt(puff, SMOKE, puff.life - 1)!;
+    expect(late.scale).toBeGreaterThan(early.scale * 2);
+    expect(late.y).toBeLessThan(early.y);
+    const spark = { born: 0, life: 1000, x: 0, y: 0, vx: 0, vy: -10, ground: 10 };
+    expect(pieceAt(spark, POP, 900)!.y).toBeGreaterThan(pieceAt(spark, POP, 250)!.y);
+  });
+
+  test('a burst comes all at once, past the cap, and lives out', () => {
+    const flight = new AirFlight(POP, { every: 0, cap: 0 }, seeded(5));
+    flight.step(0, false, () => [0, 0, 0]);
+    expect(flight.alive(0)).toBe(false);
+    flight.burst(10, 3, () => [0, 0, 0]);
+    expect(flight.slots.filter(Boolean)).toHaveLength(3);
+    expect(flight.alive(11)).toBe(true);
+    expect(flight.alive(5000)).toBe(false);
   });
 });
