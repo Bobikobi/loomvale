@@ -7,6 +7,8 @@ import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core'
 
 /** members to a chunk's slot: more than any chunk of the field grows (the test walks the land) */
 export const SLOT = 768;
+/** the pictures of what stands in the grass and may have threads in front of it: the kit's things (barked copies too), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
+export const STANDING = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
 /** one candidate thread to a cell of this size */
 export const CELL = { w: 4, h: 3 } as const;
 /** the meadow is made and dropped in chunks of this size (a whole number of cells each way) */

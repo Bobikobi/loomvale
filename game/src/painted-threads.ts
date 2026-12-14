@@ -14,6 +14,7 @@ import {
   EDGE,
   HALF,
   SLOT,
+  STANDING,
   TALL_H,
   Trail,
   atlasLayout,
@@ -48,8 +49,6 @@ const FRONT = { half: 24, down: 15 } as const;
 const MAX_BENDS = 12;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
-/** what stands in the grass and may have threads in front of it */
-const STANDING = /^[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(objects|wind)@/;
 const EPS = 1e-4;
 
 export interface ThreadsHost {
@@ -430,8 +429,10 @@ export class PaintedThreads {
       const left = a.x - a.originX * f.cutWidth * sx;
       const top = a.y - a.originY * f.cutHeight * sy;
       const log = feet.get(a);
-      sig.push(`${key}|${f.name}|${Math.round(left)},${Math.round(top)}|${Math.round(a.depth)}|${flip}|${log?.length ?? 0}`);
-      const rect = a.rotation ? { x: (b.x - this.x) * this.art, y: (b.y - this.y) * this.art, w: b.width * this.art, h: b.height * this.art } : { x: (left - this.x) * this.art, y: (top - this.y) * this.art, w: f.cutWidth * sx * this.art, h: f.cutHeight * sy * this.art };
+      const crop = a.isCropped ? (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
+      const win = crop ?? { x: 0, y: 0, width: f.cutWidth, height: f.cutHeight };
+      sig.push(`${key}|${f.name}|${Math.round(left)},${Math.round(top)}|${Math.round(a.depth)}|${flip}|${log?.length ?? 0}|${win.x},${win.y},${win.width},${win.height}`);
+      const rect = a.rotation ? { x: (b.x - this.x) * this.art, y: (b.y - this.y) * this.art, w: b.width * this.art, h: b.height * this.art } : { x: (left + win.x * sx - this.x) * this.art, y: (top + win.y * sy - this.y) * this.art, w: win.width * sx * this.art, h: win.height * sy * this.art };
       const m = a.rotation ? null : this.host.mask(f);
       const art = this.art;
       const ox = this.x;
@@ -441,10 +442,10 @@ export class PaintedThreads {
         : (x0, y0, x1, y1) => {
             for (let ay = y0; ay < y1; ay++) {
               const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
-              if (j < 0 || j >= m.h) continue;
+              if (j < win.y || j >= Math.min(m.h, win.y + win.height)) continue;
               for (let ax = x0; ax < x1; ax++) {
                 let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
-                if (i < 0 || i >= m.w) continue;
+                if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
                 if (flip) i = m.w - 1 - i;
                 if (m.d[j * m.w + i]) return true;
               }

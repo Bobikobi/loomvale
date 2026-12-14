@@ -6,6 +6,7 @@ import {
   LEAN,
   SHORT_H,
   SLOT,
+  STANDING,
   TALL_H,
   Trail,
   atlasLayout,
@@ -233,6 +234,15 @@ describe('the chunk slot', () => {
     for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) most = Math.max(most, chunkThreads(i, j, ground()).length);
     expect(most).toBeLessThanOrEqual(SLOT);
   }, 60_000);
+});
+
+describe('what stands in the grass', () => {
+  it('is every kind of standing picture the valley draws, and nothing that lies flat or hangs in the air', () => {
+    for (const key of ['core/base-kit:props/oak', 'bark3:core/base-kit:props/log_fallen', 'core/base-kit:items/stone_small', 'core/base-kit:buildings/hut', 'painted:objects@0,0', 'painted:wind@1,0', 'painted:wind-low@0,1', 'painted:lip@0,0', 'painted:walls@0,0', 'painted:woods'])
+      expect(STANDING.test(key), key).toBe(true);
+    for (const key of ['painted:ground@0,0', 'painted:wall-shade@0,0', 'painted:crown-shade', 'painted:cloud-shade', 'painted:fog-wall', 'cast-standing', 'core/base-kit:props/grass_tall', 'core/base-kit:props/fog_bank', 'core/base-kit:creatures/roe_idle_left', 'painted:threads'])
+      expect(STANDING.test(key), key).toBe(false);
+  });
 });
 
 describe('the skirt along a log', () => {
