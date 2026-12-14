@@ -115,6 +115,8 @@ export function paneGlow(rgba: ArrayLike<number>, w: number, h: number): { w: nu
 export interface PaintedWindow {
   house: string;
   obj: number;
+  /** the scene piece that draws it (the object's `i`): the house its light lights as its own (pool-casters.ts readyLights) */
+  piece: number;
   box: readonly [number, number, number, number];
   /** its pool on the ground in front of the wall and its light at the glass's middle: world px (a scene px is a quarter), `head` up from the pool's centre */
   lamp: { x: number; y: number; head: number };
@@ -142,7 +144,7 @@ export function paintedWindows(
       const x = origin[0] + (o.x0 + (e.box[0] + e.box[2]) / 2) / 4;
       const y = origin[1] + o.fy / 4 + POOL_AHEAD;
       const glass = origin[1] + (o.y0 + (e.box[1] + e.box[3]) / 2) / 4;
-      out.push({ house: house!, obj, box: e.box, lamp: { x, y, head: y - glass } });
+      out.push({ house: house!, obj, piece: o.i, box: e.box, lamp: { x, y, head: y - glass } });
     }
   }
   return out;

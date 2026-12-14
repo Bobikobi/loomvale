@@ -681,7 +681,8 @@ export class PaintedBlades {
     const out: Occluder[] = [...this.keeps];
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
-      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10)) continue;
+      // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
+      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
       const b = a.getBounds();
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const o = this.placedOf(a);
@@ -809,7 +810,10 @@ export class PaintedBlades {
     this.stand(time);
     this.shadeAll(time);
     const p = world.player;
+    // her own place in depth, and the field's: the field stays mapped from her ground point, where it was before she sorted by her drawn feet, so grass away from her
+    // keeps its order with the pieces; the blades about her own frame sort with her
     const dc = p.depth - ft.ay / this.art;
+    const field = Math.round(p.y) + 1 - ft.ay / this.art;
     const wind = this.host.wind();
     const fy = ft.ay;
     this.edge = this.rule && ft.on && world.player.visible && world.player.alpha > 0.05 ? this.edgeFor(ft) : undefined;
@@ -824,7 +828,8 @@ export class PaintedBlades {
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
       // a field blade is never taken away: where it would cover a creature it is drawn behind it
-      let depth = dc + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02);
+      const about = Math.abs(b.fx - ft.ax) < ft.hw + b.bw + 8 && b.fy >= fy - ft.h && b.fy - b.gh <= fy + 4;
+      let depth = (about ? dc : field) + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02);
       for (const c of standing) if (blocks(c.th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh })) depth = Math.min(depth, c.dc + c.th.ay / this.art - 0.03);
       // nor does it cover the ring on the ground: where it would, it is drawn under it
       for (const m of marks) if (crossesMark(m, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh })) depth = Math.min(depth, m.depth - 0.02);

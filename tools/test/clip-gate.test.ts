@@ -160,6 +160,13 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
     expect(cadence('B')?.bar).toMatch(/open/);
   });
 
+  test('the frame-step line reports the drawn body\'s largest step over the walk\'s own, with no bar, and is absent when the meta has none', () => {
+    const line = checkMeta({ ...R7.B, view: 'side', max_step_ratio: 2.4 }).find((c) => c.id === 'frame-step');
+    expect(line).toMatchObject({ info: true, pass: true, value: { max_step_over_walk_step: 2.4 } });
+    expect(checkMeta({ ...R7.B, view: 'side' }).some((c) => c.id === 'frame-step')).toBe(false);
+    expect(failed({ ...R7.B, view: 'front', max_step_ratio: 9 })).toEqual(failed({ ...R7.B, view: 'front' }));
+  });
+
   test('a side view keeps the 10% bar, and so does a meta that names no view', () => {
     expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip', 'foot-drift']);
     expect(checkMeta({ ...R7.A, view: 'side' }).some((c) => c.id === 'cadence')).toBe(false);

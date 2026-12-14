@@ -22,6 +22,8 @@ interface Entry {
 
 export class PaintedWindows {
   readonly entries: Entry[] = [];
+  /** the depth a pane lies at on a piece that is drawn row by row (painted-stand-draw.ts `over`); nothing for a piece drawn by its sprite */
+  depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
   /** each house's place among the land's houses, so the land holds the night's profile (light.ts HouseRank) */
   private readonly ranks: Map<string, HouseRank>;
 
@@ -41,8 +43,8 @@ export class PaintedWindows {
   }
 
   /** The windows' pools and lights, world px, each with its house for the night pool's share. */
-  lamps(): (Lamp & { house: string; rank?: HouseRank })[] {
-    return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house) }));
+  lamps(): (Lamp & { house: string; rank?: HouseRank; piece: number; glass: readonly [number, number] })[] {
+    return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), piece: e.win.piece, glass: [(e.win.box[2] - e.win.box[0]) / 2, (e.win.box[3] - e.win.box[1]) / 2] as const }));
   }
 
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
@@ -55,7 +57,9 @@ export class PaintedWindows {
       if (!e.img) continue;
       const show = a > 0 && !!key && e.spr.visible;
       e.img.setVisible(show);
-      if (show) e.img.setAlpha(a).setDepth(e.spr.depth + 0.03);
+      const [x0, y0, x1, y1] = e.win.box;
+      // the pane's ring is one art px outside its box, and lies over what is there too
+      if (show) e.img.setAlpha(a).setDepth((this.depthOver?.(e.win.obj, x0 - 1, y0 - 1, x1 + 1, y1 + 1) ?? e.spr.depth) + 0.03);
     }
   }
 
@@ -87,7 +91,7 @@ export class PaintedWindows {
       // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there; the pane's ring is one art px outside the box
       const left = o.x - o.displayWidth / 2 + (x0 - 1) / ART;
       const top = o.y - o.displayHeight + (y0 - 1) / ART;
-      e.img = this.world.add.image(left, top, e.tex).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false);
+      e.img = this.world.add.image(left, top, e.tex).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false).setData('laidOn', o);   // the night pool's covers read it (world.ts coversOf)
       this.world.noCast.add(e.img);
     } catch (err) {
       e.failed = true;

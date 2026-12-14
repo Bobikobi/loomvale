@@ -7,7 +7,10 @@
 import type * as Phaser from 'phaser';
 import { app } from './app';
 import type { ClipSprite, CreatureSprite } from './clips';
+import { bottomRow, feetBelowAnchor } from './contact';
+import { BASE_FRAME } from './figure-base';
 import { groundFit } from './painted-scale';
+import { standingFrame } from './work';
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
@@ -32,6 +35,33 @@ export function footOrigin(ref: string): number {
   // a stride sheet names its ground point, and so does a clip (kit `clip.anchor`, #742)
   const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
   return info && anchor ? anchor[1] / info.h : 1;
+}
+
+// per sheet: the rows from its ground point down to its drawn feet (contact.ts feetBelowAnchor), read once from the pixels of its standing frame
+const feetRows = new WeakMap<Phaser.Textures.Texture, number>();
+
+/**
+ * How far under its ground point a figure's feet are drawn standing, in world units at the sprite's size; 0 for a sheet that names no ground point (its bottom edge
+ * is the point). One frame of the sheet, the one it rests on, so neither a stride's lifted foot nor a knock's jump in a clip moves it.
+ */
+export function feetBelow(spr: Art): number {
+  const key = spr.texture.key;
+  const share = footOrigin(key);
+  if (share === 1) return 0;
+  const tex = spr.texture;
+  let rows = feetRows.get(tex);
+  if (rows === undefined) {
+    const f = tex.get(standingFrame(app.bundle?.sprites[key], BASE_FRAME));
+    const c = document.createElement('canvas');
+    c.width = f.cutWidth;
+    c.height = f.cutHeight;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    rows = feetBelowAnchor(bottomRow(0, c.width, c.height, (_, x, y) => px[(y * c.width + x) * 4 + 3] ?? 0), share * c.height);
+    feetRows.set(tex, rows);
+  }
+  return (rows * spr.displayHeight) / spr.frame.cutHeight;
 }
 
 /** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */
