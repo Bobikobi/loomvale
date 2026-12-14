@@ -133,7 +133,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningTo, walkMs, wornSetSheet } from '../walking';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -3637,6 +3637,8 @@ export class WorldScene extends Phaser.Scene {
     let stepMs: number;
     // the drawn facing after this frame's turn step, in the standard walk
     let paced: Facing8 | undefined;
+    // the way the hands ask the facing to turn to, in the standard walk
+    let wanted: Facing8 | undefined;
     // the time the body walks this frame: the frame, or one turn step of it while the facing is still turning
     let walkTime = delta;
     if (app.controls.mode === 'old') {
@@ -3661,6 +3663,7 @@ export class WorldScene extends Phaser.Scene {
       const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
       const drawn = this.lookOf(s);
       const want = held ? facing8For(ask.dir, drawn) : undefined;
+      wanted = want;
       paced = this.turnPace.step(drawn, want, delta, this.ramp.speed === 0);
       const ready = this.ramp.speed > 0 || (want !== undefined && paced === want);
       const v0 = this.ramp.speed;
@@ -3681,7 +3684,11 @@ export class WorldScene extends Phaser.Scene {
       if (drive) drive = [0, 0];
     }
     const look = paced ?? facing8For(input, this.lookOf(s));
-    const facing = paced ? facingFor(lookVector(paced), s.facing) : facingFor(input, s.facing);
+    const facing = paced
+      ? turningTo(paced, wanted, this.turnPace.pending)
+        ? turningFacing(paced, this.turnPace.pending ?? wanted, s.facing)
+        : facingFor(lookVector(paced), s.facing)
+      : facingFor(input, s.facing);
     const turned = facing !== s.facing || look !== this.look;
     s.facing = facing;
     this.look = agrees(look, facing) ? look : facing;

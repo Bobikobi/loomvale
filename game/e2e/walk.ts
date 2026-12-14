@@ -112,6 +112,7 @@ const IN_PAGE = `window.__walk = (() => {
       return {
         feet: [bodyOf().x, bodyOf().y],
         drawn,
+        turning: !!(g2.world.turnPace && g2.world.turnPace.pending !== undefined),
         tile: tileOf(),
         stop: s.paused || g2.ui.blocking || peek,
         why: {
@@ -150,6 +151,8 @@ interface Sample {
   stop: boolean;
   why: Record<string, unknown>;
   drawn: number;
+  /** the drawn facing is still turning to the way pushed (a press is finished after release, 45 degrees a step: walkfeel's TurnPace) */
+  turning: boolean;
 }
 
 /** The walk a test holds: one direction at a time, or two for a diagonal, until the feet stand where wanted. */
@@ -293,6 +296,11 @@ export class FreeWalk {
           stillSince = Date.now();
           stillFrom = now.drawn;
         }
+        // a body that stands turning to the way pushed is not stuck: the facing takes a step every 30 to 60 ms of the game's time, a few frames of a slow runner
+        if (now.turning) {
+          stillSince = Date.now();
+          stillFrom = now.drawn;
+        }
         // a trunk's disc can catch the body's box at a corner while the feet are in the tile's span (a painted
         // land's trees refuse the body at art-pixel precision): held still that long, the feet edge toward the
         // tile's middle on that axis too, as a player steers round the bark
@@ -337,6 +345,8 @@ export class FreeWalk {
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
     }
+    // the facing arrives a step at a time and a press is finished after release: read it once it has
+    await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
     if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
       throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}`);
     }

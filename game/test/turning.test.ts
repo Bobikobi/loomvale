@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
-import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, driveFor, facing8For, lookGap, lookVector, turnToward, turningTo, walkMs } from '../src/walking';
+import { EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, driveFor, facing8For, facingFor, lookGap, lookVector, turnToward, turningFacing, turningTo, walkMs } from '../src/walking';
 import { SpeedRamp } from '../src/walkfeel';
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
@@ -271,3 +271,38 @@ describe('a slow frame does not stretch the arc of a turn', () => {
     expect(Math.abs(arc(250) - arc(16.7))).toBeLessThan(40);
   });
 });
+
+describe('turning mid-walk is drawn in the view of the way she turns to', () => {
+  test('on a diagonal, the axis the target shares: never the old side view while she steps the new way', () => {
+    expect(turningFacing('down_left', 'down', 'left')).toBe('down');
+    expect(turningFacing('down_left', 'down_right', 'left')).toBe('down');
+    expect(turningFacing('up_left', 'left', 'up')).toBe('left');
+    expect(turningFacing('down_right', 'right', 'down')).toBe('right');
+  });
+
+  test('an axis is its own view, and a diagonal that shares nothing with the target keeps its hysteresis', () => {
+    expect(turningFacing('down', 'right', 'left')).toBe('down');
+    expect(turningFacing('down_left', 'up_right', 'left')).toBe('left');
+    expect(turningFacing('down_left', undefined, 'down')).toBe('down');
+  });
+
+  test('up to down from rest, 30 ms a step: the view changes with the diagonal after the side', () => {
+    const pace = new TurnPace();
+    let look: Facing8 = 'up';
+    let facing: 'up' | 'down' | 'left' | 'right' = 'up';
+    const views: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      look = pace.step(look, 'down', 30, true);
+      const turning = turningTo(look, 'down', pace.pending);
+      facing = turning ? turningFacing(look, pace.pending ?? 'down', facing) : facing8Axis(look, facing);
+      views.push(`${look}:${facing}`);
+    }
+    // a half turn goes the right way round: up_right (keeps up), right, down_right (down: the target's view), down (arrived)
+    expect(views.slice(0, 4)).toEqual(['up_right:up', 'right:right', 'down_right:down', 'down:down']);
+  });
+});
+
+function facing8Axis(look: Facing8, current: 'up' | 'down' | 'left' | 'right'): 'up' | 'down' | 'left' | 'right' {
+  const v = lookVector(look);
+  return facingFor(v, current);
+}

@@ -742,6 +742,17 @@ export function turningTo(paced: Facing8, want: Facing8 | undefined, pending: Fa
 }
 
 /**
+ * The four-way facing (the sheet's view) while the drawn facing is still turning toward `target`: on a diagonal, the axis the target shares, so a body turning from up to down
+ * is drawn in the front view from the diagonal on and never the old side view while it steps the new way. A diagonal that shares no axis with the target keeps the usual hysteresis.
+ */
+export function turningFacing(paced: Facing8, target: Facing8 | undefined, current: Dir): Dir {
+  if (target === undefined || !paced.includes('_')) return facingFor(lookVector(paced), current);
+  const goal = target.split('_');
+  const shared = (paced.split('_') as Dir[]).find((axis) => goal.includes(axis));
+  return shared ?? facingFor(lookVector(paced), current);
+}
+
+/**
  * The time a frame walks the body: a frame in which the facing is still turning walks at most one turn step, so a slow frame (a busy machine, a tab coming back) does not carry
  * the body four steps of a turn's length along the arc: the arc a reversal draws is the same few pixels at any frame rate.
  */
