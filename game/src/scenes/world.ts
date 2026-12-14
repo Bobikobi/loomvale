@@ -141,7 +141,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, 
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, wheelZoom, worldToPage } from '../view';
 import { frameBoxShare } from '../painted-scale';
-import { keptInPainted, offTheGround } from '../idle-air';
+import { AIR_PREFIX, keptInPainted, offTheGround } from '../idle-air';
 import { FIGURE_ART_H } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
@@ -4316,6 +4316,11 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
+  /** The sun shaft's line while the shaft lies across the view, for the painted page's own dust (painted-air.ts). */
+  get airShaft(): Phaser.Geom.Line | undefined {
+    return this.shaft?.dust && this.shaft.band.visible ? this.shaft.line : undefined;
+  }
+
   private worldToPage(x: number, y: number): { x: number; y: number } {
     const cam = this.cameras.main;
     // the page is laid out in CSS pixels, the canvas is in the device's
@@ -4985,7 +4990,8 @@ export class WorldScene extends Phaser.Scene {
       const d = o.depth;
       // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
       if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
-      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0) continue;
+      // a speck in the air is no cover to take her light from her
+      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX)) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);

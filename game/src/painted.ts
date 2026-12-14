@@ -21,7 +21,9 @@ import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
-import { idleEmitter, keptInPainted } from './idle-air';
+import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
+import { PaintedAir } from './painted-air';
+import { pieceColumn } from './air-core';
 import { takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -234,6 +236,10 @@ interface WorldShape extends Phaser.Scene {
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
+  /** the hour's dark, 0 by day to 1 (world.ts) */
+  readonly darkness: number;
+  /** the sun shaft's line while it lies across the view (world.ts `placeShaft`) */
+  readonly airShaft?: Phaser.Geom.Line;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -1351,11 +1357,12 @@ export class PaintedMount {
   build(world: unknown): void {
     this.world = world as WorldShape;
     const w = this.world;
+    this.air = undefined;   // its images were the last scene's
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
     w.events.on('addedtoscene', (obj: unknown) => {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
-      if ((key.startsWith('fx-') || key.startsWith('senses-')) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
+      if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
     });
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
@@ -4392,8 +4399,165 @@ export class PaintedMount {
     this.stepFigure(time);
     this.lastDelta = delta;
     this.stepAnimal(delta);
-    // the air's particles are 16 px art at this camera, squares of eight screen pixels; the standard has none, so they stay off here
+    // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
     this.hideAir();
+    this.stepAir(time);
+  }
+
+  private air?: PaintedAir;
+  /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
+  private airActors: Phaser.GameObjects.Sprite[] = [];
+  private airActorsAt = -Infinity;
+  private airActorsX = 0;
+  private airActorsY = 0;
+  private readonly airAsk = new Set<number>();
+  private readonly airPoint: [[number, number]] = [[0, 0]];
+  /**
+   * Alpha read back once and kept (a read costs a few ms and more, too much for every frame), by the object it came from: a texture made
+   * again, a layer streamed back in or another land has new ones, so nothing here can be stale (nothing listed is repainted in place).
+   * A small sheet's read is the one the shadow pass shares (sheet-alpha.ts); these are for the large sources.
+   */
+  private readonly airFrames = new WeakMap<Phaser.Textures.Frame, Uint8Array>();
+  private readonly airWalls = new WeakMap<Phaser.Textures.Frame, Map<number, Uint8Array>>();
+
+  private stepAir(time: number): void {
+    // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
+    if (this.hold.has('air')) return this.air?.hide();
+    const w = this.world;
+    this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
+    this.air.step({ time, view: w.cameras.main.worldView, night: w.darkness >= 0.5, shaft: w.airShaft });
+  }
+
+  /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */
+  private standsOver(x: number, y: number, ground: number): boolean {
+    const p = this.world.player;
+    if (p.visible && p.depth > ground && this.spriteOver(p, x, y)) return true;
+    for (const o of this.airBodies()) if (o.active && o.visible && o.depth > ground && o.alpha >= 0.5 && o.rotation === 0 && o.blendMode === Phaser.BlendModes.NORMAL && this.spriteOver(o, x, y)) return true;
+    if (this.wallOver(x, y, ground)) return true;
+    const pieces = this.sprites.length;
+    const woods = this.woods?.sprites ?? [];
+    for (let k = 0; k < pieces + woods.length; k++) {
+      const s = k < pieces ? this.sprites[k]! : woods[k - pieces]!;
+      // a fire ring with a fire built on it is drawn at no opacity (hearthBuilt)
+      if (!s.visible || s.alpha === 0) continue;
+      // the box first: it is asked of every nearer piece for every lit speck, every frame, so it allocates nothing
+      const left = s.x - s.displayWidth * s.originX;
+      const top = s.y - s.displayHeight * s.originY;
+      if (x < left || y < top || x >= left + s.displayWidth || y >= top + s.displayHeight) continue;
+      const o = k < pieces ? this.spriteObj[k]! : undefined;
+      // a house or a stall drawn row by row (painted-stand-draw.ts): its sprite lies under everything, and each pixel stands on its own row
+      if (o && this.stand && !this.stand.off && this.stand.depthOf(o.i) !== undefined) {
+        const [ox, oy] = this.origin;
+        this.airPoint[0][0] = (x - ox) * ART;
+        this.airPoint[0][1] = (y - oy) * ART;
+        if (this.stand.covered(o.i, this.airPoint, ground) > 0) return true;
+        continue;
+      }
+      if (s.depth <= ground) continue;
+      const lx = Math.floor((x - left) * ART);
+      const ly = Math.floor((y - top) * ART);
+      const wide = Math.round(s.displayWidth * ART);
+      // a swaying piece's frame is padded on both sides, and its own picture knows nothing of the padding
+      const c = o ? pieceColumn(lx, wide, o.w, s.flipX) : s.flipX ? wide - 1 - lx : lx;
+      if (c === undefined) continue;
+      if ((o ? this.alphaAt(o, ly, c) : this.woods!.alphaAt(s, ly, c)) > 127) return true;
+    }
+    return false;
+  }
+
+  /** The list, made again twice a second and at once when the view has moved on: each one's place and frame are read as it is asked. */
+  private airBodies(): Phaser.GameObjects.Sprite[] {
+    const now = this.world.time.now;
+    const v = this.world.cameras.main.worldView;
+    if (now - this.airActorsAt >= 500 || Math.abs(v.x - this.airActorsX) > 32 || Math.abs(v.y - this.airActorsY) > 32) {
+      this.airActorsAt = now;
+      this.airActorsX = v.x;
+      this.airActorsY = v.y;
+      this.airActors = this.standingActors();
+    }
+    return this.airActors;
+  }
+
+  /** What is in the y order's range, other than her and the painting: whether each shows now, and where, is asked as a speck passes. */
+  private standingActors(): Phaser.GameObjects.Sprite[] {
+    const w = this.world;
+    const v = w.cameras.main.worldView;
+    return (w.children.list as Phaser.GameObjects.Sprite[]).filter((o) => {
+      const key = o.texture?.key;
+      // (a row of a piece drawn row by row, 'rectOf', is the piece's own: it is asked below)
+      if (!key || o === w.player || o.depth < STRIP_DEPTH_MIN || o.depth >= STRIP_DEPTH_MAX || o.data?.get('rectOf')) return false;
+      // near the view only: a land has many more than a screen shows, and each speck asks every one listed
+      const wide = o.displayWidth;
+      const high = o.displayHeight;
+      if (o.x + wide < v.x - 64 || o.x - wide > v.right + 64 || o.y + high < v.y - 64 || o.y - high > v.bottom + 64) return false;
+      // the painting's own are not listed: its pieces are asked below, its walls above, and a light shows through blades of grass
+      return key !== WOODS_KEY && !key.startsWith('painted:') && !key.startsWith('fx-') && !key.startsWith('senses-');
+    });
+  }
+
+  /** Whether a sprite's frame has a solid pixel over the world point. */
+  private spriteOver(o: Phaser.GameObjects.Sprite, x: number, y: number): boolean {
+    const wide = o.displayWidth;
+    const high = o.displayHeight;
+    const left = o.x - wide * o.originX;
+    const top = o.y - high * o.originY;
+    if (!o.frame || x < left || y < top || x >= left + wide || y >= top + high) return false;
+    const lx = Math.floor((x - left) / Math.abs(o.scaleX));
+    const ly = Math.floor((y - top) / Math.abs(o.scaleY));
+    const f = o.frame;
+    const c = o.flipX ? f.cutWidth - 1 - lx : lx;
+    if (c < 0 || ly < 0 || c >= f.cutWidth || ly >= f.cutHeight) return false;
+    const source = f.source.image as CanvasImageSource;
+    if (readsWhole(source)) {
+      const sheet = sheetAlpha(source);
+      return !!sheet && sheet.alpha[(f.cutY + ly) * sheet.w + f.cutX + c]! > 127;
+    }
+    let got = this.airFrames.get(f);
+    if (!got) this.airFrames.set(f, (got = this.readAlpha(f, 0, 0, f.cutWidth, f.cutHeight)));
+    return got[ly * f.cutWidth + c]! > 127;
+  }
+
+  /** The alpha of a part of a frame, read from its source image (all clear when the source cannot be drawn). */
+  private readAlpha(frame: Phaser.Textures.Frame, x: number, y: number, w: number, h: number): Uint8Array {
+    const got = new Uint8Array(w * h);
+    const img = frame.source.image as unknown;
+    if (!(img instanceof ImageBitmap || img instanceof HTMLCanvasElement || img instanceof HTMLImageElement)) return got;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, frame.cutX + x, frame.cutY + y, w, h, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < got.length; i++) got[i] = d[i * 4 + 3]!;
+    return got;
+  }
+
+  /** Whether a wall or a fence on a nearer row has a pixel over the world point: a lit speck is over the depth the walls' strips are laid at, so it asks them itself. */
+  private wallOver(x: number, y: number, ground: number): boolean {
+    const occ = this.occ;
+    if (!occ) return false;
+    const [ox, oy] = this.origin;
+    const px = (x - ox) * ART;
+    const py = (y - oy) * ART;
+    this.airAsk.clear();
+    occ.query(px, py, px + 1, py + 1, ground - oy, ART, this.airAsk);
+    for (const id of this.airAsk) {
+      const unit = occ.unitOf(id);
+      const key = layerKey(unit, 'walls');
+      if (this.unitImgs.has(key) && this.wallAlpha(key, Math.floor(px - unit.x), Math.floor(py - unit.y)) > 127) return true;
+    }
+    return false;
+  }
+
+  /** A walls layer's alpha at its own pixel, a block of 128 at a time. */
+  private wallAlpha(key: string, x: number, y: number): number {
+    const frame = this.world.textures.getFrame(key);
+    let blocks = this.airWalls.get(frame);
+    if (!blocks) this.airWalls.set(frame, (blocks = new Map()));
+    const at = (y >> 7) * 4096 + (x >> 7);
+    let got = blocks.get(at);
+    if (!got) blocks.set(at, (got = this.readAlpha(frame, (x >> 7) * 128, (y >> 7) * 128, 128, 128)));
+    return got[(y & 127) * 128 + (x & 127)]!;
   }
 
   private stepWind(time: number): void {
@@ -5273,7 +5437,7 @@ export class PaintedMount {
     for (const obj of this.world.children.list) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
       if (keptInPainted.has(obj)) continue;
-      if (key.startsWith('fx-') || key.startsWith('senses-')) {
+      if (cutFromPainted(key)) {
         (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
         idleEmitter(this.world, obj);
       }

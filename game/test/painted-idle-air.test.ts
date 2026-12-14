@@ -1,12 +1,14 @@
 /**
- * The painted page draws no air, so the emitters it hides (and the ones under the hidden veil) are not stepped (public #999, the air cut):
- * `idleEmitter` takes one off the update list, clears it and turns its bursts into no-ops; the pixel ground never calls it.
+ * The painted page draws none of the 16 px air, so the emitters it hides (and the ones under the hidden veil) are not stepped (public #999, the
+ * air cut): `idleEmitter` takes one off the update list, clears it and turns its bursts into no-ops; the pixel ground never calls it. What the
+ * valley's air shows is drawn smooth (track #1307): `cutFromPainted` lets those textures through, and is held here key by key.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { idleEmitter } from '../src/idle-air';
+import { DUST, FLY, MOTE } from '../src/air-core';
+import { cutFromPainted, idleEmitter } from '../src/idle-air';
 
 const SRC = join(__dirname, '..', 'src');
 
@@ -64,6 +66,40 @@ describe('idleEmitter', () => {
     e.explode(1);
     expect(e.alive.length).toBe(1);
     for (const other of [undefined, null, {}, { killAll: () => 0 }]) expect(() => idleEmitter(scene, other)).not.toThrow();
+  });
+});
+
+describe('what the painted page cuts, key by key', () => {
+  const cut: Record<string, boolean> = {
+    // the classic door's 16 px air: cut
+    'fx-mote': true,
+    'fx-fly': true,
+    'fx-spark': true,
+    'fx-smoke': true,
+    'fx-butterfly': true,
+    'fx-leaf-fall': true,
+    'fx-rain': true,
+    'fx-land-drop': true,
+    'fx-land-dimple': true,
+    'fx-land-ring': true,
+    'fx-land-ripple': true,
+    'senses-glow': true,
+    'senses-glint': true,
+    // the smooth air: shown
+    [MOTE.key]: false,
+    [DUST.key]: false,
+    [FLY.key]: false,
+    // not an effect at all
+    'core/props/campfire': false,
+    '': false,
+  };
+  test.each(Object.entries(cut))('%s cut: %s', (key, is) => {
+    expect(cutFromPainted(key)).toBe(is);
+  });
+
+  test('both places that cut ask the one predicate', () => {
+    const painted = readFileSync(join(SRC, 'painted.ts'), 'utf8');
+    expect(painted.match(/cutFromPainted\(key\)/g)).toHaveLength(2);
   });
 });
 
