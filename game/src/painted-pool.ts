@@ -389,6 +389,8 @@ export class PaintedPool {
     }
     b.tex.getContext().putImageData(b.img, 0, 0);
     b.tex.refresh();
+    // a canvas's upload sets its filter back to the game's (NEAREST, antialias off): the ground's light is read smooth again (night-pool-smooth)
+    b.tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.counters.fill++;
   }
 
@@ -699,6 +701,8 @@ export class PaintedPool {
         ctx.clearRect(0, 0, t.w, t.h);
         ctx.putImageData(img, 0, 0);
         t.tex.refresh();
+        // read smooth again after the upload, as the boxes (fill)
+        t.tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
         t.shown = shown;
         t.at = [patch.x, patch.y];
         this.counters.herFill++;
