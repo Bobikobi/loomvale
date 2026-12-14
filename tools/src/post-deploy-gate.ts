@@ -35,7 +35,8 @@ export function productionSha(jobs: Job[]): string {
   return '';
 }
 
-export type GateFile = { target: string; renderer: string; minMatch: number; minLead: number; rows: GateRow[]; pageErrors?: string[]; pass: boolean };
+/** `minLead` is the old file's one bar (before 14.12.2026: a lead of 0.15 on every still); the new file carries the two bars and the mean it measured */
+export type GateFile = { target: string; renderer: string; minMatch: number; minLead?: number; minLeadEach?: number; minLeadMean?: number; meanLead?: number; rows: GateRow[]; pageErrors?: string[]; pass: boolean };
 
 /** The run summary: a verdict line, then one table row per still. `code` is the gate's exit code, `gate` its gate.json when it wrote one. */
 export function summarize(code: number, gate: GateFile | null, target: string, sha = ''): string {
@@ -44,7 +45,7 @@ export function summarize(code: number, gate: GateFile | null, target: string, s
     code === 0
       ? `## Painted gate: PASS${at}\nThe valley players get at ${target} matches the painted ground in every still.`
       : code === 1
-        ? `## Painted gate: FAIL${at}\n**The valley players get at ${target} is not the valley that was shipped.** A still must match the painted ground at ${gate?.minMatch ?? '?'} or more and lead the turned-over one by ${gate?.minLead ?? '?'} or more.`
+        ? `## Painted gate: FAIL${at}\n**The valley players get at ${target} is not the valley that was shipped.** A still must match the painted ground at ${gate?.minMatch ?? '?'} or more and lead the turned-over one, and the stills together by ${gate?.minLeadMean ?? gate?.minLead ?? '?'} or more (the mean lead was ${gate?.meanLead?.toFixed(2) ?? '?'}).`
         : `## Painted gate: COULD NOT RUN (this is not a pass)${at}\nThe gate broke or ran out of time before it could judge ${target}: nobody has checked this deploy. Read the log, and run \`pnpm painted:gate ${target}\` by hand.`;
   if (!gate) return `${head}\n`;
   const lines = [head, '', `Renderer: ${gate.renderer}`, '', '| still | units | as painted | turned over | verdict |', '|---|---|---|---|---|'];

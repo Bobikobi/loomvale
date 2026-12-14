@@ -92,6 +92,8 @@ export interface ClipMeta {
   steps_per_cycle?: number;
   /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
   standing_height_art_px?: number;
+  /** The largest frame-to-frame step of the drawn body over the walk's own step per frame (the planted-foot advance catches up in a burst; no bar, the owner's no-jerk rule is judged by eye, 14.12). */
+  max_step_ratio?: number;
 }
 
 export const VIEWS = ['front', 'back', 'side'] as const;
@@ -232,6 +234,12 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
       },
       bar: 'open until the owner picks the tempo (long slow steps or short quick ones)',
       source: `ground speed over steps a second; height ${at('game/src/contact.ts', 'export const FIGURE_ART_H')}; the ruling of 2026-12-13 (DECISIONS)` });
+  }
+
+  // the drawn body's largest step in a frame against the walk's own: reported where a catch-up (the planted-foot advance) can make a burst, no bar
+  if (num(meta.max_step_ratio)) {
+    checks.push({ id: 'frame-step', pass: true, info: true, value: { max_step_over_walk_step: meta.max_step_ratio }, bar: 'no bar: bodies move without a jerk (the owner, 2026-12-08), judged by eye on the clip; 2x was the manager\'s estimate (14.12)',
+      source: 'the planted-foot advance, track #1309' });
   }
 
   const samples = Array.isArray(meta.heading_samples) ? meta.heading_samples : undefined;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { MIN_LEAD, MIN_MATCH, lumaGrid, match, passes } from '../src/painted-match.js';
+import { MIN_LEAD_EACH, MIN_LEAD_MEAN, MIN_MATCH, lumaGrid, match, meanLead, passes, passesTogether } from '../src/painted-match.js';
 import { blockCount, blockLapVars, dilate, figureGap, lapvarRatio, lumaAtArt, lumaPercentiles, type Rgba } from '../src/painted-golden.js';
 
 /** a w x h picture whose pixel (x, y) is the grey `f(x, y)` */
@@ -40,7 +40,72 @@ describe('the painted gate: the match to the painting', () => {
   test('a still passes only when it matches and leads the turned-over ground', () => {
     expect(passes(0.6, 0.1)).toBe(true);
     expect(passes(MIN_MATCH - 0.01, -0.5)).toBe(false);
-    expect(passes(0.6, 0.6 - MIN_LEAD + 0.01)).toBe(false);
+    expect(passes(0.6, 0.6 + 0.01)).toBe(false);
+    expect(passes(0.6, 0.6 - MIN_LEAD_EACH)).toBe(false);
+    expect(passes(0.45, 0.38)).toBe(true);
+  });
+
+  test('a run passes only when every still passes and the stills lead together by MIN_LEAD_MEAN', () => {
+    const lead = (v: number) => ({ painted: 0.6, turned: 0.6 - v });
+    expect(passesTogether([lead(0.5), lead(0.5)])).toBe(true);
+    expect(passesTogether([])).toBe(false);
+    expect(passesTogether([lead(0.5), lead(-0.01)])).toBe(false);
+    expect(passesTogether([lead(0.1), lead(0.1), lead(0.1)])).toBe(false);
+    expect(meanLead([lead(0.1), lead(0.3)])).toBeCloseTo(0.2, 6);
+    expect(passesTogether([lead(0.1), lead(0.2)])).toBe(true);
+    expect(MIN_LEAD_MEAN).toBe(0.15);
+  });
+});
+
+/**
+ * The gate's numbers [as painted, turned over] for wake, unit-0-0, unit-1-0, unit-0-1, unit-1-1: the post-deploy runs where the painted job really ran
+ * (SwiftShader, 1920x1200), and the runs of 14.12.2026 on this machine's GPU. The leads of unit 1,0 fell 0.60, 0.29, 0.07, 0.08 over four releases while the
+ * valley stayed upright (v0.1.18 laid grass, a new daylight and shadows over the ground the gate compares with), and the old bar of 0.15 on every still turned red.
+ */
+const RIGHT: Record<string, [number, number][]> = {
+  'v0.1.16 release, 30.11': [[0.75, 0.18], [0.8, 0.12], [0.59, -0.01], [0.71, 0.28], [0.84, -0.27]],
+  'v0.1.17 release, 05.12': [[0.52, 0.2], [0.73, 0.07], [0.7, 0.41], [0.73, 0.07], [0.77, -0.18]],
+  'v0.1.18 release, 09.12 (red on the old bar)': [[0.47, 0.17], [0.75, 0.08], [0.45, 0.38], [0.74, 0.11], [0.37, -0.17]],
+  'v0.1.19 release, 14.12 (red on the old bar)': [[0.47, 0.19], [0.73, 0.08], [0.45, 0.37], [0.73, 0.11], [0.38, -0.17]],
+  'the live page on this GPU, 14.12': [[0.47, 0.19], [0.73, 0.07], [0.44, 0.37], [0.73, 0.11], [0.38, -0.18]],
+  'the v0.1.19 build on this GPU, 14.12': [[0.47, 0.19], [0.72, 0.08], [0.44, 0.38], [0.73, 0.11], [0.38, -0.18]],
+};
+/** the v0.1.19 build with every unit's layers uploaded from a plain bitmap, the v0.1.15 fault (14.12.2026, this GPU) */
+const TURNED: [number, number][] = [[0.07, 0.63], [0.16, 0.64], [0.36, 0.49], [0.21, 0.57], [-0.07, 0.26]];
+const rows = (r: [number, number][]) => r.map(([painted, turned]) => ({ painted, turned }));
+
+describe('the gate separates a right valley from a turned-over one', () => {
+  test.each(Object.entries(RIGHT))('a right valley passes: %s', (_name, r) => {
+    expect(r.map(([p, t]) => passes(p, t))).toEqual([true, true, true, true, true]);
+    expect(passesTogether(rows(r))).toBe(true);
+  });
+
+  test('a turned-over valley fails on all five stills, and as a run', () => {
+    expect(TURNED.map(([p, t]) => passes(p, t))).toEqual([false, false, false, false, false]);
+    expect(passesTogether(rows(TURNED))).toBe(false);
+  });
+
+  test('the margins: right stills lead by 0.06 at least, turned-over ones by -0.13 at most, the means 0.43 and -0.37', () => {
+    const leads = (r: [number, number][]) => r.map(([p, t]) => p - t);
+    const right = Object.values(RIGHT).flatMap(leads);
+    expect(Math.min(...right)).toBeGreaterThanOrEqual(0.06 - 1e-9);
+    expect(Math.max(...leads(TURNED))).toBeLessThanOrEqual(-0.13 + 1e-9);
+    expect(Math.min(...Object.values(RIGHT).map((r) => meanLead(rows(r))))).toBeGreaterThan(0.43);
+    expect(meanLead(rows(TURNED))).toBeLessThan(-0.37);
+  });
+
+  test('a valley turned over in some units only still fails the stills of those units', () => {
+    const half = [RIGHT['v0.1.19 release, 14.12 (red on the old bar)']![0]!, TURNED[1]!, RIGHT['v0.1.19 release, 14.12 (red on the old bar)']![2]!, TURNED[3]!, TURNED[4]!];
+    expect(half.map(([p, t]) => passes(p, t))).toEqual([true, false, true, false, false]);
+    expect(passesTogether(rows(half))).toBe(false);
+  });
+
+  test('the old bar of 0.15 on every still failed v0.1.18 and v0.1.19 on unit 1,0 alone', () => {
+    for (const k of ['v0.1.18 release, 09.12 (red on the old bar)', 'v0.1.19 release, 14.12 (red on the old bar)']) {
+      const [p, t] = RIGHT[k]![2]!;
+      expect(p - t).toBeLessThan(0.15);
+      expect(passes(p, t)).toBe(true);
+    }
   });
 });
 
