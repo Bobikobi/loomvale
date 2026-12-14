@@ -11,7 +11,7 @@ import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, GLASS, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -25,6 +25,8 @@ export interface SheetMaps {
   colours?: SheetColours;
   /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, the sheet's emissive mask): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
+  /** a lamp's lit glass (`aw` x `ah`: 1 a pixel of the emitters file's box on a painted lamp, 2 one of its palest, the flame's heart): while its own light burns it shows at the light's colour by its painted lightness, its heart as painted (`glassTexel`) */
+  glass?: Uint8Array;
   /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
   full?: boolean;
 }
@@ -87,6 +89,31 @@ export function glowTexel(base: readonly number[], passes: number): number {
   return (0xff000000 | (b(2) << 16) | (b(1) << 8) | b(0)) >>> 0;
 }
 
+/**
+ * The texel of a lamp's lit glass while its light burns (the owner 13.12 23:0x; the manager's glass bars of 14.12): the glass shows its painted lightness at the light's colour,
+ * `tint` (the light's colour over its brightest channel, times how far it burns, 0 to 1), never a flat fill, so its panes, bars and frame keep their drawing; at 0 it is the
+ * night's colour as any surface. A pixel of the flame's heart (`heart`, GLASS.core) shows its painted colour instead. The lift per channel that turns the drawn colour `c` (three from `ci`) under the night's light `base` into that colour, as far as the map can.
+ */
+export function glassTexel(c: Float32Array, ci: number, base: readonly number[], tint: readonly number[], burn: number, passes: number, heart = false): number {
+  const luma = 0.299 * c[ci]! + 0.587 * c[ci + 1]! + 0.114 * c[ci + 2]!;
+  const b = (k: number) => {
+    const night = c[ci + k]! * base[k]!;
+    const lit = heart ? c[ci + k]! : Math.min(1, luma * GLASS.gain * tint[k]!);
+    const want = night + (lit - night) * burn;
+    return backLift(want, 1 / Math.max(1e-3, night), passes);
+  };
+  return (0xff000000 | (b(2) << 16) | (b(1) << 8) | b(0)) >>> 0;
+}
+
+/**
+ * Of two texels for the drawn colour `c` (three from `ci`) under the night's light `base`, the one that shows it warmer (red less blue, through `lift`, liftTable): a lit glass
+ * takes the light's colour only as far as its own lit painting falls short of it, so a glass already painted as a flame keeps its orange (the 14.12 probe).
+ */
+export function warmerTexel(a: number, b: number, c: Float32Array, ci: number, base: readonly number[], lift: Float32Array): number {
+  const warm = (t: number) => c[ci]! * base[0]! * lift[t & 0xff]! - c[ci + 2]! * base[2]! * lift[(t >>> 16) & 0xff]!;
+  return warm(b) > warm(a) ? b : a;
+}
+
 /** What the pool reads of a sprite in a frame: its bounds in world px, its frame's rectangle in the sheet, whether it is flipped, and its feet (world px). */
 export interface CasterView {
   bx: number;
@@ -135,6 +162,8 @@ export interface CasterRaster {
   c?: Float32Array;
   /** 1 where the texel's centre shows a pixel that is a light itself (`SheetMaps.glow`); absent on a sheet with none */
   glow?: Uint8Array;
+  /** 1 where the texel's centre shows a lamp's lit glass (`SheetMaps.glass`); absent on a sheet with none */
+  glass?: Uint8Array;
   /** it lies on the ground (CasterView.lying) */
   lying?: boolean;
 }
@@ -183,6 +212,10 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     if (!r.glow || r.glow.length < size) r.glow = new Uint8Array(Math.max(size, r.mask.length));
     r.glow.fill(0, 0, size);
   } else r.glow = undefined;
+  if (maps.glass) {
+    if (!r.glass || r.glass.length < size) r.glass = new Uint8Array(Math.max(size, r.mask.length));
+    r.glass.fill(0, 0, size);
+  } else r.glass = undefined;
   let ax = 0;
   let ay = 0;
   let an = 0;
@@ -227,6 +260,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const k = j * w + i;
       r.mask[k] = 1;
       if (r.glow) r.glow[k] = maps.glow![at]!;
+      if (r.glass) r.glass[k] = maps.glass![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
       r.n[k * 3] = v.flipX ? -sx : sx;
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;
@@ -331,6 +365,8 @@ export interface ReadyLight {
   table: Float32Array;
   /** the mean over the body's opaque pixels of what each takes from this light (`shadeOf`): the share a pixel's own shade is measured against */
   mean: number;
+  /** the light is this body's own (a lamp on its post): `table` runs from the flame (OWN_LIGHT) */
+  own?: boolean;
 }
 
 /** The night's relief normal of pixel `k` (the map's slope times CASTER_LIGHT.relief), into `out`. */
@@ -361,11 +397,35 @@ function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Om
   return fo * (0.5 + 0.5 * ((n[0]! * lx + n[1]! * ly + n[2]! * lz) / d));
 }
 
+/**
+ * The texels on a painted piece's rim, `width` rings deep: an opaque texel with a side (left, right, up or down) on a clear texel, off the raster, or on an outer ring. A painted
+ * land's piece is cut from the painting with a pixel or two of what was painted round it (the ground, a halo: the valley lamps' outermost pixel is drawn twice as pale as the
+ * dark outline inside it, 13.12 probe): lit as the body, that pixel took the body's light and showed as a pale line round the silhouette (the owner's ring round the valley's
+ * lamps, 13.12 22:05). The pool leaves the rim the ground's light. `into` is reused when large enough.
+ */
+export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Uint8Array {
+  const { w, h, mask } = r;
+  const rim = into && into.length >= w * h ? into : new Uint8Array(w * h);
+  rim.fill(0, 0, w * h);
+  // ring by ring inward: a texel is on ring d when a side touches clear, off the raster, or ring d - 1
+  for (let d = 1; d <= width; d++) {
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const k = j * w + i;
+        if (!mask[k] || rim[k]) continue;
+        const out = (q: number) => !mask[q] || (rim[q] !== 0 && rim[q]! < d);
+        if (i === 0 || j === 0 || i === w - 1 || j === h - 1 || out(k - 1) || out(k + 1) || out(k - w) || out(k + w)) rim[k] = d;
+      }
+    }
+  }
+  return rim;
+}
+
+/** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
+const PIECE_RIM = 2;
 const NORMAL = new Float64Array(3);
 /** A quarter tile in art px: a lamp's pool centre this close to a lamp post's foot is that post's own lamp. */
 const OWN_POST = 16;
-/** The level table of a light that reaches no pixel of the body. */
-const NO_LIGHT = new Float32Array(0);
 
 /**
  * The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT); and under each,
@@ -391,10 +451,11 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
       n++;
     }
-    // a lamp lights not its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre): the light is in its glass, over the post, as a light's own
-    // post casts no shadow from it (light-layer.ts nightSun); any other body standing there takes the lamp's light
+    // a lamp lights its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre) from its glass, bounded (OWN_LIGHT): its level falls off from
+    // the flame over the flame's height, so the foot takes none of it; any other body standing there takes the lamp's light as the pool lights the ground
     const own = post && Lt.high !== undefined && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST;
-    return { x: Lt.x, y: Lt.y, ...L, table: own ? NO_LIGHT : smoothOf(Lt.R), mean: n ? sum / n : 0 };
+    if (own) return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Math.max(1, gh * OWN_LIGHT.reach)), mean: n ? sum / n : 0, own: true };
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
   });
 }
 
@@ -416,7 +477,8 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     const px = sx + 0.5 - L.x;
     // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts paintedPoolStep); a standing body's own
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
-    const py = r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
+    // its own light runs from the flame, its height over the foot, across the body as drawn (OWN_LIGHT)
+    const py = L.own ? sy + 0.5 - (r.foot - L.gh) : r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
     const q = Math.round(Math.sqrt(px * px + py * py) * 4);
     const lev = q < L.table.length ? L.table[q]! : 0;
     levels[i] = lev;
@@ -907,6 +969,9 @@ export function shadeLut(passes: number): Uint8Array {
 export interface PoolBoxTexels {
   u32: Uint32Array;
   at: readonly [number, number];
+  /** the pieces' shadows already laid into the box (contact step 3): their share per texel, and the texel before it */
+  share?: Uint8Array;
+  clean?: Uint32Array;
 }
 
 /**
@@ -915,15 +980,41 @@ export interface PoolBoxTexels {
  */
 export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades: readonly (HerShade & { k: number })[], lut: Uint8Array): { x: number; y: number; w: number; h: number; u32: Uint32Array } | undefined {
   if (!shades.length) return undefined;
-  const x = Math.min(...shades.map((s) => s.x));
-  const y = Math.min(...shades.map((s) => s.y));
-  const w = Math.max(...shades.map((s) => s.x + s.w)) - x;
-  const h = Math.max(...shades.map((s) => s.y + s.h)) - y;
+  let x = Infinity;
+  let y = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const s of shades) {
+    x = Math.min(x, s.x);
+    y = Math.min(y, s.y);
+    x1 = Math.max(x1, s.x + s.w);
+    y1 = Math.max(y1, s.y + s.h);
+  }
+  const w = x1 - x;
+  const h = y1 - y;
+  // each light's share over the patch, the most of its shades at a texel: laid once per shade, so a texel reads one byte per light however many shades lie on it (every standing thing casts, step 3)
+  const q: (Uint8Array | undefined)[] = [];
+  for (const s of shades) {
+    if (s.k >= boxes.length) continue;
+    const g = (q[s.k] ??= new Uint8Array(w * h));
+    for (let j = 0; j < s.h; j++) {
+      const row = (s.y - y + j) * w + (s.x - x);
+      for (let i = 0; i < s.w; i++) {
+        const v = s.s[j * s.w + i]!;
+        if (v > g[row + i]!) g[row + i] = v;
+      }
+    }
+  }
+  const ks = q.flatMap((g, k) => (g ? [k] : []));
   const u32 = new Uint32Array(w * h);
   const half = size / 2;
   for (let j = 0; j < h; j++) {
     const gy = y + j;
     for (let i = 0; i < w; i++) {
+      // a texel no shade lies on stays clear: laid over the map, it leaves the map's own texel (the boxes as they met there)
+      let any = false;
+      for (const k of ks) if (q[k]![j * w + i]) any = true;
+      if (!any) continue;
       const gx = x + i;
       let r = 0;
       let g = 0;
@@ -933,15 +1024,11 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
         const bx = gx - (box.at[0] - half);
         const by = gy - (box.at[1] - half);
         if (bx < 0 || by < 0 || bx >= size || by >= size) continue;
-        const t = box.u32[by * size + bx]!;
-        let q = 0;
-        for (const s of shades) {
-          if (s.k !== k) continue;
-          const sx = gx - s.x;
-          const sy = gy - s.y;
-          if (sx >= 0 && sy >= 0 && sx < s.w && sy < s.h) q = Math.max(q, s.s[sy * s.w + sx]!);
-        }
-        const o = q * 256;
+        const bi = by * size + bx;
+        // over a piece's shadow in the same light the shares do not add: the most of the two, on the texel as it was before the piece's
+        const ps = box.share?.[bi] ?? 0;
+        const t = ps ? box.clean![bi]! : box.u32[bi]!;
+        const o = Math.max(q[k]?.[j * w + i] ?? 0, ps) * 256;
         r = Math.max(r, lut[o + (t & 0xff)]!);
         g = Math.max(g, lut[o + ((t >>> 8) & 0xff)]!);
         b = Math.max(b, lut[o + ((t >>> 16) & 0xff)]!);
@@ -950,6 +1037,33 @@ export function shadePatch(boxes: readonly PoolBoxTexels[], size: number, shades
     }
   }
   return { x, y, w, h, u32 };
+}
+
+/**
+ * The shades in groups whose rectangles touch, each group's indices in `shades`: a patch is composed per group (shadePatch), so the ground between two pieces' shadows far apart is not composed again
+ * (step 3: every standing thing in a pool casts, and one patch over them all spanned the pool).
+ */
+export function shadeGroups(shades: readonly Pick<HerShade, 'x' | 'y' | 'w' | 'h'>[]): number[][] {
+  const up = shades.map((_, i) => i);
+  const root = (i: number): number => {
+    while (up[i] !== i) i = up[i] = up[up[i]!]!;
+    return i;
+  };
+  for (let a = 0; a < shades.length; a++) {
+    const p = shades[a]!;
+    for (let b = a + 1; b < shades.length; b++) {
+      const o = shades[b]!;
+      if (p.x < o.x + o.w && o.x < p.x + p.w && p.y < o.y + o.h && o.y < p.y + p.h) up[root(a)] = root(b);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  for (let i = 0; i < shades.length; i++) {
+    const r = root(i);
+    const g = groups.get(r);
+    if (g) g.push(i);
+    else groups.set(r, [i]);
+  }
+  return [...groups.values()];
 }
 
 /**

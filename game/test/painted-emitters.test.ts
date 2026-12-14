@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import piecesFile from '../painted/valley-v1.pieces.json';
 import { existsSync } from 'node:fs';
-import { lampHeads, parseEmitters } from '../src/painted-emitters';
+import { drawsLight, lampHeads, parseEmitters } from '../src/painted-emitters';
 import { parsePieces } from '../src/painted-pieces';
 import { PLACED, TYPED } from './valley-lamps';
 
@@ -69,5 +69,18 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     expect(one('x').order).toBeUndefined();
     expect(one(undefined).order).toBeUndefined();
     expect(lampHeads(one(['0123456789ab']), pieces, PLACED)).toHaveLength(1);
+  });
+});
+
+describe('the pieces that are a lamp\'s post (#1204, the lamp line)', () => {
+  test('exactly the 9 lamp pieces draw a light of their own; a house (its window light stands at its foot too), any other piece or a land with no file draws none', () => {
+    const lit = Object.keys(pieces.pieces).map(Number).filter((i) => drawsLight(emitters, pieces, i));
+    expect(lit).toHaveLength(9);
+    expect(lit.map((i) => pieces.pieces[String(i)]).sort()).toEqual(Object.keys(emitters.emitters).sort());
+    // the town's houses at scene 18 and 24 carry lit windows, not emitters
+    expect(drawsLight(emitters, pieces, 18)).toBe(false);
+    expect(drawsLight(emitters, pieces, 24)).toBe(false);
+    expect(drawsLight(undefined, pieces, lit[0]!)).toBe(false);
+    expect(drawsLight(emitters, undefined, lit[0]!)).toBe(false);
   });
 });
