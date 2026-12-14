@@ -9705,26 +9705,27 @@
         "file": "chars/human_slow_walk_left.png",
         "w": 128,
         "h": 128,
-        "frames": 4,
+        "frames": 10,
         "density": 4,
         "ramps": [
-          "wood",
+          "skin",
           "red",
-          "skin"
+          "linen",
+          "stone"
         ],
         "clip": {
           "race": "core/human",
           "view": "left",
           "verb": "slow_walk",
           "frame_ms": 120,
-          "travel_mpx": 12500,
+          "travel_mpx": 5000,
           "anchor": [
             64,
             118
           ],
-          "fit_permille": 698
+          "fit_permille": 1000
         },
-        "scale": 1
+        "scale": 1.01
       },
       "chars/human_slow_walk_front": {
         "file": "chars/human_slow_walk_front.png",

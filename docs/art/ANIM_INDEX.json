@@ -3600,7 +3600,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 4,
+     "frames": 10,
      "file": "content/kit/core/chars/human_slow_walk_left.png",
      "takes": 0,
      "groups": []

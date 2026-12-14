@@ -58,7 +58,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `hit_behind` | in game (12 frames, core/chars/human_hit_behind_front.png); 6 draft takes | in game (12 frames, core/chars/human_hit_behind_back.png); 7 draft takes | in game (12 frames, core/chars/human_hit_behind_left.png); 10 draft takes | missing |
 | `down` | in game (23 frames, core/chars/human_down_front.png); 1 draft takes | in game (25 frames, core/chars/human_down_back.png); 1 draft takes | in game (25 frames, core/chars/human_down_left.png); 1 draft takes | missing |
 | `jog` | in game (8 frames, core/chars/human_jog_front.png); 8 draft takes | in game (8 frames, core/chars/human_jog_back.png); 4 draft takes | in game (5 frames, core/chars/human_jog_left.png); 4 draft takes | missing |
-| `slow_walk` | in game (8 frames, core/chars/human_slow_walk_front.png) | in game (8 frames, core/chars/human_slow_walk_back.png) | in game (4 frames, core/chars/human_slow_walk_left.png) | missing |
+| `slow_walk` | in game (8 frames, core/chars/human_slow_walk_front.png) | in game (8 frames, core/chars/human_slow_walk_back.png) | in game (10 frames, core/chars/human_slow_walk_left.png) | missing |
 | `bow` | missing | missing | draft only (1 take, groups 7d1956c3f2a62f30) | missing |
 | `chop` | draft only (2 takes, groups 200c0681d309baf1 3087d542d05fa0d8 8da6dd9a1d3a3348 +2) | missing | draft only (2 takes, groups 65977d691b678c22 7ae669fc46ed26b9 ee56cdc7dcdfdabd) | missing |
 | `crouch` | draft only (1 take, groups 36927e729b3161c0 8fd6a56e5683c92e d23b2ff87fdcb770) | missing | missing | missing |
