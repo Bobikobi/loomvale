@@ -71,6 +71,13 @@ test('a pull request that never needed a comment gets none', async () => {
   expect(writes.map((write) => write.path)).toEqual([`/repos/${R}/statuses/${SHA}`]);
 });
 
+test('commits authored as an owner or a bot do not excuse an opener who has not signed', () => {
+  const spoofed = [{ author: { login: 'Bobikobi' } }, { author: { login: 'dependabot[bot]' } }];
+  expect(judge('newcomer', spoofed, [])).toMatchObject({ state: 'failure', unsigned: ['newcomer'] });
+  expect(judge('newcomer', spoofed, ['newcomer'])).toMatchObject({ state: 'success' });
+  expect(judge('dependabot[bot]', [{ author: { login: 'dependabot[bot]' } }], [])).toMatchObject({ state: 'success' });
+});
+
 test('a commit that GitHub cannot tie to an account fails the check and says what to do', async () => {
   const verdict = judge('newcomer', [{ author: { login: 'newcomer' } }, { author: null }], ['newcomer']);
   expect(verdict).toMatchObject({ state: 'failure', unlinked: 1, unsigned: [] });

@@ -35,9 +35,13 @@ export function judge(opener: string, commits: PullCommit[], signed: string[]): 
   if (OWNERS.some((owner) => same(owner, opener))) return { state: 'success', description: "The owner's own pull request needs no signature", unsigned: [], unlinked: 0 };
   const unsigned: string[] = [];
   let unlinked = 0;
+  const needs = (login: string): boolean => !OWNERS.some((owner) => same(owner, login)) && !BOT.test(login) && !signed.some((name) => same(name, login)) && !unsigned.some((name) => same(name, login));
+  // The opener signs whatever the commits say: a commit's author is only what git's e-mail claims (an e-mail of an owner's or a bot's
+  // noreply address maps to that account), while the opener is the account that really opened the pull request.
+  if (needs(opener)) unsigned.push(opener);
   for (const { author } of commits) {
     if (!author) unlinked++;
-    else if (!OWNERS.some((owner) => same(owner, author.login)) && !BOT.test(author.login) && !signed.some((name) => same(name, author.login)) && !unsigned.some((name) => same(name, author.login))) unsigned.push(author.login);
+    else if (needs(author.login)) unsigned.push(author.login);
   }
   if (unsigned.length === 0 && unlinked === 0) return { state: 'success', description: 'Every contributor has signed the CLA', unsigned, unlinked };
   const parts = [unsigned.length > 0 ? `Not yet signed: ${unsigned.join(', ')}` : '', unlinked > 0 ? `${unlinked} commit(s) not tied to a GitHub account` : ''].filter(Boolean);
