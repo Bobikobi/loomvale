@@ -99,7 +99,13 @@ describe('the ground under a thread', () => {
     // and the px round it
     expect(stone[3 * 12 + 5]).toBe(1);
     expect(stone[1 * 12 + 5]).toBe(0);
-    expect([...bareMask(patch(12, 12, green, { x: 5, y: 5, n: 1, c: [220, 220, 210] }))].some(Boolean)).toBe(false);
+    expect([...bareMask(patch(12, 12, green, { x: 5, y: 5, n: 1, c: [150, 120, 80] }))].some(Boolean)).toBe(false);
+  });
+
+  it('keeps a lone petal clear as far as a tip sways to each side, and no farther', () => {
+    const daisy = bareMask(patch(12, 12, [62, 92, 34], { x: 5, y: 5, n: 1, c: [220, 220, 210] }));
+    expect([2, 3, 4, 5, 6, 7, 8].map((x) => daisy[5 * 12 + x])).toEqual([0, 1, 1, 1, 1, 1, 0]);
+    expect([daisy[4 * 12 + 5], daisy[6 * 12 + 5]]).toEqual([0, 0]);
   });
 
   it('gives its mean and the difference of its light and dark px', () => {

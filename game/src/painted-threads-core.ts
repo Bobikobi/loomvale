@@ -156,9 +156,17 @@ function bareColour(r: number, g: number, b: number): number {
   return v === 2 ? 1 : 0;
 }
 
+/** Whether a ground colour is a daisy's petal: pale and near to white, never a warm tan. */
+export function isPetal(r: number, g: number, b: number): boolean {
+  return Math.min(r, g, b) > 95 && Math.max(r, g, b) - Math.min(r, g, b) < 60 && g >= r - 10;
+}
+
+/** how far a thread's tip swings to a side: a petal is kept clear by that much */
+const SWAY = 2;
+
 /**
- * The px of a patch that no thread may stand in or cross (1): bare px with at least three bare neighbours (a lone speck of the painting is not a pebble), and the px round them. The patch's
- * outer two px are not to be trusted, so a caller reads that much more than it asks about.
+ * The px of a patch that no thread may stand in or cross (1): bare px with at least three bare neighbours (a lone speck of the painting is not a pebble) and the px round them, and every
+ * petal px, alone or not, with the px a swaying tip reaches to each side. The patch's outer two px are not to be trusted, so a caller reads that much more than it asks about.
  */
 export function bareMask(p: Patch): Uint8Array {
   const { w, h, data } = p;
@@ -176,6 +184,8 @@ export function bareMask(p: Patch): Uint8Array {
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
+      const at = (y * w + x) * 4;
+      if (isPetal(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0)) out.fill(1, y * w + Math.max(0, x - SWAY), y * w + Math.min(w, x + SWAY + 1));
       if (!solid[y * w + x]) continue;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         const xx = x + i;
