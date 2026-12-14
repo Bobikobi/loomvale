@@ -28,7 +28,7 @@ interface Drawn {
 }
 
 /** The kinds whose drawn body follows its card (wild-motion.ts): the rest keep the kernel's place as it is. Each kind joins when its clip has passed the gate. */
-export const MOTION_ON: ReadonlySet<string> = new Set(['core/hare', 'core/roe']);
+export const MOTION_ON: ReadonlySet<string> = typeof location !== 'undefined' && /[?&]motion=off\b/.test(location.search) ? new Set() : new Set(['core/hare', 'core/roe']);
 
 /** A shown animal where it is drawn now, in tiles: what the hunt's target points at. */
 export interface ShownAnimal {
