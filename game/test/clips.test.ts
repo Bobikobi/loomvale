@@ -262,7 +262,12 @@ describe('the packed kit', () => {
     real = a.bundle!.sprites as ClipSprites;
   });
 
-  test.each([['walk', 'jog', 19.75], ['slow_walk', 'slow_walk', 12.5]] as const)(
+  // TEMPORARY EXEMPTION (DECISIONS 2026-12-14, the side tempo): her side walk (round 2, a 50 px cycle) waits for the owner's pick on the
+  // walk-tempo-side card, so the slow walk's left sheet is exempt from the equal-cycle rule below while front and back keep today's 34.9 px.
+  // The landing version brings the rule back: after the pick, front and back are retimed to the picked cycle and this set is emptied.
+  // The rule is what keeps the walk's cadence from changing when she turns; it is never dropped for good.
+  const CYCLE_EXEMPT_LEFT = new Set(['slow_walk']);
+  test.each([['walk', 'jog', 19.75], ['slow_walk', 'slow_walk', 5]] as const)(
     '%s draws the B body %s in each view and advances by distance',
     (gait, verb, rawTravel) => {
       for (const view of CLIP_VIEWS) {
@@ -270,8 +275,8 @@ describe('the packed kit', () => {
         expect(found.key).toBe(`core/base-kit:chars/human_${verb}_${view}`);
         expect(found.frame).toBe(0);
         const side = gaitPose(real, gait, HUMAN, 'left', 0)!;
-        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
-        expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
+        expect(side.poseTravel).toBeCloseTo(rawTravel * side.fit, 6);
+        if (!CYCLE_EXEMPT_LEFT.has(verb)) expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
       }
