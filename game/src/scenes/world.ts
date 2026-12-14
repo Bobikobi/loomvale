@@ -414,6 +414,8 @@ export class WorldScene extends Phaser.Scene {
   /** the decided cast shadows, every caster's own alpha sheared away from the sun */
   private cast: CastLayer | undefined;
   private readonly noCast = new Set<Phaser.GameObjects.GameObject>();
+  /** the kit's tufts on the cover tiles: where the painted land's thread grass grows, it grows tall there and these are not shown (painted-blades.ts `grow`) */
+  readonly coverTufts: { x: number; y: number; img: Standing }[] = [];
   /** the plain valley's night: one blue veil (the light layer draws the hour's shade when the light group is on) */
   private shade!: Phaser.GameObjects.Rectangle;
   /** the hour's shade with every light's pool cut out of it, the pools added over it (LIGHTING.md, C) */
@@ -1433,6 +1435,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildProps(): void {
+    this.coverTufts.length = 0;
     for (const p of this.b.map.props) {
       const unit = unitOf(p.sprite);
       if (!unit) continue;
@@ -1482,6 +1485,7 @@ export class WorldScene extends Phaser.Scene {
         if (look) img.setFlipX(look.flip).setAngle(look.angle);
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         img.setDepth(p.solid ? bottom : DEPTH.flat);
+        if (p.cover === true && TUFTS.includes(name)) this.coverTufts.push({ x: p.x, y: p.y, img });
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
         for (const lamp of lampsOf(p.sprite)) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall

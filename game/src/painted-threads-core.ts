@@ -16,6 +16,16 @@ export const CHUNK = { w: 128, h: 96 } as const;
 /** the thread's height, px, in the field's tall patches and outside them */
 export const TALL_H: readonly [number, number] = [8, 14];
 export const SHORT_H: readonly [number, number] = [4, 7];
+/** the grass that hides a body (a cover tile, GAME_RULES G47): about twice the meadow's tall threads, in even heights, on a share of the cells that leaves a chunk's slot room */
+export const COVER_H: readonly [number, number] = [18, 26];
+export const COVER_DENSITY = 0.7;
+/** a cover thread's tip stands at most this far to a side, in whole columns (its frame has room for this and the lean) */
+const COVER_BEND = 4;
+/** how far the edge of a cover patch wanders from its tiles' edges, art px either way, so it is no square */
+const COVER_RAG = 9;
+/** a ground at least this green in L*a*b*'s a* gives a cover thread its own colour; any other ground gives it the meadow's */
+const GREEN_A = -10;
+const GRASS = { mean: [78, 106, 18] as [number, number, number], span: [26, 32, 10] as [number, number, number] };
 /** the most a thread's tip stands to a side by its own curve, at height 6 */
 export const CURVE = 1.6;
 /** the share of cells that grow a thread, before the clumping noise (0.5 to 1.5 times this) */
@@ -84,21 +94,41 @@ export function shapes(): { list: Shape[]; of: Map<number, number> } {
       of.set(bendKey(h, step), at);
     }
   }
+  for (let h = COVER_H[0]; h <= COVER_H[1]; h += 2) {
+    for (let bend = -COVER_BEND; bend <= COVER_BEND; bend++) {
+      of.set(bendKey(h, bend / BEND_STEP), list.length);
+      list.push({ dx: offsets(h, bend) });
+    }
+  }
   made = { list, of };
   return made;
 }
 
 /** The thread a cell grows, before the ground is asked anything; undefined for an empty cell. */
-export function seedAt(cx: number, cy: number): Seed | undefined {
+export function seedAt(cx: number, cy: number, cover?: (x: number, y: number) => boolean): Seed | undefined {
   const x = cx * CELL.w + Math.floor(hash(cx, cy, 101) * CELL.w);
   const y = cy * CELL.h + Math.floor(hash(cx, cy, 102) * CELL.h);
-  if (hash(cx, cy, 104) > DENSITY * (0.5 + vnoise(x / 17, y / 17, 9))) return undefined;
-  const [lo, hi] = fieldAt(x + ORIGIN, y + ORIGIN) >= NE ? TALL_H : SHORT_H;
-  const h = Math.round(lo + hash(cx, cy, 103) * (hi - lo));
+  const hides = cover?.(x, y) === true;
+  if (hash(cx, cy, 104) > (hides ? COVER_DENSITY : DENSITY * (0.5 + vnoise(x / 17, y / 17, 9)))) return undefined;
+  const [lo, hi] = hides ? COVER_H : fieldAt(x + ORIGIN, y + ORIGIN) >= NE ? TALL_H : SHORT_H;
+  const step = hides ? 2 : 1;
+  const h = lo + step * Math.round((hash(cx, cy, 103) * (hi - lo)) / step);
   const curve = (hash(cx, cy, 105) * 2 - 1) * CURVE;
   const rest = hash(cx, cy, 106) * 2 - 1;
   const bend = curve * (h / 6) + rest * (h / 14);
-  return { x, y, h, shape: shapes().of.get(bendKey(h, Math.round(bend / BEND_STEP)))! };
+  const at = hides ? Math.max(-COVER_BEND, Math.min(COVER_BEND, Math.round(bend))) / BEND_STEP : Math.round(bend / BEND_STEP);
+  return { x, y, h, shape: shapes().of.get(bendKey(h, at))! };
+}
+
+/** Whether an art px lies on one of the cover tiles. `origin` is the land's corner in world px, `tile` a tile's side in world px. */
+export function coverOf(tiles: readonly { x: number; y: number }[], origin: { x: number; y: number }, art: number, tile: number): ((x: number, y: number) => boolean) | undefined {
+  if (!tiles.length) return undefined;
+  const set = new Set(tiles.map((t) => t.y * 65536 + t.x));
+  return (x, y) => {
+    const u = x + (vnoise(x / 11, y / 11, 31) - 0.5) * 2 * COVER_RAG;
+    const v = y + (vnoise(x / 11, y / 11, 32) - 0.5) * 2 * COVER_RAG;
+    return set.has(Math.floor((origin.y + (v + 0.5) / art) / tile) * 65536 + Math.floor((origin.x + (u + 0.5) / art) / tile));
+  };
 }
 
 /** A read of the painting's ground: RGBA bytes of a rectangle whose corner is (x, y). */
@@ -130,6 +160,12 @@ export function isBare(r: number, g: number, b: number): boolean {
   const [L, a, bb] = labOf(r, g, b);
   const chroma = Math.hypot(a, bb);
   return (a > -1 && L > 35) || (chroma < 22 && L > 45) || (L > 76 && chroma < 42);
+}
+
+/** A grey and light ground: a stone, which even the tall grass of a cover tile leaves clear. */
+export function isStone([r, g, b]: readonly [number, number, number]): boolean {
+  const [L, a, bb] = labOf(Math.round(r), Math.round(g), Math.round(b));
+  return L > 45 && Math.hypot(a, bb) < 22;
 }
 
 /**
@@ -210,6 +246,8 @@ export function footColour(p: Patch, x: number, y: number): { mean: [number, num
 export interface GroundReads {
   /** whether grass grows at a px */
   meadow(x: number, y: number): boolean;
+  /** whether a px lies on a cover tile: the grass there is the tall one */
+  cover?(x: number, y: number): boolean;
   /** whether a px is a pebble, bare earth or a flower (`bareMask`, and the painting's own flower clumps) */
   bare(x: number, y: number): boolean;
   colour(x: number, y: number): { mean: [number, number, number]; span: [number, number, number] };
@@ -223,10 +261,18 @@ export function chunkThreads(i: number, j: number, ground: GroundReads): Thread[
   const ch = CHUNK.h / CELL.h;
   for (let cy = j * ch; cy < (j + 1) * ch; cy++) {
     for (let cx = i * cw; cx < (i + 1) * cw; cx++) {
-      const s = seedAt(cx, cy);
-      if (!s || !ground.meadow(s.x, s.y)) continue;
-      if (list[s.shape]!.dx.some((d, r) => ground.bare(s.x + d, s.y - r))) continue;
-      out.push({ ...s, ...ground.colour(s.x, s.y) });
+      const s = seedAt(cx, cy, ground.cover);
+      if (!s) continue;
+      // a cover tile grows its grass whatever is painted under it (it must read as cover); only a grey stone stays clear
+      const hides = s.h >= COVER_H[0];
+      if (!hides && (!ground.meadow(s.x, s.y) || list[s.shape]!.dx.some((d, r) => ground.bare(s.x + d, s.y - r)))) continue;
+      let colour = ground.colour(s.x, s.y);
+      if (hides) {
+        if (isStone(colour.mean)) continue;
+        // on soil, sand or paving it still is grass: the meadow's own green, not the ground's
+        if (labOf(...(colour.mean.map(Math.round) as [number, number, number]))[1] > GREEN_A) colour = GRASS;
+      }
+      out.push({ ...s, ...colour });
     }
   }
   return out.sort((a, b) => a.y - b.y);

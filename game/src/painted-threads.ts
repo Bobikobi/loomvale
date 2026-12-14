@@ -11,15 +11,16 @@ import { restFrame } from './painted-blades-core';
 import { SQUASH } from './ring';
 import {
   CHUNK,
+  COVER_H,
   EDGE,
   HALF,
   SLOT,
   STANDING,
-  TALL_H,
   Trail,
   atlasLayout,
   bareMask,
   chunkThreads,
+  coverOf,
   footColour,
   restName,
   skirtSeeds,
@@ -50,6 +51,8 @@ const MAX_BENDS = 12;
 const MAX_MOVERS = 8;
 const MAX_MARKS = 4;
 const EPS = 1e-4;
+/** the tallest thread of all: how far above its foot's chunk a thread can reach */
+const TOP = COVER_H[1];
 
 export interface ThreadsHost {
   /** whether grass grows at an art px */
@@ -96,6 +99,8 @@ type World = Phaser.Scene & {
   noCast: Set<Phaser.GameObjects.GameObject>;
   player: Phaser.GameObjects.Sprite;
   groundMarks?: readonly { x: number; y: number; wide: number; depth: number }[];
+  /** the cover tiles the kit draws a tuft on: the threads grow tall there */
+  coverTufts?: readonly { x: number; y: number }[];
 };
 
 /** A layer and its own uniforms. */
@@ -189,6 +194,7 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
 
 export class PaintedThreads {
   private world?: World;
+  private cover?: (x: number, y: number) => boolean;
   private x = 0;
   private y = 0;
   private cols = 0;
@@ -229,6 +235,8 @@ export class PaintedThreads {
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
+    // TILE_PX is art px to a tile, the land's corner is in world px
+    this.cover = coverOf(world.coverTufts ?? [], { x, y }, this.art, TILE_PX / this.art);
     return this.makeAtlas(world);
   }
 
@@ -349,15 +357,16 @@ export class PaintedThreads {
 
   private make(i: number, j: number, key: string, flowers: ThreadFrame['flowers']): Chunk | undefined {
     const x = i * CHUNK.w - HALF - 2;
-    const y = j * CHUNK.h - TALL_H[1] - 2;
+    const y = j * CHUNK.h - TOP - 2;
     const w = CHUNK.w + 2 * (HALF + 2);
-    const h = CHUNK.h + TALL_H[1] + 6;
+    const h = CHUNK.h + TOP + 6;
     if (!this.host.ready(x, y, w, h)) return undefined;
     const patch = this.host.ground(x, y, w, h);
     const bare = bareMask(patch);
     const flower = this.flowerAt(flowers);
     const threads = chunkThreads(i, j, {
       meadow: (ax, ay) => this.host.meadow(ax, ay),
+      cover: this.cover,
       bare: (ax, ay) => bare[(ay - y) * w + (ax - x)] === 1 || flower(ax, ay),
       colour: (ax, ay) => footColour(patch, ax, ay),
     }).slice(0, SLOT);
@@ -393,8 +402,8 @@ export class PaintedThreads {
 
   private place(chunk: Chunk): void {
     const x0 = chunk.i * CHUNK.w - HALF;
-    const y0 = chunk.j * CHUNK.h - TALL_H[1];
-    const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + TALL_H[1] && s.y + s.h > y0);
+    const y0 = chunk.j * CHUNK.h - TOP;
+    const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + TOP && s.y + s.h > y0);
     chunk.front = [];
     if (!near.length) return;
     chunk.threads.forEach((t, k) => {
@@ -541,7 +550,7 @@ export class PaintedThreads {
         const key = `${i},${j}`;
         const had = this.slots[slot];
         if (had?.key === key) continue;
-        const seen = (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + TALL_H[1] > vy && j * CHUNK.h - TALL_H[1] < vy + vh;
+        const seen = (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + TOP > vy && j * CHUNK.h - TOP < vy + vh;
         if (!seen && spare <= 0) {
           if (had) this.fill(slot, undefined);
           continue;
