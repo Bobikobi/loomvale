@@ -280,6 +280,8 @@ export class PaintedPool {
   noRim = false;
   /** hold=noglass: a lamp's lit glass shows as any surface by night, the before of the glass pairs (a measure's lever) */
   noGlass = false;
+  /** the light map at art resolution, as it was drawn before night-pool-smooth (each art px a square block of screen px): a measure's lever only, `hold=poolart`, for the cost of the smooth draw */
+  artMap = false;
   /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
   private glassLit: { tint: readonly number[]; burn: number }[] = [];
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
@@ -413,7 +415,7 @@ export class PaintedPool {
     }
     const ox = Math.floor(view.x / SNAP) * SNAP;
     const oy = Math.floor(view.y / SNAP) * SNAP;
-    const up = Math.max(1, Math.round(this.scene.cameras.main.zoom / ART));
+    const up = this.artMap ? 1 : Math.max(1, Math.round(this.scene.cameras.main.zoom / ART));
     const w = (Math.ceil(view.width / SNAP) + 1) * SNAP * ART;
     const h = (Math.ceil(view.height / SNAP) + 1) * SNAP * ART;
     if (w !== this.w || h !== this.h || up !== this.up) {
