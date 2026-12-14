@@ -1503,8 +1503,9 @@ export class WorldScene extends Phaser.Scene {
         else img.setFlipX(mirroredAt(name, p.x, p.y));
         img.setDepth(p.solid ? bottom : DEPTH.flat);
         // a picture that draws a lamp gives it to the night pool: the pool at its foot, the glow at its glass (the sprite's `emitters`)
-        for (const lamp of lampsOf(p.sprite)) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
-        if (lampsOf(p.sprite).length > 0) this.lampPosts.push(img);
+        const lamps = lampsOf(p.sprite);
+        for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
+        if (lamps.length > 0) this.lampPosts.push(img);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
         if (name === 'house_small') this.chimneys.push({ x: cx - unit.w / 2 + CHIMNEY.x, y: bottom - unit.h + CHIMNEY.y });
