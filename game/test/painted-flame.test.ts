@@ -12,7 +12,6 @@ vi.mock('phaser', () => {
 
 const { PaintedMount } = await import('../src/painted');
 const { EffectLayer } = await import('../src/effect-layer');
-const { wholeLightMaps } = await import('../src/normal-maps');
 
 function fakeSprite(key: string) {
   const s = {
@@ -38,12 +37,16 @@ describe('the painted valley\'s cut', () => {
   });
 });
 
-describe('the flame under the night\'s pool', () => {
-  test('is a light all over: every opaque pixel shows as drawn, a clear one is nothing', () => {
-    const maps = wholeLightMaps(new Uint8ClampedArray([255, 190, 60, 255, 0, 0, 0, 0]), 2, 1);
-    expect([...maps.glow!]).toEqual([1, 0]);
-    expect([...maps.alpha]).toEqual([255, 0]);
-    expect([maps.aw, maps.ah, maps.nw, maps.nh]).toEqual([2, 1, 1, 1]);
+const { cutFrame } = await import('../src/flame-over');
+
+describe('the flame over the night\'s pool', () => {
+  test('keeps its own pixels and loses those a thing stands before', () => {
+    // a 4 x 2 frame at art (0, 0); a cover over its right half, one art px to a world px
+    const frame = new Uint8ClampedArray(4 * 2 * 4).fill(255);
+    const cover = { view: { bx: 2, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 2, cutH: 2, flipX: false }, alpha: new Uint8Array(4).fill(255), aw: 2, ah: 2 };
+    const out = cutFrame(frame, 4, 2, [cover], 0, 0, 1);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((k) => out[k * 4 + 3])).toEqual([255, 255, 0, 0, 255, 255, 0, 0]);
+    expect([...cutFrame(frame, 4, 2, [], 0, 0, 1)]).toEqual([...frame]);
   });
 });
 
@@ -51,12 +54,12 @@ const { WorldScene } = await import('../src/scenes/world');
 const Phaser = await import('phaser');
 
 describe('a flame before a lamp\'s post', () => {
-  test('is no cover of it once the pool lights it: its frames would light the post again each time, over the pool\'s budget, and the lamp blinked', () => {
-    const thing = (key: string, lighting: boolean) => ({ x: 208, y: 64, depth: 64, alpha: 1, visible: true, active: true, rotation: 0, blendMode: Phaser.BlendModes.NORMAL, lighting, texture: { key }, frame: {}, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, flipX: false });
+  test('is no cover of it: its frames would light the post again each time, over the pool\'s budget, and the lamp blinked', () => {
+    const thing = (key: string) => ({ x: 208, y: 64, depth: 64, alpha: 1, visible: true, active: true, rotation: 0, blendMode: Phaser.BlendModes.NORMAL, texture: { key }, frame: {}, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, flipX: false });
     const post = { x: 208, y: 62 };
-    const list = [thing('fx-pvfx-campfire', true), thing('fx-pvfx-campfire', false), thing('a-bush', false)];
+    const list = [thing('fx-pvfx-campfire'), thing('a-bush')];
     const scene = { time: { now: 0 }, coverNear: new Map([[post, { x: post.x, y: post.y, at: 0, list }]]), frameAlpha: { of: () => ({ alpha: new Uint8Array(1), w: 1, h: 1 }) } };
     const covers = (WorldScene.prototype as unknown as { coversOf(this: unknown, p: unknown, b: unknown, from: number): { key: string }[] }).coversOf.call(scene, post, { x: 200, y: 40, right: 216, bottom: 64 }, 40);
-    expect(covers.map((c) => c.key.split('#')[0])).toEqual(['fx-pvfx-campfire', 'a-bush']);
+    expect(covers.map((c) => c.key.split('#')[0])).toEqual(['a-bush']);
   });
 });

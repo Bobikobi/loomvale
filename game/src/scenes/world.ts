@@ -70,6 +70,7 @@ import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
+import { FlameOver } from '../flame-over';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { herSuns } from '../her-shadow';
@@ -1706,9 +1707,8 @@ export class WorldScene extends Phaser.Scene {
       // on a painted land it stands at its own row at every hour, like the painting's pieces: lifted over the night it lay over the house in front of the hearth
       f.pv.setPosition(f.spr.x, f.spr.y - 1).setScale(this.effects.scale * fit).setDepth(night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth).setVisible(true);
       if (!RICH.motion) f.pv.setFrame(0);
-      // darkened with a painted night and shown as drawn by its pool, as the kit's own fire is (fireCasts); the loop has no maps of its own, it is a light all over
-      if (app.painted?.baseMode && this.pool && night) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).wholeLight(f.pv.texture.key);
-      this.fireCasts(f.pv, night);
+      // darkened with a painted night like the land: what the copy over the pool leaves out (flamesOverPool) then takes the ground's light, never the drawn colour lifted again
+      f.pv.setLighting(night && !!app.painted?.baseMode && !!this.pool);
       f.spr.setVisible(false);
       f.pvOn = true;
     } else if (f.pvOn) {
@@ -3310,6 +3310,7 @@ export class WorldScene extends Phaser.Scene {
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and by day no lantern has made a pool
     this.askNormals();
     this.placeLantern(s);
+    this.flamesOverPool();
     if (RICH.motion && !app.painted) this.idle(s, time);
     if (app.painted) this.takeUpBaseStand(s);
     this.workTick(s);
@@ -4989,13 +4990,6 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
-  /** The fires' flame loops on a painted land: lights all over, so the night's pool shows them as drawn behind whatever stands in front of them. */
-  private flameCasters(): Phaser.GameObjects.Sprite[] {
-    const out: Phaser.GameObjects.Sprite[] = [];
-    for (const f of this.fires.values()) if (f.pv?.visible && f.pv.lighting) out.push(f.pv);
-    return out;
-  }
-
   /**
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
@@ -5007,7 +5001,7 @@ export class WorldScene extends Phaser.Scene {
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
     const woods = app.painted?.woodsCasters();
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(woods?.sprites ?? []), ...this.flameCasters()]) {
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
@@ -5082,9 +5076,9 @@ export class WorldScene extends Phaser.Scene {
       if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
       // a speck in the air is no cover to take her light from her
       if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX)) continue;
-      // a fire's flame the pool lights is no cover either: it is a light and a caster of its own, laid after what it stands before. As a cover, its changing frames lit the lamp
-      // behind it again and again, past the steady pieces' budget of a frame, and the lamp blinked
-      if (o.lighting && o.texture.key === EFFECTS.campfire.texture) continue;
+      // a fire's flame is no cover either: by a painted night it stands over the pool (flamesOverPool). As a cover, its changing frames lit the lamp behind it again and
+      // again, past the steady pieces' budget of a frame, and the lamp blinked
+      if (o.texture.key === EFFECTS.campfire.texture) continue;
       // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
       const bw = Math.abs(o.displayWidth);
       const bh = Math.abs(o.displayHeight);
@@ -5112,6 +5106,25 @@ export class WorldScene extends Phaser.Scene {
     }
     return out;
   }
+
+  /**
+   * A painted night's flame stands over the pool at its drawn colours, cut where a thing stands before it (flame-over.ts). Under the pool it was a body of it, and each
+   * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
+   */
+  private flamesOverPool(): void {
+    for (const f of this.fires.values()) {
+      let over = this.flamesOver.get(f);
+      if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible) {
+        over?.hide();
+        continue;
+      }
+      if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
+    }
+  }
+
+  private readonly flamesOver = new WeakMap<Fire, FlameOver>();
+  private flameCount = 0;
 
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
