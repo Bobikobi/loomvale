@@ -6522,3 +6522,14 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - **What happened:** the card of 13.12 set three front walks side by side (A today's, B slow, C quick; the entry above on the video-to-sprite rounds). The owner could not pick (13.12 14:5x): seen from the front, a walk drawn in place never matches the ground passing under it, so no tempo reads right there.
 - **Instead:** the tempo is judged on a side walk, where a planted foot and the passing ground can be compared (queue line walk-tempo-side-card; the side key and its draft takes are in the drafts store, #1317). The front walk waits for the planted-foot advance (track #1309) before it is shown again.
 - **Retry when:** a side walk passes `clip:gate` with its foot bars, or the front walk's planted foot is anchored to the ground. Model: the owner's word, recorded by Claude Opus 5.5 · Tree: none: a record of how a look is judged.
+
+## 2026-12-14 ✅ She sorts by her drawn feet, not by the sprite's ground point (track #61, queue 414)
+- **Chosen:** her depth, the land's foot lines, the see-through and the front cut compare with the row her standing sheet draws her feet on (`kitart.ts feetBelow`), 12 to 21 art px under the old row (elf facing the viewer 21). The blades about her keep their old order, so no grass crosses her.
+- **Where it shows:** only where she can stand within that window of a thing's ground row and overlaps it: beside or just north of something on open ground. Tile blocking keeps her further than that from fences and house walls.
+- **Retry when:** a sheet's drawn feet move (new walk or stand sheets). Model: Claude Sonnet 5.5 · Tree: none: draw order, nothing a player grows in changes.
+
+## 2026-12-14 ❌ FOOT_DRAWN 32 -> 53 in walking.ts, with the box reaching 21 art px further south (queue 414)
+- **Tried:** so that a walk from the north stops with her drawn feet on the low part's ground row. Tag `attempt/2026-12-walk-foot-drawn`.
+- **Result (proven):** tile blocking governs the stop at fences and houses: from a legal north start develop already stops 54 px short of the #403 fence row (feet 1069, row ~1123); the change only made it 75. The evidence it was asked on was a probe that started her inside blocked tile row 16.
+- **Side effects:** every trunk and kit-foot disc moves 21 art px north on the tile grid, and the walk west into the trunk at x 1782 (from x 1932) stops against it where develop gets past (cause not examined).
+- **Retry when:** a legal start shows her drawn feet past a thing's ground row. Model: Claude Sonnet 5.5, ruled by the manager.
