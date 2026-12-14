@@ -14,6 +14,7 @@ Source: <where each picture added under content/kit/ came from (docs/art/PROP_FR
 Player eye: <verdict of the player-eye skill in one line (pass | fail - ... | unsure - ...), or "no new clip or object">
 Privacy review: <verdict of the privacy-keeper skill in one line (pass | fail - ... | unsure - ...), or "no data flow changed">
 Tree: <school>/<node ids> | extends the tree: <path of the proposal> | none: <why nothing a player can grow in changes>
+<!-- Kernel: only a pull request that changes the kernel's State or Action types (kernel/src/state.ts, step.ts) and leaves KERNEL_VERSION as it was adds the line "Kernel: no bump: <why this change needs no new version>"; otherwise move KERNEL_VERSION by a minor step. -->
 
 ## Author checklist
 
