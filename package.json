@@ -71,6 +71,7 @@
     "e2e:3d": "tsx game/e2e/play3d.ts",
     "credits": "tsx tools/src/cli.ts credits",
     "board": "tsx tools/src/cli.ts board",
+    "cla:check": "tsx tools/src/cla/cli.ts",
     "loop": "tsx tools/src/loop/cli.ts",
     "streams": "tsx tools/src/streams/cli.ts",
     "quests": "tsx tools/src/quests/cli.ts",
