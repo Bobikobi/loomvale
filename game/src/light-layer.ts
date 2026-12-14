@@ -19,6 +19,7 @@ import { SQUASH } from './ring';
 
 import {
   HEAD_GLOW,
+  headGlowPct,
   POOL_RADIUS,
   POOL_STEPS,
   READ,
@@ -50,6 +51,8 @@ const ART = 4;
 /** World units a tile. */
 const TILE = 16;
 const LAMP_MASK = 'light-lamp-falloff';
+/** a painted land's lamp head glow, one smooth stamp (light.ts headGlowPct) */
+const HEAD_SMOOTH = 'light-head-smooth';
 const LAMP_BLENDS = new WeakMap<Phaser.Renderer.WebGL.WebGLRenderer, number>();
 
 function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
@@ -98,6 +101,8 @@ export class LightLayer {
   private readonly read: { floor: number };
   private readonly shade: Phaser.GameObjects.RenderTexture;
   private readonly pools: Phaser.GameObjects.RenderTexture;
+  /** a painted land's lamp heads, each one smooth glow (night-pool-smooth) */
+  private readonly heads: Phaser.GameObjects.RenderTexture;
   private readonly lampBlend: number;
   private readonly lights: Light[] = [];
   private w = 0;
@@ -126,7 +131,9 @@ export class LightLayer {
     this.makeTextures();
     this.shade = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.shade).setBlendMode(Phaser.BlendModes.MULTIPLY).setScale(1 / ART).setVisible(false);
     this.pools = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.pools).setBlendMode(Phaser.BlendModes.ADD).setScale(1 / ART).setVisible(false);
-    this.textures = [this.shade, this.pools];
+    // a painted land's lamp heads: one smooth glow each, read between its texels on the way to the screen (night-pool-smooth), where the classic door's stays in whole art pixels
+    this.heads = scene.add.renderTexture(0, 0, 4, 4).setOrigin(0).setDepth(depth.pools).setBlendMode(Phaser.BlendModes.ADD).setScale(1 / ART).setVisible(false);
+    this.textures = [this.shade, this.pools, this.heads];
   }
 
   add(light: Omit<Light, 'phase' | 'strength' | 'on'> & Partial<Pick<Light, 'strength' | 'on'>>): Light {
@@ -164,6 +171,8 @@ export class LightLayer {
       this.h = h;
       this.shade.resize(w, h);
       this.pools.resize(w, h);
+      this.heads.resize(w, h);
+      this.heads.texture?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
     // read on a beat of FLICKER_MS, not every frame, so a still view redraws its layers a few times a second at most
     const beat = Math.floor(time / FLICKER_MS) * FLICKER_MS;
@@ -193,6 +202,7 @@ export class LightLayer {
     const shading = this.wash.alpha > 0;
     this.shade.setVisible(shading).setPosition(ox, oy);
     this.pools.setVisible(n > 0).setPosition(ox, oy);
+    this.heads.setVisible(n > 0).setPosition(ox, oy);
     // the ring is drawn only while the hour's shade is darker than the floor allows (the night): only then does it move the layer
     const keep = this.ringAlpha(this.wash.alpha, this.wash.tint);
     const ring = player && shading && keep < this.wash.alpha ? player : undefined;
@@ -247,6 +257,7 @@ export class LightLayer {
     // the pools: every light's outermost step first, the innermost last, so the brightest step that reaches a pixel wins
     if (n === 0 || poolsSame) return;
     this.pools.clear();
+    this.heads.clear();
     for (let i = POOL_STEPS.length - 1; i >= 0; i -= 1) {
       const step = POOL_STEPS[i]!;
       for (const { l, gate, flick } of lit) {
@@ -263,11 +274,17 @@ export class LightLayer {
     for (const { l, gate } of lit) {
       if (!l.head) continue;
       const p = at(l.head.x, l.head.y);
+      // on a painted land (its ground lit by the night pool) the glow is one smooth stamp, at the steps' brightest
+      if (l.ground === false) {
+        this.heads.stamp(HEAD_SMOOTH, undefined, p.x, p.y, { tint: poolColour({ edge: 1, tint: HEAD_GLOW.tint, pct: headGlowPct(0) }, gate) });
+        continue;
+      }
       for (const [j, s] of HEAD_GLOW.steps.map((s, j) => [j, s] as const).reverse()) {
         this.pools.stamp(`light-head-${j}`, undefined, p.x, p.y, { tint: poolColour({ edge: 1, tint: HEAD_GLOW.tint, pct: s.pct }, gate) });
       }
     }
     this.pools.render();
+    this.heads.render();
   }
 
   /**
@@ -302,6 +319,7 @@ export class LightLayer {
     this.key.ox = Number.NaN;
     this.shade.setVisible(false);
     this.pools.setVisible(false);
+    this.heads.setVisible(false);
   }
 
   /** The discs every light is drawn with, made once: a texture per pool step and kind, a cut per kind, the heads, the ring. */
@@ -343,6 +361,9 @@ export class LightLayer {
       // the cut is the share of the shade a pixel loses: all of it inside, half in the ring (STYLE 5)
       make(`light-cut-${kind}`, w, h, (x, y) => 1 - cutAt(distance(x, y), (x + y) % 2 === 1));
     }
+    // the smooth head glow, its share of the steps' brightest at each texel (headGlowPct), one art px past its end on every side
+    const hr = Math.ceil(2 * HEAD_GLOW.steps[HEAD_GLOW.steps.length - 1]!.r - (HEAD_GLOW.steps[HEAD_GLOW.steps.length - 2]!.r + HEAD_GLOW.steps[HEAD_GLOW.steps.length - 1]!.r) / 2) + 1;
+    make(HEAD_SMOOTH, 2 * hr + 1, 2 * hr + 1, (x, y) => headGlowPct(Math.hypot(x - hr, y - hr)) / headGlowPct(0));
     HEAD_GLOW.steps.forEach((s, j) => {
       const n = 2 * s.r + 1;
       make(`light-head-${j}`, n, n, (x, y) => (Math.hypot(x - s.r, y - s.r) <= s.r ? 1 : 0));

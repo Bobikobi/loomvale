@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
-  DUSK, HEAD_GLOW, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
+  DUSK, HEAD_GLOW, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth,
   PAINTED_POOL,
   NIGHT_LAYERS,
@@ -552,6 +552,20 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
     expect(moved / n).toBeGreaterThan(0.5);
   });
 
+  test('a painted lamp head\'s glow is one smooth curve: the steps\' sum to the first edge, each later step\'s level at its middle, out past the last edge (night-pool-smooth)', () => {
+    const [a, b, c] = HEAD_GLOW.steps;
+    expect(headGlowPct(0)).toBe(a!.pct + b!.pct + c!.pct);
+    expect(headGlowPct(a!.r)).toBe(a!.pct + b!.pct + c!.pct);
+    expect(headGlowPct((a!.r + b!.r) / 2)).toBeCloseTo(b!.pct + c!.pct, 9);
+    expect(headGlowPct((b!.r + c!.r) / 2)).toBeCloseTo(c!.pct, 9);
+    expect(headGlowPct(c!.r + (c!.r - (b!.r + c!.r) / 2))).toBe(0);
+    let last = Infinity;
+    for (let d = 0; d < 20; d += 0.1) {
+      const v = headGlowPct(d);
+      expect(v).toBeLessThanOrEqual(last + 1e-9);
+      last = v;
+    }
+  });
   test('the texel and the curve agree, outside is 0, the core holds the full light', () => {
     const R = poolRadiusArt();
     const c = R + 2;
