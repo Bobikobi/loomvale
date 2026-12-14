@@ -132,8 +132,9 @@ import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
 import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
-import { reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, Walker, agrees, canEnter, facedTile, facing8For, facingFor, jumpTarget, landStep, poseSheet, throwAim, throwDir, wornSetSheet } from '../walking';
+import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
+import { ART_PX, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
+import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
 import { adopt, baseOf, densityOf, drawnDensity, drawScaled, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
@@ -567,6 +568,18 @@ export class WorldScene extends Phaser.Scene {
   readonly body = new Walker();
   /** the standard walk's speed ramp (walkfeel.ts) */
   private readonly ramp = new SpeedRamp();
+  /** the pace of the drawn facing's turn (walking.ts `TurnPace`) */
+  private readonly turnPace = new TurnPace();
+  /** the speed a stop began at, art px a second, while the body is letting go of the stick; 0 otherwise (the pose of the stop, `walkFrame`) */
+  private stopV0 = 0;
+  /** the last frame's time, ms: a stop plans its distance over the frames it has left */
+  private frameMs = 16.7;
+  /** the stop's plan: where its distance began, how far it runs, and how far the pose phase runs ahead over it to end on a contact pose */
+  private stopPlan: { from: number; dist: number; corr: number } | undefined;
+  /** art px the pose phase is ahead of the distance walked, from the stops so far (a pose is distance-locked, so a stop's correction stays) */
+  private poseShift = 0;
+  /** the contact cells of each walk sheet, read from its pixels once (foot-track.ts) */
+  private readonly contacts = new Map<string, readonly number[]>();
   /** what the body is drawn facing: one of eight, leaning on the four-way facing the faced tile is read from */
   private look: Facing8 = 'down';
   /** The kernel's step time of the walk at the gait and load of the last frame (gaitStepMs), in ms a tile. */
@@ -2879,7 +2892,11 @@ export class WorldScene extends Phaser.Scene {
     const info = this.b.sprites[k];
     if (this.gaitNow !== 'still') {
       const cycle = info?.stride ? (info.stride.travel_mpx / 1000) * (info.frames - 1) : undefined;
-      const found = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, s.state.player.race, s.facing, this.body.walked, cycle);
+      const race = s.state.player.race;
+      let walked = this.body.walked;
+      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle);
+      if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
+      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
         this.showPlayer(found.key, found.frame, found.flip);
         return;
@@ -2888,6 +2905,38 @@ export class WorldScene extends Phaser.Scene {
     if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
+  }
+
+  /**
+   * The pose phase of a walk drawn for the distance, with a stop's correction: a stop runs over RAMP_DOWN_MS and its pose ends on a contact cell of the
+   * sheet (both soles down, read from its pixels: foot-track.ts) and not on a stride with a foot in the air. The pose is distance-locked, so the
+   * correction is spread over the stop's own distance; it stays once made (the phase is only ever ahead), so a hand back on the stick goes on from the pose it shows.
+   */
+  private stoppedPhase(found: Found & { frame: number }, walked: number): number {
+    const cellPx = found.poseTravel ?? 0;
+    if (this.stopV0 > 0 && !this.stopPlan) {
+      let contacts = this.contacts.get(found.key);
+      if (!contacts) {
+        const key = found.key;
+        const w = this.b.sprites[key]?.w ?? 0;
+        const h = this.b.sprites[key]?.h ?? 0;
+        contacts = contactCells(soleRows((cell, x, y) => (this.textures.getPixelAlpha(x, y, key, cell) ?? 0) > 0, found.frames, w, h));
+        this.contacts.set(key, contacts);
+      }
+      // the fall began a frame ago: what is left of it is the distance to plan the correction over
+      const dist = stopRemaining(this.stopV0, this.ramp.speed, RAMP_DOWN_MS, this.frameMs);
+      this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
+    }
+    const plan = this.stopPlan;
+    if (!plan) return walked + this.poseShift;
+    const share = plan.dist > 0 ? Math.min(1, (this.body.walked - plan.from) / plan.dist) : 1;
+    if (this.stopV0 <= 0 || share >= 1) {
+      // the stop is over or the stick is back: what was run ahead stays
+      this.poseShift += plan.corr * share;
+      this.stopPlan = undefined;
+      return walked + this.poseShift;
+    }
+    return walked + this.poseShift + plan.corr * share;
   }
 
   /**
@@ -3588,6 +3637,12 @@ export class WorldScene extends Phaser.Scene {
     let gait: Gait;
     // the body's step time at the speed it walks at: the pace of the gait, or, in the standard walk, what the ramp has reached (walkfeel.ts)
     let stepMs: number;
+    // the drawn facing after this frame's turn step, in the standard walk
+    let paced: Facing8 | undefined;
+    // the way the hands ask the facing to turn to, in the standard walk
+    let wanted: Facing8 | undefined;
+    // the time the body walks this frame: the frame, or one turn step of it while the facing is still turning
+    let walkTime = delta;
     if (app.controls.mode === 'old') {
       input = control ? app.controls.vector() : [0, 0];
       const asked = app.controls.gait(performance.now());
@@ -3601,29 +3656,48 @@ export class WorldScene extends Phaser.Scene {
       const unit = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'walk');
       const slow = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'slow_walk');
       const sneak = (ART_PX * 1000) / gaitStepMs(this.b, s.state, 'sneak');
-      if (!control || moved) this.ramp.reset();
-      const speed = this.ramp.step(ask.dir, ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)), delta, unit);
+      if (!control || moved) {
+        this.ramp.reset();
+        this.turnPace.reset();
+      }
+      // the drawn facing turns toward the thumb one 45-degree step at a time (TURN_STEP_MS, twice as fast from rest, and a press is finished after release); while it turns the body walks the way it is drawn facing, and
+      // from rest it waits until the facing has arrived (30 ms a step, 60 ms for a quarter turn), so the first step is drawn in the way it goes and never sets off the wrong way
+      const held = ask.dir[0] !== 0 || ask.dir[1] !== 0;
+      const drawn = this.lookOf(s);
+      const want = held ? facing8For(ask.dir, drawn) : undefined;
+      wanted = want;
+      paced = this.turnPace.step(drawn, want, delta, this.ramp.speed === 0);
+      const ready = this.ramp.speed > 0 || (want !== undefined && paced === want);
+      const v0 = this.ramp.speed;
+      this.frameMs = delta;
+      const speed = this.ramp.step(ask.dir, ready ? ask.share * ((ART_PX * 1000) / gaitStepMs(this.b, s.state, label)) : 0, delta, unit);
+      // a stop that began this frame, for the pose to end on a contact (`walkFrame`); a stop that was under way and a hand back on the stick end it
+      this.stopV0 = !held && speed > 0 ? this.stopV0 || v0 : 0;
       gait = reportedGait(label, speed, unit, slow, sneak);
       this.paceMs = gaitStepMs(this.b, s.state, gait);
-      // the facing follows the thumb; a body still gliding to a stop walks on its last way without turning
       input = [ask.dir[0], ask.dir[1]];
       stepMs = speed > 0 ? (ART_PX * 1000) / speed : this.paceMs;
-      drive = speed > 0 ? this.ramp.dir : [0, 0];
+      drive = speed > 0 ? driveFor(paced, want, this.turnPace.pending, this.ramp.dir) : [0, 0];
+      walkTime = walkMs(delta, speed > 0 && turningTo(paced, want, this.turnPace.pending));
     }
     // a streamed painted land holds the step into a unit not drawn yet, a moment at most (painted.ts holdsWalk): she never walks onto the clear colour
     if (app.painted?.holdsWalk((drive ?? input)[0], (drive ?? input)[1], performance.now())) {
       input = [0, 0];
       if (drive) drive = [0, 0];
     }
-    const facing = facingFor(input, s.facing);
-    const look = facing8For(input, this.lookOf(s));
+    const look = paced ?? facing8For(input, this.lookOf(s));
+    const facing = paced
+      ? turningTo(paced, wanted, this.turnPace.pending)
+        ? turningFacing(paced, this.turnPace.pending ?? wanted, s.facing)
+        : facingFor(lookVector(paced), s.facing)
+      : facingFor(input, s.facing);
     const turned = facing !== s.facing || look !== this.look;
     s.facing = facing;
     this.look = agrees(look, facing) ? look : facing;
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
-    const tiles = this.body.frame(direction, delta, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
     sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
