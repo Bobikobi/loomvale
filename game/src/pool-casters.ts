@@ -469,18 +469,18 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     }
     // a lamp lights its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre) from its glass, bounded (OWN_LIGHT): its level falls off from
     // the flame over the flame's height, so the foot takes none of it; any other body standing there takes the lamp's light as the pool lights the ground
-    // its reach is the flame's height, never past the light's own pool radius (a gable window stands higher over its pool than its light reaches: queue 413's first pair)
     // a lit window lights its own house the same way, from its glass (`of`, the house's `piece`; queue 413, the owner 13.12 23:0x): only the house that draws it, never by
     // where it stands, so a lamp by a house's door or a neighbour's window is not the house's own
     const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
     // a window lights no roof above or beside it: it lights nothing over its glass's top (with its frame's ring, one art px outside the glass's box), fading in down to the
-    // glass's middle, and reaches OWN_LIGHT.side x
-    // its glass's half width to each side, and the house never takes less than the ground's pool gave it, so a roof slope beside a gable window keeps develop's light; its
+    // glass's middle, and reaches OWN_LIGHT.side x its glass's half width to each side, and the house never takes less than the ground's pool gave it, so a roof slope beside a gable window keeps develop's light; its
     // painted frame keeps the ground's light, so it shows its grain as painted and no even ring rounds the glass (queue 413's second pair)
     const fy = (Lt.of !== undefined ? gy : r.foot) - gh;
     if (own) {
-      const reach = Math.max(1, Math.min(gh, Lt.R) * OWN_LIGHT.reach);
-      const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
+      // its reach is the flame's height; a window's never past its own pool radius (a gable window stands higher over its pool than its light reaches: queue 413's
+      // first pair); a lamp's stays the flame's height, as on develop
+      const reach = Math.max(1, (Lt.of !== undefined ? Math.min(gh, Lt.R) : gh) * OWN_LIGHT.reach);
+      const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
       return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass };
     }
     return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
@@ -509,6 +509,14 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   let top0 = 0;
   let wsum0 = 0;
   let ssum0 = 0;
+  // a pixel on any lit window's glass or frame ring keeps the ground's light from every window of the house, its own and its neighbours' (the review of #1333)
+  let rung = false;
+  for (const L of lights) {
+    if (L.own && L.base && Math.abs(sx + 0.5 - L.midx!) < L.half![0] + 1 && Math.abs(sy + 0.5 - L.mid!) < L.half![1] + 1) {
+      rung = true;
+      break;
+    }
+  }
   for (let i = 0; i < lights.length; i++) {
     const L = lights[i]!;
     const px = sx + 0.5 - L.x;
@@ -526,11 +534,10 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
       const py = sy + 0.5 - L.fy!;
       const [hw, hh] = L.half!;
       const side = Math.abs(sx + 0.5 - L.midx!);
-      const ring = side < hw + 1 && Math.abs(sy + 0.5 - L.mid!) < hh + 1;
       // the fade starts a row lower for every art px out from the frame, so the band beside the glass rounds off at its outer top corner (the manager, pair 2)
       const fade = Math.min(1, Math.max(0, (sy + 0.5 - L.top! - Math.max(0, side - hw - 1)) / Math.max(1, hh)));
       const qo = Math.round(Math.sqrt((px * L.sx!) ** 2 + py * py) * 4);
-      const mine = ring ? 0 : fade * (qo < L.table.length ? L.table[qo]! : 0);
+      const mine = rung ? 0 : fade * (qo < L.table.length ? L.table[qo]! : 0);
       lev = Math.max(mine, below);
       lev0 = below;
     } else {
@@ -804,7 +811,7 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
     const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
     all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
-    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
   return { all, gains, key: `${parts.join(';')}|${tail}` };
 }

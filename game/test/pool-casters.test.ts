@@ -718,6 +718,22 @@ describe('a lamp lights its own post, bounded (#1204, the owner 13.12 23:0x)', (
     for (const [i, j] of [[8, mid - 3], [8, mid + 3], [3, mid], [11, mid + 1], [8, mid - 4], [12, mid + 3]] as const) expect(level(ready, i, j)).toBe(level(plain, i, j));
     expect(level(ready, 8, mid + 6)).toBeGreaterThan(level(plain, 8, mid + 6));
     expect(level(ready, 8, mid + 6)).toBeGreaterThan(level(ready, 8, mid + 24));
+    // a neighbour window's glass and frame keep the ground's light from this window too (the review of #1333): a second window 12 art px lower, half 2 x 2
+    const levelOf = (L: typeof ready, n: number, i: number, j: number) => {
+      const lv = new Float32Array(L.length);
+      lightRaw(body, j * body.w + i, L, lv);
+      return lv[n]!;
+    };
+    const two = readyLights(body, [win(7, [4, 3]), { ...win(7, [2, 2]), high: 34 }], false, 7);
+    const plainTwo = readyLights(body, [win(undefined), { ...win(undefined), high: 34 }], false, 7);
+    const midB = Math.round(two[1]!.fy! - body.y - 0.5);
+    expect(level(ready, 8, midB)).toBeGreaterThan(level(plain, 8, midB));
+    for (const [i, j] of [[8, midB], [8, midB - 2], [8, midB + 2], [10, midB], [6, midB]] as const) expect(levelOf(two, 0, i, j)).toBe(levelOf(plainTwo, 0, i, j));
+    // the fade starts at the frame's exact top when the glass's middle falls between art rows (its fraction carried, as the ring's)
+    const frac = readyLights(body, [{ ...win(7), glass: [4, 3, 0.4, 0.4] as const }], false, 7);
+    const topRow = frac[0]!.mid! - 3 - 1 - body.y;
+    expect(frac[0]!.top! - body.y).toBeCloseTo(topRow, 6);
+    for (let j = 0; j + 0.5 < topRow; j++) for (const i of [2, 8, 13]) expect(level(frac, i, j)).toBe(level(plain, i, j));
   });
 
   test('a painted piece\'s rim, the painting\'s ground the cut kept round it, is every opaque texel with a side on a clear one', () => {
