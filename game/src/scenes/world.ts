@@ -1951,6 +1951,8 @@ export class WorldScene extends Phaser.Scene {
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
       // every other standing thing the night pool lays in the light's own box casts nothing in the plane by night (contact step 3, #1204)
       this.cast.pooled = (img) => this.pool?.laid.has(img) === true;
+      // `hold=nopooledalpha` is a measure's lever: the plane's alpha from the shadows it still draws alone, as before the woods' pool (#1342)
+      this.cast.pooledAlpha = !app.painted.hold.has('nopooledalpha');
     }
     // by night a body in a light's pool casts from that light, and nothing casts outside every pool (STYLE 4)
     const light = this.light;

@@ -205,6 +205,8 @@ export class CastLayer {
   nightTint: ((add: readonly number[]) => number) | undefined;
   /** by night, whether the scene lays a caster's shadow elsewhere (the night pool lays each standing thing's in the light's own box, painted-pool.ts `laid`, contact step 3): the layer lays none of its own then */
   pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
+  /** whether a caster the pool lays still counts toward the plane's one night alpha and tint (on: handing a shadow to the pool changes no other shadow); off is a measure's lever, `hold=nopooledalpha` */
+  pooledAlpha = true;
   /**
    * The share (0 to 1) of the light a cover already takes at a world point: a moving caster's own shadow weakens by it, so under a wood's cover the figure's shadow is not a second
    * shade laid on the first. Unset leaves every shadow whole.
@@ -341,7 +343,14 @@ export class CastLayer {
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
-      if (!day.up && !mine && this.pooled?.(img)) continue;
+      if (!day.up && !mine && this.pooled?.(img)) {
+        if (!this.pooledAlpha) continue;
+        // the pool lays its shadow, but the plane's one alpha and tint stay what they were with it: handing a shadow to the pool changes no other shadow (the bounded rule, DECISIONS 2026-12-14)
+        const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
+        if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
+        nightAlpha = Math.max(nightAlpha, sun.alpha);
+        continue;
+      }
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is
       const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
       const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
