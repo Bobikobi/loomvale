@@ -289,8 +289,8 @@ describe('what lies under the grass, and how wide a thread is', () => {
   it("covers every column of each shape's drawing, and two each side at least", () => {
     shapes().list.forEach(({ dx }, n) => {
       const [l, r] = spanOf(n);
-      expect(l).toBeLessThanOrEqual(Math.min(-2, ...dx));
-      expect(r).toBeGreaterThanOrEqual(Math.max(3, Math.max(...dx) + 1));
+      expect(l).toBeLessThanOrEqual(Math.min(...dx) - 2);
+      expect(r).toBeGreaterThanOrEqual(Math.max(...dx) + 3);
     });
   });
 });

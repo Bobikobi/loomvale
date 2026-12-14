@@ -6,6 +6,7 @@
  * nothing, `FLAT_PROPS`, so it stood over the ground).
  */
 import * as Phaser from 'phaser';
+import type { CasterCover } from './pool-casters';
 
 import { offTheGround } from './idle-air';
 import { leanSignalAt, type Wind } from './wind';
@@ -895,6 +896,16 @@ export class PaintedBlades {
       b.key = this.bladeTex(b, k);
       b.spr.setTexture(b.key);
     }
+  }
+
+  /** Whether the grass is the thread layers: they are no sprites, so what they hide is asked here, not read off the scene. */
+  get threaded(): boolean {
+    return this.sown;
+  }
+
+  /** The threads drawn in front of a standing thing, as a cover for the night's pool. */
+  coverOver(pb: { x: number; y: number; width: number; height: number }, from: number): (CasterCover & { key: string }) | undefined {
+    return this.sown ? this.threads!.coverOver(pb, from) : undefined;
   }
 
   /** Where the meadow's grass cuts a thing standing at `ft` now. */

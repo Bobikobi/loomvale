@@ -9,6 +9,7 @@ import { GUST_WAVES } from './look';
 import { TILE_PX, type Wind } from './wind';
 import { FOOT_BAND, restFrame } from './painted-blades-core';
 import { SQUASH } from './ring';
+import type { CasterCover } from './pool-casters';
 import {
   CHUNK,
   EDGE,
@@ -23,6 +24,7 @@ import {
   chunkThreads,
   footColour,
   restName,
+  shapes,
   skirtSeeds,
   spanOf,
   stabLayers,
@@ -46,6 +48,8 @@ const BASE = 0.88;
 /** the short meadow threads' own brightness: at BASE they sat farther from the ground than the blades they replace; the log skirt keeps BASE */
 const SHORT_BASE = 0.96;
 const SHADE_K = 0.5;
+/** a shadows' copy may be this much older than the version it is read under (ShadeCopies), ms */
+const SHADE_SETTLE = 3100;
 /** the bend away from the walker: its reach, art px */
 const BEND = { rx: 64, ry: 40 } as const;
 /** the box round the walker's feet whose threads are drawn once more over it, art px: half its width, and how far below the foot row it reaches */
@@ -276,7 +280,7 @@ export class PaintedThreads {
   /** the feet's edges already found, by body; emptied when the threads change */
   private readonly edges = new Map<string, ReturnType<typeof threadEdge>>();
   private slots: (Chunk | undefined)[] = [];
-  private frontSlots: (readonly [number, number][] | undefined)[] = [];
+  private frontSlots: (Pick<Chunk, 'tints' | 'gone'> | undefined)[] = [];
   private statics: Static[] = [];
   /** what lies under the grass's layer: no thread is drawn over one */
   private lies: Static[] = [];
@@ -289,6 +293,9 @@ export class PaintedThreads {
   private dirty = true;
   private shadeSeen = -1;
   private shadeAt = -1e9;
+  private settle = 0;
+  /** coverOver's answers, a standing thing's place each: it is asked every frame of the night, and only a chunk placed or filled changes it */
+  private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
   private stale: number[] = [];
   private flowers?: Uint32Array;
   private readonly trail = new Trail();
@@ -332,6 +339,40 @@ export class PaintedThreads {
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     for (const f of a.frames) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
     return true;
+  }
+
+  /** The threads drawn in front of a standing thing at depth `from`, over its rectangle (world px), as one cover: the night's pool leaves those px the ground's light (#1204). */
+  coverOver(pb: { x: number; y: number; width: number; height: number }, from: number): (CasterCover & { key: string }) | undefined {
+    if (!this.shown) return undefined;
+    const art = this.art;
+    const x0 = Math.floor((pb.x - this.x) * art);
+    const y0 = Math.floor((pb.y - this.y) * art);
+    const w = Math.ceil(pb.width * art);
+    const h = Math.ceil(pb.height * art);
+    const asked = `${x0},${y0},${w},${h},${from}`;
+    if (this.covers.has(asked)) return this.covers.get(asked);
+    if (this.covers.size >= 256) this.covers.clear();
+    this.covers.set(asked, undefined);
+    let alpha: Uint8Array | undefined;
+    let hash = 0;
+    for (const c of this.slots) {
+      if (!c || (c.i + 1) * CHUNK.w + HALF < x0 || c.i * CHUNK.w - HALF > x0 + w || (c.j + 1) * CHUNK.h < y0 || c.j * CHUNK.h - TOP > y0 + h) continue;
+      for (const { t, lb } of c.front) {
+        if (lb < from - 1e-4 || t.x + HALF < x0 || t.x - HALF >= x0 + w || t.y < y0 || t.y - t.h >= y0 + h) continue;
+        const dx = shapes().list[t.shape]!.dx;
+        for (let r = 0; r < dx.length; r++) {
+          const px = t.x + dx[r]! - x0;
+          const py = t.y - r - y0;
+          if (px >= 0 && px < w && py >= 0 && py < h) (alpha ??= new Uint8Array(w * h))[py * w + px] = 255;
+        }
+        hash = (Math.imul(hash, 31) + t.x * 65536 + t.y) | 0;
+      }
+    }
+    if (!alpha) return undefined;
+    const view = { bx: this.x + x0 / art, by: this.y + y0 / art, bw: w / art, bh: h / art, cutX: 0, cutY: 0, cutW: w, cutH: h, flipX: false };
+    const cover = { key: `threads@${x0},${y0},${w},${h}#${hash}`, view, alpha, aw: w, ah: h };
+    this.covers.set(asked, cover);
+    return cover;
   }
 
   /** A layer of `size` empty members, its shader patched and its draws timed. */
@@ -521,6 +562,7 @@ export class PaintedThreads {
   }
 
   private fill(slot: number, chunk: Chunk | undefined): void {
+    this.covers.clear();
     const g = this.ground!;
     const was = this.slots[slot];
     const n = chunk?.threads.length ?? 0;
@@ -568,6 +610,7 @@ export class PaintedThreads {
 
   /** Each thread's window among the chunk's sprites; a sprite already matched is not matched again. Says whether anything could have changed. */
   private place(chunk: Chunk): boolean {
+    this.covers.clear();
     const cleared = this.clear(chunk);
     const x0 = chunk.i * CHUNK.w - HALF;
     const y0 = chunk.j * CHUNK.h - TOP;
@@ -648,6 +691,8 @@ export class PaintedThreads {
       let f = a.frame;
       const rest = restFrame(String(f.name));
       if (rest && a.texture.has(rest)) f = a.texture.get(rest);
+      // a flame's flicker or a sway is the same thing standing there: its first frame speaks for it, or the grass is placed again at every beat
+      else if (a.getData?.('cycled')) f = a.texture.get(0);
       const sx = Math.abs(a.scaleX);
       const sy = Math.abs(a.scaleY);
       const flip = a.flipX;
@@ -877,10 +922,11 @@ export class PaintedThreads {
       for (let i = Math.floor((f.ax - FRONT.half) / CHUNK.w); i <= Math.floor((f.ax + FRONT.half) / CHUNK.w); i++) {
         const slot = mod(j) * 2 + mod(i);
         const chunk = this.slots.find((c) => c?.i === i && c.j === j);
-        // its tints are a new array each time the chunk is made or lit again
-        if (this.frontSlots[slot] === chunk?.tints) continue;
-        this.frontSlots[slot] = chunk?.tints;
-        for (let k = 0; k < SLOT; k++) this.write(s, slot * SLOT + k, chunk?.threads[k], chunk?.tints[k]);
+        // its tints are a new array each time the chunk is made or lit again, its gone a new set each time something is laid down or lifted
+        const was = this.frontSlots[slot];
+        if (was?.tints === chunk?.tints && was?.gone === chunk?.gone) continue;
+        this.frontSlots[slot] = chunk && { tints: chunk.tints, gone: chunk.gone };
+        for (let k = 0; k < SLOT; k++) this.write(s, slot * SLOT + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
       }
     }
     s.box.set([this.x + (f.ax - FRONT.half) / this.art, this.y + f.ay / this.art, this.x + (f.ax + FRONT.half) / this.art, this.y + (f.ay + FRONT.down) / this.art]);
@@ -889,7 +935,9 @@ export class PaintedThreads {
 
   /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame; only a slot that changed is written. */
   private shade(time: number): void {
-    if (!this.stale.length && time - this.shadeAt > 1000 && this.host.shadeVersion() !== this.shadeSeen) {
+    const fresh = this.host.shadeVersion() !== this.shadeSeen;
+    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || (this.settle > 0 && time > this.settle))) {
+      this.settle = fresh ? time + SHADE_SETTLE : 0;
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
       this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
@@ -938,13 +986,14 @@ export class PaintedThreads {
     const world = this.world!;
     const marks = world.groundMarks ?? [];
     const near = frame.figure ? [frame.figure, ...frame.movers] : frame.movers;
-    const set = (s: Sheet, figure: boolean): void => {
+    const set = (s: Sheet, figure: boolean, reach?: Float32Array): void => {
       const depth = s.layer.depth;
       s.movers.fill(0);
       let n = 0;
       for (const b of near) {
         if (n >= MAX_MOVERS) break;
         if (b.depth >= depth || (!figure && b === frame.figure)) continue;
+        if (reach && (b.ax + b.hw + HALF < reach[0]! || b.ax - b.hw - HALF > reach[2]! || b.ay + 1 < reach[1]! || b.ay - b.h > reach[3]!)) continue;
         s.movers.set([this.x + b.ax / this.art, this.y + b.ay / this.art, b.hw / this.art, b.h / this.art], 4 * n++);
       }
       s.marks.fill(0);
@@ -955,7 +1004,7 @@ export class PaintedThreads {
         s.marks.set([r.x, r.y, r.wide / 2, (r.wide / 2) * SQUASH], 4 * m++);
       }
     };
-    for (let n = 0; n < this.used; n++) set(this.pieces[n]!, true);
+    for (let n = 0; n < this.used; n++) set(this.pieces[n]!, true, this.pieces[n]!.reach);
     if (this.front) set(this.front, false);
   }
 

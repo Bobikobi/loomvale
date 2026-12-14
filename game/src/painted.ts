@@ -17,6 +17,7 @@ import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
+import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -1085,6 +1086,8 @@ export class PaintedMount {
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
+  /** how many times the units' shadow copies were drawn: the grass reads those copies, and a unit streamed in draws them again under the same version */
+  private shadeCopied = 0;
   /** a streamed land's lit fog: 'off' until settled, then 'loading', 'on' or 'none'; per unit its quad (made once its mask is in) */
   private fogState: 'off' | 'loading' | 'on' | 'none' = 'off';
   private fogUnits = new Map<string, { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader }>();
@@ -1196,7 +1199,7 @@ export class PaintedMount {
         return { x, y, w, h, data: ctx.getImageData(0, 0, w, h).data };
       },
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
-      shadeVersion: () => this.world.cast?.version ?? 0,
+      shadeVersion: () => this.shadeCopied,
       wind: () => this.wind,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
@@ -3444,6 +3447,7 @@ export class PaintedMount {
     const version = cast.version;
     if (version === this.waterShadeAt) return;
     this.waterShadeAt = version;
+    this.shadeCopied++;
     const box = cast.canvasBox();
     const source = this.world.textures.get('cast-standing').getSourceImage() as CanvasImageSource;
     const k = this.shadeLook;
@@ -5281,6 +5285,32 @@ export class PaintedMount {
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, p.flipX && !GRASSCUT_FLIP_IN_FRAME);
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
+  }
+
+  /**
+   * What the thread grass takes of a lit thing, as a cover for the night's pool (#1204): a walking body's part under its grass mask (the mask's own rows), and for a standing
+   * thing the threads drawn in front of it. Today's blades are sprites the scene lists itself, so nothing for them.
+   */
+  grassCover(s: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from: number): (CasterCover & { key: string }) | undefined {
+    const blades = this.blades;
+    if (!blades?.threaded) return undefined;
+    const walker = s === this.world.player;
+    if (!walker && !/creatures\//.test(s.texture.key)) return blades.coverOver(pb, from);
+    const e: { x0: number; tips: ArrayLike<number>; cap?: number } | undefined = walker ? blades.edge : blades.creatureEdges().find(([c]) => c === s)?.[1];
+    if (!e) return undefined;
+    const [ox, oy] = this.origin;
+    const w = s.frame.realWidth;
+    const h = s.frame.realHeight;
+    const sx = s.scaleX * ART;
+    const sy = s.scaleY * ART;
+    const left = (s.x - ox) * ART - s.originX * w * sx;
+    const top = (s.y - oy) * ART - s.originY * h * sy;
+    const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, false, walker ? undefined : e.cap);
+    if (rows.every((r) => r >= h)) return undefined;
+    const alpha = new Uint8Array(w * h);
+    for (let c = 0; c < w; c++) for (let y = rows[c]!; y < h; y++) alpha[y * w + c] = 255;
+    const view = { bx: s.x - s.originX * w * s.scaleX, by: s.y - s.originY * h * s.scaleY, bw: w * s.scaleX, bh: h * s.scaleY, cutX: 0, cutY: 0, cutW: w, cutH: h, flipX: false };
+    return { key: `grass@${Math.round(left)},${Math.round(top)}#${rows.join('.')}`, view, alpha, aw: w, ah: h };
   }
 
   /** The eye point of a creature sheet that looks at the player (the kit's `creature_clip.head` of a front view), for the grass's face rule; nothing for any other sheet. */

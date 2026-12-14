@@ -52,9 +52,12 @@ export interface Thread extends Seed {
 }
 
 let spans: (readonly [number, number])[] | undefined;
+/** how far a thread's tip swings to a side: a thread's columns take that much room past its own, and a petal is kept clear by it */
+const SWAY = 2;
+
 /** The columns a thread's drawing takes, from its root (the right one excluded): two each side for the sway, more where it curves farther. */
 export function spanOf(shape: number): readonly [number, number] {
-  spans ??= shapes().list.map(({ dx }) => [Math.min(-2, ...dx), Math.max(3, Math.max(...dx) + 1)] as const);
+  spans ??= shapes().list.map(({ dx }) => [Math.min(...dx) - SWAY, Math.max(...dx) + SWAY + 1] as const);
   return spans[shape]!;
 }
 
@@ -160,9 +163,6 @@ function bareColour(r: number, g: number, b: number): number {
 export function isPetal(r: number, g: number, b: number): boolean {
   return Math.min(r, g, b) > 95 && Math.max(r, g, b) - Math.min(r, g, b) < 60 && g >= r - 10;
 }
-
-/** how far a thread's tip swings to a side: a petal is kept clear by that much */
-const SWAY = 2;
 
 /**
  * The px of a patch that no thread may stand in or cross (1): bare px with at least three bare neighbours (a lone speck of the painting is not a pebble) and the px round them, and every
