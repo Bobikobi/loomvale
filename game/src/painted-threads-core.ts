@@ -168,6 +168,21 @@ export function isStone([r, g, b]: readonly [number, number, number]): boolean {
   return L > 45 && Math.hypot(a, bb) < 22;
 }
 
+/** isBare's answers, two bits a colour (0 not asked yet, 1 grass, 2 bare): a painting repeats its colours, and one chunk asks some nineteen thousand times. */
+let known: Uint8Array | undefined;
+function bareColour(r: number, g: number, b: number): number {
+  known ??= new Uint8Array(1 << 22);
+  const key = (r << 16) | (g << 8) | b;
+  const at = key >> 2;
+  const shift = (key & 3) * 2;
+  let v = (known[at]! >> shift) & 3;
+  if (!v) {
+    v = isBare(r, g, b) ? 2 : 1;
+    known[at] = known[at]! | (v << shift);
+  }
+  return v === 2 ? 1 : 0;
+}
+
 /**
  * The px of a patch that no thread may stand in or cross (1): bare px with at least three bare neighbours (a lone speck of the painting is not a pebble), and the px round them. The patch's
  * outer two px are not to be trusted, so a caller reads that much more than it asks about.
@@ -175,7 +190,7 @@ export function isStone([r, g, b]: readonly [number, number, number]): boolean {
 export function bareMask(p: Patch): Uint8Array {
   const { w, h, data } = p;
   const raw = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) raw[i] = isBare(data[i * 4] ?? 0, data[i * 4 + 1] ?? 0, data[i * 4 + 2] ?? 0) ? 1 : 0;
+  for (let i = 0; i < w * h; i++) raw[i] = bareColour(data[i * 4] ?? 0, data[i * 4 + 1] ?? 0, data[i * 4 + 2] ?? 0);
   const solid = new Uint8Array(w * h);
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
