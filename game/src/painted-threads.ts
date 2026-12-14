@@ -7,12 +7,13 @@
 import Phaser from 'phaser';
 import { GUST_WAVES } from './look';
 import { TILE_PX, type Wind } from './wind';
-import { restFrame } from './painted-blades-core';
+import { FOOT_BAND, restFrame } from './painted-blades-core';
 import { SQUASH } from './ring';
 import {
   CHUNK,
   EDGE,
   HALF,
+  LIES,
   SLOT,
   STANDING,
   TALL_H,
@@ -23,6 +24,7 @@ import {
   footColour,
   restName,
   skirtSeeds,
+  spanOf,
   stabLayers,
   threadEdge,
   tints,
@@ -155,6 +157,10 @@ interface Chunk {
   /** the threads that stand in front of a sprite they overlap: their index and window */
   wins: [number, number, number][];
   front: Placed[];
+  /** the lying things round it (their ids), by thing which of its threads stand over it, and all of those: not drawn */
+  low: string;
+  under: Map<string, number[]>;
+  gone: ReadonlySet<number>;
 }
 
 /** A layer's insides, as far as writing a member's words needs them. */
@@ -169,6 +175,21 @@ interface Raw {
 interface Job {
   key: string;
   steps: Generator<void, Chunk | undefined>;
+}
+
+/** The mask row a lying thing's foot band starts at: the grass in front may cover what is below it (painted-blades-core.ts `FOOT_BAND`). */
+function footRow(m: { w: number; h: number; d: ArrayLike<number> }, win: { x: number; y: number; width: number; height: number }): number {
+  let top = -1;
+  let bottom = -1;
+  for (let j = win.y; j < Math.min(m.h, win.y + win.height); j++) {
+    for (let i = win.x; i < Math.min(m.w, win.x + win.width); i++) {
+      if (!m.d[j * m.w + i]) continue;
+      if (top < 0) top = j;
+      bottom = j;
+      break;
+    }
+  }
+  return bottom + 1 - Math.floor((bottom - top + 1) * FOOT_BAND);
 }
 
 const ALL: readonly [number, number, number, number] = [-1e9, -1e9, 1e9, 1e9];
@@ -241,7 +262,7 @@ export class PaintedThreads {
   private readonly heading = { x: 0, y: 0, atX: 0, atY: 0, time: 0, dt: 16 };
   /** each standing sprite as last read */
   private readonly read = new WeakMap<Phaser.GameObjects.Sprite, Static>();
-  private readonly standing = new Map<string, boolean>();
+  private readonly standing = new Map<string, number>();
   private readonly skirtThreads = new Map<string, Thread[]>();
   private skirtSig = '';
   private readonly words = new Float32Array(WORDS);
@@ -255,9 +276,13 @@ export class PaintedThreads {
   private slots: (Chunk | undefined)[] = [];
   private frontSlots: (readonly [number, number][] | undefined)[] = [];
   private statics: Static[] = [];
+  /** what lies under the grass's layer: no thread is drawn over one */
+  private lies: Static[] = [];
   private staticSig = '';
   private scannedAt = -1e9;
-  private logSig = '';
+  private logSig?: string;
+  /** a log's ground was not there yet: its skirt is asked again */
+  private waiting = false;
   private skirt: Placed[] = [];
   private dirty = true;
   private shadeSeen = -1;
@@ -284,7 +309,10 @@ export class PaintedThreads {
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
-    return this.makeAtlas(world);
+    if (!(world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !this.makeAtlas(world)) return false;
+    // a layer is made and patched once here, so an engine that cannot says so while the blades are still on
+    this.discard(this.sheet(1, GROUND_DEPTH));
+    return true;
   }
 
   private makeAtlas(world: World): boolean {
@@ -463,7 +491,7 @@ export class PaintedThreads {
       colour: (ax, ay) => footColour(patch, ax, ay),
     }).slice(0, SLOT);
     yield;
-    const chunk: Chunk = { key, i, j, threads, lit: this.shadeSeen, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [] };
+    const chunk: Chunk = { key, i, j, threads, lit: this.shadeSeen, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
     yield;
     this.place(chunk);
     return chunk;
@@ -495,7 +523,7 @@ export class PaintedThreads {
     const was = this.slots[slot];
     const n = chunk?.threads.length ?? 0;
     const upto = Math.max(n, was?.threads.length ?? 0);
-    for (let k = 0; k < upto; k++) this.write(g, slot * SLOT + k, chunk?.threads[k], chunk?.tints[k]);
+    for (let k = 0; k < upto; k++) this.write(g, slot * SLOT + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
     this.slots[slot] = chunk;
     this.edges.clear();
     if ((chunk?.front.length ?? 0) || (was?.front.length ?? 0)) this.dirty = true;
@@ -507,7 +535,8 @@ export class PaintedThreads {
     let hi = Infinity;
     const depth = this.y + (t.y + 1) / this.art + 1;
     for (const s of near) {
-      if (!(t.x + 3 > s.x && t.x - 2 < s.x + s.w && t.y + 1 > s.y && t.y - t.h < s.y + s.h) || !s.hits(t.x - 2, t.y - t.h + 1, t.x + 3, t.y + 1)) continue;
+      const [l, r] = spanOf(t.shape);
+      if (!(t.x + r > s.x && t.x + l < s.x + s.w && t.y + 1 > s.y && t.y - t.h < s.y + s.h) || !s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1)) continue;
       const row = s.foot?.get(t.x);
       const before = row === undefined ? s.depth < depth : t.y >= row;
       if (before) lo = Math.max(lo, s.depth);
@@ -529,18 +558,23 @@ export class PaintedThreads {
     const out: number[] = [];
     for (let k = lo; k < threads.length && threads[k]!.y - TOP < s.y + s.h; k++) {
       const t = threads[k]!;
-      if (t.x + 3 > s.x && t.x - 2 < s.x + s.w && t.y - t.h < s.y + s.h && s.hits(t.x - 2, t.y - t.h + 1, t.x + 3, t.y + 1)) out.push(k);
+      const [l, r] = spanOf(t.shape);
+      if (t.x + r > s.x && t.x + l < s.x + s.w && t.y - t.h < s.y + s.h && s.hits(t.x + l, t.y - t.h + 1, t.x + r, t.y + 1)) out.push(k);
     }
     return out;
   }
 
   /** Each thread's window among the chunk's sprites; a sprite already matched is not matched again. Says whether anything could have changed. */
   private place(chunk: Chunk): boolean {
+    const cleared = this.clear(chunk);
     const x0 = chunk.i * CHUNK.w - HALF;
     const y0 = chunk.j * CHUNK.h - TOP;
     const near = this.statics.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + TOP && s.y + s.h > y0);
     const ids = near.map((s) => s.id).join(';');
-    if (ids === chunk.near) return false;
+    if (ids === chunk.near) {
+      if (cleared) this.fronts(chunk);
+      return cleared;
+    }
     chunk.near = ids;
     const hits = new Map<string, number[]>();
     const wins = new Map<number, [number, number]>();
@@ -564,7 +598,28 @@ export class PaintedThreads {
   }
 
   private fronts(chunk: Chunk): void {
-    chunk.front = chunk.wins.map(([k, lb, ub]) => ({ lb, ub, t: chunk.threads[k]!, tint: chunk.tints[k]! }));
+    chunk.front = chunk.wins.filter(([k]) => !chunk.gone.has(k)).map(([k, lb, ub]) => ({ lb, ub, t: chunk.threads[k]!, tint: chunk.tints[k]! }));
+  }
+
+  /** The threads that stand over a lying thing, which are not drawn; says whether that set changed. */
+  private clear(chunk: Chunk): boolean {
+    const x0 = chunk.i * CHUNK.w - HALF;
+    const y0 = chunk.j * CHUNK.h - TOP;
+    const near = this.lies.filter((s) => s.x < x0 + CHUNK.w + 2 * HALF && s.x + s.w > x0 && s.y < y0 + CHUNK.h + TOP && s.y + s.h > y0);
+    const ids = near.map((s) => s.id).join(';');
+    if (ids === chunk.low) return false;
+    chunk.low = ids;
+    const under = new Map<string, number[]>();
+    const gone = new Set<number>();
+    for (const s of near) {
+      const list = chunk.under.get(s.id) ?? this.overlaps(chunk, s);
+      under.set(s.id, list);
+      for (const k of list) gone.add(k);
+    }
+    chunk.under = under;
+    if (gone.size === chunk.gone.size && [...gone].every((k) => chunk.gone.has(k))) return false;
+    chunk.gone = gone;
+    return true;
   }
 
   /** The sprites standing in and round the view, looked up twice a second; a change replaces the chunks' windows. */
@@ -578,13 +633,16 @@ export class PaintedThreads {
     const feet = new Map<Phaser.GameObjects.GameObject, readonly (readonly [number, number, number])[]>();
     for (const [a, f] of frame.logs) feet.set(a, f);
     const out: Static[] = [];
+    const lies: Static[] = [];
     const sig: string[] = [];
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
-      if (!key || !a.visible || a.alpha < 0.02 || a.depth <= GROUND_DEPTH || a.depth >= SKY_DEPTH) continue;
-      let stands = this.standing.get(key);
-      if (stands === undefined) this.standing.set(key, (stands = STANDING.test(key)));
-      if (!stands || people.has(a)) continue;
+      if (!key || !a.visible || a.alpha < 0.02 || a.depth >= SKY_DEPTH) continue;
+      // under the grass's own layer a thing lies; over it, it stands among the threads
+      const low = a.depth <= GROUND_DEPTH;
+      let kind = this.standing.get(key);
+      if (kind === undefined) this.standing.set(key, (kind = (STANDING.test(key) ? 1 : 0) + (LIES.test(key) ? 2 : 0)));
+      if (!(kind & (low ? 2 : 1)) || people.has(a)) continue;
       let f = a.frame;
       const rest = restFrame(String(f.name));
       if (rest && a.texture.has(rest)) f = a.texture.get(rest);
@@ -594,7 +652,7 @@ export class PaintedThreads {
       const left = a.x - a.originX * f.cutWidth * sx;
       const top = a.y - a.originY * f.cutHeight * sy;
       // a turned sprite's box is the engine's; an upright one's is its drawing's
-      const b = a.rotation ? a.getBounds() : undefined;
+      const b = a.rotation && !low ? a.getBounds() : undefined;
       if ((b ? b.right : left + f.cutWidth * sx) < v.x - pad || (b ? b.x : left) > v.right + pad || (b ? b.bottom : top + f.cutHeight * sy) < v.y - pad || (b ? b.y : top) > v.bottom + pad) continue;
       const log = feet.get(a);
       const crop = a.isCropped ? (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
@@ -609,12 +667,13 @@ export class PaintedThreads {
         const art = this.art;
         const ox = this.x;
         const oy = this.y;
+        const end = low && m ? footRow(m, win) : Infinity;
         const hits: Static['hits'] = !m
           ? () => true
           : (x0, y0, x1, y1) => {
               for (let ay = y0; ay < y1; ay++) {
                 const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
-                if (j < win.y || j >= Math.min(m.h, win.y + win.height)) continue;
+                if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
                 for (let ax = x0; ax < x1; ax++) {
                   let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
                   if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
@@ -627,18 +686,26 @@ export class PaintedThreads {
         was = { id: full, depth: a.depth, ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
         this.read.set(a, was);
       }
-      out.push(was);
+      (low ? lies : out).push(was);
     }
     const all = sig.join(';');
+    if (this.waiting) this.logSig = undefined;
     if (all === this.staticSig) return;
     this.staticSig = all;
     this.statics = out;
-    for (const c of this.slots) if (c && this.place(c)) this.dirty = true;
-    this.logSig = '';
+    this.lies = lies;
+    this.slots.forEach((c, n) => {
+      if (!c) return;
+      const had = c.gone;
+      if (!this.place(c)) return;
+      this.dirty = true;
+      if (c.gone !== had) this.fill(n, c);
+    });
+    this.logSig = undefined;
   }
 
   /** The short threads along a lying thing's lower edge, with the ground's colour under each. */
-  private skirtOf(feet: readonly (readonly [number, number, number])[], flower: (x: number, y: number) => boolean): Thread[] {
+  private skirtOf(feet: readonly (readonly [number, number, number])[], flower: (x: number, y: number) => boolean): Thread[] | undefined {
     const seeds = skirtSeeds(feet.map(([x, y]) => [x, y] as const));
     if (!seeds.length) return [];
     const xs = seeds.map((s) => s.x);
@@ -647,7 +714,7 @@ export class PaintedThreads {
     const y = Math.min(...ys) - 2;
     const w = Math.max(...xs) + 3 - x;
     const h = Math.max(...ys) + 3 - y;
-    if (!this.host.ready(x, y, w, h)) return [];
+    if (!this.host.ready(x, y, w, h)) return undefined;
     const patch = this.host.ground(x, y, w, h);
     return seeds.filter((s) => this.host.meadow(s.x, s.y) && !flower(s.x, s.y)).map((s) => ({ ...s, ...footColour(patch, s.x, s.y) }));
   }
@@ -658,14 +725,19 @@ export class PaintedThreads {
     const sig = logs.map(([a, f]) => `${f.length}@${f[0]?.[0]},${f[0]?.[1]},${Math.round(a.depth)}`).join(';');
     if (sig === this.logSig) return;
     this.logSig = sig;
+    this.waiting = false;
     this.skirt = [];
     const flower = this.flowerAt(frame.flowers);
     for (const [a, feet] of logs) {
-      const along = `${feet.length}@${feet[0]?.[0]},${feet[0]?.[1]},${this.shadeSeen}`;
+      const along = `${feet.length}@${feet[0]?.[0]},${feet[0]?.[1]}`;
       let threads = this.skirtThreads.get(along);
       if (!threads) {
         threads = this.skirtOf(feet, flower);
-        if (threads.length) this.skirtThreads.set(along, threads);
+        if (!threads) {
+          this.waiting = true;
+          continue;
+        }
+        this.skirtThreads.set(along, threads);
       }
       // over its own log, and in front of or behind whatever else it meets
       const others = this.statics.filter((o) => o.depth !== a.depth);
@@ -928,7 +1000,7 @@ export class PaintedThreads {
       }
       for (let k = lo; k < c.threads.length && c.threads[k]!.y <= body.ay + EDGE.band; k++) {
         const t = c.threads[k]!;
-        if (Math.abs(t.x - body.ax) <= reach) seeds.push(t);
+        if (!c.gone.has(k) && Math.abs(t.x - body.ax) <= reach) seeds.push(t);
       }
     }
     const out = threadEdge(seeds, body, capH);

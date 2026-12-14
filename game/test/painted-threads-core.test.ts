@@ -4,6 +4,7 @@ import {
   CHUNK,
   HALF,
   LEAN,
+  LIES,
   SHORT_H,
   SLOT,
   STANDING,
@@ -16,6 +17,7 @@ import {
   restName,
   seedAt,
   shapes,
+  spanOf,
   skirtSeeds,
   stabLayers,
   threadEdge,
@@ -269,5 +271,20 @@ describe('the spring back', () => {
     expect(moving.length).toBeGreaterThan(1);
     for (let i = 2; i < moving.length; i++) expect(moving[i]!.k).toBeLessThan(moving[i - 1]!.k);
     expect(t.step(20, 0, 2)).toEqual([{ x: 20, y: 0, k: 1 }]);
+  });
+});
+
+describe('what lies under the grass, and how wide a thread is', () => {
+  it('a dropped thing, a dig spot and a loose prop lie; grass, fog, walls and figures do not', () => {
+    for (const k of ['core/base-kit:items/basket', 'core/base-kit:props/dig_spot', 'bark2:core/base-kit:props/stump', 'painted:objects@0,0']) expect(LIES.test(k), k).toBe(true);
+    for (const k of ['core/base-kit:props/grass_tall', 'core/base-kit:props/fog', 'painted:walls@0,0', 'painted:ground@0,0', 'core/base-kit:chars/human_hit_front', 'cast:core/base-kit:props/stump']) expect(LIES.test(k), k).toBe(false);
+  });
+
+  it("covers every column of each shape's drawing, and two each side at least", () => {
+    shapes().list.forEach(({ dx }, n) => {
+      const [l, r] = spanOf(n);
+      expect(l).toBeLessThanOrEqual(Math.min(-2, ...dx));
+      expect(r).toBeGreaterThanOrEqual(Math.max(3, Math.max(...dx) + 1));
+    });
   });
 });

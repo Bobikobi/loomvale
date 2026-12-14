@@ -9,6 +9,8 @@ import { NE, ORIGIN, fieldAt, hash, tooth, vnoise } from './painted-blades-core'
 export const SLOT = 768;
 /** the pictures of what stands in the grass and may have threads in front of it: the kit's things (barked copies too), the painting's own pieces, their wind copies and rims, its wall strips and its trees */
 export const STANDING = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/|buildings\/)|^painted:(?:(?:objects|wind|wind-low|lip|walls)@|woods$)/;
+/** what lies on the ground, under the grass's own layer: dropped things, dig spots, loose props and the painting's flat pieces. No thread stands over one above its foot band */
+export const LIES = /^(?:bark\d*:)?[^:]+:(props\/(?!fog|grass)|items\/)|^painted:(objects|wind)@/;
 /** one candidate thread to a cell of this size */
 export const CELL = { w: 4, h: 3 } as const;
 /** the meadow is made and dropped in chunks of this size (a whole number of cells each way) */
@@ -47,6 +49,13 @@ export interface Thread extends Seed {
   /** the ground round the foot: its mean colour and the difference between its light and its dark px, 0-255 per channel */
   mean: [number, number, number];
   span: [number, number, number];
+}
+
+let spans: (readonly [number, number])[] | undefined;
+/** The columns a thread's drawing takes, from its root (the right one excluded): two each side for the sway, more where it curves farther. */
+export function spanOf(shape: number): readonly [number, number] {
+  spans ??= shapes().list.map(({ dx }) => [Math.min(-2, ...dx), Math.max(3, Math.max(...dx) + 1)] as const);
+  return spans[shape]!;
 }
 
 /** A thread's columns by row: it rises straight and curves to `bend` px at the tip. */
