@@ -3388,6 +3388,9 @@ export class WorldScene extends Phaser.Scene {
     c.layer('light pools', (visit) => {
       if (this.light) visit(this.light.textures[1]!);
     });
+    c.layer('light heads', (visit) => {
+      if (this.light) visit(this.light.textures[2]!);
+    });
     c.layer('night shade', (visit) => {
       if (this.shade) visit(this.shade);
     });

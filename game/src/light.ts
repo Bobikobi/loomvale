@@ -410,28 +410,35 @@ export function lampPoolWeight(d: number): number {
  */
 export const HEAD_GLOW = { tint: 0xf8de62, steps: [{ r: 6, pct: 10 }, { r: 9, pct: 8 }, { r: 12, pct: 12 }] } as const;
 
+/** where a painted lamp head's smooth glow ends, art px from the head: past the last step by as much as the last step's ring is wide */
+export function headGlowEnd(): number {
+  const s = HEAD_GLOW.steps;
+  const last = s[s.length - 1]!.r;
+  return last + (last - s[s.length - 2]!.r);
+}
+
 /**
  * A painted land's lamp head glow as one smooth curve of the distance `d` from the head, art px, in percent of `HEAD_GLOW.tint` (night-pool-smooth, the owner 14.12: no
- * circle round a lamp): the three steps' sum held to the first step's edge, then straight through each later step's own level at its middle, and out as far past the last
- * edge as that middle lies inside it, as the ground's pool (poolGroundLevel). The classic door keeps the steps.
+ * circle round a lamp). The steps are drawn over each other, so each inner disc replaces the outer ones: the head shows the first step's level at its centre (kept low, the
+ * glass is the brightest thing) and a brighter ring outside it, the circle. The curve keeps that centre level, flat out to `a`, then falls straight to 0 at `headGlowEnd`,
+ * with `a` chosen so the light it adds over its disc equals the steps' (a^2 + a end + end^2 = 3 E / p). No ring, the same light, the same centre. The classic door keeps the steps.
  */
 export function headGlowPct(d: number): number {
   const s = HEAD_GLOW.steps;
-  // the level inside step i's ring is the sum of every step that reaches it: the steps are added over each other
-  const inside = s.map((_, i) => s.slice(i).reduce((a, q) => a + q.pct, 0));
-  let x0: number = s[0]!.r;
-  let y0 = inside[0]!;
-  if (d <= x0) return y0;
-  for (let i = 1; i < s.length; i++) {
-    const mid = (s[i - 1]!.r + s[i]!.r) / 2;
-    if (d <= mid) return y0 + ((inside[i]! - y0) * (d - x0)) / (mid - x0);
-    x0 = mid;
-    y0 = inside[i]!;
+  const p: number = s[0]!.pct;
+  const end = headGlowEnd();
+  // the light the steps show, each ring at its own step's level (an inner disc covers the outer ones): sum of pct x (r^2 - r_inner^2), pi left out
+  let e = 0;
+  let r0 = 0;
+  for (const q of s) {
+    e += q.pct * (q.r * q.r - r0 * r0);
+    r0 = q.r;
   }
-  const last = s[s.length - 1]!.r;
-  const end = last + (last - x0);
+  const k = (3 * e) / p - end * end;
+  const a = (-end + Math.sqrt(end * end + 4 * k)) / 2;
+  if (d <= a) return p;
   if (d >= end) return 0;
-  return y0 * (1 - (d - x0) / (end - x0));
+  return (p * (end - d)) / (end - a);
 }
 
 /** A lamp in the world: `x`, `y` the post's foot, where its pool lies; `head` the lit glass's height above the foot. World px. */

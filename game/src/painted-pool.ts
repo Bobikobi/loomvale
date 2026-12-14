@@ -235,6 +235,9 @@ function lutOf(gain: readonly number[]): Uint8Array {
 }
 
 /** One light's box: its canvas texture, the pixels written to it, and what it shows now. */
+/** the most screen px per art px the light map is laid at (night-pool-smooth): 3 on desktop and phone today; past it the map would grow by its square */
+const UP_MAX = 4;
+
 interface Box {
   tex: Phaser.Textures.CanvasTexture;
   key: string;
@@ -415,9 +418,11 @@ export class PaintedPool {
     }
     const ox = Math.floor(view.x / SNAP) * SNAP;
     const oy = Math.floor(view.y / SNAP) * SNAP;
-    const up = this.artMap ? 1 : Math.max(1, Math.round(this.scene.cameras.main.zoom / ART));
     const w = (Math.ceil(view.width / SNAP) + 1) * SNAP * ART;
     const h = (Math.ceil(view.height / SNAP) + 1) * SNAP * ART;
+    // screen px per art px, at most UP_MAX and never past the GPU's largest texture (a high zoom or a large screen falls back toward art px, the lit ground never lost)
+    const maxTex = (this.scene.renderer as { getMaxTextureSize?: () => number }).getMaxTextureSize?.() ?? 4096;
+    const up = this.artMap ? 1 : Math.max(1, Math.min(UP_MAX, Math.round(this.scene.cameras.main.zoom / ART), Math.floor(maxTex / Math.max(w, h))));
     if (w !== this.w || h !== this.h || up !== this.up) {
       this.w = w;
       this.h = h;
