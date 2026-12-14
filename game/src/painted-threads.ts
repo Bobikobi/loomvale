@@ -32,6 +32,7 @@ import {
   stabLayers,
   threadEdge,
   tints,
+  trimKept,
   type Patch,
   type Seed,
   type Thread,
@@ -159,7 +160,7 @@ interface Chunk {
   j: number;
   threads: Thread[];
   tints: [number, number][];
-  /** the shadows' version its tints were taken under */
+  /** the retint pass its tints were taken in */
   lit: number;
   /** the sprites round it (their ids), and by sprite which of its threads overlap it */
   near: string;
@@ -266,7 +267,7 @@ export class PaintedThreads {
   private ground?: Sheet;
   private front?: Sheet;
   private readonly pieces: Sheet[] = [];
-  /** chunks made ahead of the view, not yet in a slot */
+  /** chunks not in a slot: made ahead of the view, or pushed out of their slot and kept for the walk back (the oldest go first) */
   private readonly made = new Map<string, Chunk>();
   private job?: Job;
   private readonly heading = { x: 0, y: 0, atX: 0, atY: 0, time: 0, dt: 16 };
@@ -297,6 +298,8 @@ export class PaintedThreads {
   private dirty = true;
   private shadeSeen = -1;
   private shadeAt = -1e9;
+  /** the retints so far: a kept chunk tinted before the last one is tinted again when it is taken */
+  private passes = 0;
   private settle = 0;
   /** coverOver's answers, a standing thing's place each: it is asked every frame of the night, and only a chunk placed or filled changes it */
   private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
@@ -538,7 +541,7 @@ export class PaintedThreads {
       colour: (ax, ay) => footColour(patch, ax, ay),
     }).slice(0, SLOT);
     yield;
-    const chunk: Chunk = { key, i, j, threads, lit: this.shadeSeen, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
+    const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
     yield;
     this.place(chunk);
     return chunk;
@@ -556,8 +559,8 @@ export class PaintedThreads {
     const c = this.made.get(key);
     if (!c) return undefined;
     this.made.delete(key);
-    if (c.lit !== this.shadeSeen) {
-      c.lit = this.shadeSeen;
+    if (c.lit !== this.passes) {
+      c.lit = this.passes;
       c.tints = c.threads.map((t) => this.tint(t));
       this.fronts(c);
     }
@@ -573,6 +576,10 @@ export class PaintedThreads {
     const upto = Math.max(n, was?.threads.length ?? 0);
     for (let k = 0; k < upto; k++) this.write(g, slot * SLOT + k, chunk?.gone.has(k) ? undefined : chunk?.threads[k], chunk?.tints[k]);
     this.slots[slot] = chunk;
+    if (was && was.key !== chunk?.key) {
+      this.made.delete(was.key);
+      this.made.set(was.key, was);
+    }
     this.edges.clear();
     if ((chunk?.front.length ?? 0) || (was?.front.length ?? 0)) this.dirty = true;
   }
@@ -880,7 +887,8 @@ export class PaintedThreads {
     }
     h.dt = Math.min(100, Math.max(0, frame.time - h.time));
     h.time = frame.time;
-    for (const [key, c] of this.made) if (c.i < ring.i0 || c.i > ring.i1 || c.j < ring.j0 || c.j > ring.j1) this.made.delete(key);
+    // the ring's chunks are never dropped (they would be grown again at once); beyond it, as many as two views' worth are kept
+    trimKept(this.made, 2 * this.cols * this.rows, (c) => c.i >= ring.i0 && c.i <= ring.i1 && c.j >= ring.j0 && c.j <= ring.j1);
     const until = performance.now() + Math.min(AHEAD.most, Math.max(AHEAD.least, h.dt * AHEAD.share));
     do {
       if (!this.job) {
@@ -943,6 +951,7 @@ export class PaintedThreads {
       this.settle = fresh ? time + SHADE_SETTLE : 0;
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
+      this.passes++;
       this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
       for (const s of this.skirt) {
         const tint = this.tint(s.t as Thread, BASE);
@@ -955,7 +964,7 @@ export class PaintedThreads {
     if (n === undefined) return;
     const c = this.slots[n];
     if (!c) return;
-    c.lit = this.shadeSeen;
+    c.lit = this.passes;
     const next = c.threads.map((t) => this.tint(t));
     if (next.every((v, k) => v[0] === c.tints[k]![0] && v[1] === c.tints[k]![1])) return;
     c.tints = next;

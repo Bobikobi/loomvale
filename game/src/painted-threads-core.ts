@@ -475,3 +475,11 @@ export class Trail {
     return out;
   }
 }
+
+/** Keeps a cache to `cap` entries, the oldest put in going first; an entry `keep` says yes to is never dropped, even past the cap. */
+export function trimKept<K, V>(kept: Map<K, V>, cap: number, keep: (v: V) => boolean): void {
+  for (const [k, v] of kept) {
+    if (kept.size <= cap) return;
+    if (!keep(v)) kept.delete(k);
+  }
+}
