@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 tools/anim/prod/selftest.py - builds synthetic frames and shows each gate reads them right. No pictures, no network, no paths outside a temp folder."""
-import json, sys, tempfile
+import json, re, sys, tempfile
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -124,6 +124,24 @@ def main():
         process.main([str(src), "--kept", str(k), "--out", str(out), "--race", "t", "--motion", "strike", "--route", "p", "--meta", '{"jobs":["J0"],"seeds":[1]}'])
         d = out / "t" / "strike-left"
         check("process writes frames, preview and clip.json", len(list(d.glob("f*.png"))) == 4 and (d / "preview.gif").exists() and (d / "clip.json").exists())
+        # a clip of more than 99 frames (process.py wrote f%02d: f100 sorted between f10 and f11 for every consumer that sorts the names)
+        def long_clip(n, tag):
+            lsrc = Path(tmp) / f"long{n}"; lsrc.mkdir()
+            for i in range(n):
+                Image.fromarray(clean[0]).save(lsrc / f"f{i}.png")  # unpadded sources: f10 sorts before f2 as text
+            lout = Path(tmp) / "setlong"  # not `out`: the manifest checks below count the clips of that folder
+            lm = process.main([str(lsrc), "--kept", str(k), "--out", str(lout), "--race", "t", "--motion", tag, "--route", "p"])
+            return lout / "t" / f"{tag}-left", lm
+        ld, lm = long_clip(120, "walk")
+        names = sorted(p.name for p in ld.glob("f*.png"))
+        check("a 120 frame clip: every name is f000..f119 and a plain sort reads them in play order", names == [f"f{i:03d}.png" for i in range(120)])
+        check("a 120 frame clip: the unpadded sources are read in numeric order (f2 before f10)", [int(re.search(r"\d+", Path(f).stem).group()) for f in lm["sources"]] == list(range(120)))
+        import packclips
+        check("a 120 frame clip: packclips takes all 120 frames, not the first 100", len(packclips.load_take(ld)[0]) == 120)
+        d100, _ = long_clip(100, "hundred")
+        check("a 100 frame clip keeps the two digit names of every clip on disk (f00..f99)", sorted(p.name for p in d100.glob("f*.png")) == [f"f{i:02d}.png" for i in range(100)])
+        d101, _ = long_clip(101, "hundred-one")
+        check("a 101 frame clip is the first to need three digits (f000..f100)", sorted(p.name for p in d101.glob("f*.png")) == [f"f{i:03d}.png" for i in range(101)])
         verdict.main([str(d), "--eye", "yes,yes,yes", "--verdict", "PASS (eye)", "--tries", "1", "--gens", "1"])
         try:
             verdict.main([str(d), "--eye", "yes,no,yes", "--verdict", "PASS (eye)"]); refused = False

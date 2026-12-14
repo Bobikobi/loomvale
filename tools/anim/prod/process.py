@@ -17,7 +17,7 @@ def expand(srcs):
     files = []
     for s in srcs:
         p = Path(s)
-        files += sorted(glob.glob(str(p / "f[0-9]*.png")) or glob.glob(str(p / "*.png"))) if p.is_dir() else [str(p)]
+        files += sorted(glob.glob(str(p / "f[0-9]*.png")) or glob.glob(str(p / "*.png")), key=gates.frame_order) if p.is_dir() else [str(p)]
     return files
 
 
@@ -90,7 +90,7 @@ def main(argv=None):
     for old in d.glob("f*.png"):
         old.unlink()
     for i, x in enumerate(fr):
-        Image.fromarray(x).save(d / f"f{i:02d}.png")
+        Image.fromarray(x).save(d / gates.frame_name(i, len(fr)))
     m.update({"race": a.race, "motion": a.motion, "view": a.view, "route": a.route.upper(), "variant": a.variant, "ms": a.ms, "loops": a.loop,
               "key_height_range": kr, "pingpong_from": a.pingpong, "sources": files, "meta": json.loads(a.meta)})
     old = d / "clip.json"

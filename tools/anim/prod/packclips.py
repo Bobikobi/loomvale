@@ -166,8 +166,14 @@ def walk_standing(kit_dir, race, view):
     return y1 - y0 + 1, y1, (x0 + x1) / 2, info
 
 
+def frame_order(path):
+    """The frame number in a file name: f2 before f10, f100 after f99 (process.py writes f000.. from 101 frames)."""
+    m = re.search(r"(\d+)\D*$", Path(path).stem)
+    return (int(m.group(1)) if m else -1, str(path))
+
+
 def load_take(folder):
-    files = sorted(folder.glob("f[0-9][0-9].png"))
+    files = sorted(folder.glob("f[0-9]*.png"), key=frame_order)
     frames = [np.array(Image.open(f).convert("RGBA")) for f in files]
     for f in frames:
         if f.shape[0] not in FRAMES or f.shape != frames[0].shape or f.shape[0] != f.shape[1]:
