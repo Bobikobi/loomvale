@@ -5,9 +5,9 @@ The community loop turns supported requests into open calls, checks content prop
 
 ## What runs when
 
-The hourly workflow runs requests, proposals, and votes. A next-discovery vote opens only when a maintainer runs the `discovery` command from the Actions page, so a finished vote is not followed by an identical one an hour later. Proposal evaluation also runs when a pull request opens, changes, becomes ready, gains or loses a label, receives or loses a review, or finishes CI. At 07:07 UTC each Monday it posts the weekly summary. Maintainers can run any command from the Actions page.
+The hourly workflow runs requests, proposals, and votes. A next-discovery vote opens only when a maintainer runs the `discovery` command from the Actions page, so a finished vote is not followed by an identical one an hour later. Proposal evaluation also runs when a pull request receives or loses a review or finishes CI; a pull request that opens, changes, becomes ready or gains a label is therefore seen when its CI finishes, and at the next hourly run (GitHub restricts `pull_request_target` on public repositories by default, so the workflow no longer listens to it). At 07:07 UTC each Monday it posts the weekly summary. Maintainers can run any command from the Actions page.
 
-The workflow always runs trusted code from the default branch. In particular, `pull_request_target` never checks out or executes code from a pull request. Proposed JSON is fetched through the GitHub contents API and parsed only as data.
+The workflow always runs trusted code from the default branch. In particular, it never checks out or executes code from a pull request. Proposed JSON is fetched through the GitHub contents API and parsed only as data.
 
 `pnpm loop summary` prints a summary. `pnpm loop summary --post` opens the week's summary issue and closes older open summary issues. Every command accepts `--dry-run`, which performs reads and prints intended writes, and `--now <ISO>`, which makes reruns reproducible.
 
