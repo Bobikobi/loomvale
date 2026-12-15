@@ -2,7 +2,10 @@
  * The painted page's smooth air (track #1307), the pure half: a piece flies over one ground row, moves by fractions of a pixel, and each kind
  * keeps the classic door's rate and cap. Its colours are steps of the shared ramps.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { REPO_ROOT } from '../../tools/src/load';
 
 import { AirFlight, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
@@ -164,11 +167,22 @@ describe('smoke takes the night', () => {
 });
 
 describe('the bodies: a leaf and a butterfly', () => {
+  // the game's texture key of a kit sprite is the kit's id, a colon and the sprite's name: a bare name finds no texture and nothing is ever born
+  test('their refs are the texture keys of sprites of the core kit, the size and frame count the spec cuts', () => {
+    const kit = JSON.parse(readFileSync(join(REPO_ROOT, 'content', 'kit', 'core', 'kit.json'), 'utf8')) as { id: string; kit: { sprites: Record<string, { w: number; h: number; frames?: number }> } };
+    for (const spec of [LEAF, BUTTERFLY]) {
+      const [id, name] = spec.ref.split(':');
+      expect(id).toBe(kit.id);
+      const sprite = kit.kit.sprites[name!]!;
+      expect([sprite.w, sprite.h, sprite.frames ?? 1]).toEqual([spec.cell[0], spec.cell[1], spec.frames]);
+    }
+  });
+
   const born = (spec: typeof LEAF, seed = 3, at = 1234) => birth(seeded(seed), spec, 50, 40, at);
 
   test('keep the classic door\'s flight and its rate and cap, and are drawn from kit sprites, not baked glows', () => {
-    expect(LEAF.ref).toBe('props/air_leaf');
-    expect(BUTTERFLY.ref).toBe('props/air_butterfly');
+    expect(LEAF.ref).toBe('core/base-kit:props/air_leaf');
+    expect(BUTTERFLY.ref).toBe('core/base-kit:props/air_butterfly');
     expect(LEAF.zone).toBe('grove');
     expect(BUTTERFLY.zone).toBe('meadow');
     expect(BUTTERFLY.day).toBe(true);

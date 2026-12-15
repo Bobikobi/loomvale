@@ -189,7 +189,7 @@ export const GLINT: AirSpec = {
  * flight says, with no creature in it: no sight, no fleeing (the owner, 15.12: cheap and simple, an air speck with a flutter and a drift).
  */
 export interface BodySpec extends FlightSpec {
-  /** the air's own texture, baked from the kit sprite `ref` (the `fx-air-` prefix keeps the painted page's lists from reading it as a body that stands) */
+  /** the air's own texture, baked from the kit sprite `ref` (its texture key: the kit's id, a colon, the sprite's name; the `fx-air-` prefix keeps the painted page's lists from reading it as a body that stands) */
   key: `${typeof AIR_PREFIX}${string}`;
   ref: string;
   frames: number;
@@ -208,7 +208,7 @@ export interface BodySpec extends FlightSpec {
 /** A leaf falling from the grove, as the classic door's: 3 to 5 s, a drift of a few px a second either way, falling 5 to 11. */
 export const LEAF: BodySpec = {
   key: 'fx-air-leaf',
-  ref: 'props/air_leaf',
+  ref: 'core/base-kit:props/air_leaf',
   frames: 3,
   cell: [10, 10],
   zone: 'grove',
@@ -225,7 +225,7 @@ export const LEAF: BodySpec = {
 /** A butterfly over the meadow by day, as the classic door's: 4 to 7 s, wandering about 12 px a second, no more than 6 of them. */
 export const BUTTERFLY: BodySpec = {
   key: 'fx-air-butterfly',
-  ref: 'props/air_butterfly',
+  ref: 'core/base-kit:props/air_butterfly',
   frames: 1,
   cell: [24, 17],
   zone: 'meadow',
