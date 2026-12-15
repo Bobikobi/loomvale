@@ -3301,7 +3301,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.built) return;
     if (this.followEaseUntil > 0) {
       const cam = this.cameras.main;
-      if (time < this.followEaseUntil) cam.setLerp(followLerp(delta), followLerp(delta));
+      if (this.time.now < this.followEaseUntil) cam.setLerp(followLerp(delta), followLerp(delta));
       else { cam.setLerp(1, 1); this.followEaseUntil = 0; }
     }
     // a slot's fog sways only while it is in view: off screen it is neither moved nor drawn
