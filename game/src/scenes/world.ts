@@ -68,7 +68,7 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
-import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchCopy, torchFlameAt, untorched } from '../held-torch';
+import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
@@ -163,6 +163,8 @@ const WHEEL_GLIDE_MS = 160;
 /** How long after a throw begins the stone leaves the hand when the clip names no hand (the arm winds back first; a two-hand push lets go early), ms. With a hand it is the clip's last hand point (`clip.hand`). */
 /** How long the figure lies on the ground after its death clip, before the screen fades (the clip's last frame held). */
 const DIE_HOLD_MS = 700;
+/** how long a frame spends on the torch sheets drawn ahead, ms: each step is one cell of a sheet (held-torch.ts torchPump) */
+const TORCH_PUMP_MS = 4;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
 /** Signatures show over signs this close to the player, in tiles. */
@@ -3305,6 +3307,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawStreak(time);
     this.gripFrame(this.time.now);
     this.placeFlame(time);
+    if (this.torchHeld) torchPump(TORCH_PUMP_MS);
     this.updatePrompt(s);
     this.haunt(s, time);
   }
@@ -4887,6 +4890,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
+    // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
+    if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');

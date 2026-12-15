@@ -115,9 +115,9 @@ type Picture = CanvasImageSource & { width: number; height: number };
 
 /**
  * Draws one sheet's torch copy onto `ctx`, cell by cell. `scale` is the picture's pixels per frame pixel (1 for the colours, 0.5 for a normal map), `stand` the
- * sheet a held frame is drawn from.
+ * sheet a held frame is drawn from. It yields after each cell, so a caller can spread the sheet over frames (`torchPump`).
  */
-function paint(ctx: CanvasRenderingContext2D, sheet: Picture, stand: Picture, patch: Picture, s: NonNullable<ReturnType<typeof torchSheetOf>>, w: number, h: number, scale: number): number {
+function* paint(ctx: CanvasRenderingContext2D, sheet: Picture, stand: Picture, patch: Picture, s: NonNullable<ReturnType<typeof torchSheetOf>>, w: number, h: number, scale: number): Generator<void, number> {
   const piece = PIECES[`${s.race}_${s.view}`]!;
   const [x0, y0, x1, y1raw] = piece.box as [number, number, number, number];
   const y1 = s.walking ? Math.min(y1raw, piece.cut) : y1raw;
@@ -149,6 +149,7 @@ function paint(ctx: CanvasRenderingContext2D, sheet: Picture, stand: Picture, pa
       ctx.clearRect(cx + Math.floor(a * scale), cy + Math.floor(b * scale), Math.ceil((c + 1) * scale) - Math.floor(a * scale), Math.ceil((d + 1) * scale) - Math.floor(b * scale));
     }
     ctx.restore();
+    yield;
   }
   return count;
 }
@@ -161,47 +162,100 @@ const load = (url: string): Promise<HTMLImageElement> =>
     img.src = url;
   });
 
-/**
- * The torch copy of the sheet under `key`, made the first time it is asked for: its texture key, or none where the sheet takes no torch or its pictures are not
- * here yet. The copy stands in the bundle's sprite table under its own key (not listed: no clip is found through it), and its normal map is handed to `normals`.
- */
-export function torchCopy(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, normals: NormalMaps, key: string): string | undefined {
+type Steps = Generator<void, string | undefined>;
+
+/** The copies being made, by sheet key, each a generator that yields between its steps (a cell's drawing, a cell's clean-up): `torchAhead` queues them, `torchPump` runs them, `torchCopy` finishes one that is asked for early. */
+const jobs = new Map<string, Steps>();
+
+/** The longest step so far and how many ran, for the proof rig (a step is the unit a frame's budget is spent in). */
+export const torchWork = { steps: 0, maxMs: 0 };
+
+/** The steps that make the copy of the sheet under `key`, or none where the sheet takes no torch or its pictures are not here yet. Nothing runs until the generator is stepped. */
+function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, normals: NormalMaps, key: string): Steps | undefined {
   const s = torchSheetOf(key);
   if (!s) return undefined;
   const out = `${TORCH_PREFIX}${key}`;
-  if (textures.exists(out)) return out;
   const info = sprites[key];
   const standKey = `${s.kit}${s.race}_hit_${s.view}`;
   const patchKey = `${s.kit}${s.race}_torch_${s.view}`;
   if (!info || !textures.exists(standKey) || !textures.exists(patchKey)) return undefined;
-  const picture = (k: string) => textures.get(k).getSourceImage() as unknown as Picture;
-  const sheet = picture(key);
-  const made = canvasOf(sheet.width, sheet.height);
-  if (!made) return undefined;
-  const [canvas, ctx] = made;
-  const count = paint(ctx, sheet, picture(standKey), picture(patchKey), s, info.w, info.h, 1);
-  const cols = Math.max(1, Math.round(sheet.width / info.w));
-  for (let i = 0; i < count; i++) {
-    const x = (i % cols) * info.w;
-    const y = Math.floor(i / cols) * info.h;
-    const cell = ctx.getImageData(x, y, info.w, info.h);
-    dropLoose(cell.data, info.w, info.h);
-    const rub = RUB[s.name]?.[i];
-    if (rub) inkRubbed(cell.data, info.w, info.h, rub);
-    ctx.putImageData(cell, x, y);
+  return (function* (): Steps {
+    const picture = (k: string) => textures.get(k).getSourceImage() as unknown as Picture;
+    const sheet = picture(key);
+    const made = canvasOf(sheet.width, sheet.height);
+    if (!made) return undefined;
+    const [canvas, ctx] = made;
+    const count = yield* paint(ctx, sheet, picture(standKey), picture(patchKey), s, info.w, info.h, 1);
+    const cols = Math.max(1, Math.round(sheet.width / info.w));
+    for (let i = 0; i < count; i++) {
+      const x = (i % cols) * info.w;
+      const y = Math.floor(i / cols) * info.h;
+      const cell = ctx.getImageData(x, y, info.w, info.h);
+      dropLoose(cell.data, info.w, info.h);
+      const rub = RUB[s.name]?.[i];
+      if (rub) inkRubbed(cell.data, info.w, info.h, rub);
+      ctx.putImageData(cell, x, y);
+      yield;
+    }
+    const tex = textures.addCanvas(out, canvas);
+    if (!tex) return undefined;
+    for (let i = 0; i < count; i++) tex.add(i, 0, (i % cols) * info.w, Math.floor(i / cols) * info.h, info.w, info.h);
+    Object.defineProperty(sprites, out, { value: info, enumerable: false, configurable: true });
+    // the map is composed the same way, at the maps' half size; until it is here the copy is lit as a flat card
+    normals.claim(out);
+    const normal = (k: string) => load(sprites[k]!.url.replace(/\.png$/, '_n.png'));
+    void Promise.all([normal(key), normal(standKey), normal(patchKey)]).then(([a, b, c]) => {
+      jobs.set(`${out}:map`, (function* (): Steps {
+        const half = canvasOf(a!.width, a!.height);
+        if (!half) return undefined;
+        yield* paint(half[1], a!, b!, c!, s, info.w, info.h, 0.5);
+        normals.give(out, half[0]);
+        return out;
+      })());
+    });
+    return out;
+  })();
+}
+
+/**
+ * The torch copy of the sheet under `key`: its texture key, or none where the sheet takes no torch or its pictures are not here yet. A copy `torchAhead` began is finished here at once; one never begun
+ * is made here, in this frame (nothing is wrong when a sheet shows before its turn, only late). The copy stands in the bundle's sprite table under its own key (not listed: no clip is found through it), and its
+ * normal map is handed to `normals` when its turn in the queue comes.
+ */
+export function torchCopy(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, normals: NormalMaps, key: string): string | undefined {
+  if (!torchSheetOf(key)) return undefined;
+  const out = `${TORCH_PREFIX}${key}`;
+  if (textures.exists(out)) return out;
+  const job = jobs.get(key) ?? copyOf(textures, sprites, normals, key);
+  jobs.delete(key);
+  if (!job) return undefined;
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value;
   }
-  const tex = textures.addCanvas(out, canvas);
-  if (!tex) return undefined;
-  for (let i = 0; i < count; i++) tex.add(i, 0, (i % cols) * info.w, Math.floor(i / cols) * info.h, info.w, info.h);
-  Object.defineProperty(sprites, out, { value: info, enumerable: false, configurable: true });
-  // the map is composed the same way, at the maps' half size; until it is here the copy is lit as a flat card
-  normals.claim(out);
-  const normal = (k: string) => load(sprites[k]!.url.replace(/\.png$/, '_n.png'));
-  void Promise.all([normal(key), normal(standKey), normal(patchKey)]).then(([a, b, c]) => {
-    const half = canvasOf(a!.width, a!.height);
-    if (!half) return;
-    paint(half[1], a!, b!, c!, s, info.w, info.h, 0.5);
-    normals.give(out, half[0]);
-  });
-  return out;
+}
+
+/** Queues the torch copies of every sheet of `race` that takes one, to be made a few steps a frame by `torchPump`; those already made or queued are left. */
+export function torchAhead(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, normals: NormalMaps, race: string): void {
+  for (const key of Object.keys(sprites)) {
+    if (torchSheetOf(key)?.race !== race || jobs.has(key) || textures.exists(`${TORCH_PREFIX}${key}`)) continue;
+    const job = copyOf(textures, sprites, normals, key);
+    if (job) jobs.set(key, job);
+  }
+}
+
+/** Runs the queued copies' steps for about `budgetMs` (at least one step while any is waiting); true while work is left. */
+export function torchPump(budgetMs: number): boolean {
+  const t0 = performance.now();
+  while (jobs.size) {
+    const [key, job] = jobs.entries().next().value!;
+    const a = performance.now();
+    const r = job.next();
+    const now = performance.now();
+    torchWork.steps++;
+    torchWork.maxMs = Math.max(torchWork.maxMs, now - a);
+    if (r.done) jobs.delete(key);
+    if (now - t0 >= budgetMs) break;
+  }
+  return jobs.size > 0;
 }
