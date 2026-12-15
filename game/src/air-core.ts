@@ -5,7 +5,8 @@
  * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
  *
  * A piece flies over one point of the ground, chosen at birth: its ground row, which it sorts by under the one depth rule (what stands on a
- * nearer row covers it). Distances in world px, times in ms, speeds in world px a second.
+ * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke, a quest target's glints) keeps that thing's
+ * ground row. Distances in world px, times in ms, speeds in world px a second.
  */
 import { AIR_PREFIX } from './idle-air';
 import type { Rate } from './ambient';
@@ -26,6 +27,12 @@ export interface Glow {
   add: boolean;
   /** a hot point in the middle, so it reads as a light and not as a blur: across in art px, a step of a shared ramp */
   heart?: { across: number; ink: number };
+  /** a soft highlight up and to the left of the middle, so a puff reads as a round volume: a step of a shared ramp */
+  sheen?: number;
+  /** four thin rays, up, down and to the sides, so it reads as a glint and not as a light in the air: a step of a shared ramp */
+  rays?: number;
+  /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
+  lobes?: boolean;
 }
 
 export interface AirSpec {
@@ -35,10 +42,22 @@ export interface AirSpec {
   vx: Range;
   /** down is positive, as on the screen */
   vy: Range;
-  /** how high over its ground point a piece is born */
+  /** how high over its ground point a piece is born (a piece that rises from a source is born at the source instead) */
   lift: Range;
   /** opacity through the life, evenly spaced keys */
   alpha: readonly number[];
+  /** born at a source: how far to either side of it, and above or below it */
+  spread?: readonly [number, number];
+  /** a sideways push of its own, chosen at birth (the classic door's wander), and a pull down, world px a second a second */
+  ax?: Range;
+  ay?: number;
+  /** its size at birth against the baked light, and how many times that it is at the end of its life */
+  size?: number;
+  grow?: number;
+  /** each piece takes one of these, a step of a shared ramp, over a texture baked pale */
+  tints?: readonly number[];
+  /** once the hour's shade is deep: a darker colour and this share of its opacity, so the night's pool does not light a puff into a lamp */
+  dusk?: { tint: number; alpha: number };
   /** it gives light of its own: it is drawn over the night's pool, and hidden where a nearer piece covers it */
   lit: boolean;
   /** how many times the classic door's count and birth rate this kind keeps (1 when unsaid) */
@@ -51,6 +70,10 @@ const PAPER = RAMPS[0]![5]!;
 const CREAM = RAMPS[2]![4]!;
 const YELLOW = RAMPS[5]![2]!;
 const LEAF_LIGHT = RAMPS[1]![4]!;
+const GREY = RAMPS[0]![3]!;
+const GREY_PALE = RAMPS[0]![4]!;
+const GOLD = RAMPS[5]![1]!;
+const GOLD_DEEP = RAMPS[5]![0]!;
 
 export const MOTE: AirSpec = {
   key: 'fx-air-mote',
@@ -89,6 +112,132 @@ export const FLY: AirSpec = {
   lit: true,
 };
 
+/**
+ * A tended fire's smoke: soft round puffs that grow as they rise (the classic door's rise, life and fade). Unlit, so it takes the night.
+ * The built camp fire's smoke is the same puff, smaller and fainter (the manager, 13.12).
+ */
+export const SMOKE: AirSpec = {
+  key: 'fx-air-smoke',
+  glow: { across: 10, core: 0.4, ink: [GREY_PALE, GREY], add: false, sheen: PAPER, lobes: true },
+  life: [2200, 3800],
+  vx: [-3, 3],
+  vy: [-9, -4],
+  lift: [0, 0],
+  alpha: [0, 0.6, 0.38, 0],
+  lit: false,
+  grow: 2.5,
+  dusk: { tint: GREY, alpha: 0.6 },
+};
+
+export const CAMP_SMOKE: AirSpec = { ...SMOKE, alpha: [0, 0.45, 0.3, 0], size: 0.85 };
+
+/** A chimney's thread: the classic door's slower rise, drifting one way. */
+export const CHIMNEY_SMOKE: AirSpec = { ...SMOKE, life: [2500, 4000], vx: [1, 3], vy: [-7, -3], alpha: [0, 0.65, 0.45, 0], size: 0.7, grow: 2.2 };
+
+/** A tended fire's embers, drifting up and wandering. */
+export const EMBER: AirSpec = {
+  key: 'fx-air-ember',
+  glow: { across: 5, core: 0.35, ink: [PAPER, PAPER], add: true },
+  life: [1100, 2100],
+  vx: [-5, 5],
+  vy: [-11, -4],
+  lift: [0, 0],
+  alpha: [0.95, 0],
+  lit: true,
+  spread: [1.5, 1],
+  ax: [-6, 6],
+  grow: 0.6,
+  tints: [YELLOW, GOLD, GOLD_DEEP],
+};
+
+/** The built camp fire's embers: quicker and shorter. */
+export const CAMP_EMBER: AirSpec = { ...EMBER, life: [400, 800], vx: [-4, 4], vy: [-14, -5], ax: [0, 0], alpha: [1, 0], tints: [YELLOW, GOLD] };
+
+/** A spark that pops now and then, quick and bright, and falls back. */
+export const POP: AirSpec = {
+  ...EMBER,
+  life: [300, 560],
+  vx: [-18, 18],
+  vy: [-46, -26],
+  ax: [0, 0],
+  ay: 40,
+  alpha: [1, 0],
+  grow: 1,
+  tints: [PAPER, YELLOW],
+};
+
+/** The quest marker's glints over a target: four-point stars laid over, so they are not taken for a fire's embers or for fireflies. */
+export const GLINT: AirSpec = {
+  key: 'fx-air-glint',
+  glow: { across: 10, core: 0.1, ink: [YELLOW, GOLD], add: false, heart: { across: 1.3, ink: PAPER }, rays: YELLOW },
+  life: [600, 1000],
+  vx: [-2, 2],
+  vy: [-10, -5],
+  lift: [0, 0],
+  alpha: [0, 1, 1, 0],
+  lit: true,
+  spread: [6, 2],
+};
+
+/** One thing something rises from: where, over which ground row, which kind and how often. */
+export interface AirSource {
+  /** its own for as long as it stands, so its pieces stay with it */
+  key: string;
+  spec: AirSpec;
+  rate: Rate;
+  x: number;
+  y: number;
+  ground: number;
+  /** whether it gives off now; what is already in the air lives out either way */
+  emitting: boolean;
+  /** a burst of `n` at once, told apart from the last by `seq` */
+  burst?: { seq: number; n: number };
+}
+
+/** A tended fire as the air reads it: where its sprite stands, what its wood still does, and the last spark that popped. */
+export interface FireNow {
+  id: string;
+  x: number;
+  y: number;
+  /** its smoke rises (full, steady, low) */
+  smokes: boolean;
+  /** its embers rise (not the last embers, not out) */
+  sparks: boolean;
+  /** ms between embers at this burn */
+  emberEvery: number;
+  /** the wind's push on the fire's column, world px */
+  lean: number;
+  popSeq: number;
+  popN: number;
+}
+
+/** A fire's smoke, embers and pops, at the classic door's points over its sprite. */
+export function fireAir(f: FireNow, amb: { fireSmoke: number; fireEmbers: number }): AirSource[] {
+  const at = { ground: f.y };
+  return [
+    { ...at, key: `smoke:${f.id}`, spec: SMOKE, rate: { every: 550, cap: amb.fireSmoke }, x: f.x + f.lean * 1.5, y: f.y - 12, emitting: f.smokes },
+    { ...at, key: `ember:${f.id}`, spec: EMBER, rate: { every: f.emberEvery, cap: amb.fireEmbers }, x: f.x + f.lean * 1.2, y: f.y - 6, emitting: f.sparks },
+    { ...at, key: `pop:${f.id}`, spec: POP, rate: { every: 0, cap: 0 }, x: f.x, y: f.y - 7, emitting: false, burst: { seq: f.popSeq, n: f.popN } },
+  ];
+}
+
+/** The built camp fire's smoke, thinner than a tended fire's, and its embers. */
+export function campAir(id: string, x: number, y: number, amb: { fireSmoke: number; campEmbers: number }): AirSource[] {
+  const at = { x, ground: y, emitting: true };
+  return [
+    { ...at, key: `smoke:${id}`, spec: CAMP_SMOKE, rate: { every: 750, cap: Math.ceil((amb.fireSmoke * 2) / 3) }, y: y - 12 },
+    { ...at, key: `ember:${id}`, spec: CAMP_EMBER, rate: { every: 110, cap: amb.campEmbers }, y: y - 10 },
+  ];
+}
+
+export function glintAir(x: number, top: number, ground: number, cap: number): AirSource {
+  return { key: `glint:${x},${top}`, spec: GLINT, rate: { every: 150, cap }, x, y: top, ground, emitting: true };
+}
+
+export function chimneyAir(x: number, y: number, ground: number, cap: number): AirSource {
+  return { key: `chimney:${x},${y}`, spec: CHIMNEY_SMOKE, rate: { every: 420, cap }, x, y, ground, emitting: true };
+}
+
 export interface AirPiece {
   born: number;
   life: number;
@@ -98,6 +247,8 @@ export interface AirPiece {
   vy: number;
   /** the ground row under it, fixed at birth */
   ground: number;
+  ax?: number;
+  tint?: number;
 }
 
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
@@ -107,12 +258,45 @@ export function birth(rng: () => number, spec: AirSpec, x: number, y: number, no
   return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx), vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
 }
 
+/** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
+export function rise(rng: () => number, spec: AirSpec, x: number, y: number, ground: number, now: number): AirPiece {
+  const [wide, high] = spec.spread ?? [0, 0];
+  const tints = spec.tints;
+  return {
+    born: now,
+    life: between(rng, spec.life),
+    x: x + between(rng, [-wide, wide]),
+    y: y + between(rng, [-high, high]),
+    vx: between(rng, spec.vx),
+    vy: between(rng, spec.vy),
+    ground,
+    ...(spec.ax ? { ax: between(rng, spec.ax) } : {}),
+    ...(tints ? { tint: tints[Math.floor(rng() * tints.length)]! } : {}),
+  };
+}
+
+/**
+ * The tint and the share of its opacity a kind that takes the night shows at this darkness: none of it at 0.15, all of it from 0.5 up,
+ * gradual between, so no puff changes at a step of the clock.
+ */
+export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number): { tint: number; alpha: number } {
+  const k = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
+  const channel = (shift: number): number => Math.round(0xff + (((dusk.tint >> shift) & 0xff) - 0xff) * k) << shift;
+  return { tint: channel(16) | channel(8) | channel(0), alpha: 1 + (dusk.alpha - 1) * k };
+}
+
 /** Where a piece is at `now`, or undefined once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */
-export function pieceAt(p: AirPiece, spec: AirSpec, now: number): { x: number; y: number; alpha: number } | undefined {
+export function pieceAt(p: AirPiece, spec: AirSpec, now: number): { x: number; y: number; alpha: number; scale: number } | undefined {
   const u = (now - p.born) / p.life;
   if (u < 0 || u >= 1) return undefined;
   const t = (now - p.born) / 1000;
-  return { x: p.x + p.vx * t, y: p.y + p.vy * t, alpha: across(spec.alpha, u) };
+  const half = (t * t) / 2;
+  return {
+    x: p.x + p.vx * t + (p.ax ?? 0) * half,
+    y: p.y + p.vy * t + (spec.ay ?? 0) * half,
+    alpha: across(spec.alpha, u),
+    scale: (spec.size ?? 1) * (1 + ((spec.grow ?? 1) - 1) * u),
+  };
 }
 
 /**
@@ -142,12 +326,29 @@ export class AirFlight {
 
   constructor(
     private readonly spec: AirSpec,
-    private readonly rate: Rate,
+    public rate: Rate,
     private readonly rng: () => number,
   ) {}
 
-  /** `spot` says where the next piece shows first. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number]): void {
+  /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from. A kind that stops emitting lets its pieces live out. */
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?]): void {
+    const { free, alive } = this.sweep(now);
+    if (!emitting || now < this.next || alive >= this.rate.cap) return;
+    this.next = now + this.rate.every;
+    this.put(free, now, spot());
+  }
+
+  /** `n` pieces at once, past the rate and the cap. */
+  burst(now: number, n: number, spot: () => readonly [number, number, number?]): void {
+    for (let i = 0; i < n; i++) this.put(this.sweep(now).free, now, spot());
+  }
+
+  /** Whether anything of this flight is still in the air. */
+  alive(now: number): boolean {
+    return this.slots.some((p) => p && now - p.born < p.life);
+  }
+
+  private sweep(now: number): { free: number; alive: number } {
     let free = -1;
     let alive = 0;
     for (let i = 0; i < this.slots.length; i++) {
@@ -158,9 +359,10 @@ export class AirFlight {
         if (free < 0) free = i;
       }
     }
-    if (!emitting || now < this.next || alive >= this.rate.cap) return;
-    this.next = now + this.rate.every;
-    const [x, y] = spot();
-    this.slots[free < 0 ? this.slots.length : free] = birth(this.rng, this.spec, x, y, now);
+    return { free, alive };
+  }
+
+  private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?]): void {
+    this.slots[free < 0 ? this.slots.length : free] = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now);
   }
 }

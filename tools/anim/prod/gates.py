@@ -16,6 +16,7 @@ Gates, as the brief of 14.11 words them:
 Gate (d), the eye, is a human reading and lives in the manifest, not here."""
 from __future__ import annotations
 import glob
+import re
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -34,6 +35,18 @@ def lab(rgb):
     x = c @ m.T / np.array([.95047, 1, 1.08883])
     f = np.where(x > .008856, np.cbrt(x), 7.787 * x + 16 / 116)
     return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def frame_name(i, n):
+    """The file name of frame i of n frames: f00.png up to 100 frames (every clip on disk), one digit wider when the count needs it
+    (f000.png for 101 and more), so a plain sorted() of a clip's names reads it in play order: f100 never sorts between f10 and f11."""
+    return f"f{i:0{max(2, len(str(n - 1)))}d}.png"
+
+
+def frame_order(path):
+    """A sort key on the frame number in a file name: f2 before f10, f100 after f99, whatever width the names were written at."""
+    m = re.search(r"(\d+)\D*$", Path(path).stem)
+    return (int(m.group(1)) if m else -1, str(path))
 
 
 def load(path):

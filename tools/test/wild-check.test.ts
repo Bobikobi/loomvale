@@ -93,6 +93,8 @@ const hart = (patch: Json = {}, behaviour: Json = {}): Edit =>
 
 const lines = (r: CheckResult, level: 'error' | 'warning' = 'error') =>
   r.issues.filter((i) => i.level === level && (i.where.startsWith('map.creatures') || i.where.startsWith('params.wild'))).map((i) => `${i.where}: ${i.message}`);
+/** The warnings of the wild rows, less the wolf's cost-gate row (HUNTING 9, G85): it prints now that the fight is on, its unit is the owner's open question (#600) and G85 is held as a proposal, so the warning stays printed and only this row, by place and tag, is allowed. */
+const wildWarnings = (r: CheckResult) => lines(r, 'warning').filter((l) => !(l.startsWith('map.creatures.kinds.core/wolf.fight: ') && l.includes('G85)')));
 const has = (r: CheckResult, where: string, part: string) => lines(r).some((l) => l.startsWith(`${where}: `) && l.includes(part));
 /** The schema's own refusals of one behaviour field: no content row writes its line at the field itself. */
 const schemaAt = (r: CheckResult, field: string) => r.issues.filter((i) => i.level === 'error' && i.where.endsWith(`.behaviour.${field}`));
@@ -113,7 +115,7 @@ beforeAll(() => {
 describe('the shipped content', () => {
   it('passes: the six wild kinds of the core (hare, roe, crow, wolf, sparrow, trout) carry behaviour and the check prints no wild line', () => {
     expect(lines(core)).toEqual([]);
-    expect(lines(core, 'warning')).toEqual([]);
+    expect(wildWarnings(core)).toEqual([]);
     const kinds = core.assembled.bundle!.map.creatures!.kinds;
     for (const id of [HARE, ROE, CROW, WOLF, SPARROW, TROUT]) expect(kinds[id]!.behaviour, id).toBeDefined();
     expect(kinds[WOLF]!.hours).toEqual([20, 5]);
@@ -231,7 +233,7 @@ describe('the group (CREATURE_BEHAVIOUR 5.1.1, 5.1.2 rule 6)', () => {
     expect(winter[0]).toContain('the best, core/world/east, has 412 habitat tiles and stands 4, so the step will cut it');
     // the plain row's heaviest band is small, 3 or more, which the east strip holds
     expect(lines(r, 'warning').some((l) => l.startsWith(`${B(ROE)}.group.bands: `))).toBe(false);
-    expect(lines(core, 'warning')).toEqual([]);
+    expect(wildWarnings(core)).toEqual([]);
   });
 });
 
