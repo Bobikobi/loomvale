@@ -241,8 +241,20 @@ async function main(): Promise<number> {
     };
     const put = (c: [number, number]): string => `(() => { const p = window.__painted, w = window.__game.world; const to = [p.x0 + ${c[0]}, p.y0 + ${c[1]}]; for (const s of [w.session, window.__game.session].filter(Boolean)) { s.pos = [to[0], to[1]]; if (s.state?.player) s.state.player.at = [to[0], to[1]]; } w.placePlayer(to[0], to[1]); return 1; })()`;
     const held = (kind: string): string => `(() => { const q = new URLSearchParams(window.location.search); q.set('held', '${kind}'); history.replaceState(null, '', window.location.pathname + '?' + q.toString()); return 1; })()`;
-    // her idle frame is held still, so the same shadow texture is asked for again each time the same hour comes round (the case that broke the loop)
-    await page.eval(`(() => { const w = window.__game.world; window.__painted.stepFigure = () => {}; w.player.setTexture('painted:figure_idle_down', 0).setFlipX(false); window.__clock = 5000; return 1; })()`);
+    // Hold both pose writers during K1 and K2 so returning to the same hour requests the same shadow texture.
+    const fixedKey = 'painted:figure_idle_down';
+    await page.eval(`(() => {
+      const w = window.__game.world;
+      window.__painted.stepFigure = () => {};
+      w.showPlayer = () => {};
+      w.player.setTexture(${JSON.stringify(fixedKey)}, 0).setFlipX(false);
+      window.__clock = 5000;
+      return 1;
+    })()`);
+    const fixedPose = () => page.eval<boolean>(`(() => {
+      const p = window.__game.world.player;
+      return p.texture.key === ${JSON.stringify(fixedKey)} && String(p.frame.name) === '0' && !p.flipX;
+    })()`);
     const errs0 = page.errors.filter((e) => !/favicon/.test(e)).length;
     const fails: string[] = [];
     const k = async (name: string, kind: string, lights: string, reps: number): Promise<void> => {
@@ -256,8 +268,9 @@ async function main(): Promise<number> {
           await sleep(150);
           const [ok, f] = await drew();
           const bad = page.errors.filter((e) => !/favicon/.test(e)).length - errs0;
-          if (!ok || bad > 0) {
-            fails.push(`${name} repeat ${rep + 1}, ${night ? 'night' : '13:00'} at cell ${cell}: frame counter ${f}${ok ? '' : ' stopped'}, page errors ${bad}`);
+          const pinned = await fixedPose();
+          if (!ok || bad > 0 || !pinned) {
+            fails.push(`${name} repeat ${rep + 1}, ${night ? 'night' : '13:00'} at cell ${cell}: frame counter ${f}${ok ? '' : ' stopped'}, page errors ${bad}${pinned ? '' : ', injected pose changed'}`);
             return;
           }
         }
@@ -269,7 +282,7 @@ async function main(): Promise<number> {
     // K3: the clock goes through dusk and through dawn three minutes a frame, her lantern lit, while she walks between two cells on the held key
     await page.eval(held('lantern'));
     await page.eval(`window.__testlights = []`);
-    await page.eval(`(() => { delete window.__painted.stepFigure; return 1; })()`);
+    await page.eval(`(() => { delete window.__painted.stepFigure; delete window.__game.world.showPlayer; return 1; })()`);
     const sweeps: string[] = [];
     for (const [from, to, label] of [[960, 1320, 'dusk 16:00 to 22:00'], [180, 540, 'dawn 03:00 to 09:00']] as const) {
       await page.eval(`window.__painted.setMinuteFirstDay(${from})`);
