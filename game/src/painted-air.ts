@@ -5,7 +5,7 @@
  * it (a measure's before).
  */
 import * as Phaser from 'phaser';
-import { AirFlight, DUST, duskShade, FLY, MOTE, pieceAt, shaftSpot, type AirSource, type AirSpec } from './air-core';
+import { AirFlight, DUST, duskShade, FLY, MOTE, pieceAt, shaftSpot, type AirPiece, type AirSource, type AirSpec } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -22,6 +22,10 @@ const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 const OUT_OF_VIEW = 64;
+/** what covers a speck is asked again once it has moved this far since the last ask, in art px (the cover test itself reads in art px) */
+export const ASK_AGAIN_ART_PX = 2;
+/** and at least this often in frames, each slot on its own frame: what walks up to a still speck is seen */
+export const ASK_AGAIN_FRAMES = 16;
 
 /** a puff's lobes: [x, y, radius] in shares of its half, uneven on purpose */
 const LOBES = [
@@ -53,6 +57,15 @@ interface Kind {
   imgs: Phaser.GameObjects.Image[];
   /** the last burst this flight gave off (a source's) */
   seq?: number;
+  /** what the last cover ask of each slot said, for which piece and where */
+  asked: (Asked | undefined)[];
+}
+
+interface Asked {
+  piece: AirPiece;
+  x: number;
+  y: number;
+  covered: boolean;
 }
 
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
@@ -125,6 +138,8 @@ export class PaintedAir {
   private readonly mote: Kind;
   private readonly dust: Kind;
   private readonly fly: Kind;
+  /** steps taken, for the slots' beat */
+  private frame = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -135,7 +150,7 @@ export class PaintedAir {
     const kind = (spec: AirSpec, rate: { every: number; cap: number }): Kind => {
       bake(scene, spec);
       const crowd = spec.crowd ?? 1;
-      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [] };
+      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [], asked: [] };
     };
     this.mote = kind(MOTE, amb.motes);
     this.dust = kind(DUST, amb.dust);
@@ -147,6 +162,7 @@ export class PaintedAir {
   }
 
   step({ time, view, night, darkness, shaft, sources }: AirNow): void {
+    this.frame++;
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     this.draw(this.mote, time, !night, inView);
     this.draw(this.fly, time, night, inView);
@@ -164,7 +180,7 @@ export class PaintedAir {
         if (kind) for (const img of kind.imgs) img?.destroy();
         bake(this.scene, s.spec);
         // a burst already given before the source came into view is not given again
-        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq };
+        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], asked: [], seq: s.burst?.seq };
         this.sourced.set(s.key, kind);
       }
       kind.flight.rate = s.rate;
@@ -185,7 +201,8 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
+  private draw(kind: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
+    const { spec, flight, imgs } = kind;
     flight.step(time, emitting, spot);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
@@ -212,7 +229,20 @@ export class PaintedAir {
         .setScale(now.scale / TEXELS)
         .setAlpha(now.alpha * (dusk?.alpha ?? 1))
         .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
-        .setVisible(!lit || !this.covered(now.x, now.y, piece.ground));
+        .setVisible(!lit || !this.isCovered(kind, i, piece, now.x, now.y));
     }
+  }
+
+  /**
+   * `covered` for one speck, kept from frame to frame: it walks every standing piece, and asked for every lit speck in every frame it was the
+   * whole cost of the night's air. Asked at birth, then once the speck has moved, or on its slot's beat.
+   */
+  private isCovered({ asked }: Kind, slot: number, piece: AirPiece, x: number, y: number): boolean {
+    const a = asked[slot];
+    if (a && a.piece === piece && (this.frame + slot) % ASK_AGAIN_FRAMES !== 0 && Math.hypot(x - a.x, y - a.y) * ART < ASK_AGAIN_ART_PX) return a.covered;
+    const covered = this.covered(x, y, piece.ground);
+    if (!a) asked[slot] = { piece, x, y, covered };
+    else Object.assign(a, { piece, x, y, covered });
+    return covered;
   }
 }
