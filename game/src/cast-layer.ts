@@ -366,7 +366,7 @@ export class CastLayer {
       const height = frame.cutHeight / density;
       const left = img.x - width / 2;
       // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
-      const feet = caster.ground?.[1] ?? (this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0);
+      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
       if (!this.inView(left, feet - height, width, height, area)) continue;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;

@@ -12,7 +12,7 @@ import { type CreatureSprites, PLANTED_STEP, type Stride, creatureClipFor, creat
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
-import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildPose, wildSheet, wildRuns, wildTurnDir } from '../wild-view';
+import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildSheet, wildRuns, wildSplitSheets, wildTurnDir } from '../wild-view';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -27,7 +27,7 @@ interface Drawn {
   caster?: Caster;
 }
 
-type Look = { sheets: true; flightLeadMs: number } | { still: string };
+type Look = { sheets: true; first: string; flightLeadMs: number } | { still: string };
 
 /** A shown animal where it is drawn now, in tiles: what the hunt's target points at. */
 export interface ShownAnimal {
@@ -92,7 +92,7 @@ export class WildLife {
       const look = this.lookOf(a.kind);
       if (!look) continue;
       if (!d) {
-        const key = 'still' in look ? look.still : creatureSheets(this.b.sprites as CreatureSprites, a.kind)[0]!;
+        const key = 'still' in look ? look.still : look.first;
         const spr = kitSprite(this.scene, 0, 0, key, 0).setOrigin(0.5, 1);
         d = { spr, dir: 'down', verb: 'idle', start: now };
         this.drawn.set(a.spot, d);
@@ -159,13 +159,12 @@ export class WildLife {
     const sprites = this.b.sprites as CreatureSprites;
     const keys = creatureSheets(sprites, kind);
     const textures = this.scene.textures;
-    const runs = isWildBird(kind) ? keys.filter((k) => sprites[k]?.creature_clip?.verb === 'run') : [];
-    const base = keys.filter((k) => !runs.includes(k));
+    const { runs, base } = wildSplitSheets(keys, (k) => isWildBird(kind) && sprites[k]?.creature_clip?.verb === 'run');
     let look: Look | undefined;
     if (base.length > 0 && base.every((k) => textures.exists(k))) {
       const run = this.drawnFlight ? runs.find((k) => textures.exists(k)) : undefined;
       const clip = run ? sprites[run]?.creature_clip : undefined;
-      look = { sheets: true, flightLeadMs: clip ? (clip.lead ?? 0) * clip.frame_ms : 0 };
+      look = { sheets: true, first: base[0]!, flightLeadMs: clip ? (clip.lead ?? 0) * clip.frame_ms : 0 };
     } else {
       const still = Object.entries(sprites).find(([key, info]) => info.still_of === kind && textures.exists(key))?.[0];
       look = still ? { still } : undefined;
@@ -192,7 +191,12 @@ export class WildLife {
     }
     const walkDir = viewOfHeading(pose.heading, d.dir)?.dir ?? d.dir;
     // a bird turns to its flight's way through the side view, never in one frame (a standing bird facing away takes off facing the other way)
-    if (!d.flight) { d.turn = undefined; d.ease = undefined; }
+    if (!d.flight) {
+      d.turn = undefined;
+      // the flight is over but the drawn point is still behind the path's end: it goes on to the end, not in one step
+      const settled = d.ease && wildFlightSettle(d.ease, path.at, now - d.ease.t);
+      d.ease = settled ? { ...settled, t: now } : undefined;
+    }
     let flightDir: Dir | undefined;
     if (d.flight) {
       // the drawn point rounds the kernel's square corners, and the view follows the way the point moves
@@ -220,7 +224,7 @@ export class WildLife {
     const quick = verb === 'walk' && pose.tiles > walkTiles ? walkTiles / pose.tiles : 1;
     // an idle sheet standing in for a pose it does not draw is held on its first frame
     const elapsed = verb === 'idle' ? (pose.pose === 'idle' ? wildIdleElapsed(c.id, now, found) : 0) : now - (flight ? d.flight!.start : d.start);
-    const [tx, ty] = flight && d.ease ? d.ease.at : pose.at;
+    const [tx, ty] = d.ease ? d.ease.at : pose.at;
     const x = (tx + 0.5) * T;
     const y = (ty + 1) * T;
     // a walk with a measured step goes by the ground covered, not by the clock
@@ -229,7 +233,7 @@ export class WildLife {
     const frame = d.stride ? creatureFrame(d.stride.poses * found.frame_ms, found) : creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick });
     d.spr.setFrame(frame).setFlipX(found.flip);
     // a quarter of a world unit is one art pixel: a creature's image is placed on that grid; a bird flies free of it, at the screen's pixel
-    const at4 = (v: number) => (isWildBird(kind) ? v : Math.round(v * 4) / 4);
+    const at4 = (v: number) => wildGridPx(v, !!flight || !!d.ease);
     const bodyX = at4(creatureX(x, found, baseOf(d.spr)));
     if (flight) {
       const height = wildFlightLift(d.flight, tick, now, flightLeadMs, flight.frame_ms);

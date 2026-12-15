@@ -144,7 +144,12 @@ export const LYING_PIECES = /(?:props\/campfire_[a-z0-9_]+|tiles\/bridge(?:_brok
  * (painted-pool.ts `fillCaster`): a standing body is filled again only when a flame steps, a moving one each art pixel it goes.
  */
 export function casterKey(frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number): string {
-  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${v.groundX}`}${(covers ?? []).map((o) => `+${o.key}`).join('')}`;
+  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${Math.floor((v.groundX - landOx) * art)}`}${(covers ?? []).map((o) => `+${o.key}`).join('')}`;
+}
+
+/** The height the her-shade of a caster is cast from, world px: a flying body's rectangle is its picture lifted off its ground row, so its own height and not the lift with it (`groundX` is set for it). */
+export function casterShadeHeight(view: Pick<CasterView, 'groundX'>, foot: number, top: number, rectH: number): number {
+  return view.groundX === undefined ? foot - top : rectH;
 }
 
 /** One caster on the land's art grid: its rectangle (art px of the land), its feet's row, its opaque pixels, their normals (right, up, toward the viewer) and their centre. */

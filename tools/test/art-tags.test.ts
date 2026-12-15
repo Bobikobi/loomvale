@@ -452,6 +452,15 @@ describe('the pages', () => {
     expect(index.required).toEqual([{ gap: 'B7', body: 'crow', verb: 'flee', views: 3, inGame: 1, draftOnly: 0 }]);
   });
 
+  test('a bird flee clip, if one is ever drawn, is counted with its run sheets', () => {
+    const birds = [
+      { id: 'core/crow:run:front', kind: 'creature clip', state: 'drawn clip', frames: 6, sheet: 'content/kit/core/creatures/crow_run_front.png' },
+      { id: 'core/crow:flee:back', kind: 'creature clip', state: 'drawn clip', frames: 4, sheet: 'content/kit/core/creatures/crow_flee_back.png' },
+    ];
+    const index = buildAnimIndex([], birds, '| B7 | Birds | flee 1 kind (crow) x 3 views |');
+    expect(index.required[0]!.inGame).toBe(2);
+  });
+
   test('generating twice gives the same bytes, with no thumbnails folder and no clock', () => {
     const a = [renderAnimMd(buildAnimIndex(drafts, rows)), renderAnimJson(buildAnimIndex(drafts, rows)), renderSummary(drafts)];
     const b = [renderAnimMd(buildAnimIndex([...drafts].reverse(), rows)), renderAnimJson(buildAnimIndex([...drafts].reverse(), rows)), renderSummary([...drafts].reverse())];

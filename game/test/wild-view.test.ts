@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
+import { wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildSplitSheets, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
 import { footRows } from '../src/cast';
 import params from '../../content/core/params.json';
 
@@ -294,5 +294,39 @@ describe('a bird turns and flies a curve', () => {
 
   test('the first step takes the path as it is', () => {
     expect(wildFlightEase(undefined, [3, 4], [0, 1], 33)).toEqual({ at: [3, 4], heading: [0, 1], raw: [3, 4] });
+  });
+});
+
+describe('the end of a flight, the grid and the sheets of a look', () => {
+  test('a creature is placed on the art grid unless it is in flight or settling', () => {
+    expect(wildGridPx(10.13, false)).toBe(10.25);
+    expect(wildGridPx(10.13, true)).toBe(10.13);
+  });
+
+  test('the landing goes on to the path end in steps and does not jump to it', () => {
+    const end: [number, number] = [5, 3];
+    // a flight along x ended at `end` with the drawn point one lag behind
+    let state: WildEased | undefined = { at: [end[0] - 0.0875, end[1]], heading: [1, 0], raw: end };
+    const gaps: number[] = [];
+    let last = state.at[0];
+    for (let i = 0; i < 60 && state; i++) {
+      state = wildFlightSettle(state, end, 1000 / 30);
+      if (!state) break;
+      expect(state.at[0] - last).toBeLessThan(0.0875 * 0.5);
+      expect(state.at[0]).toBeGreaterThanOrEqual(last);
+      last = state.at[0];
+      gaps.push(end[0] - state.at[0]);
+    }
+    expect(gaps.length).toBeGreaterThan(3);
+    expect(gaps[0]!).toBeLessThan(0.0875);
+    expect(gaps.every((g, i) => i === 0 || g < gaps[i - 1]!)).toBe(true);
+    expect(state).toBeUndefined();
+  });
+
+  test('a bird tells its flight sheets from the sheets it stands in, whatever the order', () => {
+    const keys = ['c/sparrow_run_front', 'c/sparrow_idle_front', 'c/sparrow_run_left', 'c/sparrow_idle_left'];
+    const { runs, base } = wildSplitSheets(keys, (k) => k.includes('_run_'));
+    expect(base[0]).toBe('c/sparrow_idle_front');
+    expect(runs).toEqual(['c/sparrow_run_front', 'c/sparrow_run_left']);
   });
 });

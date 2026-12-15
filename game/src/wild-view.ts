@@ -150,6 +150,29 @@ export function wildFlightEase(prev: WildEased | undefined, raw: WildDrawn['at']
   return { at, heading: Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)], raw: now };
 }
 
+/** How far, in tiles, the eased point may still be from the path's end before the landing is done (a quarter of an art pixel: 0.0039 of a 16 px tile). */
+export const FLIGHT_SETTLE_TILES = 0.004;
+
+/**
+ * The landing of an eased flight: when the flight ends the drawn point is still `FLIGHT_EASE_MS` behind the path's end, and drawing the path itself would
+ * jump the bird forward by that gap. The ease goes on with the path standing still until the gap is under `FLIGHT_SETTLE_TILES`, then gives `undefined`
+ * (the bird is drawn where the path is).
+ */
+export function wildFlightSettle(prev: WildEased, raw: WildDrawn['at'], dt: number): WildEased | undefined {
+  const next = wildFlightEase(prev, raw, prev.heading, dt);
+  return Math.hypot(next.at[0] - raw[0], next.at[1] - raw[1]) < FLIGHT_SETTLE_TILES ? undefined : next;
+}
+
+/** A creature's image is placed on the art grid (a quarter of a world unit); a bird in flight, and settling from it, flies free of it. */
+export function wildGridPx(v: number, free: boolean): number {
+  return free ? v : Math.round(v * 4) / 4;
+}
+
+/** A kind's sheet keys told apart: the bird's flight (`run`) sheets, and the rest, which it first stands in. */
+export function wildSplitSheets(keys: readonly string[], isRun: (key: string) => boolean): { runs: string[]; base: string[] } {
+  return { runs: keys.filter(isRun), base: keys.filter((k) => !isRun(k)) };
+}
+
 /** A bird's picture turning from the way it stood to the way it flies: `from` is the view it shows when the turn starts. */
 export interface WildTurn {
   from: Dir;
@@ -173,6 +196,7 @@ export function wildTurnDir(turn: WildTurn, now: number): Dir {
 }
 
 /** The brace stands on the ground. The push lifts through the rest of the lead, and the final path eases down. */
+// The rise counts from `flight.start` on the render clock and the settle from the flight's end on the kernel's; each is a difference inside its own clock, both in ms, so neither depends on where the other clock stands.
 export function wildFlightLift(flight: WildFlight | undefined, tick: number, now: number, leadMs: number, frameMs: number): number {
   if (!flight) return 0;
   const ease = (v: number) => {
