@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -117,6 +117,72 @@ describe('the meta checks', () => {
   });
 });
 
+describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G of the torch walk left the bottom from frame 9)', () => {
+  const full = { width: 1920, height: 1080, seconds: 12 };
+  const feet = (...points: [number, number, number][]): ClipMeta => ({ ...wolf(), subject_feet_px: points.map(([frame, x, y]) => ({ frame, x, y })) });
+
+  test('a subject whose feet leave the frame at frame 9 fails, naming that frame and its point', () => {
+    const walk = feet([0, 960, 600], [4, 960, 800], [9, 960, 1012], [10, 960, 1040]);
+    expect(checkFraming(walk, full)).toMatchObject({ id: 'framing', pass: false, value: 'frame 9 at (960,1012) is outside the middle 60% (y 216-864)' });
+  });
+
+  test('a point past the side names the x band, and the edge of the band still passes', () => {
+    expect(checkFraming(feet([2, 1600, 540]), full)).toMatchObject({ pass: false, value: 'frame 2 at (1600,540) is outside the middle 60% (x 384-1536)' });
+    expect(checkFraming(feet([0, 384, 216], [1, 1536, 864]), full).pass).toBe(true);
+  });
+
+  test('every point inside passes', () => {
+    expect(checkFraming(feet([0, 960, 540], [9, 900, 850], [20, 1000, 300]), full)).toMatchObject({ id: 'framing', pass: true });
+  });
+
+  test('a meta without the field passes as unchecked, since no recorder writes it yet', () => {
+    const note = 'no subject_feet_px in the meta: framing not checked (the recorder does not write it yet)';
+    expect(checkFraming(wolf(), full)).toMatchObject({ id: 'framing', pass: true, value: 'unchecked', note });
+    expect(checkFraming(undefined, full)).toMatchObject({ pass: true, value: 'unchecked', note });
+  });
+
+  test('an empty list is a recorder that wrote nothing: it fails and says what the recorder must write', () => {
+    expect(checkFraming(feet(), full)).toMatchObject({ pass: false, value: "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame" });
+  });
+
+  test('a flight clip passes as n/a, the way its foot lines are skipped', () => {
+    expect(checkFraming({ ...TAKE_OFF, subject_feet_px: [{ frame: 0, x: 960, y: 1070 }] }, full)).toMatchObject({ id: 'framing', pass: true, value: 'n/a' });
+    expect(checkFraming(TAKE_OFF, full)).toMatchObject({ pass: true, value: 'n/a' });
+  });
+
+  test('every point is read before any is judged: a malformed point fails by its message, even after an earlier out point', () => {
+    const both = { ...wolf(), subject_feet_px: [{ frame: 9, x: 960, y: 1012 }, { frame: 20, x: 'left', y: 500 }] } as unknown as ClipMeta;
+    expect(checkFraming(both, full)).toMatchObject({ pass: false, value: expect.stringContaining('a feet point that is not three numbers') });
+    const nan = { ...wolf(), subject_feet_px: [{ frame: 1, x: 960, y: 540 }, { frame: 2, x: Number.NaN, y: 540 }] } as ClipMeta;
+    expect(checkFraming(nan, full).pass).toBe(false);
+  });
+
+  test('the earliest out frame is named, whatever order the points come in', () => {
+    expect(checkFraming(feet([30, 960, 1000], [9, 960, 1012], [12, 960, 1040]), full)).toMatchObject({ pass: false, value: expect.stringContaining('frame 9 ') });
+  });
+
+  test('the band edges print without float noise', () => {
+    const odd = { width: 1366, height: 768, seconds: 12 };
+    expect(checkFraming(feet([0, 100, 384]), odd)).toMatchObject({ pass: false, value: 'frame 0 at (100,384) is outside the middle 60% (x 273.2-1092.8)' });
+    expect(checkFraming(feet([0, 273.2, 153.6], [1, 1092.8, 614.4]), odd).pass).toBe(true);
+  });
+
+  test('a point that is not a number fails, it does not pass for being unreadable', () => {
+    const odd = { ...wolf(), subject_feet_px: [{ frame: 3, x: 'left', y: 500 }] } as unknown as ClipMeta;
+    expect(checkFraming(odd, full).pass).toBe(false);
+  });
+
+  test('a clip in which no body walks passes as n/a, with or without the field', () => {
+    expect(checkFraming({ ...wolf(), body: 'none' }, full)).toMatchObject({ pass: true, value: 'n/a' });
+    expect(checkFraming(undefined, full, 'none')).toMatchObject({ pass: true, value: 'n/a' });
+  });
+
+  test("the bar is the clip's own size", () => {
+    expect(checkFraming(feet([0, 140, 50]), { width: 160, height: 90, seconds: 3 }).pass).toBe(false);
+    expect(checkFraming(feet([0, 80, 45]), { width: 160, height: 90, seconds: 3 }).pass).toBe(true);
+  });
+});
+
 test('the record and the sheet are named after the whole file name', () => {
   expect(gatePath('/a/walk.mp4')).toBe('/a/walk.mp4.gate.json');
   expect(sheetPath('/a/walk.mp4')).toBe('/a/walk.mp4.sheet.png');
@@ -180,6 +246,13 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
     expect(failed(TAKE_OFF)).toEqual([]);
     expect(line(TAKE_OFF, 'pace')).toBeUndefined();
     expect(line(TAKE_OFF, 'ground-speed')).toBeUndefined();
+  });
+  test('a take-off seen from the front or the back has no walk cadence line: it has no steps to count', () => {
+    for (const view of ['front', 'back'] as const) {
+      const meta = { ...TAKE_OFF, view, heading_samples: [{ heading_deg: 90, facing_deg: 90 }] };
+      expect(line(meta, 'cadence')).toBeUndefined();
+      expect(failed(meta)).toEqual([]);
+    }
   });
   test('the airborne frames have no foot-slip or foot-drift line: not applicable, said to be airborne', () => {
     for (const id of ['foot-slip', 'foot-drift']) {
@@ -287,7 +360,7 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
   test('a small short clip fails on its size and length, and leaves a record and a sheet of twelve frames', () => {
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=10:duration=3', '-pix_fmt', 'yuv420p', clip]);
     const meta = join(dir, 'meta.json');
-    writeFileSync(meta, JSON.stringify(wolf()));
+    writeFileSync(meta, JSON.stringify({ ...wolf(), subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     expect(main([clip, '--meta', meta])).toBe(1);
     log.mockRestore();

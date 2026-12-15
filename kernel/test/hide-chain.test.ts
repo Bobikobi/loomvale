@@ -23,7 +23,8 @@ let open: Bundle;
 
 beforeAll(() => {
   shut = loadBundle();
-  shut.params = { ...shut.params, bag_grid: { columns: 20, rows: 10 } };
+  // the core ships the fight on (the owner, 15.12); `shut` is the same world with the switch back at 0, to see the gate closed
+  shut.params = { ...shut.params, bag_grid: { columns: 20, rows: 10 }, combat: { ...shut.params.combat, enabled: 0 } };
   open = structuredClone(shut);
   open.params.combat.enabled = 1;
 });
@@ -91,8 +92,9 @@ describe('the tier-1 hide chain', () => {
     }
   });
 
-  test('gate off: a new player knows none of it, and the core ships the switch off', () => {
+  test('gate off: a new player knows none of it', () => {
     expect(shut.params.combat.enabled).toBe(0);
+    expect(open.params.combat.enabled).toBe(1);
     const s = started(shut);
     for (const id of [...STEPS, ...WORN]) expect(s.player.recipes, id).not.toContain(id);
   });
