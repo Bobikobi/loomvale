@@ -62,7 +62,7 @@
           "red",
           "skin"
         ],
-        "scale": 1.05
+        "scale": 1.43
       },
       "chars/human_torch_left": {
         "file": "chars/human_torch_left.png",
@@ -74,7 +74,7 @@
           "red",
           "skin"
         ],
-        "scale": 1.05
+        "scale": 1.43
       },
       "chars/human_torch_back": {
         "file": "chars/human_torch_back.png",
@@ -86,7 +86,7 @@
           "red",
           "skin"
         ],
-        "scale": 1.05
+        "scale": 1.43
       },
       "chars/elf_torch_front": {
         "file": "chars/elf_torch_front.png",
@@ -98,7 +98,7 @@
           "moss",
           "skin"
         ],
-        "scale": 1.23
+        "scale": 1.49
       },
       "chars/elf_torch_back": {
         "file": "chars/elf_torch_back.png",
@@ -110,7 +110,7 @@
           "moss",
           "skin"
         ],
-        "scale": 1.23
+        "scale": 1.49
       },
       "chars/skeleton_torch_front": {
         "file": "chars/skeleton_torch_front.png",
@@ -122,7 +122,7 @@
           "stone",
           "bark"
         ],
-        "scale": 0.88
+        "scale": 1.43
       },
       "chars/elder": {
         "file": "chars/elder.png",
@@ -462,7 +462,8 @@
         "density": 4,
         "ramps": [
           "fire"
-        ]
+        ],
+        "scale": 0.28
       },
       "props/torch_flame_14": {
         "file": "props/torch_flame_14.png",
@@ -472,7 +473,8 @@
         "density": 4,
         "ramps": [
           "fire"
-        ]
+        ],
+        "scale": 0.22
       },
       "props/torch_flame_13": {
         "file": "props/torch_flame_13.png",
@@ -482,7 +484,8 @@
         "density": 4,
         "ramps": [
           "fire"
-        ]
+        ],
+        "scale": 0.21
       },
       "props/broken_statue": {
         "file": "props/broken_statue.png",
