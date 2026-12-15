@@ -161,6 +161,9 @@ interface Static {
 interface Placed extends Window {
   t: Seed;
   tint: [number, number];
+  /** the front layer's member it was last written in: lit again, it is written there */
+  sheet?: Sheet;
+  at?: number;
 }
 
 interface Chunk {
@@ -574,7 +577,8 @@ export class PaintedThreads {
     return c;
   }
 
-  private fill(slot: number, chunk: Chunk | undefined): void {
+  /** A slot's ground threads written again; `placed` when its front threads stand where they did, lit anew. */
+  private fill(slot: number, chunk: Chunk | undefined, placed = false): void {
     this.covers.clear();
     const g = this.ground!;
     const was = this.slots[slot];
@@ -587,7 +591,7 @@ export class PaintedThreads {
       this.made.set(was.key, was);
     }
     this.edges.clear();
-    if ((chunk?.front.length ?? 0) || (was?.front.length ?? 0)) this.dirty = true;
+    if (!placed && ((chunk?.front.length ?? 0) || (was?.front.length ?? 0))) this.dirty = true;
   }
 
   /** Where a thread stands among the sprites it overlaps: in front of the nearest at `lb`, behind the farthest at `ub`. */
@@ -846,6 +850,10 @@ export class PaintedThreads {
       }
       for (let k = 0, to = Math.max(g.items.length, s.filled); k < to; k++) this.write(s, k, g.items[k]?.t, g.items[k]?.tint);
       s.filled = g.items.length;
+      for (let k = 0; k < g.items.length; k++) {
+        g.items[k]!.sheet = s;
+        g.items[k]!.at = k;
+      }
       let x0 = 1e9;
       let y0 = 1e9;
       let x1 = -1e9;
@@ -994,7 +1002,7 @@ export class PaintedThreads {
         const tint = this.tint(s.t as Thread, BASE);
         if (tint[0] === s.tint[0] && tint[1] === s.tint[1]) continue;
         s.tint = tint;
-        this.dirty = true;
+        this.relit(s);
       }
     }
     const n = this.stale.pop();
@@ -1005,8 +1013,23 @@ export class PaintedThreads {
     const next = c.threads.map((t) => this.tint(t));
     if (next.every((v, k) => v[0] === c.tints[k]![0] && v[1] === c.tints[k]![1])) return;
     c.tints = next;
-    this.fronts(c);
-    this.fill(n, c);
+    let k = 0;
+    // the front pieces in `fronts`' own order: a tint moves no thread, so no layer is made again for it
+    for (const [i] of c.wins) {
+      if (c.gone.has(i)) continue;
+      const p = c.front[k++]!;
+      p.tint = next[i]!;
+      this.relit(p);
+    }
+    this.fill(n, c, true);
+  }
+
+  /** A front thread's new tint into the member it stands in; one not yet in a layer waits for the layers to be made. */
+  private relit(p: Placed): void {
+    // about to be made again this frame: the member it stood in may no longer be its own
+    if (this.dirty) return;
+    if (p.sheet) this.write(p.sheet, p.at!, p.t, p.tint);
+    else if (p.lb < p.ub) this.dirty = true;
   }
 
   private uniforms(frame: ThreadFrame): void {
