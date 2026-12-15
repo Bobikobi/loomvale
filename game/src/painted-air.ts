@@ -1,10 +1,11 @@
 /**
- * The painted page's own air (air-core.ts) on the screen: one soft light per kind, baked at the screen's density and filtered linearly, and a
- * small pool of images that fly over their ground points. The classic door's emitters stay cut here (painted.ts `hideAir`): their art is 16 px,
- * squares of twelve screen pixels at this camera. `?hold=air` draws none of it (a measure's before).
+ * The painted page's own air (air-core.ts) on the screen: one soft shape per kind, baked at the screen's density and filtered linearly, and
+ * small pools of images that fly over their ground points, or rise from a source (a fire, a chimney, a quest target). The classic door's
+ * emitters stay cut here (painted.ts `hideAir`): their art is 16 px, squares of twelve screen pixels at this camera. `?hold=air` draws none of
+ * it (a measure's before).
  */
 import * as Phaser from 'phaser';
-import { AirFlight, DUST, FLY, MOTE, pieceAt, shaftSpot, type AirSpec } from './air-core';
+import { AirFlight, DUST, duskShade, FLY, MOTE, pieceAt, shaftSpot, type AirSource, type AirSpec } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -17,7 +18,31 @@ const ART = 4;
 const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 /** over the night's pool and the lamps' heads, under its fog (light.ts NIGHT_LAYERS) */
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
+/** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
+const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
+/** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
+const OUT_OF_VIEW = 64;
+/**
+ * The land is first asked on a lattice this many art px apart: where the four corners around a speck agree, so does what lies between them.
+ * A cover narrower than this that falls between the corners is passed over.
+ */
+export const COVER_LATTICE_ART_PX = 4;
+/** an answer of the cover lookup is asked again after this many frames: the land under it changes seldom (a tree falls, a piece streams in) */
+export const COVER_KEPT_FRAMES = 600;
+/** an answer with a body over the point is kept this long only: painted.ts lists a new body up to half a second late */
+const BODY_KEPT_FRAMES = 30;
+/** the bodies near the view are listed again this often (ms), or once the view has moved this far (world px), as painted.ts lists them */
+const LIST_MS = 500;
+const LIST_MOVE = 32;
 
+/** a puff's lobes: [x, y, radius] in shares of its half, uneven on purpose */
+const LOBES = [
+  [1, 1.05, 0.75],
+  [0.66, 0.92, 0.6],
+  [1.3, 0.8, 0.55],
+  [1.12, 1.35, 0.52],
+  [0.9, 0.64, 0.46],
+] as const;
 /** the middle of the tile row a ground lies in, a fraction off any piece's own foot so the row's specks stay side by side */
 const rowDepth = (ground: number): number => (Math.floor(ground / T) + 0.5) * T + 0.25;
 
@@ -26,14 +51,152 @@ export interface AirNow {
   time: number;
   view: { x: number; y: number; width: number; height: number };
   night: boolean;
+  /** the hour's shade, 0 by day */
+  darkness: number;
   /** the sun shaft's line while the shaft lies across the view */
   shaft?: Phaser.Geom.Line;
+  /** what rises from the world's fires, camp fire, quest targets and chimneys now */
+  sources: readonly AirSource[];
 }
 
 interface Kind {
   spec: AirSpec;
   flight: AirFlight;
   imgs: Phaser.GameObjects.Image[];
+  /** the last burst this flight gave off (a source's) */
+  seq?: number;
+}
+
+/** A frame's box of something that can walk or be carried off, and (once a point has been in it) what of it decides the pixels there. */
+interface Box {
+  o: Phaser.GameObjects.Sprite;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  shows?: string;
+}
+
+/** a sprite left on a removed texture: its frame holds nothing, and asking its size throws */
+const gone = (o: Phaser.GameObjects.Sprite): boolean => !(o.frame as unknown as { data?: object | null } | undefined)?.data;
+
+/** What the lookup reads of the scene. */
+interface CoverScene {
+  time: { now: number };
+  cameras: { main: { worldView: { x: number; y: number; right: number; bottom: number } } };
+  children: { list: readonly unknown[] };
+  player?: unknown;
+}
+
+/**
+ * What covers the air, looked up by art px over one ground row. `covered` walks every standing piece, and asked for every lit speck in every
+ * frame it was the whole cost of the night's air (track #1307): the land is asked once at a place and the answer kept. A body (she, anyone
+ * else, a thing that can be carried off) is not part of the land: while its frame's box holds the point, the answer is kept under where it
+ * stands and which frame it shows, so a body that walks or turns is asked about at once.
+ */
+class CoverLookup {
+  private readonly kept = new Map<string, { covered: boolean; until: number }>();
+  private readonly boxes: Box[] = [];
+  private frame = 0;
+  /** the frame the boxes were read in: by day nothing asks, and they are not read at all */
+  private boxed = -1;
+  private listed: Phaser.GameObjects.Sprite[] = [];
+  private listedAt = -Infinity;
+  private listedX = 0;
+  private listedY = 0;
+
+  constructor(
+    private readonly scene: CoverScene,
+    private readonly ask: (x: number, y: number, ground: number) => boolean,
+  ) {}
+
+  /** once a frame, before the specks ask */
+  step(): void {
+    this.frame++;
+  }
+
+  /** where each body stands in this frame, read at the frame's first ask: by day nothing asks and nothing is listed or read */
+  private readBoxes(): void {
+    this.boxed = this.frame;
+    const now = this.scene.time.now;
+    const v = this.scene.cameras.main.worldView;
+    if (now - this.listedAt >= LIST_MS || Math.abs(v.x - this.listedX) > LIST_MOVE || Math.abs(v.y - this.listedY) > LIST_MOVE) {
+      this.listedAt = now;
+      this.listedX = v.x;
+      this.listedY = v.y;
+      this.list(v);
+      for (const [key, got] of this.kept) if (this.frame >= got.until) this.kept.delete(key);
+    }
+    this.boxes.length = 0;
+    const player = this.scene.player as Phaser.GameObjects.Sprite | undefined;
+    for (const o of player ? [player, ...this.listed] : this.listed) {
+      if (!o.active || !o.visible || gone(o)) continue;
+      const wide = o.displayWidth;
+      const high = o.displayHeight;
+      const left = o.x - wide * o.originX;
+      const top = o.y - high * o.originY;
+      this.boxes.push({ o, left, top, right: left + wide, bottom: top + high });
+    }
+  }
+
+  /**
+   * Everything near the view that could stand over a speck and is not the painting's own: more than painted.ts asks about is harmless (the
+   * answer is still its own), less would keep a body's pixels as the land's.
+   */
+  private list(v: CoverScene['cameras']['main']['worldView']): void {
+    this.listed = (this.scene.children.list as Phaser.GameObjects.Sprite[]).filter((o) => {
+      const key = o.texture?.key;
+      if (!key || o === this.scene.player || !(o.depth < NIGHT_LAYERS.pool) || o.data?.get('rectOf') || gone(o)) return false;
+      if (key.startsWith('painted:') || key.startsWith('fx-') || key.startsWith('senses-')) return false;
+      const wide = o.displayWidth;
+      const high = o.displayHeight;
+      return o.x + wide >= v.x - 64 && o.x - wide <= v.right + 64 && o.y + high >= v.y - 64 && o.y - high <= v.bottom + 64;
+    });
+  }
+
+  covered(x: number, y: number, ground: number): boolean {
+    if (this.boxed !== this.frame) this.readBoxes();
+    const ax = Math.floor(x * ART);
+    const ay = Math.floor(y * ART);
+    const bodies = this.bodiesAt(x, y, ground);
+    if (!bodies) {
+      const step = COVER_LATTICE_ART_PX;
+      const left = Math.floor(ax / step) * step;
+      const top = Math.floor(ay / step) * step;
+      const first = this.corner(left, top, ground);
+      if (first !== undefined && this.corner(left + step, top, ground) === first && this.corner(left, top + step, ground) === first && this.corner(left + step, top + step, ground) === first) return first;
+    }
+    return this.at(ax, ay, ground, bodies);
+  }
+
+  /** the land's answer at a lattice corner; none where a body stands over the corner, for the answer there is not the land's */
+  private corner(ax: number, ay: number, ground: number): boolean | undefined {
+    // a kept answer was asked with no body over it, and holds whoever stands there now: the speck itself is under none
+    const got = this.kept.get(`${ground},${ax},${ay}`);
+    if (got && this.frame < got.until) return got.covered;
+    return this.bodiesAt((ax + 0.5) / ART, (ay + 0.5) / ART, ground) ? undefined : this.at(ax, ay, ground, '');
+  }
+
+  /** what of the bodies nearer than `ground` decides the pixels at the point: empty over the land alone */
+  private bodiesAt(x: number, y: number, ground: number): string {
+    let bodies = '';
+    for (const b of this.boxes) {
+      const { o } = b;
+      if (x < b.left || x >= b.right || y < b.top || y >= b.bottom || o.depth <= ground) continue;
+      bodies += b.shows ??= `|${Math.floor(b.left * ART)},${Math.floor(b.top * ART)},${o.texture.key},${o.frame.name},${o.flipX},${o.alpha >= 0.5}`;
+    }
+    return bodies;
+  }
+
+  /** the answer for one art px, asked at its middle and kept */
+  private at(ax: number, ay: number, ground: number, bodies: string): boolean {
+    const key = `${ground},${ax},${ay}${bodies}`;
+    const got = this.kept.get(key);
+    if (got && this.frame < got.until) return got.covered;
+    const covered = this.ask((ax + 0.5) / ART, (ay + 0.5) / ART, ground);
+    this.kept.set(key, { covered, until: this.frame + (bodies ? BODY_KEPT_FRAMES : COVER_KEPT_FRAMES) });
+    return covered;
+  }
 }
 
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
@@ -44,15 +207,46 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
   const g = tex.getContext();
   const half = size / 2;
   const [core, halo] = spec.glow.ink;
+  const { sheen } = spec.glow;
   const css = (c: number, a: number): string => `rgba(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255}, ${a})`;
-  const fill = g.createRadialGradient(half, half, 0, half, half, half);
-  fill.addColorStop(0, css(core, 1));
-  fill.addColorStop(spec.glow.core, css(core, 0.95));
-  fill.addColorStop((1 + spec.glow.core) / 2, css(halo, 0.35));
-  fill.addColorStop(1, css(halo, 0));
-  g.fillStyle = fill;
-  g.fillRect(0, 0, size, size);
-  const { heart } = spec.glow;
+  /** one round fade, its middle at (x, y) and `r` out, all in shares of the light's half */
+  const disc = ([x, y, r]: readonly [number, number, number]): void => {
+    const fill = g.createRadialGradient(x * half, y * half, 0, x * half, y * half, r * half);
+    fill.addColorStop(0, css(core, 1));
+    fill.addColorStop(spec.glow.core, css(core, 0.95));
+    fill.addColorStop((1 + spec.glow.core) / 2, css(halo, 0.35));
+    fill.addColorStop(1, css(halo, 0));
+    g.fillStyle = fill;
+    g.fillRect(0, 0, size, size);
+  };
+  for (const at of spec.glow.lobes ? LOBES : ([[1, 1, 1]] as const)) disc(at);
+  if (sheen !== undefined) {
+    const at = half * 0.7;
+    const light = g.createRadialGradient(at, at, 0, at, at, half * 0.7);
+    light.addColorStop(0, css(sheen, 0.55));
+    light.addColorStop(1, css(sheen, 0));
+    // only where the puff already is, so the highlight keeps its round edge
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = light;
+    g.fillRect(0, 0, size, size);
+    g.globalCompositeOperation = 'source-over';
+  }
+  const { heart, rays } = spec.glow;
+  if (rays !== undefined) {
+    // each ray is the round fade pressed thin, along one axis and then the other
+    for (const [sx, sy] of [[1, 0.16], [0.16, 1]] as const) {
+      g.save();
+      g.translate(half, half);
+      g.scale(sx, sy);
+      const ray = g.createRadialGradient(0, 0, 0, 0, 0, half);
+      ray.addColorStop(0, css(rays, 1));
+      ray.addColorStop(0.5, css(rays, 0.85));
+      ray.addColorStop(1, css(rays, 0));
+      g.fillStyle = ray;
+      g.fillRect(-half, -half, size, size);
+      g.restore();
+    }
+  }
   if (heart) {
     // solid over its own width, then one screen px of soft edge
     const r = (heart.across * TEXELS) / ART / 2;
@@ -69,15 +263,20 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
 
 export class PaintedAir {
   private readonly rng = seeded(1307);
+  /** the sources' own draws, so a fire lit or put out leaves the ambient air's as they were */
+  private readonly sourceRng = seeded(1308);
+  private readonly sourced = new Map<string, Kind>();
   private readonly mote: Kind;
   private readonly dust: Kind;
   private readonly fly: Kind;
+  private readonly cover: CoverLookup;
 
   constructor(
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
-    private readonly covered: (x: number, y: number, ground: number) => boolean,
+    covered: (x: number, y: number, ground: number) => boolean,
   ) {
+    this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
     const kind = (spec: AirSpec, rate: { every: number; cap: number }): Kind => {
       bake(scene, spec);
@@ -90,18 +289,55 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const k of [this.mote, this.dust, this.fly]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.mote, this.dust, this.fly, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
   }
 
-  step({ time, view, night, shaft }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources }: AirNow): void {
+    this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     this.draw(this.mote, time, !night, inView);
     this.draw(this.fly, time, night, inView);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
+    this.stepSources(time, view, darkness, sources);
   }
 
-  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number]): void {
+  private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
+    const here = new Set<string>();
+    for (const s of sources) {
+      if (s.x < view.x - OUT_OF_VIEW || s.x > view.x + view.width + OUT_OF_VIEW || s.y < view.y - OUT_OF_VIEW || s.y > view.y + view.height + OUT_OF_VIEW) continue;
+      here.add(s.key);
+      let kind = this.sourced.get(s.key);
+      if (!kind || kind.spec !== s.spec) {
+        if (kind) for (const img of kind.imgs) img?.destroy();
+        bake(this.scene, s.spec);
+        // a burst already given before the source came into view is not given again
+        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq };
+        this.sourced.set(s.key, kind);
+      }
+      kind.flight.rate = s.rate;
+      const spot = (): [number, number, number] => [s.x, s.y, s.ground];
+      if (s.burst && s.burst.seq !== kind.seq) {
+        kind.seq = s.burst.seq;
+        kind.flight.burst(time, s.burst.n, spot);
+      }
+      this.draw(kind, time, s.emitting, spot, darkness);
+    }
+    // a source gone or out of view lets what it sent up live out, then its images go
+    for (const [key, kind] of this.sourced) {
+      if (here.has(key)) continue;
+      this.draw(kind, time, false, () => [0, 0, 0], darkness);
+      if (kind.flight.alive(time)) continue;
+      for (const img of kind.imgs) img?.destroy();
+      this.sourced.delete(key);
+    }
+  }
+
+  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
     flight.step(time, emitting, spot);
+    // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
+    // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
+    const lit = spec.lit && (darkness === undefined || darkness > 0.15);
+    const dusk = spec.dusk && duskShade(spec.dusk, darkness ?? 0);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
       const now = piece && pieceAt(piece, spec, time);
@@ -111,16 +347,19 @@ export class PaintedAir {
         continue;
       }
       if (!img) {
-        img = imgs[i] = this.scene.add.image(0, 0, spec.key).setScale(1 / TEXELS);
+        img = imgs[i] = this.scene.add.image(0, 0, spec.key);
         // a medium moves by the screen's pixels: never rounded to a coarser grid
         img.vertexRoundMode = 'off';
         if (spec.glow.add) img.setBlendMode(Phaser.BlendModes.ADD);
       }
+      if (piece.tint !== undefined) img.setTint(piece.tint);
+      else if (dusk) img.setTint(dusk.tint);
       img
         .setPosition(now.x, now.y)
-        .setAlpha(now.alpha)
-        .setDepth(spec.lit ? LIT_DEPTH : spec.byRow ? rowDepth(piece.ground) : piece.ground)
-        .setVisible(!spec.lit || !this.covered(now.x, now.y, piece.ground));
+        .setScale(now.scale / TEXELS)
+        .setAlpha(now.alpha * (dusk?.alpha ?? 1))
+        .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
+        .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }
   }
 }

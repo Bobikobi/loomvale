@@ -2,21 +2,23 @@ import { describe, expect, test } from 'vitest';
 import emittersFile from '../painted/valley-v1.emitters.json';
 import piecesFile from '../painted/valley-v1.pieces.json';
 import { existsSync } from 'node:fs';
-import { drawsLight, lampHeads, parseEmitters } from '../src/painted-emitters';
+import { chimneyTops, drawsLight, lampHeads, parseEmitters } from '../src/painted-emitters';
 import { parsePieces } from '../src/painted-pieces';
 import { PLACED, TYPED } from './valley-lamps';
 
+const PLACED_HOUSE = { i: 18, x0: 300, y0: 200 };
 const emitters = parseEmitters(emittersFile, 'valley-v1')!;
 const pieces = parsePieces(piecesFile, 'valley-v1')!;
 
 describe('the valley\'s emitters (objlib step 2)', () => {
   test('the file is the land\'s: 9 lamps, each of a piece the pieces file names, the light\'s point inside its lit box', () => {
     expect(emitters).toBeDefined();
-    expect(Object.keys(emitters.emitters)).toHaveLength(9);
+    const lamps = Object.entries(emitters.emitters).filter(([, list]) => list.some((e) => e.row === 'lamp'));
+    expect(lamps).toHaveLength(9);
     const named = new Set(Object.values(pieces.pieces));
     for (const [id, list] of Object.entries(emitters.emitters)) {
       expect(named.has(id), id).toBe(true);
-      for (const e of list) {
+      for (const e of list.filter((r) => r.row === 'lamp')) {
         expect(e).toMatchObject({ row: 'lamp', drawn: 'lit' });
         const [bx, by, bw, bh] = e.box;
         expect(e.at[0] >= bx && e.at[0] < bx + bw && e.at[1] >= by && e.at[1] < by + bh, `${id} at ${e.at} in box ${e.box}`).toBe(true);
@@ -50,16 +52,29 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     expect(existsSync(new URL('../src/painted-shine.json', import.meta.url))).toBe(false);
   });
 
-  test('a file that is not the land\'s, or whose light has a shape the reader does not know, is refused', () => {
+  test('a file that is not the land\'s is refused', () => {
     expect(parseEmitters(emittersFile, 'other')).toBeUndefined();
     expect(parseEmitters({ format: 2, scene: 'valley-v1', emitters: {} })).toBeUndefined();
-    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { nothex: [] } })).toBeUndefined();
+    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: [] })).toBeUndefined();
     const id = Object.keys(emitters.emitters)[0]!;
     const e = emitters.emitters[id]![0]!;
-    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [{ ...e, row: 'sun' }] } })).toBeUndefined();
-    expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [{ ...e, at: [1.5, 2] }] } })).toBeUndefined();
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] } })).toBeDefined();
     expect(parseEmitters({ format: 1, scene: 'valley-v1', emitters: { [id]: [e] }, order: [id] })).toBeDefined();
+  });
+
+  test('a row of a kind or shape the reader does not know costs itself alone, never the lamps', () => {
+    const [first, second] = Object.keys(emitters.emitters) as [string, string];
+    const e = emitters.emitters[first]![0]!;
+    const bad = [{ ...e, row: 'sun' }, { ...e, at: [1.5, 2] }, { ...e, drawn: 'glowing' }, null];
+    const read = parseEmitters({ ...emittersFile, emitters: { ...emittersFile.emitters, [first]: [e, ...bad], nothex: [e], ffffffffffff: 'not a list' } }, 'valley-v1')!;
+    expect(read.emitters[first]).toEqual([e]);
+    expect(Object.keys(read.emitters).sort()).toEqual(Object.keys(emitters.emitters).sort());
+    expect(lampHeads(read, pieces, PLACED)).toEqual(TYPED);
+    // a piece whose rows are all unknown is not listed, and nothing else moves
+    const without = parseEmitters({ ...emittersFile, emitters: { ...emittersFile.emitters, [second]: [{ ...e, row: 'sun' }] } }, 'valley-v1')!;
+    expect(without.emitters[second]).toBeUndefined();
+    expect(lampHeads(without, pieces, PLACED)).toHaveLength(8);
+    expect(without.order).toHaveLength(8);
   });
 
   test('a stale or malformed order never costs the lights: it is trimmed to the file\'s own pieces, once each', () => {
@@ -82,5 +97,23 @@ describe('the pieces that are a lamp\'s post (#1204, the lamp line)', () => {
     expect(drawsLight(emitters, pieces, 24)).toBe(false);
     expect(drawsLight(undefined, pieces, lit[0]!)).toBe(false);
     expect(drawsLight(emitters, undefined, lit[0]!)).toBe(false);
+  });
+});
+
+describe('a chimney row (the painted air\'s smoke, #1307)', () => {
+  const house = pieces.pieces['18']!;
+  const chimney = { row: 'chimney', box: [10, 4, 8, 4], at: [14, 4], foot: 90, foot_piece: 92, drawn: 'dark' };
+  const read = parseEmitters({ ...emittersFile, emitters: { ...emittersFile.emitters, [house]: [chimney] } }, 'valley-v1')!;
+
+  test('is read, and lists each placed house\'s top with its own ground row, in scene px', () => {
+    const at = PLACED_HOUSE;
+    expect(chimneyTops(read, pieces, [at])).toEqual([[at.x0 + 14, at.y0 + 4, at.y0 + 90]]);
+    expect(chimneyTops(emitters, pieces, PLACED)).toEqual([]);
+    expect(chimneyTops(undefined, pieces, [at])).toEqual([]);
+  });
+
+  test('gives no light: the house is no lamp post and the lamps are as before', () => {
+    expect(drawsLight(read, pieces, 18)).toBe(false);
+    expect(lampHeads(read, pieces, [...PLACED, PLACED_HOUSE])).toEqual(TYPED);
   });
 });
