@@ -8,8 +8,7 @@ import { ATTRIBUTE_LABEL, ATTRIBUTE_TEXT } from '../text';
 import { say } from './dialog';
 import { gameServer, offerSignup } from './signup';
 import { landscapeOnFirstStart, releaseLandscape, requestLandscape } from './orient';
-import type { PublicState } from '@game/kernel';
-import { ownFigure } from '../figure-base';
+import { raceFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import type { UI } from './ui';
 import './race-body.css';
@@ -229,8 +228,8 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       const drawCards = () =>
         cards.replaceChildren(
           ...races.map(([id, st]) => {
-            // the figure the valley spawns for this race and look, by the world's own rule (`ownFigure`): the window shows what she will be
-            const fig = ownFigure(b, { player: { race: id, look, worn: {} } } as unknown as PublicState, !!app.painted, window.location.search);
+            // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be
+            const fig = raceFigure(b, id, look, kitFeet, window.location.search);
             return h(
               'button',
               {
