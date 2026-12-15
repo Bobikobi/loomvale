@@ -126,6 +126,14 @@ export function chase(s: Chaser | undefined, target: readonly [number, number], 
   return { at, heading, speed, seen: [target[0], target[1]], targetSpeed };
 }
 
+/**
+ * A world coordinate rounded to a whole device pixel at the camera's `zoom` (device px a world px): an animal's place is free at the screen's pixel,
+ * never on the art grid (the owner, 15.12: movement is free, the drawing stays in art pixels). Same rule as the figure's (free-place `deviceAt`).
+ */
+export function atDevice(v: number, zoom: number): number {
+  return Math.round(v * zoom) / zoom;
+}
+
 /** Whether the drawn body is moving enough to show a walk. */
 export function moving(s: Chaser): boolean {
   return s.speed > 0.08;

@@ -179,8 +179,8 @@ describe("a walk is never drawn faster than the kind's paws hold the ground", ()
     return { peak, lag };
   };
 
-  it('the cap is the paw step times the pose cap over a tile: the roe 2.34 tiles/s, the wolf 2.93, a kind with no planted step none', () => {
-    expect(walkCap('core/roe')).toBeCloseTo(150 / 64, 6);
+  it('the cap is the paw step times the pose cap over a tile: the roe 2.5 tiles/s (the two-tile think of the kernel), the wolf 2.93, a kind with no planted step none', () => {
+    expect(walkCap('core/roe')).toBeCloseTo(160 / 64, 6);
     expect(walkCap('core/wolf')).toBeCloseTo(187.5 / 64, 6);
     expect(walkCap('core/hare')).toBeUndefined();
     expect(walkCap('core/sparrow')).toBeUndefined();
@@ -193,24 +193,23 @@ describe("a walk is never drawn faster than the kind's paws hold the ground", ()
     expect(lag).toBeLessThanOrEqual(LEASH + 1e-9);
   });
 
-  it('the cap holds for as long as the leash has room; on a long leg the leash is reached and the clamp pins the body to the kernel: the known limit', () => {
+  it("the roe's cap is the kernel's two-tile think, so on a long leg the leash is never reached and the body is never pinned to the kernel: its paws hold the ground the whole leg", () => {
     const card = CARDS['core/roe']!;
     const cap = walkCap('core/roe')!;
+    expect(cap).toBeGreaterThanOrEqual(2.5 - 1e-9);
     let s: Chaser = restAt([0, 0]);
     let x = 0;
-    let reached = -1;
     let prev = 0;
-    for (let ms = 0; ms < 6000; ms += 1000 / 30) {
+    let worst = 0;
+    for (let ms = 0; ms < 8000; ms += 1000 / 30) {
       x += 2.5 / 30;
       s = chase(s, [x, 0], 1000 / 30, card, undefined, cap);
       const drawn = (s.at[0] - prev) * 30;
       prev = s.at[0];
-      const lag = x - s.at[0];
-      if (reached < 0 && lag >= LEASH - 1e-6) reached = ms;
-      if (reached < 0) expect(drawn).toBeLessThanOrEqual(cap + 1e-6);
+      worst = Math.max(worst, x - s.at[0]);
+      expect(drawn).toBeLessThanOrEqual(cap + 1e-6);
     }
-    expect(reached).toBeGreaterThan(500);
-    expect(reached).toBeLessThan(3000);
+    expect(worst).toBeLessThan(LEASH - 0.02);
   });
 
   it('with no cap the same body runs at the target speed (a run is not held to the paws)', () => {

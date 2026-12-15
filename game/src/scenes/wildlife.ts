@@ -12,7 +12,7 @@ import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
 import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet, wildRuns } from '../wild-view';
-import { CARDS, type Chaser, chase, moving, viewDir, walkCap } from '../wild-motion';
+import { atDevice, CARDS, type Chaser, chase, moving, viewDir, walkCap } from '../wild-motion';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -118,7 +118,7 @@ export class WildLife {
       const y = (pose.at[1] + 1) * T;
       let dip = pose.pose === 'lowered';
       if ('sheets' in lookOf) dip = this.dress(d, a.kind, a.c, pose, now, x, y, look);
-      else d.spr.setPosition(Math.round(x), Math.round(y + (dip ? 0.75 : 0)));
+      else d.spr.setPosition(atDevice(x, this.scene.cameras.main.zoom), atDevice(y + (dip ? 0.75 : 0), this.scene.cameras.main.zoom));
       setRel(d.spr, 1, dip ? 0.91 : 1);
       d.spr.setDepth(Math.round((pose.at[1] + 1) * T)).setVisible(true);
     }
@@ -193,9 +193,9 @@ export class WildLife {
     d.stride = step ? strideOn(d.stride, [x, y], now, step, baseOf(d.spr)) : undefined;
     const frame = d.stride ? creatureFrame(d.stride.poses * found.frame_ms, found) : creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick });
     d.spr.setFrame(frame).setFlipX(found.flip);
-    // a quarter of a world unit is one art pixel: the image is placed on that grid
-    const at4 = (v: number) => Math.round(v * 4) / 4;
-    d.spr.setPosition(at4(creatureX(x, found, baseOf(d.spr))), at4(y + (dip ? 0.75 : 0)));
+    // the place is free at the screen's pixel; the drawing stays on the art grid (the owner, 15.12: free motion, a body drawn in art pixels)
+    const zoom = this.scene.cameras.main.zoom;
+    d.spr.setPosition(atDevice(creatureX(x, found, baseOf(d.spr)), zoom), atDevice(y + (dip ? 0.75 : 0), zoom));
     return dip;
   }
 }
