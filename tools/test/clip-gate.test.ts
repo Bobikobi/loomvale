@@ -160,6 +160,64 @@ describe('a wild animal on the clip gate (the manager, 15.12)', () => {
   });
 });
 
+// A sparrow's take-off as the valley recorder measures it (15.12): the escape path the kernel sampled, the path the clip drew, and the lift through the two lead poses.
+const TAKE_OFF: ClipMeta = {
+  body: 'core/sparrow', elev_deg: CAMERA_DEG, art_px_scale: 1, view: 'side', poses: 6, cycle_ms: 300, facings: 4,
+  compare: 'the same take-off with ?birdflight=off: the faster walk, same build, seed and hour',
+  heading_samples: [{ heading_deg: 0, facing_deg: 0 }, { heading_deg: 180, facing_deg: 180 }],
+  flight: {
+    lead_poses: 2, frame_ms: 75, sample_ms: 33.3, standing_height_art_px: 21,
+    path: { travel_art_px: 192, span_ms: 800 },
+    shown: { travel_art_px: 192, span_ms: 800 },
+    contact: { brace_lift_art_px: 0, push_start_lift_art_px: 0, push_end_lift_art_px: 21, ground_off_path_art_px: 0 },
+  },
+};
+const flight = (patch: Partial<NonNullable<ClipMeta['flight']>>): ClipMeta => ({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, ...patch } });
+const line = (meta: ClipMeta, id: string) => checkMeta(meta).find((c) => c.id === id);
+
+describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', () => {
+  test('a take-off held to the sampled escape path passes, and is not held to the walk step', () => {
+    expect(failed(TAKE_OFF)).toEqual([]);
+    expect(line(TAKE_OFF, 'pace')).toBeUndefined();
+    expect(line(TAKE_OFF, 'ground-speed')).toBeUndefined();
+  });
+  test('the airborne frames have no foot-slip or foot-drift line: not applicable, said to be airborne', () => {
+    for (const id of ['foot-slip', 'foot-drift']) {
+      expect(line(TAKE_OFF, id)).toMatchObject({ info: true, pass: true, value: 'not applicable' });
+      expect(line(TAKE_OFF, id)?.bar).toContain('airborne');
+    }
+  });
+  test('the displayed horizontal travel is held to the sampled path, within the pace tolerance and one art px', () => {
+    expect(line(TAKE_OFF, 'flight-travel')).toMatchObject({ pass: true });
+    expect(failed(flight({ shown: { travel_art_px: 192 * 1.02 + 0.5, span_ms: 800 } }))).toEqual([]);
+    expect(failed(flight({ shown: { travel_art_px: 160, span_ms: 800 } }))).toEqual(['flight-travel']);
+    expect(failed(flight({ shown: { travel_art_px: 230, span_ms: 800 } }))).toEqual(['flight-travel']);
+  });
+  test('the displayed timing is held to the sampled path, within the pace tolerance and one sample', () => {
+    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 800 + 16 + 33 } }))).toEqual([]);
+    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 1100 } }))).toEqual(['flight-timing']);
+    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 500 } }))).toEqual(['flight-timing']);
+  });
+  test('the brace stands on the ground: a lift at the brace fails', () => {
+    expect(failed(flight({ contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: 3 } }))).toEqual(['flight-ground']);
+  });
+  test('the toe push starts from the ground and ends one standing height up, its shadow on the path', () => {
+    const c = TAKE_OFF.flight!.contact;
+    expect(failed(flight({ contact: { ...c, push_start_lift_art_px: 4 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 12 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 22 } }))).toEqual([]);
+    expect(failed(flight({ contact: { ...c, ground_off_path_art_px: 6 } }))).toEqual(['flight-ground']);
+  });
+  test('a flight meta that leaves a number out fails, it is never read as zero', () => {
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, path: undefined as never } })).toContain('flight-travel');
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: undefined as never } } })).toContain('flight-ground');
+  });
+  test('a bird clip with no flight block keeps the walk bars: a take-off cannot pass as a walk', () => {
+    const { flight: _, ...walk } = TAKE_OFF;
+    expect(failed({ ...walk, pace_ms_per_tile: 200, ground_speed_art_px_per_s: 320 })).toEqual(['pace', 'ground-speed']);
+  });
+});
+
 describe('an in-place front or back walk (the manager, 13.12; amends the slip ruling of 2026-12-08)', () => {
   test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the two foot lines: the strict bar is the default', (k) => {
     expect(failed(R7[k])).toEqual(['foot-slip', 'foot-drift']);
