@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -114,6 +114,47 @@ describe('the meta checks', () => {
     expect(bad(1280, 720, 12)).toEqual(['frame-size']);
     expect(bad(1920, 1080, 4)).toEqual(['length']);
     expect(bad(1920, 1080, 20)).toEqual(['length']);
+  });
+});
+
+describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G of the torch walk left the bottom from frame 9)', () => {
+  const full = { width: 1920, height: 1080, seconds: 12 };
+  const feet = (...points: [number, number, number][]): ClipMeta => ({ ...wolf(), subject_feet_px: points.map(([frame, x, y]) => ({ frame, x, y })) });
+
+  test('a subject whose feet leave the frame at frame 9 fails, naming that frame and its point', () => {
+    const walk = feet([0, 960, 600], [4, 960, 800], [9, 960, 1012], [10, 960, 1040]);
+    expect(checkFraming(walk, full)).toMatchObject({ id: 'framing', pass: false, value: 'frame 9 at (960,1012) is outside the middle 60% (y 216-864)' });
+  });
+
+  test('a point past the side names the x band, and the edge of the band still passes', () => {
+    expect(checkFraming(feet([2, 1600, 540]), full)).toMatchObject({ pass: false, value: 'frame 2 at (1600,540) is outside the middle 60% (x 384-1536)' });
+    expect(checkFraming(feet([0, 384, 216], [1, 1536, 864]), full).pass).toBe(true);
+  });
+
+  test('every point inside passes', () => {
+    expect(checkFraming(feet([0, 960, 540], [9, 900, 850], [20, 1000, 300]), full)).toMatchObject({ id: 'framing', pass: true });
+  });
+
+  test('a meta without the field, or with an empty list, fails and says what the recorder must write', () => {
+    const why = "no subject_feet_px in the meta: the recorder writes the subject's feet point per sampled frame";
+    expect(checkFraming(wolf(), full)).toMatchObject({ pass: false, value: why });
+    expect(checkFraming(feet(), full)).toMatchObject({ pass: false, value: why });
+    expect(checkFraming(undefined, full)).toMatchObject({ pass: false, value: why });
+  });
+
+  test('a point that is not a number fails, it does not pass for being unreadable', () => {
+    const odd = { ...wolf(), subject_feet_px: [{ frame: 3, x: 'left', y: 500 }] } as unknown as ClipMeta;
+    expect(checkFraming(odd, full).pass).toBe(false);
+  });
+
+  test('a clip in which no body walks passes as n/a, with or without the field', () => {
+    expect(checkFraming({ ...wolf(), body: 'none' }, full)).toMatchObject({ pass: true, value: 'n/a' });
+    expect(checkFraming(undefined, full, 'none')).toMatchObject({ pass: true, value: 'n/a' });
+  });
+
+  test("the bar is the clip's own size", () => {
+    expect(checkFraming(feet([0, 140, 50]), { width: 160, height: 90, seconds: 3 }).pass).toBe(false);
+    expect(checkFraming(feet([0, 80, 45]), { width: 160, height: 90, seconds: 3 }).pass).toBe(true);
   });
 });
 
@@ -294,7 +335,7 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
   test('a small short clip fails on its size and length, and leaves a record and a sheet of twelve frames', () => {
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=10:duration=3', '-pix_fmt', 'yuv420p', clip]);
     const meta = join(dir, 'meta.json');
-    writeFileSync(meta, JSON.stringify(wolf()));
+    writeFileSync(meta, JSON.stringify({ ...wolf(), subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     expect(main([clip, '--meta', meta])).toBe(1);
     log.mockRestore();
