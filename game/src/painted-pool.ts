@@ -24,7 +24,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { keepKeyOf, type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -558,7 +558,11 @@ export class PaintedPool {
           const had = this.casterTex[slots[c]!];
           // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
           const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying);
-          const sKey = `${lightKey}${shadeKey}`;
+          // the shades it stands in take its texture only through the share each light keeps per texel (bodyKeep), so a shade that moves without changing that share lights it no more than a
+          // still one: the key holds the share's own hash once the piece's raster is laid for this place (until then, the shades' own keys, which can only light it again too often)
+          const heldKey = on.length && had?.raster && had.place === casterKeys[c] ? keepKeyOf(bodyKeep(had.raster, steady.all.length, on)) : undefined;
+          const shadePart = heldKey ?? shadeKey;
+          const sKey = `${lightKey}${shadePart}`;
           const fresh = had?.shown === this.shownOf(cs, casterKeys[c]!, sKey) && had.raster;
           if (!fresh && steadyLeft <= 0) {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
@@ -571,8 +575,8 @@ export class PaintedPool {
               this.counters.steadyFill++;
               // why it is lit again (a proof rig's counters): its place, the lights that reach it, the shades it stands in, or something else (the hour, a cover)
               const was = this.steadyWas.get(slots[c]!);
-              this.counters[!was ? 'whyNew' : was.place !== casterKeys[c] ? 'whyPlace' : was.light !== lightKey ? 'whyLight' : was.shade !== shadeKey ? 'whyShade' : 'whyOther']++;
-              this.steadyWas.set(slots[c]!, { place: casterKeys[c]!, light: lightKey, shade: shadeKey });
+              this.counters[!was ? 'whyNew' : was.place !== casterKeys[c] ? 'whyPlace' : was.light !== lightKey ? 'whyLight' : was.shade !== shadePart ? 'whyShade' : 'whyOther']++;
+              this.steadyWas.set(slots[c]!, { place: casterKeys[c]!, light: lightKey, shade: shadePart });
             }
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on);
           }

@@ -1243,6 +1243,19 @@ export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 
   return keep;
 }
 
+/** A key for the share each light keeps per texel (`bodyKeep`): none where no shade touches the body, else a hash of every share (two shares that differ never key alike by chance in practice: two 32-bit hashes over the whole array, and a body is filled again at the next change). */
+export function keepKeyOf(keep: Float32Array | undefined): string {
+  if (!keep) return '';
+  const w = new Uint32Array(keep.buffer, keep.byteOffset, keep.length);
+  let a = 2166136261;
+  let b = 5381;
+  for (let i = 0; i < w.length; i++) {
+    a = Math.imul(a ^ w[i]!, 16777619);
+    b = Math.imul(b, 33) ^ w[i]!;
+  }
+  return `;k${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}.${keep.length}`;
+}
+
 /** Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. */
 export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot'>, s: Pick<HerShade, 'x' | 'y' | 'w' | 'h'>): boolean {
   return r.foot >= s.y && r.foot < s.y + s.h && r.x < s.x + s.w && r.x + r.w > s.x;

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { FALLOFF, type Sun } from '../src/cast';
 import { HER_SHADOW, SHARE_STEPS, herSuns } from '../src/her-shadow';
 import { PAINTED_POOL } from '../src/light';
-import { type CasterRaster, type HerShade, bodyKeep, casterLut, casterTexel, herShade, standsIn, liftTable, shadeLut, shadePatch, spreadShade } from '../src/pool-casters';
+import { type CasterRaster, type HerShade, bodyKeep, keepKeyOf, casterLut, casterTexel, herShade, standsIn, liftTable, shadeLut, shadePatch, spreadShade } from '../src/pool-casters';
 
 // Her night shadow laid in the pool's own light (track #1204, the manager's ruling A of 12.12): her shadow takes the light that casts it away inside that light's box,
 // so the near half reads as dark as the pool is bright, never as a multiply under the pool's lift.
@@ -233,5 +233,24 @@ describe('the shade spread is the Gaussian scatter, in fewer steps', () => {
     a[5] = 0.75;
     expect(Array.from(spreadShade(a, band, 4, 3, 0.05))).toEqual(Array.from(a));
     expect(spreadShade(new Float32Array(12), band, 4, 3, 1.8).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('a piece is keyed by the share her shadow leaves it, not by the shadow (#1204, F)', () => {
+  const piece = { x: 205, y: 104, w: 4, h: 4, foot: 108, mask: new Uint8Array(16).fill(1) };
+  const shadeAt = (x: number): HerShade => ({ x, y: 100, w: 20, h: 10, s: new Uint8Array(200).fill(SHARE_STEPS) });
+  test('a shade that moves and still covers the whole piece leaves the same key; one that stops covering it changes it', () => {
+    const key = (x: number) => keepKeyOf(bodyKeep(piece, 2, [{ li: 1, sh: shadeAt(x) }]));
+    expect(key(200)).toBe(key(198));
+    expect(key(200)).not.toBe('');
+    // the shade's left edge now past the piece's columns: no texel is touched
+    expect(key(215)).toBe('');
+  });
+  test('one texel of the share changing changes the key', () => {
+    const a = bodyKeep(piece, 2, [{ li: 1, sh: shadeAt(200) }])!;
+    const b = new Float32Array(a);
+    b[5] = 0.5;
+    expect(keepKeyOf(a)).not.toBe(keepKeyOf(b));
+    expect(keepKeyOf(undefined)).toBe('');
   });
 });
