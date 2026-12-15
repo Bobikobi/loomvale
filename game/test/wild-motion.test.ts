@@ -61,7 +61,7 @@ const BACK: [number, number][] = [[0, 0], [4, 0], [0, 0]];
 describe('the wild motion chaser', () => {
   for (const kind of Object.keys(CARDS)) {
     const card = CARDS[kind]!;
-    const v = kind === 'core/hare' || kind === 'core/roe' || kind === 'core/wolf' ? WALK_TILES_PER_S : WALK_TILES_PER_S;
+    const v = WALK_TILES_PER_S;
     describe(kind, () => {
       it('stays within the leash on an L-corner and on a reversal', () => {
         expect(run(card, LCORNER, v).leash).toBeLessThanOrEqual(LEASH + 1e-9);
