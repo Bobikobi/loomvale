@@ -209,7 +209,7 @@ function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, 
         const half = canvasOf(a!.width, a!.height);
         if (!half) return undefined;
         yield* paint(half[1], a!, b!, c!, s, info.w, info.h, 0.5);
-        normals.give(out, half[0]);
+        yield* normals.giveSteps(out, half[0]);
         return out;
       })());
     });

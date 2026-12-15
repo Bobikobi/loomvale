@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -561,6 +561,27 @@ describe("a painted land's pieces as casters (#1204 step 4c)", () => {
     const r = rasterCaster({ bx: 0, by: 0, bw: w, bh: w, cutX: 0, cutY: 0, cutW: w, cutH: w, flipX: false, footY: w }, maps, 1, 0, 0);
     expect(r.n[(3 * r.w + 3) * 3]!).toBeLessThan(-0.5);
     expect(r.n[(3 * r.w + 4) * 3]!).toBeGreaterThan(0.5);
+  });
+
+  test('the colours read in slices are the colours read whole, and the slices are bounded (the held torch spreads a sheet over frames)', () => {
+    const n = 300000;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([(i * 7) & 255, (i >> 4) & 63, (i >> 9) & 31, 255], i * 4);
+    const whole = coloursOf(rgba, n)!;
+    const steps = coloursSteps(rgba, n, 65536);
+    let slices = 0;
+    let got;
+    for (;;) {
+      const r = steps.next();
+      if (r.done) {
+        got = r.value!;
+        break;
+      }
+      slices++;
+    }
+    expect(slices).toBe(4);
+    expect(Array.from(got.idx)).toEqual(Array.from(whole.idx));
+    expect(Array.from(got.pal)).toEqual(Array.from(whole.pal));
   });
 
   test('a painted picture with more colours than a palette holds keeps each one within 4 levels', () => {

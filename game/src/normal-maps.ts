@@ -8,7 +8,7 @@
  */
 import type * as Phaser from 'phaser';
 
-import { type SheetMaps, coloursOf } from './pool-casters';
+import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -122,7 +122,18 @@ export class NormalMaps {
     this.adopt(key, map);
   }
 
+  /** The same, in steps (a sheet's pictures read, its alpha, its colours, each in slices) for a caller that spreads it over frames (held-torch.ts). */
+  *giveSteps(key: string, map: HTMLCanvasElement): Generator<void> {
+    this.counts.asked++;
+    yield* this.adoptSteps(key, map);
+  }
+
   private adopt(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): void {
+    const steps = this.adoptSteps(key, img, mask);
+    while (!steps.next().done);
+  }
+
+  private *adoptSteps(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): Generator<void> {
     if (!this.textures.exists(key)) {
       this.counts.failed++;
       return;
@@ -130,17 +141,32 @@ export class NormalMaps {
     const tex = this.textures.get(key);
     const sheet = tex.getSourceImage() as unknown as CanvasImageSource & { width: number; height: number };
     const n = pixelsOf(img);
+    yield;
     const a = pixelsOf(sheet);
+    yield;
     const e = mask ? pixelsOf(mask) : undefined;
     if (!n || !a || (mask && (e?.width !== a.width || e.height !== a.height))) {
       this.counts.failed++;
       return;
     }
     const alpha = new Uint8Array(a.width * a.height);
-    for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
+    for (let i = 0; i < alpha.length; i++) {
+      alpha[i] = a.data[i * 4 + 3]!;
+      if ((i + 1) % 262144 === 0) yield;
+    }
     // a sheet that is a light itself (a camp fire, a lamp): the pixels its mask marks show as drawn under the night's pool
     const glow = e ? maskBits(e.data, alpha.length) : undefined;
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours: coloursOf(a.data, alpha.length), glow });
+    const paint = coloursSteps(a.data, alpha.length);
+    let colours: SheetColours | undefined;
+    for (;;) {
+      const r = paint.next();
+      if (r.done) {
+        colours = r.value;
+        break;
+      }
+      yield;
+    }
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
     // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
     tex.setDataSource(img);
     this.img.set(key, img);

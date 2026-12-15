@@ -40,8 +40,11 @@ export interface SheetColours {
   pal: Uint8Array;
 }
 
-/** The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. */
-export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | undefined {
+/**
+ * The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. A generator that yields after each `chunk` pixels, so a
+ * caller can spread a big sheet over frames (held-torch.ts); `coloursOf` runs it whole.
+ */
+export function* coloursSteps(rgba: ArrayLike<number>, n: number, chunk = 65536): Generator<void, SheetColours | undefined> {
   const at = new Map<number, number>();
   const list: number[] = [];
   const wide = new Uint16Array(n);
@@ -55,10 +58,20 @@ export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | un
       list.push(c);
     }
     wide[i] = k;
+    if ((i + 1) % chunk === 0) yield;
   }
   const pal = new Uint8Array(list.length * 3);
   list.forEach((c, k) => pal.set([c >>> 16, (c >>> 8) & 0xff, c & 0xff], k * 3));
   return { idx: list.length <= 256 ? Uint8Array.from(wide) : wide, pal };
+}
+
+/** The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. */
+export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | undefined {
+  const steps = coloursSteps(rgba, n, Math.max(1, n));
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
 }
 
 /** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
