@@ -53,7 +53,13 @@ export function mergeClipTable(base: ClipTable | undefined, found: ClipTable, pr
   const gate_fails: ClipTable['gate_fails'] = { ...base.gate_fails };
   const held = new Set(Object.values(gate_fails).map((e) => JSON.stringify(numbersOfEntry(e))));
   for (const [k, e] of Object.entries(found.gate_fails)) {
-    if (k in gate_fails) { gate_fails[k] = e; continue; }
+    if (k in gate_fails) {
+      // the replaced entry's numbers are free again, the new ones are held (else a later key with the old numbers is dropped as a copy of an entry that no longer exists)
+      held.delete(JSON.stringify(numbersOfEntry(gate_fails[k]!)));
+      held.add(JSON.stringify(numbersOfEntry(e)));
+      gate_fails[k] = e;
+      continue;
+    }
     const key = JSON.stringify(numbersOfEntry(e));
     if (held.has(key)) continue;
     held.add(key);

@@ -297,6 +297,12 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
   test('the brace stands on the ground: a lift at the brace fails', () => {
     expect(failed(flight({ contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: 3 } }))).toEqual(['flight-ground']);
   });
+  test('a brace or a push start sunk below the ground fails as a lift does (the bar is two-sided, within one art px of the grid)', () => {
+    const c = TAKE_OFF.flight!.contact;
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: -30 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_start_lift_art_px: -30 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: -1 } }))).toEqual([]);
+  });
   test('the toe push starts from the ground and ends one standing height up, its shadow on the drawn path at every sample', () => {
     const c = TAKE_OFF.flight!.contact;
     expect(failed(flight({ contact: { ...c, push_start_lift_art_px: 4 } }))).toEqual(['flight-ground']);
