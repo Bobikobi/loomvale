@@ -114,6 +114,7 @@ import type { AirNow } from '../painted-air';
 import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
@@ -699,6 +700,8 @@ export class WorldScene extends Phaser.Scene {
   /** the threat telegraph's far and near beats, and its drawn bites (NEXT.md 12 c); made with the session's bundle */
   private telegraph: Telegraph | undefined;
   private bites: Bites | undefined;
+  /** the valley's fight on the night wolf: a client-local overlay, nothing it changes is saved or sent (fight-on.ts); none while `combat.enabled` is 0 */
+  private fightOn: FightOn | undefined;
   /** the leap's eye trail is drawn on one layer, cleared each frame (`trailEye`) */
   private trailGfx: Phaser.GameObjects.Graphics | undefined;
   /** the shadow casters of the drawn wolves, by their image: a leap raises the body and the shadow stays down (`Caster.lift`) */
@@ -882,7 +885,7 @@ export class WorldScene extends Phaser.Scene {
     cam.on(Phaser.Cameras.Scene2D.Events.POST_RENDER, () => {
       const reduced = document.documentElement.dataset.motion === 'reduced';
       if (this.fightWords.active) this.fightWords.update(performance.now(), reduced);
-      if (this.foeBars.active) this.foeBars.update(performance.now(), this.session?.state.player.fight?.foe, reduced);
+      if (this.foeBars.active) this.foeBars.update(performance.now(), this.fightOn?.foe ?? this.session?.state.player.fight?.foe, reduced);
     });
     cam.setBounds(0, 0, this.b.map.width * T, this.b.map.height * T);
     app.painted?.frame(cam);
@@ -935,6 +938,7 @@ export class WorldScene extends Phaser.Scene {
       sound.weather(0, 0, false);
       this.fightWords.clear();
       this.foeBars.clear();
+      this.fightOn?.dispose();
       this.labels.remove();
     });
     yield;
@@ -2773,6 +2777,8 @@ export class WorldScene extends Phaser.Scene {
     this.lastAt = [...session.pos];
     this.telegraph = new Telegraph(this.b);
     this.bites = new Bites(this.b);
+    this.fightOn?.dispose();
+    this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
     this.unbind = [
       session.on('busy', ({ verb, ms }) => {
         this.busyFrom = session.tick;
@@ -3055,6 +3061,50 @@ export class WorldScene extends Phaser.Scene {
     this.showPlayer(shown.found.key, shown.frame, shown.found.flip);
   }
 
+  /**
+   * One frame of the valley's fight: the host (fight-on.ts) steps the kernel's fight over a private copy of her state, and what it tells goes
+   * through the layers a told fight reaches: the blow's sound and flash, her clip, the words and the bar. The wolf's bite is the hazard's own (drawn
+   * as today), not the fight's. Display only: her saved state is never written.
+   */
+  private fightFrame(s: GameSession): void {
+    const fo = this.fightOn;
+    if (!fo) return;
+    const events = fo.frame(s.state, s.tick);
+    if (events.length === 0) return;
+    const now = performance.now();
+    this.hitBeat(events);
+    this.fightClips(events);
+    this.fightEffects(events);
+    this.fightWords.play(events, now);
+    this.foeBars.play(events, now);
+    for (const e of events) if (e.e === 'foe_fall') this.wolfCollapse(e.foe);
+  }
+
+  /**
+   * A felled wolf goes down and stays (game feel mend 10): the kit holds no fall frames for it, so a copy of its drawn frame sinks onto its feet in
+   * 120 ms (three frames at 25 a second), lies darkened and still for 1.1 s, then fades over 500 ms. Under reduced motion it lies as it was and fades.
+   * Its hazard is shut on this copy right after, which hides the sprite itself; the copy is the body.
+   */
+  private wolfCollapse(id: string): void {
+    const h = this.hazards.find((x) => x.rule?.id === id);
+    const spr = h?.spr;
+    if (!h || !spr?.visible) return;
+    const ghost = kitSprite(this, spr.x, spr.y, spr.texture.key, spr.frame.name).setOrigin(spr.originX, spr.originY).setScale(spr.scaleX, spr.scaleY).setFlip(spr.flipX, spr.flipY).setDepth(spr.depth);
+    const reduced = document.documentElement.dataset.motion === 'reduced';
+    // the live wolf goes on this very frame, its eye and glow with it: the copy is the one wolf from here on
+    spr.setVisible(false);
+    h.eyes?.setVisible(false);
+    h.halo?.setVisible(false);
+    h.gaze?.setVisible(false);
+    const done = (): void => void ghost.destroy();
+    const lie = reduced ? 0 : 120;
+    if (!reduced) {
+      this.tweens.add({ targets: ghost, scaleY: spr.scaleY * 0.4, scaleX: spr.scaleX * 1.08, duration: lie, ease: 'Quad.easeIn' });
+      ghost.setTint(0x8a8a8a);
+    }
+    this.tweens.add({ targets: ghost, alpha: 0, delay: lie + 1100, duration: 500, onComplete: done });
+  }
+
   /** The player's figure answers each outcome of the fight (#726) with the clip of its kind: display only, the kernel has already told it. */
   private fightClips(events: readonly GameEvent[]): void {
     for (const e of events) {
@@ -3270,6 +3320,7 @@ export class WorldScene extends Phaser.Scene {
     const real = Math.min(LONGEST_FRAME_MS, this.game.loop.rawDelta);
     s.advance(real);
     app.painted?.afterAdvance(s.tick);
+    this.fightFrame(s);
     const clears = this.drawMist(s, real);
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
@@ -4559,6 +4610,8 @@ export class WorldScene extends Phaser.Scene {
   /** Whether a predator is drawn now: by day it is away and only its den and tracks show (`wolfDrawnAt`). */
   private wolfShown(h: { rule?: Hazard; run?: Run }, s: GameSession): boolean {
     const chase = s.state.player.chase;
+    // a wolf that fell in the fight is drawn by its lying copy (`wolfCollapse`) alone: one wolf in every frame, though the hunt still names it
+    if (h.rule && this.fightOn?.fallen.has(h.rule.id)) return false;
     const awake = h.rule !== undefined && windowOpen(this.b, h.rule, s.tick);
     return wolfDrawnAt(awake, chase !== null && chase.hazard === h.rule?.id, h.run !== undefined);
   }
@@ -5973,6 +6026,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (this.room) return this.room.interact();
     if (!s || !this.canControl(s)) return;
+    // a wolf in the fight: the button strikes toward the way she faces, and the kernel decides whether it reaches
+    if (this.fightOn?.strike(facingStep(s.facing))) return;
     this.target(s)?.run();
   }
 
