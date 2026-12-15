@@ -666,12 +666,13 @@ export function waitForQuota(gh: Gh, floor = QUOTA_FLOOR, now: () => number = ()
   const [remaining = Number.NaN, reset = Number.NaN] = got.stdout.trim().split(/\s+/).map(Number);
   if (!Number.isFinite(remaining) || !Number.isFinite(reset) || remaining >= floor) return 0;
   const untilReset = Math.ceil(reset - now());
-  if (untilReset > MAX_QUOTA_WAIT_SECONDS + QUOTA_RESET_MARGIN_SECONDS) {
-    process.stderr.write(`GitHub core quota returned an invalid reset time (${untilReset}s ahead). Continuing without waiting.\n`);
-    return 0;
+  const cap = MAX_QUOTA_WAIT_SECONDS + QUOTA_RESET_MARGIN_SECONDS;
+  const seconds = Math.min(cap, Math.max(1, untilReset + QUOTA_RESET_MARGIN_SECONDS));
+  if (untilReset > cap) {
+    process.stderr.write(`GitHub core quota reset time looked wrong (${untilReset}s ahead); wait capped at ${seconds}s before the next upload batch\n`);
+  } else {
+    process.stderr.write(`GitHub core quota low (${remaining} left, floor ${floor}); waiting ${seconds}s for its reset before the next upload batch\n`);
   }
-  const seconds = Math.min(MAX_QUOTA_WAIT_SECONDS, Math.max(1, untilReset + QUOTA_RESET_MARGIN_SECONDS));
-  process.stderr.write(`GitHub core quota low (${remaining} left, floor ${floor}); waiting ${seconds}s for its reset before the next upload batch\n`);
   pacing.sleep(seconds);
   return seconds;
 }

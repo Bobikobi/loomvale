@@ -637,26 +637,38 @@ describe('the quota guard before an upload batch', () => {
     expect(waitForQuota(gh)).toBe(0);
   });
 
-  test.each([1e11, 7200])('rejects a quota reset %i seconds ahead without sleeping', (offset) => {
+  test.each([3606, 7200, 1e11])('caps a wait for a quota reset %i seconds ahead and reports it', (offset) => {
     const now = 1_800_000_000;
     const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => {});
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     try {
-      expect(waitForQuota(quotaGh(1499, now + offset), 1500, () => now)).toBe(0);
-      expect(sleep).not.toHaveBeenCalled();
-      expect(stderr).toHaveBeenCalledWith(expect.stringContaining('invalid reset time'));
+      expect(waitForQuota(quotaGh(1499, now + offset), 1500, () => now)).toBe(3605);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(3605);
+      expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/reset time looked wrong.*wait capped at 3605s/));
     } finally {
       stderr.mockRestore();
       sleep.mockRestore();
     }
   });
 
-  test('caps a quota wait at one hour including the reset buffer', () => {
+  test('retains the five-second margin for a reset one hour ahead', () => {
     const now = 1_800_000_000;
     const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => {});
     try {
-      expect(waitForQuota(quotaGh(1499, now + 3600), 1500, () => now)).toBe(3600);
-      expect(sleep).toHaveBeenCalledExactlyOnceWith(3600);
+      expect(waitForQuota(quotaGh(1499, now + 3600), 1500, () => now)).toBe(3605);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(3605);
+    } finally {
+      sleep.mockRestore();
+    }
+  });
+
+  test('waits one second for a past reset and skips a NaN reset', () => {
+    const now = 1_800_000_000;
+    const sleep = vi.spyOn(pacing, 'sleep').mockImplementation(() => {});
+    try {
+      expect(waitForQuota(quotaGh(1499, now - 10), 1500, () => now)).toBe(1);
+      expect(waitForQuota(quotaGh(1499, Number.NaN), 1500, () => now)).toBe(0);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(1);
     } finally {
       sleep.mockRestore();
     }
