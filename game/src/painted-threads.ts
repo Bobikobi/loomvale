@@ -306,9 +306,21 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
   if (cut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-/** Whether a thing still has the numbers it was read from: then what it gave stands. A turned one is read again each time. */
+/** The frame a thing is read from. A flame's flicker or a sway is the same thing standing there: its resting frame (a wind piece's unleaned one) or its first speaks for it, or the grass is placed again at every beat. */
+const drawnFrame = (a: Phaser.GameObjects.Sprite, cycled: boolean): Phaser.Textures.Frame => {
+  const f = a.frame;
+  const rest = restFrame(String(f.name));
+  if (rest && a.texture.has(rest)) return a.texture.get(rest);
+  return cycled ? a.texture.get(0) : f;
+};
+
+/** Whether a thing still has the numbers it was read from: then what it gave stands. A turned one is read again each time; a frame that only sways (the same resting frame) is the same thing. */
 const sameLook = (l: Look, a: Phaser.GameObjects.Sprite, logs: number): boolean => {
-  if (l.turned || l.frame !== a.frame || l.x !== a.x || l.y !== a.y || l.scaleX !== a.scaleX || l.scaleY !== a.scaleY || l.originX !== a.originX || l.originY !== a.originY || l.flip !== a.flipX || l.depth !== a.depth || l.logs !== logs) return false;
+  if (l.frame !== a.frame) {
+    if (l.turned || drawnFrame(a, l.cycled) !== l.drawn) return false;
+    l.frame = a.frame;
+  }
+  if (l.turned || l.x !== a.x || l.y !== a.y || l.scaleX !== a.scaleX || l.scaleY !== a.scaleY || l.originX !== a.originX || l.originY !== a.originY || l.flip !== a.flipX || l.depth !== a.depth || l.logs !== logs) return false;
   if (l.cropped !== a.isCropped) return false;
   if (l.cropped) {
     const c = (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop;
@@ -762,12 +774,8 @@ export class PaintedThreads {
   private makeLook(a: Phaser.GameObjects.Sprite, low: boolean, logs: number, old: Look | undefined): Look {
     this.reads++;
     const key = a.texture.key;
-    let f = a.frame;
-    const rest = restFrame(String(f.name));
     const cycled = !!(a.data && a.data.get('cycled'));
-    if (rest && a.texture.has(rest)) f = a.texture.get(rest);
-    // a flame's flicker or a sway is the same thing standing there: its first frame speaks for it, or the grass is placed again at every beat
-    else if (cycled) f = a.texture.get(0);
+    const f = drawnFrame(a, cycled);
     const sx = Math.abs(a.scaleX);
     const sy = Math.abs(a.scaleY);
     const left = a.x - a.originX * f.cutWidth * sx;
