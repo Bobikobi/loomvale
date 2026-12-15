@@ -131,3 +131,33 @@ describe('the view of a heading', () => {
     expect(seen).toEqual(['right', 'down', 'left']);
   });
 });
+
+describe('a body closes a lag without a surge', () => {
+  // the kernel's speed steps from a one-tile think (1.25 tiles/s) to a two-tile think (2.5); the drawn body may run at most 20% over the new speed
+  const step = (kind: string): number => {
+    const card = CARDS[kind]!;
+    let s: Chaser = restAt([0, 0]);
+    let x = 0;
+    let peak = 0;
+    for (let ms = 0; ms < 6000; ms += 1000 / 30) {
+      x += ((ms < 2000 ? 1.25 : 2.5) * 1000) / 30 / 1000;
+      s = chase(s, [x, 0], 1000 / 30, card);
+      if (ms > 2000) peak = Math.max(peak, s.speed);
+    }
+    return peak;
+  };
+  it.each(['core/roe', 'core/hare', 'core/wolf'])('%s never runs more than 20 percent over a target that steps from 1.25 to 2.5 tiles/s', (kind) => {
+    expect(step(kind)).toBeLessThanOrEqual(2.5 * 1.2);
+  });
+  it('the roe, which lags most, still reaches the new speed', () => {
+    const card = CARDS['core/roe']!;
+    let s: Chaser = restAt([0, 0]);
+    let x = 0;
+    for (let ms = 0; ms < 8000; ms += 1000 / 30) {
+      x += ((ms < 2000 ? 1.25 : 2.5) * 1000) / 30 / 1000;
+      s = chase(s, [x, 0], 1000 / 30, card);
+    }
+    expect(s.speed).toBeGreaterThan(2.4);
+    expect(Math.hypot(s.at[0] - x, s.at[1])).toBeLessThanOrEqual(LEASH);
+  });
+});

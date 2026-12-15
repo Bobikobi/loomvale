@@ -49,6 +49,8 @@ const wrap = (a: number) => {
 
 /** How fast the body closes on a target it trails (a first-order pull, seconds). */
 const PULL_S = 0.18;
+/** How much faster than a moving target a body may run to close a lag, as a share of the gait's pace: a catch-up, never a surge (the owner: bodies move naturally). */
+export const CATCH_UP = 0.2;
 /** The speed a body keeps in a turn: this share of what it asks even when it points the wrong way, so a reversal is an arc and not a stop. */
 const TURN_KEEP = 0.35;
 /** A jump of more than this many tiles in a frame is a placing, not a walk. */
@@ -83,7 +85,8 @@ export function chase(s: Chaser | undefined, target: readonly [number, number], 
     const most = (speed < 0.3 || targetSpeed < 0.1 ? rate : Math.min(rate, speed / card.radius)) * dt;
     heading += Math.max(-most, Math.min(most, err));
     heading = wrap(heading);
-    let ask = Math.min(1.6 * vRef, targetSpeed + dist / PULL_S);
+    // closing a lag on a moving target: at most CATCH_UP of the pace over its speed (the leash clamp is what guarantees the distance)
+    let ask = targetSpeed < 0.1 ? Math.min(1.6 * vRef, targetSpeed + dist / PULL_S) : targetSpeed + Math.min(dist / PULL_S, CATCH_UP * vRef);
     // a stopped target is met with a braking curve, so the body stops on it over its ramp and never overshoots
     if (targetSpeed < 0.1) ask = Math.min(ask, Math.sqrt(2 * down * dist));
     const left = wrap(Math.atan2(dy, dx) - heading);
