@@ -56,7 +56,9 @@ describe('the valley fight (#1375)', () => {
     const pub = beside(b);
     const hp = pub.player.hp;
     const bite = b.params.hazard.predator.bite_pct;
-    const events = run(host, pub, night(b), 12_000, true);
+    // read the night first: a wolf that falls shuts its hazard on this bundle, so the clock cannot be found after
+    const t0 = night(b);
+    const events = run(host, pub, t0, 12_000, true);
     const landed = events.filter((e) => e.e === 'hit' && e.striker.side === 'player' && e.struck.side === 'foe');
     expect(landed.length).toBeGreaterThan(0);
     // nothing of the wolf's side reaches the screen: no bite of the fight's, no hurt of hers
@@ -66,7 +68,7 @@ describe('the valley fight (#1375)', () => {
     expect(pub.player.fight).toBeNull();
     expect(b.params.hazard.predator.bite_pct).toBe(bite);
     // she leaves its reach: the world is given up
-    host.frame({ ...pub, player: { ...pub.player, at: [1, 1] } }, night(b) + 13_000);
+    host.frame({ ...pub, player: { ...pub.player, at: [1, 1] } }, t0 + 13_000);
     expect(host.fighting).toBe(false);
     expect(b.params.hazard.predator.bite_pct).toBe(bite);
   });
