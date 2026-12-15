@@ -48,7 +48,7 @@ export function isBaseFigure(bundle: Bundle, state: PublicState, search: string)
   return walkLookSheet(bundle, state, search) === bareSheet(bundle, state.player);
 }
 
-/** An idle for this exact look and view, or B's stand while that idle is missing or loading. */
+/** An idle for this exact look and view; B's stand while it is missing or loading, for the race's own sheet only. */
 export function restSheet(
   bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean,
 ): Found | Stand | undefined {
@@ -60,6 +60,8 @@ export function restSheet(
   let idle = clipFor(bundle.sprites, 'idle', race, facing, 0, look);
   if (!idle && look === legacy) idle = clipFor(bundle.sprites, 'idle', race, facing);
   if (idle && available(idle.key)) return idle;
+  // B is the rest of the race's own sheet only: any other look keeps its own walk-sheet pose
+  if (look !== legacy) return undefined;
   const base = standSheet(legacy, facing);
   return base && base.key in bundle.sprites && available(base.key) ? base : undefined;
 }

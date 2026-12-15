@@ -155,7 +155,7 @@ describe('painted player rest', () => {
     expect(shown()).toEqual([idle(alt, 'left'), 0, true]);
   });
 
-  test('a newly loaded exact idle replaces B only in the loaded view', () => {
+  test("a newly loaded exact idle replaces the look's walk pose only in the loaded view", () => {
     const { world, s, ready, tick, shown } = harness({ omitAltSide: true });
     const front = idle(alt, 'front');
     s.state.player.look = 1;
@@ -165,13 +165,13 @@ describe('painted player rest', () => {
     expect(shown()).toEqual([walk(alt), 1, false]);
     ready.add(hit('front'));
     tick(1000);
-    expect(shown()).toEqual([hit('front'), 0, false]);
+    expect(shown()).toEqual([walk(alt), 1, false]);
     ready.add(front);
     tick(1760);
     expect(shown()).toEqual([front, 0, false]);
     s.facing = 'right';
     tick(1776);
-    expect(shown()).toEqual([hit('left'), 0, true]);
+    expect(shown()).toEqual([`${alt.replace('_down', '')}_left`, 1, true]);
   });
 
   test('runs take one at its sheet cadence and wraps behind the lead on the same texture', () => {

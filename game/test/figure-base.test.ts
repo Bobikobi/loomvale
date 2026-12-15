@@ -21,11 +21,11 @@ describe('the painted page falls back to B when an idle is unavailable', () => {
   });
 
   for (const race of Object.keys(data.bases)) {
-    test(`${race}: every facing falls back to the sheet bases.json names even after a default look swap`, () => {
+    test(`${race}: every facing falls back to the sheet bases.json names for the race's own sheet`, () => {
       const id = `core/${race}`;
       const state = { player: { race: id, look: 0 } } as PublicState;
       const bundle = {
-        races: { [id]: { sprite: 'test/looks:chars/new_default_down' } },
+        races: { [id]: { sprite: `${PREFIX}chars/${race}_down` } },
         sprites: Object.fromEntries(VIEWS.map(([, view]) => [`${PREFIX}${data.bases[race]![view]}`, { frames: 1 }])),
       } as unknown as Bundle;
       for (const [dir, view, flip] of VIEWS) {
@@ -38,6 +38,18 @@ describe('the painted page falls back to B when an idle is unavailable', () => {
       }
     });
   }
+
+  test("a look that is not the race's own sheet never rests on B: it keeps its own walk pose", () => {
+    for (const race of Object.keys(data.bases)) {
+      const id = `core/${race}`;
+      const state = { player: { race: id, look: 0 } } as PublicState;
+      const bundle = {
+        races: { [id]: { sprite: 'test/looks:chars/new_default_down' } },
+        sprites: Object.fromEntries(VIEWS.map(([, view]) => [`${PREFIX}${data.bases[race]![view]}`, { frames: 1 }])),
+      } as unknown as Bundle;
+      for (const [dir] of VIEWS) expect(restSheet(bundle, state, dir, '', () => true), `${race} ${dir}`).toBeUndefined();
+    }
+  });
 
   test('a sprite that is not a race walk sheet has no stand of its own', () => {
     expect(standSheet(`${PREFIX}chars/human_hit_front`, 'down')).toBeUndefined();
@@ -60,11 +72,11 @@ describe("a window's picture of the player is the one the world draws at rest", 
   } as unknown as Bundle;
   const state = (look: number) => ({ player: { race: 'core/elf', look, worn: {} } }) as unknown as PublicState;
 
-  test('the painted portrait prefers the exact idle at cell zero and falls back to B for a missing look', () => {
+  test("the painted portrait prefers the exact idle at cell zero and falls back to B for the race's own sheet and to the walk pose for another look", () => {
     const altFront = 'test/looks:chars/elf_alt_idle_front';
     const withAlt = { ...bundle, sprites: { ...bundle.sprites, [altFront]: { ...idle, clip: { ...idle.clip!, look_sprite: alt } } } };
     expect(ownFigure(bundle, state(0), true, '')).toEqual({ ref: front, frame: 0 });
-    expect(ownFigure(bundle, state(1), true, '')).toEqual({ ref: `${PREFIX}chars/elf_hit_front`, frame: BASE_FRAME });
+    expect(ownFigure(bundle, state(1), true, '')).toEqual({ ref: alt, frame: 15 });
     expect(ownFigure(withAlt, state(1), true, '')).toEqual({ ref: altFront, frame: 0 });
   });
 
