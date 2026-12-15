@@ -135,11 +135,36 @@ describe('the subject stays in the middle 60% of the frame (fix desk #40; clip G
     expect(checkFraming(feet([0, 960, 540], [9, 900, 850], [20, 1000, 300]), full)).toMatchObject({ id: 'framing', pass: true });
   });
 
-  test('a meta without the field, or with an empty list, fails and says what the recorder must write', () => {
-    const why = "no subject_feet_px in the meta: the recorder writes the subject's feet point per sampled frame";
-    expect(checkFraming(wolf(), full)).toMatchObject({ pass: false, value: why });
-    expect(checkFraming(feet(), full)).toMatchObject({ pass: false, value: why });
-    expect(checkFraming(undefined, full)).toMatchObject({ pass: false, value: why });
+  test('a meta without the field passes as unchecked, since no recorder writes it yet', () => {
+    const note = 'no subject_feet_px in the meta: framing not checked (the recorder does not write it yet)';
+    expect(checkFraming(wolf(), full)).toMatchObject({ id: 'framing', pass: true, value: 'unchecked', note });
+    expect(checkFraming(undefined, full)).toMatchObject({ pass: true, value: 'unchecked', note });
+  });
+
+  test('an empty list is a recorder that wrote nothing: it fails and says what the recorder must write', () => {
+    expect(checkFraming(feet(), full)).toMatchObject({ pass: false, value: "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame" });
+  });
+
+  test('a flight clip passes as n/a, the way its foot lines are skipped', () => {
+    expect(checkFraming({ ...TAKE_OFF, subject_feet_px: [{ frame: 0, x: 960, y: 1070 }] }, full)).toMatchObject({ id: 'framing', pass: true, value: 'n/a' });
+    expect(checkFraming(TAKE_OFF, full)).toMatchObject({ pass: true, value: 'n/a' });
+  });
+
+  test('every point is read before any is judged: a malformed point fails by its message, even after an earlier out point', () => {
+    const both = { ...wolf(), subject_feet_px: [{ frame: 9, x: 960, y: 1012 }, { frame: 20, x: 'left', y: 500 }] } as unknown as ClipMeta;
+    expect(checkFraming(both, full)).toMatchObject({ pass: false, value: expect.stringContaining('a feet point that is not three numbers') });
+    const nan = { ...wolf(), subject_feet_px: [{ frame: 1, x: 960, y: 540 }, { frame: 2, x: Number.NaN, y: 540 }] } as ClipMeta;
+    expect(checkFraming(nan, full).pass).toBe(false);
+  });
+
+  test('the earliest out frame is named, whatever order the points come in', () => {
+    expect(checkFraming(feet([30, 960, 1000], [9, 960, 1012], [12, 960, 1040]), full)).toMatchObject({ pass: false, value: expect.stringContaining('frame 9 ') });
+  });
+
+  test('the band edges print without float noise', () => {
+    const odd = { width: 1366, height: 768, seconds: 12 };
+    expect(checkFraming(feet([0, 100, 384]), odd)).toMatchObject({ pass: false, value: 'frame 0 at (100,384) is outside the middle 60% (x 273.2-1092.8)' });
+    expect(checkFraming(feet([0, 273.2, 153.6], [1, 1092.8, 614.4]), odd).pass).toBe(true);
   });
 
   test('a point that is not a number fails, it does not pass for being unreadable', () => {
