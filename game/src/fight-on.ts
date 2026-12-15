@@ -23,12 +23,14 @@ const CATCH_UP = 8;
 
 export class FightOn {
   private world: FightWorld | undefined;
+  /** the state and clock of the last frame: a strike pressed beside a wolf that has not seen her starts the fight from these */
+  private last: { pub: PublicState; ms: number } | undefined;
   private pulse = -1;
   private pending: FightInput[] = [];
   private readonly biteOff: number;
   /** wolves that fell in this session: their hazards are shut on this copy, so none hunts from where it fell */
   readonly fallen = new Set<string>();
-  private readonly shut = new Map<string, string[]>();
+  private readonly shut = new Map<string, ('night')[]>();
 
   constructor(private readonly b: Bundle) {
     this.biteOff = b.params.hazard.predator.bite_pct;
@@ -56,7 +58,17 @@ export class FightOn {
 
   /** The A button: a strike toward `facing`, taken on the next pulse. False when the switch is off or no wolf is in the fight. */
   strike(facing: Tile): boolean {
-    if (!this.on || !this.world) return false;
+    if (!this.on) return false;
+    // a wolf that has not seen her is no fight: the button works as ever, unless she stands at its flank and swings at it
+    if (!this.world && this.last) {
+      const { pub, ms } = this.last;
+      const wolf = this.nearest(pub.player.at, ms);
+      const at = pub.player.at;
+      const next: Tile = [at[0] + facing[0], at[1] + facing[1]];
+      if (!wolf || wolf.at[0] !== next[0] || wolf.at[1] !== next[1]) return false;
+      this.begin(pub, wolf.id, wolf.at, ms);
+    }
+    if (!this.world) return false;
     this.pending.push({ player: FIGHT_PLAYER, v: 'attack', dir: facing, tick: this.pulse + 1 });
     return true;
   }
@@ -69,9 +81,12 @@ export class FightOn {
     if (!this.on) return [];
     const b = this.b;
     const at = pub.player.at;
+    this.last = { pub, ms };
     const wolf = this.nearest(at, ms);
     if (!this.world) {
-      if (!wolf || Math.max(Math.abs(wolf.at[0] - at[0]), Math.abs(wolf.at[1] - at[1])) > b.params.combat.engage_tiles) return [];
+      // the fight starts when the wolf has seen her (the kernel's hunt names it): sneaking past an unseeing wolf stays the stealth it was
+      const seen = wolf !== undefined && pub.player.chase?.hazard === wolf.id;
+      if (!wolf || !seen || Math.max(Math.abs(wolf.at[0] - at[0]), Math.abs(wolf.at[1] - at[1])) > b.params.combat.engage_tiles) return [];
       this.begin(pub, wolf.id, wolf.at, ms);
     }
     const w = this.world!;
@@ -95,7 +110,7 @@ export class FightOn {
   }
 
   /** A hazard wolf in the fight's reach, nearest first, awake now (its window open). */
-  private nearest(at: readonly number[], ms: number): { id: string; at: Tile } | undefined {
+  private nearest(at: Tile, ms: number): { id: string; at: Tile } | undefined {
     let best: { id: string; at: Tile; d: number } | undefined;
     for (const h of hazardsOf(this.b)) {
       if (h.kind !== 'predator' || this.fallen.has(h.id) || !windowOpen(this.b, h, ms)) continue;
@@ -137,7 +152,7 @@ export class FightOn {
     // shut the hazard on this copy: the cached hazard shares this array, so no hunt starts from a wolf that fell
     const prop = this.b.map.props.find((p) => p.id === id);
     if (prop?.hazard && !this.shut.has(id)) {
-      this.shut.set(id, [...prop.hazard.window]);
+      this.shut.set(id, [...prop.hazard.window] as 'night'[]);
       prop.hazard.window.length = 0;
     }
   }
