@@ -3079,10 +3079,16 @@ export class WorldScene extends Phaser.Scene {
    * Its hazard is shut on this copy right after, which hides the sprite itself; the copy is the body.
    */
   private wolfCollapse(id: string): void {
-    const spr = this.hazards.find((x) => x.rule?.id === id)?.spr;
-    if (!spr?.visible) return;
+    const h = this.hazards.find((x) => x.rule?.id === id);
+    const spr = h?.spr;
+    if (!h || !spr?.visible) return;
     const ghost = kitSprite(this, spr.x, spr.y, spr.texture.key, spr.frame.name).setOrigin(spr.originX, spr.originY).setScale(spr.scaleX, spr.scaleY).setFlip(spr.flipX, spr.flipY).setDepth(spr.depth);
     const reduced = document.documentElement.dataset.motion === 'reduced';
+    // the live wolf goes on this very frame, its eye and glow with it: the copy is the one wolf from here on
+    spr.setVisible(false);
+    h.eyes?.setVisible(false);
+    h.halo?.setVisible(false);
+    h.gaze?.setVisible(false);
     const done = (): void => void ghost.destroy();
     const lie = reduced ? 0 : 120;
     if (!reduced) {
@@ -4591,6 +4597,8 @@ export class WorldScene extends Phaser.Scene {
   /** Whether a predator is drawn now: by day it is away and only its den and tracks show (`wolfDrawnAt`). */
   private wolfShown(h: { rule?: Hazard; run?: Run }, s: GameSession): boolean {
     const chase = s.state.player.chase;
+    // a wolf that fell in the fight is drawn by its lying copy (`wolfCollapse`) alone: one wolf in every frame, though the hunt still names it
+    if (h.rule && this.fightOn?.fallen.has(h.rule.id)) return false;
     const awake = h.rule !== undefined && windowOpen(this.b, h.rule, s.tick);
     return wolfDrawnAt(awake, chase !== null && chase.hazard === h.rule?.id, h.run !== undefined);
   }
