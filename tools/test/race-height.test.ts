@@ -1,0 +1,49 @@
+import { describe, expect, test } from 'vitest';
+
+import { knownOff, measureRaceSheets, raceHeightIssues, raceHeightLine, raceHeightProblems, RACE_HEIGHT, type RaceHeights, type RaceSheet } from '../src/art/race-height.js';
+
+const sheet = (name: string, race: string, height: number, view = 'front'): RaceSheet => ({ name, race, view, kind: 'idle', height });
+const heights = (...measured: RaceSheet[]): RaceHeights => ({ measured, unmeasured: {}, unknown: [] });
+
+describe('one standing height per race', () => {
+  test('the numbers of DECISIONS 2026-12-14', () => {
+    expect(RACE_HEIGHT).toEqual({ human: 67.0, elf: 75.8, skeleton: 54.5 });
+  });
+
+  test('a skeleton sheet drawn at 67 is refused (red before the check)', () => {
+    const p = raceHeightProblems(heights(sheet('chars/skeleton_idle_front', 'skeleton', 67)), {});
+    expect(p).toHaveLength(1);
+    expect(p[0]!.message).toContain('the skeleton is 54.5');
+  });
+
+  test('a sheet within 2 px passes, at any view', () => {
+    expect(raceHeightProblems(heights(sheet('a', 'elf', 77.7, 'back'), sheet('b', 'human', 65), sheet('c', 'skeleton', 52.6)), {})).toEqual([]);
+    expect(raceHeightProblems(heights(sheet('a', 'elf', 77.9)), {})).toHaveLength(1);
+  });
+
+  test('a frozen sheet stays quiet while it is off, is refused once it fits, and may not get worse', () => {
+    expect(raceHeightProblems(heights(sheet('x', 'human', 71)), { x: 71 })).toEqual([]);
+    expect(raceHeightProblems(heights(sheet('x', 'human', 67.5)), { x: 71 })[0]!.message).toContain('take it off');
+    expect(raceHeightProblems(heights(sheet('x', 'human', 69.5)), { x: 71 })).toEqual([]);
+    expect(raceHeightProblems(heights(sheet('x', 'human', 73)), { x: 71 })[0]!.message).toContain('further');
+  });
+
+  test('a listed sheet that is gone is refused; an unknown race is refused', () => {
+    expect(raceHeightProblems(heights(), { gone: 71 })[0]!.message).toContain('take it off');
+    expect(raceHeightProblems({ measured: [], unmeasured: {}, unknown: ['chars/dwarf_idle_front'] }, {})).toHaveLength(1);
+  });
+
+  test('the line names what was not measured and why', () => {
+    const line = raceHeightLine({ measured: [sheet('a', 'human', 67)], unmeasured: { 'action sheets': 140 }, unknown: [] }, {});
+    expect(line).toContain('1 idle and walk sheets measured (human front 1)');
+    expect(line).toContain('140 action sheets');
+    expect(line).toContain('pose');
+  });
+
+  test('the kit today: every idle and walk sheet is within tolerance or frozen by name, and the three races are all measured at every view', () => {
+    expect(raceHeightIssues()).toEqual([]);
+    const r = measureRaceSheets();
+    for (const race of Object.keys(RACE_HEIGHT)) for (const view of ['front', 'left', 'back']) expect(r.measured.some((m) => m.race === race && m.view === view)).toBe(true);
+    expect(Object.keys(knownOff()).length).toBeGreaterThan(0);
+  });
+});
