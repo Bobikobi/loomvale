@@ -1,28 +1,29 @@
 /**
- * The figure standing on the painted page is the race's base body B (DECISIONS 2026-11-28 "Each race has ONE base body"): frame 0 of
- * `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json), not the 30.10 walk sheet `chars/<race>_down` whose last pose
- * stood there before (retired as a base). A walk stays on the old jog sheets until a B walk passes gate (g) (DECISIONS 2026-11-28), so
- * only the stand and the clips (drawn from B) are B. Pure, so a test reads it against bases.json (game/test/figure-base.test.ts).
+ * The painted figure rests on the idle of its effective look, or on the race's base body B (DECISIONS 2026-11-28).
+ * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, PublicState } from '@game/kernel';
+import { clipFor, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { wornSetSheet } from './walking';
 
 /** The frame of a base sheet that is the standing body (bases.json `base_frame`). */
 export const BASE_FRAME = 0;
 
-const VIEW: Record<Dir, { view: 'front' | 'left' | 'back'; flip: boolean }> = {
-  down: { view: 'front', flip: false },
-  left: { view: 'left', flip: false },
-  right: { view: 'left', flip: true },
-  up: { view: 'back', flip: false },
+// Keep the B identity when a new look takes over the race's default walk.
+const B_WALK: Readonly<Record<string, string>> = {
+  'core/human': 'core/base-kit:chars/human_down',
+  'core/elf': 'core/base-kit:chars/elf_down',
+  'core/skeleton': 'core/base-kit:chars/skeleton_down',
 };
 
+type Stand = { key: string; flip: boolean };
+
 /** The base sheet for a race's walk sprite (`core/base-kit:chars/human_down`) and a facing, with whether it is drawn flipped; none for a sprite that is not a race's walk sheet. */
-export function standSheet(raceSprite: string, facing: Dir): { key: string; flip: boolean } | undefined {
+export function standSheet(raceSprite: string, facing: Dir): Stand | undefined {
   const m = /^(.*chars\/)([a-z]+)_down$/.exec(raceSprite);
   if (!m) return undefined;
-  const v = VIEW[facing];
+  const v = viewOf(facing);
   return { key: `${m[1]}${m[2]}_hit_${v.view}`, flip: v.flip };
 }
 
@@ -32,6 +33,11 @@ export function bareSheet(bundle: Bundle, player: PublicState['player'] | undefi
   return (player?.look === 1 && race?.sprite_alt) || race?.sprite || Object.values(bundle.races)[0]?.sprite || '';
 }
 
+/** The effective look is the selected walk sheet, including the drawing of a complete worn set when enabled. */
+export function walkLookSheet(bundle: Bundle, state: PublicState, search: string): string {
+  return wornSetSheet(bundle, state, bareSheet(bundle, state.player), (key) => key in bundle.sprites, search);
+}
+
 /**
  * Whether the figure on the screen is the one the race's base body and clips are drawn on: false for the other look of a race
  * (`sprite_alt`, drawn on its own sheets) and while a complete clothing set is drawn whole (its walk sheet is not the race's own).
@@ -39,19 +45,35 @@ export function bareSheet(bundle: Bundle, player: PublicState['player'] | undefi
 export function isBaseFigure(bundle: Bundle, state: PublicState, search: string): boolean {
   const race = bundle.races[state.player.race];
   if (state.player.look === 1 && race?.sprite_alt) return false;
-  const bare = bareSheet(bundle, state.player);
-  return wornSetSheet(bundle, state, bare, (k) => k in bundle.sprites, search) === bare;
+  return walkLookSheet(bundle, state, search) === bareSheet(bundle, state.player);
+}
+
+/** An idle for this exact look and view; B's stand while it is missing or loading, for the race's own sheet only. */
+export function restSheet(
+  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean,
+): Found | Stand | undefined {
+  const race = state.player.race;
+  const raceSprite = bundle.races[race]?.sprite;
+  if (!raceSprite) return undefined;
+  const legacy = B_WALK[race] ?? raceSprite;
+  const look = walkLookSheet(bundle, state, search);
+  let idle = clipFor(bundle.sprites, 'idle', race, facing, 0, look);
+  if (!idle && look === legacy) idle = clipFor(bundle.sprites, 'idle', race, facing);
+  if (idle && available(idle.key)) return idle;
+  // B is the rest of the race's own sheet only: any other look keeps its own walk-sheet pose
+  if (look !== legacy) return undefined;
+  const base = standSheet(legacy, facing);
+  return base && base.key in bundle.sprites && available(base.key) ? base : undefined;
 }
 
 /**
  * The player as they stand facing the viewer, the sheet and the frame: what the world draws at rest, for a window that shows the player's own figure.
- * `painted` is whether the painted page is on (the base body stands only there).
+ * On the painted page the portrait uses the first frame of the same rest sheet.
  */
 export function ownFigure(bundle: Bundle, state: PublicState, painted: boolean, search: string): { ref: string; frame: number } {
-  const bare = bareSheet(bundle, state.player);
-  const base = painted && isBaseFigure(bundle, state, search) ? standSheet(bare, 'down') : undefined;
-  if (base && base.key in bundle.sprites) return { ref: base.key, frame: BASE_FRAME };
-  const ref = wornSetSheet(bundle, state, bare, (k) => k in bundle.sprites, search);
+  const rest = painted ? restSheet(bundle, state, 'down', search, (key) => key in bundle.sprites) : undefined;
+  if (rest) return { ref: rest.key, frame: BASE_FRAME };
+  const ref = walkLookSheet(bundle, state, search);
   const info = bundle.sprites[ref];
   const frames = info?.frames ?? 1;
   return { ref, frame: info?.stride ? frames - 1 : frames >= 3 ? 1 : 0 };

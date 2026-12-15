@@ -2070,16 +2070,18 @@ export const CLIP_VERBS = ['strike', 'guard', 'dodge', 'hit', 'fell', 'quarry', 
 export const ClipBody = Type.Object(
   {
     race: Type.String({ pattern: ID_PATTERN, maxLength: 80, description: 'The race id the clip is drawn for, for example "core/human".' }),
+    look_sprite: Type.Optional(Type.String({ pattern: SPRITE_PATTERN, maxLength: 120, description: 'The down walk sheet of the look this clip is drawn for. Left out, the clip belongs to the legacy race body.' })),
     view: Type.Union(CLIP_VIEWS.map((v) => Type.Literal(v)), { description: 'left, front or back; the right side is the left one flipped.' }),
     verb: Type.Union(CLIP_VERBS.map((v) => Type.Literal(v)), { description: 'What the clip plays: strike, guard, dodge, hit, fell, quarry, fish, pickup, dig, carry (a stone over the head, walking), throw (overhand), push (two hands), lift (a large stone from the ground to over the head), jump (the hop: take-off and the air), land (a soft landing), land_hard (a landing that hurt), die (the fall that ends in the town), run, sneak, idle (standing still), hit_heavy (a heavy blow that pushes the figure back), hit_behind (struck from behind) or down (knocked down and getting up).' }),
     take: Type.Optional(
       Int(
         2,
         9,
-        'Which take of the same clip this sheet is. A clip with no `take` is the first take; a second or third take of the same verb, race and view (a near-identical drawing, kept for variety) carries 2, 3 and so on, and the game picks among a clip\'s takes at random each time it plays. Left out, the first take.',
+        'Which take of the same clip this sheet is. A clip with no `take` is the first take; later takes of the same verb, race, view and look carry 2, 3 and so on. Action playback can pick a take at random. The painted rest loop uses the first take.',
       ),
     ),
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
+    lead: Type.Optional(Int(1, 63, 'How many first frames play once on entering painted rest before the idle loops. Less than the sheet\'s frames. Left out, the whole sheet loops.')),
     travel_mpx: Type.Optional(Int(1, 384000, 'Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.')),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(

@@ -1,6 +1,6 @@
 /**
- * A character clip is played by name (#742): the kit lists a sheet per verb, race and view, and the figure asks for it by
- * those three. Nothing here draws and nothing here is the kernel's: a clip is display only, so the kernel still decides when
+ * A character clip is played by name (#742): the kit lists its sheets by verb, race, view and optional look.
+ * Nothing here draws and nothing here is the kernel's: a clip is display only, so the kernel still decides when
  * a strike lands and how long an action takes, and a clip's length never changes an outcome, a duration or a reward. Pure,
  * so the lookup and the frame rule can be tested without a scene (game/test/clips.test.ts).
  *
@@ -41,6 +41,8 @@ export interface Found {
   flip: boolean;
   frames: number;
   frame_ms: number;
+  /** First frames played only on entry to painted rest. */
+  lead?: number;
   anchor: readonly [number, number];
   /** The clip's fit as a share (its `fit_permille` over 1000, 1 when it has none). */
   fit: number;
@@ -50,11 +52,11 @@ export interface Found {
   hand?: readonly (readonly [number, number])[];
 }
 
-const lookup = (verb: string, race: string, view: string): string => `${verb}|${race}|${view}`;
+const lookup = (verb: string, race: string, view: string, lookSprite = ''): string => `${verb}|${race}|${view}|${lookSprite}`;
 
 const indexes = new WeakMap<object, ReadonlyMap<string, readonly string[]>>();
 
-/** The kit's clips by verb + race + view, built once for a sprites table: each lookup holds its takes' sheet keys, the first take first (then take 2, 3 and so on). */
+/** The kit's clips by verb + race + view + look, built once for a sprites table, with the sheets in take order. */
 function indexOf(sprites: ClipSprites): ReadonlyMap<string, readonly string[]> {
   let index = indexes.get(sprites);
   if (!index) {
@@ -63,7 +65,7 @@ function indexOf(sprites: ClipSprites): ReadonlyMap<string, readonly string[]> {
     for (const [key, info] of Object.entries(sprites)) {
       const c = info.clip;
       if (!c) continue;
-      const at = lookup(c.verb, c.race, c.view);
+      const at = lookup(c.verb, c.race, c.view, c.look_sprite);
       const takes = found.get(at) ?? new Map<number, string>();
       takes.set(c.take ?? 1, key);
       found.set(at, takes);
@@ -93,18 +95,18 @@ export function raceClips(sprites: ClipSprites, race: string): [string, ClipSpri
  * The clip for a verb, a race and a facing, or nothing: then the figure keeps today's walk sheet or code-drawn motion. A clip may have
  * several takes (near-identical drawings kept for variety, `take` on the kit's clip); `roll`, a number from 0 up to 1 (not 1), picks
  * among them, so a caller that plays a clip once asks with `Math.random()` and a caller that draws a clip's frames every frame keeps the
- * default 0, the first take, and never flickers between takes.
+ * default 0, the first take, and never flickers between takes. The look matches exactly, including when left out.
  */
-export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0): Found | undefined {
+export function clipFor(sprites: ClipSprites, verb: ClipVerb, race: string, dir: Dir, roll = 0, lookSprite?: string): Found | undefined {
   const { view, flip } = viewOf(dir);
-  const keys = indexOf(sprites).get(lookup(verb, race, view));
+  const keys = indexOf(sprites).get(lookup(verb, race, view, lookSprite));
   if (!keys || keys.length === 0) return undefined;
   const key = keys[Math.min(keys.length - 1, Math.max(0, Math.floor(roll * keys.length)))]!;
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, frame_ms, anchor } = info.clip;
-  return { key, flip, frames: info.frames, frame_ms, anchor, fit,
+  const { travel_mpx, hand, frame_ms, anchor, lead } = info.clip;
+  return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
     ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}) };
 }
 
@@ -351,11 +353,14 @@ export function creatureClipFor(sprites: CreatureSprites, creature: string, verb
   return { key, view, flip, frames: info.frames, frame_ms: c.frame_ms, lead: c.lead ?? 0, anchor: c.anchor, w: info.w, h: info.h, fit: (c.fit_permille ?? 1000) / 1000, root_dx: c.root_dx ?? 0, ...(c.phase_ms ? { phase_ms: c.phase_ms } : {}), ...(c.head ? { head: c.head } : {}) };
 }
 
-/** The frame of a creature's sheet `elapsed` ms after it entered the verb: the lead's frames once, then a loop of the frames after them. */
-export function creatureFrame(elapsed: number, c: Pick<FoundCreature, 'frames' | 'frame_ms' | 'lead'>): number {
+/** The frame `elapsed` ms after entry: the lead's frames once, then a loop of the frames after them. */
+export function loopFrame(elapsed: number, c: Pick<Found, 'frames' | 'frame_ms' | 'lead'>): number {
   const n = Math.max(0, Math.floor(elapsed / c.frame_ms));
-  return n < c.frames ? n : c.lead + ((n - c.lead) % (c.frames - c.lead));
+  const lead = c.lead ?? 0;
+  return n < c.frames ? n : lead + ((n - lead) % (c.frames - lead));
 }
+
+export { loopFrame as creatureFrame };
 
 /**
  * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
