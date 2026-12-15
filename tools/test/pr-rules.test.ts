@@ -15,7 +15,7 @@ const blink = { status: 'A', path: 'content/kit/core/chars/elder_blink.png' };
 const lift = { status: 'M', path: 'content/kit/core/chars/human_lift_left.png' };
 const world = 'Player eye: pass';
 /** a file that stores personal data (the developers' sign-in), and the page that describes it */
-const signIn = { status: 'M', path: 'web/src/dev/auth.ts' };
+const signIn = { status: 'M', path: 'schema/src/s1.ts' };
 const policyPage = { status: 'M', path: 'web/src/pages/privacy/index.astro' };
 /** every body owes the tree line, so the bodies below that should pass carry it */
 const tree = 'Tree: none: a test body, nothing a player grows in';
@@ -468,7 +468,7 @@ describe('the code review and security review lines (track #1385)', () => {
     });
     it('is fine on a non-sensitive change, written or not', () => {
       expect(run([code], `${line}\n${sec}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
-      expect(run([code], 'Security review: x', onTheDay).problems).toEqual([]);
+      expect(run([code], `${line}\nSecurity review: x`, onTheDay).problems).toEqual([]);
     });
     it('is owed when a file moves out of a sensitive folder', () => {
       const v = run(parseNameStatus('R100\tserver/src/auth.ts\ttools/src/auth.ts\nR100\t.github/workflows/x.yml\tdocs/x.yml\n'), `${line}`, onTheDay);
