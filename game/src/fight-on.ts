@@ -36,6 +36,8 @@ export class FightOn {
   private pending: FightInput[] = [];
   /** wolves that fell in this session: their hazards are shut on this copy, so none hunts from where it fell */
   readonly fallen = new Set<string>();
+  /** a wolf's health as the fight left it: leaving and coming back does not heal it */
+  private readonly health = new Map<string, number>();
   private readonly shut = new Map<string, ('night')[]>();
 
   constructor(private readonly b: Bundle) {
@@ -46,12 +48,12 @@ export class FightOn {
     return this.b.params.combat.enabled === 1;
   }
 
-  /** Whether a fight world is held now (a wolf awake within its reach of her). */
   /** The foe the local player fights now, for the bar's refresh. */
   get foe(): string | undefined {
     return this.world?.players[FIGHT_PLAYER]?.state.player.fight?.foe;
   }
 
+  /** Whether a fight world is held now (a wolf awake within its reach of her). */
   get fighting(): boolean {
     return this.world !== undefined;
   }
@@ -63,17 +65,18 @@ export class FightOn {
 
   /** The A button: a strike toward `facing`, taken on the next pulse. False when the switch is off or no wolf is in the fight. */
   strike(facing: Tile): boolean {
-    if (!this.on) return false;
-    // a wolf that has not seen her is no fight: the button works as ever, unless she stands at its flank and swings at it
-    if (!this.world && this.last) {
-      const { pub, ms } = this.last;
-      const wolf = this.nearest(pub.player.at, ms);
-      const at = pub.player.at;
-      const next: Tile = [at[0] + facing[0], at[1] + facing[1]];
-      if (!wolf || wolf.at[0] !== next[0] || wolf.at[1] !== next[1]) return false;
-      this.begin(pub, wolf.id, wolf.at, ms);
-    }
-    if (!this.world) return false;
+    if (!this.on || !this.last) return false;
+    const { pub, ms } = this.last;
+    const at = pub.player.at;
+    // the wolf of the fight in hand, else the nearest awake one: the button strikes only when the wolf stands ahead of her within two tiles
+    // (the kernel's reach); anything else is the button as ever (a door, a person, a bush)
+    const wolf = this.nearest(at, ms, this.world ? Object.keys(this.world.creatures)[0] : undefined);
+    if (!wolf) return false;
+    const dx = wolf.at[0] - at[0], dy = wolf.at[1] - at[1];
+    const line = facing[0] === 0 ? dx === 0 && Math.sign(dy) === facing[1] : dy === 0 && Math.sign(dx) === facing[0];
+    if (!line || Math.max(Math.abs(dx), Math.abs(dy)) > 2) return false;
+    // a wolf that has not seen her is no fight until she swings at it
+    if (!this.world) this.begin(pub, wolf.id, wolf.at, ms);
     this.pending.push({ player: FIGHT_PLAYER, v: 'attack', dir: facing, tick: this.pulse + 1 });
     return true;
   }
@@ -87,11 +90,11 @@ export class FightOn {
     const b = this.b;
     const at = pub.player.at;
     this.last = { pub, ms };
-    const wolf = this.nearest(at, ms);
     if (!this.world) {
-      // the fight starts when the wolf has seen her (the kernel's hunt names it): sneaking past an unseeing wolf stays the stealth it was
-      const seen = wolf !== undefined && pub.player.chase?.hazard === wolf.id;
-      if (!wolf || !seen || Math.max(Math.abs(wolf.at[0] - at[0]), Math.abs(wolf.at[1] - at[1])) > b.params.combat.engage_tiles) return [];
+      // the fight starts against the wolf that has seen her (the kernel's hunt names it): sneaking past an unseeing wolf stays the stealth it was
+      const hunter = pub.player.chase?.hazard;
+      const wolf = hunter === undefined ? undefined : this.nearest(at, ms, hunter);
+      if (!wolf || Math.max(Math.abs(wolf.at[0] - at[0]), Math.abs(wolf.at[1] - at[1])) > b.params.combat.engage_tiles) return [];
       this.begin(pub, wolf.id, wolf.at, ms);
     }
     const w = this.world!;
@@ -106,7 +109,8 @@ export class FightOn {
       this.world = r.world;
       // her private copy never goes down: the wolf's bite is the hazard's, not the fight's
       const me = r.world.players[FIGHT_PLAYER];
-      if (me) me.state.player.hp = hpCap(b, me.state);
+      if (me) { me.state.player.hp = hpCap(b, me.state); me.stagger = 0; }
+      for (const [id, f] of Object.entries(r.world.creatures)) this.health.set(id, f.health);
       for (const e of r.events) {
         if (e.e === 'foe_fall') this.fell(e.foe);
         if (shown(e)) out.push(e);
@@ -118,10 +122,10 @@ export class FightOn {
   }
 
   /** A hazard wolf in the fight's reach, nearest first, awake now (its window open). */
-  private nearest(at: Tile, ms: number): { id: string; at: Tile } | undefined {
+  private nearest(at: Tile, ms: number, only?: string): { id: string; at: Tile } | undefined {
     let best: { id: string; at: Tile; d: number } | undefined;
     for (const h of hazardsOf(this.b)) {
-      if (h.kind !== 'predator' || this.fallen.has(h.id) || !windowOpen(this.b, h, ms)) continue;
+      if ((only !== undefined && h.id !== only) || h.kind !== 'predator' || this.fallen.has(h.id) || !windowOpen(this.b, h, ms)) continue;
       const to = predatorAt(this.b, h, ms);
       const d = Math.max(Math.abs(to[0] - at[0]), Math.abs(to[1] - at[1]));
       if (!best || d < best.d) best = { id: h.id, at: to, d };
@@ -135,6 +139,7 @@ export class FightOn {
     const state = structuredClone({ ...pub, seed: undefined as never });
     const p = fightPlayer(b, state);
     const f = fightCreature(b, id, 'core/wolf', at, b.map.creatures!.kinds['core/wolf']!.fight!.patterns[0]!);
+    f.health = this.health.get(id) ?? f.health;
     this.world = { players: { [FIGHT_PLAYER]: p }, creatures: { [id]: f } };
     this.pulse = Math.floor(ms / b.params.wild.tick_ms) - 1;
     this.pending = [];
@@ -173,6 +178,7 @@ export class FightOn {
     }
     this.shut.clear();
     this.fallen.clear();
+    this.health.clear();
     this.world = undefined;
     this.pending = [];
   }
@@ -184,7 +190,7 @@ export class FightOn {
     if (!w) return;
     const p = w.players[FIGHT_PLAYER]!;
     const over = !p.state.player.fight && Object.values(w.creatures).every((f) => f.engaged.length === 0 || f.health === 0);
-    const wolf = this.nearest(pub.player.at, ms);
+    const wolf = this.nearest(pub.player.at, ms, Object.keys(w.creatures)[0]);
     const far = !wolf || Math.max(Math.abs(wolf.at[0] - pub.player.at[0]), Math.abs(wolf.at[1] - pub.player.at[1])) > b.params.combat.leash_tiles;
     if (far || (over && Object.values(w.creatures).every((f) => f.health === 0))) {
       this.world = undefined;

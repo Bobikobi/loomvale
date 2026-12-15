@@ -93,7 +93,7 @@ describe('the core content', () => {
     // the tangle's closure is the one line the owner said yes to (shut until a painted tangle, public #944); any other
     // shut quest, or a quest after one, still fails here
     const tangleShut = (i: { where: string; message: string }) => i.where === 'quest.shut_until' && i.message.startsWith('core/the-tangle is shut until a painted tangle (public #944)');
-        // The wolf's cost-gate row (HUNTING 9, G85) prints now that the fight is on: its unit is the owner's open question (#600) and G85 is held as a
+    // The wolf's cost-gate row (HUNTING 9, G85) prints now that the fight is on: its unit is the owner's open question (#600) and G85 is held as a
     // proposal (GAME_RULES.md), so the warning stays printed and only this one row, by its place and tag, is allowed here.
     const g85 = (i: { where: string; message: string }) => i.where === 'map.creatures.kinds.core/wolf.fight' && i.message.includes('G85)');
     expect(result.issues.filter((i) => !isAdvisory(i) && !tangleShut(i) && !g85(i))).toEqual([]);

@@ -931,6 +931,7 @@ export class WorldScene extends Phaser.Scene {
       sound.weather(0, 0, false);
       this.fightWords.clear();
       this.foeBars.clear();
+      this.fightOn?.dispose();
       this.labels.remove();
     });
     yield;
