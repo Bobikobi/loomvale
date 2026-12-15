@@ -6,13 +6,14 @@
  * The fight is a client-local overlay on the hazard wolves (`core/ruins-wolf` and its kin, awake at night): the kernel's `fightTick` runs
  * on a world this class holds, over a private copy of the player's state. The session's own state is read, never written, and nothing the
  * fight changes (her health, a drop, `player.fight`) is saved or sent: the server never sees it. The wolf is mirrored by tile from the
- * hazard's own round, so the hazard keeps steering it; while a fight runs the hazard's own bite is off (`bite_pct` held at 0 in the game's copy of
- * the bundle), so a bite lands once, through the fight. With no fight running the hazard is exactly today's.
+ * hazard's own round, so the hazard keeps steering it. The hazard's own bite stays on exactly as today, so her health, falls and saves are
+ * unchanged (DECISIONS 2026-12-15): the fight adds only her strikes at the wolf (its health, the bar, the flash, the hit-stop, the words).
+ * The wolf's own fight attacks fall on the private copy, which is topped up each pulse, and are never applied or shown, so no bite lands twice.
  * No Phaser: the scene feeds a frame and draws the events it gets back.
  */
 import {
   type Bundle, type FightInput, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
-  fightCreature, fightPlayer, fightTick, hazardsOf, predatorAt, windowOpen,
+  fightCreature, fightPlayer, fightTick, hazardsOf, hpCap, predatorAt, windowOpen,
 } from '@game/kernel';
 
 /** The account id the one local player fights under. */
@@ -21,19 +22,23 @@ export const FIGHT_PLAYER = 'account/local';
 /** The most pulses one frame catches up, so a long stall does not replay a whole fight. */
 const CATCH_UP = 8;
 
+/** What the screen gets of a fight: her strikes at the wolf, the wolf's fall and the engagement. The wolf's attacks on the private copy are dropped. */
+function shown(e: FightWorldEvent): boolean {
+  if (e.e === 'hit' || e.e === 'fight_miss') return e.striker.side === 'player';
+  return e.e === 'foe_fall' || e.e === 'engage' || e.e === 'disengage';
+}
+
 export class FightOn {
   private world: FightWorld | undefined;
   /** the state and clock of the last frame: a strike pressed beside a wolf that has not seen her starts the fight from these */
   private last: { pub: PublicState; ms: number } | undefined;
   private pulse = -1;
   private pending: FightInput[] = [];
-  private readonly biteOff: number;
   /** wolves that fell in this session: their hazards are shut on this copy, so none hunts from where it fell */
   readonly fallen = new Set<string>();
   private readonly shut = new Map<string, ('night')[]>();
 
   constructor(private readonly b: Bundle) {
-    this.biteOff = b.params.hazard.predator.bite_pct;
   }
 
   /** Whether the kernel's fight is on for this bundle. */
@@ -99,9 +104,12 @@ export class FightOn {
       this.pending = this.pending.filter((i) => i.tick > t);
       const r = fightTick(b, w, inputs, t);
       this.world = r.world;
+      // her private copy never goes down: the wolf's bite is the hazard's, not the fight's
+      const me = r.world.players[FIGHT_PLAYER];
+      if (me) me.state.player.hp = hpCap(b, me.state);
       for (const e of r.events) {
-        out.push(e);
         if (e.e === 'foe_fall') this.fell(e.foe);
+        if (shown(e)) out.push(e);
       }
       this.pulse = t;
     }
@@ -159,7 +167,6 @@ export class FightOn {
 
   /** A new session or a reload of the world: the bundle goes back to what the content says (no wolf stays fallen, the hazard's bite is whole). */
   dispose(): void {
-    this.b.params.hazard.predator.bite_pct = this.biteOff;
     for (const [id, window] of this.shut) {
       const prop = this.b.map.props.find((p) => p.id === id);
       if (prop?.hazard) prop.hazard.window.push(...window);
@@ -170,7 +177,7 @@ export class FightOn {
     this.pending = [];
   }
 
-  /** Holds the hazard's own bite at 0 while a fight runs, and gives the world up when no wolf is left in reach. */
+  /** Gives the world up when no wolf is left in reach or the wolf has fallen. */
   private settle(pub: PublicState, ms: number): void {
     const b = this.b;
     const w = this.world;
@@ -182,10 +189,8 @@ export class FightOn {
     if (far || (over && Object.values(w.creatures).every((f) => f.health === 0))) {
       this.world = undefined;
       this.pending = [];
-      b.params.hazard.predator.bite_pct = this.biteOff;
       return;
     }
-    b.params.hazard.predator.bite_pct = 0;
   }
 }
 

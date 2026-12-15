@@ -50,7 +50,7 @@ describe('the valley fight (#1375)', () => {
     expect(fightTick(b, { players: {}, creatures: {} }, [], 1).events).toEqual([]);
   });
 
-  it('on: a strike in reach lands on the wolf, and a bite lands on her, through the fight only', () => {
+  it('on: a strike in reach lands on the wolf; the wolf\'s own bite is neither applied nor shown, and the hazard bite stays on', () => {
     const b = structuredClone(base);
     const host = new FightOn(b);
     const pub = beside(b);
@@ -58,14 +58,14 @@ describe('the valley fight (#1375)', () => {
     const bite = b.params.hazard.predator.bite_pct;
     const events = run(host, pub, night(b), 12_000, true);
     const landed = events.filter((e) => e.e === 'hit' && e.striker.side === 'player' && e.struck.side === 'foe');
-    const bitten = events.filter((e) => e.e === 'hit' && e.striker.side === 'foe');
     expect(landed.length).toBeGreaterThan(0);
-    expect(bitten.length).toBeGreaterThan(0);
-    // the session's own state was only read: her saved health is what it was
+    // nothing of the wolf's side reaches the screen: no bite of the fight's, no hurt of hers
+    expect(events.filter((e) => ('striker' in e && e.striker.side === 'foe') || e.e === 'hurt' || e.e === 'fall')).toEqual([]);
+    // the session's own state was only read, and the hazard's own bite is untouched all along
     expect(pub.player.hp).toBe(hp);
     expect(pub.player.fight).toBeNull();
-    // while the fight runs, the hazard's own bite is off; it comes back when the fight is given up
-    expect(b.params.hazard.predator.bite_pct).toBe(0);
+    expect(b.params.hazard.predator.bite_pct).toBe(bite);
+    // she leaves its reach: the world is given up
     host.frame({ ...pub, player: { ...pub.player, at: [1, 1] } }, night(b) + 13_000);
     expect(host.fighting).toBe(false);
     expect(b.params.hazard.predator.bite_pct).toBe(bite);

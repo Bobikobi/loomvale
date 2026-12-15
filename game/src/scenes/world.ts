@@ -3055,8 +3055,8 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * One frame of the valley's fight: the host (fight-on.ts) steps the kernel's fight over a private copy of her state, and what it tells goes
-   * through the layers a told fight reaches: the blow's sound and flash, her clip, the words and the bar; a bite of the wolf's also starts
-   * its drawn leap. Display only: her saved state is never written.
+   * through the layers a told fight reaches: the blow's sound and flash, her clip, the words and the bar. The wolf's bite is the hazard's own (drawn
+   * as today), not the fight's. Display only: her saved state is never written.
    */
   private fightFrame(s: GameSession): void {
     const fo = this.fightOn;
@@ -3069,7 +3069,6 @@ export class WorldScene extends Phaser.Scene {
     this.fightEffects(events);
     this.fightWords.play(events, now);
     this.foeBars.play(events, now);
-    for (const e of events) if (e.e === 'hit' && e.striker.side === 'foe') this.leap(e.striker.id);
   }
 
   /** The player's figure answers each outcome of the fight (#726) with the clip of its kind: display only, the kernel has already told it. */
