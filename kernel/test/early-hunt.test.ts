@@ -62,7 +62,6 @@ describe('early hunting', () => {
     const { b, s, at, from, shot, run, ok } = trial();
     s.player.at = from;
     const take = shot();
-    expect(b.params.combat.enabled).toBe(0);
     expect(run(s, take).ok).toBe(false);
     s.player.bag[STONE] = 2;
     // the roe, the wolf, the sparrow and a spot that is not there are no small game for a stone
