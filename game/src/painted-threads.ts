@@ -131,6 +131,8 @@ interface Sheet {
   reach: Float32Array;
   /** the layer's frame number of each shape at rest */
   frames: number[];
+  /** how many of its first members a front layer's rewrite may have left a thread in; past them all are blank */
+  filled: number;
 }
 
 /** The engine's submitter of one layer, as far as the lean draw needs it. */
@@ -400,7 +402,7 @@ export class PaintedThreads {
     for (let i = 0; i < size; i++) layer.addMember(hidden);
     layer.setLighting(true).setDepth(depth);
     world.noCast.add(layer);
-    const out: Sheet = { layer, size, box: new Float32Array(ALL), movers: new Float32Array(MAX_MOVERS * 4), marks: new Float32Array(MAX_MARKS * 4), reach: new Float32Array(ALL), frames: shapes().list.map((_, k) => raw.frameDataIndices[restName(k)]!) };
+    const out: Sheet = { layer, size, box: new Float32Array(ALL), movers: new Float32Array(MAX_MOVERS * 4), marks: new Float32Array(MAX_MARKS * 4), reach: new Float32Array(ALL), frames: shapes().list.map((_, k) => raw.frameDataIndices[restName(k)]!), filled: size };
     const node = layer.submitterNode as unknown as {
       programManager: { currentConfig: { base: { vertexShader: string; fragmentShader: string } }; setBaseShader(n: string, v: string, f: string): void; setUniform(n: string, v: unknown): void };
       setupUniforms(context: unknown): void;
@@ -842,9 +844,22 @@ export class PaintedThreads {
         this.discard(s);
         s = this.pieces[n] = this.sheet(Math.ceil(g.items.length / 256) * 256, g.depth);
       }
-      for (let k = 0; k < s.size; k++) this.write(s, k, g.items[k]?.t, g.items[k]?.tint);
-      s.reach.set([1e9, 1e9, -1e9, -1e9]);
-      for (const { t } of g.items) s.reach.set([Math.min(s.reach[0]!, t.x), Math.min(s.reach[1]!, t.y - t.h), Math.max(s.reach[2]!, t.x), Math.max(s.reach[3]!, t.y)]);
+      for (let k = 0, to = Math.max(g.items.length, s.filled); k < to; k++) this.write(s, k, g.items[k]?.t, g.items[k]?.tint);
+      s.filled = g.items.length;
+      let x0 = 1e9;
+      let y0 = 1e9;
+      let x1 = -1e9;
+      let y1 = -1e9;
+      for (const { t } of g.items) {
+        x0 = Math.min(x0, t.x);
+        y0 = Math.min(y0, t.y - t.h);
+        x1 = Math.max(x1, t.x);
+        y1 = Math.max(y1, t.y);
+      }
+      s.reach[0] = x0;
+      s.reach[1] = y0;
+      s.reach[2] = x1;
+      s.reach[3] = y1;
       s.layer.setDepth(g.depth);
     }
     for (let n = groups.length; n < this.pieces.length; n++) this.pieces[n]!.layer.setVisible(false);
