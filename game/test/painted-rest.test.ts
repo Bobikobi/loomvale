@@ -113,7 +113,7 @@ function harness({ omitAltSide = false } = {}) {
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
     falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
-    auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(),
+    auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(), fires: new Map(),
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
