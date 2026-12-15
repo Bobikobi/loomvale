@@ -20,10 +20,12 @@ function fakeImage() {
     setFrame: (f: number) => ((img.frame = f), img),
     setFlipX: () => img,
     frame: -1,
+    width: 24,
+    scaleX: 1,
     x: 0,
     y: 0,
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
-    setScale: () => img,
+    setScale: (sx: number) => ((img.scaleX = sx), img),
     setAlpha: () => img,
     setDepth: () => img,
     setBlendMode: () => img,
@@ -181,6 +183,21 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
     expect(shown(night).length).toBe(0);
     const leaves = fly({ meadow: zone(0), grove: zone(5) }, true, 4000);
     expect(shown(leaves).length).toBeGreaterThan(0);
+  });
+
+  test('a wing-beat narrows a butterfly to whole art px only', () => {
+    const a = fly({ meadow: zone(5), grove: zone(0) }, false, 6000);
+    const widths = new Set<number>();
+    for (const i of a.images) widths.add(Math.round(i.scaleX * 4 * 24 * 1e6) / 1e6);
+    expect(widths.size).toBeGreaterThan(1);
+    for (const w of widths) expect(w).toBeCloseTo(Math.round(w), 5);
+  });
+
+  test('with no zones (motion off) what still flies is hidden at once', () => {
+    const a = fly({ meadow: zone(5), grove: zone(5) }, false, 3000);
+    expect(shown(a).length).toBeGreaterThan(0);
+    a.air.step({ time: 3100, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
+    expect(shown(a).length).toBe(0);
   });
 
   test('nothing is born where the land has no tiles of the kind, or no zones at all', () => {

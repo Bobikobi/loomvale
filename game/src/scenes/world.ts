@@ -3553,13 +3553,14 @@ export class WorldScene extends Phaser.Scene {
     this.viewRect.setTo(view.x - 8, view.y - 8, view.width + 16, view.height + 16);
     if (this.rainNow > 0) this.tuneRain();
     const day = this.night < 0.5;
-    if (this.meadowZone && this.butterflies) {
+    // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
+    if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
-      this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
     }
-    if (this.groveZone && this.leaves) {
+    if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);
-      this.setEmitting(this.leaves, this.groveZone.count > 0);
+      if (this.leaves) this.setEmitting(this.leaves, this.groveZone.count > 0);
     }
     for (const l of this.locals) this.setEmitting(l.emitter, Phaser.Geom.Rectangle.Overlaps(l.rect, this.viewRect));
   }
