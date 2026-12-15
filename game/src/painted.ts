@@ -1167,6 +1167,8 @@ export class PaintedMount {
   private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray | Uint8Array; w: number; s: number; a: number }>();
   /** reads the sheets for the grass off the main thread (shade-worker.ts); none where the browser has no workers, or with `?hold=noshadeworker`: they are read here */
   private shadeReader?: Worker;
+  /** a reader that failed is not started again by the next rebuild */
+  private shadeReaderFailed = false;
   /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
   private shadeArrived = 0;
   private shadeNew = false;
@@ -1235,7 +1237,7 @@ export class PaintedMount {
 
   private startShadeReader(): void {
     // one for the mount's life: a scene built again keeps it
-    if (this.shadeReader || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
+    if (this.shadeReader || this.shadeReaderFailed || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const reader = new Worker(new URL('./shade-worker.ts', import.meta.url), { type: 'module' });
       reader.onmessage = (e: MessageEvent<ShadeRead>): void => {
@@ -1251,6 +1253,7 @@ export class PaintedMount {
   }
 
   private stopShadeReader(): void {
+    this.shadeReaderFailed = true;
     this.shadeReader?.terminate();
     this.shadeReader = undefined;
   }

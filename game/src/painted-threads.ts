@@ -160,6 +160,8 @@ interface Look {
   logs: number;
   /** a turned sprite's box is the engine's, so it is read again every time */
   turned: boolean;
+  /** the angle it was read at: one that starts to turn is read again */
+  rotation: number;
   /** the box it covers, in world px */
   x0: number;
   y0: number;
@@ -320,7 +322,7 @@ const sameLook = (l: Look, a: Phaser.GameObjects.Sprite, logs: number): boolean 
     if (l.turned || drawnFrame(a, l.cycled) !== l.drawn) return false;
     l.frame = a.frame;
   }
-  if (l.turned || l.x !== a.x || l.y !== a.y || l.scaleX !== a.scaleX || l.scaleY !== a.scaleY || l.originX !== a.originX || l.originY !== a.originY || l.flip !== a.flipX || l.depth !== a.depth || l.logs !== logs) return false;
+  if (l.turned || l.rotation !== a.rotation || l.x !== a.x || l.y !== a.y || l.scaleX !== a.scaleX || l.scaleY !== a.scaleY || l.originX !== a.originX || l.originY !== a.originY || l.flip !== a.flipX || l.depth !== a.depth || l.logs !== logs) return false;
   if (l.cropped !== a.isCropped) return false;
   if (l.cropped) {
     const c = (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop;
@@ -402,6 +404,10 @@ export class PaintedThreads {
   /** (x, y) is the land's origin in world px. */
   build(world: World, x: number, y: number): boolean {
     this.world = world;
+    // a look round begun on the scene before holds that scene's view and list: it is dropped, and the first look of this one is taken whole
+    this.sweep = undefined;
+    this.swept = false;
+    this.scannedAt = -1e9;
     const cam = world.cameras.main;
     cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
@@ -769,7 +775,6 @@ export class PaintedThreads {
     this.swept = true;
   }
 
-  /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
   /** A thing read from its own numbers. */
   private makeLook(a: Phaser.GameObjects.Sprite, low: boolean, logs: number, old: Look | undefined): Look {
     this.reads++;
@@ -790,6 +795,7 @@ export class PaintedThreads {
     const look: Look = {
       frame: a.frame, x: a.x, y: a.y, scaleX: a.scaleX, scaleY: a.scaleY, originX: a.originX, originY: a.originY, flip: a.flipX, depth: a.depth, cycled, cropped, crop: c ? [c.x, c.y, c.width, c.height] : [0, 0, 0, 0], logs,
       turned: !!bounds,
+      rotation: a.rotation,
       x0: bounds ? bounds.x : left, y0: bounds ? bounds.y : top, x1: bounds ? bounds.right : left + f.cutWidth * sx, y1: bounds ? bounds.bottom : top + f.cutHeight * sy,
       id, full, drawn: f, sx, sy, left, top, win, bounds,
     };
@@ -826,6 +832,7 @@ export class PaintedThreads {
     return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
   }
 
+  /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
   private *lookRound(frame: ThreadFrame): Generator<void, void> {
     const world = this.world!;
     const view = world.cameras.main.worldView;
@@ -980,7 +987,6 @@ export class PaintedThreads {
     this.used = groups.length;
   }
 
-  /** The chunks the view needs, each in its own slot: all that the view itself lacks at once, the margin's one a frame. */
   /** The camera's view, in art px from the land's origin. */
   private view(): { vx: number; vy: number; vw: number; vh: number } {
     const v = this.world!.cameras.main.worldView;
@@ -1014,6 +1020,7 @@ export class PaintedThreads {
     return made;
   }
 
+  /** The chunks the view needs, each in its own slot: all that the view itself lacks at once, the margin's one a frame. */
   private manage(frame: ThreadFrame): void {
     const { vx, vy, vw, vh } = this.view();
     const cols = Math.ceil((vw + 2 * MARGIN) / CHUNK.w) + 1;
