@@ -8,7 +8,7 @@
   "asked": 362,
   "askedMissing": 79
  },
- "tagged_drafts": 14692,
+ "tagged_drafts": 14699,
  "required": [
   {
    "gap": "B4",
@@ -8143,7 +8143,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/creatures/crow_run_front.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -8154,7 +8154,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/creatures/crow_run_back.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -8165,7 +8165,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/creatures/crow_run_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -9073,7 +9073,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/creatures/sparrow_run_front.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -9084,7 +9084,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/creatures/sparrow_run_back.png",
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
@@ -9095,7 +9095,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/creatures/sparrow_run_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
