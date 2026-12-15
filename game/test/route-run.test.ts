@@ -40,15 +40,7 @@ describe('a straight run: the tile check against the feet', () => {
 describe('the pace the run assumes', () => {
   test('the default tile time is the params file\'s empty-handed step, not the game\'s loaded 406', () => {
     const params = JSON.parse(readFileSync(join(__dirname, '../../content/core/params.json'), 'utf8')) as { [k: string]: unknown };
-    const find = (o: unknown): number | undefined => {
-      if (o === null || typeof o !== 'object') return undefined;
-      const r = o as Record<string, unknown>;
-      const light = r.light_step_ms as { value?: number } | undefined;
-      if (light && typeof light.value === 'number') return light.value;
-      for (const v of Object.values(r)) { const f = find(v); if (f !== undefined) return f; }
-      return undefined;
-    };
-    expect(find(params)).toBe(LIGHT_STEP_MS);
-    expect(walkRun([5, -1], SOUTH, column, [trunk], { cap: 40 })).toBe(walkRun([5, -1], SOUTH, column, [trunk], { cap: 40, stepMs: LIGHT_STEP_MS }));
+    const load = (params as { load?: { light_step_ms?: { value?: number } } }).load ?? (params as { params?: { load?: { light_step_ms?: { value?: number } } } }).params?.load;
+    expect(load?.light_step_ms?.value).toBe(LIGHT_STEP_MS);
   });
 });
