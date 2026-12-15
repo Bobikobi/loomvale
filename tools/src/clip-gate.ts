@@ -35,6 +35,8 @@
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
  *   compare                      what the clip stands beside (or `--compare`)
+ *   flight                       a bird's take-off (see `FlightMeta`): the walk's pace, ground speed and foot lines give way to the
+ *                                displayed travel and timing against the sampled escape path, and the lift through the brace and the toe push
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -94,6 +96,29 @@ export interface ClipMeta {
   standing_height_art_px?: number;
   /** The largest frame-to-frame step of the drawn body over the walk's own step per frame (the planted-foot advance catches up in a burst; no bar, the owner's no-jerk rule is judged by eye, 14.12). */
   max_step_ratio?: number;
+  /** A flying escape (a bird's take-off), measured on the render; with it the walk's pace, ground speed and foot lines do not apply (see `FlightMeta`). */
+  flight?: FlightMeta;
+}
+
+/**
+ * What the valley recorder measures on a bird's take-off (track #1360). Distances are art px on the ground plane, times ms.
+ * The sampled path is the kernel's escape (`wildDrawnAt`); the shown one is the clip's own ground point over the same think steps.
+ */
+export interface FlightMeta {
+  /** The poses played once before the wingbeat loops: the brace and the toe push. */
+  lead_poses: number;
+  /** One pose's length. */
+  frame_ms: number;
+  /** The recorder's sample step: the least a time can be told apart by. */
+  sample_ms: number;
+  /** The body's standing height in art px: the lift the push rises to. */
+  standing_height_art_px: number;
+  /** The sampled escape path: horizontal travel of the ground point, and from the first tile entered to the last. */
+  path: { travel_art_px: number; span_ms: number };
+  /** The same two numbers as the clip draws them. */
+  shown: { travel_art_px: number; span_ms: number };
+  /** The lift of the drawn body through the two lead poses, and how far its registered ground point (the shadow's foot) sat from the path. */
+  contact: { brace_lift_art_px: number; push_start_lift_art_px: number; push_end_lift_art_px: number; ground_off_path_art_px: number };
 }
 
 export const VIEWS = ['front', 'back', 'side'] as const;
@@ -164,6 +189,13 @@ const NOT_MEASURED: Readonly<Record<string, string>> = {
   'core/hare': 'a bounding gait: its walk sheet gives 9 foot links, too few for a stance (a longer clip with at least 30 links first)',
 };
 
+/** Why a flying escape has no foot lines: the body is off the ground through the wingbeat, and the two lead poses are read in `flight-ground`. */
+const AIRBORNE = 'airborne frames have no planted foot: the brace and the toe push are held in flight-ground';
+const FLIGHT_SOURCE = 'the clip gate flight case of 2026-12-15 (DECISIONS), track #1360';
+
+/** The game places a picture on the art grid, a quarter of a world unit: the one art px a drawn place can differ from a sampled one by. */
+const ART_GRID = 1;
+
 /** The game's pace for a body, ms per tile, with where it came from; or why none can be named. */
 export function gamePace(body: string | undefined): { ms: number; source: string } | { why: string } {
   if (!body) return { why: 'no body named (meta "body" or --body)' };
@@ -213,7 +245,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   };
 
   const game = gamePace(body);
-  if ('why' in game) {
+  // a flying escape is not held to the walk step: it is held to the escape path the kernel sampled (flight-travel, flight-timing, below)
+  const flying = meta.flight !== undefined;
+  if (flying) {
+    // no pace line
+  } else if ('why' in game) {
     add('pace', false, game.why, 'the pace of a body the game has', 'content/core/map.json, content/core/params.json');
   } else {
     const bar = `${Number(game.ms.toFixed(2))} ms a tile, within ${PACE_TOLERANCE * 100}%`;
@@ -235,7 +271,8 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const unmeasured = wild === undefined ? undefined : NOT_MEASURED[wild];
   /** A line that reports why it is not read for this body and holds no bar. */
   const unread = (id: string, label: string, why: string): void => void checks.push({ id, pass: true, info: true, value: label, bar: `no bar: ${why}`, source: 'the clip gate ruling of 2026-12-15 (DECISIONS), track #1309' });
-  if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
+  if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
+  else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
   else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
@@ -247,11 +284,14 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     ? [...new Set([...Object.keys(given), ...strides.map(([foot]) => foot).filter((foot) => foot !== 'stride')])].map((foot) => [foot, given[foot]])
     : [['every foot', given]];
   const drifts = moves.map(([foot, d]) => [foot, num(d) && d >= 0 && positive(ground) ? d / ground : undefined] as const);
-  if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
+  if (flying) unread('foot-drift', 'not applicable', AIRBORNE);
+  else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
   else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
+
+  if (meta.flight !== undefined) checks.push(...checkFlight(meta.flight));
 
   if (inPlace) {
     const perCycle = meta.steps_per_cycle ?? 2;
@@ -282,6 +322,33 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   else add('facing', worst !== undefined && half !== undefined && worst <= half + 1e-9, worst === undefined ? undefined : Number(worst.toFixed(2)),
     half === undefined ? 'facings is missing' : `at most ${half} deg, half a facing step`, ORDER);
   return checks;
+}
+
+/**
+ * A bird's take-off against the escape path the kernel sampled. Travel and timing take the pace tolerance (the order of 2026-12-08) plus what a
+ * recorder cannot tell apart: one art px of the grid, one sample. Ground contact reads the two lead poses: the brace is on the ground, the toe
+ * push leaves it from there and rises to one standing height (the manager's call of 15.12, open until the valley clips are judged), and the
+ * shadow's foot stays on the path all through.
+ */
+export function checkFlight(f: FlightMeta): Check[] {
+  const out: Check[] = [];
+  const add = (id: string, pass: boolean, value: unknown, bar: unknown): void => void out.push({ id, pass, value: value ?? 'missing', bar, source: FLIGHT_SOURCE });
+  const round = (v: number): number => Number(v.toFixed(2));
+  const { path, shown, contact: c } = f ?? {};
+  const travelOk = num(path?.travel_art_px) && num(shown?.travel_art_px) && positive(path.travel_art_px);
+  add('flight-travel', travelOk && Math.abs(shown.travel_art_px - path.travel_art_px) <= PACE_TOLERANCE * path.travel_art_px + ART_GRID,
+    travelOk ? { shown_art_px: round(shown.travel_art_px), path_art_px: round(path.travel_art_px) } : undefined,
+    `the sampled escape path's horizontal travel, within ${PACE_TOLERANCE * 100}% and ${ART_GRID} art px of the grid`);
+  const timeOk = num(path?.span_ms) && num(shown?.span_ms) && positive(path.span_ms) && positive(f.sample_ms);
+  add('flight-timing', timeOk && Math.abs(shown.span_ms - path.span_ms) <= PACE_TOLERANCE * path.span_ms + f.sample_ms,
+    timeOk ? { shown_ms: round(shown.span_ms), path_ms: round(path.span_ms) } : undefined,
+    `the sampled escape path's span, within ${PACE_TOLERANCE * 100}% and one sample${positive(f.sample_ms) ? ` (${round(f.sample_ms)} ms)` : ''}`);
+  const high = f?.standing_height_art_px;
+  const contactOk = num(c?.brace_lift_art_px) && num(c?.push_start_lift_art_px) && num(c?.push_end_lift_art_px) && num(c?.ground_off_path_art_px) && positive(high) && f.lead_poses === 2;
+  add('flight-ground', contactOk && c.brace_lift_art_px <= 0 && c.push_start_lift_art_px <= 0 && Math.abs(c.push_end_lift_art_px - high) <= ART_GRID && c.ground_off_path_art_px <= ART_GRID,
+    contactOk ? { brace_lift: c.brace_lift_art_px, push_start_lift: c.push_start_lift_art_px, push_end_lift: c.push_end_lift_art_px, ground_off_path: c.ground_off_path_art_px } : undefined,
+    `lead_poses 2 (the brace and the toe push); brace and push start on the ground (0), push end ${high ?? 'a standing height'} art px (one standing height, within ${ART_GRID}), the shadow's foot within ${ART_GRID} art px of the path`);
+  return out;
 }
 
 export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined): Check {
