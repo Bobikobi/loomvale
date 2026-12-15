@@ -7,6 +7,8 @@
  * Pure: no Phaser, no clock of its own.
  */
 
+import { PLANTED_STEP, STRIDE_POSES_PER_S } from './clips';
+
 /** The most the drawn body may stray from the kernel's own interpolated place, in tiles. */
 export const LEASH = 0.5;
 
@@ -47,6 +49,16 @@ const wrap = (a: number) => {
   return r;
 };
 
+/**
+ * The fastest a kind with a planted step draws a walk, in tiles a second: what its paws hold on the ground, the paw step times the poses a second
+ * the walk may show (a tile is 64 art px). The kernel moves whole tiles a think, so a two-tile think is 160 art px/s whatever the walk step; a body
+ * drawn at the paws' pace slips none, and the leash takes up the difference. None for a kind with no planted step.
+ */
+export function walkCap(kind: string): number | undefined {
+  const step = PLANTED_STEP[kind];
+  return step === undefined ? undefined : (step * STRIDE_POSES_PER_S) / 64;
+}
+
 /** How fast the body closes on a target it trails (a first-order pull, seconds). */
 const PULL_S = 0.18;
 /** How much faster than a moving target a body may run to close a lag, as a share of the gait's pace: a catch-up, never a surge (the owner: bodies move naturally). */
@@ -60,9 +72,10 @@ const GAP_MS = 250;
 
 /**
  * One frame: the body after `dtMs`, chasing `target` (the kernel's interpolated place, in tiles). `walkTilesPerS` is the gait's pace the ramp is
- * measured against. A frame that is a placing or a gap puts the body on the target at rest.
+ * measured against; `capTilesPerS` is the fastest it may draw (a walk of a kind whose paws hold the ground only up to it: `walkCap`; none for a run). A frame
+ * that is a placing or a gap puts the body on the target at rest.
  */
-export function chase(s: Chaser | undefined, target: readonly [number, number], dtMs: number, card: MotionCard, walkTilesPerS = WALK_TILES_PER_S): Chaser {
+export function chase(s: Chaser | undefined, target: readonly [number, number], dtMs: number, card: MotionCard, walkTilesPerS = WALK_TILES_PER_S, capTilesPerS?: number): Chaser {
   if (!s) return restAt(target);
   const jump = Math.hypot(target[0] - s.seen[0], target[1] - s.seen[1]);
   if (dtMs > GAP_MS || jump > PLACING_TILES) return { ...restAt(target, s.heading) };
@@ -89,6 +102,7 @@ export function chase(s: Chaser | undefined, target: readonly [number, number], 
     let ask = targetSpeed < 0.1 ? Math.min(1.6 * vRef, targetSpeed + dist / PULL_S) : targetSpeed + Math.min(dist / PULL_S, CATCH_UP * vRef);
     // a stopped target is met with a braking curve, so the body stops on it over its ramp and never overshoots
     if (targetSpeed < 0.1) ask = Math.min(ask, Math.sqrt(2 * down * dist));
+    if (capTilesPerS !== undefined) ask = Math.min(ask, capTilesPerS);
     const left = wrap(Math.atan2(dy, dx) - heading);
     const keep = targetSpeed < 0.1 ? 0 : TURN_KEEP;
     ask *= keep + (1 - keep) * Math.max(0, Math.cos(left));

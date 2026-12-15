@@ -12,7 +12,7 @@ import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, kitSprite, retex, setRel } from '../kitart';
 import { type WildVerb, wildDrawnAt, wildIdleElapsed, wildPose, wildSheet, wildRuns } from '../wild-view';
-import { CARDS, type Chaser, chase, moving, viewDir } from '../wild-motion';
+import { CARDS, type Chaser, chase, moving, viewDir, walkCap } from '../wild-motion';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -105,7 +105,9 @@ export class WildLife {
       const card = MOTION_ON.has(a.kind) ? CARDS[a.kind] : undefined;
       if (card) {
         // the body chases the kernel's place (held within half a tile of it); while it still moves it shows a walk, facing where it heads
-        d.body = chase(d.body, pose.at, d.bodyAt === undefined ? 0 : now - d.bodyAt, card);
+        // a walk is never drawn faster than the kind's paws hold the ground (a run, a flight, has no planted step to hold)
+        const walking = a.c.state !== 'FLEE' && !wildRuns(drawn.tiles, this.b.params.walk_step_ms);
+        d.body = chase(d.body, pose.at, d.bodyAt === undefined ? 0 : now - d.bodyAt, card, undefined, walking ? walkCap(a.kind) : undefined);
         d.bodyAt = now;
         d.aim = [pose.at[0], pose.at[1]];
         const run = moving(d.body);

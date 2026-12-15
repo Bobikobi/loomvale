@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, LEASH, WALK_TILES_PER_S, chase, moving, restAt, viewDir, type Chaser, type MotionCard } from '../src/wild-motion';
+import { CARDS, LEASH, WALK_TILES_PER_S, chase, moving, restAt, viewDir, walkCap, type Chaser, type MotionCard } from '../src/wild-motion';
 
 const FRAME_MS = 1000 / 60;
 
@@ -159,5 +159,61 @@ describe('a body closes a lag without a surge', () => {
     }
     expect(s.speed).toBeGreaterThan(2.4);
     expect(Math.hypot(s.at[0] - x, s.at[1])).toBeLessThanOrEqual(LEASH);
+  });
+});
+
+describe("a walk is never drawn faster than the kind's paws hold the ground", () => {
+  // a two-tile think: 2 tiles in 800 ms = 2.5 tiles/s, whatever the walk step (the kernel moves whole tiles a think)
+  const leg = (kind: string, seconds: number, cap: number | undefined) => {
+    const card = CARDS[kind]!;
+    let s: Chaser = restAt([0, 0]);
+    let x = 0;
+    let peak = 0;
+    let lag = 0;
+    for (let ms = 0; ms < seconds * 1000; ms += 1000 / 30) {
+      x += 2.5 / 30;
+      s = chase(s, [x, 0], 1000 / 30, card, undefined, cap);
+      peak = Math.max(peak, s.speed);
+      lag = Math.max(lag, Math.hypot(x - s.at[0], s.at[1]));
+    }
+    return { peak, lag };
+  };
+
+  it('the cap is the paw step times the pose cap over a tile: the roe 2.34 tiles/s, the wolf 2.93, a kind with no planted step none', () => {
+    expect(walkCap('core/roe')).toBeCloseTo(150 / 64, 6);
+    expect(walkCap('core/wolf')).toBeCloseTo(187.5 / 64, 6);
+    expect(walkCap('core/hare')).toBeUndefined();
+    expect(walkCap('core/sparrow')).toBeUndefined();
+  });
+
+  it.each(['core/roe', 'core/wolf'])('%s draws no faster than its cap on a two-tile think, and never strays past the leash', (kind) => {
+    const cap = walkCap(kind)!;
+    const { peak, lag } = leg(kind, 6, cap);
+    expect(peak).toBeLessThanOrEqual(cap + 1e-9);
+    expect(lag).toBeLessThanOrEqual(LEASH + 1e-9);
+  });
+
+  it('the cap holds for as long as the leash has room; on a long leg the leash is reached and the clamp pins the body to the kernel: the known limit', () => {
+    const card = CARDS['core/roe']!;
+    const cap = walkCap('core/roe')!;
+    let s: Chaser = restAt([0, 0]);
+    let x = 0;
+    let reached = -1;
+    let prev = 0;
+    for (let ms = 0; ms < 6000; ms += 1000 / 30) {
+      x += 2.5 / 30;
+      s = chase(s, [x, 0], 1000 / 30, card, undefined, cap);
+      const drawn = (s.at[0] - prev) * 30;
+      prev = s.at[0];
+      const lag = x - s.at[0];
+      if (reached < 0 && lag >= LEASH - 1e-6) reached = ms;
+      if (reached < 0) expect(drawn).toBeLessThanOrEqual(cap + 1e-6);
+    }
+    expect(reached).toBeGreaterThan(500);
+    expect(reached).toBeLessThan(3000);
+  });
+
+  it('with no cap the same body runs at the target speed (a run is not held to the paws)', () => {
+    expect(leg('core/roe', 6, undefined).peak).toBeGreaterThan(walkCap('core/roe')! + 0.1);
   });
 });

@@ -444,7 +444,7 @@ export class WalkWatch {
 export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': 5 };
 
 /** The most poses a second a walk shows: two screen frames a pose at 60 Hz. */
-const STRIDE_POSES_PER_S = 30;
+export const STRIDE_POSES_PER_S = 30;
 
 /** A walking body's place in its stride: where and when it was last drawn, and the poses it has gone through. */
 export interface Stride {
