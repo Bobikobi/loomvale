@@ -43,6 +43,34 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
 }
 
 /**
+ * The same, in steps: the picture is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for the whole sheet's read (held-torch.ts spreads
+ * it over frames). The generator returns the pixels as `pixelsOf` does.
+ */
+const SLICE_PX = 65536;
+function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }): Generator<void, ImageData | undefined> {
+  const w = src.width;
+  const h = src.height;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx || !w || !h) return undefined;
+  const data = new Uint8ClampedArray(w * h * 4);
+  const rows = Math.max(1, Math.floor(SLICE_PX / w));
+  try {
+    for (let y = 0; y < h; y += rows) {
+      const bh = Math.min(rows, h - y);
+      ctx.drawImage(src, 0, y, w, bh, 0, y, w, bh);
+      data.set(ctx.getImageData(0, y, w, bh).data, y * w * 4);
+      yield;
+    }
+  } catch {
+    return undefined;
+  }
+  return new ImageData(data, w, h);
+}
+
+/**
  * The bundle's key of a sheet a texture was copied from: a kit piece on the painted land may show a recoloured copy (its bark in the painting's colours, `bark0:`; its
  * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it.
  */
@@ -140,10 +168,8 @@ export class NormalMaps {
     }
     const tex = this.textures.get(key);
     const sheet = tex.getSourceImage() as unknown as CanvasImageSource & { width: number; height: number };
-    const n = pixelsOf(img);
-    yield;
-    const a = pixelsOf(sheet);
-    yield;
+    const n = yield* pixelsSteps(img);
+    const a = yield* pixelsSteps(sheet);
     const e = mask ? pixelsOf(mask) : undefined;
     if (!n || !a || (mask && (e?.width !== a.width || e.height !== a.height))) {
       this.counts.failed++;

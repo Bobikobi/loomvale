@@ -262,7 +262,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -601,6 +601,19 @@ export class PaintedPool {
               // why it is lit again (a proof rig's counters): its place, the lights that reach it, the shades it stands in, or something else (the hour, a cover)
               const was = this.steadyWas.get(slots[c]!);
               this.counters[!was ? 'whyNew' : was.place !== casterKeys[c] ? 'whyPlace' : was.light !== lightKey ? 'whyLight' : was.shade !== shadePart ? 'whyShade' : 'whyOther']++;
+              if (was && was.place !== casterKeys[c]) {
+                // a proof rig's split of 'place': the frame, the body's rectangle and feet, or the things in front of it (the covers; `her` when the one that changed is her own sprite)
+                const [h0, ...c0] = was.place.split('+');
+                const [h1, ...c1] = casterKeys[c]!.split('+');
+                if (h0 !== h1) this.counters[h0!.split(',')[0] !== h1!.split(',')[0] ? 'placeFrame' : 'placeBounds']++;
+                else {
+                  this.counters.placeCovers++;
+                  const gone = c0.filter((k) => !c1.includes(k)).concat(c1.filter((k) => !c0.includes(k)));
+                  const herTex = her >= 0 ? casters[her]!.key.split('#')[0]! : '\0';
+                  if (gone.some((k) => k.startsWith(herTex))) this.counters.placeCoversHer++;
+                  else if (gone.some((k) => k.startsWith('painted:blades'))) this.counters.placeCoversBlade++;
+                }
+              }
               this.steadyWas.set(slots[c]!, { place: casterKeys[c]!, light: lightKey, shade: shadePart });
             }
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on);
