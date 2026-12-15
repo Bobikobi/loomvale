@@ -326,6 +326,8 @@ export class UI {
     }
     app.session = session;
     this.levelUpProfession = undefined;
+    // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
+    this.warnedNight = undefined;
     this.healthSeen = undefined;
     this.healthUntil = 0;
     this.trackerKey = '';
