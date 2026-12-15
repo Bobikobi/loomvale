@@ -24,7 +24,7 @@ import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
-import { PaintedAir } from './painted-air';
+import { PaintedAir, type AirNow } from './painted-air';
 import { chimneyAir, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -248,6 +248,8 @@ interface WorldShape extends Phaser.Scene {
   readonly airShaft?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
+  /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
+  airZones(): AirNow['zones'];
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -4493,6 +4495,7 @@ export class PaintedMount {
       darkness: w.darkness,
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],
+      zones: RICH.motion ? w.airZones() : undefined,
     });
   }
 
