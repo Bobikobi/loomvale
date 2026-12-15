@@ -55,3 +55,16 @@ describe("a window's picture of the player is the one the world draws at rest", 
     expect(ownFigure(bundle, state(1), true, '')).toEqual({ ref: `${PREFIX}chars/elf_w_down`, frame: 15 });
   });
 });
+
+describe('the race window draws each race by the same rule', () => {
+  test('every race of the real bundle gets, in the window, the sheet and frame the valley stands on', async () => {
+    const { loadBundle } = await import('../../tools/test/helpers/world');
+    const b = loadBundle();
+    for (const [id, race] of Object.entries(b.races)) {
+      const asked = { player: { race: id, look: 0, worn: {} } } as unknown as PublicState;
+      const fig = ownFigure(b, asked, true, '');
+      expect(fig.ref in b.sprites, `${id}: the sheet exists`).toBe(true);
+      expect(fig.ref, `${id}: the base body, not the retired walk sheet ${race.sprite}`).toBe(standSheet(race.sprite, 'down')?.key ?? race.sprite);
+    }
+  });
+});
