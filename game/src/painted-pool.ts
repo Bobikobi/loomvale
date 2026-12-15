@@ -218,6 +218,19 @@ const STEADY_FILLS = 2;
 const LIFT = liftTable(PAINTED_POOL.passes);
 /** What a share of her shadow leaves of each texel byte's added light (pool-casters.ts shadeLut). */
 const SHADE = shadeLut(PAINTED_POOL.passes);
+/** A fast 32-bit hash of the first `n` bytes of a mask (FNV-1a over words); the key's guard only: a hit is confirmed by `sameMask`. */
+function maskHash(m: Uint8Array, n: number): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < n; i++) h = Math.imul(h ^ m[i]!, 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/** Whether the first `n` bytes of two masks are the same. */
+function sameMask(a: Uint8Array, b: Uint8Array, n: number): boolean {
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /** how many shadows the pool keeps made (herShadesOf): every standing piece of a view, from two lights each, with room */
 const SHADES_KEPT = 512;
 
@@ -262,7 +275,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -301,6 +314,8 @@ export class PaintedPool {
   private herTex: ({ tex: Phaser.Textures.CanvasTexture; key: string; w: number; h: number; shown: string; at: [number, number] } | undefined)[] = [];
   /** the last shades on the land's grid, by the body's place and frame, the sun and the blur: a flame's step draws the pool again but casts no shadow again */
   private herShades = new Map<string, HerShade | undefined>();
+  /** the shadows made, by what makes them (the body's mask, the sun, the blur) and not by where the body stands: a shadow moves with its body unchanged (herShade), so a walk's recurring poses and suns cast once */
+  private readonly herShapes = new Map<string, { mask: Uint8Array; lying: boolean; sh: HerShade | undefined }>();
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
   private steadySuns: HerLight[] = [];
   private bodyLight: BodyLight | undefined;
@@ -478,7 +493,7 @@ export class PaintedPool {
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
     const herRaster = her >= 0 ? this.rasterFor(slots[her]!, casters[her]!, casterKeys[her]!, landOx, landOy) : undefined;
-    if (herRaster && suns.length) for (const e of this.herShadesOf(herRaster, suns, world.shadowBlur ?? 0)) shades.push({ ...e, of: her });
+    if (herRaster && suns.length) for (const e of this.herShadesOf(herRaster, suns, world.shadowBlur ?? 0, true)) shades.push({ ...e, of: her });
     if (!this.noPieceShade) {
       const pl = this.pieceLights(lights);
       for (let c = 0; c < casters.length; c++) {
@@ -685,9 +700,12 @@ export class PaintedPool {
   }
 
   /** Her shadows on the land's grid, one per sun that has its light's box (pool-casters.ts herShade), kept by her place and frame, the sun and the blur: a flame's step casts none again. */
-  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number): { li: number; key: string; sh: HerShade }[] {
+  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
+    // the body's mask as herShade reads it, and its hash, once for every sun of this call
+    const mask = ct.full ?? r.mask;
+    let hash = '';
     for (const sun of suns) {
       if (!this.boxes[sun.light]) continue;
       // the body's place holds its frame and its place (casterKey); no cover is taken out of the shadow: a body in front keeps its own light by being laid after it (or standing
@@ -695,12 +713,31 @@ export class PaintedPool {
       const key = `${ct.place};${sunKey(sun)}:${sun.alpha};${blur}`;
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
-        sh = herShade(r, sun, ct.full ?? r.mask, blur);
+        // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
+        hash ||= `${r.w}x${r.h}:${r.count}:${maskHash(mask, r.w * r.h)}`;
+        const shape = `${hash};${r.lying ? 1 : 0};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}`;
+        const had = this.herShapes.get(shape);
+        const n = r.w * r.h;
+        if (had && had.lying === !!r.lying && sameMask(had.mask, mask, n)) {
+          sh = had.sh && { ...had.sh, x: had.sh.x + r.x, y: had.sh.y + r.y };
+          this.counters.herReuse++;
+          // a proof rig's check: made again, it must be the shadow held, texel by texel
+          if (this.verifyKeep) {
+            const again = herShade(r, sun, mask, blur);
+            this.counters.shapeChecked++;
+            if (!!again !== !!sh || (again && sh && (again.x !== sh.x || again.y !== sh.y || again.w !== sh.w || again.h !== sh.h || again.s.some((v, i) => v !== sh!.s[i])))) this.counters.shapeWrong++;
+          }
+        } else {
+          sh = herShade(r, sun, mask, blur);
+          this.counters.herCast++;
+          if (mine) this.counters.herCastHer++;
+          if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);
+          this.herShapes.set(shape, { mask: mask.slice(0, n), lying: !!r.lying, sh: sh && { ...sh, x: sh.x - r.x, y: sh.y - r.y } });
+        }
         // a land's standing pieces in view each keep theirs, and her walk's last few
         // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
         if (this.herShades.size >= SHADES_KEPT) this.herShades.delete(this.herShades.keys().next().value!);
         this.herShades.set(key, sh);
-        this.counters.herCast++;
       }
       if (sh) out.push({ li: sun.light, key, sh });
     }
@@ -919,6 +956,7 @@ export class PaintedPool {
     this.contactTex = [];
     for (const t of this.herTex) if (t) this.scene.textures.remove(t.key);
     this.herShades.clear();
+    this.herShapes.clear();
     this.herTex = [];
     this.casterSlot = [];
   }
