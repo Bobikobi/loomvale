@@ -190,11 +190,15 @@ function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, 
     for (let i = 0; i < count; i++) {
       const x = (i % cols) * info.w;
       const y = Math.floor(i / cols) * info.h;
+      const t0 = performance.now();
       const cell = ctx.getImageData(x, y, info.w, info.h);
+      const t1 = performance.now();
       dropLoose(cell.data, info.w, info.h);
       const rub = RUB[s.name]?.[i];
       if (rub) inkRubbed(cell.data, info.w, info.h, rub);
+      const t2 = performance.now();
       ctx.putImageData(cell, x, y);
+      workStage.at = `cell ${info.w}x${info.h} get ${(t1 - t0).toFixed(0)} drop ${(t2 - t1).toFixed(0)} put ${(performance.now() - t2).toFixed(0)}`;
       yield;
     }
     const tex = textures.addCanvas(out, canvas);

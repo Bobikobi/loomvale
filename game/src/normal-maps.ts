@@ -46,7 +46,7 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
  * The same, in steps: the picture is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for the whole sheet's read (held-torch.ts spreads
  * it over frames). The generator returns the pixels as `pixelsOf` does.
  */
-const SLICE_PX = 65536;
+const SLICE_PX = 8192;
 
 /** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
 export const workStage = { at: '' };
