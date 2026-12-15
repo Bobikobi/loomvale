@@ -23,6 +23,7 @@
 import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
+import { ownShadowAt } from './free-place';
 import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -556,9 +557,8 @@ export class CastLayer {
       for (const [a, b] of shadow.contact) own.contact.fillRect(a * scale, scale, (b - a + 1) * scale, scale);
       own.key = key;
     }
-    // on the layer's grid, as a painted shadow would lie
-    const x = Math.round(left * this.density) * scale;
-    const y = footRows(Math.round(feet * this.density), shadow).shadow * scale;
+    // the shape is on the layer's art grid (the shadow's rows), the place follows the body at the screen pixel (free-place.ts ownShadowAt; the owner, 15.12)
+    const { x, y } = ownShadowAt(left, feet, shadow.base, this.density, this.scene.cameras.main.zoom);
     const weak = this.multiply && this.weaken ? 1 - Math.min(1, Math.max(0, this.weaken(caster.image.x, feet))) : 1;
     // under a cloud the moving shadow fades with the painted ones (the lift is read at its foot)
     const keep = weak * (this.multiply?.lift ? 1 - this.multiply.lift.at(caster.image.x, feet) : 1);
