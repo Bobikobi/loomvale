@@ -91,23 +91,23 @@ describe('no trembling between trunks', () => {
     }
   });
 
-  test("nowhere among the painted valley's trunks, wherever two stand within a tile of each other", () => {
+  test("nowhere among the painted valley's trunks: where two stand within a tile of each other, or one beside a closed tile", () => {
     const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cells: string[]; feet: [number, number, number][] };
     const woods = JSON.parse(readFileSync(join(LAND, 'woods.json'), 'utf8')) as { trees: { x: number; y: number; r: number }[] };
     const discs = trunkDiscsOf([...scene.feet, ...woods.trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r])], ORIGIN, ORIGIN);
     const open: Open = (x, y) => scene.cells[y - ORIGIN]?.[x - ORIGIN] === '.';
+    const pairs = discs.flatMap((a, i) => discs.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < ART_PX).map((b) => [(a.x + b.x) / 2, (a.y + b.y) / 2] as const));
+    const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+    const walled = discs
+      .filter((d) => beside.some(([ox, oy]) => !open(Math.floor((d.x + (ox * ART_PX) / 2) / ART_PX), Math.floor((d.y + (oy * ART_PX) / 2) / ART_PX), [0, 0])))
+      .map((d) => [d.x, d.y] as const);
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(walled.length).toBeGreaterThan(0);
     const found: string[] = [];
-    let sites = 0;
-    for (const [i, a] of discs.entries()) {
-      for (const b of discs.slice(i + 1)) {
-        if (Math.hypot(a.x - b.x, a.y - b.y) >= ART_PX) continue;
-        const [cx, cy] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
-        const near = discs.filter((d) => Math.hypot(d.x - cx, d.y - cy) < 6 * ART_PX);
-        sites++;
-        found.push(...trembling(cx, cy, open, near, WIGGLE));
-      }
+    for (const [cx, cy] of [...pairs, ...walled]) {
+      const near = discs.filter((d) => Math.hypot(d.x - cx, d.y - cy) < 6 * ART_PX);
+      found.push(...trembling(cx, cy, open, near, WIGGLE));
     }
-    expect(sites).toBeGreaterThan(0);
     expect(found).toEqual([]);
   }, 120_000);
 });
