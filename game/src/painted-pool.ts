@@ -257,8 +257,12 @@ interface Box {
 export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
   /** the parts of each steady piece's key as it was last lit (the `why` counters) */
+  /** a proof rig's lever: each refill the share key saves is made again to the side and compared (counters.keepWrong) */
+  verifyKeep = false;
+  /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
+  private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -560,10 +564,31 @@ export class PaintedPool {
           const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying);
           // the shades it stands in take its texture only through the share each light keeps per texel (bodyKeep), so a shade that moves without changing that share lights it no more than a
           // still one: the key holds the share's own hash once the piece's raster is laid for this place (until then, the shades' own keys, which can only light it again too often)
+          const tk = on.length ? performance.now() : 0;
           const heldKey = on.length && had?.raster && had.place === casterKeys[c] ? keepKeyOf(bodyKeep(had.raster, steady.all.length, on)) : undefined;
+          if (on.length) {
+            this.counters.keepMs += performance.now() - tk;
+            this.counters.keepCalls++;
+          }
           const shadePart = heldKey ?? shadeKey;
           const sKey = `${lightKey}${shadePart}`;
           const fresh = had?.shown === this.shownOf(cs, casterKeys[c]!, sKey) && had.raster;
+          // a proof rig's counters: the shade's own key moved since the last frame but the share it leaves the piece did not (a refill the old key made and this one does not); with `verifyKeep`
+          // the texture is made again to the side and compared texel by texel with the one held (keepWrong must stay 0)
+          const seenShade = this.shadeSeen.get(slots[c]!);
+          this.shadeSeen.set(slots[c]!, shadeKey);
+          if (fresh && heldKey !== undefined && seenShade !== undefined && seenShade !== shadeKey) {
+            this.counters.keepSaved++;
+            if (this.verifyKeep && had) {
+              const before = Uint32Array.from(had.u32);
+              const shown = had.shown;
+              had.shown = undefined;
+              const again = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on);
+              this.counters.keepChecked++;
+              if (!again || again !== had || before.some((v, i) => v !== had.u32[i])) this.counters.keepWrong++;
+              had.shown = shown;
+            }
+          }
           if (!fresh && steadyLeft <= 0) {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
             this.drawn = '';
