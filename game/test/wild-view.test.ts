@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildFlightAt, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildVerb } from '../src/wild-view';
+import { wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
 import { footRows } from '../src/cast';
 import params from '../../content/core/params.json';
 
@@ -213,5 +213,79 @@ describe('drawn bird flight', () => {
     expect(footRows(row, { base: -12 }, row)).toEqual(footRows(row, { base: -20 }, row));
     expect(footRows(row, { base: -12 }, row).shadow).toBe(row);
     expect(footRows(row, { base: -12 }).shadow).toBe(row - 12);
+  });
+});
+
+describe('a bird turns and flies a curve', () => {
+  test('a half turn shows the side view between the back and the front, and between left and right, never one flip', () => {
+    expect(wildTurnDir({ from: 'up', to: 'down', start: 100 }, 100)).toBe('left');
+    expect(wildTurnDir({ from: 'up', to: 'down', start: 100 }, 100 + TURN_STEP_MS - 1)).toBe('left');
+    expect(wildTurnDir({ from: 'up', to: 'down', start: 100 }, 100 + TURN_STEP_MS)).toBe('down');
+    expect(wildTurnDir({ from: 'down', to: 'up', start: 0 }, 0)).toBe('left');
+    expect(wildTurnDir({ from: 'left', to: 'right', start: 0 }, 10)).toBe('down');
+    expect(wildTurnDir({ from: 'right', to: 'left', start: 0 }, TURN_STEP_MS)).toBe('left');
+  });
+
+  test('a quarter turn, or none, shows its end at once', () => {
+    expect(wildTurnDir({ from: 'up', to: 'left', start: 0 }, 0)).toBe('left');
+    expect(wildTurnDir({ from: 'down', to: 'right', start: 0 }, 0)).toBe('right');
+    expect(wildTurnDir({ from: 'down', to: 'down', start: 0 }, 0)).toBe('down');
+  });
+
+  // the kernel's path: south two tiles, then east four, a square corner at (17, 9); a tile every 200 ms
+  const raw = (ms: number): { at: [number, number]; heading: [number, number] } => {
+    const t = ms / 200;
+    return t <= 2 ? { at: [17, 7 + t], heading: [0, 1] } : { at: [17 + (t - 2), 9], heading: [1, 0] };
+  };
+  const fly = (stepMs: number): WildEased[] => {
+    const out: WildEased[] = [];
+    let e: WildEased | undefined;
+    for (let i = 0; i * stepMs <= 1800 + 1e-6; i++) {
+      const r = raw(i * stepMs);
+      e = wildFlightEase(e, r.at, r.heading, stepMs);
+      out.push(e);
+    }
+    return out;
+  };
+
+  test('the drawn point rounds the corner: the picture turns once, where the point crosses 45 degrees, and never jumps', () => {
+    const path = fly(1000 / 30);
+    const turns = path.filter((e, i) => i > 0 && (e.heading[0] !== path[i - 1]!.heading[0] || e.heading[1] !== path[i - 1]!.heading[1]));
+    expect(turns).toHaveLength(1);
+    const i = path.indexOf(turns[0]!);
+    // the point has moved off the corner by then: it is neither on the old leg nor the new one
+    expect(path[i]!.at[0]).toBeGreaterThan(17);
+    expect(path[i]!.at[1]).toBeLessThan(9);
+    // the step across the turn is no bigger than a step on a straight leg (a tile in 200 ms)
+    const step = (j: number) => Math.hypot(path[j]!.at[0] - path[j - 1]!.at[0], path[j]!.at[1] - path[j - 1]!.at[1]);
+    expect(step(i)).toBeLessThanOrEqual(step(i - 3) + 1e-9);
+  });
+
+  test('the turn takes at least 150 ms from a tenth of the way round to nine tenths', () => {
+    const ms = 1000 / 240;
+    const path = fly(ms);
+    const share = path.map((e, i) => {
+      const p = path[i - 1] ?? e;
+      const vx = Math.abs(e.at[0] - p.at[0]), vy = Math.abs(e.at[1] - p.at[1]);
+      return vx + vy === 0 ? 0 : vx / (vx + vy);
+    });
+    const from = share.findIndex((v) => v > 0.1);
+    const to = share.findIndex((v) => v > 0.9);
+    expect((to - from) * ms).toBeGreaterThanOrEqual(150);
+  });
+
+  test('the lag is small: the point is never more than a half tile from the tile legs, and settles on the end of a path', () => {
+    for (const e of fly(1000 / 30)) expect(Math.min(Math.abs(e.at[0] - 17), Math.abs(e.at[1] - 9))).toBeLessThan(0.5);
+    const end = wildFlightEase({ at: [20, 9], heading: [1, 0], raw: [21, 9] }, [21, 9], [1, 0], 10 * FLIGHT_EASE_MS);
+    expect(end.at[0]).toBeCloseTo(21, 2);
+  });
+
+  test('the same path eased at 30 and at 60 steps a second is the same curve to a fiftieth of a tile', () => {
+    const a = fly(1000 / 30), b = fly(1000 / 60);
+    for (let i = 0; i < a.length; i++) expect(Math.hypot(a[i]!.at[0] - b[i * 2]!.at[0], a[i]!.at[1] - b[i * 2]!.at[1])).toBeLessThan(0.02);
+  });
+
+  test('the first step takes the path as it is', () => {
+    expect(wildFlightEase(undefined, [3, 4], [0, 1], 33)).toEqual({ at: [3, 4], heading: [0, 1], raw: [3, 4] });
   });
 });

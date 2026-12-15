@@ -12,7 +12,7 @@ import { type CreatureSprites, PLANTED_STEP, type Stride, creatureClipFor, creat
 import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
-import { BIRD_HEIGHT, isWildBird, type WildFlight, type WildVerb, wildDrawnAt, wildFlightAt, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildPose, wildSheet, wildRuns } from '../wild-view';
+import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildPose, wildSheet, wildRuns, wildTurnDir } from '../wild-view';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -22,6 +22,8 @@ interface Drawn {
   key?: string;
   stride?: Stride;
   flight?: WildFlight;
+  turn?: WildTurn;
+  ease?: WildEased & { t: number };
   caster?: Caster;
 }
 
@@ -189,7 +191,16 @@ export class WildLife {
       });
     }
     const walkDir = viewOfHeading(pose.heading, d.dir)?.dir ?? d.dir;
-    const flightDir = d.flight && (viewOfHeading(d.flight.heading, d.dir)?.dir ?? d.dir);
+    // a bird turns to its flight's way through the side view, never in one frame (a standing bird facing away takes off facing the other way)
+    if (!d.flight) { d.turn = undefined; d.ease = undefined; }
+    let flightDir: Dir | undefined;
+    if (d.flight) {
+      // the drawn point rounds the kernel's square corners, and the view follows the way the point moves
+      d.ease = { ...wildFlightEase(d.ease, path.at, d.flight.heading, d.ease ? now - d.ease.t : 0), t: now };
+      const want = viewOfHeading(d.ease.heading, d.dir)?.dir ?? d.dir;
+      if (d.turn?.to !== want) d.turn = { from: d.turn ? wildTurnDir(d.turn, now) : d.dir, to: want, start: now };
+      flightDir = wildTurnDir(d.turn!, now);
+    }
     const run = flightDir && creatureClipFor(sprites, kind, 'run', flightDir);
     const flight = run && this.scene.textures.exists(run.key) ? run : undefined;
     d.dir = flight && flightDir ? flightDir : walkDir;
@@ -209,7 +220,7 @@ export class WildLife {
     const quick = verb === 'walk' && pose.tiles > walkTiles ? walkTiles / pose.tiles : 1;
     // an idle sheet standing in for a pose it does not draw is held on its first frame
     const elapsed = verb === 'idle' ? (pose.pose === 'idle' ? wildIdleElapsed(c.id, now, found) : 0) : now - (flight ? d.flight!.start : d.start);
-    const [tx, ty] = flight ? path.at : pose.at;
+    const [tx, ty] = flight && d.ease ? d.ease.at : pose.at;
     const x = (tx + 0.5) * T;
     const y = (ty + 1) * T;
     // a walk with a measured step goes by the ground covered, not by the clock

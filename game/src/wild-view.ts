@@ -118,6 +118,60 @@ export function wildFlightAt(previous: WildFlight | undefined, state: Creature['
   return tick < end ? { ...prior, last, end, heading: moving ? path.heading : prior.heading } : undefined;
 }
 
+/** The time constant of a flight's corners, in ms: the drawn point follows the tile path through a lag of this size, so a corner is turned from a tenth to nine tenths of the way round in 150 ms. */
+export const FLIGHT_EASE_MS = 70;
+
+/** Where the eased flight is: its tiles, and the way it is moving now (the axis it moves most along, so a turn shows the new view where it crosses 45 degrees). */
+export interface WildEased {
+  at: [number, number];
+  heading: [number, number];
+  /** where the path was at the last step: the lag is worked out over the straight run from there to now, so it does not depend on the step */
+  raw: [number, number];
+}
+
+/**
+ * One step of a bird's drawn flight. The kernel's escape runs on whole tiles, so its path has square corners; a bird flies a curve, so the
+ * drawn point follows the path through a lag (`FLIGHT_EASE_MS`) that rounds each corner, and its view follows the way the point moves, not the
+ * way the path was last turned. `prev` is the last step (none on the first), `raw` where the path is now, `dt` ms since the last step.
+ * Pure: the clip recorder replays the sampled path through this same function to get the path the game draws.
+ */
+export function wildFlightEase(prev: WildEased | undefined, raw: WildDrawn['at'], rawHeading: WildDrawn['heading'], dt: number): WildEased {
+  const now: [number, number] = [raw[0], raw[1]];
+  if (!prev || dt <= 0) return { at: prev ? prev.at : now, heading: prev ? prev.heading : [rawHeading[0], rawHeading[1]], raw: now };
+  // the lag y' = (r - y) / FLIGHT_EASE_MS over a path that ran straight from `prev.raw` to `raw` in dt: its exact answer, whatever dt is
+  const e = Math.exp(-dt / FLIGHT_EASE_MS);
+  const along = (y: number, r0: number, r1: number): number => {
+    const slope = ((r1 - r0) / dt) * FLIGHT_EASE_MS;
+    return r1 - slope + (y - r0 + slope) * e;
+  };
+  const at: [number, number] = [along(prev.at[0], prev.raw[0], raw[0]), along(prev.at[1], prev.raw[1], raw[1])];
+  const dx = at[0] - prev.at[0], dy = at[1] - prev.at[1];
+  if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return { at, heading: prev.heading, raw: now };
+  return { at, heading: Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)], raw: now };
+}
+
+/** A bird's picture turning from the way it stood to the way it flies: `from` is the view it shows when the turn starts. */
+export interface WildTurn {
+  from: Dir;
+  to: Dir;
+  start: number;
+}
+
+/** How long each quarter turn of a half turn is shown, in ms: two frames at 30 fps, so the side view is seen between the back and the front. */
+export const TURN_STEP_MS = 66;
+
+const TURN_RING: readonly Dir[] = ['up', 'right', 'down', 'left'];
+
+/**
+ * The view a turn shows `now`. A quarter turn shows its end at once. A half turn (back to front, left to right) never flips in one frame:
+ * it shows the side first (the left sheet between back and front, the front between left and right), then the end `TURN_STEP_MS` later.
+ */
+export function wildTurnDir(turn: WildTurn, now: number): Dir {
+  const half = (TURN_RING.indexOf(turn.to) - TURN_RING.indexOf(turn.from) + 4) % 4 === 2;
+  if (!half || now - turn.start >= TURN_STEP_MS) return turn.to;
+  return turn.from === 'up' || turn.from === 'down' ? 'left' : 'down';
+}
+
 /** The brace stands on the ground. The push lifts through the rest of the lead, and the final path eases down. */
 export function wildFlightLift(flight: WildFlight | undefined, tick: number, now: number, leadMs: number, frameMs: number): number {
   if (!flight) return 0;
