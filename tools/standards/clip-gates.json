@@ -445,6 +445,307 @@
  ],
  "must_fail": [
   {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-back-q34-s1437",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-back-q34-s1437 fails gate c",
+   "score": 2.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-back-q34-s1438",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-back-q34-s1438 fails gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-back-q34-t2-s1457",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-back-q34-t2-s1457 fails gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-s1435",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-s1435 fails gate c and gate e",
+   "score": 2.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-s1436",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-s1436 fails gate c and gate e",
+   "score": 2
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1455",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1455 fails gate c and gate e",
+   "score": 2
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1456",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1456 fails gate c and gate e",
+   "score": 2
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/elf/quarry-left-try1",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/elf/quarry-left-try1 fails gate b and gate c",
+   "score": 4
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/fish-back",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/fish-back fails gate a",
+   "score": 1.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-back",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-back fails gate c",
+   "score": 2.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1217",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1217 fails gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1218",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1218 fails gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1309",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1309 fails gate c",
+   "score": 4
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1310",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1310 fails gate c",
+   "score": 4
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-front",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-front fails gate c",
+   "score": 3
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-front-q34-s1215",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-front-q34-s1215 fails gate c",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-front-q34-s1216",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-front-q34-s1216 fails gate c",
+   "score": 4
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-front-q34-s1307",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-front-q34-s1307 fails gate c",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/guard-left-try1",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/guard-left-try1 fails gate c",
+   "score": 5
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/hit-left-try1",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/hit-left-try1 fails gate c",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-s1433",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-s1433 fails gate c and gate e",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-s1434",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-s1434 fails gate c",
+   "score": 4
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1453",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1453 fails gate c and gate e",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1454",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1454 fails gate e",
+   "score": 1.161
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-s1431",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-s1431 fails gate c and gate e",
+   "score": 4
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-s1432",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-s1432 fails gate c and gate e",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1451",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1451 fails gate c and gate e",
+   "score": 2.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1452",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1452 fails gate c and gate e",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/dodge-left-try1",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/dodge-left-try1 fails gate a and gate c",
+   "score": 15
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/guard-back fails gate c",
+   "score": 2.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1213",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1213 fails gate c",
+   "score": 3
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1214",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1214 fails gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1305",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1305 fails gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1306",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1306 fails gate c",
+   "score": 2.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1441",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1441 fails gate c",
+   "score": 3
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1442",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1442 fails gate c and gate e",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-back-q34-t2-s1461",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-back-q34-t2-s1461 fails gate e",
+   "score": 1.046
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1439",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1439 fails gate c",
+   "score": 3
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1440",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1440 fails gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1459",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1459 fails gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1460",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1460 fails gate c and gate e",
+   "score": 2.333
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/strike-back",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/strike-back fails gate c",
+   "score": 3.667
+  },
+  {
+   "id": "gate:art-anim-production/anim-prod/set/skeleton/strike-front",
+   "row": null,
+   "by": "gate",
+   "label": "art-anim-production/anim-prod/set/skeleton/strike-front fails gate c",
+   "score": 4.333
+  },
+  {
    "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-1",
    "row": null,
    "by": "gate",
@@ -590,6 +891,90 @@
    "by": "gate",
    "label": "feat-figure-b-walk/set/human/walk-left-6 fails gate g",
    "score": 1.095
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k fails gate a and gate c and gate e",
+   "score": 3.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k fails gate a and gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2 fails gate a and gate c",
+   "score": 1.667
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k fails gate a and gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2 fails gate a and gate c",
+   "score": 1.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2 fails gate a and gate c",
+   "score": 6.667
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k fails gate a and gate c",
+   "score": 4.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k fails gate a and gate c",
+   "score": 2.667
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k fails gate a and gate c",
+   "score": 2
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2 fails gate a and gate c",
+   "score": 3.333
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k fails gate e",
+   "score": 1.004
+  },
+  {
+   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3",
+   "row": null,
+   "by": "gate",
+   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3 fails gate a and gate c",
+   "score": 1.333
   },
   {
    "id": "gate:feat-figure-moves/figure-moves/set-b/elf/die-back",
@@ -1311,9 +1696,9 @@
  "known_misses": [],
  "separation": {
   "worst_liked": 1,
-  "best_rejected": 1.019,
-  "margin": 0.019,
+  "best_rejected": 1.004,
+  "margin": 0.004,
   "separates": true
  },
- "finding": "separates: every liked result scores at most 1, every rejected one at least 1.019 (margin 0.019). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
+ "finding": "separates: every liked result scores at most 1, every rejected one at least 1.004 (margin 0.004). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
 }
