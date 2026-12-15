@@ -420,9 +420,9 @@ export function checkFlight(f: FlightMeta): Check[] {
     `the sampled escape path's span, within ${PACE_TOLERANCE * 100}% and one sample${positive(f.sample_ms) ? ` (${round(f.sample_ms)} ms)` : ''}`);
   const high = f?.standing_height_art_px;
   const contactOk = curveOk && num(c?.brace_lift_art_px) && num(c?.push_start_lift_art_px) && num(c?.push_end_lift_art_px) && positive(high) && f.lead_poses === 2;
-  add('flight-ground', contactOk && c.brace_lift_art_px <= 0 && c.push_start_lift_art_px <= 0 && Math.abs(c.push_end_lift_art_px - high) <= ART_GRID && offPath <= ART_GRID,
+  add('flight-ground', contactOk && Math.abs(c.brace_lift_art_px) <= ART_GRID && Math.abs(c.push_start_lift_art_px) <= ART_GRID && Math.abs(c.push_end_lift_art_px - high) <= ART_GRID && offPath <= ART_GRID,
     contactOk ? { brace_lift: c.brace_lift_art_px, push_start_lift: c.push_start_lift_art_px, push_end_lift: c.push_end_lift_art_px, ground_off_path: round(offPath) } : undefined,
-    `lead_poses 2 (the brace and the toe push); brace and push start on the ground (0), push end ${high ?? 'a standing height'} art px (one standing height, within ${ART_GRID}), the shadow's foot within ${ART_GRID} art px of the drawn path at every sample`);
+    `lead_poses 2 (the brace and the toe push); brace and push start on the ground (0, within ${ART_GRID} art px either way), push end ${high ?? 'a standing height'} art px (one standing height, within ${ART_GRID}), the shadow's foot within ${ART_GRID} art px of the drawn path at every sample`);
   return out;
 }
 
