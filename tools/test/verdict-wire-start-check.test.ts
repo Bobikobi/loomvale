@@ -1,7 +1,7 @@
 /**
- * The verdict wire (~/.claude/manager/tools/verdict-wire.sh, not tracked) refuses to run when its branch carries more than its own rows:
+ * The verdict wire (a local tool kept outside the repo) refuses to run when its branch carries more than its own rows:
  * the 15.12 11:05 run left a commit that deleted 883 lines of the clip standards on `bot/verdict-ledger`, and the next run's pull request
- * (#1384) carried it again. `verdict-wire-start-check.sh REPO BASE` is the check; this test runs it in a throwaway repo (or the file in
+ * (#1384) carried it again. Its start check (verdict-wire-start-check.sh REPO BASE) is the check; this test runs it in a throwaway repo (or the file in
  * VERDICT_WIRE_START_CHECK) and is skipped where the script is absent (CI). Red before: the script did not exist, so the old commit rode along.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
