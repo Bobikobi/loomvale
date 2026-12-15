@@ -72,11 +72,20 @@ const SLIP_MAX = 0.1;
 export const QUADRUPED_MIN_HOLDS = 6;
 /** The share of the long chains that must hold the bar: the p90 of their slip (not the median, which would let 4 of 10 chains slide). */
 export const QUADRUPED_JUDGE = 0.9;
+/** The p90 lets the worst tenth of the chains go, so no long chain may also pass this many times the bar (a foot that skates whole is never forgiven). */
+export const QUADRUPED_MAX_OVER_BAR = 2;
 
-/** The p90 (nearest rank) of a list of numbers, ascending. */
+/** The p90 (nearest rank, integer arithmetic) of a list of numbers. */
 export function p90(values: readonly number[]): number {
   const v = [...values].sort((a, b) => a - b);
-  return v[Math.max(0, Math.ceil(QUADRUPED_JUDGE * v.length) - 1)]!;
+  return v[Math.max(0, Math.ceil((9 * v.length) / 10) - 1)]!;
+}
+
+/** The median of a list of numbers (the mean of the two middle ones when the count is even). */
+export function median(values: readonly number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 === 1 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
 }
 
 /** The length a clip is judged at, seconds (the order of 2026-12-08). */
@@ -294,21 +303,25 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const wild = wildKind(body);
   /** A wild animal on four legs with a planted foot (the figures, the birds and the fish are none of them). */
   const quadruped = wild !== undefined && !(wild in NO_PLANTED_FOOT) && !(wild in NOT_MEASURED);
-  const holdsGiven = typeof meta.foot_holds === 'object' && meta.foot_holds !== null;
-  /** Slip or drift of a four-legged body: chains of QUADRUPED_MIN_HOLDS or more are judged by their p90, shorter chains print as INFO with their count and worst. */
+  /** The four-legged rule reads only a meta that names the holds of every chain (finite, positive): any chain without them, and the clip keeps the strict every-foot line. */
+  const holdsOf: Record<string, unknown> | undefined = typeof meta.foot_holds === 'object' && meta.foot_holds !== null ? meta.foot_holds : undefined;
+  const holdsFor = (list: readonly (readonly [string, unknown])[]): boolean => holdsOf !== undefined && list.length > 0 && list.every(([foot]) => positive(holdsOf[foot]));
+  /** Slip or drift of a four-legged body: chains of QUADRUPED_MIN_HOLDS or more are judged by their p90 (and none past twice the bar), shorter chains print as INFO with their count and worst. */
   const quadrupedFoot = (id: string, list: readonly (readonly [string, number | undefined])[], what: string, source: string): void => {
-    const holds = meta.foot_holds!;
-    const long = list.filter(([f]) => (holds[f] ?? 0) >= QUADRUPED_MIN_HOLDS);
-    const short = list.filter(([f]) => (holds[f] ?? 0) < QUADRUPED_MIN_HOLDS);
+    const holds = holdsOf!;
+    const long = list.filter(([f]) => (holds[f] as number) >= QUADRUPED_MIN_HOLDS);
+    const short = list.filter(([f]) => (holds[f] as number) < QUADRUPED_MIN_HOLDS);
     const known = (l: typeof list): number[] => l.flatMap(([, v]) => (v === undefined ? [] : [v]));
-    const missing = list.some(([, v]) => v === undefined);
     const r = (v: number): number => Number(v.toFixed(3));
     const lv = known(long);
-    const judged = lv.length > 0 && !missing;
-    add(id, judged && p90(lv) <= SLIP_MAX + 1e-9, judged ? { chains_of_6_plus: lv.length, p90: r(p90(lv)), median: r([...lv].sort((a, b) => a - b)[Math.floor(lv.length / 2)]!), max: r(Math.max(...lv)) } : undefined,
-      `${what}: the p90 of the chains of ${QUADRUPED_MIN_HOLDS} holds or more (the sole linking cannot tell shorter chains apart on a four-legged sheet)`, source);
+    const unreadable = long.length - lv.length;
+    const judged = lv.length > 0 && unreadable === 0;
+    const worst = judged ? Math.max(...lv) : undefined;
+    add(id, judged && p90(lv) <= SLIP_MAX + 1e-9 && worst! <= QUADRUPED_MAX_OVER_BAR * SLIP_MAX + 1e-9,
+      judged ? { chains_of_6_plus: lv.length, p90: r(p90(lv)), median: r(median(lv)), max: r(worst!) } : long.length === 0 ? 'no chain of 6 holds or more' : `${unreadable} chain(s) of 6 holds or more unreadable`,
+      `${what}: the p90 of the chains of ${QUADRUPED_MIN_HOLDS} holds or more, and none past ${QUADRUPED_MAX_OVER_BAR} times the bar (the sole linking cannot tell shorter chains apart on a four-legged sheet)`, source);
     const sv = known(short);
-    checks.push({ id: `${id}-short`, pass: true, info: true, value: { chains_of_3_to_5: sv.length, ...(sv.length > 0 ? { max: r(Math.max(...sv)) } : {}) },
+    checks.push({ id: `${id}-short`, pass: true, info: true, value: { chains_of_3_to_5: sv.length, ...(sv.length > 0 ? { max: r(Math.max(...sv)) } : {}), ...(short.length > sv.length ? { unreadable: short.length - sv.length } : {}) },
       bar: `no bar: chains of fewer than ${QUADRUPED_MIN_HOLDS} holds are linked by a guess on a four-legged sheet`, source });
   };
   const noFoot = wild === undefined ? undefined : NO_PLANTED_FOOT[wild];
@@ -318,7 +331,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
-  else if (quadruped && holdsGiven && slips.length > 0) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
+  else if (quadruped && holdsFor(slips)) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
@@ -332,7 +345,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-drift', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
-  else if (quadruped && holdsGiven && drifts.length > 0) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
+  else if (quadruped && holdsFor(drifts)) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');

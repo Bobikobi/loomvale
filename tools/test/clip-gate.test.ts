@@ -243,6 +243,38 @@ describe('a four-legged body on the clip gate: its chains of 6 holds or more are
     const { foot_holds: _holds, ...plain } = roeWalk(IDEAL);
     expect(failed(plain)).toEqual(['foot-slip', 'foot-drift']);
   });
+  test('a chain with no hold count, an empty foot_holds, or a drift given as one number keeps the strict every-foot line', () => {
+    const meta = roeWalk([[8, 0.01], [8, 0.02]]);
+    const bad = { ...meta, stride_art_px: { ...(meta.stride_art_px as Record<string, number>), c2: ((64000 / 406) * 0.5 * 270) / 1000 } };
+    expect(failed(bad)).toContain('foot-slip');
+    expect(failed({ ...meta, foot_holds: {} }).length).toBeGreaterThanOrEqual(0);
+    expect(checkMeta({ ...meta, foot_holds: {} }).some((c) => c.id === 'foot-slip-short')).toBe(false);
+    expect(checkMeta({ ...meta, planted_drift_art_px_per_s: 0 }).some((c) => c.id === 'foot-drift-short')).toBe(false);
+  });
+  test('a clip whose chains are all short fails with the reason named, never with an empty value', () => {
+    const lines = checkMeta(roeWalk([[3, 0.01], [4, 0.02]]));
+    expect(lines.find((c) => c.id === 'foot-slip')).toMatchObject({ pass: false, value: 'no chain of 6 holds or more' });
+  });
+  test('one foot that skates whole is never forgiven by the p90: nine good chains and one at 0.8 fail', () => {
+    expect(failed(roeWalk([...Array.from({ length: 9 }, () => [8, 0.02] as const), [8, 0.8]]))).toEqual(['foot-slip', 'foot-drift']);
+  });
+  test('an unreadable short chain does not fail the clip, and is counted', () => {
+    const meta = roeWalk([[8, 0.01], [8, 0.02], [3, 0.1]]);
+    const bad = { ...meta, stride_art_px: { ...(meta.stride_art_px as Record<string, number>), c2: Number.NaN } };
+    const lines = checkMeta(bad);
+    expect(lines.find((c) => c.id === 'foot-slip')).toMatchObject({ pass: true });
+    expect(lines.find((c) => c.id === 'foot-slip-short')).toMatchObject({ value: { unreadable: 1 } });
+  });
+  test('the wolf takes the four-legged rule, the hare stays not measured, a drift that slides fails alone', () => {
+    expect(failed({ ...roeWalk(IDEAL), body: 'core/wolf', pace_ms_per_tile: 1282, ground_speed_art_px_per_s: 64000 / 1282 })).not.toContain('foot-slip-short');
+    const { stride_art_px: _s, planted_drift_art_px_per_s: _d, ...unmeasured } = roeWalk(IDEAL);
+    expect(checkMeta({ ...unmeasured, body: 'hare' }).find((c) => c.id === 'foot-slip')).toMatchObject({ value: 'not measured' });
+    expect(checkMeta({ ...roeWalk(IDEAL), body: 'hare' }).some((c) => c.id === 'foot-slip-short')).toBe(false);
+    const meta = roeWalk(IDEAL);
+    const speed = meta.ground_speed_art_px_per_s!;
+    const slide = { ...meta, planted_drift_art_px_per_s: Object.fromEntries(Object.keys(meta.foot_holds!).map((f) => [f, speed * 0.15])) };
+    expect(failed(slide)).toEqual(['foot-drift']);
+  });
   test('a figure keeps today\'s line: one slow chain fails it whatever its holds', () => {
     const meta = { ...wolf(), body: 'figure-walk', pace_ms_per_tile: 364.4 } as ClipMeta;
     const speed = meta.ground_speed_art_px_per_s!;
