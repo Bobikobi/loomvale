@@ -1,0 +1,19 @@
+{
+ "id": "valley-v1-house-403-before-5e3f030f6",
+ "width": 249,
+ "height": 198,
+ "objects": [
+  {
+   "i": 403,
+   "kind": "house",
+   "x0": 24,
+   "y0": 24,
+   "w": 201,
+   "h": 150,
+   "sx": 0,
+   "sy": 0,
+   "fx": 170,
+   "fy": 173
+  }
+ ]
+}

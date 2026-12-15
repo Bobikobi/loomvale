@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 298 drawn clip, 107 code-drawn, 0 missing",
+  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 310,
-    "drawn clip": 298,
-    "code-drawn": 107,
+    "drawn clip": 302,
+    "code-drawn": 103,
     "missing": 0,
     "n/a": 60
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 66,
-      "code-drawn": 60,
+      "drawn clip": 70,
+      "code-drawn": 56,
       "missing": 0,
       "n/a": 0
     },
@@ -1193,11 +1193,11 @@
       "id": "core/crow:alert:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/crow_alert_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_alert_back.png"
     },
     {
       "id": "core/crow:alert:front",
@@ -1213,11 +1213,11 @@
       "id": "core/crow:alert:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 5,
+      "note": "core/base-kit:creatures/crow_alert_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_alert_left.png"
     },
     {
       "id": "core/crow:bite:back",
@@ -1283,11 +1283,11 @@
       "id": "core/crow:graze:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/crow_graze_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_graze_back.png"
     },
     {
       "id": "core/crow:graze:front",
@@ -1303,11 +1303,11 @@
       "id": "core/crow:graze:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its idle sheet or still, a lowered head by code",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "core/base-kit:creatures/crow_graze_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_graze_left.png"
     },
     {
       "id": "core/crow:idle:back",

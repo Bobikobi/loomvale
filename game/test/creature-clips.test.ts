@@ -199,6 +199,41 @@ describe('the roe in the shipped kit grazes, drinks and stands on guard', () => 
   });
 });
 
+describe('the crow in the shipped kit pecks and listens', () => {
+  const faces = [
+    { dir: 'left', view: 'left', flip: false, lead: 2 },
+    { dir: 'right', view: 'left', flip: true, lead: 2 },
+    { dir: 'down', view: 'front', flip: false, lead: 2 },
+    { dir: 'up', view: 'back', flip: false, lead: 0 },
+  ] as const;
+
+  test.each(faces.filter(({ view }) => view !== 'front'))('alert uses the drawn $view sheet when facing $dir', ({ dir, view, flip, lead }) => {
+    expect(wildSheet(sprites, 'core/crow', 'alert', 'ALERT', dir)).toMatchObject({
+      verb: 'alert', dip: false,
+      found: { key: `core/base-kit:creatures/crow_alert_${view}`, view, flip, frames: 5, lead },
+    });
+  });
+
+  test.each(faces.filter(({ view }) => view !== 'front'))('graze uses the drawn $view sheet when facing $dir', ({ dir, view, flip, lead }) => {
+    expect(wildSheet(sprites, 'core/crow', 'lowered', 'GRAZE', dir)).toMatchObject({
+      verb: 'graze', dip: false,
+      found: { key: `core/base-kit:creatures/crow_graze_${view}`, view, flip, frames: 8, lead },
+    });
+  });
+
+  test('front alert has no drawn sheet and stays on the front idle', () => {
+    expect(wildSheet(sprites, 'core/crow', 'alert', 'ALERT', 'down')).toMatchObject({
+      verb: 'idle', found: { key: 'core/base-kit:creatures/crow_idle_front', view: 'front' },
+    });
+  });
+
+  test('front graze uses the lowered idle', () => {
+    expect(wildSheet(sprites, 'core/crow', 'lowered', 'GRAZE', 'down')).toMatchObject({
+      verb: 'idle', dip: true, found: { key: 'core/base-kit:creatures/crow_idle_front', view: 'front' },
+    });
+  });
+});
+
 describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)', () => {
   test('one side sheet of 13 frames at 70 ms on a 160 px canvas, for both sides; the front and the back keep the code lunge', () => {
     const left = creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!;
