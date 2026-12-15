@@ -2,7 +2,7 @@
 // same on a loaded laptop. A held key walks her; each step is followed by one screenshot and one row of numbers (her place, the scroll, her shadow's place, the
 // loop delta). env: DIST (a game build with painted/valley-v1), OUT, SECONDS (default 14), FPS (default 60), START (col,row; default 9,25), DIR (right|left|up|down), MINUTE (default 780). Writes OUT/frames/NNNN.jpg, OUT/rec.json and, with ffmpeg, OUT/clip.mp4.
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { Browser, sleep } from './cdp';
@@ -21,7 +21,6 @@ await new Promise<void>((ok) => server.listen(0, '127.0.0.1', () => ok()));
 const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
 const browser = await Browser.launch();
 writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: number } }).proc.pid));
-const log: Record<string, unknown> = {};
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();` });
