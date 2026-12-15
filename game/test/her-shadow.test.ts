@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HER_SHADOW, SHARE_STEPS, composeShadows, herSuns } from '../src/her-shadow';
 import { FALLOFF, type Mask, bandOf, maskOfAlpha, shadowOf } from '../src/cast';
 import { SQUASH } from '../src/ring';
-import { CASTER_LIGHT, HELD_TORCH, heldLight, heldTorchOut } from '../src/light';
+import { CASTER_LIGHT, HELD_FLAME, HELD_TORCH, heldLight, heldTorchAt, heldTorchOut } from '../src/light';
 
 const torch = (x: number, y: number, extra = {}) => ({ x, y, radius: 128, strength: 1, ...extra });
 
@@ -48,7 +48,7 @@ describe('her shadows by night', () => {
   it('every other standing thing casts from either light she holds, from the height of that flame', () => {
     for (const torchHeld of [true, false]) {
       const held = { ...heldLight(torchHeld, 'down', 100, 100, 4), kind: torchHeld ? ('torch' as const) : ('lantern' as const), radius: 128, strength: 1 };
-      expect(held.hand.high).toBe(torchHeld ? HELD_TORCH.high : CASTER_LIGHT.heldHigh);
+      expect(held.hand.high).toBe(torchHeld ? heldTorchAt('down').high : CASTER_LIGHT.heldHigh);
       // 8 world px east of the flame's foot, and lower than the flame: thrown d / (high - height) heights
       const [sun] = herSuns(held.x + 8, held.y, [held], 1, 4);
       expect(sun).toBeDefined();
@@ -57,11 +57,16 @@ describe('her shadows by night', () => {
       expect(sun!.length).toBeCloseTo(8 / (held.hand.high / 4 - 4), 1);
     }
   });
-  it('the torch stands where the one constant says, on the pool grid', () => {
+  it('the torch stands where its flame is drawn, one place a race and view, on the pool grid', () => {
     const { side, forward } = HELD_TORCH;
-    expect(heldTorchOut('down')).toEqual([-side, forward * SQUASH]);
-    expect(heldTorchOut('right')).toEqual([forward, side * SQUASH]);
-    expect(heldLight(true, 'down', 100, 100, 4)).toMatchObject({ x: 100 - side / 4, y: 100 + (forward * SQUASH) / 4 });
+    const h = HELD_FLAME['human']!;
+    expect(heldTorchOut('down')).toEqual([h.front.out, forward * SQUASH]);
+    expect(heldTorchOut('left')).toEqual([h.left.out, side * SQUASH]);
+    expect(heldTorchOut('right')).toEqual([0 - h.left.out, side * SQUASH]);
+    expect(heldTorchOut('up')).toEqual([h.back.out, 0 - forward * SQUASH]);
+    expect(heldTorchAt('down').high).toBeCloseTo(h.front.up + forward * SQUASH, 1);
+    expect(heldTorchAt('down', 'elf').high).toBeGreaterThan(heldTorchAt('down').high);
+    expect(heldLight(true, 'down', 100, 100, 4)).toMatchObject({ x: Math.round((100 + h.front.out / 4) * 4) / 4, y: 100 + (forward * SQUASH) / 4 });
     expect(heldLight(false, 'down', 100, 100, 4)).toMatchObject({ x: 100, y: 100 });
   });
   it('two lights cast two shadows, each fainter than it is alone, and no more than two', () => {
