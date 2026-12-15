@@ -33,6 +33,14 @@ describe("the valley's heights file", () => {
     expect(heightOf(undefined, pieces, 0)).toBeUndefined();
     expect(heightOf(heights, pieces, 100000)).toBeUndefined();
   });
+
+  test('a piece whose picture the mend emptied keeps its number and id, with no height and no foot line', () => {
+    for (const n of [300, 452, 459]) {
+      const h = heightOf(heights, pieces, n);
+      expect(h, `piece ${n}`).toEqual({ foot_line: [], height_max: 0 });
+      for (const x of [0, 5, 40]) expect(footRowAt(h!, x), `piece ${n} at ${x}`).toBeUndefined();
+    }
+  });
 });
 
 describe("a piece's foot line", () => {
