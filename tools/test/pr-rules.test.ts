@@ -324,7 +324,7 @@ describe('the code review and security review lines (track #1385)', () => {
       'tools/src/pr-rules.ts',
       'web/src/lib/x.js',
       'tools/src/x.mjs',
-      'tools/src/art/x.py',
+      'tools/src/x.py',
     ])('is owed by %s', (path) => {
       expect(run([{ status: 'M', path }], '').warnings.join()).toMatch(/Code review/);
       expect(run([{ status: 'A', path }], '').code).toEqual([path]);
