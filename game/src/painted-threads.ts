@@ -129,6 +129,8 @@ interface Sheet {
   marks: Float32Array;
   /** the art px its members stand in (x0, y0, x1, y1): a layer with none in view is not drawn */
   reach: Float32Array;
+  /** the layer's frame number of each shape at rest */
+  frames: number[];
 }
 
 /** The engine's submitter of one layer, as far as the lean draw needs it. */
@@ -181,10 +183,10 @@ interface Chunk {
 
 /** A layer's insides, as far as writing a member's words needs them. */
 interface Raw {
-  memberCount: number;
   frameDataIndices: Record<string, number>;
   getDataByteSize(): number;
-  addData(member: Float32Array): void;
+  setSegmentNeedsUpdate(index: number): void;
+  submitterNode: { instanceBufferLayout: { buffer: { viewF32: Float32Array; viewU32: Uint32Array } } };
 }
 
 /** A chunk on its way, made a stage at a time. */
@@ -281,8 +283,6 @@ export class PaintedThreads {
   private readonly standing = new Map<string, number>();
   private readonly skirtThreads = new Map<string, Thread[]>();
   private skirtSig = '';
-  private readonly words = new Float32Array(WORDS);
-  private readonly ints = new Uint32Array(this.words.buffer);
   private used = 0;
   private shown = true;
   /** the frame and the camera whose shared shader settings are already on the program (the lean draw) */
@@ -400,7 +400,7 @@ export class PaintedThreads {
     for (let i = 0; i < size; i++) layer.addMember(hidden);
     layer.setLighting(true).setDepth(depth);
     world.noCast.add(layer);
-    const out: Sheet = { layer, size, box: new Float32Array(ALL), movers: new Float32Array(MAX_MOVERS * 4), marks: new Float32Array(MAX_MARKS * 4), reach: new Float32Array(ALL) };
+    const out: Sheet = { layer, size, box: new Float32Array(ALL), movers: new Float32Array(MAX_MOVERS * 4), marks: new Float32Array(MAX_MARKS * 4), reach: new Float32Array(ALL), frames: shapes().list.map((_, k) => raw.frameDataIndices[restName(k)]!) };
     const node = layer.submitterNode as unknown as {
       programManager: { currentConfig: { base: { vertexShader: string; fragmentShader: string } }; setBaseShader(n: string, v: string, f: string): void; setUniform(n: string, v: unknown): void };
       setupUniforms(context: unknown): void;
@@ -476,30 +476,26 @@ export class PaintedThreads {
     s.layer.destroy();
   }
 
-  /** A thread into a layer's member, as its words: the layer's own editMember is some twenty times this cost. */
+  /** A thread into a layer's member, as its words, straight into the layer's buffer: the layer's own editMember is some twenty times this cost. */
   private write(sheet: Sheet, at: number, t: Seed | undefined, tint?: [number, number]): void {
     const layer = sheet.layer as unknown as Raw;
-    const f = this.words;
-    f.fill(0);
+    const { viewF32: f, viewU32: u } = layer.submitterNode.instanceBufferLayout.buffer;
+    const o = at * WORDS;
+    f.fill(0, o, o + WORDS);
     if (t && tint) {
-      f[0] = this.x + (t.x + 0.5) / this.art;
-      f[4] = this.y + (t.y + 1) / this.art;
-      f[12] = f[16] = 1 / this.art;
-      f[20] = 1;
-      f[24] = layer.frameDataIndices[restName(t.shape)]!;
-      f[28] = 1;
-      const foot = Phaser.Renderer.WebGL.Utils.getTintAppendFloatAlpha(tint[0], 1);
-      const tip = Phaser.Renderer.WebGL.Utils.getTintAppendFloatAlpha(tint[1], 1);
-      this.ints[32] = this.ints[34] = foot;
-      this.ints[33] = this.ints[35] = tip;
-      f[36] = 0.5;
-      f[37] = 1;
-      f[40] = f[41] = 1;
+      f[o] = this.x + (t.x + 0.5) / this.art;
+      f[o + 4] = this.y + (t.y + 1) / this.art;
+      f[o + 12] = f[o + 16] = 1 / this.art;
+      f[o + 20] = 1;
+      f[o + 24] = sheet.frames[t.shape]!;
+      f[o + 28] = 1;
+      u[o + 32] = u[o + 34] = Phaser.Renderer.WebGL.Utils.getTintAppendFloatAlpha(tint[0], 1);
+      u[o + 33] = u[o + 35] = Phaser.Renderer.WebGL.Utils.getTintAppendFloatAlpha(tint[1], 1);
+      f[o + 36] = 0.5;
+      f[o + 37] = 1;
+      f[o + 40] = f[o + 41] = 1;
     }
-    const n = layer.memberCount;
-    layer.memberCount = at;
-    layer.addData(f);
-    layer.memberCount = n;
+    layer.setSegmentNeedsUpdate(at);
   }
 
   private tint(t: Thread, base = t.h < TALL_H[0] ? SHORT_BASE : BASE): [number, number] {
