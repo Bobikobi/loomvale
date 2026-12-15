@@ -10255,11 +10255,12 @@
         "frames": 3,
         "density": 4,
         "ramps": [
-          "linen",
-          "fire",
-          "bark"
+          "bark",
+          "rust",
+          "wood",
+          "linen"
         ],
-        "scale": 0.16
+        "scale": 0.18
       },
       "props/air_butterfly": {
         "file": "props/air_butterfly.png",

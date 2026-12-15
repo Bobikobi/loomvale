@@ -1,6 +1,6 @@
 {
   "id": "painted-air",
-  "what": "The painted valley's falling leaf and butterfly (track #1307, point 2): two small kit sheets props/air_leaf (three 16 x 12 art px cells: a straw leaf face-on, tilted, and a dark russet one flat) and props/air_butterfly (one 24 x 17 art px butterfly), flown as air bodies in art pixels by game/src/painted-air.ts",
+  "what": "The painted valley's falling leaf and butterfly (track #1307, point 2): two small kit sheets props/air_leaf (three 16 x 12 art px cells: a russet leaf with its vein and stem face-on, a dry tan one tilted, and a dark bark one flat) and props/air_butterfly (one 24 x 17 art px butterfly), flown as air bodies in art pixels by game/src/painted-air.ts",
   "decided_by": "the manager (15.12): reuse existing drawings where they fit, draw new only past one small sheet; the owner (15.12 11:1x) restored the butterflies as atmosphere. The pictures themselves are for the manager's judgement on the 1:1 stills; no owner approval is claimed",
   "route": "reuse of two kept drafts (docs/art/REUSE.md step 1). Searched first: the drafts index (tools/kit-gen/drafts.jsonl) for leaf, butterfly, feather, petal and small-life; content/kit/core for an existing leaf or butterfly sprite (none: the classic door's fx-leaf-fall is 1 x 2 px and fx-butterfly 2 x 2 px, drawn by code at 16 px). No image model was called and nobody drew pixels: tools only cropped, area-averaged to the art grid, snapped to the core ramps and added the 1 px outline ring.",
   "assets": [
@@ -53,12 +53,12 @@
         "vegetation"
       ],
       "reuse": [
-        "three poses cropped at (11,44,12,7) face-on, (43,19,7,9) tilted and (33,47,13,6) flat, each imported alone (the importer ringed it with the core ink) and its colours moved rank for rank onto core ramp steps: linen and fire for the two light poses, bark for the dark one: used as props/air_leaf",
+        "three poses cropped at (11,11,10,11) face-on (a leaf with its vein and stem), (43,19,7,9) tilted and (33,47,13,6) flat, each imported alone (the importer ringed it with the core ink) and its colours moved rank for rank onto core ramp steps: bark and rust for the face-on leaf, wood and linen for the tilted one, bark for the dark one (the pale linen and fire steps of the first try read as a pickup at 1:1, player eye 15.12): used as props/air_leaf",
         "the other leaves of the draft: more poses for later"
       ],
       "status": "reuse-parts",
       "suggestedBy": "agent (atmos lane)",
-      "reason": "Straw and tan leaves with a darker edge stand off the grove canopy; only cropped, imported and palette-converted, nothing redrawn"
+      "reason": "Russet and tan leaves with a darker edge, a vein and a stem stand off the grove canopy; only cropped, imported and palette-converted, nothing redrawn"
     }
   ],
   "tools": "the cropping and snapping script is kept in the lane's .scratch (make-air-art.ts); the result is the two PNGs under content/kit/core/props/",
