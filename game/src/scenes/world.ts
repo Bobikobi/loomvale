@@ -110,6 +110,7 @@ import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { campAir, fireAir, glintAir, type AirSource } from '../air-core';
+import type { AirNow } from '../painted-air';
 import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
@@ -388,6 +389,12 @@ class TileZone {
       const y = this.tiles[i + 1]!;
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) this.inView.push(x, y);
     }
+  }
+
+  /** a point over one of the tiles in view, drawn with the caller's own random (the painted page's air keeps its own); never called with none in view */
+  pick(rng: () => number): readonly [number, number] {
+    const i = Math.floor(rng() * this.count) * 2;
+    return [this.inView[i]! * T + rng() * T, this.inView[i + 1]! * T + rng() * T];
   }
 
   getRandomPoint(point: Phaser.Types.Math.Vector2Like): void {
@@ -3218,6 +3225,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Where the painted page's air births its leaves and butterflies: the grove's and the meadow's tiles in view (the classic door's emit zones, refreshed with them). */
+  airZones(): AirNow['zones'] {
+    return this.meadowZone && this.groveZone ? { meadow: this.meadowZone, grove: this.groveZone } : undefined;
+  }
+
   /**
    * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
    * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
@@ -3593,13 +3605,14 @@ export class WorldScene extends Phaser.Scene {
     this.viewRect.setTo(view.x - 8, view.y - 8, view.width + 16, view.height + 16);
     if (this.rainNow > 0) this.tuneRain();
     const day = this.night < 0.5;
-    if (this.meadowZone && this.butterflies) {
+    // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
+    if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
-      this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
     }
-    if (this.groveZone && this.leaves) {
+    if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);
-      this.setEmitting(this.leaves, this.groveZone.count > 0);
+      if (this.leaves) this.setEmitting(this.leaves, this.groveZone.count > 0);
     }
     for (const l of this.locals) this.setEmitting(l.emitter, Phaser.Geom.Rectangle.Overlaps(l.rect, this.viewRect));
   }

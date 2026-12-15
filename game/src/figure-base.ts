@@ -56,3 +56,13 @@ export function ownFigure(bundle: Bundle, state: PublicState, painted: boolean, 
   const frames = info?.frames ?? 1;
   return { ref, frame: info?.stride ? frames - 1 : frames >= 3 ? 1 : 0 };
 }
+
+/**
+ * The figure the valley spawns for a race and look, for a window that shows the choice before there is a player (the title's race cards):
+ * the world's own rule (`ownFigure`) on a bare state of that race. `painted` is whether the valley is painted (the title knows it from its
+ * build, not from the mount, which lands after the title is up). A race with no walk sheet of its own has no figure: an empty ref, a placeholder.
+ */
+export function raceFigure(bundle: Bundle, race: string, look: number, painted: boolean, search: string): { ref: string; frame: number } {
+  if (!bundle.races[race]?.sprite) return { ref: '', frame: 0 };
+  return ownFigure(bundle, { player: { race, look, worn: {} } } as unknown as PublicState, painted, search);
+}
