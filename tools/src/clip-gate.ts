@@ -293,7 +293,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
 
   if (meta.flight !== undefined) checks.push(...checkFlight(meta.flight));
 
-  if (inPlace) {
+  if (inPlace && !flying) {
     const perCycle = meta.steps_per_cycle ?? 2;
     const steps = positive(cycle) && positive(perCycle) ? (perCycle * 1000) / cycle : undefined;
     const height = positive(meta.standing_height_art_px) ? meta.standing_height_art_px : body?.startsWith('figure-') ? FIGURE_ART_H : undefined;

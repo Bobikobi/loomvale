@@ -181,6 +181,13 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
     expect(line(TAKE_OFF, 'pace')).toBeUndefined();
     expect(line(TAKE_OFF, 'ground-speed')).toBeUndefined();
   });
+  test('a take-off seen from the front or the back has no walk cadence line: it has no steps to count', () => {
+    for (const view of ['front', 'back'] as const) {
+      const meta = { ...TAKE_OFF, view, heading_samples: [{ heading_deg: 90, facing_deg: 90 }] };
+      expect(line(meta, 'cadence')).toBeUndefined();
+      expect(failed(meta)).toEqual([]);
+    }
+  });
   test('the airborne frames have no foot-slip or foot-drift line: not applicable, said to be airborne', () => {
     for (const id of ['foot-slip', 'foot-drift']) {
       expect(line(TAKE_OFF, id)).toMatchObject({ info: true, pass: true, value: 'not applicable' });
