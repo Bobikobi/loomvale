@@ -68,13 +68,13 @@ export class FightOn {
     if (!this.on || !this.last) return false;
     const { pub, ms } = this.last;
     const at = pub.player.at;
-    // the wolf of the fight in hand, else the nearest awake one: the button strikes only when the wolf stands ahead of her within two tiles
-    // (the kernel's reach); anything else is the button as ever (a door, a person, a bush)
+    // the wolf of the fight in hand, else the nearest awake one: the button strikes only when the wolf stands on the tile ahead of her
+    // (her strike's reach is one tile); anything else is the button as ever (a door, a person, a bush)
     const wolf = this.nearest(at, ms, this.world ? Object.keys(this.world.creatures)[0] : undefined);
     if (!wolf) return false;
     const dx = wolf.at[0] - at[0], dy = wolf.at[1] - at[1];
     const line = facing[0] === 0 ? dx === 0 && Math.sign(dy) === facing[1] : dy === 0 && Math.sign(dx) === facing[0];
-    if (!line || Math.max(Math.abs(dx), Math.abs(dy)) > 2) return false;
+    if (!line || Math.max(Math.abs(dx), Math.abs(dy)) > 1) return false;
     // a wolf that has not seen her is no fight until she swings at it
     if (!this.world) this.begin(pub, wolf.id, wolf.at, ms);
     this.pending.push({ player: FIGHT_PLAYER, v: 'attack', dir: facing, tick: this.pulse + 1 });
