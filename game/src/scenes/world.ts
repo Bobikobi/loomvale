@@ -3070,6 +3070,26 @@ export class WorldScene extends Phaser.Scene {
     this.fightEffects(events);
     this.fightWords.play(events, now);
     this.foeBars.play(events, now);
+    for (const e of events) if (e.e === 'foe_fall') this.wolfCollapse(e.foe);
+  }
+
+  /**
+   * A felled wolf goes down and stays (game feel mend 10): the kit holds no fall frames for it, so a copy of its drawn frame sinks onto its feet in
+   * 120 ms (three frames at 25 a second), lies darkened and still for 1.1 s, then fades over 500 ms. Under reduced motion it lies as it was and fades.
+   * Its hazard is shut on this copy right after, which hides the sprite itself; the copy is the body.
+   */
+  private wolfCollapse(id: string): void {
+    const spr = this.hazards.find((x) => x.rule?.id === id)?.spr;
+    if (!spr?.visible) return;
+    const ghost = kitSprite(this, spr.x, spr.y, spr.texture.key, spr.frame.name).setOrigin(spr.originX, spr.originY).setScale(spr.scaleX, spr.scaleY).setFlip(spr.flipX, spr.flipY).setDepth(spr.depth);
+    const reduced = document.documentElement.dataset.motion === 'reduced';
+    const done = (): void => void ghost.destroy();
+    const lie = reduced ? 0 : 120;
+    if (!reduced) {
+      this.tweens.add({ targets: ghost, scaleY: spr.scaleY * 0.4, scaleX: spr.scaleX * 1.08, duration: lie, ease: 'Quad.easeIn' });
+      ghost.setTint(0x8a8a8a);
+    }
+    this.tweens.add({ targets: ghost, alpha: 0, delay: lie + 1100, duration: 500, onComplete: done });
   }
 
   /** The player's figure answers each outcome of the fight (#726) with the clip of its kind: display only, the kernel has already told it. */
