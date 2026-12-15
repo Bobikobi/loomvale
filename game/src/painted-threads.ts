@@ -142,6 +142,42 @@ interface Submitter {
   programManager: { getCurrentProgramSuite(): { program: { setUniform(n: string, v: unknown): void }; vao: unknown } | null };
 }
 
+/** One standing or lying thing as the sweep reads it: the numbers it was read from, and what they gave. */
+interface Look {
+  /** the numbers: when every one is the same a sweep takes the rest as it is */
+  frame: Phaser.Textures.Frame;
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  originX: number;
+  originY: number;
+  flip: boolean;
+  depth: number;
+  cycled: boolean;
+  cropped: boolean;
+  crop: [number, number, number, number];
+  logs: number;
+  /** a turned sprite's box is the engine's, so it is read again every time */
+  turned: boolean;
+  /** the box it covers, in world px */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** what it gave */
+  id: string;
+  full: string;
+  drawn: Phaser.Textures.Frame;
+  sx: number;
+  sy: number;
+  left: number;
+  top: number;
+  win: { x: number; y: number; width: number; height: number };
+  bounds?: Phaser.Geom.Rectangle;
+  was?: Static;
+}
+
 interface Static {
   /** the drawing and its place: two equal ids overlap the same threads */
   id: string;
@@ -270,6 +306,18 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
   if (cut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
+/** Whether a thing still has the numbers it was read from: then what it gave stands. A turned one is read again each time. */
+const sameLook = (l: Look, a: Phaser.GameObjects.Sprite, logs: number): boolean => {
+  if (l.turned || l.frame !== a.frame || l.x !== a.x || l.y !== a.y || l.scaleX !== a.scaleX || l.scaleY !== a.scaleY || l.originX !== a.originX || l.originY !== a.originY || l.flip !== a.flipX || l.depth !== a.depth || l.logs !== logs) return false;
+  if (l.cropped !== a.isCropped) return false;
+  if (l.cropped) {
+    const c = (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop;
+    if (l.crop[0] !== c.x || l.crop[1] !== c.y || l.crop[2] !== c.width || l.crop[3] !== c.height) return false;
+  }
+  const d = a.data;
+  return l.cycled === !!(d && d.get('cycled'));
+};
+
 /** Whether any thread of a patch can show in a view given in art px. */
 const inView = (i: number, j: number, vx: number, vy: number, vw: number, vh: number): boolean =>
   (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + TOP > vy && j * CHUNK.h - TOP < vy + vh;
@@ -288,7 +336,10 @@ export class PaintedThreads {
   private job?: Job;
   private readonly heading = { x: 0, y: 0, atX: 0, atY: 0, time: 0, dt: 16 };
   /** each standing sprite as last read */
-  private readonly read = new WeakMap<Phaser.GameObjects.Sprite, Static>();
+  /** what the sweeps made of each standing or lying thing, kept while its own numbers stay the same */
+  private readonly looks = new WeakMap<Phaser.GameObjects.Sprite, Look>();
+  /** how many standing or lying things the sweeps have looked at, from their own numbers (a test reads it: a sweep over a scene that did not change looks at none) */
+  reads = 0;
   private readonly standing = new Map<string, number>();
   private readonly skirtThreads = new Map<string, Thread[]>();
   private skirtSig = '';
@@ -707,6 +758,66 @@ export class PaintedThreads {
   }
 
   /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
+  /** A thing read from its own numbers. */
+  private makeLook(a: Phaser.GameObjects.Sprite, low: boolean, logs: number, old: Look | undefined): Look {
+    this.reads++;
+    const key = a.texture.key;
+    let f = a.frame;
+    const rest = restFrame(String(f.name));
+    const cycled = !!(a.data && a.data.get('cycled'));
+    if (rest && a.texture.has(rest)) f = a.texture.get(rest);
+    // a flame's flicker or a sway is the same thing standing there: its first frame speaks for it, or the grass is placed again at every beat
+    else if (cycled) f = a.texture.get(0);
+    const sx = Math.abs(a.scaleX);
+    const sy = Math.abs(a.scaleY);
+    const left = a.x - a.originX * f.cutWidth * sx;
+    const top = a.y - a.originY * f.cutHeight * sy;
+    // a turned sprite's box is the engine's; an upright one's is its drawing's
+    const bounds = a.rotation && !low ? a.getBounds() : undefined;
+    const cropped = a.isCropped;
+    const c = cropped ? (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
+    const win = c ? { x: c.x, y: c.y, width: c.width, height: c.height } : { x: 0, y: 0, width: f.cutWidth, height: f.cutHeight };
+    const id = `${key}|${f.name}|${Math.round(left)},${Math.round(top)}|${Math.round(a.depth)}|${a.flipX}|${logs}|${win.x},${win.y},${win.width},${win.height}`;
+    const full = `${id}|${a.depth}|${left},${top}`;
+    const look: Look = {
+      frame: a.frame, x: a.x, y: a.y, scaleX: a.scaleX, scaleY: a.scaleY, originX: a.originX, originY: a.originY, flip: a.flipX, depth: a.depth, cycled, cropped, crop: c ? [c.x, c.y, c.width, c.height] : [0, 0, 0, 0], logs,
+      turned: !!bounds,
+      x0: bounds ? bounds.x : left, y0: bounds ? bounds.y : top, x1: bounds ? bounds.right : left + f.cutWidth * sx, y1: bounds ? bounds.bottom : top + f.cutHeight * sy,
+      id, full, drawn: f, sx, sy, left, top, win, bounds,
+    };
+    // the same thing as before, in the same place: the same record, for whatever holds on to it
+    if (old?.was && old.was.id === full) look.was = old.was;
+    return look;
+  }
+
+  /** A standing or lying thing's record: where it is, whether a px of it lies in a rectangle, where its foot is. */
+  private statik(a: Phaser.GameObjects.Sprite, look: Look, low: boolean, log: readonly (readonly [number, number, number])[] | undefined): Static {
+    const { drawn: f, sx, sy, left, top, win, bounds: b } = look;
+    const flip = look.flip;
+    const rect = b ? { x: (b.x - this.x) * this.art, y: (b.y - this.y) * this.art, w: b.width * this.art, h: b.height * this.art } : { x: (left + win.x * sx - this.x) * this.art, y: (top + win.y * sy - this.y) * this.art, w: win.width * sx * this.art, h: win.height * sy * this.art };
+    const m = b ? null : this.host.mask(f);
+    const art = this.art;
+    const ox = this.x;
+    const oy = this.y;
+    const end = low && m ? footRow(m, win) : Infinity;
+    const hits: Static['hits'] = !m
+      ? () => true
+      : (x0, y0, x1, y1) => {
+          for (let ay = y0; ay < y1; ay++) {
+            const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
+            if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
+            for (let ax = x0; ax < x1; ax++) {
+              let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
+              if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
+              if (flip) i = m.w - 1 - i;
+              if (m.d[j * m.w + i]) return true;
+            }
+          }
+          return false;
+        };
+    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
+  }
+
   private *lookRound(frame: ThreadFrame): Generator<void, void> {
     const world = this.world!;
     const view = world.cameras.main.worldView;
@@ -731,51 +842,12 @@ export class PaintedThreads {
       let kind = this.standing.get(key);
       if (kind === undefined) this.standing.set(key, (kind = (STANDING.test(key) ? 1 : 0) + (LIES.test(key) ? 2 : 0)));
       if (!(kind & (low ? 2 : 1)) || people.has(a)) continue;
-      let f = a.frame;
-      const rest = restFrame(String(f.name));
-      if (rest && a.texture.has(rest)) f = a.texture.get(rest);
-      // a flame's flicker or a sway is the same thing standing there: its first frame speaks for it, or the grass is placed again at every beat
-      else if (a.getData?.('cycled')) f = a.texture.get(0);
-      const sx = Math.abs(a.scaleX);
-      const sy = Math.abs(a.scaleY);
-      const flip = a.flipX;
-      const left = a.x - a.originX * f.cutWidth * sx;
-      const top = a.y - a.originY * f.cutHeight * sy;
-      // a turned sprite's box is the engine's; an upright one's is its drawing's
-      const b = a.rotation && !low ? a.getBounds() : undefined;
-      if ((b ? b.right : left + f.cutWidth * sx) < v.x - pad || (b ? b.x : left) > v.right + pad || (b ? b.bottom : top + f.cutHeight * sy) < v.y - pad || (b ? b.y : top) > v.bottom + pad) continue;
       const log = feet.get(a);
-      const crop = a.isCropped ? (a as unknown as { _crop: { x: number; y: number; width: number; height: number } })._crop : undefined;
-      const win = crop ?? { x: 0, y: 0, width: f.cutWidth, height: f.cutHeight };
-      const id = `${key}|${f.name}|${Math.round(left)},${Math.round(top)}|${Math.round(a.depth)}|${flip}|${log?.length ?? 0}|${win.x},${win.y},${win.width},${win.height}`;
-      sig.push(id);
-      const full = `${id}|${a.depth}|${left},${top}`;
-      let was = this.read.get(a);
-      if (was?.id !== full) {
-        const rect = b ? { x: (b.x - this.x) * this.art, y: (b.y - this.y) * this.art, w: b.width * this.art, h: b.height * this.art } : { x: (left + win.x * sx - this.x) * this.art, y: (top + win.y * sy - this.y) * this.art, w: win.width * sx * this.art, h: win.height * sy * this.art };
-        const m = b ? null : this.host.mask(f);
-        const art = this.art;
-        const ox = this.x;
-        const oy = this.y;
-        const end = low && m ? footRow(m, win) : Infinity;
-        const hits: Static['hits'] = !m
-          ? () => true
-          : (x0, y0, x1, y1) => {
-              for (let ay = y0; ay < y1; ay++) {
-                const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
-                if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
-                for (let ax = x0; ax < x1; ax++) {
-                  let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
-                  if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
-                  if (flip) i = m.w - 1 - i;
-                  if (m.d[j * m.w + i]) return true;
-                }
-              }
-              return false;
-            };
-        was = { id: full, depth: a.depth, slack: rowSlack(key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
-        this.read.set(a, was);
-      }
+      let look = this.looks.get(a);
+      if (!look || !sameLook(look, a, log?.length ?? 0)) this.looks.set(a, (look = this.makeLook(a, low, log?.length ?? 0, look)));
+      if (look.x1 < v.x - pad || look.x0 > v.right + pad || look.y1 < v.y - pad || look.y0 > v.bottom + pad) continue;
+      sig.push(look.id);
+      const was = (look.was ??= this.statik(a, look, low, log));
       (low ? lies : out).push(was);
     }
     // the windows are placed again on a frame of their own
