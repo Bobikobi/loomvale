@@ -270,6 +270,10 @@ const VERT_CUT = `gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);
   if (cut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
+/** Whether any thread of a patch can show in a view given in art px. */
+const inView = (i: number, j: number, vx: number, vy: number, vw: number, vh: number): boolean =>
+  (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + TOP > vy && j * CHUNK.h - TOP < vy + vh;
+
 export class PaintedThreads {
   private world?: World;
   private x = 0;
@@ -335,6 +339,9 @@ export class PaintedThreads {
   /** (x, y) is the land's origin in world px. */
   build(world: World, x: number, y: number): boolean {
     this.world = world;
+    const cam = world.cameras.main;
+    cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
+    cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.follow);
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
@@ -894,12 +901,41 @@ export class PaintedThreads {
   }
 
   /** The chunks the view needs, each in its own slot: all that the view itself lacks at once, the margin's one a frame. */
-  private manage(frame: ThreadFrame): void {
+  /** The camera's view, in art px from the land's origin. */
+  private view(): { vx: number; vy: number; vw: number; vh: number } {
     const v = this.world!.cameras.main.worldView;
-    const vx = (v.x - this.x) * this.art;
-    const vy = (v.y - this.y) * this.art;
-    const vw = v.width * this.art;
-    const vh = v.height * this.art;
+    return { vx: (v.x - this.x) * this.art, vy: (v.y - this.y) * this.art, vw: v.width * this.art, vh: v.height * this.art };
+  }
+
+  private slotOf(i: number, j: number): number {
+    const mod = (a: number, n: number): number => ((a % n) + n) % n;
+    return mod(j, this.rows) * this.cols + mod(i, this.cols);
+  }
+
+  /** A patch the view needs now, into its slot. */
+  private need(i: number, j: number, flowers: ThreadFrame['flowers']): void {
+    const slot = this.slotOf(i, j);
+    const key = `${i},${j}`;
+    this.fill(slot, this.take(key) ?? this.finish(this.job?.key === key ? this.job.steps : this.grow(i, j, key, flowers)));
+    if (this.job && this.slots[slot]?.key === this.job.key) this.job = undefined;
+  }
+
+  /** The patches the view lacks, made at once; says whether there were any. */
+  private catchUp(frame: ThreadFrame): boolean {
+    const { vx, vy, vw, vh } = this.view();
+    let made = false;
+    for (let j = Math.floor((vy - TOP) / CHUNK.h); j <= Math.floor((vy + vh + TOP) / CHUNK.h); j++) {
+      for (let i = Math.floor(vx / CHUNK.w); i <= Math.floor((vx + vw) / CHUNK.w); i++) {
+        if (!inView(i, j, vx, vy, vw, vh) || this.slots[this.slotOf(i, j)]?.key === `${i},${j}`) continue;
+        this.need(i, j, frame.flowers);
+        made = true;
+      }
+    }
+    return made;
+  }
+
+  private manage(frame: ThreadFrame): void {
+    const { vx, vy, vw, vh } = this.view();
     const cols = Math.ceil((vw + 2 * MARGIN) / CHUNK.w) + 1;
     const rows = Math.ceil((vh + 2 * MARGIN) / CHUNK.h) + 1;
     if (cols > this.cols || rows > this.rows) {
@@ -913,7 +949,6 @@ export class PaintedThreads {
       this.edges.clear();
       this.dirty = true;
     }
-    const mod = (a: number, n: number): number => ((a % n) + n) % n;
     const i0 = Math.floor((vx - MARGIN) / CHUNK.w);
     const i1 = Math.floor((vx + vw + MARGIN) / CHUNK.w);
     const j0 = Math.floor((vy - MARGIN) / CHUNK.h);
@@ -921,12 +956,11 @@ export class PaintedThreads {
     let spare = 1;
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const slot = mod(j, this.rows) * this.cols + mod(i, this.cols);
+        const slot = this.slotOf(i, j);
         const key = `${i},${j}`;
         if (this.slots[slot]?.key === key) continue;
-        const seen = (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + TOP > vy && j * CHUNK.h - TOP < vy + vh;
         // in view and still missing: made at once. In the margin: taken when it is ready, one a frame
-        if (seen) this.fill(slot, this.take(key) ?? this.finish(this.job?.key === key ? this.job.steps : this.grow(i, j, key, frame.flowers)));
+        if (inView(i, j, vx, vy, vw, vh)) this.need(i, j, frame.flowers);
         else if (spare > 0 && this.made.has(key)) {
           spare--;
           this.fill(slot, this.take(key));
@@ -1099,8 +1133,30 @@ export class PaintedThreads {
     if (this.front) set(this.front, false);
   }
 
+  /** the last frame stepped, for what the camera's own move brings into view after it */
+  private last?: ThreadFrame;
+
+  /**
+   * The camera follows the walker as it draws, after the grass has stepped. A patch that move brings into view is made
+   * now, so it is never drawn missing.
+   */
+  private readonly follow = (): void => {
+    const frame = this.last;
+    if (!this.world || !this.shown || !frame) return;
+    const t0 = performance.now();
+    if (this.catchUp(frame)) {
+      this.layers();
+      this.cuts(frame);
+      // a layer made here was put last in the list, which this frame has already sorted
+      this.world.children.depthSort();
+    }
+    this.sight();
+    this.cost.frame += performance.now() - t0;
+  };
+
   step(frame: ThreadFrame): void {
     if (!this.world) return;
+    this.last = frame;
     const t0 = performance.now();
     if (this.cost.frame > 0) {
       this.cost.frames++;
