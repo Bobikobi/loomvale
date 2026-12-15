@@ -47,6 +47,10 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
  * it over frames). The generator returns the pixels as `pixelsOf` does.
  */
 const SLICE_PX = 65536;
+
+/** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
+export const workStage = { at: '' };
+
 function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }): Generator<void, ImageData | undefined> {
   const w = src.width;
   const h = src.height;
@@ -60,6 +64,7 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
   try {
     for (let y = 0; y < h; y += rows) {
       const bh = Math.min(rows, h - y);
+      workStage.at = `read ${w}x${h} band ${y}`;
       ctx.drawImage(src, 0, y, w, bh, 0, y, w, bh);
       data.set(ctx.getImageData(0, y, w, bh).data, y * w * 4);
       yield;
@@ -175,6 +180,7 @@ export class NormalMaps {
       this.counts.failed++;
       return;
     }
+    workStage.at = 'alpha';
     const alpha = new Uint8Array(a.width * a.height);
     for (let i = 0; i < alpha.length; i++) {
       alpha[i] = a.data[i * 4 + 3]!;
@@ -182,6 +188,7 @@ export class NormalMaps {
     }
     // a sheet that is a light itself (a camp fire, a lamp): the pixels its mask marks show as drawn under the night's pool
     const glow = e ? maskBits(e.data, alpha.length) : undefined;
+    workStage.at = 'colours';
     const paint = coloursSteps(a.data, alpha.length);
     let colours: SheetColours | undefined;
     for (;;) {
@@ -192,6 +199,7 @@ export class NormalMaps {
       }
       yield;
     }
+    workStage.at = 'ready';
     this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
     // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
     tex.setDataSource(img);

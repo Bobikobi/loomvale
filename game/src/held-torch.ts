@@ -10,7 +10,7 @@
 import type * as Phaser from 'phaser';
 
 import data from './held-torch.data.json';
-import type { NormalMaps } from './normal-maps';
+import { type NormalMaps, workStage } from './normal-maps';
 
 export const TORCH_PREFIX = 'torch:';
 /** one flame frame, ms */
@@ -157,7 +157,7 @@ function* paint(ctx: CanvasRenderingContext2D, sheet: Picture, stand: Picture, p
 const load = (url: string): Promise<HTMLImageElement> =>
   new Promise((done, failed) => {
     const img = new Image();
-    img.onload = () => done(img);
+    img.onload = () => void img.decode().then(() => done(img), () => done(img));
     img.onerror = () => failed(new Error(url));
     img.src = url;
   });
@@ -168,7 +168,7 @@ type Steps = Generator<void, string | undefined>;
 const jobs = new Map<string, Steps>();
 
 /** The longest step so far and how many ran, for the proof rig (a step is the unit a frame's budget is spent in). */
-export const torchWork: { steps: number; maxMs: number; worst: string; at: Record<string, number> } = { steps: 0, maxMs: 0, worst: '', at: {} };
+export const torchWork: { steps: number; maxMs: number; worst: string; at: Record<string, number>; slow: string[] } = { steps: 0, maxMs: 0, worst: '', at: {}, slow: [] };
 
 /** The steps that make the copy of the sheet under `key`, or none where the sheet takes no torch or its pictures are not here yet. Nothing runs until the generator is stepped. */
 function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, normals: NormalMaps, key: string): Steps | undefined {
@@ -250,11 +250,13 @@ export function torchPump(budgetMs: number): boolean {
   while (jobs.size) {
     const [key, job] = jobs.entries().next().value!;
     const a = performance.now();
+    workStage.at = '';
     const r = job.next();
     const now = performance.now();
     torchWork.steps++;
     const n = (torchWork.at[key] = (torchWork.at[key] ?? 0) + 1);
     if (now - a > torchWork.maxMs) torchWork.worst = `${key}#${n}`;
+    if (now - a > 8 && torchWork.slow.length < 40) torchWork.slow.push(`${key}#${n} ${(now - a).toFixed(0)}ms ${workStage.at}`);
     torchWork.maxMs = Math.max(torchWork.maxMs, now - a);
     if (r.done) jobs.delete(key);
     if (now - t0 >= budgetMs) break;
