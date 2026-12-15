@@ -1,0 +1,293 @@
+import type { Bundle } from '@game/kernel';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { app } from '../src/app';
+import { ClipPlayer, type ClipSprite } from '../src/clips';
+import { RICH } from '../src/config';
+import type { Dir } from '../src/input';
+import type { PoolCaster } from '../src/painted-pool';
+import { WorldScene } from '../src/scenes/world';
+import { Walker, facingFor, type Facing8 } from '../src/walking';
+
+// Use the scene's update and walking methods, with stand-ins for Phaser's rendering objects.
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+
+const race = 'core/human';
+const base = 'core/base-kit:chars/human';
+const alt = 'test/looks:chars/human_alt';
+const set = 'test/looks:chars/human_alt_coat';
+const walk = (stem: string) => `${stem}_down`;
+const idle = (stem: string, view: string) => `${stem}_idle_${view}`;
+const hit = (view: string) => `${base}_hit_${view}`;
+const nothing = () => {};
+const empty = () => [];
+const initialMotion = RICH.motion;
+const params = {
+  day_length_ms: 144_000, liftables: {}, gait: { run_div: 2, sneak_mul: 2 },
+  load: { base: 100, light_permille: 500, light_step_ms: 360 }, per_point: { might: 0 },
+};
+
+beforeEach(() => {
+  RICH.motion = true;
+  vi.stubGlobal('window', { location: { search: '' } });
+});
+
+afterEach(() => {
+  RICH.motion = initialMotion;
+  delete app.painted;
+  delete (app as Partial<typeof app>).controls;
+  delete (app as Partial<typeof app>).ui;
+  vi.unstubAllGlobals();
+});
+
+function harness({ omitAltSide = false } = {}) {
+  const sheet: ClipSprite = { url: '', w: 128, h: 128, density: 4, frames: 4 };
+  const sprites: Record<string, ClipSprite> = {
+    [walk(base)]: sheet, [walk(alt)]: sheet, [walk(set)]: sheet,
+    [`${alt}_left`]: sheet, [`${alt}_down_left`]: sheet,
+  };
+  for (const view of ['front', 'left', 'back'] as const) {
+    sprites[hit(view)] = sheet;
+    for (const stem of [base, alt, set]) {
+      sprites[idle(stem, view)] = {
+        ...sheet, normal: true,
+        clip: { race, view, verb: 'idle', frame_ms: stem === set ? 200 : 120, anchor: [64, 100],
+          ...(stem === base ? {} : { look_sprite: walk(stem) }), ...(stem === set ? { lead: 1 } : {}) },
+      };
+    }
+  }
+  sprites[idle(set, 'left') + '_v2'] = {
+    ...sheet, clip: { ...sprites[idle(set, 'left')]!.clip!, take: 2, frame_ms: 50 },
+  };
+  if (omitAltSide) delete sprites[idle(alt, 'left')];
+  const ready = new Set(Object.keys(sprites));
+  const b = {
+    params, sprites, map: { id: 'test/valley' }, races: { [race]: { sprite: walk(base), sprite_alt: walk(alt), home: [] } },
+    items: { 'test/top': { wear: { set: 'test/coat' } }, 'test/legs': { wear: { set: 'test/coat' } } },
+  } as unknown as Bundle;
+  const s = {
+    started: true, advance: nothing, busy: false, tick: 0, pos: [0, 0],
+    facing: 'down' as Dir, report: nothing,
+    state: { player: { race, look: 0, worn: {}, restored: [], bag: {}, attrs: {} } },
+  };
+  const player = {
+    texture: { key: walk(base) },
+    frame: { name: '1', cutX: 128, cutY: 0, cutWidth: 128, cutHeight: 128 },
+    flipX: false, active: true, visible: true, alpha: 1, x: 20, y: 20, depth: 20,
+    getBounds: () => ({ x: 12, y: 0, width: 16, height: 20, right: 28, bottom: 20 }),
+  };
+  const draw = vi.fn((key: string, frame: number | undefined, flip: boolean) => {
+    player.texture.key = key;
+    player.frame.name = String(frame);
+    player.frame.cutX = (frame ?? 0) * 128;
+    player.flipX = flip;
+  });
+  let input: [number, number] = [0, 0];
+  app.controls = { mode: 'old', vector: () => input, gait: () => 'walk' } as unknown as typeof app.controls;
+  app.ui = { blocking: false } as typeof app.ui;
+  app.painted = {
+    hold: new Set(), afterAdvance: nothing, holdsWalk: () => false,
+    woodsCasters: () => undefined, pieceCasters: empty, windowLamps: empty,
+    groundLight: () => undefined, standing: empty, bodyLight: () => undefined,
+    houseSeed: () => 0, houseDawn: () => undefined,
+  } as unknown as typeof app.painted;
+  const noopMethods = Object.fromEntries([
+    'animate', 'placePinned', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
+    'hopFrame', 'releaseStones', 'chargeFrame', 'placeShaft', 'dimInCover', 'playSong',
+    'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
+    'drawBody', 'puffAt', 'arrive',
+  ].map((name) => [name, nothing]));
+  const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'update' | 'playerFrame'> & {
+    faceFrame(): void;
+  }, noopMethods, {
+    b, session: s, player, built: true, look: 'down' as Facing8,
+    textures: { exists: (key: string) => ready.has(key) },
+    showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
+    falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
+    auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(),
+    canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
+    time: { now: 0 }, game: { loop: { rawDelta: 16 } },
+    cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
+    fogs: [], cloudBake: [], refreshIn: Infinity, shade: { setFillStyle: nothing },
+    stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
+    lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
+    kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
+    normals: { of: vi.fn(() => ({})) },
+  });
+  const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
+  const tick = (time: number, dir: [number, number] = [0, 0]): void => {
+    input = dir;
+    world.time.now = time;
+    world.update(time, 16);
+  };
+  return { world, s, ready, shown, draw, tick };
+}
+
+describe('painted player rest', () => {
+  test('starts each view on cell zero of the effective look, with the gait projection and mirroring', () => {
+    const { world, s, shown } = harness();
+    window.location.search = '?sets=1';
+    for (const stem of [base, alt, set]) {
+      s.state.player.look = stem === base ? 0 : 1;
+      s.state.player.worn = stem === set ? { top: 'test/top', legs: 'test/legs' } : {};
+      for (const [facing, view, flip] of [
+        ['down', 'front', false], ['left', 'left', false],
+        ['right', 'left', true], ['up', 'back', false],
+      ] as const) {
+        s.facing = facing;
+        world.faceFrame();
+        expect(shown()).toEqual([idle(stem, view), 0, flip]);
+      }
+    }
+    s.state.player.worn = {};
+    world.look = 'down_right';
+    s.facing = facingFor([1, 1], 'right');
+    world.faceFrame();
+    expect(shown()).toEqual([idle(alt, 'left'), 0, true]);
+  });
+
+  test('a newly loaded exact idle replaces B only in the loaded view', () => {
+    const { world, s, ready, tick, shown } = harness({ omitAltSide: true });
+    const front = idle(alt, 'front');
+    s.state.player.look = 1;
+    ready.delete(front);
+    ready.delete(hit('front'));
+    world.faceFrame();
+    expect(shown()).toEqual([walk(alt), 1, false]);
+    ready.add(hit('front'));
+    tick(1000);
+    expect(shown()).toEqual([hit('front'), 0, false]);
+    ready.add(front);
+    tick(1760);
+    expect(shown()).toEqual([front, 0, false]);
+    s.facing = 'right';
+    tick(1776);
+    expect(shown()).toEqual([hit('left'), 0, true]);
+  });
+
+  test('runs take one at its sheet cadence and wraps behind the lead on the same texture', () => {
+    const { s, tick, shown, draw, world } = harness();
+    s.state.player.look = 1;
+    for (const [time, frame] of [[1000, 0], [1119, 0], [1120, 1], [1479, 3], [1480, 0]] as const) {
+      tick(time);
+      expect(shown()).toEqual([idle(alt, 'front'), frame, false]);
+    }
+    expect(draw.mock.calls.filter(([, frame]) => frame === 0)).toHaveLength(2);
+    window.location.search = '?sets=1';
+    s.state.player.worn = { top: 'test/top', legs: 'test/legs' };
+    s.facing = 'left';
+    for (const [time, frame] of [[2000, 0], [2199, 0], [2200, 1], [2799, 3], [2800, 1], [3200, 3]] as const) {
+      tick(time);
+      expect(shown()).toEqual([idle(set, 'left'), frame, false]);
+    }
+    world.faceFrame();
+    expect(shown()).toEqual([idle(set, 'left'), 3, false]);
+    s.facing = 'right';
+    tick(3216);
+    expect(shown()).toEqual([idle(set, 'left'), 0, true]);
+  });
+
+  test('each guard leaves the sprite to its owner and rest re-enters on zero, including after reduced motion', () => {
+    const { world, s, tick, shown, draw } = harness();
+    const guards = [
+      [() => { world.falling = true; }, () => { world.falling = false; }],
+      [() => { world.hop = {}; }, () => { world.hop = null; }],
+      [() => { world.hopAsked = true; }, () => { world.hopAsked = false; }],
+      [() => { world.lifting = {}; }, () => { world.lifting = null; }],
+      [() => { world.body.moving = true; }, () => { world.body.moving = false; }],
+      [() => { s.busy = true; }, () => { s.busy = false; }],
+      [() => { world.auto = {}; }, () => { world.auto = null; }],
+      [() => { world.figure.start({ key: 'action', flip: false, frames: 2, frame_ms: 120, anchor: [0, 0], fit: 1 }, 0); }, () => { world.figure.stop(); }],
+      [() => { world.blinkUntil = 1; }, () => { world.blinkUntil = 0; }],
+      [() => { world.holdsLarge = () => true; }, () => { world.holdsLarge = () => false; }],
+    ] as const;
+    // Isolate the guard checks from walking and action drawing, which would own those ticks.
+    Object.assign(world, { walk: nothing, drawClip: nothing });
+    const front = idle(base, 'front');
+    let time = 0;
+    tick(time);
+    for (const [on, off] of guards) {
+      tick(time += 120);
+      expect(shown()).toEqual([front, 1, false]);
+      on();
+      draw('action', 2, true);
+      draw.mockClear();
+      tick(time += 16);
+      expect(shown()).toEqual(['action', 2, true]);
+      expect(draw).not.toHaveBeenCalled();
+      off();
+      tick(time += 16);
+      expect(shown()).toEqual([front, 0, false]);
+    }
+    tick(time += 120);
+    expect(shown()).toEqual([front, 1, false]);
+    RICH.motion = false;
+    tick(time += 120);
+    tick(time += 120);
+    expect(shown()).toEqual([front, 0, false]);
+    RICH.motion = true;
+    tick(time + 16);
+    expect(shown()).toEqual([front, 0, false]);
+  });
+
+  test('walk, stop, idle, restart and turn all keep the chosen look at their handoffs', () => {
+    const { s, tick, shown, draw } = harness();
+    s.state.player.look = 1;
+    for (const [time, input, key, cell, flip] of [
+      [0, [0, 0], idle(alt, 'front'), 0, false],
+      [16, [0, 1], walk(alt), 0, false],
+      [32, [0, 1], walk(alt), 0, false],
+      [48, [0, 0], idle(alt, 'front'), 0, false],
+      [168, [0, 0], idle(alt, 'front'), 1, false],
+      [184, [0, 1], walk(alt), 0, false],
+      [200, [1, 0], `${alt}_left`, 0, true],
+      [216, [0, 0], idle(alt, 'left'), 0, true],
+      [336, [0, 0], idle(alt, 'left'), 1, true],
+    ] as [number, [number, number], string, number, boolean][]) {
+      tick(time, input);
+      expect(shown()).toEqual([key, cell, flip]);
+    }
+    expect(draw.mock.calls.every(([key]) => key.startsWith(alt))).toBe(true);
+  });
+
+  test('the cast, day normals and night lamp pool read the displayed mirrored pose across repeat light keys', () => {
+    const { world, s, tick, shown } = harness();
+    s.facing = 'right';
+    const key = idle(base, 'left');
+    const casts: [number, ...ReturnType<typeof shown>][] = [];
+    const normalReads: ReturnType<typeof shown>[] = [];
+    const pool = vi.fn((_view, _lights, _options: { casters: PoolCaster[] }) => {});
+    Object.assign(world, {
+      cast: { update: (minute: number) => casts.push([minute, ...shown()]), of: () => undefined },
+      pool: { update: pool },
+    });
+    world.normals.of.mockImplementation(() => {
+      normalReads.push(shown());
+      return {};
+    });
+    for (const [time, day, frame] of [[0, true, 0], [120, false, 1], [240, true, 2], [600, false, 1], [960, true, 0]] as const) {
+      s.tick = day ? 0 : params.day_length_ms / 2;
+      world.normals.of.mockClear();
+      normalReads.length = 0;
+      tick(time);
+      expect(casts.at(-1)).toEqual([day ? 720 : 0, key, frame, true]);
+      expect(world.normals.of).toHaveBeenCalledWith(key);
+      expect(normalReads[0]).toEqual([key, frame, true]);
+      const casters = pool.mock.lastCall![2].casters;
+      if (day) expect(casters).toEqual([]);
+      else expect(casters).toMatchObject([{ key: `${key}#${frame}#1`, view: { cutX: frame * 128, flipX: true } }]);
+      expect(shown()).toEqual([key, frame, true]);
+    }
+    expect(casts[0]).toEqual(casts[4]);
+    expect(casts[1]).toEqual(casts[3]);
+  });
+});
