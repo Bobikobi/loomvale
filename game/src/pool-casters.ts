@@ -520,7 +520,7 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   for (let i = 0; i < lights.length; i++) {
     const L = lights[i]!;
     const px = sx + 0.5 - L.x;
-    // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts paintedPoolStep); a standing body's own
+    // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts poolGroundDistance); a standing body's own
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
     // its own light runs from the flame, its height over the foot, across the body as drawn (OWN_LIGHT)
     const ground = r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
@@ -689,7 +689,7 @@ export function bodiesInReach<B extends CasterBody>(bodies: readonly B[], lights
     for (const l of lights) {
       const R = lightNow(PAINTED_LIGHTS[l.kind], FLAME_LEVELS).radius / art;
       const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
-      // the pool lies at the camera's slant (light.ts paintedPoolStep): the ground's distance down counts 1 / SQUASH (the box's nearest row: never past what a pixel reads)
+      // the pool lies at the camera's slant (light.ts poolGroundDistance): the ground's distance down counts 1 / SQUASH (the box's nearest row: never past what a pixel reads)
       const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h)) / SQUASH;
       if (dx * dx + dy * dy < R * R) {
         out.push(b);
@@ -876,7 +876,7 @@ export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mas
   let near = Infinity;
   let from: CasterLight | undefined;
   for (const L of lights) {
-    // the pool's reach on the ground, at the camera's slant (light.ts paintedPoolStep)
+    // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance)
     const d = Math.hypot(fx - L.x, (fy - L.y) / SQUASH);
     if (d < L.R && d < near) [near, from] = [d, L];
   }

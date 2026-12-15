@@ -22,6 +22,7 @@ import { buildCast, type CastSprite } from './kit/cast-scale';
 import { formatMaking, makingReport } from './making';
 import { PAINTED_CACHE, PAINTED_MANIFESTS, PAINTED_OUT, fetchAll } from './painted-store';
 import { buildInventory, checkLine } from './valley-inventory';
+import { knownOff, measureRaceSheets, raceHeightLine } from './art/race-height';
 
 const [command, ...args] = process.argv.slice(2);
 const json = args.includes('--json');
@@ -31,6 +32,12 @@ function check(): ReturnType<typeof runCheck> {
   if (json) console.log(JSON.stringify({ files: result.files, issues: result.issues, otherGamesSummary: result.otherGamesSummary }, null, 2));
   else {
     console.log(formatIssues(result));
+    // one info line, never a failure: what the race height check measured and what it left out
+    try {
+      console.log(raceHeightLine(measureRaceSheets(), knownOff()));
+    } catch (err) {
+      console.log(`race heights: not measured (${err instanceof Error ? err.message : String(err)})`);
+    }
     // one info line, never a failure: how many things a player meets in the valley are in each art state (docs/design/VALLEY_INVENTORY.md)
     try {
       // as `pnpm valley:inventory` counts it: under the painted base every page mounts

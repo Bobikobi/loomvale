@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { DUST, FLY, MOTE } from '../src/air-core';
+import { DUST, EMBER, FLY, GLINT, MOTE, SMOKE } from '../src/air-core';
 import { cutFromPainted, idleEmitter } from '../src/idle-air';
 
 const SRC = join(__dirname, '..', 'src');
@@ -89,6 +89,9 @@ describe('what the painted page cuts, key by key', () => {
     [MOTE.key]: false,
     [DUST.key]: false,
     [FLY.key]: false,
+    [SMOKE.key]: false,
+    [EMBER.key]: false,
+    [GLINT.key]: false,
     // not an effect at all
     'core/props/campfire': false,
     '': false,

@@ -36,8 +36,8 @@ describe('a recipe behind the combat gate', () => {
     open = gated(1);
   });
 
-  test('the core ships the switch off, so the gated recipe is closed', () => {
-    expect(loadBundle().params.combat.enabled).toBe(0);
+  test('the core ships the switch on (the owner, 15.12), so the gated recipe is open there and closed with the switch back at 0', () => {
+    expect(loadBundle().params.combat.enabled).toBe(1);
     expect(recipeOpen(shut, shut.recipes[HOOD]!)).toBe(false);
     expect(recipeOpen(open, open.recipes[HOOD]!)).toBe(true);
     expect(recipeOpen(shut, shut.recipes['core/reed-hat']!)).toBe(true);
