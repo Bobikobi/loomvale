@@ -78,6 +78,7 @@ import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
+import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
 import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, moteAt } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
@@ -496,6 +497,8 @@ export class WorldScene extends Phaser.Scene {
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
   private baseZoom = 2;
   private stoneHeld = false;
+  /** The clock time until which the camera's follow eases in after the stone's release (0 = not easing). */
+  private followEaseUntil = 0;
   /** the wheel's whole steps in from the default view (view.ts wheelStep), and the glide between two of them */
   private wheel = 0;
   private wheelGlide: Phaser.Tweens.Tween | undefined;
@@ -2817,11 +2820,15 @@ export class WorldScene extends Phaser.Scene {
     this.drawBody();
   }
 
-  /** The sprite where the body stands, on the art's pixel grid: standing in a tile's middle, it stands on the tile's foot as before. */
+  /**
+   * The sprite where the body stands: its PLACE is free at the screen's pixel (the owner, 15.12: free movement, not in pixels), rounded only to a whole device pixel at the camera's zoom
+   * (free-place.ts), while its drawing stays on the art grid (DECISIONS 2026-12-12). Standing in a tile's middle, it stands on the tile's foot as before.
+   */
   private drawBody(): void {
     const unit = T / ART_PX;
-    const x = Math.round(this.body.x) * unit;
-    const y = Math.round(this.body.y) * unit + T / 2;
+    const zoom = this.cameras.main.zoom;
+    const x = deviceAt(this.body.x, unit, zoom);
+    const y = deviceAt(this.body.y, unit, zoom) + T / 2;
     this.player.setPosition(x, y);
     this.standOnFeet();
     this.sortPlayer();
@@ -3292,6 +3299,11 @@ export class WorldScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     if (!this.built) return;
+    if (this.followEaseUntil > 0) {
+      const cam = this.cameras.main;
+      if (this.time.now < this.followEaseUntil) cam.setLerp(followLerp(delta), followLerp(delta));
+      else { cam.setLerp(1, 1); this.followEaseUntil = 0; }
+    }
     // a slot's fog sways only while it is in view: off screen it is neither moved nor drawn
     const view = this.cameras.main.worldView;
     this.fogs.forEach((fog, i) => {
@@ -5256,8 +5268,9 @@ export class WorldScene extends Phaser.Scene {
     if (lit && this.lantern) {
       const flicker = 0.5 + 0.5 * Math.sin(this.time.now / 173) * Math.sin(this.time.now / 419);
       this.lantern.setPosition(this.player.x, this.player.y - 10).setAlpha(0.85 + 0.15 * flicker);
-      // whole pixels, so the edge of the light stays one clean step
-      this.dark.setPosition(Math.round(this.player.x), Math.round(this.player.y - 10)).setAlpha(LIGHT.dark * this.night);
+      // whole device pixels (not whole world px: that is 12 screen px at the painted zoom), so the edge of the light stays one clean step and moves with her
+      const zoom = this.cameras.main.zoom;
+      this.dark.setPosition(Math.round(this.player.x * zoom) / zoom, Math.round((this.player.y - 10) * zoom) / zoom).setAlpha(LIGHT.dark * this.night);
     }
   }
 
@@ -6361,6 +6374,7 @@ export class WorldScene extends Phaser.Scene {
     const ms = RICH.motion ? STONE_GLIDE_MS : 0;
     this.stoneHeld = true;
     cam.stopFollow();
+    this.followEaseUntil = 0;
     this.wheelGlide?.stop();
     const from = { z: cam.zoom };
     const sizeFrame = () => this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
@@ -6399,8 +6413,9 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setZoom(wheelZoom(Math.min(this.scale.width, this.scale.height), this.wheel)); // the player's own step comes back
     this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
-    cam.startFollow(this.player, true, 0.12, 0.12);
-    this.time.delayedCall(1200, () => cam.setLerp(1, 1));
+    // frame-rate free: update() sets the lerp from the frame's dt for these 1200 ms (followLerp), then 1 again
+    cam.startFollow(this.player, true, FOLLOW_PER_FRAME_60, FOLLOW_PER_FRAME_60);
+    this.followEaseUntil = this.time.now + 1200;
   }
 }
 
