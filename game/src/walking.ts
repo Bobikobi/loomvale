@@ -118,6 +118,13 @@ export const TURN_LEAD = 1.25;
 /** The longest piece a frame's motion is walked in, in art pixels: no wall is jumped, and a tile is entered one at a time. */
 const PIECE = 8;
 
+/** Two held inputs closer than this (the cosine of about 11 degrees) are one steering: a stick's small shake does not start a walk afresh. */
+const SAME_STEER = 0.98;
+/** How near (art px) is the same spot, how many moves back a tremble is looked for, and how many turns back are a way round. */
+const SAME_SPOT = 0.75;
+const KEPT = 16;
+const TURNS = 2;
+
 /** The facing for a held direction: the axis the motion leads on, kept until the other one leads by `TURN_LEAD`. */
 export function facingFor(input: readonly [number, number], current: Dir): Dir {
   const [x, y] = input;
@@ -335,6 +342,8 @@ export class Walker {
   moving = false;
   /** The tile left at the last report, so a sidestep can avoid bouncing back across that edge. */
   private previousTile: [number, number] | undefined;
+  /** What the body has done under one held input: its last move, which of the last moves turned back, and where it stood (newest last). */
+  private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: (readonly [number, number])[] } | undefined;
 
   /** Stand in the middle of a tile. */
   place(tile: readonly [number, number]): void {
@@ -342,6 +351,7 @@ export class Walker {
     this.y = tile[1] * ART_PX + ART_PX / 2;
     this.moving = false;
     this.previousTile = undefined;
+    this.held = undefined;
   }
 
   /** The tile under the feet's centre. */
@@ -367,6 +377,7 @@ export class Walker {
     const length = Math.hypot(input[0], input[1]);
     const x0 = this.x;
     const y0 = this.y;
+    const left = this.previousTile;
     if (length > 0 && ms > 0) {
       // a frame longer than a tile takes (a slow machine, a tab coming back) walks one tile at most: a single
       // frame never carries the body through a tile, so the tile under the feet is a place a hand can stop on
@@ -417,10 +428,50 @@ export class Walker {
         if (mx === 0 && gotY !== my) this.toLane(0, Math.abs(my - gotY), Math.sign(my), open, discs);
       }
     }
+    if (this.trembles(input, length, [x0, y0])) {
+      this.x = x0;
+      this.y = y0;
+      this.previousTile = left;
+      entered.length = 0;
+    }
     const walked = Math.hypot(this.x - x0, this.y - y0);
     this.walked += walked;
     this.moving = walked > 0;
     return entered;
+  }
+
+  /**
+   * Whether this frame is one more turn of a tremble, `from` being where the body stood before it. The push-out and `shove` answer "which way round?" from where
+   * she is now, so between two feet about a body width apart, or a foot and a wall, they sent her back and forth for as long as the key was down. A step aside
+   * and back is a way round: once she has turned back twice under one held input, a frame that turns back without gaining ground, or lands where she has just
+   * stood, is refused and she stands. Letting go, or steering elsewhere, starts afresh.
+   */
+  private trembles(input: readonly [number, number], length: number, from: readonly [number, number]): boolean {
+    if (length === 0) {
+      this.held = undefined;
+      return false;
+    }
+    const [ux, uy] = [input[0] / length, input[1] / length];
+    let held = this.held;
+    const last = held?.spots[held.spots.length - 1];
+    if (!held || !last || last[0] !== from[0] || last[1] !== from[1] || held.steer[0] * ux + held.steer[1] * uy <= SAME_STEER)
+      held = this.held = { steer: [ux, uy], move: [0, 0], turns: [], spots: [from] };
+    const dx = this.x - from[0];
+    const dy = this.y - from[1];
+    const turned = dx * held.move[0] + dy * held.move[1] < -1e-6;
+    if (held.turns.filter(Boolean).length >= TURNS) {
+      const nowhere = turned && dx * ux + dy * uy < 1e-6;
+      const again = Math.hypot(dx, dy) > SAME_SPOT && held.spots.some(([x, y]) => Math.hypot(this.x - x, this.y - y) <= SAME_SPOT);
+      if (nowhere || again) return true;
+    }
+    if (dx !== 0 || dy !== 0) {
+      held.move = [dx, dy];
+      held.turns.push(turned);
+      held.spots.push([this.x, this.y]);
+      if (held.turns.length > KEPT) held.turns.shift();
+      if (held.spots.length > KEPT) held.spots.shift();
+    }
+    return false;
   }
 
   /** Push out of a foot if the tiles allow it. True when the forward attempt was replaced or cancelled. */
