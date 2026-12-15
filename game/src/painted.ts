@@ -25,7 +25,9 @@ import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from '.
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir } from './painted-air';
-import { pieceColumn } from './air-core';
+import { chimneyAir, pieceColumn, type AirSource } from './air-core';
+import { ambientOf } from './ambient';
+import { RICH } from './config';
 import { feetBelow, takesHour } from './kitart';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -39,7 +41,7 @@ import { PaintedWindows } from './painted-windows';
 import { paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
-import { drawsLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
+import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
@@ -244,6 +246,8 @@ interface WorldShape extends Phaser.Scene {
   readonly darkness: number;
   /** the sun shaft's line while it lies across the view (world.ts `placeShaft`) */
   readonly airShaft?: Phaser.Geom.Line;
+  /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
+  airSources(): AirSource[];
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -1387,6 +1391,7 @@ export class PaintedMount {
     this.world = world as WorldShape;
     const w = this.world;
     this.air = undefined;   // its images were the last scene's
+    this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
     w.events.on('addedtoscene', (obj: unknown) => {
@@ -1909,6 +1914,7 @@ export class PaintedMount {
   setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
     this.emitters = parseEmitters(emitters, this.scene.id);
+    this.chimneyRising = undefined;
     this.openings = parseOpenings(openings, this.scene.id);
     if ((pieces && !this.pictureIds) || (emitters && !this.emitters) || (openings && !this.openings)) console.warn(`painted: ${this.scene.id}'s pieces, emitters or openings file was refused, no painted lamps or panes`);
     // the rests name pieces by id: one this land lacks, or every one with no pieces file, stands, and a fire ring so missed is not used (hearthSpot)
@@ -1930,7 +1936,7 @@ export class PaintedMount {
    */
   private glassOf(i: number, w: number, h: number, rgba: ArrayLike<number>): Uint8Array | undefined {
     const id = this.pictureIds?.pieces[String(i)];
-    const list = id ? this.emitters?.emitters[id]?.filter((e) => e.drawn === 'lit') : undefined;
+    const list = id ? this.emitters?.emitters[id]?.filter((e) => e.drawn === 'lit' && isLight(e)) : undefined;
     if (!list?.length) return undefined;
     const out = new Uint8Array(w * h);
     for (const { box: [bx, by, bw, bh], at: [fx, fy] } of list) {
@@ -3974,6 +3980,12 @@ export class PaintedMount {
     return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
+  /** The painted houses' chimney tops in world px, each with its house's ground row (its emitters' 'chimney' rows; a land with none has none). */
+  private chimneys(): { x: number; y: number; ground: number }[] {
+    const [ox, oy] = this.origin;
+    return chimneyTops(this.emitters, this.pictureIds, this.scene.objects).map(([x, y, foot]) => ({ x: ox + x / ART, y: oy + y / ART, ground: oy + foot / ART }));
+  }
+
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */
   private flatLight: [number, number, number] = [1, 1, 1];
   private noonWater: Lit | undefined;
@@ -4451,6 +4463,8 @@ export class PaintedMount {
   }
 
   private air?: PaintedAir;
+  /** the land's chimneys as sources of smoke, listed once per land (none until its emitters file has 'chimney' rows) */
+  private chimneyRising?: AirSource[];
   /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
   private airActors: Phaser.GameObjects.Sprite[] = [];
   private airActorsAt = -Infinity;
@@ -4471,7 +4485,15 @@ export class PaintedMount {
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
     this.air ??= new PaintedAir(w, (x, y, ground) => this.standsOver(x, y, ground));
-    this.air.step({ time, view: w.cameras.main.worldView, night: w.darkness >= 0.5, shaft: w.airShaft });
+    this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney)) : [];
+    this.air.step({
+      time,
+      view: w.cameras.main.worldView,
+      night: w.darkness >= 0.5,
+      darkness: w.darkness,
+      shaft: w.airShaft,
+      sources: [...w.airSources(), ...this.chimneyRising],
+    });
   }
 
   /** Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. */

@@ -13,6 +13,7 @@ import {
   ART_PER_TILE, BURST_FLIGHT, EFFECTS, EFFECT_IDS, LAY, MOMENTS, frameAt, originOf,
   type BurstStyle, type BurstTexture, type EffectDef, type EffectId, type MomentId, type Part, type Spawn,
 } from './effects';
+import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
 import { RING_TOTAL_MS, ringPixels, ringsAt } from './ring';
 
@@ -102,12 +103,15 @@ export class EffectLayer {
     return this.play(spawn.id, (spawn.tile[0] + lx) * this.tile, (spawn.tile[1] + ly) * this.tile, now, depth);
   }
 
-  /** A looping effect (the camp fire): made once, shown and hidden by its owner, stepped by `loop`. */
+  /** A looping effect (the camp fire): made once, shown and hidden by its owner, stepped by `loop`. A painted land keeps it, though its key is an effect's. */
   make(id: EffectId, x: number, y: number, depth: number): Phaser.GameObjects.Sprite | undefined {
     const def = EFFECTS[id];
     if (!this.has(id)) return undefined;
     const [ox, oy] = originOf(def);
-    return this.scene.add.sprite(x, y, def.texture, 0).setOrigin(ox, oy).setScale(this.scale).setDepth(depth);
+    const spr = this.scene.add.sprite(x, y, def.texture, 0).setOrigin(ox, oy).setScale(this.scale).setDepth(depth);
+    // the flame's tongues are a body drawn at the rich pixel size, not the 16 px air (painted.ts `hideAir`)
+    keptInPainted.add(spr);
+    return spr;
   }
 
   /** The frame of a looping effect at the scene clock `now`; `phase` sets where in the loop it starts so two never beat as one. */
