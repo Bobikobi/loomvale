@@ -161,8 +161,7 @@
         "c50fde16ffeb0f6c",
         "2e35de3008479c87"
       ],
-      "lead": 2,
-      "fill_holes": false
+      "lead": 2
     },
     {
       "view": "back",
@@ -176,8 +175,7 @@
         "1c99003b93870edc",
         "2770c2e90251f5f5"
       ],
-      "lead": 2,
-      "fill_holes": false
+      "lead": 2
     },
     {
       "view": "left",
@@ -191,8 +189,7 @@
         "019032b6855a047b",
         "26c0044906596cc4"
       ],
-      "lead": 2,
-      "fill_holes": false
+      "lead": 2
     }
   ]
 }
