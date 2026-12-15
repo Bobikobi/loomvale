@@ -220,21 +220,6 @@
    "drawn_by": "rich-items.json"
   },
   {
-   "sprite": "core/items/branch",
-   "sheet": "content/kit/core/items/branch.png",
-   "kinds": [
-    "dig spot"
-   ],
-   "placed": 1,
-   "class": "item-icon",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "rich-items.json"
-  },
-  {
    "sprite": "core/items/stone",
    "sheet": "content/kit/core/items/stone.png",
    "kinds": [
@@ -278,6 +263,21 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "rich-items.json"
+  },
+  {
+   "sprite": "core/items/walking-staff",
+   "sheet": "content/kit/core/items/walking-staff.png",
+   "kinds": [
+    "dig spot"
+   ],
+   "placed": 1,
+   "class": "item-icon",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "gear-icons.json"
   },
   {
    "sprite": "core/props/broken_statue",
