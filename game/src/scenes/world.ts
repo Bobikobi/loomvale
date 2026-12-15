@@ -78,6 +78,7 @@ import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
+import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
 import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, moteAt } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
@@ -89,7 +90,7 @@ import { EFFECTS, groundBits, landingDust, momentsOf, spawnsOf, type BurstTextur
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed } from '../fires';
-import { BASE_FRAME, bareSheet, isBaseFigure, standSheet } from '../figure-base';
+import { BASE_FRAME, bareSheet, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, slotContent } from '../places';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -133,11 +134,11 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs, wornSetSheet } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
@@ -496,6 +497,8 @@ export class WorldScene extends Phaser.Scene {
   /** the zoom the screen's size asks for, and whether the camera is held close on the returners' stone instead */
   private baseZoom = 2;
   private stoneHeld = false;
+  /** The clock time until which the camera's follow eases in after the stone's release (0 = not easing). */
+  private followEaseUntil = 0;
   /** the wheel's whole steps in from the default view (view.ts wheelStep), and the glide between two of them */
   private wheel = 0;
   private wheelGlide: Phaser.Tweens.Tween | undefined;
@@ -747,6 +750,7 @@ export class WorldScene extends Phaser.Scene {
   private lift = 0;
   /** the kit's clip under way on the player's figure (#742): while it plays it owns the frame shown, and the kernel knows nothing of it */
   private readonly figure = new ClipPlayer();
+  private restLoop: { key: string; flip: boolean; from: number } | undefined;
   /** the "!" over a predator that has just seen the player */
   private bang!: Phaser.GameObjects.Image;
   /** the figure's last blow while its streak shows (`drawStreak`), and the layer it is drawn on */
@@ -2751,6 +2755,7 @@ export class WorldScene extends Phaser.Scene {
     this.look = session.facing;
     this.falling = false;
     this.figure.stop();
+    this.restLoop = undefined;
     this.stoneHeld = false;
     this.releases = [];
     this.grip = undefined;
@@ -2817,11 +2822,15 @@ export class WorldScene extends Phaser.Scene {
     this.drawBody();
   }
 
-  /** The sprite where the body stands, on the art's pixel grid: standing in a tile's middle, it stands on the tile's foot as before. */
+  /**
+   * The sprite where the body stands: its PLACE is free at the screen's pixel (the owner, 15.12: free movement, not in pixels), rounded only to a whole device pixel at the camera's zoom
+   * (free-place.ts), while its drawing stays on the art grid (DECISIONS 2026-12-12). Standing in a tile's middle, it stands on the tile's foot as before.
+   */
   private drawBody(): void {
     const unit = T / ART_PX;
-    const x = Math.round(this.body.x) * unit;
-    const y = Math.round(this.body.y) * unit + T / 2;
+    const zoom = this.cameras.main.zoom;
+    const x = deviceAt(this.body.x, unit, zoom);
+    const y = deviceAt(this.body.y, unit, zoom) + T / 2;
     this.player.setPosition(x, y);
     this.standOnFeet();
     this.sortPlayer();
@@ -2871,11 +2880,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** The race's sprite for a direction, in the look the player picked (races wear today's sheets until their own art). */
   playerFrame(dir: Dir, pose = 'walk', look?: Facing8): { key: string; flip: boolean } {
-    const p = this.session?.state.player;
-    const bare = bareSheet(this.b, p);
-    const has = (k: string) => k in this.b.sprites;
+    const state = this.session?.state;
     // a complete clothing set is drawn whole on the figure (public #772); the other poses stay the bare figure
-    const base = p && pose === 'walk' ? wornSetSheet(this.b, this.session!.state, bare, has, window.location.search) : bare;
+    const base = state && pose === 'walk' ? walkLookSheet(this.b, state, window.location.search) : bareSheet(this.b, state?.player);
     return poseSheet(this.b.sprites, base, pose, dir, look);
   }
 
@@ -2911,7 +2918,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     if (frame === undefined && pose === undefined && this.carryFigure(false)) return;
-    if (frame === undefined && pose === undefined && this.standOnBase(s)) return;
+    if (frame === undefined && pose === undefined && this.standOnRest(s)) return;
     const { key: k, flip } = this.playerFrame(s.facing, 'walk', this.lookOf(s));
     const info = this.b.sprites[k];
     const frames = info?.frames ?? 1;
@@ -2920,29 +2927,41 @@ export class WorldScene extends Phaser.Scene {
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
   }
 
-  /**
-   * On the painted page the figure at rest is the race's base body B (figure-base.ts), not the last pose of the old walk sheet: its sheet and
-   * whether it is flipped, or none on the pixel ground, for another look or a worn set, and while the base sheet is still on its way.
-   */
-  private baseStand(s: GameSession): { key: string; flip: boolean } | undefined {
-    if (!app.painted || !this.figureIsClipFigure(s)) return undefined;
-    const race = this.b.races[s.state.player.race];
-    const base = race ? standSheet(race.sprite, s.facing) : undefined;
-    return base && base.key in this.b.sprites && this.textures.exists(base.key) ? base : undefined;
+  /** The painted rest sheet once its texture is ready. */
+  private restStand(s: GameSession): ReturnType<typeof restSheet> {
+    if (!app.painted) return undefined;
+    return restSheet(this.b, s.state, s.facing, window.location.search, (key) => this.textures.exists(key));
   }
 
-  /** At rest on the painted page: the base body's sheet is fetched after the figure first stands (its clips load in the background), so the stand is taken up once the sheet is here. */
-  private takeUpBaseStand(s: GameSession): void {
-    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || s.busy || this.auto || this.figure.active || this.blinkUntil > 0 || this.holdsLarge()) return;
-    const base = this.baseStand(s);
-    if (base && (this.player.texture.key !== base.key || this.player.flipX !== base.flip || String(this.player.frame.name) !== String(BASE_FRAME))) this.faceFrame();
+  /** Advance the painted rest pose before its frame is read by the shadows and lights. */
+  private drawPaintedRest(s: GameSession, time: number): void {
+    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || s.busy || this.auto || this.figure.active || this.blinkUntil > 0 || this.holdsLarge()) {
+      this.restLoop = undefined;
+      return;
+    }
+    const rest = this.restStand(s);
+    let frame = BASE_FRAME;
+    if (RICH.motion && rest && 'frames' in rest && rest.frames > 1) {
+      if (this.restLoop?.key !== rest.key || this.restLoop.flip !== rest.flip) {
+        this.restLoop = { key: rest.key, flip: rest.flip, from: time };
+      }
+      frame = loopFrame(time - this.restLoop.from, rest);
+    } else {
+      this.restLoop = undefined;
+    }
+    if (rest && (this.player.texture.key !== rest.key || this.player.flipX !== rest.flip || String(this.player.frame.name) !== String(frame))) {
+      this.showPlayer(rest.key, frame, rest.flip);
+    }
   }
 
-  /** The stand on the base body, drawn; false when there is none (the walk sheet's stand shows). */
-  private standOnBase(s: GameSession): boolean {
-    const base = this.baseStand(s);
-    if (!base) return false;
-    this.showPlayer(base.key, BASE_FRAME, base.flip);
+  /** Draw the initial rest pose when facing changes or a stance is needed outside the frame loop. */
+  private standOnRest(s: GameSession): boolean {
+    const rest = this.restStand(s);
+    if (!rest) return false;
+    if (RICH.motion && this.restLoop?.key === rest.key && this.restLoop.flip === rest.flip
+      && this.player.texture.key === rest.key && this.player.flipX === rest.flip) return true;
+    this.restLoop = undefined;
+    this.showPlayer(rest.key, BASE_FRAME, rest.flip);
     return true;
   }
 
@@ -3292,6 +3311,11 @@ export class WorldScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     if (!this.built) return;
+    if (this.followEaseUntil > 0) {
+      const cam = this.cameras.main;
+      if (this.time.now < this.followEaseUntil) cam.setLerp(followLerp(delta), followLerp(delta));
+      else { cam.setLerp(1, 1); this.followEaseUntil = 0; }
+    }
     // a slot's fog sways only while it is in view: off screen it is neither moved nor drawn
     const view = this.cameras.main.worldView;
     this.fogs.forEach((fog, i) => {
@@ -3361,6 +3385,7 @@ export class WorldScene extends Phaser.Scene {
     this.stones?.frame(this.time.now);
     this.packs?.frame(this.time.now);
     this.chargeFrame(s);
+    if (app.painted) this.drawPaintedRest(s, time);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
@@ -3375,7 +3400,6 @@ export class WorldScene extends Phaser.Scene {
     this.placeLantern(s);
     this.flamesOverPool();
     if (RICH.motion && !app.painted) this.idle(s, time);
-    if (app.painted) this.takeUpBaseStand(s);
     this.workTick(s);
     this.drawFishing(s, time);
     this.drawBusy(s);
@@ -5256,8 +5280,9 @@ export class WorldScene extends Phaser.Scene {
     if (lit && this.lantern) {
       const flicker = 0.5 + 0.5 * Math.sin(this.time.now / 173) * Math.sin(this.time.now / 419);
       this.lantern.setPosition(this.player.x, this.player.y - 10).setAlpha(0.85 + 0.15 * flicker);
-      // whole pixels, so the edge of the light stays one clean step
-      this.dark.setPosition(Math.round(this.player.x), Math.round(this.player.y - 10)).setAlpha(LIGHT.dark * this.night);
+      // whole device pixels (not whole world px: that is 12 screen px at the painted zoom), so the edge of the light stays one clean step and moves with her
+      const zoom = this.cameras.main.zoom;
+      this.dark.setPosition(Math.round(this.player.x * zoom) / zoom, Math.round((this.player.y - 10) * zoom) / zoom).setAlpha(LIGHT.dark * this.night);
     }
   }
 
@@ -6361,6 +6386,7 @@ export class WorldScene extends Phaser.Scene {
     const ms = RICH.motion ? STONE_GLIDE_MS : 0;
     this.stoneHeld = true;
     cam.stopFollow();
+    this.followEaseUntil = 0;
     this.wheelGlide?.stop();
     const from = { z: cam.zoom };
     const sizeFrame = () => this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
@@ -6399,8 +6425,9 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setZoom(wheelZoom(Math.min(this.scale.width, this.scale.height), this.wheel)); // the player's own step comes back
     this.vignette?.setDisplaySize(this.scale.width / cam.zoom, this.scale.height / cam.zoom);
-    cam.startFollow(this.player, true, 0.12, 0.12);
-    this.time.delayedCall(1200, () => cam.setLerp(1, 1));
+    // frame-rate free: update() sets the lerp from the frame's dt for these 1200 ms (followLerp), then 1 again
+    cam.startFollow(this.player, true, FOLLOW_PER_FRAME_60, FOLLOW_PER_FRAME_60);
+    this.followEaseUntil = this.time.now + 1200;
   }
 }
 

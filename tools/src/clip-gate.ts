@@ -6,6 +6,7 @@
  * the heading, a comparison with today's game, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
+ * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
  * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
  * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
@@ -56,6 +57,7 @@ import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
+import { checkFeel } from './clip-gate-feel.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -64,6 +66,30 @@ export const CAMERA_DEG = (Math.asin(SQUASH) * 180) / Math.PI;
 const PACE_TOLERANCE = 0.02;
 /** The most the planted foot's speed may differ from the ground speed, as a share: the manager's ruling of 2026-12-08, to recalibrate after five real clips (DECISIONS). */
 const SLIP_MAX = 0.1;
+/**
+ * A four-legged sheet links a sole across poses by the nearest sole cluster, and four soles in a pose make a chain of 3 to 5 holds a guess: a zero-error walk (body at the
+ * paws' speed, 2.5 tiles/s, 240 frames) scored 0.234 on its short chains and 0.102 at most on its chains of 6 holds or more (median 0.018). So for a four-legged body the slip and
+ * drift lines judge the chains of at least this many holds, by their p90 (`QUADRUPED_JUDGE`), and report the shorter ones as INFO. Two-legged figures keep the strict line.
+ */
+export const QUADRUPED_MIN_HOLDS = 6;
+/** The share of the long chains that must hold the bar: the p90 of their slip (not the median, which would let 4 of 10 chains slide). */
+export const QUADRUPED_JUDGE = 0.9;
+/** The p90 lets the worst tenth of the chains go, so no long chain may also pass this many times the bar (a foot that skates whole is never forgiven). */
+export const QUADRUPED_MAX_OVER_BAR = 2;
+
+/** The p90 (nearest rank, integer arithmetic) of a list of numbers. */
+export function p90(values: readonly number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  return v[Math.max(0, Math.ceil((9 * v.length) / 10) - 1)]!;
+}
+
+/** The median of a list of numbers (the mean of the two middle ones when the count is even). */
+export function median(values: readonly number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 === 1 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
+}
+
 /** The length a clip is judged at, seconds (the order of 2026-12-08). */
 const SECONDS = { min: 10, max: 16 } as const;
 const SHEET = { columns: 4, rows: 3 } as const;
@@ -90,6 +116,8 @@ export interface ClipMeta {
   cycle_ms?: number;
   stride_art_px?: number | Record<string, number>;
   planted_drift_art_px_per_s?: number | Record<string, number>;
+  /** For a four-legged body: how many holds (frames a sole stays on one pose) each chain in `stride_art_px` and `planted_drift_art_px_per_s` spans, by the same names (see `QUADRUPED_MIN_HOLDS`). */
+  foot_holds?: Record<string, number>;
   ground_speed_art_px_per_s?: number;
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
@@ -283,6 +311,29 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
   const wild = wildKind(body);
+  /** A wild animal on four legs with a planted foot (the figures, the birds and the fish are none of them). */
+  const quadruped = wild !== undefined && !(wild in NO_PLANTED_FOOT) && !(wild in NOT_MEASURED);
+  /** The four-legged rule reads only a meta that names the holds of every chain (finite, positive): any chain without them, and the clip keeps the strict every-foot line. */
+  const holdsOf: Record<string, unknown> | undefined = typeof meta.foot_holds === 'object' && meta.foot_holds !== null ? meta.foot_holds : undefined;
+  const holdsFor = (list: readonly (readonly [string, unknown])[]): boolean => holdsOf !== undefined && list.length > 0 && list.every(([foot]) => positive(holdsOf[foot]));
+  /** Slip or drift of a four-legged body: chains of QUADRUPED_MIN_HOLDS or more are judged by their p90 (and none past twice the bar), shorter chains print as INFO with their count and worst. */
+  const quadrupedFoot = (id: string, list: readonly (readonly [string, number | undefined])[], what: string, source: string): void => {
+    const holds = holdsOf!;
+    const long = list.filter(([f]) => (holds[f] as number) >= QUADRUPED_MIN_HOLDS);
+    const short = list.filter(([f]) => (holds[f] as number) < QUADRUPED_MIN_HOLDS);
+    const known = (l: typeof list): number[] => l.flatMap(([, v]) => (v === undefined ? [] : [v]));
+    const r = (v: number): number => Number(v.toFixed(3));
+    const lv = known(long);
+    const unreadable = long.length - lv.length;
+    const judged = lv.length > 0 && unreadable === 0;
+    const worst = judged ? Math.max(...lv) : undefined;
+    add(id, judged && p90(lv) <= SLIP_MAX + 1e-9 && worst! <= QUADRUPED_MAX_OVER_BAR * SLIP_MAX + 1e-9,
+      judged ? { chains_of_6_plus: lv.length, p90: r(p90(lv)), median: r(median(lv)), max: r(worst!) } : long.length === 0 ? 'no chain of 6 holds or more' : `${unreadable} chain(s) of 6 holds or more unreadable`,
+      `${what}: the p90 of the chains of ${QUADRUPED_MIN_HOLDS} holds or more, and none past ${QUADRUPED_MAX_OVER_BAR} times the bar (the sole linking cannot tell shorter chains apart on a four-legged sheet)`, source);
+    const sv = known(short);
+    checks.push({ id: `${id}-short`, pass: true, info: true, value: { chains_of_3_to_5: sv.length, ...(sv.length > 0 ? { max: r(Math.max(...sv)) } : {}), ...(short.length > sv.length ? { unreadable: short.length - sv.length } : {}) },
+      bar: `no bar: chains of fewer than ${QUADRUPED_MIN_HOLDS} holds are linked by a guess on a four-legged sheet`, source });
+  };
   const noFoot = wild === undefined ? undefined : NO_PLANTED_FOOT[wild];
   const unmeasured = wild === undefined ? undefined : NOT_MEASURED[wild];
   /** A line that reports why it is not read for this body and holds no bar. */
@@ -290,6 +341,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
+  else if (quadruped && holdsFor(slips)) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
@@ -303,6 +355,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (flying) unread('foot-drift', 'not applicable', AIRBORNE);
   else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
   else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
+  else if (quadruped && holdsFor(drifts)) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
   else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
@@ -605,7 +658,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -615,7 +668,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore'];
+  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -647,6 +700,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
     if (flags.start !== undefined || ignore.length > 0) throw new Error('--start and --ignore belong to the derived mode (--derived-from)');
     return { clip, flags };
   }
+  if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -667,11 +721,13 @@ export function main(argv: string[]): number {
   let info: ClipInfo;
   let derived: Derived | undefined;
   let view: ReturnType<typeof resolveView> = {};
+  let feelText: string | undefined;
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
+    if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
     info = probe(clip);
     if (spec) derived = checkDerived(clip, spec);
     else {
@@ -682,7 +738,8 @@ export function main(argv: string[]): number {
   } catch (error) {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
-  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info)];
+  const feel = feelText === undefined ? undefined : checkFeel(feelText);
+  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info), ...(feel?.checks ?? [])];
   const pass = checks.every((c) => c.pass);
   const record = {
     pass,
@@ -690,6 +747,7 @@ export function main(argv: string[]): number {
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
     ...(derived && spec ? { derived: { start_s: spec.start, parts: spec.parts, ignore: spec.ignore, parents: derived.parents } } : {}),
     checks,
+    ...(feel ? { feel: feel.feel } : {}),
   };
   writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
   for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})${c.note ? `  - ${c.note}` : ''}`);
