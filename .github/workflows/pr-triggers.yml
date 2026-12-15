@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   body:
-    name: The body names the quest review, the story review, the picture's source, the player eye and the tree
+    name: The body names the quest review, the story review, the picture's source, the player eye, the code and security reviews and the tree
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -35,7 +35,10 @@ jobs:
       # (story-keeper skill); a picture added under content/kit -> "Source:" (docs/art/PROP_FROM_REF.md); an interaction clip
       # added or changed, or a new prop or item -> "Player eye:" (player-eye skill, issue #878; a notice only, never a failure); a file that takes,
       # stores or sends personal data, or the privacy and terms pages -> "Privacy review:" (privacy-keeper skill, public #995; a notice
-      # only, never a failure); every pull request -> "Tree:" (AGENTS.md, "Tree first, both ways").
+      # only, never a failure); code under game/src, kernel/src, server/src, web/src or tools/src -> "Code review:" (/code-review
+      # on this pull request's own number; a warning until 2026-12-22, a failure after, track #1385); the server, the API routes,
+      # web/src/dev, web/src/feedback, the workflows or deploy/ -> "Security review:" (/security-review, a failure from the start);
+      # a fork and the ledger bot's branch are exempt; every pull request -> "Tree:" (AGENTS.md, "Tree first, both ways").
       # The body goes in through the environment, never into the script.
       - name: Read the changed files and the body
         env:
@@ -43,6 +46,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -o pipefail
           git diff --name-status "origin/$BASE...HEAD" | pnpm --silent exec tsx tools/src/pr-rules-cli.ts | tee triggers.txt
@@ -50,7 +54,7 @@ jobs:
         if: always()
         run: |
           [ -f triggers.txt ] || exit 0
-          { echo '### Quest review, story review, picture source, player eye and tree'; echo '```'; cat triggers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Quest review, story review, picture source, player eye, code and security review and tree'; echo '```'; cat triggers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   streams:
     name: The other open streams (informs, never fails)
