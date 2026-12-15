@@ -1,7 +1,7 @@
 /**
  * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature or figure-gait>] [--compare <what>]`
  *
- * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, the art
+ * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, where the subject stands in the frame, the art
  * pixel scale and the pace against the game's own code, the planted foot against the ground speed and for sliding any way, the facing against
  * the heading, a comparison with today's game, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
@@ -35,6 +35,10 @@
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
  *   compare                      what the clip stands beside (or `--compare`)
+ *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
+ *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
+ *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
+ *                                malformed point fails. A derived cut (`--derived-from`) is out of scope: it takes its parent's checks
  *   flight                       a bird's take-off (see `FlightMeta`): the walk's pace, ground speed and foot lines give way to the
  *                                travel and the shadow's foot against the path the game draws (the tile path eased into a curve), timing against the sampled escape, and the lift through the brace and the toe push
  */
@@ -73,6 +77,8 @@ export interface Check {
   value: unknown;
   bar: unknown;
   source: string;
+  /** Why a line passed without looking (printed after the source). */
+  note?: string;
 }
 
 export interface ClipMeta {
@@ -98,6 +104,8 @@ export interface ClipMeta {
   max_step_ratio?: number;
   /** A flying escape (a bird's take-off), measured on the render; with it the walk's pace, ground speed and foot lines do not apply (see `FlightMeta`). */
   flight?: FlightMeta;
+  /** The subject's feet point in clip pixels for the sampled frames, written by the recorder; the `framing` line holds every point to the middle 60% of the frame. */
+  subject_feet_px?: { frame: number; x: number; y: number }[];
 }
 
 /**
@@ -378,6 +386,40 @@ export interface ClipInfo {
   fps?: number;
 }
 
+/** The middle share of the frame the subject's feet must stay in, on each axis (the manager's bar of 15.12, fix desk #40). */
+const FRAME_MIDDLE = { from: 0.2, to: 0.8 } as const;
+const FRAMING_SOURCE = 'the framing ruling of 2026-12-15 (DECISIONS), fix desk #40';
+
+/**
+ * Where the subject stands in the frame. Every sampled feet point (`subject_feet_px`, clip pixels) must lie in the middle 60% of the
+ * clip's own width and height: a camera clamped at the map's edge lets the walker slide out of the picture, and no other line looks.
+ * A clip in which no body walks, and a flight (the foot lines skip it too), has nothing to hold. A meta without the field passes as
+ * `unchecked` until a recorder writes it; an empty list or a malformed point fails. Every point is read before any is judged.
+ */
+export function checkFraming(meta: ClipMeta | undefined, { width, height }: ClipInfo, body = meta?.body): Check {
+  const edge = (size: number, share: number) => Number((size * share).toFixed(1));
+  const [x0, x1] = [edge(width, FRAME_MIDDLE.from), edge(width, FRAME_MIDDLE.to)];
+  const [y0, y1] = [edge(height, FRAME_MIDDLE.from), edge(height, FRAME_MIDDLE.to)];
+  const bar = `every subject feet point inside the middle 60% of the frame (x ${x0}-${x1}, y ${y0}-${y1})`;
+  const done = (pass: boolean, value: unknown, note?: string): Check => ({ id: 'framing', pass, value, bar, source: FRAMING_SOURCE, ...(note ? { note } : {}) });
+  if (body === 'none' || meta?.flight !== undefined) return done(true, 'n/a');
+  const points = meta?.subject_feet_px;
+  if (points === undefined) return done(true, 'unchecked', 'no subject_feet_px in the meta: framing not checked (the recorder does not write it yet)');
+  if (!Array.isArray(points) || points.length === 0) return done(false, "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame");
+  for (const p of points) {
+    if (!num(p?.frame) || !num(p?.x) || !num(p?.y)) return done(false, `a feet point that is not three numbers (frame, x, y): ${JSON.stringify(p)}`);
+  }
+  const ordered = [...points].sort((a, b) => a.frame - b.frame);
+  for (const p of ordered) {
+    // integers keep the comparison free of float noise: x < 20% of width is x * 5 < width
+    const outX = p.x * 5 < width || p.x * 5 > width * 4;
+    const outY = p.y * 5 < height || p.y * 5 > height * 4;
+    const sides = [...(outX ? [`x ${x0}-${x1}`] : []), ...(outY ? [`y ${y0}-${y1}`] : [])];
+    if (sides.length > 0) return done(false, `frame ${p.frame} at (${Math.round(p.x)},${Math.round(p.y)}) is outside the middle 60% (${sides.join(', ')})`);
+  }
+  return done(true, { points: points.length, frames: `${ordered[0]!.frame}-${ordered[ordered.length - 1]!.frame}` });
+}
+
 export function probe(clip: string): ClipInfo {
   const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate:format=duration', '-of', 'json', clip], { encoding: 'utf8' }));
   const stream = out.streams?.[0];
@@ -640,7 +682,7 @@ export function main(argv: string[]): number {
   } catch (error) {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
-  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkCompare(meta, flags.compare), ...checkClip(info)];
+  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info)];
   const pass = checks.every((c) => c.pass);
   const record = {
     pass,
@@ -650,7 +692,7 @@ export function main(argv: string[]): number {
     checks,
   };
   writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
-  for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})`);
+  for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})${c.note ? `  - ${c.note}` : ''}`);
   const how = derived ? `cut of ${derived.parents.map((p) => `${p.path} (${p.pass ? 'passing' : 'not passing'})`).join(' and ')}` : view.view === undefined ? '' : `view ${view.view}, from the ${view.from}`;
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${gatePath(clip)}${how ? `  (${how})` : ''}${derived ? '' : `\n      ${sheetPath(clip)}`}`);
   return pass ? 0 : 1;
