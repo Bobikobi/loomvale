@@ -1,5 +1,5 @@
 {
-  "about": "The drawn crow (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id.",
+  "about": "The drawn crow (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. Graze left and back and alert left and back come from Codex image generation rows cut with rowcut.py. The left graze and the left alert reuse the rows from 9d5c9fd9c and play two lead frames once. The back graze and alert use the second rows drawn on 15.12 and loop from their first frames. The front graze keeps its idle dip and the front alert stays code: its cut was a symmetric egg with no bill and no eye, off the shipped front idle. Local provenance and hash-named frames for review are in .scratch/crow/draws/log.jsonl and .scratch/art-drafts.",
   "creature": "core/crow",
   "name": "crow",
   "fit_permille": {
@@ -147,6 +147,62 @@
         "aa82ba3ad826f805",
         "0472bc066cde3b53",
         "acb920793d797596"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "graze",
+      "frame_ms": 150,
+      "frames": [
+        "db839d7fe1559eb8",
+        "6e798340d1abccee",
+        "0e8218f2b6dac5b5",
+        "114aa3f0143fa968",
+        "b80124692d9f949f",
+        "031efbb12b73e5da",
+        "6f4dd9fe2ed26c04",
+        "ec37357321a4add5"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "back",
+      "verb": "graze",
+      "frame_ms": 150,
+      "frames": [
+        "c071032ac86400a2",
+        "3635af5b715352a3",
+        "e6e824e19f1e0d0c",
+        "f6653d972397ad0f",
+        "ec2460bd0bc3de19",
+        "d7e2a58b9eb6dcf8",
+        "fab824655a81020a",
+        "cf75276bc34aaa95"
+      ]
+    },
+    {
+      "view": "left",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "38af80571db479be",
+        "4166997e269061e7",
+        "8822c4d251b3f8f0",
+        "025850457262caf8",
+        "781ae27749a3d8ae"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "back",
+      "verb": "alert",
+      "frame_ms": 150,
+      "frames": [
+        "b996524424cbe623",
+        "cf5e39d2260783b8",
+        "aa297c923011f725",
+        "585b4e9c9b098008",
+        "a874db48a4bb5172"
       ]
     }
   ]
