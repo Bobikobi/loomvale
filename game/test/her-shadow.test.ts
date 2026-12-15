@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HER_SHADOW, SHARE_STEPS, composeShadows, herSuns } from '../src/her-shadow';
 import { FALLOFF, type Mask, bandOf, maskOfAlpha, shadowOf } from '../src/cast';
 import { SQUASH } from '../src/ring';
+import { sunKey } from '../src/cast';
 import { CASTER_LIGHT, HELD_FLAME, HELD_TORCH, heldLight, heldTorchAt, heldTorchOut } from '../src/light';
 
 const torch = (x: number, y: number, extra = {}) => ({ x, y, radius: 128, strength: 1, ...extra });
@@ -239,5 +240,53 @@ describe('her shadows by night', () => {
     const mask: Mask = maskOfAlpha(new Uint8Array(10 * 51).fill(1), 10, 51);
     const sun = { up: true, sx: 0.8, sy: -0.2, length: 1, alpha: 0.3 };
     expect(shadowOf(mask, sun).spans).toEqual(shadowOf(mask, { ...sun, thick: 0 }).spans);
+  });
+});
+
+describe('her torch shadow under free motion (fix/free-motion: her place at the device pixel)', () => {
+  const unit = 0.25;
+  const deviceAt = (art: number, zoom: number) => Math.round(art * unit * zoom) / zoom;
+  /** how often the turn and share of her own torch shadow change over a walk of 64 start phases, her body at whole art px or at the device pixel */
+  function flips(free: boolean, zoom: number, facing: 'up' | 'down' | 'right'): { changes: number; frames: number } {
+    let changes = 0;
+    let frames = 0;
+    for (let phase = 0; phase < 64; phase++) {
+      let last = '';
+      for (let t = 0; t < 3000; t += 1000 / 60) {
+        frames++;
+        const along = 100 + phase / 8 + (t / 1000) * (64 / 0.364);
+        const across = (facing === 'right' ? 40 : 100) + phase * 0.37 / 8 * 8;
+        const [bx, by] = facing === 'right' ? [along, across] : [across, along];
+        const px = free ? deviceAt(bx, zoom) : Math.round(bx) * unit;
+        const py = free ? deviceAt(by, zoom) : Math.round(by) * unit;
+        const l = heldLight(true, facing, px + 0.1, py + 1.3, 4, 'human');
+        const suns = herSuns(px, py, [{ x: l.x, y: l.y, radius: 125, strength: 1, held: true, kind: 'torch', hand: l.hand, seed: 0 }] as never, 1);
+        const key = suns.map((q) => `${sunKey(q)}:${q.alpha}`).join('+');
+        if (key !== last) {
+          changes++;
+          last = key;
+        }
+      }
+    }
+    return { changes, frames };
+  }
+
+  it('turns no more often with her body at the device pixel than at the art pixel, walking up, down or sideways', () => {
+    for (const zoom of [3, 12]) for (const facing of ['up', 'down', 'right'] as const) {
+      const art = flips(false, zoom, facing);
+      const free = flips(true, zoom, facing);
+      // 64 = the first frame of each of the 64 walks; the walk itself holds one turn (it measured 6226 of 11584 frames facing up at zoom 3 before the sole was taken from the light's place)
+      expect(free.changes, `${facing} zoom ${zoom}`).toBeLessThanOrEqual(art.changes + 64);
+      expect(free.changes).toBeLessThan(free.frames / 20);
+    }
+  });
+
+  it("her sole as the light was laid stands on the light's place less the flame's offset, whatever her sub-pixel place", () => {
+    const [ox, oy] = heldTorchAt('up').out;
+    for (const dx of [0, 0.05, 0.1, 0.2]) {
+      const l = heldLight(true, 'up', 25 + dx, 26.3 + dx, 4, 'human');
+      expect(l.hand.sole[0]).toBeCloseTo(l.x - ox / 4, 9);
+      expect(l.hand.sole[1]).toBeCloseTo(l.y - oy / 4, 9);
+    }
   });
 });

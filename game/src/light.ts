@@ -184,8 +184,11 @@ export interface Hand {
 export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number, gr: number, race = 'human'): { x: number; y: number; held: true; hand: Hand } {
   const at = torch ? heldTorchAt(facing, race) : undefined;
   const [dx, dy] = at ? at.out : [0, 0];
-  const hand = { high: at ? at.high : CASTER_LIGHT.heldHigh, ahead: torch ? 0 : CASTER_LIGHT.heldAhead, sole: [x, soleY] as const };
-  return { ...heldPoolAt(x + dx / gr, soleY + dy / gr, gr), held: true, hand };
+  const pool = heldPoolAt(x + dx / gr, soleY + dy / gr, gr);
+  // her sole as the light was laid: the pool's own place less the flame's offset, so it stands on the pool's art-px grid with the light. Her place is free at the device pixel (fix/free-motion); the raw sole
+  // would swing under the grid's rounding, and the turn of her shadow from the torch (her-shadow.ts herSuns, a sixteenth of a turn) would flicker between two bins when she walks up or down.
+  const hand = { high: at ? at.high : CASTER_LIGHT.heldHigh, ahead: torch ? 0 : CASTER_LIGHT.heldAhead, sole: [pool.x - dx / gr, pool.y - dy / gr] as const };
+  return { ...pool, held: true, hand };
 }
 
 /**
