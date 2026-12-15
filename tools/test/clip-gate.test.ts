@@ -306,6 +306,23 @@ describe('a wild animal on the clip gate (the manager, 15.12)', () => {
   });
 });
 
+/** A straight run of `n` samples over `length` art px along x. */
+function straight(n: number, length: number): [number, number][] {
+  return Array.from({ length: n }, (_, i) => [(i * length) / (n - 1), 0] as [number, number]);
+}
+/** An L: along x for `a` art px and then along y for `b`, `n` samples, rounded through a quarter circle of radius `r` at the corner when `r` > 0. */
+function corner(n: number, a: number, b: number, r: number): [number, number][] {
+  const pts: [number, number][] = [];
+  const arc = (Math.PI * r) / 2, legs = a + b - 2 * r + arc;
+  for (let i = 0; i < n; i++) {
+    let d = (i * legs) / (n - 1);
+    if (d <= a - r) pts.push([d, 0]);
+    else if (d <= a - r + arc) { const t = (d - (a - r)) / r; pts.push([a - r + r * Math.sin(t), r - r * Math.cos(t)]); }
+    else { d -= a - r + arc; pts.push([a, r + d]); }
+  }
+  return pts;
+}
+
 // A sparrow's take-off as the valley recorder measures it (15.12): the escape path the kernel sampled, the path the clip drew, and the lift through the two lead poses.
 const TAKE_OFF: ClipMeta = {
   body: 'core/sparrow', elev_deg: CAMERA_DEG, art_px_scale: 1, view: 'side', poses: 6, cycle_ms: 300, facings: 4,
@@ -313,9 +330,11 @@ const TAKE_OFF: ClipMeta = {
   heading_samples: [{ heading_deg: 0, facing_deg: 0 }, { heading_deg: 180, facing_deg: 180 }],
   flight: {
     lead_poses: 2, frame_ms: 75, sample_ms: 33.3, standing_height_art_px: 21,
-    path: { travel_art_px: 192, span_ms: 800 },
-    shown: { travel_art_px: 192, span_ms: 800 },
-    contact: { brace_lift_art_px: 0, push_start_lift_art_px: 0, push_end_lift_art_px: 21, ground_off_path_art_px: 0 },
+    path: { span_ms: 800 },
+    shown: { span_ms: 800 },
+    drawn_path_art_px: straight(25, 192),
+    ground_art_px: straight(25, 192),
+    contact: { brace_lift_art_px: 0, push_start_lift_art_px: 0, push_end_lift_art_px: 21 },
   },
 };
 const flight = (patch: Partial<NonNullable<ClipMeta['flight']>>): ClipMeta => ({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, ...patch } });
@@ -340,29 +359,45 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
       expect(line(TAKE_OFF, id)?.bar).toContain('airborne');
     }
   });
-  test('the displayed horizontal travel is held to the sampled path, within the pace tolerance and one art px', () => {
-    expect(line(TAKE_OFF, 'flight-travel')).toMatchObject({ pass: true });
-    expect(failed(flight({ shown: { travel_art_px: 192 * 1.02 + 0.5, span_ms: 800 } }))).toEqual([]);
-    expect(failed(flight({ shown: { travel_art_px: 160, span_ms: 800 } }))).toEqual(['flight-travel']);
-    expect(failed(flight({ shown: { travel_art_px: 230, span_ms: 800 } }))).toEqual(['flight-travel']);
+  test('the clip is held to the path the game draws: its travel within the pace tolerance and one art px', () => {
+    expect(line(TAKE_OFF, 'flight-travel')).toMatchObject({ pass: true, value: { shown_art_px: 192, path_art_px: 192 } });
+    // a foot that wobbles across the path by half an art px each sample is within the tolerance; by 1 it covers 3% too much ground and fails
+    const wobble = (w: number) => straight(25, 192).map((p, i): [number, number] => [p[0], i % 2 ? w : -w]);
+    expect(failed(flight({ ground_art_px: wobble(0.5) }))).toEqual([]);
+    expect(failed(flight({ ground_art_px: wobble(1) }))).toEqual(['flight-travel']);
+    // a foot that falls short or runs on past the path fails both: it is off the path at the end
+    expect(failed(flight({ ground_art_px: straight(25, 160) }))).toEqual(['flight-travel', 'flight-ground']);
+    expect(failed(flight({ ground_art_px: straight(25, 230) }))).toEqual(['flight-travel', 'flight-ground']);
   });
   test('the displayed timing is held to the sampled path, within the pace tolerance and one sample', () => {
-    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 800 + 16 + 33 } }))).toEqual([]);
-    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 1100 } }))).toEqual(['flight-timing']);
-    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 500 } }))).toEqual(['flight-timing']);
+    expect(failed(flight({ shown: { span_ms: 800 + 16 + 33 } }))).toEqual([]);
+    expect(failed(flight({ shown: { span_ms: 1100 } }))).toEqual(['flight-timing']);
+    expect(failed(flight({ shown: { span_ms: 500 } }))).toEqual(['flight-timing']);
   });
   test('the brace stands on the ground: a lift at the brace fails', () => {
     expect(failed(flight({ contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: 3 } }))).toEqual(['flight-ground']);
   });
-  test('the toe push starts from the ground and ends one standing height up, its shadow on the path', () => {
+  test('the toe push starts from the ground and ends one standing height up, its shadow on the drawn path at every sample', () => {
     const c = TAKE_OFF.flight!.contact;
     expect(failed(flight({ contact: { ...c, push_start_lift_art_px: 4 } }))).toEqual(['flight-ground']);
     expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 12 } }))).toEqual(['flight-ground']);
     expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 22 } }))).toEqual([]);
-    expect(failed(flight({ contact: { ...c, ground_off_path_art_px: 6 } }))).toEqual(['flight-ground']);
+    // one sample whose foot is 6 art px off the drawn path fails the line, though the travel is the same
+    const off = straight(25, 192).map((p, i): [number, number] => (i === 12 ? [p[0], 6] : p));
+    expect(failed(flight({ ground_art_px: off }))).toEqual(['flight-ground']);
   });
-  test('a flight meta that leaves a number out fails, it is never read as zero', () => {
-    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, path: undefined as never } })).toContain('flight-travel');
+  test('a flight that turns a corner is held to the rounded path, with no corner window left out', () => {
+    const drawn = corner(61, 192, 96, 24);
+    const sharp = corner(61, 192, 96, 0);
+    // the foot on the rounded path passes; the foot on the tile corner is 24 * (sqrt 2 - 1) = 10 art px off it and fails, travel and all
+    expect(failed(flight({ drawn_path_art_px: drawn, ground_art_px: drawn }))).toEqual([]);
+    expect(failed(flight({ drawn_path_art_px: drawn, ground_art_px: sharp }))).toContain('flight-ground');
+    expect(line(flight({ drawn_path_art_px: drawn, ground_art_px: sharp }), 'flight-ground')?.value).toMatchObject({ ground_off_path: expect.any(Number) });
+  });
+  test('a flight meta that leaves a path or a number out fails, it is never read as zero', () => {
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, drawn_path_art_px: undefined as never } })).toEqual(['flight-travel', 'flight-ground']);
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, ground_art_px: straight(10, 192) } })).toEqual(['flight-travel', 'flight-ground']);
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, path: undefined as never } })).toContain('flight-timing');
     expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: undefined as never } } })).toContain('flight-ground');
   });
   test('a bird clip with no flight block keeps the walk bars: a take-off cannot pass as a walk', () => {

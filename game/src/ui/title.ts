@@ -8,7 +8,7 @@ import { ATTRIBUTE_LABEL, ATTRIBUTE_TEXT } from '../text';
 import { say } from './dialog';
 import { gameServer, offerSignup } from './signup';
 import { landscapeOnFirstStart, releaseLandscape, requestLandscape } from './orient';
-import { standingFrame } from '../work';
+import { raceFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import type { UI } from './ui';
 import './race-body.css';
@@ -228,7 +228,8 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       const drawCards = () =>
         cards.replaceChildren(
           ...races.map(([id, st]) => {
-            const spr = look === 1 && st.sprite_alt ? st.sprite_alt : st.sprite;
+            // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be
+            const fig = raceFigure(b, id, look, kitFeet, window.location.search);
             return h(
               'button',
               {
@@ -237,7 +238,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
                 'data-race': id,
                 onclick: () => ((picked = id), drawToggle(), drawCards()),
               },
-              sprite(b, spr, 3, standingFrame(spr ? b.sprites[spr] : undefined, 1)),
+              sprite(b, fig.ref, 3, fig.frame),
               h('b', null, st.name),
               h('p', null, st.about),
               h(
