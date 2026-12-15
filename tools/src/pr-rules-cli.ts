@@ -29,11 +29,16 @@ if (isReleasePullRequest(BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY)) {
   console.log('::notice::Release pull request. Each change carried its own lines when it entered develop.');
 } else {
   const changes = parseNameStatus(diff);
+  const prNumber = /^\d+$/.test(PR_NUMBER ?? '') ? Number(PR_NUMBER) : undefined;
   const verdict = decide(changes, PR_BODY ?? '', {
-    prNumber: /^\d+$/.test(PR_NUMBER ?? '') ? Number(PR_NUMBER) : undefined,
+    prNumber,
     now: new Date(),
     exempt: reviewExempt(HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY),
   });
+  // Without the number the own-number rule cannot be held: say so rather than let a wrong number through.
+  if (verdict.code.length > 0 && GITHUB_REPOSITORY && prNumber === undefined) {
+    verdict.problems.push('The workflow did not pass PR_NUMBER (.github/workflows/pr-triggers.yml, job body), so the number in "Code review:" cannot be checked. Fix the workflow.');
+  }
   const kernel = BASE ? kernelFiles(BASE, changes.map((c) => c.path)) : undefined;
   const bump = kernel ? kernelBumpProblem(kernel.base, kernel.head, PR_BODY ?? '') : undefined;
   if (bump) verdict.problems.push(bump);

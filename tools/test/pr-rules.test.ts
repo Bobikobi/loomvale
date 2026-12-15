@@ -221,8 +221,12 @@ describe('reading', () => {
   it('reads git name-status, a rename by its new path', () => {
     expect(parseNameStatus('M\ta.json\nR100\told.png\tnew.png\n')).toEqual([
       { status: 'M', path: 'a.json' },
-      { status: 'R100', path: 'new.png' },
+      { status: 'R100', path: 'new.png', from: 'old.png' },
     ]);
+  });
+  it('finds a written line below an untouched placeholder of the same label', () => {
+    expect(labelled('Code review: <low | medium>\nCode review: high #3 - clean', 'Code review')).toBe('high #3 - clean');
+    expect(labelled('Code review: <low | medium>', 'Code review')).toBeUndefined();
   });
 });
 
@@ -466,6 +470,20 @@ describe('the code review and security review lines (track #1385)', () => {
       expect(run([code], `${line}\n${sec}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
       expect(run([code], 'Security review: x', onTheDay).problems).toEqual([]);
     });
+    it('is owed when a file moves out of a sensitive folder', () => {
+      const v = run(parseNameStatus('R100\tserver/src/auth.ts\ttools/src/auth.ts\nR100\t.github/workflows/x.yml\tdocs/x.yml\n'), `${line}`, onTheDay);
+      expect(v.security).toEqual(['server/src/auth.ts', '.github/workflows/x.yml']);
+      expect(v.problems.join()).toMatch(/security-review/);
+    });
+    it.each(['n/a - code change', 'N/A', 'none needed here', 'skipped for now', 'not needed at all'])('is not met by the stock skip answer "%s"', (answer) => {
+      expect(run([workflow], `Security review: ${answer}`).problems.join()).toMatch(/security-review/);
+    });
+    it('accepts a real outcome that starts with "no"', () => {
+      expect(run([workflow], 'Security review: no findings in the workflow permissions').problems).toEqual([]);
+    });
+    it('is found below an untouched placeholder line', () => {
+      expect(run([workflow], `Security review: <outcome>\n${sec}`).problems).toEqual([]);
+    });
     it('is asked beside the code line, not instead of it', () => {
       const v = run([{ status: 'M', path: 'server/src/index.ts' }], '', onTheDay);
       expect(v.problems).toHaveLength(2);
@@ -530,6 +548,11 @@ describe('the code review and security review lines (track #1385)', () => {
     it('takes the number from the environment', () => {
       const r = cliRun(diff, `${line}\n${sec}\n${tree}`, { PR_NUMBER: '1401' });
       expect(r.stdout).toMatch(/ran on #1400 and this pull request is #1401/);
+    });
+    it('fails a code change when the workflow gave no number', () => {
+      const r = cliRun(`M\t${code.path}\n`, `${line}\n${tree}`, { PR_NUMBER: '' });
+      expect(r.status, r.stdout).toBe(1);
+      expect(r.stdout).toMatch(/did not pass PR_NUMBER/);
     });
     it('exempts a fork and the ledger bot', () => {
       expect(cliRun(diff, tree, { HEAD_REPOSITORY: 'alice/vale' }).status).toBe(0);

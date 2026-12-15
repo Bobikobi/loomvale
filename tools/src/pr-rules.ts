@@ -32,6 +32,8 @@ export interface Change {
   /** git's name-status letter: A added, M modified, D deleted, R renamed */
   status: string;
   path: string;
+  /** a rename's or copy's old path: moving a file out of a sensitive folder is a change to it */
+  from?: string;
 }
 
 /** The quest files: core's and an extension's (the single place the path list lives). */
@@ -101,6 +103,9 @@ export const LEDGER_BOT_BRANCH = 'bot/verdict-ledger';
 /** The depth the review ran at, the pull request's own number, then a dash and the outcome. */
 const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u2014][ \t]*(\S.*)$/i;
 
+/** An answer that says the review was not done: the stock "n/a - code change" of the other lines is not an outcome here. */
+const SECURITY_SKIPPED = /^(?:n\/a|none|skipped?|not (?:needed|applicable))\b/i;
+
 /** The fewest words of outcome a `Security review:` line must carry. */
 const SECURITY_OUTCOME_WORDS = 3;
 
@@ -129,10 +134,12 @@ const PLAYER_EYE_VERDICT = /^(?:pass|fail|unsure)\b/i;
 /** The text of a labelled line of the body, with comments and the template's untouched placeholder read as missing. */
 export function labelled(body: string, label: string): string | undefined {
   const text = body.replace(/<!--[\s\S]*?-->/g, '');
-  const m = new RegExp(`^[ \\t]*${label}:[ \\t]*(.*)$`, 'im').exec(text);
-  const value = m?.[1]?.trim() ?? '';
-  if (value === '' || value.startsWith('<')) return undefined;
-  return value;
+  // the first line with a real value: an untouched template placeholder above a written line does not hide it
+  for (const m of text.matchAll(new RegExp(`^[ \\t]*${label}:[ \\t]*(.*)$`, 'gim'))) {
+    const value = m[1]?.trim() ?? '';
+    if (value !== '' && !value.startsWith('<')) return value;
+  }
+  return undefined;
 }
 
 const NONE = /^(no|none|n\/a)\b/i;
@@ -187,7 +194,9 @@ export function decide(changes: readonly Change[], body: string, context: Review
   const privacy = changes.filter((c) => PRIVACY_PATHS.test(c.path)).map((c) => c.path);
   const exempt = context.exempt === true;
   const code = exempt ? [] : changes.filter((c) => !c.status.startsWith('D') && CODE_PATHS.test(c.path)).map((c) => c.path);
-  const security = exempt ? [] : changes.filter((c) => SECURITY_PATHS.test(c.path)).map((c) => c.path);
+  const security = exempt
+    ? []
+    : changes.filter((c) => SECURITY_PATHS.test(c.path) || (c.from !== undefined && SECURITY_PATHS.test(c.from))).map((c) => (SECURITY_PATHS.test(c.path) ? c.path : (c.from ?? c.path)));
   const problems: string[] = [];
   const warnings: string[] = [];
 
@@ -283,6 +292,8 @@ export function decide(changes: readonly Change[], body: string, context: Review
     const form = '"Security review: <what /security-review found and what was done about it>", for example "Security review: no findings, the new route checks the session first"';
     if (securityLine === undefined) {
       problems.push(`This pull request touches the server, the API routes, the dev or feedback pages, the workflows or deploy (${list}). Run /security-review on it and put its outcome in one line in the body, as ${form}.`);
+    } else if (SECURITY_SKIPPED.test(securityLine)) {
+      problems.push(`The body says "Security review: ${securityLine}", but this pull request touches ${list}. Run /security-review on it and write ${form}.`);
     } else if (securityLine.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length < SECURITY_OUTCOME_WORDS) {
       problems.push(`The body says "Security review: ${securityLine}", which is too short to be an outcome (at least ${SECURITY_OUTCOME_WORDS} words). Run /security-review on this pull request (${list}) and write ${form}.`);
     }
@@ -306,6 +317,6 @@ export function parseNameStatus(text: string): Change[] {
     .filter(Boolean)
     .map((line) => {
       const [status = '', ...paths] = line.split('\t');
-      return { status, path: paths[paths.length - 1] ?? '' };
+      return paths.length > 1 ? { status, path: paths[paths.length - 1] ?? '', from: paths[0] } : { status, path: paths[0] ?? '' };
     });
 }
