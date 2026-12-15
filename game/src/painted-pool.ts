@@ -24,7 +24,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -554,7 +554,9 @@ export class PaintedPool {
         const shadeKey = on.length ? `;s${on.map((e) => `${e.li}:${e.key}`).join('+')}` : '';
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
-          const fresh = had?.shown === this.shownOf(cs, casterKeys[c]!, `${steady.key}${shadeKey}`) && had.raster;
+          // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
+          const sKey = `${steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying)}${shadeKey}`;
+          const fresh = had?.shown === this.shownOf(cs, casterKeys[c]!, sKey) && had.raster;
           if (!fresh && steadyLeft <= 0) {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
             this.drawn = '';
@@ -565,7 +567,7 @@ export class PaintedPool {
               steadyLeft--;
               this.counters.steadyFill++;
             }
-            ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, `${steady.key}${shadeKey}`, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on);
+            ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on);
           }
         } else ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, `${lightsKey}${shadeKey}`, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on);
         if (!ct) continue;

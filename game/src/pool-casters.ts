@@ -805,7 +805,7 @@ export interface SteadyLightIn {
  * again; the flicker stays on the ground's pool (#1204 step 4c, the manager's ruling of 12.12). `key` changes only when a light comes or goes, moves an art pixel, its burn stage
  * (share) or the hour's light (`base`, `night`) moves the gain a step of 255, or the tail (the grade, the body's top) changes.
  */
-export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string } {
+export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string; parts: string[]; tail: string } {
   const all: CasterLight[] = [];
   const gains: [number, number, number][] = [];
   const parts: string[] = [];
@@ -817,7 +817,36 @@ export function steadyLights(lights: readonly SteadyLightIn[], base: readonly nu
     gains.push(g);
     parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
-  return { all, gains, key: `${parts.join(';')}|${tail}` };
+  return { all, gains, key: `${parts.join(';')}|${tail}`, parts, tail };
+}
+
+/** A steady piece's art-px bounds on the land's grid (as rasterCaster lays it) and its foot row, for the reach test of `steadyKeyFor`. */
+export interface SteadyBounds {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  foot: number;
+}
+
+/**
+ * The key a steady piece is lit under: the parts of the lights whose pool can reach it, in the order of `s.all`, and the tail. A light whose pool does not reach the piece gives none of its
+ * texels a level (lightCaster: `lev` is 0 past the table, `R` art px out from the light, its ground distance counting 1 / SQUASH), so where it stands, comes or goes cannot change the piece's
+ * lit texture: the key leaves it out, and a torch walking through a wood no longer lights every piece of it again each step, only those in its reach (#1204, F). Stays conservative: a window's own
+ * light (`of`) is always in, and the reach is the pool's radius plus OWN_POST, so a lamp's own light on its post is in whenever the post is within a quarter tile of the lamp.
+ */
+export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly string[]; tail: string }, b: SteadyBounds, lying = false): string {
+  const out: string[] = [];
+  for (let i = 0; i < s.all.length; i++) {
+    const L = s.all[i]!;
+    // the nearest a texel of the piece can lie to the light: sideways to the bounds, down by the ground distance (standing: the foot's ground plus the texel's rows from the foot; lying: all ground)
+    const dx = Math.max(0, b.x0 - 1 - L.x, L.x - (b.x1 + 1));
+    const g0 = lying ? (b.y0 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y0 - b.foot);
+    const g1 = lying ? (b.y1 + 1 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y1 + 1 - b.foot);
+    const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
+    if (L.of !== undefined || Math.hypot(dx, Math.max(0, dy)) < L.R + OWN_POST) out.push(s.parts[i]!);
+  }
+  return `${out.join(';')}|${s.tail}`;
 }
 
 /**

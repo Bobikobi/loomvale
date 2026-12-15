@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -602,6 +602,34 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
     expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
     expect(k([fire], 0.5)).not.toBe(at);
     expect(k([fire], 0.9999)).toBe(at);
+  });
+});
+
+describe('a steady piece is keyed by the lights that can reach it (#1204, F: the torch walking through a wood)', () => {
+  const base = [0.18, 0.2, 0.3];
+  const lamp = { kind: 'lamp' as const, x: 400, y: 300 };
+  /** a piece 20 art px wide and 60 high standing at x 100..120, its feet on row 200 */
+  const near = { x0: 100, x1: 120, y0: 140, y1: 201, foot: 200 };
+  const keyOf = (torchX: number, torchY = 200) => {
+    const s = steadyLights([lamp, { kind: 'torch', x: torchX, y: torchY, held: true }], base, 1, 'g');
+    return steadyKeyFor(s, near);
+  };
+  test('a torch far from the piece, at any place, gives it the one key; the whole-list key moves with the torch', () => {
+    expect(keyOf(900)).toBe(keyOf(901));
+    expect(keyOf(900)).toBe(keyOf(1200, 500));
+    const whole = (x: number) => steadyLights([lamp, { kind: 'torch', x, y: 200, held: true }], base, 1, 'g').key;
+    expect(whole(900)).not.toBe(whole(901));
+  });
+  test('a torch within its reach moves the key at each art pixel, and one that comes into reach changes it', () => {
+    const r = PAINTED_LIGHTS.torch ? lightNow(PAINTED_LIGHTS.torch, 0).radius : 0;
+    expect(keyOf(130)).not.toBe(keyOf(131));
+    expect(keyOf(110 + Math.floor(r) + 30)).toBe(keyOf(900));
+    expect(keyOf(110 + Math.floor(r) - 40)).not.toBe(keyOf(900));
+  });
+  test('a window\'s own light is always in the key of its house, and the tail stays', () => {
+    const s = (x: number) => steadyLights([{ kind: 'window', x, y: 900, of: 7 }], base, 1, 'g');
+    expect(steadyKeyFor(s(5000), near)).not.toBe(steadyKeyFor(s(5001), near));
+    expect(steadyKeyFor(s(5000), near).endsWith('|g')).toBe(true);
   });
 });
 

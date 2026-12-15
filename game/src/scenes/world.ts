@@ -68,7 +68,7 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
-import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, untorched } from '../held-torch';
+import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
@@ -2877,6 +2877,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** dev: `?held=torch` puts the torch in her hand, its light and its picture (#1204) */
   private readonly torchHeld = new URLSearchParams(window.location.search).get('held') === 'torch';
+  /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
+  readonly torchWork = torchWork;
   private torchFlame: Phaser.GameObjects.Sprite | undefined;
 
   /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one. */
