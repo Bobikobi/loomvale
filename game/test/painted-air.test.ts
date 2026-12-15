@@ -1,0 +1,146 @@
+/**
+ * A lit speck asks the painted page whether something nearer covers it, and that ask walks every standing piece: asked for every speck in every
+ * frame it was the night's whole cost of the air (track #1307, 2.7 of 2.9 ms at the camp). The land is asked at the corners of a small lattice and
+ * the answers kept, art px by art px only where they disagree; a body over the point is asked about again whenever it moves.
+ */
+import { describe, expect, test, vi } from 'vitest';
+
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
+
+const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES } = await import('../src/painted-air');
+const { GLINT } = await import('../src/air-core');
+
+function fakeImage() {
+  const img = {
+    visible: true,
+    setTint: () => img,
+    setPosition: () => img,
+    setScale: () => img,
+    setAlpha: () => img,
+    setDepth: () => img,
+    setBlendMode: () => img,
+    destroy: () => undefined,
+    setVisible: (v: boolean) => ((img.visible = v), img),
+  };
+  return img;
+}
+
+/** a body's sprite as the lookup reads it: 16 x 16 world px, its foot's middle at (x, y) */
+const body = (x: number, y: number) => ({ x, y, originX: 0.5, originY: 1, displayWidth: 16, displayHeight: 16, depth: 70, alpha: 1, active: true, visible: true, flipX: false, texture: { key: 'body' }, frame: { name: 0, data: {} } });
+
+/** the air over a scene with `list` standing in it; no ambient speck is lit by day, so every ask is the test's source's */
+function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
+  const images: ReturnType<typeof fakeImage>[] = [];
+  const scene = {
+    time: { now: 0 },
+    cameras: { main: { worldView: { x: 0, y: 0, width: 160, height: 90, right: 160, bottom: 90 } } },
+    children: { list },
+    textures: { exists: () => true },
+    add: {
+      image: () => {
+        const img = fakeImage();
+        images.push(img);
+        return img;
+      },
+    },
+  };
+  return { air: new PaintedAir(scene as never, covered), images, scene };
+}
+
+/** a glint's own look (lit, so it asks), with the flight set by the test */
+const speck = (vx: number) => ({ ...GLINT, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
+
+/** `frames` steps of the game at 60 a second */
+function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1): void {
+  for (let n = 0; n < frames; n++) {
+    scene.time.now += 1000 / 60;
+    a.step({
+      time: scene.time.now,
+      view: scene.cameras.main.worldView,
+      night: false,
+      darkness: 1,
+      // one birth a frame until the cap is full, all at one point
+      sources: [{ key: 's', spec, rate: { every: 0, cap }, x: 50.1, y: 50.1, ground: 60, emitting: true }],
+    });
+  }
+}
+
+/** the source's image, taken after the first frame: the day's motes add theirs behind it later */
+const speckImage = (a: ReturnType<typeof air>) => a.images.at(-1)!;
+
+describe('what covers a lit speck', () => {
+  test('is asked of the four lattice corners around it, once while the land under them is kept', () => {
+    const covered = vi.fn(() => false);
+    const a = air(covered);
+    run(a, speck(0), COVER_KEPT_FRAMES * 3);
+    expect(covered.mock.calls.length).toBe(4 * 3);
+  });
+
+  test('is the same four asks for all the specks between those corners over one ground row', () => {
+    const covered = vi.fn(() => false);
+    const a = air(covered);
+    run(a, speck(0), 30, 8);
+    expect(covered.mock.calls.length).toBe(4);
+  });
+
+  test('is asked far less than once an art px of a speck crossing clear land', () => {
+    const covered = vi.fn(() => false);
+    const a = air(covered);
+    // 1 art px a frame, 40 art px in all
+    run(a, speck(15), 40);
+    expect(covered.mock.calls.length).toBeLessThanOrEqual(2 * (40 / COVER_LATTICE_ART_PX + 2));
+  });
+
+  test('is asked art px by art px where the corners disagree, so a speck goes behind a cover at its edge', () => {
+    // 1 art px a frame (15 world px a second), and a cover from world x 55 on
+    const covered = vi.fn((x: number) => x >= 55);
+    const a = air(covered);
+    const spec = speck(15);
+    run(a, spec, 1);
+    const mine = speckImage(a);
+    const shown = [mine.visible];
+    for (let n = 1; n < 40; n++) {
+      run(a, spec, 1);
+      shown.push(mine.visible);
+    }
+    // born at 50.1, a quarter of a world px a frame: it reaches 55 in the 21st frame
+    expect(shown.indexOf(false)).toBe(20);
+    expect(shown.slice(20).every((v) => !v)).toBe(true);
+  });
+
+  test('is asked again when a body steps over a still speck, and again when it has gone', () => {
+    const walker = body(200, 55);
+    const covered = vi.fn(() => Math.abs(walker.x - 50) < 8);
+    const a = air(covered, [walker]);
+    const spec = speck(0);
+    // long enough for the list to be made with the walker in view
+    walker.x = 80;
+    run(a, spec, 1);
+    const mine = speckImage(a);
+    run(a, spec, 4);
+    expect([mine.visible, covered.mock.calls.length]).toEqual([true, 4]);
+    walker.x = 50;
+    run(a, spec, 1);
+    expect([mine.visible, covered.mock.calls.length]).toEqual([false, 5]);
+    walker.x = 80;
+    run(a, spec, 1);
+    expect([mine.visible, covered.mock.calls.length]).toEqual([true, 5]);
+  });
+
+  test('passes over a sprite whose frame is gone with its texture, which throws when asked its size', () => {
+    const gone = {
+      ...body(50, 55),
+      frame: { name: 0, data: null },
+      get displayWidth(): number {
+        throw new TypeError("Cannot read properties of null (reading 'sourceSize')");
+      },
+    };
+    const covered = vi.fn(() => false);
+    const a = air(covered, [gone]);
+    run(a, speck(0), 40);
+    expect(covered.mock.calls.length).toBe(4);
+  });
+});
