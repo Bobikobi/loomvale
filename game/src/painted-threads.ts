@@ -811,6 +811,7 @@ export class PaintedThreads {
     if (sig === this.logSig) return;
     this.logSig = sig;
     this.waiting = false;
+    const was = this.skirt;
     this.skirt = [];
     const flower = this.flowerAt(frame.flowers);
     for (const [a, feet] of logs) {
@@ -825,11 +826,29 @@ export class PaintedThreads {
         this.skirtThreads.set(along, threads);
       }
       // over its own log, and in front of or behind whatever else it meets
-      const others = this.statics.filter((o) => o.depth !== a.depth);
+      // only what meets the rectangle round all this log's threads can meet one of them
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const t of threads) {
+        const [l, r] = spanOf(t.shape);
+        x0 = Math.min(x0, t.x + l);
+        y0 = Math.min(y0, t.y - t.h);
+        x1 = Math.max(x1, t.x + r);
+        y1 = Math.max(y1, t.y + 1);
+      }
+      const others = this.statics.filter((o) => o.depth !== a.depth && x1 > o.x && x0 < o.x + o.w && y1 > o.y && y0 < o.y + o.h);
       for (const t of threads) this.skirt.push({ ...this.window(t, others, a.depth), t, tint: this.tint(t, BASE) });
     }
     const placed = this.skirt.map((p) => `${p.t.x},${p.t.y},${p.lb},${p.ub},${p.tint[0]}`).join(';');
     if (placed !== this.skirtSig) this.dirty = true;
+    // the same as before: they stand in the same members, so a new shade is written there
+    else
+      this.skirt.forEach((p, k) => {
+        p.sheet = was[k]?.sheet;
+        p.at = was[k]?.at;
+      });
     this.skirtSig = placed;
   }
 
