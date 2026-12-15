@@ -9,7 +9,7 @@ What the game has and what the drafts store holds for each body, by verb and vie
 - **missing**: neither. In bold when the game asks for the clip.
 - A view `side` covers the kit's `left`. Drafts whose subject, verb or view the rules could not read are not here: they are the leftovers in `docs/art/DRAFTS_SUMMARY.md`.
 
-Cells: 497; in game 253, draft only 66, missing 178. Cells the game asks for: 362, of which missing 85. Tagged drafts counted: 14686.
+Cells: 497; in game 253, draft only 66, missing 178. Cells the game asks for: 362, of which missing 85. Tagged drafts counted: 14692.
 
 Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and B7): 12 verbs, 110 body-views asked for; 24 in game, 10 draft only, 76 with neither. A view counts once; the three-quarter and top views are not counted toward these.
 
@@ -113,7 +113,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 
 | verb | front | back | side |
 | --- | --- | --- | --- |
-| `walk` | in game (13 frames, core/chars/skeleton_down.png); 5 draft takes | in game (13 frames, core/chars/skeleton_up.png); 3 draft takes | in game (13 frames, core/chars/skeleton_left.png); 5 draft takes |
+| `walk` | in game (13 frames, core/chars/skeleton_down.png); 5 draft takes | in game (13 frames, core/chars/skeleton_up.png); 3 draft takes | in game (13 frames, core/chars/skeleton_left.png); 8 draft takes |
 | `strike` | in game (45 frames, core/chars/skeleton_strike_front.png); 8 draft takes | in game (45 frames, core/chars/skeleton_strike_back.png); 8 draft takes | in game (44 frames, core/chars/skeleton_strike_left.png); 3 draft takes |
 | `guard` | in game (45 frames, core/chars/skeleton_guard_front.png); 6 draft takes | in game (45 frames, core/chars/skeleton_guard_back.png); 6 draft takes | in game (55 frames, core/chars/skeleton_guard_left.png); 3 draft takes |
 | `dodge` | in game (45 frames, core/chars/skeleton_dodge_front.png); 4 draft takes | in game (45 frames, core/chars/skeleton_dodge_back.png); 4 draft takes | in game (45 frames, core/chars/skeleton_dodge_left.png); 3 draft takes |
@@ -216,7 +216,7 @@ Required verbs, read from `docs/design/VALLEY_GAPS.md` (section 2.3, rows B4 and
 | `run` | **missing** | **missing** | **missing** | missing |
 | `idle` | in game (8 frames, core/creatures/wolf_idle_front.png); 3 draft takes | in game (8 frames, core/creatures/wolf_idle_back.png); 4 draft takes | in game (8 frames, core/creatures/wolf_idle_left.png); 5 draft takes | draft only (1 take, groups 060b765ac70a0687 0e07d353a0d19c6d 9fc2b97eeba2aa9c +4) |
 | `alert` | **missing** | **missing** | **missing** | missing |
-| `bite` | draft only (1 take, groups 0080e7ab935985ba 19803e9acd124c7c) | draft only (1 take, groups 04ab105a40ac3fc6 1da0bc4158d880c3 209d63af99baec48 +1) | in game (13 frames, core/creatures/wolf_bite_left.png); 23 draft takes | draft only (1 take, groups 0c79b04313fd3b0e 0e4274727cfa9bc5 0f8efe5691ae8b2a +30) |
+| `bite` | draft only (2 takes, groups 0080e7ab935985ba 19803e9acd124c7c) | draft only (3 takes, groups 04ab105a40ac3fc6 1da0bc4158d880c3 209d63af99baec48 +1) | in game (13 frames, core/creatures/wolf_bite_left.png); 23 draft takes | draft only (1 take, groups 0c79b04313fd3b0e 0e4274727cfa9bc5 0f8efe5691ae8b2a +30) |
 | `drink` | **missing** | **missing** | **missing** | missing |
 | `graze` | **missing** | **missing** | **missing** | missing |
 | `still` | draft only (1 take, groups 7837bdb37703f168) | draft only (1 take, groups 82a437caf6ad36f6) | draft only (1 take, groups 9b66a4df9dc66ee3) | missing |
