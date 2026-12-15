@@ -25,6 +25,8 @@ function beside(b: Bundle): PublicState {
 /** runs the host for `ms` of game time from `from`, striking at the start and every 900 ms */
 function run(host: FightOn, pub: PublicState, from: number, ms: number, strikes: boolean) {
   const events = [];
+  // a first frame lets the host read the state and the clock, as the scene's frames do before any press
+  host.frame(pub, from - 100);
   for (let t = from; t < from + ms; t += 100) {
     if (strikes && (t - from) % 900 === 0) host.strike([0, -1]);
     events.push(...host.frame(pub, t));
