@@ -24,9 +24,10 @@ function rows(edit: (f: Fight, b: Bundle) => void): string[] {
 }
 
 describe('the fight rows', () => {
-  it('pass for the core, where the wolf is ready and not switched on', () => {
-    expect(checkFight(core, {})).toEqual([]);
-    expect(core.params.combat.enabled).toBe(0);
+  it('pass for the core, where the wolf is ready and the fight is switched on', () => {
+    // no refusal; the cost gate's warning (the unit waits on the owner, issue #600) may show now that the fight is on
+    expect(checkFight(core, {}).filter((i) => i.level !== 'warning')).toEqual([]);
+    expect(core.params.combat.enabled).toBe(1);
   });
 
   it('refuse a wind-up outside the band', () => {
@@ -79,10 +80,10 @@ describe('the fight rows', () => {
     const wolf = core.map.creatures!.kinds['core/wolf']!;
     expect(dropsPay(core, 'core/wolf')).toBeGreaterThan(0);
     expect(feltMs(core.params, wolf.fight!, wolf.fight!.patterns[0]!)).toBeGreaterThan(0);
-    expect(checkFight(core, {})).toEqual([]);
-    const on = structuredClone(core);
-    on.params.combat.enabled = 1;
-    const w = checkFight(on, {}).filter((i) => i.level === 'warning');
+    const off = structuredClone(core);
+    off.params.combat.enabled = 0;
+    expect(checkFight(off, {})).toEqual([]);
+    const w = checkFight(core, {}).filter((i) => i.level === 'warning');
     expect(w.map((i) => i.message).join('\n')).toMatch(/cap of \d+ mg/);
   });
 
