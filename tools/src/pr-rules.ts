@@ -16,6 +16,13 @@
  *   `Tree:`         where the work sits in the skill tree, owed by every pull request (AGENTS.md, "Tree first, both
  *                   ways"): the school and the node ids it builds or serves, or the path of the proposal that extends
  *                   the tree, or `none:` and why nothing a player can grow in changes.
+ * Two more review lines are owed by code changes (track #1385, so that the reviews builders are told to run are not skipped):
+ *   `Code review: <low|medium|high|xhigh> #<n> - <outcome>`  the /code-review run on this very pull request (n is its own number), owed
+ *                   when a code file under game/src, kernel/src, server/src, web/src or tools/src is added or modified; a warning until
+ *                   CODE_REVIEW_ENFORCED_FROM, a failure from then on;
+ *   `Security review: <outcome>`  the /security-review run, owed when the change touches the server, the API routes, the dev pages, the
+ *                   feedback code, the workflows or deploy/; a failure from the start.
+ * Exempt from both: a pull request from a fork (the manager reviews those by hand), a release (handled by the CLI), and the ledger bot's branch.
  * A seventh, `Kernel: no bump: <why>`, is owed only to a pull request that changes the kernel's State or Action types and leaves KERNEL_VERSION
  * where it was (tools/src/kernel-bump.ts, run beside this by pr-rules-cli.ts, because it reads the two versions of two files).
  * The decision is a pure function of the changed paths and the body; the workflow only feeds it.
@@ -79,6 +86,40 @@ export const PRIVACY_PATHS = new RegExp(
     ')$',
 );
 
+/** The code files that owe a `Code review:` line: source under a package's src/ folder. Tests, docs, content and generated files never do. */
+export const CODE_PATHS = /^(?:game|kernel|server|web|tools)\/src\/.+\.(?:ts|tsx|js|mjs|py)$/;
+
+/** The paths that owe a `Security review:` line: the server, the API routes, the dev pages, the feedback code, the workflows and deploy. */
+export const SECURITY_PATHS = /^(?:server\/src\/|web\/src\/dev\/|web\/src\/pages\/api\/|web\/src\/feedback\/|\.github\/workflows\/|deploy\/)/;
+
+/** From this day (UTC) a missing `Code review:` line fails the check; before it, the line is only asked for as a warning (the manager's order, track #1385). */
+export const CODE_REVIEW_ENFORCED_FROM = '2026-12-22';
+
+/** The ledger bot's own branch: its pull requests carry no review lines. */
+export const LEDGER_BOT_BRANCH = 'bot/verdict-ledger';
+
+/** The depth the review ran at, the pull request's own number, then a dash and the outcome. */
+const CODE_REVIEW_LINE = /^(low|medium|high|xhigh)[ \t]+#(\d+)[ \t]+[-\u2013\u2014][ \t]*(\S.*)$/i;
+
+/** The fewest words of outcome a `Security review:` line must carry. */
+const SECURITY_OUTCOME_WORDS = 3;
+
+/** What the pull request is, beyond its files and body: the clock, its own number, and whether the review lines are waived. */
+export interface ReviewContext {
+  /** this pull request's own number; undefined skips the number check (a run outside CI) */
+  prNumber?: number;
+  /** the clock, so a test does not depend on today */
+  now?: Date;
+  /** a fork, or the ledger bot's branch: no review line is asked and none is ever a problem */
+  exempt?: boolean;
+}
+
+/** A pull request from a fork (the manager reviews those by hand) or from the ledger bot's branch owes no review line. */
+export function reviewExempt(headRef: string | undefined, headRepository: string | undefined, repository: string | undefined): boolean {
+  if (repository && headRepository?.toLowerCase() !== repository.toLowerCase()) return true;
+  return headRef === LEDGER_BOT_BRANCH;
+}
+
 /** A verdict of the privacy-keeper skill: pass, fail or unsure, free words after it. */
 const PRIVACY_VERDICT = /^(?:pass|fail|unsure)\b/i;
 
@@ -128,10 +169,14 @@ export interface Verdict {
   playerEye: string[];
   /** the files that owe a privacy-keeper verdict: a data flow or the page that describes it changed */
   privacy: string[];
+  /** the code files that owe a `Code review:` line (none when the pull request is exempt) */
+  code: string[];
+  /** the files that owe a `Security review:` line (none when the pull request is exempt) */
+  security: string[];
   tree: TreeForm;
 }
 
-export function decide(changes: readonly Change[], body: string): Verdict {
+export function decide(changes: readonly Change[], body: string, context: ReviewContext = {}): Verdict {
   const quests = changes.filter((c) => c.status !== 'D' && QUEST_PATHS.test(c.path)).map((c) => c.path);
   const deletedQuests = changes.filter((c) => c.status === 'D' && QUEST_PATHS.test(c.path)).map((c) => c.path);
   const stories = changes.filter((c) => STORY_PATHS.test(c.path)).map((c) => c.path);
@@ -140,6 +185,9 @@ export function decide(changes: readonly Change[], body: string): Verdict {
     .filter((c) => !c.status.startsWith('D') && (PLAYER_EYE_CLIPS.test(c.path) || (c.status.startsWith('A') && PLAYER_EYE_OBJECTS.test(c.path))))
     .map((c) => c.path);
   const privacy = changes.filter((c) => PRIVACY_PATHS.test(c.path)).map((c) => c.path);
+  const exempt = context.exempt === true;
+  const code = exempt ? [] : changes.filter((c) => !c.status.startsWith('D') && CODE_PATHS.test(c.path)).map((c) => c.path);
+  const security = exempt ? [] : changes.filter((c) => SECURITY_PATHS.test(c.path)).map((c) => c.path);
   const problems: string[] = [];
   const warnings: string[] = [];
 
@@ -208,6 +256,38 @@ export function decide(changes: readonly Change[], body: string): Verdict {
     }
   }
 
+  const codeLine = labelled(body, 'Code review');
+  if (code.length > 0) {
+    const list = `${code.slice(0, 3).join(', ')}${code.length > 3 ? ', ...' : ''}`;
+    const own = context.prNumber === undefined ? '<this pull request\'s number>' : String(context.prNumber);
+    const example = `"Code review: high #${own} - two findings fixed, none left"`;
+    const read = codeLine === undefined ? undefined : CODE_REVIEW_LINE.exec(codeLine);
+    let fault: string | undefined;
+    if (codeLine === undefined) {
+      fault = `This pull request changes code (${list}). Run /code-review on it (name this pull request's number) and put what it found in one line in the body, as "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}.`;
+    } else if (read === null || read === undefined) {
+      fault = `The body says "Code review: ${codeLine}", which is not the form. Write "Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome>", for example ${example}, from a /code-review run on this pull request (${list}).`;
+    } else if (context.prNumber !== undefined && Number(read[2]) !== context.prNumber) {
+      fault = `The body says "Code review: ${codeLine}", but that review ran on #${read[2]} and this pull request is #${context.prNumber}. Run /code-review on #${context.prNumber} and write ${example}.`;
+    }
+    if (fault !== undefined) {
+      const now = context.now ?? new Date();
+      if (now.getTime() >= Date.parse(`${CODE_REVIEW_ENFORCED_FROM}T00:00:00Z`)) problems.push(fault);
+      else warnings.push(`${fault} (A warning until ${CODE_REVIEW_ENFORCED_FROM}, a failure from that day on.)`);
+    }
+  }
+
+  const securityLine = labelled(body, 'Security review');
+  if (security.length > 0) {
+    const list = `${security.slice(0, 3).join(', ')}${security.length > 3 ? ', ...' : ''}`;
+    const form = '"Security review: <what /security-review found and what was done about it>", for example "Security review: no findings, the new route checks the session first"';
+    if (securityLine === undefined) {
+      problems.push(`This pull request touches the server, the API routes, the dev or feedback pages, the workflows or deploy (${list}). Run /security-review on it and put its outcome in one line in the body, as ${form}.`);
+    } else if (securityLine.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length < SECURITY_OUTCOME_WORDS) {
+      problems.push(`The body says "Security review: ${securityLine}", which is too short to be an outcome (at least ${SECURITY_OUTCOME_WORDS} words). Run /security-review on this pull request (${list}) and write ${form}.`);
+    }
+  }
+
   const treeLine = labelled(body, 'Tree');
   const tree = treeForm(treeLine);
   const forms = '"Tree: <school>/<node ids>" for the nodes it builds or serves, "Tree: extends the tree: <path of the proposal>" for a new branch or node group, or "Tree: none: <why nothing a player can grow in changes>"';
@@ -216,7 +296,7 @@ export function decide(changes: readonly Change[], body: string): Verdict {
   } else if (tree === 'unreadable') {
     problems.push(`The body says "Tree: ${treeLine}", which is none of the three forms. Write ${forms}.`);
   }
-  return { problems, warnings, quests, stories, pictures, playerEye, privacy, tree };
+  return { problems, warnings, quests, stories, pictures, playerEye, privacy, code, security, tree };
 }
 
 /** `git diff --name-status` output (tab separated; a rename lists both paths) as changes. */
