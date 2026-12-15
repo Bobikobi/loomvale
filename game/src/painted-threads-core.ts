@@ -483,3 +483,12 @@ export function trimKept<K, V>(kept: Map<K, V>, cap: number, keep: (v: V) => boo
     if (!keep(v)) kept.delete(k);
   }
 }
+
+/** Runs a job made of yields for `ms` of the clock and at least one step of it; true when it is finished. */
+export function runFor(job: Iterator<unknown>, ms: number, now: () => number): boolean {
+  const end = now() + ms;
+  do {
+    if (job.next().done) return true;
+  } while (now() < end);
+  return false;
+}

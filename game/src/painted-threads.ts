@@ -32,6 +32,7 @@ import {
   stabLayers,
   threadEdge,
   tints,
+  runFor,
   trimKept,
   type Patch,
   type Seed,
@@ -63,6 +64,10 @@ const MAX_MARKS = 4;
 const EPS = 1e-4;
 /** the time a frame may give to the chunks made ahead of the view, ms: a share of the frame, within these; one stage runs whatever it costs */
 const AHEAD = { share: 0.012, least: 0.3, most: 1 } as const;
+/** the time a frame gives to the look round for standing things, ms: walked whole it took 3 to 4 ms of one frame */
+const SCAN_MS = 0.4;
+/** how many things are looked at between two looks at the clock */
+const SCAN_STRIDE = 16;
 /** a layer's member, in 32-bit words (Phaser's layout: eight animated values of four, four tints, origin, tint mode, birth, scroll) */
 const WORDS = 42;
 /** the tallest thread of all: how far above its foot's chunk a thread can reach */
@@ -291,6 +296,9 @@ export class PaintedThreads {
   private lies: Static[] = [];
   private staticSig = '';
   private scannedAt = -1e9;
+  /** the look round under way, and whether one has been finished since the grass was made */
+  private sweep?: Generator<void, void>;
+  private swept = false;
   private logSig?: string;
   /** a log's ground was not there yet: its skirt is asked again */
   private waiting = false;
@@ -677,12 +685,23 @@ export class PaintedThreads {
     return true;
   }
 
-  /** The sprites standing in and round the view, looked up twice a second; a change replaces the chunks' windows. */
+  /** Looks round twice a second, a share of each frame at a time; the first look is taken whole, so no frame shows grass over a standing thing. */
   private scan(frame: ThreadFrame): void {
-    if (frame.time - this.scannedAt < 500) return;
-    this.scannedAt = frame.time;
+    if (!this.sweep) {
+      if (frame.time - this.scannedAt < 500) return;
+      this.scannedAt = frame.time;
+      this.sweep = this.lookRound(frame);
+    }
+    if (!runFor(this.sweep, this.swept ? SCAN_MS : Infinity, () => performance.now())) return;
+    this.sweep = undefined;
+    this.swept = true;
+  }
+
+  /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
+  private *lookRound(frame: ThreadFrame): Generator<void, void> {
     const world = this.world!;
-    const v = world.cameras.main.worldView;
+    const view = world.cameras.main.worldView;
+    const v = { x: view.x, y: view.y, right: view.right, bottom: view.bottom };
     const pad = (MARGIN + CHUNK.w) / this.art;
     const people = new Set(this.host.people());
     const feet = new Map<Phaser.GameObjects.GameObject, readonly (readonly [number, number, number])[]>();
@@ -690,7 +709,12 @@ export class PaintedThreads {
     const out: Static[] = [];
     const lies: Static[] = [];
     const sig: string[] = [];
-    for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
+    let seen = 0;
+    // a copy: the engine sorts its list in place by depth
+    for (const a of world.children.list.slice() as Phaser.GameObjects.Sprite[]) {
+      if (++seen % SCAN_STRIDE === 0) yield;
+      // gone since the look began
+      if (!a.scene) continue;
       const key = a.texture?.key;
       if (!key || !a.visible || a.alpha < 0.02 || a.depth >= SKY_DEPTH) continue;
       // under the grass's own layer a thing lies; over it, it stands among the threads
@@ -745,6 +769,8 @@ export class PaintedThreads {
       }
       (low ? lies : out).push(was);
     }
+    // the windows are placed again on a frame of their own
+    yield;
     const all = sig.join(';');
     if (this.waiting) this.logSig = undefined;
     if (all === this.staticSig) return;
