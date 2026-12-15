@@ -110,6 +110,7 @@ import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { campAir, fireAir, glintAir, type AirSource } from '../air-core';
+import type { AirNow } from '../painted-air';
 import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
@@ -387,6 +388,12 @@ class TileZone {
       const y = this.tiles[i + 1]!;
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) this.inView.push(x, y);
     }
+  }
+
+  /** a point over one of the tiles in view, drawn with the caller's own random (the painted page's air keeps its own); never called with none in view */
+  pick(rng: () => number): readonly [number, number] {
+    const i = Math.floor(rng() * this.count) * 2;
+    return [this.inView[i]! * T + rng() * T, this.inView[i + 1]! * T + rng() * T];
   }
 
   getRandomPoint(point: Phaser.Types.Math.Vector2Like): void {
@@ -3165,6 +3172,11 @@ export class WorldScene extends Phaser.Scene {
       this.glints.push(g);
       this.locals.push(g);
     }
+  }
+
+  /** Where the painted page's air births its leaves and butterflies: the grove's and the meadow's tiles in view (the classic door's emit zones, refreshed with them). */
+  airZones(): AirNow['zones'] {
+    return this.meadowZone && this.groveZone ? { meadow: this.meadowZone, grove: this.groveZone } : undefined;
   }
 
   /**

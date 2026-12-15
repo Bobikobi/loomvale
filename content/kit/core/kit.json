@@ -10247,6 +10247,29 @@
           "spec": "tools/kit-gen/gear-icons.json",
           "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:7"
         }
+      },
+      "props/air_leaf": {
+        "file": "props/air_leaf.png",
+        "w": 10,
+        "h": 10,
+        "frames": 3,
+        "density": 4,
+        "ramps": [
+          "green",
+          "bark"
+        ]
+      },
+      "props/air_butterfly": {
+        "file": "props/air_butterfly.png",
+        "w": 24,
+        "h": 17,
+        "density": 4,
+        "ramps": [
+          "fire",
+          "rust",
+          "wood",
+          "bark"
+        ]
       }
     },
     "ramps": [

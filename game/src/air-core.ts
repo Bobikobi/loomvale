@@ -4,6 +4,8 @@
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
  * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
  *
+ * A body (a falling leaf, a butterfly: a thing with its own outline, DECISIONS 2026-12-12) flies on the same terms but is drawn from a kit sprite in art px, never smooth.
+ *
  * A piece flies over one point of the ground, chosen at birth: its ground row, which it sorts by under the one depth rule (what stands on a
  * nearer row covers it). What rises from a thing (a fire's smoke and embers, a chimney's smoke, a quest target's glints) keeps that thing's
  * ground row. Distances in world px, times in ms, speeds in world px a second.
@@ -34,6 +36,9 @@ export interface Glow {
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
 }
+
+/** What a flight needs of a kind: how long, how fast, where from and how it fades. Glows (`AirSpec`) and bodies (`BodySpec`) both fly on it. */
+export type FlightSpec = Pick<AirSpec, 'life' | 'vx' | 'vy' | 'lift' | 'alpha' | 'spread' | 'ax' | 'ay' | 'size' | 'grow' | 'tints'>;
 
 export interface AirSpec {
   key: `${typeof AIR_PREFIX}${string}`;
@@ -179,6 +184,62 @@ export const GLINT: AirSpec = {
   spread: [6, 2],
 };
 
+/**
+ * A thing with its own outline that flies: drawn in art px from a kit sprite (`ref`, `frames` cells of `cell` art px side by side), moved as its
+ * flight says, with no creature in it: no sight, no fleeing (the owner, 15.12: cheap and simple, an air speck with a flutter and a drift).
+ */
+export interface BodySpec extends FlightSpec {
+  /** the air's own texture, baked from the kit sprite `ref` (the `fx-air-` prefix keeps the painted page's lists from reading it as a body that stands) */
+  key: `${typeof AIR_PREFIX}${string}`;
+  ref: string;
+  frames: number;
+  cell: readonly [number, number];
+  /** where it is born: the grove's tiles or the meadow's, and whether only by day (the classic door's emitters) */
+  zone: 'meadow' | 'grove';
+  day: boolean;
+  /** a leaf turns over as it falls: the frames in turn `hz` times a second, the last of four turns the second one over */
+  tumble?: { hz: number };
+  /** a butterfly's wings: its width goes from full to `min` and back `hz` times a second */
+  flap?: { hz: number; min: number };
+  /** it rises and sinks about its path by `amp` world px, `hz` times a second */
+  bob?: { amp: number; hz: number };
+}
+
+/** A leaf falling from the grove, as the classic door's: 3 to 5 s, a drift of a few px a second either way, falling 5 to 11. */
+export const LEAF: BodySpec = {
+  key: 'fx-air-leaf',
+  ref: 'props/air_leaf',
+  frames: 3,
+  cell: [10, 10],
+  zone: 'grove',
+  day: false,
+  life: [3000, 5000],
+  vx: [-5, 5],
+  vy: [5, 11],
+  ax: [-4, 4],
+  lift: [14, 40],
+  alpha: [0, 1, 1, 0],
+  tumble: { hz: 4 },
+};
+
+/** A butterfly over the meadow by day, as the classic door's: 4 to 7 s, wandering about 12 px a second, no more than 6 of them. */
+export const BUTTERFLY: BodySpec = {
+  key: 'fx-air-butterfly',
+  ref: 'props/air_butterfly',
+  frames: 1,
+  cell: [24, 17],
+  zone: 'meadow',
+  day: true,
+  life: [4000, 7000],
+  vx: [-12, 12],
+  vy: [-8, 8],
+  ax: [-6, 6],
+  lift: [6, 20],
+  alpha: [0, 1, 1, 1, 0],
+  flap: { hz: 4, min: 0.25 },
+  bob: { amp: 1.5, hz: 1.1 },
+};
+
 /** One thing something rises from: where, over which ground row, which kind and how often. */
 export interface AirSource {
   /** its own for as long as it stands, so its pieces stay with it */
@@ -254,12 +315,12 @@ export interface AirPiece {
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
 
 /** A piece that shows first at (x, y), born at `now`. */
-export function birth(rng: () => number, spec: AirSpec, x: number, y: number, now: number): AirPiece {
+export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number): AirPiece {
   return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx), vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
-export function rise(rng: () => number, spec: AirSpec, x: number, y: number, ground: number, now: number): AirPiece {
+export function rise(rng: () => number, spec: FlightSpec, x: number, y: number, ground: number, now: number): AirPiece {
   const [wide, high] = spec.spread ?? [0, 0];
   const tints = spec.tints;
   return {
@@ -285,8 +346,28 @@ export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number):
   return { tint: channel(16) | channel(8) | channel(0), alpha: 1 + (dusk.alpha - 1) * k };
 }
 
+/** A body's turn of the frames (leaf): the four poses of a sheet of three, the last the second turned over. */
+const TUMBLE: readonly (readonly [number, boolean])[] = [[0, false], [1, false], [2, false], [1, true]];
+
+/**
+ * Where a body is at `now` and which frame it shows: the flight's own place, a bob about it, the frame its turn or its wings are at. Each piece
+ * keeps its own phase, taken from when it was born. Undefined once its life is over.
+ */
+export function bodyAt(p: AirPiece, spec: BodySpec, now: number): { x: number; y: number; alpha: number; frame: number; flip: boolean; wide: number } | undefined {
+  const at = pieceAt(p, spec, now);
+  if (!at) return undefined;
+  const t = (now - p.born) / 1000;
+  const phase = (Math.abs(Math.floor(p.born)) % 997) / 997;
+  const bob = spec.bob ? spec.bob.amp * Math.sin((t * spec.bob.hz + phase) * Math.PI * 2) : 0;
+  let frame = 0;
+  let flip = false;
+  if (spec.tumble) [frame, flip] = TUMBLE[Math.floor(t * spec.tumble.hz + phase * 4) % 4]!;
+  const wide = spec.flap ? spec.flap.min + (1 - spec.flap.min) * Math.abs(Math.cos((t * spec.flap.hz + phase) * Math.PI)) : 1;
+  return { x: at.x, y: at.y + bob, alpha: at.alpha, frame, flip, wide };
+}
+
 /** Where a piece is at `now`, or undefined once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */
-export function pieceAt(p: AirPiece, spec: AirSpec, now: number): { x: number; y: number; alpha: number; scale: number } | undefined {
+export function pieceAt(p: AirPiece, spec: FlightSpec, now: number): { x: number; y: number; alpha: number; scale: number } | undefined {
   const u = (now - p.born) / p.life;
   if (u < 0 || u >= 1) return undefined;
   const t = (now - p.born) / 1000;
@@ -325,7 +406,7 @@ export class AirFlight {
   private next = 0;
 
   constructor(
-    private readonly spec: AirSpec,
+    private readonly spec: FlightSpec,
     public rate: Rate,
     private readonly rng: () => number,
   ) {}

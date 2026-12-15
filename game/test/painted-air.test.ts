@@ -17,7 +17,12 @@ function fakeImage() {
   const img = {
     visible: true,
     setTint: () => img,
-    setPosition: () => img,
+    setFrame: (f: number) => ((img.frame = f), img),
+    setFlipX: () => img,
+    frame: -1,
+    x: 0,
+    y: 0,
+    setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setScale: () => img,
     setAlpha: () => img,
     setDepth: () => img,
@@ -142,5 +147,46 @@ describe('what covers a lit speck', () => {
     const a = air(covered, [gone]);
     run(a, speck(0), 40);
     expect(covered.mock.calls.length).toBe(4);
+  });
+});
+
+describe('the bodies: leaves over the grove, butterflies over the meadow by day', () => {
+  const zone = (count: number) => ({ count, pick: () => [40.3, 30.7] as const });
+  /** `ms` of the game at 60 a second with these zones; returns the images made */
+  function fly(zones: { meadow: ReturnType<typeof zone>; grove: ReturnType<typeof zone> }, night: boolean, ms: number) {
+    const covered = vi.fn(() => false);
+    const a = air(covered);
+    for (let t = 0; t < ms; t += 1000 / 60) {
+      a.scene.time.now = t;
+      a.air.step({ time: t, view: a.scene.cameras.main.worldView, night, darkness: night ? 1 : 0, sources: [], zones });
+    }
+    return { ...a, covered };
+  }
+  const shown = (a: ReturnType<typeof fly>) => a.images.filter((i) => i.visible && i.frame >= 0);
+
+  test('are born over their zone by day, on the art grid, and never ask what covers them', () => {
+    const a = fly({ meadow: zone(5), grove: zone(5) }, false, 4000);
+    expect(shown(a).length).toBeGreaterThan(0);
+    for (const i of shown(a)) {
+      expect(i.x * 4).toBeCloseTo(Math.round(i.x * 4), 6);
+      expect(i.y * 4).toBeCloseTo(Math.round(i.y * 4), 6);
+    }
+    expect(a.covered).not.toHaveBeenCalled();
+  });
+
+  test('a butterfly flies by day only, a leaf at night too', () => {
+    const day = fly({ meadow: zone(5), grove: zone(0) }, false, 4000);
+    const night = fly({ meadow: zone(5), grove: zone(0) }, true, 4000);
+    expect(shown(day).length).toBeGreaterThan(0);
+    expect(shown(night).length).toBe(0);
+    const leaves = fly({ meadow: zone(0), grove: zone(5) }, true, 4000);
+    expect(shown(leaves).length).toBeGreaterThan(0);
+  });
+
+  test('nothing is born where the land has no tiles of the kind, or no zones at all', () => {
+    expect(shown(fly({ meadow: zone(0), grove: zone(0) }, false, 4000)).length).toBe(0);
+    const a = air(vi.fn(() => false));
+    for (let t = 0; t < 3000; t += 100) a.air.step({ time: t, view: a.scene.cameras.main.worldView, night: false, darkness: 0, sources: [] });
+    expect(shown(a as never).length).toBe(0);
   });
 });
