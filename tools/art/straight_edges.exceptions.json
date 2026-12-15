@@ -1,0 +1,94 @@
+{
+ "valley-v1": {
+  "0dd395507a18": {
+   "run": [
+    20,
+    1741,
+    1763,
+    1459
+   ],
+   "call": "the manager 14.12 21:3x: a built base, not a cut: the run lies only on the bottoms of the rubble's own stones",
+   "date": "2026-12-14"
+  },
+  "37b386b58bac": {
+   "run": [
+    13,
+    1649,
+    1662,
+    645
+   ],
+   "call": "the manager 14.12 20:0x: a built base, not a cut: the base's lit bottom ring; a ring 32 px wide has a flat bottom about 13 px long",
+   "date": "2026-12-14"
+  },
+  "3d48bf49e914": {
+   "run": [
+    12,
+    1214,
+    1225,
+    97
+   ],
+   "call": "the manager 14.12 20:0x: a built base, not a cut: the bottom step's own front edge",
+   "date": "2026-12-14"
+  },
+  "61cdf0a31e5b": {
+   "run": [
+    17,
+    1266,
+    1285,
+    601
+   ],
+   "call": "the manager 14.12 21:3x: a built base, not a cut: the lower faces of the fallen block's stones and the post feet",
+   "date": "2026-12-14"
+  },
+  "66e2d0f99684": {
+   "run": [
+    16,
+    1192,
+    1216,
+    523
+   ],
+   "call": "the manager 14.12 21:4x: a built base, not a cut: the walk cells north of the run are the wall's footprint and closed in the walk map, so no figure stands where the edge would cross her",
+   "date": "2026-12-14"
+  },
+  "982acae19a37": {
+   "run": [
+    19,
+    1624,
+    1643,
+    606
+   ],
+   "call": "the manager 14.12 21:4x: a built base, not a cut: the lowest brick course with its mortar line",
+   "date": "2026-12-14"
+  },
+  "a7d128923c96": {
+   "run": [
+    31,
+    1954,
+    1990,
+    1122
+   ],
+   "call": "the manager 14.12 20:0x: a built base, not a cut: three post feet and a rail end, all wood",
+   "date": "2026-12-14"
+  },
+  "ad015250f751": {
+   "run": [
+    17,
+    1423,
+    1439,
+    548
+   ],
+   "call": "the manager 14.12 20:0x: a built base, not a cut: the plinth's own shaded lower face",
+   "date": "2026-12-14"
+  },
+  "e7115ae5842c": {
+   "run": [
+    16,
+    1478,
+    1496,
+    561
+   ],
+   "call": "the manager 14.12 20:2x: a built base, not a cut: the stones' own drawn bottoms meet the dirt along one row",
+   "date": "2026-12-14"
+  }
+ }
+}
