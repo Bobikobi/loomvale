@@ -168,7 +168,7 @@ type Steps = Generator<void, string | undefined>;
 const jobs = new Map<string, Steps>();
 
 /** The longest step so far and how many ran, for the proof rig (a step is the unit a frame's budget is spent in). */
-export const torchWork = { steps: 0, maxMs: 0 };
+export const torchWork: { steps: number; maxMs: number; worst: string; at: Record<string, number> } = { steps: 0, maxMs: 0, worst: '', at: {} };
 
 /** The steps that make the copy of the sheet under `key`, or none where the sheet takes no torch or its pictures are not here yet. Nothing runs until the generator is stepped. */
 function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, normals: NormalMaps, key: string): Steps | undefined {
@@ -253,6 +253,8 @@ export function torchPump(budgetMs: number): boolean {
     const r = job.next();
     const now = performance.now();
     torchWork.steps++;
+    const n = (torchWork.at[key] = (torchWork.at[key] ?? 0) + 1);
+    if (now - a > torchWork.maxMs) torchWork.worst = `${key}#${n}`;
     torchWork.maxMs = Math.max(torchWork.maxMs, now - a);
     if (r.done) jobs.delete(key);
     if (now - t0 >= budgetMs) break;

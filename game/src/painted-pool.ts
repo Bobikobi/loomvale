@@ -256,7 +256,9 @@ interface Box {
 
 export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
+  /** the parts of each steady piece's key as it was last lit (the `why` counters) */
+  private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -555,7 +557,8 @@ export class PaintedPool {
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
           // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
-          const sKey = `${steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying)}${shadeKey}`;
+          const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying);
+          const sKey = `${lightKey}${shadeKey}`;
           const fresh = had?.shown === this.shownOf(cs, casterKeys[c]!, sKey) && had.raster;
           if (!fresh && steadyLeft <= 0) {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
@@ -566,6 +569,10 @@ export class PaintedPool {
             if (!fresh) {
               steadyLeft--;
               this.counters.steadyFill++;
+              // why it is lit again (a proof rig's counters): its place, the lights that reach it, the shades it stands in, or something else (the hour, a cover)
+              const was = this.steadyWas.get(slots[c]!);
+              this.counters[!was ? 'whyNew' : was.place !== casterKeys[c] ? 'whyPlace' : was.light !== lightKey ? 'whyLight' : was.shade !== shadeKey ? 'whyShade' : 'whyOther']++;
+              this.steadyWas.set(slots[c]!, { place: casterKeys[c]!, light: lightKey, shade: shadeKey });
             }
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on);
           }
