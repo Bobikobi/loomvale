@@ -68,6 +68,7 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
+import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchCopy, torchFlameAt, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
@@ -2869,6 +2870,36 @@ export class WorldScene extends Phaser.Scene {
     this.player.setFlipX(flip);
     this.standOnFeet();
     this.sortPlayer();
+    this.torchDress();
+  }
+
+  /** dev: `?held=torch` puts the torch in her hand, its light and its picture (#1204) */
+  private readonly torchHeld = new URLSearchParams(window.location.search).get('held') === 'torch';
+  private torchFlame: Phaser.GameObjects.Sprite | undefined;
+
+  /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one. */
+  torchDress(): void {
+    if (!this.torchHeld) return;
+    const normals = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const copy = torchCopy(this.textures, this.b.sprites, normals, this.player.texture.key);
+    if (copy) this.player.setTexture(copy, this.player.frame.name);
+  }
+
+  /** The flame on the torch's head, a sprite of its own that keeps its drawn colours; none while she shows a sheet with no torch. */
+  private placeFlame(time: number): void {
+    const p = this.player;
+    const at = p.texture.key.startsWith(TORCH_PREFIX) && p.visible ? torchFlameAt(p.texture.key, Number(p.frame.name)) : undefined;
+    if (!at || !this.textures.exists(at.flame)) {
+      this.torchFlame?.setVisible(false);
+      return;
+    }
+    if (!this.torchFlame?.active) this.torchFlame = this.add.sprite(0, 0, at.flame, 0).setOrigin(0.5, 1);
+    const w = p.frame.cutWidth;
+    const across = (p.flipX ? w - at.x : at.x) - p.originX * w;
+    const down = at.y - p.originY * p.frame.cutHeight;
+    this.torchFlame.setTexture(at.flame, Math.floor(time / TORCH_FLAME_MS) % TORCH_FLAME_FRAMES);
+    this.torchFlame.setPosition(p.x + across * p.scaleX, p.y + down * p.scaleY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX);
+    this.torchFlame.setDepth(p.depth + 0.001).setAlpha(p.alpha).setVisible(true);
   }
 
   /**
@@ -2903,7 +2934,7 @@ export class WorldScene extends Phaser.Scene {
   private takeUpBaseStand(s: GameSession): void {
     if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || s.busy || this.auto || this.figure.active || this.blinkUntil > 0 || this.holdsLarge()) return;
     const base = this.baseStand(s);
-    if (base && (this.player.texture.key !== base.key || this.player.flipX !== base.flip || String(this.player.frame.name) !== String(BASE_FRAME))) this.faceFrame();
+    if (base && (untorched(this.player.texture.key) !== base.key || this.player.flipX !== base.flip || String(this.player.frame.name) !== String(BASE_FRAME))) this.faceFrame();
   }
 
   /** The stand on the base body, drawn; false when there is none (the walk sheet's stand shows). */
@@ -3273,6 +3304,7 @@ export class WorldScene extends Phaser.Scene {
     this.drawClip(time);
     this.drawStreak(time);
     this.gripFrame(this.time.now);
+    this.placeFlame(time);
     this.updatePrompt(s);
     this.haunt(s, time);
   }

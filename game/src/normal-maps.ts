@@ -65,7 +65,7 @@ export class NormalMaps {
 
   /** the copies of a sheet shown under keys of their own (`sheetKeyOf`), each given the map as its normal data too when it comes */
   private readonly copies = new Map<string, Set<string>>();
-  private readonly img = new Map<string, HTMLImageElement>();
+  private readonly img = new Map<string, HTMLImageElement | HTMLCanvasElement>();
 
   /** Whether the sheet under `key` has a normal map at all. */
   has(key: string): boolean {
@@ -111,7 +111,18 @@ export class NormalMaps {
     return undefined;
   }
 
-  private adopt(key: string, img: HTMLImageElement, mask?: HTMLImageElement): void {
+  /** A sheet composed in the page (held-torch.ts) is never fetched: its map comes by `give`. */
+  claim(key: string): void {
+    this.asked.add(key);
+  }
+
+  /** The map of a composed sheet, made in the page. */
+  give(key: string, map: HTMLCanvasElement): void {
+    this.counts.asked++;
+    this.adopt(key, map);
+  }
+
+  private adopt(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): void {
     if (!this.textures.exists(key)) {
       this.counts.failed++;
       return;

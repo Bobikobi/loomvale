@@ -52,6 +52,78 @@
       "#9a5bb0"
     ],
     "sprites": {
+      "chars/human_torch_front": {
+        "file": "chars/human_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "scale": 1.05
+      },
+      "chars/human_torch_left": {
+        "file": "chars/human_torch_left.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "scale": 1.05
+      },
+      "chars/human_torch_back": {
+        "file": "chars/human_torch_back.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "red",
+          "skin"
+        ],
+        "scale": 1.05
+      },
+      "chars/elf_torch_front": {
+        "file": "chars/elf_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "scale": 1.23
+      },
+      "chars/elf_torch_back": {
+        "file": "chars/elf_torch_back.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "scale": 1.23
+      },
+      "chars/skeleton_torch_front": {
+        "file": "chars/skeleton_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone",
+          "bark"
+        ],
+        "scale": 0.88
+      },
       "chars/elder": {
         "file": "chars/elder.png",
         "w": 128,
@@ -381,6 +453,36 @@
           "spec": "tools/kit-gen/rich-items.json",
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:1"
         }
+      },
+      "props/torch_flame_18": {
+        "file": "props/torch_flame_18.png",
+        "w": 16,
+        "h": 20,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ]
+      },
+      "props/torch_flame_14": {
+        "file": "props/torch_flame_14.png",
+        "w": 13,
+        "h": 16,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ]
+      },
+      "props/torch_flame_13": {
+        "file": "props/torch_flame_13.png",
+        "w": 13,
+        "h": 15,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ]
       },
       "props/broken_statue": {
         "file": "props/broken_statue.png",
