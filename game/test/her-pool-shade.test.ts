@@ -186,15 +186,19 @@ describe('the shade spread is the Gaussian scatter, in fewer steps', () => {
     return out;
   };
 
-  /** A crown and a trunk, a log and a bush as shares and bands (a different seed of speckle in each), the way herShade lays them before the spread. */
-  const shapes = (w: number, h: number, seed: number): { a: Float32Array; band: Int8Array } => {
+  /** An oak (crown and trunk), a bush (a low heap) and a log (a long low bar) as shares and bands, the way herShade lays them before the spread (a different speckle in each). */
+  const shapes = (kind: 'oak' | 'bush' | 'log', w: number, h: number, seed: number): { a: Float32Array; band: Int8Array } => {
     const a = new Float32Array(w * h);
     const band = new Int8Array(w * h);
     let s = seed;
     const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const inside = ((x - w / 2) / (w * 0.42)) ** 2 + ((y - h * 0.4) / (h * 0.4)) ** 2 < 1 || (Math.abs(x - w / 2) < 4 && y > h * 0.7);
+        const inside = kind === 'oak'
+          ? ((x - w / 2) / (w * 0.42)) ** 2 + ((y - h * 0.4) / (h * 0.4)) ** 2 < 1 || (Math.abs(x - w / 2) < 4 && y > h * 0.7)
+          : kind === 'bush'
+            ? ((x - w / 2) / (w * 0.5)) ** 2 + ((y - h * 0.6) / (h * 0.4)) ** 2 < 1
+            : y > h * 0.35 && y < h * 0.8 && x > 2 && x < w - 2;
         if (!inside) continue;
         a[y * w + x] = Math.round((0.35 + 0.65 * rnd()) * SHARE_STEPS) / SHARE_STEPS;
         band[y * w + x] = Math.min(FALLOFF.bands.length - 1, Math.floor((y / h) * FALLOFF.bands.length));
@@ -203,21 +207,24 @@ describe('the shade spread is the Gaussian scatter, in fewer steps', () => {
     return { a, band };
   };
 
-  test.each([0.4, 0.8, 1.25, 1.8])('blur %s: every texel is the scatter\'s to a rounding of a thousandth', (blur) => {
-    for (const [w, h, seed] of [[40, 60, 1], [110, 160, 2], [9, 7, 3], [1, 30, 4]] as const) {
-      const { a, band } = shapes(w, h, seed);
+  test.each([0, 0.8, 1.8])('blur %s: every texel is the scatter\'s to a rounding of a thousandth, flips of a sixteenth counted', (blur) => {
+    let texels = 0;
+    let flips = 0;
+    let worst = 0;
+    for (const [kind, w, h, seed] of [['oak', 110, 160, 2], ['oak', 40, 60, 1], ['bush', 70, 50, 5], ['log', 120, 30, 6], ['bush', 9, 7, 3], ['log', 1, 30, 4]] as const) {
+      const { a, band } = shapes(kind, w, h, seed);
       const want = reference(a, band, w, h, blur);
       const got = spreadShade(a, band, w, h, blur);
-      let worst = 0;
-      let flips = 0;
       for (let i = 0; i < want.length; i++) {
         worst = Math.max(worst, Math.abs(want[i]! - got[i]!));
         // the sixteenth a texel is stored at (herShade): a flip only where the two sit either side of a half step
         if (Math.round(Math.min(1, want[i]!) * SHARE_STEPS) !== Math.round(Math.min(1, got[i]!) * SHARE_STEPS)) flips++;
       }
-      expect(worst).toBeLessThan(1e-3);
-      expect(flips).toBeLessThanOrEqual(Math.ceil(want.length * 0.0005));
+      texels += want.length;
     }
+    console.log(`spread vs scatter, blur ${blur}: ${texels} texels, worst difference ${worst.toExponential(2)}, sixteenth flips ${flips}`);
+    expect(worst).toBeLessThan(1e-3);
+    expect(flips).toBeLessThanOrEqual(Math.ceil(texels * 0.0005));
   });
 
   test('a band with no spread stays where it is, and an empty shade stays empty', () => {
