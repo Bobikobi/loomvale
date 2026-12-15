@@ -126,6 +126,8 @@ export interface CasterView {
   cutH: number;
   flipX: boolean;
   footY: number;
+  /** The x of a flying caster's registered ground point, at footY. */
+  groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
   lying?: boolean;
 }
@@ -142,7 +144,7 @@ export const LYING_PIECES = /(?:props\/campfire_[a-z0-9_]+|tiles\/bridge(?:_brok
  * (painted-pool.ts `fillCaster`): a standing body is filled again only when a flame steps, a moving one each art pixel it goes.
  */
 export function casterKey(frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number): string {
-  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${(covers ?? []).map((o) => `+${o.key}`).join('')}`;
+  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${v.groundX}`}${(covers ?? []).map((o) => `+${o.key}`).join('')}`;
 }
 
 /** One caster on the land's art grid: its rectangle (art px of the land), its feet's row, its opaque pixels, their normals (right, up, toward the viewer) and their centre. */
@@ -935,7 +937,7 @@ export interface HerShade {
   s: Uint8Array;
 }
 
-export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0): HerShade | undefined {
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
   const m = maskOfAlpha(mask, r.w, r.h);
   if (m.feet < 0) return undefined;
@@ -977,7 +979,7 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
   const s = new Uint8Array(w * h);
   for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
-  return { x: r.x + x0, y: r.y + m.feet + y0, w, h, s };
+  return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
 }
 
 /** Normalised Gaussian weights of a sigma, out to three sigmas (made once per sigma). */

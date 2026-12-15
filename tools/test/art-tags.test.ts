@@ -443,6 +443,15 @@ describe('the pages', () => {
     expect(renderSummary(drafts)).toContain('Leftovers');
   });
 
+  test('a bird run sheet fills its flee requirement while an undrawn view stays open', () => {
+    const birds = [
+      { id: 'core/crow:run:front', kind: 'creature clip', state: 'drawn clip', frames: 6, sheet: 'content/kit/core/creatures/crow_run_front.png' },
+      { id: 'core/crow:run:back', kind: 'creature clip', state: 'code-drawn', frames: null, sheet: null },
+    ];
+    const index = buildAnimIndex([], birds, '| B7 | Birds | flee 1 kind (crow) x 3 views |');
+    expect(index.required).toEqual([{ gap: 'B7', body: 'crow', verb: 'flee', views: 3, inGame: 1, draftOnly: 0 }]);
+  });
+
   test('generating twice gives the same bytes, with no thumbnails folder and no clock', () => {
     const a = [renderAnimMd(buildAnimIndex(drafts, rows)), renderAnimJson(buildAnimIndex(drafts, rows)), renderSummary(drafts)];
     const b = [renderAnimMd(buildAnimIndex([...drafts].reverse(), rows)), renderAnimJson(buildAnimIndex([...drafts].reverse(), rows)), renderSummary([...drafts].reverse())];

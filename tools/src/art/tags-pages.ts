@@ -187,7 +187,9 @@ export function buildAnimIndex(drafts: readonly Draft[], rows: readonly Inventor
   const races = order.filter((b) => kindOf.get(b) === 'race');
   const creatures = order.filter((b) => kindOf.get(b) === 'creature');
   const required: Required[] = readRequired(gapsMd, races, creatures).map((r) => {
-    const cs = bodies.find((b) => b.id === r.body)?.cells.filter((c) => c.verb === r.verb) ?? [];
+    // The two birds play their flight from the creature kit's run slot.
+    const verb = r.verb === 'flee' && (r.body === 'sparrow' || r.body === 'crow') ? 'run' : r.verb;
+    const cs = bodies.find((b) => b.id === r.body)?.cells.filter((c) => c.verb === verb) ?? [];
     return { ...r, inGame: cs.filter((c) => c.state === 'in game').length, draftOnly: cs.filter((c) => c.state === 'draft only').length };
   });
   return { bodies, totals, drafts: counted, required };

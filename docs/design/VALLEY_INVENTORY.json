@@ -1,13 +1,13 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "775 rows (716 with art, 59 n/a): 1 16px, 310 rich, 292 drawn clip, 113 code-drawn, 0 missing",
+  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 298 drawn clip, 107 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 310,
-    "drawn clip": 292,
-    "code-drawn": 113,
+    "drawn clip": 298,
+    "code-drawn": 107,
     "missing": 0,
-    "n/a": 59
+    "n/a": 60
   },
   "by_kind": {
     "camp": {
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 60,
-      "code-drawn": 66,
+      "drawn clip": 66,
+      "code-drawn": 60,
       "missing": 0,
       "n/a": 0
     },
@@ -144,7 +144,7 @@
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
-      "n/a": 43
+      "n/a": 44
     },
     "stone": {
       "16px": 0,
@@ -880,22 +880,22 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
+      "id": "core/hare@3,8",
+      "kind": "creature",
+      "where": "3,8",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 21, rabbit; core/base-kit:creatures/hare_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/hare_walk_left.png"
+    },
+    {
       "id": "core/hare@31,10",
       "kind": "creature",
       "where": "31,10",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 14, rabbit; core/base-kit:creatures/hare_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/hare_walk_left.png"
-    },
-    {
-      "id": "core/hare@31,11",
-      "kind": "creature",
-      "where": "31,11",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 34, rabbit; core/base-kit:creatures/hare_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
@@ -910,12 +910,22 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@31,8",
+      "id": "core/hare@32,8",
       "kind": "creature",
-      "where": "31,8",
+      "where": "32,8",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 20, rabbit; core/base-kit:creatures/hare_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/hare_walk_left.png"
+    },
+    {
+      "id": "core/hare@33,11",
+      "kind": "creature",
+      "where": "33,11",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 34, rabbit; core/base-kit:creatures/hare_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
@@ -940,22 +950,22 @@
       "sheet": "content/kit/core/creatures/hare_walk_left.png"
     },
     {
-      "id": "core/hare@4,9",
-      "kind": "creature",
-      "where": "4,9",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 21, rabbit; core/base-kit:creatures/hare_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/hare_walk_left.png"
-    },
-    {
       "id": "core/roe@1,24",
       "kind": "creature",
       "where": "1,24",
       "state": "rich",
       "frames": 4,
       "note": "spot 41, deer; core/base-kit:creatures/roe",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe.png"
+    },
+    {
+      "id": "core/roe@1,6",
+      "kind": "creature",
+      "where": "1,6",
+      "state": "rich",
+      "frames": 4,
+      "note": "spot 24, deer; core/base-kit:creatures/roe",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/roe.png"
     },
@@ -980,6 +990,16 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
+      "id": "core/roe@3,6",
+      "kind": "creature",
+      "where": "3,6",
+      "state": "rich",
+      "frames": 4,
+      "note": "spot 25, deer; core/base-kit:creatures/roe",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/roe.png"
+    },
+    {
       "id": "core/roe@4,15",
       "kind": "creature",
       "where": "4,15",
@@ -990,32 +1010,12 @@
       "sheet": "content/kit/core/creatures/roe.png"
     },
     {
-      "id": "core/roe@4,6",
-      "kind": "creature",
-      "where": "4,6",
-      "state": "rich",
-      "frames": 4,
-      "note": "spot 24, deer; core/base-kit:creatures/roe",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/roe.png"
-    },
-    {
       "id": "core/roe@4,7",
       "kind": "creature",
       "where": "4,7",
       "state": "rich",
       "frames": 4,
       "note": "spot 15, deer; core/base-kit:creatures/roe",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/roe.png"
-    },
-    {
-      "id": "core/roe@4,9",
-      "kind": "creature",
-      "where": "4,9",
-      "state": "rich",
-      "frames": 4,
-      "note": "spot 25, deer; core/base-kit:creatures/roe",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/roe.png"
     },
@@ -1343,31 +1343,31 @@
       "id": "core/crow:run:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/crow_run_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_run_back.png"
     },
     {
       "id": "core/crow:run:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/crow_run_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_run_front.png"
     },
     {
       "id": "core/crow:run:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/crow_run_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_run_left.png"
     },
     {
       "id": "core/crow:walk:back",
@@ -1973,31 +1973,31 @@
       "id": "core/sparrow:run:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/sparrow_run_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_run_back.png"
     },
     {
       "id": "core/sparrow:run:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/sparrow_run_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_run_front.png"
     },
     {
       "id": "core/sparrow:run:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/sparrow_run_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_run_left.png"
     },
     {
       "id": "core/sparrow:walk:back",
@@ -2495,9 +2495,9 @@
       "where": "3,7",
       "state": "rich",
       "frames": null,
-      "note": "found by hand; core/base-kit:items/branch",
+      "note": "found by hand; core/base-kit:items/walking-staff",
       "source": "content/core/treasures/meadow-staff.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/walking-staff.png"
     },
     {
       "id": "core/ruins-deep#0",
@@ -5375,9 +5375,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/stone-idol",
+      "note": "made; core/base-kit:items/lucky-charm",
       "source": "content/core/recipes/lucky-charm.json",
-      "sheet": "content/kit/core/items/stone-idol.png"
+      "sheet": "content/kit/core/items/lucky-charm.png"
     },
     {
       "id": "core/maru-coin",
@@ -5495,9 +5495,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/basket",
+      "note": "made; core/base-kit:items/reed-hat",
       "source": "content/core/recipes/reed-hat.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/reed-hat.png"
     },
     {
       "id": "core/reed-sandals",
@@ -5505,9 +5505,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/reed-sandals",
       "source": "content/core/recipes/reed-sandals.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/reed-sandals.png"
     },
     {
       "id": "core/river-fish",
@@ -5565,9 +5565,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "bought, made; core/base-kit:items/stew-scrap",
+      "note": "bought, made; core/base-kit:items/roe-leather-leggings",
       "source": "content/core/recipes/roe-leather-leggings.json",
-      "sheet": "content/kit/core/items/stew-scrap.png"
+      "sheet": "content/kit/core/items/roe-leather-leggings.png"
     },
     {
       "id": "core/roe-meat",
@@ -5595,9 +5595,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "bought, made; core/base-kit:items/basket",
+      "note": "bought, made; core/base-kit:items/satchel",
       "source": "content/core/recipes/satchel.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "sheet": "content/kit/core/items/satchel.png"
     },
     {
       "id": "core/sinew-thread",
@@ -5705,9 +5705,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "bought, dug, quest reward, wake ground; core/base-kit:items/branch",
+      "note": "bought, dug, quest reward, wake ground; core/base-kit:items/walking-staff",
       "source": "content/core/items/tools.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/walking-staff.png"
     },
     {
       "id": "core/whole-bowl",
@@ -5765,9 +5765,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/woven-reed-coat",
       "source": "content/core/recipes/woven-reed-coat.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/woven-reed-coat.png"
     },
     {
       "id": "ceosisrael/glade-figs#0",
@@ -6662,7 +6662,7 @@
     {
       "id": "core/town-lantern",
       "kind": "prop",
-      "where": "22,4",
+      "where": "21,4",
       "state": "rich",
       "frames": null,
       "note": "note; core/base-kit:props/lantern_post",
@@ -7621,6 +7621,16 @@
     },
     {
       "id": "sfx:snap",
+      "kind": "sound",
+      "where": "-",
+      "state": "n/a",
+      "frames": null,
+      "note": "synthesized",
+      "source": "game/src/audio/sfx.ts",
+      "sheet": null
+    },
+    {
+      "id": "sfx:snarl",
       "kind": "sound",
       "where": "-",
       "state": "n/a",

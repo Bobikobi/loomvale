@@ -82,6 +82,61 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
 
 export type WildVerb = CreatureClipInfo['verb'];
 
+/** First idle frame, from the crown to the standing ground row, in sheet pixels. */
+export const BIRD_HEIGHT = {
+  'core/sparrow': { front: 21, back: 25, left: 20 },
+  'core/crow': { front: 20, back: 30, left: 21 },
+} as const;
+
+type Bird = keyof typeof BIRD_HEIGHT;
+
+export function isWildBird(kind: string): kind is Bird {
+  return Object.hasOwn(BIRD_HEIGHT, kind);
+}
+
+export interface WildFlight {
+  start: number;
+  last: number;
+  heading: WildDrawn['heading'];
+  height: number;
+  end?: number;
+}
+
+/** Follow the displayed escape through its terminal think, even if it covers only one tile or ends in a look back. */
+export function wildFlightAt(previous: WildFlight | undefined, state: Creature['state'], last: number, path: WildDrawn,
+  tick: number, now: number, leadMs: number, standingHeight: (heading: WildDrawn['heading']) => number): WildFlight | undefined {
+  if (last < 0 || !leadMs) return undefined;
+  const prior = previous && last >= previous.last && last - previous.last <= THINK_MS ? previous : undefined;
+  const moving = path.tiles > 0 && tick < last + THINK_MS;
+  if (state === 'FLEE') {
+    if (prior && prior.end === undefined) return { ...prior, last, heading: moving ? path.heading : prior.heading };
+    if (moving) return { start: now, last, heading: path.heading, height: standingHeight(path.heading) };
+    return undefined;
+  }
+  if (!prior) return undefined;
+  const end = prior.end ?? last + (path.tiles > 0 ? THINK_MS : leadMs);
+  return tick < end ? { ...prior, last, end, heading: moving ? path.heading : prior.heading } : undefined;
+}
+
+/** The brace stands on the ground. The push lifts through the rest of the lead, and the final path eases down. */
+export function wildFlightLift(flight: WildFlight | undefined, tick: number, now: number, leadMs: number, frameMs: number): number {
+  if (!flight) return 0;
+  const ease = (v: number) => {
+    const t = Math.max(0, Math.min(1, v));
+    return t * t * (3 - 2 * t);
+  };
+  const rise = ease((now - flight.start - frameMs) / Math.max(1, leadMs - frameMs));
+  const settle = flight.end === undefined ? 1 : ease((flight.end - tick) / leadMs);
+  return flight.height * rise * settle;
+}
+
+/** Place the picture on the art grid, with the depth and both shadows following its ground point. */
+export function wildFlightPlacement(x: number, y: number, height: number): { y: number; depth: number; lift: number; ground: readonly [number, number] } {
+  const ground = [Math.round(x * 4) / 4, Math.round(y * 4) / 4] as const;
+  const lift = Math.round(height * 4) / 4;
+  return { y: ground[1] - lift, depth: Math.round(y), lift, ground };
+}
+
 /** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
 export function wildRuns(tiles: number, walkStepMs: number): boolean {
   return tiles > Math.ceil(THINK_MS / walkStepMs);
@@ -102,8 +157,11 @@ export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creat
  * kind and view shows its walk sheet. Any other pose with no sheet of its own shows the idle sheet, held still when it is not
  * idle, and a head that should be down is then lowered by code (`dip`).
  */
-export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir, fast = false): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
-  const asked = wildVerb(pose, state, fast);
+export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir, fast = false,
+  flight?: FoundCreature): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
+  if (flight) return { verb: 'run', found: flight, dip: false };
+  const wanted = wildVerb(pose, state, fast);
+  const asked = wanted === 'run' && isWildBird(kind) ? 'walk' : wanted;
   const own = creatureClipFor(sprites, kind, asked, dir);
   if (own) return { verb: asked, found: own, dip: false };
   const verb: WildVerb = asked === 'walk' || asked === 'run' ? 'walk' : 'idle';

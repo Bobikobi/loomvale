@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildVerb } from '../src/wild-view';
+import { wildDrawnAt, wildFlightAt, wildFlightLift, wildFlightPlacement, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildVerb } from '../src/wild-view';
+import { footRows } from '../src/cast';
 import params from '../../content/core/params.json';
 
 type Sample = Parameters<typeof wildDrawnAt>[0];
@@ -155,5 +156,62 @@ describe('the frame of a sheet with a lead', () => {
 
   test('with no lead the whole sheet loops', () => {
     expect([at(0, 0, 8), at(799, 0, 8), at(800, 0, 8), at(1750, 0, 8)]).toEqual([0, 7, 0, 1]);
+  });
+});
+
+describe('drawn bird flight', () => {
+  const fleeing = animal({ path: [[6, 5], [7, 5], [8, 5]], c: { at: [8, 5], state: 'FLEE' } });
+  const last = fleeing.last;
+  const path = wildDrawnAt(fleeing, last);
+  const lead = 150;
+  const standingHeight = () => 2.5;
+
+  test('the first frame braces, the push rises to one standing height, and the loop holds it across turns', () => {
+    const start = wildFlightAt(undefined, 'FLEE', last, path, last, 0, lead, standingHeight)!;
+    const lift = (now: number) => wildFlightLift(start, last + now, now, lead, 75);
+    expect([lift(0), lift(75), lift(112.5), lift(150), lift(400)]).toEqual([0, 0, 1.25, 2.5, 2.5]);
+    const turn = wildFlightAt(start, 'FLEE', last, { ...path, heading: [0, -1] }, last + 300, 300, lead, () => 7);
+    expect(turn).toMatchObject({ start: 0, heading: [0, -1], height: 2.5 });
+  });
+
+  test('a one-tile final path holds flight up to its last lead-length, then eases down', () => {
+    const start = wildFlightAt(undefined, 'FLEE', last, path, last, 0, lead, standingHeight)!;
+    const stop = last + THINK_MS;
+    const end = stop + THINK_MS;
+    const terminal: typeof path = { ...path, heading: [0, -1], tiles: 1 };
+    const at = (tick: number) => wildFlightAt(start, 'ALERT', stop, terminal, tick, tick - last, lead, standingHeight);
+    expect(at(stop)).toMatchObject({ end, heading: [0, -1] });
+    const lift = (tick: number) => wildFlightLift(at(tick), tick, tick - last, lead, 75);
+    expect([lift(end - lead), lift(end - 75), lift(end)]).toEqual([2.5, 1.25, 0]);
+    expect(lift(end - 1)).toBeLessThan(0.001);
+    expect(at(end)).toBeUndefined();
+  });
+
+  test('a zero-tile stop eases at its last heading, and hidden or reset state loses its lift', () => {
+    const start = wildFlightAt(undefined, 'FLEE', last, path, last, 0, lead, standingHeight)!;
+    const stop = last + THINK_MS;
+    const standing = { ...path, tiles: 0 };
+    const settle = wildFlightAt(start, 'WANDER', stop, standing, stop, THINK_MS, lead, standingHeight);
+    expect(settle).toMatchObject({ end: stop + lead, heading: path.heading });
+    expect(wildFlightLift(settle, stop + lead, THINK_MS + lead, lead, 75)).toBe(0);
+    const reset = wildFlightAt(start, 'FLEE', -1, path, stop, THINK_MS, lead, standingHeight);
+    expect(reset).toBeUndefined();
+    expect(wildFlightLift(reset, stop, THINK_MS, lead, 75)).toBe(0);
+    expect(wildFlightAt(undefined, 'WANDER', stop, standing, stop, THINK_MS, lead, standingHeight)).toBeUndefined();
+    expect(wildFlightAt(start, 'FLEE', last, path, last, THINK_MS, 0, standingHeight)).toBeUndefined();
+  });
+
+  test('display lift leaves the target path, depth and cast baseline on the ground', () => {
+    const at = wildDrawnAt(fleeing, last + THINK_MS / 4).at;
+    const x = (at[0] + 0.5) * 16;
+    const y = (at[1] + 1) * 16;
+    const ground = wildFlightPlacement(x, y, 0);
+    const air = wildFlightPlacement(x, y, 2.5);
+    expect(air).toEqual({ ...ground, y: ground.y - 2.5, lift: 2.5 });
+    expect(wildDrawnAt(fleeing, last + THINK_MS / 4).at).toEqual(at);
+    const row = air.ground[1] * 4;
+    expect(footRows(row, { base: -12 }, row)).toEqual(footRows(row, { base: -20 }, row));
+    expect(footRows(row, { base: -12 }, row).shadow).toBe(row);
+    expect(footRows(row, { base: -12 }).shadow).toBe(row - 12);
   });
 });
