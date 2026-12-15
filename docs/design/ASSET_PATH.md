@@ -23,8 +23,9 @@ Sizes are by code complexity and the hardware a step needs, never by hours.
 - The client is Phaser 4, 2D, tile maps, four facings (down, left, up; right
   is left flipped). Nothing in `content/`, `kernel/` or `schema/` knows the
   renderer.
-- No tool draws a new sprite or a walk cycle. A creator draws by hand or
-  pastes an AI picture into the importer, one frame at a time.
+- Use `pnpm kit:gen` for new sprites at 64 art px per tile (DECISIONS
+  2026-10-23). For production animation clips, PixelLab is the primary route
+  and GPT's animated GIFs are the second route (DECISIONS 2026-11-14).
 
 ## 2. The sidecar: universal-modder
 
@@ -64,7 +65,9 @@ repository would pay for the tool definitions):
 claude mcp add --transport http fal https://mcp.fal.ai/mcp --header "Authorization: Bearer $FAL_KEY"
 ```
 
-The recipe for one character, which is also the first trial (Maru):
+The October 2026 Maru trial used the 16 px grid. For new work, follow the
+[current sprite workflow](../creators/README.md) at 64 art px per tile with
+`pnpm kit:gen` (DECISIONS 2026-10-23). The trial commands follow.
 
 ```
 um fal sprite "elderly village elder, long brown coat, white beard, standing, facing the viewer, 16-bit pixel art, dark outline, flat white background, no shadow, no text" --name maru
@@ -78,8 +81,9 @@ The importer is the last word on size and palette; `um` is upstream of it.
 `um sprite fit --size 16x24 --anchor bottom --hard-alpha` goes before the
 importer only when a picture's margins are uneven: scale pixel art once, with
 nearest neighbour, never twice. One hero image, then edits for the frames; a
-whole sheet from one prompt comes out uneven. Judge the result in the game at
-1x on a phone, next to the stock sprites, before batching.
+whole sheet from one prompt comes out uneven. Before batching, judge the result
+next to the stock sprites at the 1920 x 1080 full desktop frame. Phone stills
+show the adaptation (DECISIONS 2026-11-04).
 
 ## 3. The three stages and what triggers each
 

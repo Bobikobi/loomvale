@@ -3,24 +3,28 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { type Pieces, parsePieces, pieceOf } from '../src/painted-pieces.js';
-import type { Rests } from '../src/painted-rests.js';
+import { parseRests } from '../src/painted-rests.js';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
 
 describe('the land file that names each object by its picture', () => {
   const file = parsePieces(read('game/painted/valley-v1.pieces.json'), 'valley-v1');
 
-  test("the valley's file is the file: one 12-hex id for every number 0 to 651", () => {
+  test("the valley's file is the file: one 12-hex id for every number 0 to 652 (652 the lamp post the mend split from house 403)", () => {
     expect(file).toBeDefined();
-    expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 652 }, (_, i) => i));
+    expect(Object.keys(file!.pieces).map(Number).sort((a, b) => a - b)).toEqual(Array.from({ length: 653 }, (_, i) => i));
   });
 
-  test("every number the land's other per-object files name has an id: rests, the hearth and the woods' source pieces", () => {
-    const rests = read<Rests>('game/painted/valley-v1.rests.json');
+  test("every number the land's woods name has an id, and every id its rests name is one of the file's", () => {
     const woods = read<{ trees: { src: number }[] }>('game/painted/valley-v1.woods.json');
-    const named = [...rests.lying, ...rests.embedded, ...(rests.hearth?.pieces ?? []), ...woods.trees.map((t) => t.src)];
-    expect(named.length).toBeGreaterThan(70);
+    const named = woods.trees.map((t) => t.src);
+    expect(named.length).toBeGreaterThan(0);
     for (const i of named) expect(pieceOf(file, i), `number ${i}`).toMatch(/^[0-9a-f]{12}$/);
+    const rests = parseRests(read('game/painted/valley-v1.rests.json'), 'valley-v1')!;
+    const known = new Set(Object.values(file!.pieces));
+    const sorted = [...rests.lying, ...rests.embedded, ...(rests.hearth?.pieces ?? [])];
+    expect(sorted.length).toBe(59);
+    for (const id of sorted) expect(known.has(id), id).toBe(true);
   });
 
   test('a file that is not the file is refused, and a missing file or number answers undefined', () => {

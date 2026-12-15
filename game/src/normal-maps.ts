@@ -8,12 +8,23 @@
  */
 import type * as Phaser from 'phaser';
 
-import { SELF_LIT } from './kitart';
-import { type SheetMaps, coloursOf, glowOf } from './pool-casters';
+import { type SheetMaps, coloursOf } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
   return url.replace(/\.png$/, '_n.png');
+}
+
+/** A sheet's emissive mask's url, beside the sheet's own (tools/src/kit/emissive.ts). */
+export function emissiveUrl(url: string): string {
+  return url.replace(/\.png$/, '_e.png');
+}
+
+/** The pixels a mask marks as a light: one byte a pixel, 1 where the mask is opaque. */
+export function maskBits(rgba: ArrayLike<number>, n: number): Uint8Array {
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = rgba[i * 4 + 3]! >= 128 ? 1 : 0;
+  return out;
 }
 
 /** The pixels of a picture, through a canvas of its own size (undefined where the page cannot read them). */
@@ -43,11 +54,11 @@ export class NormalMaps {
   private readonly asked = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
   private readonly textures: Phaser.Textures.TextureManager;
-  private readonly sprites: Readonly<Record<string, { url: string; normal?: true }>>;
+  private readonly sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>;
   /** how many maps came and how many could not be had (a measure's counters) */
   readonly counts = { asked: 0, ready: 0, failed: 0 };
 
-  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; normal?: true }>>) {
+  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>) {
     this.textures = textures;
     this.sprites = sprites;
   }
@@ -81,16 +92,26 @@ export class NormalMaps {
     const info = this.sprites[key];
     if (!info?.normal) return undefined;
     this.counts.asked++;
+    // a sheet that is a light itself waits for its mask too: it is never lit by the pool without knowing which of its pixels are the flame
     const img = new Image();
-    img.onload = () => this.adopt(key, img);
-    img.onerror = () => {
-      this.counts.failed++;
-    };
-    img.src = normalUrl(info.url);
+    const mask = info.emissive ? new Image() : undefined;
+    let left = mask ? 2 : 1;
+    let failed = false;
+    for (const [i, url] of [[img, normalUrl(info.url)], [mask, emissiveUrl(info.url)]] as const) {
+      if (!i) continue;
+      i.onload = () => {
+        if (--left === 0) this.adopt(key, img, mask);
+      };
+      i.onerror = () => {
+        if (!failed) this.counts.failed++;
+        failed = true;
+      };
+      i.src = url;
+    }
     return undefined;
   }
 
-  private adopt(key: string, img: HTMLImageElement): void {
+  private adopt(key: string, img: HTMLImageElement, mask?: HTMLImageElement): void {
     if (!this.textures.exists(key)) {
       this.counts.failed++;
       return;
@@ -99,14 +120,15 @@ export class NormalMaps {
     const sheet = tex.getSourceImage() as unknown as CanvasImageSource & { width: number; height: number };
     const n = pixelsOf(img);
     const a = pixelsOf(sheet);
-    if (!n || !a) {
+    const e = mask ? pixelsOf(mask) : undefined;
+    if (!n || !a || (mask && (e?.width !== a.width || e.height !== a.height))) {
       this.counts.failed++;
       return;
     }
     const alpha = new Uint8Array(a.width * a.height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
-    // a sheet that is a light itself (a camp fire, a lamp): its flame's pixels show as drawn under the night's pool
-    const glow = SELF_LIT.test(key) ? glowOf(a.data, alpha.length) : undefined;
+    // a sheet that is a light itself (a camp fire, a lamp): the pixels its mask marks show as drawn under the night's pool
+    const glow = e ? maskBits(e.data, alpha.length) : undefined;
     this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours: coloursOf(a.data, alpha.length), glow });
     // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
     tex.setDataSource(img);

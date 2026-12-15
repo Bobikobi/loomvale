@@ -118,6 +118,13 @@ export const TURN_LEAD = 1.25;
 /** The longest piece a frame's motion is walked in, in art pixels: no wall is jumped, and a tile is entered one at a time. */
 const PIECE = 8;
 
+/** Two held inputs closer than this (the cosine of about 11 degrees) are one steering: a stick's small shake does not start a walk afresh. */
+const SAME_STEER = 0.98;
+/** How near (art px) is the same spot, how many moves back a tremble is looked for, and how many turns back are a way round. */
+const SAME_SPOT = 0.75;
+const KEPT = 16;
+const TURNS = 2;
+
 /** The facing for a held direction: the axis the motion leads on, kept until the other one leads by `TURN_LEAD`. */
 export function facingFor(input: readonly [number, number], current: Dir): Dir {
   const [x, y] = input;
@@ -335,6 +342,8 @@ export class Walker {
   moving = false;
   /** The tile left at the last report, so a sidestep can avoid bouncing back across that edge. */
   private previousTile: [number, number] | undefined;
+  /** What the body has done under one held input: its last move, which of the last moves turned back, and where it stood (newest last). */
+  private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: (readonly [number, number])[] } | undefined;
 
   /** Stand in the middle of a tile. */
   place(tile: readonly [number, number]): void {
@@ -342,6 +351,7 @@ export class Walker {
     this.y = tile[1] * ART_PX + ART_PX / 2;
     this.moving = false;
     this.previousTile = undefined;
+    this.held = undefined;
   }
 
   /** The tile under the feet's centre. */
@@ -367,6 +377,7 @@ export class Walker {
     const length = Math.hypot(input[0], input[1]);
     const x0 = this.x;
     const y0 = this.y;
+    const left = this.previousTile;
     if (length > 0 && ms > 0) {
       // a frame longer than a tile takes (a slow machine, a tab coming back) walks one tile at most: a single
       // frame never carries the body through a tile, so the tile under the feet is a place a hand can stop on
@@ -417,10 +428,50 @@ export class Walker {
         if (mx === 0 && gotY !== my) this.toLane(0, Math.abs(my - gotY), Math.sign(my), open, discs);
       }
     }
+    if (this.trembles(input, length, [x0, y0])) {
+      this.x = x0;
+      this.y = y0;
+      this.previousTile = left;
+      entered.length = 0;
+    }
     const walked = Math.hypot(this.x - x0, this.y - y0);
     this.walked += walked;
     this.moving = walked > 0;
     return entered;
+  }
+
+  /**
+   * Whether this frame is one more turn of a tremble, `from` being where the body stood before it. The push-out and `shove` answer "which way round?" from where
+   * she is now, so between two feet about a body width apart, or a foot and a wall, they sent her back and forth for as long as the key was down. A step aside
+   * and back is a way round: once she has turned back twice under one held input, a frame that turns back without gaining ground, or lands where she has just
+   * stood, is refused and she stands. Letting go, or steering elsewhere, starts afresh.
+   */
+  private trembles(input: readonly [number, number], length: number, from: readonly [number, number]): boolean {
+    if (length === 0) {
+      this.held = undefined;
+      return false;
+    }
+    const [ux, uy] = [input[0] / length, input[1] / length];
+    let held = this.held;
+    const last = held?.spots[held.spots.length - 1];
+    if (!held || !last || last[0] !== from[0] || last[1] !== from[1] || held.steer[0] * ux + held.steer[1] * uy <= SAME_STEER)
+      held = this.held = { steer: [ux, uy], move: [0, 0], turns: [], spots: [from] };
+    const dx = this.x - from[0];
+    const dy = this.y - from[1];
+    const turned = dx * held.move[0] + dy * held.move[1] < -1e-6;
+    if (held.turns.filter(Boolean).length >= TURNS) {
+      const nowhere = turned && dx * ux + dy * uy < 1e-6;
+      const again = Math.hypot(dx, dy) > SAME_SPOT && held.spots.some(([x, y]) => Math.hypot(this.x - x, this.y - y) <= SAME_SPOT);
+      if (nowhere || again) return true;
+    }
+    if (dx !== 0 || dy !== 0) {
+      held.move = [dx, dy];
+      held.turns.push(turned);
+      held.spots.push([this.x, this.y]);
+      if (held.turns.length > KEPT) held.turns.shift();
+      if (held.spots.length > KEPT) held.spots.shift();
+    }
+    return false;
   }
 
   /** Push out of a foot if the tiles allow it. True when the forward attempt was replaced or cancelled. */
@@ -630,7 +681,7 @@ export class StandingReports {
 export type Facing8 = Dir | 'down_left' | 'down_right' | 'up_left' | 'up_right';
 
 /** The eight facings by angle, clockwise from the right in steps of 45 degrees (y grows down the screen). */
-const EIGHT: readonly Facing8[] = ['right', 'down_right', 'down', 'down_left', 'left', 'up_left', 'up', 'up_right'];
+export const EIGHT: readonly Facing8[] = ['right', 'down_right', 'down', 'down_left', 'left', 'up_left', 'up', 'up_right'];
 
 /**
  * How far past a sector's edge the motion leads before the drawn facing turns, in degrees: the four-way pick's
@@ -651,6 +702,113 @@ export function facing8For(input: readonly [number, number], current: Facing8): 
   const off = Math.abs(((deg - held + 540) % 360) - 180);
   if (off <= 22.5 + SECTOR_LEAD_DEG) return current;
   return EIGHT[Math.round(deg / 45) % 8]!;
+}
+
+/** The time a drawn facing takes for one 45-degree step while the body moves (the owner's rule of 08.12: no snap turns; the brief's 50-70 ms). A full reversal is four steps, 240 ms. */
+export const TURN_STEP_MS = 60;
+/** From rest the turn runs twice as fast (the manager's ruling of 13.12): a half turn is 120 ms, so a tap to face a way is never lost. */
+export const TURN_STEP_REST_MS = 30;
+
+/** The unit step of a drawn facing on the ground (y grows down the screen): a diagonal is a unit vector too, so a body walks no faster on it. */
+export function lookVector(look: Facing8): [number, number] {
+  const a = (EIGHT.indexOf(look) * Math.PI) / 4;
+  return [Math.round(Math.cos(a) * 1e9) / 1e9, Math.round(Math.sin(a) * 1e9) / 1e9];
+}
+
+/** The angle between two drawn facings, in degrees, 0 to 180. */
+export function lookGap(a: Facing8, b: Facing8): number {
+  const d = Math.abs(EIGHT.indexOf(a) - EIGHT.indexOf(b)) % 8;
+  return Math.min(d, 8 - d) * 45;
+}
+
+/** One 45-degree step from `look` toward `target` the short way round; a half turn goes clockwise on the screen. */
+export function turnToward(look: Facing8, target: Facing8): Facing8 {
+  const from = EIGHT.indexOf(look);
+  const to = EIGHT.indexOf(target);
+  if (from === to) return look;
+  const cw = (to - from + 8) % 8;
+  return EIGHT[(from + (cw <= 4 ? 1 : 7)) % 8]!;
+}
+
+/**
+ * The drawn facing's turn, paced: while it is not the way the hands push, one step of 45 degrees comes each `TURN_STEP_MS` (`TURN_STEP_REST_MS` from rest),
+ * never two in one frame, so the drawn facing never jumps more than 45 degrees between frames and a full reversal takes four steps. A press commits the
+ * turn: the hands letting go does not drop it, she finishes turning to the way pressed (a tap is never lost). A facing changed from outside (an action
+ * that faces a tile) drops it. Pure: the scene hands it the frame's time.
+ */
+export class TurnPace {
+  /** ms the facing has waited to take its next step */
+  private waited = 0;
+  /** the way a press asked for, until the facing has turned to it */
+  private target: Facing8 | undefined;
+  /** the facing this returned last: a different one coming in was set from outside */
+  private last: Facing8 | undefined;
+
+  /** One frame of `ms`: the facing after it. `want` is the way the hands push (undefined when they push nothing), `rest` whether the body stands still. */
+  step(look: Facing8, want: Facing8 | undefined, ms: number, rest = false): Facing8 {
+    if (this.last !== undefined && look !== this.last) this.reset();
+    if (want !== undefined) this.target = want;
+    if (this.target === undefined || this.target === look) {
+      this.target = undefined;
+      this.waited = 0;
+      return (this.last = look);
+    }
+    this.waited += ms;
+    const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
+    if (this.waited < step) return (this.last = look);
+    this.waited -= step;
+    // a long frame does not bank steps: the next one waits its own time
+    if (this.waited >= step) this.waited = 0;
+    const next = turnToward(look, this.target);
+    if (next === this.target) {
+      this.target = undefined;
+      this.waited = 0;
+    }
+    return (this.last = next);
+  }
+
+  /** The way a press asked for that the facing has not reached yet. */
+  get pending(): Facing8 | undefined {
+    return this.target;
+  }
+
+  reset(): void {
+    this.waited = 0;
+    this.target = undefined;
+    this.last = undefined;
+  }
+}
+
+/**
+ * The way the body walks a frame in the standard walk. While the drawn facing is still turning to the way pressed (`pending`, or `paced` short of `want`) she walks the way she is drawn;
+ * once it has arrived, and in the glide of a stop, she walks `dir`, the stick's own direction at any angle (DECISIONS 2026-10-18, 2026-10-21), so a thumb at 30 degrees walks at 30.
+ */
+export function driveFor(paced: Facing8, want: Facing8 | undefined, pending: Facing8 | undefined, dir: readonly [number, number]): readonly [number, number] {
+  return turningTo(paced, want, pending) ? lookVector(paced) : dir;
+}
+
+/** Whether the drawn facing is still turning to the way pressed (the frames in which the body walks the way it is drawn). */
+export function turningTo(paced: Facing8, want: Facing8 | undefined, pending: Facing8 | undefined): boolean {
+  return pending !== undefined || (want !== undefined && paced !== want);
+}
+
+/**
+ * The four-way facing (the sheet's view) while the drawn facing is still turning toward `target`: on a diagonal, the axis the target shares, so a body turning from up to down
+ * is drawn in the front view from the diagonal on and never the old side view while it steps the new way. A diagonal that shares no axis with the target keeps the usual hysteresis.
+ */
+export function turningFacing(paced: Facing8, target: Facing8 | undefined, current: Dir): Dir {
+  if (target === undefined || !paced.includes('_')) return facingFor(lookVector(paced), current);
+  const goal = target.split('_');
+  const shared = (paced.split('_') as Dir[]).find((axis) => goal.includes(axis));
+  return shared ?? facingFor(lookVector(paced), current);
+}
+
+/**
+ * The time a frame walks the body: a frame in which the facing is still turning walks at most one turn step, so a slow frame (a busy machine, a tab coming back) does not carry
+ * the body four steps of a turn's length along the arc: the arc a reversal draws is the same few pixels at any frame rate.
+ */
+export function walkMs(delta: number, turning: boolean): number {
+  return turning ? Math.min(delta, TURN_STEP_MS) : delta;
 }
 
 /** Whether a drawn facing agrees with the four-way facing: the same axis, or a diagonal that leans on it. */

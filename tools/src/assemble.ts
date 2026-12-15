@@ -26,6 +26,7 @@ import {
 } from '@game/kernel';
 import { BASE_CLASSES, CORE_ONLY_TYPES, type ChunkFile, type ClipInfo, type CreatureClipInfo, type CreatorProfile, SHOP_PRICE_MAX_MG, type ParamsBody, type Shop, type Template, type WhenDef } from '@game/schema';
 import { chunkProblems, levelsProblems } from './chunks';
+import { emissiveFileOf } from './kit/emissive';
 import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
@@ -39,7 +40,7 @@ export interface Assembled {
     {
       dir: string;
       rel: string;
-      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; source?: { spec: string; manifest: string } }>;
+      sprites: Record<string, { file: string; w: number; h: number; frames: number; cols?: number; density: 1 | 4; ramps?: string[]; scale?: number; stride?: { travel_mpx: number; anchor: [number, number] }; clip?: ClipInfo; creature_clip?: CreatureClipInfo; still_of?: string; emitters?: SpriteInfo['emitters']; source?: { spec: string; manifest: string } }>;
       palette?: string[];
       ramps?: { id: string; for?: string; steps: string[] }[];
     }
@@ -447,6 +448,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
               ...(s.clip ? { clip: { ...s.clip, anchor: [s.clip.anchor[0], s.clip.anchor[1]] as [number, number], ...(s.clip.hand === undefined ? {} : { hand: s.clip.hand.map((h) => [h[0], h[1]] as [number, number]) }) } } : {}),
               ...(s.creature_clip ? { creature_clip: { creature: s.creature_clip.creature, view: s.creature_clip.view, verb: s.creature_clip.verb, frame_ms: s.creature_clip.frame_ms, ...(s.creature_clip.lead === undefined ? {} : { lead: s.creature_clip.lead }), anchor: [s.creature_clip.anchor[0], s.creature_clip.anchor[1]] as [number, number], ...(s.creature_clip.fit_permille === undefined ? {} : { fit_permille: s.creature_clip.fit_permille }), ...(s.creature_clip.root_dx === undefined ? {} : { root_dx: s.creature_clip.root_dx }), ...(s.creature_clip.phase_ms === undefined ? {} : { phase_ms: { tell: [s.creature_clip.phase_ms.tell[0], s.creature_clip.phase_ms.tell[1]] as [number, number], strike: s.creature_clip.phase_ms.strike, recover: s.creature_clip.phase_ms.recover } }), ...(s.creature_clip.head === undefined ? {} : { head: [s.creature_clip.head[0], s.creature_clip.head[1]] as [number, number] }) } } : {}),
               ...(s.still_of === undefined ? {} : { still_of: s.still_of }),
+              ...(s.emitters ? { emitters: s.emitters.map((e) => ({ row: e.row, at: [e.at[0], e.at[1]] as [number, number], foot: e.foot })) } : {}),
               // read by the scale check (tools/src/kit/scale.ts); the bundle does not carry it
               ...(s.scale === undefined ? {} : { scale: s.scale }),
               // read by the hole check (tools/src/kit/holes.ts) to name the re-import; the bundle does not carry it
@@ -470,8 +472,11 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       // `clip`, `creature_clip` and `still_of` ride on the entry for the client (game/src/clips.ts reads them); the kernel's SpriteInfo does not name them
       // `normal`: the sheet's normal map is there for the lights (game/src/normal-maps.ts); pnpm check refuses a covered sprite without a current one
       const normal = normalsCover(kitId, name) && existsSync(join(kit.dir, normalFileOf(s.file)));
+      // `emissive`: the mask of the pixels that are a light themselves (tools/src/kit/emissive.ts), found by its file as the normal map is
+      // (a file that is another sprite's picture is that sprite, never a mask: `tiles/shore_e` is the shore's east edge)
+      const emissive = !Object.values(kit.sprites).some((x) => x.file === emissiveFileOf(s.file)) && existsSync(join(kit.dir, emissiveFileOf(s.file)));
       sprites[`${kitId}:${name}`] = {
-        ...(normal ? { normal: true as const } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
+        ...(normal ? { normal: true as const } : {}), ...(emissive ? { emissive: true as const } : {}), ...(s.emitters ? { emitters: s.emitters } : {}), url: `kit/${kitId}/${s.file}`, w: s.w, h: s.h, frames: s.frames, ...(s.cols === undefined ? {} : { cols: s.cols }), density: s.density, ...(s.stride ? { stride: s.stride } : {}), ...(s.clip ? { clip: s.clip } : {}), ...(s.creature_clip ? { creature_clip: s.creature_clip } : {}), ...(s.still_of === undefined ? {} : { still_of: s.still_of }) };
     }
   }
 

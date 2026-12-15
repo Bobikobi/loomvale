@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,17 +14,29 @@ let repo: string;
 let plain: string;
 let link: string;
 let real: string;
+let extraEnv: Record<string, string> = {};
 
 const execute = promisify(execFile);
+const COMMIT = ['-c', 'user.name=Test', '-c', 'user.email=test@example.test', '-c', 'core.hooksPath=/dev/null'];
+let bin: string;
+let archive: string;
+let remote: string;
 
 async function git(...args: string[]): Promise<string> {
   const { stdout } = await execute('git', args, { cwd: repo });
   return stdout;
 }
 
+/** A `gh` that answers `pr list` with the file named by FAKE_GH_OUT (an empty list without one) and records its arguments in FAKE_GH_LOG. */
+function fakeGh(): void {
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$FAKE_GH_LOG"\nif [ -n "$FAKE_GH_OUT" ]; then cat "$FAKE_GH_OUT"; else echo "[]"; fi\n');
+  chmodSync(join(bin, 'gh'), 0o755);
+}
+
 async function retire(...args: string[]) {
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WT_RETIRE_ARCHIVE_DIR: archive, FAKE_GH_LOG: join(root, 'gh.log'), ...extraEnv };
   try {
-    const result = await execute(process.execPath, ['--import', import.meta.resolve('tsx'), cli, ...args], { cwd: repo });
+    const result = await execute(process.execPath, ['--import', import.meta.resolve('tsx'), cli, ...args], { cwd: repo, env });
     return { ...result, status: 0 };
   } catch (error) {
     const { code, stdout, stderr } = error as { code: number; stdout: string; stderr: string };
@@ -46,9 +58,15 @@ beforeEach(async () => {
   plain = join(root, 'plain');
   link = join(root, 'linked worktree');
   real = join(root, 'real worktree');
+  bin = join(root, 'bin');
+  archive = join(root, 'archive');
+  remote = join(root, 'remote.git');
+  extraEnv = {};
+  mkdirSync(bin);
+  fakeGh();
   mkdirSync(repo);
   await git('init', '-q', '-b', 'main');
-  writeFileSync(join(repo, '.gitignore'), '/.scratch/\n/tools/kit-gen/drafts.jsonl\n');
+  writeFileSync(join(repo, '.gitignore'), '/.scratch/\n/tools/kit-gen/drafts.jsonl\nnode_modules/\ndist/\ndist-*/\n');
   writeFileSync(join(repo, 'tracked.txt'), 'landed\n');
   await git('add', '.');
   await git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'landed');
@@ -94,6 +112,7 @@ test('accepts indexed art and removes the symlinked worktree and its link, prese
 test('removes an ordinary clean worktree and leaves its branch', async () => {
   expect(await retire(plain)).toMatchObject({ status: 0, stdout: `Removed ${plain}\n` });
   expect(existsSync(plain)).toBe(false);
+  expect(existsSync(archive)).toBe(false);
   expect(await git('branch', '--list', 'plain')).toContain('plain');
 });
 
@@ -126,4 +145,194 @@ test('refuses the main checkout, an unregistered path and a head absent from rem
   await git('update-ref', '-d', 'refs/remotes/origin/develop');
   expect(await retire(plain)).toMatchObject({ status: 2, stderr: expect.stringContaining('remote branch') });
   expect(existsSync(plain)).toBe(true);
+});
+
+async function commitIn(dir: string, file: string, text: string): Promise<string> {
+  writeFileSync(join(dir, file), text);
+  await execute('git', ['-C', dir, 'add', file]);
+  await execute('git', ['-C', dir, ...COMMIT, 'commit', '-qm', file]);
+  return (await execute('git', ['-C', dir, 'rev-parse', 'HEAD'])).stdout.trim();
+}
+
+/** A worktree on its own branch whose one commit sits only in the remote's `refs/pull/<n>/head`, as after a merged pull request whose branch was deleted. */
+async function pulled(n: number): Promise<{ pr: string; head: string }> {
+  const pr = join(root, 'pr');
+  await git('worktree', 'add', '-qb', 'prbranch', pr);
+  const head = await commitIn(pr, 'work.txt', 'landed through a pull request\n');
+  await git('init', '-q', '--bare', remote);
+  await git('remote', 'add', 'origin', remote);
+  await execute('git', ['-C', pr, 'push', '-q', 'origin', `HEAD:refs/pull/${n}/head`]);
+  return { pr, head };
+}
+
+function answer(...pulls: { number: number; headRefOid: string }[]): void {
+  writeFileSync(join(root, 'gh.json'), JSON.stringify(pulls));
+  extraEnv = { FAKE_GH_OUT: join(root, 'gh.json') };
+}
+
+test('a branch whose pull request merged and whose remote copy is gone is retired when HEAD is inside that pull request\'s head', async () => {
+  const { pr, head } = await pulled(7);
+  answer({ number: 7, headRefOid: head });
+  const result = await retire(pr);
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout).toContain('merged pull request #7');
+  expect(existsSync(pr)).toBe(false);
+  expect(readFileSync(join(root, 'gh.log'), 'utf8')).toContain('pr list --state merged --head prbranch');
+});
+
+test('the pull request\'s head is fetched from refs/pull/N/head when this clone does not have it', async () => {
+  const { pr } = await pulled(8);
+  const other = join(root, 'other');
+  await execute('git', ['clone', '-q', remote, other]);
+  await execute('git', ['-C', other, 'fetch', '-q', 'origin', 'refs/pull/8/head']);
+  await execute('git', ['-C', other, 'checkout', '-q', '-b', 'later', 'FETCH_HEAD']);
+  const later = await commitIn(other, 'later.txt', 'a commit made after, on the pull request\n');
+  await execute('git', ['-C', other, 'push', '-q', 'origin', 'HEAD:refs/pull/8/head']);
+  await expect(git('cat-file', '-e', `${later}^{commit}`)).rejects.toThrow();
+  answer({ number: 8, headRefOid: later });
+  const result = await retire(pr);
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout).toContain('merged pull request #8');
+  expect(existsSync(pr)).toBe(false);
+});
+
+test('a HEAD with a commit the merged pull request never carried, or no merged pull request at all, is refused', async () => {
+  const { pr, head } = await pulled(9);
+  answer({ number: 9, headRefOid: head });
+  await commitIn(pr, 'extra.txt', 'work after the pull request merged\n');
+  expect(await retire(pr)).toMatchObject({ status: 2, stderr: expect.stringContaining('remote branch') });
+  expect(existsSync(pr)).toBe(true);
+  writeFileSync(join(root, 'gh.json'), '[]');
+  expect(await retire(pr)).toMatchObject({ status: 2, stderr: expect.stringContaining('remote branch') });
+  expect(existsSync(pr)).toBe(true);
+});
+
+function keep(worktree: string): void {
+  mkdirSync(join(worktree, '.scratch', 'notes'), { recursive: true });
+  writeFileSync(join(worktree, '.scratch', 'notes', 'log.txt'), 'ignored by git, not lost\n');
+  for (const made of ['node_modules/pkg/index.js', 'dist/bundle.js', 'dist-pix/page.js']) {
+    mkdirSync(join(worktree, made, '..'), { recursive: true });
+    writeFileSync(join(worktree, made), 'made again by a build\n');
+  }
+}
+
+const tars = (): string[] => (existsSync(archive) ? readdirSync(archive).flatMap((day) => readdirSync(join(archive, day)).map((file) => join(archive, day, file))) : []);
+
+test('the ignored files go into a restore tar first, read back, without what a build makes again', async () => {
+  keep(plain);
+  const result = await retire(plain);
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const [tar, ...more] = tars();
+  expect(more).toEqual([]);
+  expect(tar).toMatch(/wt-retire-\d{4}\/plain\.tar$/);
+  expect(result.stdout).toContain(`Archived 1 untracked and ignored files`);
+  expect(result.stdout).toContain(tar!);
+  expect((await execute('tar', ['-tf', tar!])).stdout).toBe('.scratch/notes/log.txt\n');
+  expect(existsSync(plain)).toBe(false);
+});
+
+test('a dry run names the tar it would write and writes nothing', async () => {
+  keep(plain);
+  const result = await retire(plain, '--dry');
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain('Would archive 1 untracked and ignored files');
+  expect(result.stdout).toContain('Would remove');
+  expect(tars()).toEqual([]);
+  expect(existsSync(join(plain, '.scratch', 'notes', 'log.txt'))).toBe(true);
+});
+
+test('a tar over the size cap refuses the retire; --no-tar retires without one', async () => {
+  extraEnv = { WT_RETIRE_TAR_CAP_BYTES: '10' };
+  mkdirSync(join(plain, '.scratch'), { recursive: true });
+  writeFileSync(join(plain, '.scratch', 'big.bin'), 'x'.repeat(100));
+  expect(await retire(plain)).toMatchObject({ status: 2, stderr: expect.stringContaining('over the cap') });
+  expect(existsSync(plain)).toBe(true);
+  expect(tars()).toEqual([]);
+  const result = await retire(plain, '--no-tar');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout).toContain('Restore tar skipped (--no-tar)');
+  expect(existsSync(plain)).toBe(false);
+  expect(tars()).toEqual([]);
+});
+
+/** The real tar, then a spoiler on whatever file `-cf` wrote: cut short, one content byte flipped (names and headers intact), or emptied. */
+const spoilers: Record<string, string> = {
+  'cut short': 'truncate -s 600 "$a"',
+  'one content byte changed': 'printf Z | dd of="$a" bs=1 seek=512 conv=notrunc 2>/dev/null',
+  emptied: '',
+};
+
+for (const [how, spoil] of Object.entries(spoilers)) {
+  test(`a tar that comes back ${how} is deleted and nothing is removed`, async () => {
+    const real = (await execute('which', ['tar'])).stdout.trim();
+    const body = how === 'emptied' ? `${real} --null --no-recursion -T /dev/null -cf "$a"` : spoil;
+    writeFileSync(join(bin, 'tar'), `#!/bin/sh\n${real} "$@"\nrc=$?\nprev=\nfor a in "$@"; do if [ "$prev" = "-cf" ]; then ${body}; fi; prev=$a; done\nexit $rc\n`);
+    chmodSync(join(bin, 'tar'), 0o755);
+    keep(plain);
+    expect(await retire(plain)).toMatchObject({ status: 2, stderr: expect.stringContaining('could not be read back') });
+    expect(existsSync(join(plain, '.scratch', 'notes', 'log.txt'))).toBe(true);
+    expect(tars()).toEqual([]);
+  });
+}
+
+test('a tar of the same name already in the archive is never overwritten', async () => {
+  keep(plain);
+  expect(await retire(plain)).toMatchObject({ status: 0 });
+  await git('worktree', 'add', '-q', plain, 'plain');
+  keep(plain);
+  expect(await retire(plain)).toMatchObject({ status: 2, stderr: expect.stringContaining('already exists') });
+  expect(existsSync(plain)).toBe(true);
+  expect(tars()).toHaveLength(1);
+});
+
+/** A lane's live log: a STATE*.md or HANDOVER*.md in the worktree's `.scratch`, `ageHours` old (a lane keeps writing it while it works; incident of 14.12: a retire took depth-light's live log). */
+function liveLog(worktree: string, name: string, ageHours = 0): string {
+  const file = join(worktree, '.scratch', ...name.split('/'));
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, 'next step: ...\n');
+  const when = new Date(Date.now() - ageHours * 3600_000);
+  utimesSync(file, when, when);
+  return file;
+}
+
+for (const name of ['STATE.md', 'STATE-feed.md', 'HANDOVER.md', 'HANDOVER-1214.md', 'fix/STATE.md', 'lane/deep/HANDOVER-x.md']) {
+  test(`refuses a worktree holding ${name} written in the last 24 hours, and says how to override`, async () => {
+    const file = liveLog(plain, name, 3);
+    for (const args of [[plain], [plain, '--dry']]) {
+      const result = await retire(...args);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain(file);
+      expect(result.stderr).toContain('--owner-ok <lane>');
+      expect(existsSync(file)).toBe(true);
+    }
+    expect(existsSync(archive)).toBe(false);
+  });
+}
+
+test('a STATE or HANDOVER file older than 24 hours, or one that is not a STATE or HANDOVER log, does not stop a retire', async () => {
+  liveLog(plain, 'STATE.md', 25);
+  liveLog(plain, 'HANDOVER-old.md', 72);
+  liveLog(plain, 'STATEMENT.txt');
+  liveLog(plain, 'notes/restate.md');
+  const result = await retire(plain, '--no-tar');
+  expect(result).toMatchObject({ status: 0 });
+  expect(existsSync(plain)).toBe(false);
+});
+
+test('--owner-ok <lane> retires over a live log and says whose it was', async () => {
+  liveLog(plain, 'STATE.md', 1);
+  const result = await retire(plain, '--owner-ok', 'depth-light', '--no-tar');
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain('depth-light');
+  expect(existsSync(plain)).toBe(false);
+});
+
+test('--owner-ok needs a lane name', async () => {
+  liveLog(plain, 'STATE.md', 1);
+  for (const args of [['--owner-ok'], ['--owner-ok', '--no-tar'], ['--owner-ok', '']]) {
+    const result = await retire(plain, ...args);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('Usage');
+    expect(existsSync(plain)).toBe(true);
+  }
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { BandPainter, FALLOFF, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
+import { BandPainter, type Shadow, FALLOFF, SUN_TODAY, bandOf, boxRadii, castsShadow, kitRest, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey, sunTableOf, variantBase } from '../src/cast.js';
 
 /**
  * STYLE section 4, the shadow the owner picked on 18.10: the caster's silhouette laid on
@@ -456,5 +456,17 @@ describe('a night pool\'s soft sun leaves the contact to the pool (#1204 contact
     // the rows at the feet cast nothing: the nearest span starts past the contact band's sweep
     expect(Math.min(...soft.spans.map((s) => s.x))).toBeGreaterThan(Math.round(FALLOFF.bands[0].to * level.sx));
     expect(sunKey({ ...level, soft: true })).not.toBe(sunKey(level));
+  });
+});
+
+describe('where two casters\' runs meet, the stronger holds (#1204, review of #1299)', () => {
+  // one solid run and one laid at a quarter (her fading shadow's tip) over the same pixels, in either order
+  const solid: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], z: [0] };
+  const faint: Shadow = { spans: [{ x: 0, y: 0, w: 6 }], minX: 0, maxX: 5, height: 1, contact: [], z: [0], a: [0.25] };
+  test('a run laid at a share never lightens a solid one under it', () => {
+    for (const order of [[solid, faint], [faint, solid]]) {
+      const out = new BandPainter().paint(order.map((shadow) => ({ x: 2, y: 2, shadow })), 10, 5, 0, true);
+      expect(out[2 * 10 + 4]).toBe(1);
+    }
   });
 });

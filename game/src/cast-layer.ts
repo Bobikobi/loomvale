@@ -203,6 +203,10 @@ export class CastLayer {
   private warm: [number, number, number] | undefined;
   /** the tint a shadow of a lamp's takes: what the light it adds leaves of the ground's flat light (by night, when the sun's own tint is none); set by a painted land */
   nightTint: ((add: readonly number[]) => number) | undefined;
+  /** by night, whether the scene lays a caster's shadow elsewhere (the night pool lays each standing thing's in the light's own box, painted-pool.ts `laid`, contact step 3): the layer lays none of its own then */
+  pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
+  /** whether a caster the pool lays still counts toward the plane's one night alpha and tint (on: handing a shadow to the pool changes no other shadow); off is a measure's lever, `hold=nopooledalpha` */
+  pooledAlpha = true;
   /**
    * The share (0 to 1) of the light a cover already takes at a world point: a moving caster's own shadow weakens by it, so under a wood's cover the figure's shadow is not a second
    * shade laid on the first. Unset leaves every shadow whole.
@@ -339,6 +343,14 @@ export class CastLayer {
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
+      if (!day.up && !mine && this.pooled?.(img)) {
+        if (!this.pooledAlpha) continue;
+        // the pool lays its shadow, but the plane's one alpha and tint stay what they were with it: handing a shadow to the pool changes no other shadow (the bounded rule, DECISIONS 2026-12-14)
+        const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
+        if (added > nightAdded) [nightAdd, nightAdded] = [sun.add, added];
+        nightAlpha = Math.max(nightAlpha, sun.alpha);
+        continue;
+      }
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is
       const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
       const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
@@ -653,12 +665,13 @@ export class CastLayer {
     for (const d of draws) {
       const spans = d.shadow.spans;
       const zs = d.shadow.z;
+      const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
         const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
         const x = d.x + sp.x;
         const y = d.y + sp.y;
-        runs[b]!.push(x, y, sp.w);
+        runs[b]!.push(x, y, sp.w, as?.[i] ?? 1);
         const bx = box[b]!;
         if (x < bx.x0) bx.x0 = x;
         if (y < bx.y0) bx.y0 = y;
@@ -705,11 +718,14 @@ export class CastLayer {
         acc.fillStyle = '#ffffff';
         if (!first && s < 1) {
           acc.globalCompositeOperation = 'destination-out';
-          for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+          for (let i = 0; i < list.length; i += 4) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
         }
         acc.globalCompositeOperation = 'source-over';
-        acc.globalAlpha = s;
-        for (let i = 0; i < list.length; i += 3) acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        // a run laid at a share of the band's strength (Shadow.a) keeps it
+        for (let i = 0; i < list.length; i += 4) {
+          acc.globalAlpha = s * list[i + 3]!;
+          acc.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+        }
         acc.globalAlpha = 1;
         first = false;
         continue;
@@ -725,7 +741,11 @@ export class CastLayer {
       const bh = y1 - y0;
       hard.clearRect(x0, y0, bw, bh);
       hard.fillStyle = '#ffffff';
-      for (let i = 0; i < list.length; i += 3) hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      for (let i = 0; i < list.length; i += 4) {
+        hard.globalAlpha = list[i + 3]!;
+        hard.fillRect(list[i]!, list[i + 1]!, list[i + 2]!, 1);
+      }
+      hard.globalAlpha = 1;
       // the band blurred: a soft one at half its size (a quarter of the pixels and half the radius, the same softness for a fraction of the cost), laid back up smoothed
       const half = r >= BLUR_HALF;
       const sw = half ? Math.ceil(bw / 2) : bw;

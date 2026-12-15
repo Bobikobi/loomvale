@@ -31,6 +31,10 @@ class Blocked(Exception):
     pass
 
 
+class EmptyDownload(RuntimeError):
+    """The download finished with a file under 1000 bytes (seen 12.12: credits spent, 0 bytes back); pressing again fetched it."""
+
+
 def log(*a):
     print(datetime.datetime.now().strftime("%H:%M:%S"), *a, flush=True)
 
@@ -222,7 +226,7 @@ class Account:
         size = path.stat().st_size
         if size < 1000:
             path.unlink()
-            raise RuntimeError("empty download")
+            raise EmptyDownload("empty download")
         if row["bytes_listed"] and size != row["bytes_listed"]:  # another item's file, or another rendition
             aside = self.dir / "unmatched"
             aside.mkdir(exist_ok=True)
@@ -236,6 +240,18 @@ class Account:
         self.fetched += 1
         log("saved", path.relative_to(self.dir), size, "listed", row["bytes_listed"])
         self.guard()
+
+    def with_retry(self, attempt, tries=3):
+        """attempt() presses Download and keeps the file; an empty file is pressed again, up to `tries` times in all."""
+        for n in range(tries):
+            try:
+                return attempt()
+            except EmptyDownload:
+                if n == tries - 1:
+                    raise
+                log("empty download, pressing again", n + 1, "of", tries - 1)
+                self.pg.keyboard.press("Escape")
+                self.pg.wait_for_timeout(8000)
 
     def room(self):
         if shutil.disk_usage(self.dir).free < MIN_FREE:
@@ -277,19 +293,22 @@ class Account:
                     if pending[mid][1] not in self.tokens_of(tile):
                         raise RuntimeError("the tile changed while scrolling")
 
-                    tile.click(button="right")
-                    self.pg.wait_for_timeout(1000)
-                    self.guard()
-                    entry = self.pg.locator("[role=menuitem]:visible").filter(has_text="Download")
-                    if entry.count() != 1:
-                        raise RuntimeError(f"{entry.count()} Download entries in the tile menu")
-                    if entry.get_attribute("aria-haspopup"):
-                        got, label = self.pick_original(row, entry.hover)
-                    else:  # an upload has one size: Download gives the file at once
-                        with self.pg.expect_download(timeout=180000) as dl:
-                            entry.click()
-                        got, label = dl.value, "Download"
-                    self.keep(row, got, label, "tile menu")
+                    def attempt():
+                        tile.click(button="right")
+                        self.pg.wait_for_timeout(1000)
+                        self.guard()
+                        entry = self.pg.locator("[role=menuitem]:visible").filter(has_text="Download")
+                        if entry.count() != 1:
+                            raise RuntimeError(f"{entry.count()} Download entries in the tile menu")
+                        if entry.get_attribute("aria-haspopup"):
+                            got, label = self.pick_original(row, entry.hover)
+                        else:  # an upload has one size: Download gives the file at once
+                            with self.pg.expect_download(timeout=180000) as dl:
+                                entry.click()
+                            got, label = dl.value, "Download"
+                        self.keep(row, got, label, "tile menu")
+
+                    self.with_retry(attempt)
                 except Blocked:
                     raise
                 except Exception as e:
@@ -335,13 +354,16 @@ class Account:
                             raise RuntimeError(f"{len(inside)} download buttons on the history card")
                         inside[0].click()
 
-                    try:  # an upload downloads on the button itself; the rest open the size menu
-                        with self.pg.expect_download(timeout=8000) as dl:
-                            opener()
-                        got, label = dl.value, "Download"
-                    except PlaywrightTimeout:
-                        got, label = self.pick_original(row, lambda: None)
-                    self.keep(row, got, label, "history card")
+                    def attempt():
+                        try:  # an upload downloads on the button itself; the rest open the size menu
+                            with self.pg.expect_download(timeout=8000) as dl:
+                                opener()
+                            got, label = dl.value, "Download"
+                        except PlaywrightTimeout:
+                            got, label = self.pick_original(row, lambda: None)
+                        self.keep(row, got, label, "history card")
+
+                    self.with_retry(attempt)
                 except Blocked:
                     raise
                 except Exception as e:

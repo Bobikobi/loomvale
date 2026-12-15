@@ -74,8 +74,10 @@ preview. The tools below make each of those three faster.
    then the `play` warnings become errors.
 5. From then on: every pull request that touches play answers the ten
    questions, and a collision goes to the owner in six plain lines.
-6. The asset trial of ASSET_PATH.md section 2: Maru from a prompt, walk
-   frames through the importer, judged in the game on a phone.
+6. The October 2026 asset trial in [ASSET_PATH.md section 2](ASSET_PATH.md#2-the-sidecar-universal-modder)
+   proposed drawing Maru from a prompt, importing the walk frames and
+   reviewing them on a phone. Current work uses the [full desktop frame](STYLE.md#1-the-grid)
+   (DECISIONS 2026-11-04).
 
 ## G. Art, animation and sound: universal-modder as a sidecar (added 2026-10-08)
 

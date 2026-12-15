@@ -94,11 +94,18 @@ store, `Bobikobi/GAME-art-drafts` (private, releases only) with its index
   (`e2e*`, `shots*`, and those taken for a pick or a review: `refs`, `ref-*`,
   `stills*`, `owner-*`, `*-pick`) are regenerable and are not listed.
 
-  Use `pnpm wt:retire <worktree path> [--dry]` to remove a landed worktree. It checks for
-  tracked changes and remote branch reachability, scans that worktree with the same stray
-  rules, and lists the files and backfill command if any drafts need pushing. Use `--dry`
-  to preview removal. A successful retirement also clears a registered symlink and keeps
-  the local branch.
+  Use `pnpm wt:retire <worktree path> [--dry] [--no-tar] [--owner-ok <lane>]` to remove a landed worktree. It checks for
+  tracked changes and remote branch reachability (a HEAD inside the head of a merged pull
+  request counts when the branch was deleted after the merge: `gh` names the pull request, and
+  its head is fetched from `refs/pull/N/head` if this clone lacks it), scans that worktree with
+  the same stray rules, and lists the files and backfill command if any drafts need pushing.
+  Before it removes anything it writes the folder's untracked and ignored files (not
+  `node_modules`, `dist`, `dist-*`, `build`, test caches) into a restore tar at
+  `<archive>/wt-retire-<month><day>/<folder>.tar`, lists it and compares it with the folder, and
+  refuses over 1 GiB or when a tar of that name exists; it also refuses (dry run too) a folder holding a `STATE*.md` or `HANDOVER*.md` under `.scratch` written in the last 24 hours, because a lane is still working there, unless `--owner-ok <lane>` names the lane that agreed; `--no-tar` skips the tar, after the
+  folder was archived by hand. `<archive>` is `/mnt/data/archive/<repo>` when that disk exists,
+  else `~/archive/<repo>` (`WT_RETIRE_ARCHIVE_DIR` sets it). Use `--dry` to preview removal and
+  the tar. A successful retirement also clears a registered symlink and keeps the local branch.
 
 - **Review states are the sorting.** `keep` is the library of good material;
   `reuse-parts` names the part worth cutting out; `rework` and `archive` stay

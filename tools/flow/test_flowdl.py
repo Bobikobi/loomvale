@@ -1,0 +1,116 @@
+"""Unit tests for the Flow downloader's retry of an empty download (no browser needed: playwright is stubbed).
+
+Run: python3 -m unittest discover -s tools/flow -p 'test_*.py'   (tools/test/flow-download.test.ts runs it in `pnpm verify`)
+"""
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+for name in ("playwright", "playwright.sync_api"):  # flowdl imports playwright at the top; the tests never touch a browser
+    sys.modules.setdefault(name, types.ModuleType(name))
+api = sys.modules["playwright.sync_api"]
+for attr in ("Error", "TimeoutError"):
+    setattr(api, attr, type(attr, (Exception,), {}))
+api.sync_playwright = lambda: None
+sys.path.insert(0, str(Path(__file__).parent))
+import flowdl  # noqa: E402
+
+
+class FakeKeyboard:
+    def press(self, key):
+        pass
+
+
+class FakePage:
+    url = flowdl.HOME
+    keyboard = FakeKeyboard()
+    waits = []
+
+    def on(self, *_):
+        pass
+
+    def wait_for_timeout(self, ms):
+        self.waits.append(ms)
+
+    def locator(self, *_):
+        return types.SimpleNamespace(count=lambda: 0)
+
+    def get_by_role(self, *_a, **_k):
+        return types.SimpleNamespace(locator=lambda *_: types.SimpleNamespace(count=lambda: 0))
+
+
+class FakeDownload:
+    suggested_filename = "clip.mp4"
+
+    def __init__(self, size):
+        self.size = size
+
+    def save_as(self, path):
+        Path(path).write_bytes(b"x" * self.size)
+
+
+ROW = {"media_id": "a" * 36, "project_id": "p", "workflow_id": "w", "title": "t", "type": "video", "kind": "generated",
+       "prompt": "a wolf shakes", "prompt_en": None, "model": "Omni", "created_epoch": 0,
+       "created": "2026-12-12T20:00:00+02:00", "bytes_listed": None}
+
+
+class RetryTests(unittest.TestCase):
+    def account(self, root):
+        acct = flowdl.Account("fake", root, FakePage())
+        FakePage.waits = []
+        return acct
+
+    def run_attempts(self, sizes, tries=3):
+        calls = []
+        with tempfile.TemporaryDirectory() as root:
+            acct = self.account(root)
+            it = iter(sizes)
+
+            def attempt():
+                calls.append(1)
+                acct.keep(ROW, FakeDownload(next(it)), "Original size", "test")
+
+            try:
+                acct.with_retry(attempt, tries)
+                error = None
+            except flowdl.EmptyDownload as e:
+                error = e
+            files = [p for p in Path(root).rglob("*.mp4")]
+            return len(calls), error, [p.stat().st_size for p in files]
+
+    def test_a_good_file_is_kept_on_the_first_press(self):
+        calls, error, sizes = self.run_attempts([5000])
+        self.assertEqual((calls, error, sizes), (1, None, [5000]))
+
+    def test_a_zero_byte_file_is_pressed_again_and_the_second_file_is_kept(self):
+        calls, error, sizes = self.run_attempts([0, 5000])
+        self.assertEqual((calls, error, sizes), (2, None, [5000]))
+
+    def test_two_empty_files_then_a_good_one_still_lands(self):
+        calls, error, sizes = self.run_attempts([0, 10, 5000])
+        self.assertEqual((calls, error, sizes), (3, None, [5000]))
+
+    def test_three_empty_files_fail_loudly_and_leave_no_file_behind(self):
+        calls, error, sizes = self.run_attempts([0, 0, 0])
+        self.assertEqual(calls, 3)
+        self.assertIsInstance(error, flowdl.EmptyDownload)
+        self.assertEqual(sizes, [])
+
+    def test_another_error_is_not_retried(self):
+        with tempfile.TemporaryDirectory() as root:
+            acct = self.account(root)
+            calls = []
+
+            def attempt():
+                calls.append(1)
+                raise RuntimeError("no single Original size entry")
+
+            with self.assertRaises(RuntimeError):
+                acct.with_retry(attempt)
+            self.assertEqual(len(calls), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

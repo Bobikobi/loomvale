@@ -16,6 +16,8 @@
  *   `Tree:`         where the work sits in the skill tree, owed by every pull request (AGENTS.md, "Tree first, both
  *                   ways"): the school and the node ids it builds or serves, or the path of the proposal that extends
  *                   the tree, or `none:` and why nothing a player can grow in changes.
+ * A seventh, `Kernel: no bump: <why>`, is owed only to a pull request that changes the kernel's State or Action types and leaves KERNEL_VERSION
+ * where it was (tools/src/kernel-bump.ts, run beside this by pr-rules-cli.ts, because it reads the two versions of two files).
  * The decision is a pure function of the changed paths and the body; the workflow only feeds it.
  */
 

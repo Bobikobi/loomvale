@@ -156,6 +156,14 @@ export function easeAlpha(current: number, target: number, deltaMs: number): num
   return current + step;
 }
 
+/**
+ * The sole a light she holds lays its pool at, for one sheet (one facing): the median of its frames' soles, held while she walks. An old walk sheet's lowest row moves by up to
+ * 16 sheet px from frame to frame (11 art px on the land), and a pool read per frame would bob with her steps; her contact shadow keeps the per-frame read (the manager, #1204).
+ */
+export function standSole(frameSoles: readonly number[]): number {
+  return median(frameSoles);
+}
+
 /** the median of numbers (the middle one, the mean of the two middle ones when even) */
 export function median(v: readonly number[]): number {
   if (!v.length) return 0;
@@ -188,3 +196,22 @@ export function feetOffset(frames: number, w: number, h: number, alphaAt: (f: nu
 
 /** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (FIGURE_SOLE 94.7 on row 94) */
 export const SOLE_BELOW_BOTTOM = 0.7;
+
+/**
+ * How many rows under a sheet's named ground point its figure is drawn standing: the drawn sole of its standing frame (`bottom` its lowest opaque row, -1 when empty)
+ * less the point's row. A character's stride and clip anchors stand over the drawn feet (a creature's stand on them), so the point is not where she is seen to stand.
+ */
+export function feetBelowAnchor(bottom: number, anchorRow: number): number {
+  return bottom < 0 ? 0 : bottom + SOLE_BELOW_BOTTOM - anchorRow;
+}
+
+/**
+ * The disc row (the disc's own y, in the discs' units) of the trunk a body stands against from the north, or Infinity. The walk stops the box at the disc while the
+ * drawn feet hang under the box, past the foot painted `reach` under the disc: by the feet alone she would be drawn over the whole tree she is behind. `halfW` is the
+ * box's half width; a body `reach` or more north of the disc has its feet above the foot already.
+ */
+export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number }[], halfW: number, reach: number): number {
+  let row = Infinity;
+  for (const d of discs) if (y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
+  return row;
+}

@@ -757,7 +757,7 @@
               2
             ],
             [
-              21,
+              22,
               4
             ],
             [
@@ -833,7 +833,7 @@
           ],
           "via": [
             [
-              21,
+              22,
               4
             ]
           ]
@@ -1076,7 +1076,7 @@
         "h": 1,
         "solid": true,
         "note": "An iron lantern post, turned to the town. Paving stones at its feet.",
-        "x": 22,
+        "x": 21,
         "y": 4
       },
       {

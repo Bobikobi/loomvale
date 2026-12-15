@@ -7,7 +7,10 @@
 import type * as Phaser from 'phaser';
 import { app } from './app';
 import type { ClipSprite, CreatureSprite } from './clips';
+import { bottomRow, feetBelowAnchor } from './contact';
+import { BASE_FRAME } from './figure-base';
 import { groundFit } from './painted-scale';
+import { standingFrame } from './work';
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
@@ -34,6 +37,33 @@ export function footOrigin(ref: string): number {
   return info && anchor ? anchor[1] / info.h : 1;
 }
 
+// per sheet: the rows from its ground point down to its drawn feet (contact.ts feetBelowAnchor), read once from the pixels of its standing frame
+const feetRows = new WeakMap<Phaser.Textures.Texture, number>();
+
+/**
+ * How far under its ground point a figure's feet are drawn standing, in world units at the sprite's size; 0 for a sheet that names no ground point (its bottom edge
+ * is the point). One frame of the sheet, the one it rests on, so neither a stride's lifted foot nor a knock's jump in a clip moves it.
+ */
+export function feetBelow(spr: Art): number {
+  const key = spr.texture.key;
+  const share = footOrigin(key);
+  if (share === 1) return 0;
+  const tex = spr.texture;
+  let rows = feetRows.get(tex);
+  if (rows === undefined) {
+    const f = tex.get(standingFrame(app.bundle?.sprites[key], BASE_FRAME));
+    const c = document.createElement('canvas');
+    c.width = f.cutWidth;
+    c.height = f.cutHeight;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    rows = feetBelowAnchor(bottomRow(0, c.width, c.height, (_, x, y) => px[(y * c.width + x) * 4 + 3] ?? 0), share * c.height);
+    feetRows.set(tex, rows);
+  }
+  return (rows * spr.displayHeight) / spr.frame.cutHeight;
+}
+
 /** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */
 export function fitOf(ref: string): number {
   const info = app.bundle?.sprites[ref] as (ClipSprite & CreatureSprite & { stand_fit_permille?: number }) | undefined;
@@ -55,14 +85,34 @@ export function baseOf(o: Phaser.GameObjects.GameObject): number {
   return (o.getData('base') as number | undefined) ?? 1;
 }
 
-/** Kit pieces that are lights themselves (the camp fire, the lamp post): on a painted land's base they keep their own brightness at night, as under the standard's night shade. */
-export const SELF_LIT = /(campfire_lit|lantern_post)/;
-/** A lamp's post among them: the night pool lists it as a body its own lamp does not light (world.ts kitCasters). */
-export const LAMP_POST = /lantern_post/;
+/** The bundle's entry of a sprite or of its leaning sheared copy (swaymask.ts). */
+const entryOf = (ref: string) => app.bundle?.sprites[ref.replace(/~mask$/, '')];
+
+/**
+ * A kit piece that is a light itself (a flame, a lamp's lit glass: the bundle marks it `emissive`, its mask lies beside its sheet): on a painted land's base it keeps its own
+ * brightness at night, as under the standard's night shade.
+ */
+export function selfLit(ref: string): boolean {
+  return entryOf(ref)?.emissive === true;
+}
+
+/** The lamps a sprite's picture draws (its content entry's `emitters`): the night pool lights each, and does not light the post that carries them (world.ts). */
+export function lampsOf(ref: string): readonly { at: [number, number]; foot: number }[] {
+  return entryOf(ref)?.emitters?.filter((e) => e.row === 'lamp') ?? [];
+}
+
+/**
+ * Where a sprite's lamp stands in the world, for a sprite drawn with its frame's bottom middle at (`cx`, `bottom`): the point its pool falls on and how far over it the light
+ * is. `frame` is the frame's width and height in its own pixels, `density` how many of them a world unit holds, `flipped` a picture shown mirrored.
+ */
+export function lampPoint(lamp: { at: readonly [number, number]; foot: number }, frame: { w: number; h: number; density: number }, cx: number, bottom: number, flipped = false): { x: number; y: number; head: number } {
+  const dx = (lamp.at[0] - frame.w / 2) / frame.density;
+  return { x: cx + (flipped ? -dx : dx), y: bottom - (frame.h - lamp.foot) / frame.density, head: (lamp.foot - lamp.at[1]) / frame.density };
+}
 
 /** Whether a kit piece takes the hour's light through the lights pipeline: only on the painted base (painted.ts `lightKit`), only a piece of the bundle, never a light itself. */
 export function takesHour(ref: string): boolean {
-  return !!app.painted?.baseMode && !!app.bundle?.sprites[ref] && !SELF_LIT.test(ref);
+  return !!app.painted?.baseMode && !!app.bundle?.sprites[ref] && !selfLit(ref);
 }
 
 /** Gives an image or sprite its base scale from its texture; on the painted base, a piece made after the mount lit its first ones takes the hour's light at once. */

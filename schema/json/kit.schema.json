@@ -1432,6 +1432,53 @@
                     }
                   }
                 },
+                "emitters": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "description": "The lights this picture draws, as data: every map prop of the sprite gives each of them (a fire and a hazard light by their own rules). A standing piece whose own pixels are a light (a flame, a lit glass) also has its mask beside it, `<name>_e.png` (`pnpm kit:emissive`).",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "row",
+                      "at",
+                      "foot"
+                    ],
+                    "properties": {
+                      "row": {
+                        "description": "Which light the point feeds. `lamp`: the night pool at its foot and the glow at its glass.",
+                        "const": "lamp",
+                        "type": "string"
+                      },
+                      "at": {
+                        "description": "The light's own point on the glass, in pixels of the frame from its top-left corner.",
+                        "type": "array",
+                        "items": [
+                          {
+                            "minimum": 0,
+                            "maximum": 384,
+                            "type": "integer"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 384,
+                            "type": "integer"
+                          }
+                        ],
+                        "additionalItems": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "foot": {
+                        "minimum": 0,
+                        "maximum": 384,
+                        "description": "The row of the frame the light's pool falls on, from its top: the frame's height for a post that stands on its bottom edge.",
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
                 "still_of": {
                   "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
                   "maxLength": 80,

@@ -1,10 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
 
-vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1 } } }));
+vi.mock('phaser', () => ({ BlendModes: { NORMAL: 0, MULTIPLY: 'MULTIPLY', ADD: 'ADD', ERASE: 'ERASE' }, Textures: { FilterMode: { NEAREST: 1, LINEAR: 0 } } }));
 
 import { LightLayer, NIGHT_THICK } from '../src/light-layer';
 import { planeTint } from '../src/cast-layer';
-import { HEAD_GLOW, tableOf, type LightKey } from '../src/light';
+import { HEAD_GLOW, headGlowPct, poolColour, tableOf, type LightKey } from '../src/light';
+import { SQUASH } from '../src/ring';
 
 /** a render texture that keeps the commands since its last clear/fill (what it holds), and counts its renders */
 class Rec {
@@ -66,6 +67,30 @@ describe('the light layer redraws each texture on its own inputs', () => {
       `light-lamp-falloff 1296 232 {"tint":${0x3c3518},"blendMode":0}`,
     ]);
     expect(n.pools.held.filter((cmd) => cmd.startsWith('light-head-'))).toHaveLength(HEAD_GLOW.steps.length);
+  });
+
+  test('a painted lamp head glows as one smooth stamp in its own layer, at the centre the steps show; the classic head keeps its steps in the pools (night-pool-smooth)', () => {
+    const sc = scene();
+    const layer = new LightLayer(sc as never, keys, { floor: 0.2 }, { shade: 1, pools: 2 });
+    layer.add({ kind: 'lamp', x: 420, y: 90, head: { x: 420, y: 70 }, ground: false });
+    const [, pools, heads] = sc.rts as [Rec, Rec, Rec];
+    const view = { x: 100, y: 50, width: 844, height: 390, right: 944, bottom: 440 } as never;
+    layer.update(1340, view, undefined, 0, false);
+    expect(heads.visible).toBe(true);
+    const smooth = heads.held.filter((cmd) => cmd.startsWith('light-head-smooth'));
+    expect(smooth).toHaveLength(1);
+    expect(headGlowPct(0)).toBe(HEAD_GLOW.steps[0]!.pct);
+    expect(smooth[0]).toContain(`"tint":${poolColour({ edge: 1, tint: HEAD_GLOW.tint, pct: headGlowPct(0) }, 1)}`);
+    expect(pools.held.filter((cmd) => cmd.startsWith('light-head-'))).toEqual([]);
+    // a classic head: no smooth layer at all
+    const csc = scene();
+    const classic = new LightLayer(csc as never, keys, { floor: 0.2 }, { shade: 1, pools: 2 });
+    classic.add({ kind: 'lamp', x: 420, y: 90, head: { x: 420, y: 70 } });
+    classic.update(1340, view, undefined, 0, false);
+    const [, cpools, cheads] = csc.rts as [Rec, Rec, Rec];
+    expect(cheads.visible).toBe(false);
+    expect(cheads.renders).toBe(0);
+    expect(cpools.held.filter((cmd) => cmd.startsWith('light-head-'))).toHaveLength(HEAD_GLOW.steps.length);
   });
 
   test('a frame that would draw the same leaves both textures as they are', () => {
@@ -146,4 +171,14 @@ test('a night sun lays the footprint across the ground, so a light level with a 
   expect(s?.thick).toBe(NIGHT_THICK);
   // the pool's contact is the ground's at the feet: the cast lays none of its own (cast.ts Sun.soft)
   expect(s?.soft).toBe(true);
+});
+
+describe('the night sun\'s gate is the pool\'s reach at the camera\'s slant (track #1204)', () => {
+  test('a lamp casts on feet 0.9 of its radius down x SQUASH or 0.9 across, and not on feet 0.6 of it straight down on screen', () => {
+    const n = night();
+    // the lamp at (420, 90), its pool 1.5 tiles across: 24 world px
+    expect(n.layer.nightSun(420, 90 + 0.9 * 24 * SQUASH, 1350, 0.3)).toBeDefined();
+    expect(n.layer.nightSun(420 + 0.9 * 24, 90, 1350, 0.3)).toBeDefined();
+    expect(n.layer.nightSun(420, 90 + 0.6 * 24, 1350, 0.3)).toBeUndefined();
+  });
 });

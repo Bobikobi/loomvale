@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { PNG } from 'pngjs';
-import { afterAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkMeta, gamePace, gatePath, main, sheetPath } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -66,9 +66,9 @@ describe('the meta checks', () => {
     expect(gamePace('wolf')).toMatchObject({ ms: 1282 });
     expect(gamePace('figure-walk')).toMatchObject({ ms: expect.closeTo(364, 6) });
     expect(gamePace('dragon')).toHaveProperty('why');
-    // a deer hunts nobody: one tile a think
-    expect(gamePace('core/roe')).toMatchObject({ ms: 800, source: expect.stringContaining('content/core/params.json:') });
-    expect(gamePace('hare')).toMatchObject({ ms: 800 });
+    // a deer hunts nobody: it walks at the walk step a tile, two tiles a think (never one 800 ms for every wild animal)
+    expect(gamePace('core/roe')).toMatchObject({ ms: 406, source: expect.stringContaining('content/core/params.json:') });
+    expect(gamePace('hare')).toMatchObject({ ms: 406 });
   });
 
   test.each([
@@ -122,6 +122,161 @@ test('the record and the sheet are named after the whole file name', () => {
   expect(sheetPath('/a/walk.mp4')).toBe('/a/walk.mp4.sheet.png');
 });
 
+// The three in-place front walks of the r7 round (13.12), the numbers of their render metas (trial-video-sprite, .scratch/ingame/r7d/meta-*.json):
+// A today's slow walk, B the slow-step version, C the quick-step version. Every line of the gate passes for them but the two foot lines.
+const r7 = (stride: Record<string, number>, drift: Record<string, number>, poses: number, cycle_ms: number): ClipMeta => ({
+  body: 'figure-slow_walk', elev_deg: 30, art_px_scale: 1, pace_ms_per_tile: 522.1, ground_speed_art_px_per_s: 122.59, poses, cycle_ms, facings: 4,
+  heading_samples: [{ heading_deg: 180, facing_deg: 180 }, { heading_deg: 180, facing_deg: 180 }],
+  compare: 'A today (left), B slow (middle), C quick (right), the same route, seed and hour, in the real valley',
+  stride_art_px: stride, planted_drift_art_px_per_s: drift,
+});
+const R7 = {
+  A: r7({ L: 0.71, R: 9.41 }, { L: 125.48, R: 140.85 }, 8, 284.6),
+  B: r7({ L: 1.01, R: 1.01 }, { L: 118.21, R: 119.52 }, 10, 803.4),
+  C: r7({ L: 1.0, R: 1.0 }, { L: 118.05, R: 115.73 }, 10, 407.4),
+};
+
+// The hare's valley clip of 15.12 (the chaser on, 12 s, stepped 30 fps): its meta as recorded.
+const HARE: ClipMeta = { body: 'hare', elev_deg: CAMERA_DEG, art_px_scale: 1, ground_speed_art_px_per_s: 156, pace_ms_per_tile: 410.3, poses: 8, cycle_ms: 698.2, facings: 4, view: 'side', compare: 'wild animals before the chaser, same seed and hour' };
+
+describe('a wild animal on the clip gate (the manager, 15.12)', () => {
+  test("the hare's pace is the walk step it walks at, not 800 ms a tile", () => {
+    const lines = checkMeta(HARE);
+    expect(lines.find((c) => c.id === 'pace')).toMatchObject({ pass: true });
+    expect(lines.find((c) => c.id === 'ground-speed')).toMatchObject({ pass: true });
+  });
+  test('a hare with no sole measurement shows slip, drift and facing as not measured, with the reason, and no bar', () => {
+    const lines = checkMeta(HARE);
+    for (const id of ['foot-slip', 'foot-drift', 'facing']) expect(lines.find((c) => c.id === id)).toMatchObject({ info: true, pass: true, value: 'not measured' });
+    expect(lines.find((c) => c.id === 'foot-slip')?.bar).toContain('bounding gait');
+    expect(failed(HARE)).toEqual([]);
+  });
+  test.each(['core/sparrow', 'core/crow', 'core/trout'])('%s has no planted foot: slip and drift are not applicable', (body) => {
+    const lines = checkMeta({ ...HARE, body });
+    for (const id of ['foot-slip', 'foot-drift']) expect(lines.find((c) => c.id === id)).toMatchObject({ info: true, pass: true, value: 'not applicable' });
+  });
+  test('a hare that is measured still faces the bar', () => {
+    expect(failed({ ...HARE, stride_art_px: 20, planted_drift_art_px_per_s: 0, heading_samples: [{ heading_deg: 0, facing_deg: 0 }] })).toEqual(['foot-slip']);
+  });
+});
+
+// A sparrow's take-off as the valley recorder measures it (15.12): the escape path the kernel sampled, the path the clip drew, and the lift through the two lead poses.
+const TAKE_OFF: ClipMeta = {
+  body: 'core/sparrow', elev_deg: CAMERA_DEG, art_px_scale: 1, view: 'side', poses: 6, cycle_ms: 300, facings: 4,
+  compare: 'the same take-off with ?birdflight=off: the faster walk, same build, seed and hour',
+  heading_samples: [{ heading_deg: 0, facing_deg: 0 }, { heading_deg: 180, facing_deg: 180 }],
+  flight: {
+    lead_poses: 2, frame_ms: 75, sample_ms: 33.3, standing_height_art_px: 21,
+    path: { travel_art_px: 192, span_ms: 800 },
+    shown: { travel_art_px: 192, span_ms: 800 },
+    contact: { brace_lift_art_px: 0, push_start_lift_art_px: 0, push_end_lift_art_px: 21, ground_off_path_art_px: 0 },
+  },
+};
+const flight = (patch: Partial<NonNullable<ClipMeta['flight']>>): ClipMeta => ({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, ...patch } });
+const line = (meta: ClipMeta, id: string) => checkMeta(meta).find((c) => c.id === id);
+
+describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', () => {
+  test('a take-off held to the sampled escape path passes, and is not held to the walk step', () => {
+    expect(failed(TAKE_OFF)).toEqual([]);
+    expect(line(TAKE_OFF, 'pace')).toBeUndefined();
+    expect(line(TAKE_OFF, 'ground-speed')).toBeUndefined();
+  });
+  test('the airborne frames have no foot-slip or foot-drift line: not applicable, said to be airborne', () => {
+    for (const id of ['foot-slip', 'foot-drift']) {
+      expect(line(TAKE_OFF, id)).toMatchObject({ info: true, pass: true, value: 'not applicable' });
+      expect(line(TAKE_OFF, id)?.bar).toContain('airborne');
+    }
+  });
+  test('the displayed horizontal travel is held to the sampled path, within the pace tolerance and one art px', () => {
+    expect(line(TAKE_OFF, 'flight-travel')).toMatchObject({ pass: true });
+    expect(failed(flight({ shown: { travel_art_px: 192 * 1.02 + 0.5, span_ms: 800 } }))).toEqual([]);
+    expect(failed(flight({ shown: { travel_art_px: 160, span_ms: 800 } }))).toEqual(['flight-travel']);
+    expect(failed(flight({ shown: { travel_art_px: 230, span_ms: 800 } }))).toEqual(['flight-travel']);
+  });
+  test('the displayed timing is held to the sampled path, within the pace tolerance and one sample', () => {
+    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 800 + 16 + 33 } }))).toEqual([]);
+    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 1100 } }))).toEqual(['flight-timing']);
+    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 500 } }))).toEqual(['flight-timing']);
+  });
+  test('the brace stands on the ground: a lift at the brace fails', () => {
+    expect(failed(flight({ contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: 3 } }))).toEqual(['flight-ground']);
+  });
+  test('the toe push starts from the ground and ends one standing height up, its shadow on the path', () => {
+    const c = TAKE_OFF.flight!.contact;
+    expect(failed(flight({ contact: { ...c, push_start_lift_art_px: 4 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 12 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 22 } }))).toEqual([]);
+    expect(failed(flight({ contact: { ...c, ground_off_path_art_px: 6 } }))).toEqual(['flight-ground']);
+  });
+  test('a flight meta that leaves a number out fails, it is never read as zero', () => {
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, path: undefined as never } })).toContain('flight-travel');
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: undefined as never } } })).toContain('flight-ground');
+  });
+  test('a bird clip with no flight block keeps the walk bars: a take-off cannot pass as a walk', () => {
+    const { flight: _, ...walk } = TAKE_OFF;
+    expect(failed({ ...walk, pace_ms_per_tile: 200, ground_speed_art_px_per_s: 320 })).toEqual(['pace', 'ground-speed']);
+  });
+});
+
+describe('an in-place front or back walk (the manager, 13.12; amends the slip ruling of 2026-12-08)', () => {
+  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the two foot lines: the strict bar is the default', (k) => {
+    expect(failed(R7[k])).toEqual(['foot-slip', 'foot-drift']);
+  });
+
+  test.each(['front', 'back'] as const)('r7 A, B and C as a %s view pass, the two foot lines show as INFO with their numbers', (view) => {
+    for (const k of ['A', 'B', 'C'] as const) {
+      const checks = checkMeta({ ...R7[k], view }, undefined);
+      expect(checks.filter((c) => !c.pass)).toEqual([]);
+      for (const id of ['foot-slip', 'foot-drift']) expect(checks.find((c) => c.id === id)).toMatchObject({ info: true, pass: true });
+      expect(checks.find((c) => c.id === 'foot-slip')?.value).toEqual(k === 'A' ? { L: 0.98, R: 0.73 } : expect.any(Object));
+    }
+  });
+
+  test('the cadence line gives the step in art px and as a share of her height, and the steps a second', () => {
+    const cadence = (k: 'A' | 'B' | 'C') => checkMeta({ ...R7[k], view: 'front' }, undefined).find((c) => c.id === 'cadence');
+    expect(cadence('B')).toMatchObject({ info: true, pass: true, value: { cycle_ms: 803.4, steps_per_s: 2.49, step_art_px: 49.2, standing_height_art_px: 67, step_share_of_height: 0.735 } });
+    expect(cadence('C')).toMatchObject({ value: { steps_per_s: 4.91, step_art_px: 25, step_share_of_height: 0.373 } });
+    // today's shipped walk is 8 cells = two left+right cycles = 4 steps (report-r7d.md: 14.1 steps/s at 8.7 px); the default of two a cycle would read 7.03 and 17.4
+    expect(checkMeta({ ...R7.A, view: 'front', steps_per_cycle: 4 }).find((c) => c.id === 'cadence')).toMatchObject({ value: { steps_per_cycle: 4, steps_per_s: 14.05, step_art_px: 8.7, step_share_of_height: 0.13 } });
+    expect(cadence('A')).toMatchObject({ value: { steps_per_cycle: 2 } });
+    expect(cadence('B')?.bar).toMatch(/open/);
+  });
+
+  test('the frame-step line reports the drawn body\'s largest step over the walk\'s own, with no bar, and is absent when the meta has none', () => {
+    const line = checkMeta({ ...R7.B, view: 'side', max_step_ratio: 2.4 }).find((c) => c.id === 'frame-step');
+    expect(line).toMatchObject({ info: true, pass: true, value: { max_step_over_walk_step: 2.4 } });
+    expect(checkMeta({ ...R7.B, view: 'side' }).some((c) => c.id === 'frame-step')).toBe(false);
+    expect(failed({ ...R7.B, view: 'front', max_step_ratio: 9 })).toEqual(failed({ ...R7.B, view: 'front' }));
+  });
+
+  test('a side view keeps the 10% bar, and so does a meta that names no view', () => {
+    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip', 'foot-drift']);
+    expect(checkMeta({ ...R7.A, view: 'side' }).some((c) => c.id === 'cadence')).toBe(false);
+    expect(checkMeta(wolf()).some((c) => c.id === 'cadence')).toBe(false);
+  });
+
+  test('a view that is none of front, back or side fails; a flag that disagrees with the meta is an error, one that agrees is not', () => {
+    expect(failed({ ...R7.B, view: 'diagonal' })).toContain('view');
+    expect(resolveView({ ...R7.B, view: 'front' }, 'side')).toHaveProperty('error');
+    expect(resolveView({ ...R7.B, view: 'front' }, 'front')).toMatchObject({ view: 'front', from: 'meta' });
+    expect(resolveView(R7.B, 'back')).toMatchObject({ view: 'back', from: 'flag' });
+    expect(resolveView(R7.B, undefined)).toEqual({});
+  });
+
+  test('where the view came from is on the record, so a side walk passed as front shows in review', () => {
+    expect(checkMeta(R7.B, undefined, 'front').find((c) => c.id === 'view')).toMatchObject({ info: true, value: { view: 'front', from: 'flag' } });
+    expect(checkMeta({ ...R7.B, view: 'front' }).find((c) => c.id === 'view')).toMatchObject({ value: { view: 'front', from: 'meta' } });
+  });
+
+  test('what the front view does not excuse: a missing cycle fails the cadence line, the other lines keep their bars', () => {
+    const noCycle = { ...R7.B, view: 'front' } as ClipMeta;
+    delete noCycle.cycle_ms;
+    expect(failed(noCycle)).toEqual(expect.arrayContaining(['cadence', 'poses-per-second']));
+    expect(failed({ ...R7.B, view: 'front', pace_ms_per_tile: 700 })).toEqual(['pace']);
+    expect(failed({ ...R7.B, view: 'front', facings: undefined, stride_art_px: undefined })).toEqual(['facing']);
+  });
+});
+
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 
 describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not on PATH)', () => {
@@ -153,4 +308,104 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
     error.mockRestore();
     expect(existsSync(`${broken}.gate.json`)).toBe(false);
   });
+});
+
+describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped when ffmpeg or ffprobe is not on PATH)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'clip-gate-derived-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
+  const parent = join(dir, 'parent.mp4');
+  const other = join(dir, 'other.mp4');
+  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), ...extra }));
+  // two moving patterns: a few frames of shift change every pixel (made in beforeAll: a skipped suite still runs its body, and CI has no ffmpeg)
+  const wave = (phase: string) => `nullsrc=size=640x360:rate=30:duration=3,geq=lum='128+100*sin(${phase})':cb=128:cr=128`;
+  beforeAll(() => {
+    ff('-f', 'lavfi', '-i', wave('(X+Y)/9+T*20'), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', parent);
+    ff('-f', 'lavfi', '-i', wave('(X-Y)/7+T*13'), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', other);
+    passRecord(parent);
+    passRecord(other);
+  });
+  // 1 s from 1.0 s on, the window x 200, y 100, 160 x 90, nearest at 3x
+  const cut = (name: string, start = 1, vf = 'crop=160:90:200:100,scale=480:270:flags=neighbor') => {
+    const out = join(dir, name);
+    ff('-ss', String(start), '-t', '1', '-i', parent, '-vf', vf, '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', out);
+    return out;
+  };
+  const args = (clip: string, ...more: string[]) => [clip, '--derived-from', parent, '--crop', '200,100,160,90', '--scale', '3', '--start', '1', ...more];
+  const run = (argv: string[]) => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      return main(argv);
+    } finally {
+      log.mockRestore();
+      err.mockRestore();
+    }
+  };
+  const record = (clip: string) => JSON.parse(readFileSync(gatePath(clip), 'utf8'));
+
+  test('a true cut passes and its record carries the parent verdict and path', () => {
+    const child = cut('good.mp4');
+    expect(run(args(child))).toBe(0);
+    const r = record(child);
+    expect(r.pass).toBe(true);
+    expect(r.derived.parents).toEqual([expect.objectContaining({ path: parent, pass: true, clip_sha256: sha256File(parent) })]);
+    expect(r.checks.map((c: { id: string }) => c.id)).toEqual(['parent-gate', 'window', 'frames-match']);
+  }, 60_000);
+
+  test('a cut that starts a few frames off fails', () => {
+    expect(run(args(cut('late.mp4', 1.1)))).toBe(1); // three frames
+    expect(record(join(dir, 'late.mp4')).checks.find((c: { id: string }) => c.id === 'frames-match').pass).toBe(false);
+  }, 60_000);
+
+  test('a clip cut from another clip fails against this parent', () => {
+    const child = join(dir, 'swapped.mp4');
+    ff('-ss', '1', '-t', '1', '-i', other, '-vf', 'crop=160:90:200:100,scale=480:270:flags=neighbor', '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', child);
+    expect(run(args(child))).toBe(1);
+  }, 60_000);
+
+  test('a label drawn over the cut fails unless its box is named, and a named box passes', () => {
+    const child = cut('label.mp4', 1, 'crop=160:90:200:100,scale=480:270:flags=neighbor,drawbox=0:0:200:60:white:fill');
+    expect(run(args(child))).toBe(1);
+    expect(run(args(child, '--ignore', '0,0,200,60'))).toBe(0);
+  }, 60_000);
+
+  test('a parent whose record failed, is missing, is of another file or has no hash makes the cut fail', () => {
+    const child = cut('rec.mp4');
+    const original = readFileSync(gatePath(parent), 'utf8');
+    try {
+      writeFileSync(gatePath(parent), JSON.stringify({ pass: false, clip_sha256: sha256File(parent) }));
+      expect(run(args(child))).toBe(1);
+      writeFileSync(gatePath(parent), JSON.stringify({ pass: true }));
+      expect(run(args(child))).toBe(1);
+      writeFileSync(gatePath(parent), JSON.stringify({ pass: true, clip_sha256: sha256File(other) }));
+      expect(run(args(child))).toBe(1);
+      rmSync(gatePath(parent));
+      expect(run(args(child))).toBe(1);
+    } finally {
+      writeFileSync(gatePath(parent), original);
+    }
+    expect(run(args(child))).toBe(0);
+  }, 60_000);
+
+  test('two parents: a side-by-side of two gated clips passes only when each half is its own parent', () => {
+    const both = join(dir, 'both.mp4');
+    ff('-ss', '1', '-t', '1', '-i', parent, '-ss', '1', '-t', '1', '-i', other, '-filter_complex',
+      '[0:v]crop=160:90:200:100,scale=480:270:flags=neighbor[a];[1:v]crop=160:90:200:100,scale=480:270:flags=neighbor[b];[a][b]hstack', '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', both);
+    const two = (second: string) => [both, '--derived-from', parent, '--crop', '200,100,160,90', '--scale', '3', '--derived-from', second, '--crop', '200,100,160,90', '--scale', '3', '--at', '480,0', '--start', '1'];
+    expect(run(two(other))).toBe(0);
+    expect(record(both).derived.parents.map((p: { path: string }) => p.path)).toEqual([parent, other]);
+    expect(run(two(parent))).toBe(1);
+  }, 60_000);
+
+  test('an old record of the cut does not stand for a run that cannot finish; usage errors exit 2', () => {
+    const child = cut('stale.mp4');
+    writeFileSync(gatePath(child), '{"pass": true}');
+    expect(run([child, '--derived-from', join(dir, 'nowhere.mp4'), '--crop', '0,0,10,10'])).toBe(2);
+    expect(existsSync(gatePath(child))).toBe(false);
+    expect(run([child, '--derived-from', parent])).toBe(2); // no crop
+    expect(run([child, '--derived-from', parent, '--crop', '600,0,160,90'])).toBe(1); // outside the parent: a record that fails
+    expect(run([child, '--crop', '0,0,10,10'])).toBe(2); // a crop with no parent
+    expect(run([child, '--derived-from', parent, '--crop', '0,0,10,10', '--meta', 'x.json'])).toBe(2);
+  }, 60_000);
 });

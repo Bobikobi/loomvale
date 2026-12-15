@@ -84,7 +84,7 @@ Rotation of a drawn part breaks the pixel grid, so a code part moves by translat
 
 ### 5.1 Pace: how many poses a second a body needs
 
-A distance-locked clip shows the pose that matches the distance walked, so the feet do not slide. (The pace moved on 2026-11-29, the owner's pick: an empty-handed body walks at `load.light_step_ms` 364 ms a tile, 176 art px a second, 4.0 body heights a second at the 50 px figure; the table below was measured at the old 190 ms and its numbers are kept as the record, DECISIONS 2026-11-29.) At 190 ms a tile the body moves 337 art px a second, and a clip needs `speed / travel_per_pose` poses a second, which must stay at or under 30 (each pose stays two 60 Hz frames; `poses_per_s_max` in [anim.json](../../tools/anim/anim.json)).
+A distance-locked clip shows the pose that matches the distance walked, so the feet do not slide. At the light-load pace of `load.light_step_ms` (364 ms a tile), the body moves about 176 art px a second or 2.62 adult heights a second at 67 art px (DECISIONS 2026-11-29 and 2026-12-07). The table below records the 190 ms trial, when the body moved 337 art px a second and a clip needed `speed / travel_per_pose` poses a second. The cap is 30 poses a second, with each pose held for two 60 Hz frames (`poses_per_s_max` in [anim.json](../../tools/anim/anim.json)).
 
 | Clip (8 poses, forager) | travel per pose, down / left | poses a second at 337 px/s | at 674 px/s (a run at half the step) |
 |---|---|---|---|
@@ -92,7 +92,7 @@ A distance-locked clip shows the pose that matches the distance walked, so the f
 | jog | 18.0 / 23.6 px | 19 / 14 | 37 / 29 (down fails) |
 | sprint | 19.8 / 25.8 px | 17 / 13 | 34 / 26 (down fails) |
 
-Two consequences for the gaits. The walk-pace clip is `jog`, not `walk`: the library's walk is a stroll and the game's step is a jog. And a run at half the step needs a clip with at least 22.5 px a pose in the down view; the library sprint is 20, so a run needs either a longer-stride clip or a time-driven cycle at the cap with a measured foot slide. The run's step time is a parameter; the pace the owner prefers on a preview decides which.
+In the 190 ms trial, the library `jog` fit the normal pace. A run at half that step needed at least 22.5 px a pose in the down view against the library sprint's 20 px, so the trial called for a longer-stride clip or a time-driven cycle at the cap with measured foot slide. The owner picked the light run at 364 ms per tile for normal movement and the slow walk at 520 ms per tile (DECISIONS 2026-12-05).
 
 ### 5.2 Frame budgets
 
