@@ -5,7 +5,7 @@
  * it (a measure's before).
  */
 import * as Phaser from 'phaser';
-import { AirFlight, DUST, duskShade, FLY, MOTE, pieceAt, shaftSpot, type AirPiece, type AirSource, type AirSpec } from './air-core';
+import { AirFlight, DUST, duskShade, FLY, MOTE, pieceAt, shaftSpot, type AirSource, type AirSpec } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -22,10 +22,18 @@ const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 const OUT_OF_VIEW = 64;
-/** what covers a speck is asked again once it has moved this far since the last ask, in art px (the cover test itself reads in art px) */
-export const ASK_AGAIN_ART_PX = 2;
-/** and at least this often in frames, each slot on its own frame: what walks up to a still speck is seen */
-export const ASK_AGAIN_FRAMES = 16;
+/**
+ * The land is first asked on a lattice this many art px apart: where the four corners around a speck agree, so does what lies between them.
+ * A cover narrower than this that falls between the corners is passed over.
+ */
+export const COVER_LATTICE_ART_PX = 4;
+/** an answer of the cover lookup is asked again after this many frames: the land under it changes seldom (a tree falls, a piece streams in) */
+export const COVER_KEPT_FRAMES = 600;
+/** an answer with a body over the point is kept this long only: painted.ts lists a new body up to half a second late */
+const BODY_KEPT_FRAMES = 30;
+/** the bodies near the view are listed again this often (ms), or once the view has moved this far (world px), as painted.ts lists them */
+const LIST_MS = 500;
+const LIST_MOVE = 32;
 
 /** a puff's lobes: [x, y, radius] in shares of its half, uneven on purpose */
 const LOBES = [
@@ -57,15 +65,138 @@ interface Kind {
   imgs: Phaser.GameObjects.Image[];
   /** the last burst this flight gave off (a source's) */
   seq?: number;
-  /** what the last cover ask of each slot said, for which piece and where */
-  asked: (Asked | undefined)[];
 }
 
-interface Asked {
-  piece: AirPiece;
-  x: number;
-  y: number;
-  covered: boolean;
+/** A frame's box of something that can walk or be carried off, and (once a point has been in it) what of it decides the pixels there. */
+interface Box {
+  o: Phaser.GameObjects.Sprite;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  shows?: string;
+}
+
+/** a sprite left on a removed texture: its frame holds nothing, and asking its size throws */
+const gone = (o: Phaser.GameObjects.Sprite): boolean => !(o.frame as unknown as { data?: object | null } | undefined)?.data;
+
+/** What the lookup reads of the scene. */
+interface CoverScene {
+  time: { now: number };
+  cameras: { main: { worldView: { x: number; y: number; right: number; bottom: number } } };
+  children: { list: readonly unknown[] };
+  player?: unknown;
+}
+
+/**
+ * What covers the air, looked up by art px over one ground row. `covered` walks every standing piece, and asked for every lit speck in every
+ * frame it was the whole cost of the night's air (track #1307): the land is asked once at a place and the answer kept. A body (she, anyone
+ * else, a thing that can be carried off) is not part of the land: while its frame's box holds the point, the answer is kept under where it
+ * stands and which frame it shows, so a body that walks or turns is asked about at once.
+ */
+class CoverLookup {
+  private readonly kept = new Map<string, { covered: boolean; until: number }>();
+  private readonly boxes: Box[] = [];
+  private frame = 0;
+  /** the frame the boxes were read in: by day nothing asks, and they are not read at all */
+  private boxed = -1;
+  private listed: Phaser.GameObjects.Sprite[] = [];
+  private listedAt = -Infinity;
+  private listedX = 0;
+  private listedY = 0;
+
+  constructor(
+    private readonly scene: CoverScene,
+    private readonly ask: (x: number, y: number, ground: number) => boolean,
+  ) {}
+
+  /** once a frame, before the specks ask */
+  step(): void {
+    this.frame++;
+  }
+
+  /** where each body stands in this frame, read at the frame's first ask: by day nothing asks and nothing is listed or read */
+  private readBoxes(): void {
+    this.boxed = this.frame;
+    const now = this.scene.time.now;
+    const v = this.scene.cameras.main.worldView;
+    if (now - this.listedAt >= LIST_MS || Math.abs(v.x - this.listedX) > LIST_MOVE || Math.abs(v.y - this.listedY) > LIST_MOVE) {
+      this.listedAt = now;
+      this.listedX = v.x;
+      this.listedY = v.y;
+      this.list(v);
+      for (const [key, got] of this.kept) if (this.frame >= got.until) this.kept.delete(key);
+    }
+    this.boxes.length = 0;
+    const player = this.scene.player as Phaser.GameObjects.Sprite | undefined;
+    for (const o of player ? [player, ...this.listed] : this.listed) {
+      if (!o.active || !o.visible || gone(o)) continue;
+      const wide = o.displayWidth;
+      const high = o.displayHeight;
+      const left = o.x - wide * o.originX;
+      const top = o.y - high * o.originY;
+      this.boxes.push({ o, left, top, right: left + wide, bottom: top + high });
+    }
+  }
+
+  /**
+   * Everything near the view that could stand over a speck and is not the painting's own: more than painted.ts asks about is harmless (the
+   * answer is still its own), less would keep a body's pixels as the land's.
+   */
+  private list(v: CoverScene['cameras']['main']['worldView']): void {
+    this.listed = (this.scene.children.list as Phaser.GameObjects.Sprite[]).filter((o) => {
+      const key = o.texture?.key;
+      if (!key || o === this.scene.player || !(o.depth < NIGHT_LAYERS.pool) || o.data?.get('rectOf') || gone(o)) return false;
+      if (key.startsWith('painted:') || key.startsWith('fx-') || key.startsWith('senses-')) return false;
+      const wide = o.displayWidth;
+      const high = o.displayHeight;
+      return o.x + wide >= v.x - 64 && o.x - wide <= v.right + 64 && o.y + high >= v.y - 64 && o.y - high <= v.bottom + 64;
+    });
+  }
+
+  covered(x: number, y: number, ground: number): boolean {
+    if (this.boxed !== this.frame) this.readBoxes();
+    const ax = Math.floor(x * ART);
+    const ay = Math.floor(y * ART);
+    const bodies = this.bodiesAt(x, y, ground);
+    if (!bodies) {
+      const step = COVER_LATTICE_ART_PX;
+      const left = Math.floor(ax / step) * step;
+      const top = Math.floor(ay / step) * step;
+      const first = this.corner(left, top, ground);
+      if (first !== undefined && this.corner(left + step, top, ground) === first && this.corner(left, top + step, ground) === first && this.corner(left + step, top + step, ground) === first) return first;
+    }
+    return this.at(ax, ay, ground, bodies);
+  }
+
+  /** the land's answer at a lattice corner; none where a body stands over the corner, for the answer there is not the land's */
+  private corner(ax: number, ay: number, ground: number): boolean | undefined {
+    // a kept answer was asked with no body over it, and holds whoever stands there now: the speck itself is under none
+    const got = this.kept.get(`${ground},${ax},${ay}`);
+    if (got && this.frame < got.until) return got.covered;
+    return this.bodiesAt((ax + 0.5) / ART, (ay + 0.5) / ART, ground) ? undefined : this.at(ax, ay, ground, '');
+  }
+
+  /** what of the bodies nearer than `ground` decides the pixels at the point: empty over the land alone */
+  private bodiesAt(x: number, y: number, ground: number): string {
+    let bodies = '';
+    for (const b of this.boxes) {
+      const { o } = b;
+      if (x < b.left || x >= b.right || y < b.top || y >= b.bottom || o.depth <= ground) continue;
+      bodies += b.shows ??= `|${Math.floor(b.left * ART)},${Math.floor(b.top * ART)},${o.texture.key},${o.frame.name},${o.flipX},${o.alpha >= 0.5}`;
+    }
+    return bodies;
+  }
+
+  /** the answer for one art px, asked at its middle and kept */
+  private at(ax: number, ay: number, ground: number, bodies: string): boolean {
+    const key = `${ground},${ax},${ay}${bodies}`;
+    const got = this.kept.get(key);
+    if (got && this.frame < got.until) return got.covered;
+    const covered = this.ask((ax + 0.5) / ART, (ay + 0.5) / ART, ground);
+    this.kept.set(key, { covered, until: this.frame + (bodies ? BODY_KEPT_FRAMES : COVER_KEPT_FRAMES) });
+    return covered;
+  }
 }
 
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
@@ -138,19 +269,19 @@ export class PaintedAir {
   private readonly mote: Kind;
   private readonly dust: Kind;
   private readonly fly: Kind;
-  /** steps taken, for the slots' beat */
-  private frame = 0;
+  private readonly cover: CoverLookup;
 
   constructor(
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
-    private readonly covered: (x: number, y: number, ground: number) => boolean,
+    covered: (x: number, y: number, ground: number) => boolean,
   ) {
+    this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
     const kind = (spec: AirSpec, rate: { every: number; cap: number }): Kind => {
       bake(scene, spec);
       const crowd = spec.crowd ?? 1;
-      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [], asked: [] };
+      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [] };
     };
     this.mote = kind(MOTE, amb.motes);
     this.dust = kind(DUST, amb.dust);
@@ -162,7 +293,7 @@ export class PaintedAir {
   }
 
   step({ time, view, night, darkness, shaft, sources }: AirNow): void {
-    this.frame++;
+    this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     this.draw(this.mote, time, !night, inView);
     this.draw(this.fly, time, night, inView);
@@ -180,7 +311,7 @@ export class PaintedAir {
         if (kind) for (const img of kind.imgs) img?.destroy();
         bake(this.scene, s.spec);
         // a burst already given before the source came into view is not given again
-        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], asked: [], seq: s.burst?.seq };
+        kind = { spec: s.spec, flight: new AirFlight(s.spec, s.rate, this.sourceRng), imgs: [], seq: s.burst?.seq };
         this.sourced.set(s.key, kind);
       }
       kind.flight.rate = s.rate;
@@ -201,8 +332,7 @@ export class PaintedAir {
     }
   }
 
-  private draw(kind: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
-    const { spec, flight, imgs } = kind;
+  private draw({ spec, flight, imgs }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number): void {
     flight.step(time, emitting, spot);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)
@@ -229,20 +359,7 @@ export class PaintedAir {
         .setScale(now.scale / TEXELS)
         .setAlpha(now.alpha * (dusk?.alpha ?? 1))
         .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
-        .setVisible(!lit || !this.isCovered(kind, i, piece, now.x, now.y));
+        .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }
-  }
-
-  /**
-   * `covered` for one speck, kept from frame to frame: it walks every standing piece, and asked for every lit speck in every frame it was the
-   * whole cost of the night's air. Asked at birth, then once the speck has moved, or on its slot's beat.
-   */
-  private isCovered({ asked }: Kind, slot: number, piece: AirPiece, x: number, y: number): boolean {
-    const a = asked[slot];
-    if (a && a.piece === piece && (this.frame + slot) % ASK_AGAIN_FRAMES !== 0 && Math.hypot(x - a.x, y - a.y) * ART < ASK_AGAIN_ART_PX) return a.covered;
-    const covered = this.covered(x, y, piece.ground);
-    if (!a) asked[slot] = { piece, x, y, covered };
-    else Object.assign(a, { piece, x, y, covered });
-    return covered;
   }
 }
