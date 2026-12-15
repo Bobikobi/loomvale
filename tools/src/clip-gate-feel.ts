@@ -19,7 +19,8 @@
  * (under 10%) through the next 100 ms (a frame whose 100 ms runs past the log's end does not count), so one lucky frame does not stand for it.
  * Each is tied to its own press: a key down counts only when she stood the frame before (under 10% of the pace), a key up only when she was at
  * pace (90% or more); each search ends at the next input or after 1000 ms; fewer set-offs/stops found than counted presses fails the line with a note.
- * The log does not say which key it was, so a key released while another is held and she keeps walking is a press with no stop. Bars (a line that holds none prints INFO with its
+ * The log does not say which key it was, so a held count stands in (down +1, up -1, floor 0, per kind, in time order): a down counts as a set-off press only
+ * when the count goes 0 -> 1, an up as a stop press only when it goes 1 -> 0, so a turn between two held keys is not a stop. Bars (a line that holds none prints INFO with its
  * proposed bar; it becomes a bar in the pull request that lands its mend): frame time and set-off/stop hold now; the rest print.
  * Percentiles are nearest-rank. Print rounds ms to 0.01 and ratios to 0.001; the record's `feel` keeps the raw numbers.
  */
@@ -216,8 +217,22 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
       const first = (presses: FeelInput[], holds: (s: number) => boolean) => presses.map((i) => settle(frames, v, i.t_ms, endOf(i.t_ms), holds)).filter((x): x is number => x !== undefined);
       const downs = inputs.filter((i) => i.phase === 'down');
       const ups = inputs.filter((i) => i.phase === 'up');
-      const fromRest = downs.filter((i) => v[before(i.t_ms)]! < 0.1 * pace);
-      const atPace = ups.filter((i) => v[before(i.t_ms)]! >= 0.9 * pace - EPS);
+      // the log has no key ids: a held count per kind (down +1, up -1, floor 0, in time order) says which inputs are a first press (0 -> 1) or a last release (1 -> 0)
+      const held: Record<string, number> = { key: 0, drag: 0 };
+      const firstDown = new Set<FeelInput>();
+      const lastUp = new Set<FeelInput>();
+      for (const i of [...inputs].sort((a, b) => a.t_ms - b.t_ms)) {
+        const n = held[i.kind]!;
+        if (i.phase === 'down') {
+          held[i.kind] = n + 1;
+          if (n === 0) firstDown.add(i);
+        } else {
+          held[i.kind] = Math.max(0, n - 1);
+          if (n === 1) lastUp.add(i);
+        }
+      }
+      const fromRest = downs.filter((i) => firstDown.has(i) && v[before(i.t_ms)]! < 0.1 * pace);
+      const atPace = ups.filter((i) => lastUp.has(i) && v[before(i.t_ms)]! >= 0.9 * pace - EPS);
       const on = first(fromRest, (s) => s >= 0.9 * pace - EPS);
       const off = first(atPace, (s) => s < 0.1 * pace);
       if (downs.length === 0 || ups.length === 0) checks.push(done('feel-set-off-stop', false, 'no key down and up pair in the feel log', bar));

@@ -90,8 +90,8 @@ describe('feel-set-off-stop', () => {
   const pace = (down: number, fall0: number, ramp = 100) => (t: number) => (t < down ? 0 : t < fall0 ? Math.min(PACE, (0.9 * PACE * (t - down)) / ramp) : PACE * Math.max(0, 1 - (t - fall0) / 10 / 8));
   const press = (t_ms: number, phase: 'down' | 'up'): FeelLog['inputs'][number] => ({ t_ms, kind: 'key', phase });
   test('a key pressed while she is walking is not a set-off', () => {
-    const c = feelOf(route(pace(200, 1000), [press(200, 'down'), press(800, 'down'), press(1000, 'up')]), 'feel-set-off-stop');
-    expect(c.value).toMatchObject({ set_off_ms: 100, set_off_presses: 1, set_off_found: 1, downs: 2, stop_ms: 80 });
+    const c = feelOf(route(pace(200, 1000), [press(200, 'down'), press(800, 'down'), press(900, 'up'), press(1000, 'up')]), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ set_off_ms: 100, set_off_presses: 1, set_off_found: 1, downs: 2, stop_presses: 1, stop_ms: 80 });
     expect(c.pass).toBe(true);
   });
   test('a key released while she keeps walking has no stop of its own', () => {
@@ -99,6 +99,24 @@ describe('feel-set-off-stop', () => {
     expect(c.value).toMatchObject({ stop_presses: 1, stop_found: 0, stop_ms: null });
     expect(c.pass).toBe(false);
     expect(c.note).toContain('fewer found than pressed');
+  });
+  test('a turn between two held keys is one set-off and one stop', () => {
+    const c = feelOf(route(pace(200, 1000), [press(200, 'down'), press(600, 'down'), press(800, 'up'), press(1000, 'up')]), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ set_off_ms: 100, set_off_presses: 1, set_off_found: 1, downs: 2, ups: 2, stop_presses: 1, stop_found: 1, stop_ms: 80 });
+    expect(c.pass).toBe(true);
+  });
+  test('drags keep their own held count: a turn between two drags is one set-off and one stop', () => {
+    const drag = (t_ms: number, phase: 'down' | 'up'): FeelLog['inputs'][number] => ({ t_ms, kind: 'drag', phase });
+    const c = feelOf(route(pace(200, 1000), [drag(200, 'down'), drag(600, 'down'), drag(800, 'up'), drag(1000, 'up')]), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ set_off_presses: 1, set_off_found: 1, stop_presses: 1, stop_found: 1 });
+    expect(c.pass).toBe(true);
+  });
+  test('a stray key up with nothing held does not crash and does not count', () => {
+    const speed = (t: number) => (t < 1000 ? PACE : t < 1080 ? PACE * (1 - (t - 1000) / 80) : t < 1300 ? 0 : pace(1300, 2200)(t));
+    const log = route(speed, [press(300, 'up'), press(1300, 'down'), press(2200, 'up')], {}, 10, 2600);
+    const c = feelOf(log, 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ ups: 2, set_off_presses: 1, stop_presses: 1, stop_found: 1 });
+    expect(c.pass).toBe(true);
   });
   test('a tap that never reaches full pace does not borrow the next press\'s set-off', () => {
     const tap = (t: number) => (t > 200 && t <= 300 ? 30 : t < 600 ? 0 : pace(600, 1000)(t));
