@@ -6,6 +6,7 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
+import heldTorchData from './held-torch.data.json';
 import type { Dir } from './input';
 import { SQUASH } from './ring';
 import { BANK_NIGHT_LIFT } from './sky';
@@ -138,18 +139,25 @@ export function heldPoolAt(x: number, soleY: number, gr: number): { x: number; y
 /**
  * The torch she holds (track #1204; DECISIONS 2026-12-14): its light stands where the drawn flame stands (held-torch.data.json, the patches in content/kit/core/chars/*_torch_*), one place a race and view,
  * never a frame (the pool's cache key). Measured from the stand pose of each view: the flame's centre (its foot, FLAME_SEAT under the anchor, less half its height) against her standing sole,
- * sheet px x 67/96 (the kit's fit, FIGURE_DRAWN_ART_H over the 96 drawn rows) = art px. One view shows two of the three ways: front and back show the way out to her side (`out`) and the height, left and right the
+ * sheet px x the sheet's fit (kit.json) = art px (tools/art/held_torch.py). One view shows two of the three ways: front and back show the way out to her side (`out`) and the height, left and right the
  * way ahead of her (`out`) and the height; the third, the depth the picture cannot show, is `HELD_TORCH.forward` (front and back) or `.side` (left and right), which also gives the ground point's height on
  * screen and with it `high`. `shadow` is how long her own shadow from it lies, in her heights. The ground's pool, the lit bodies and the night shadows read it from here. The lantern stays on her centre line (CASTER_LIGHT).
  */
 export const HELD_TORCH = { side: 10, forward: 8, shadow: 1.1 } as const;
 
-/** The drawn flame's place from her standing sole by race and view: `out` art px across the screen (negative to the left), `up` art px over the sole. A race with no patch for a view takes its front's. */
-export const HELD_FLAME: Readonly<Record<string, Readonly<Record<'front' | 'left' | 'back', { out: number; up: number }>>>> = {
-  human: { front: { out: -18.5, up: 52.3 }, left: { out: -17.8, up: 52.3 }, back: { out: 18.1, up: 52.3 } },
-  elf: { front: { out: -15, up: 61.1 }, left: { out: -15, up: 61.1 }, back: { out: 14.3, up: 61.8 } },
-  skeleton: { front: { out: -15.4, up: 54.4 }, left: { out: -15.4, up: 54.4 }, back: { out: -15.4, up: 54.4 } },
-};
+/**
+ * The drawn flame's place from her standing sole by race and view: `out` art px across the screen (negative to the left), `up` art px over the sole. Made with the patches by
+ * tools/art/held_torch.py (held-torch.data.json `light`), so the light moves with the drawing. A race with no patch for a view takes its front's.
+ */
+export const HELD_FLAME: Readonly<Record<string, Readonly<Record<'front' | 'left' | 'back', { out: number; up: number }>>>> = (() => {
+  const lights = heldTorchData.light as Readonly<Record<string, { out: number; up: number }>>;
+  const out: Record<string, Record<'front' | 'left' | 'back', { out: number; up: number }>> = {};
+  for (const race of ['human', 'elf', 'skeleton']) {
+    const front = lights[`${race}_front`]!;
+    out[race] = { front, left: lights[`${race}_left`] ?? front, back: lights[`${race}_back`] ?? front };
+  }
+  return out;
+})();
 
 /** Where the torch's foot lies on the ground from her standing sole, art px on screen (down the screen at the camera's slant), by the way she faces, and the flame's height over it. */
 export function heldTorchAt(facing: Dir, race = 'human'): { out: readonly [number, number]; high: number } {
