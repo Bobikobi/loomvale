@@ -30,8 +30,8 @@ const OUT_OF_VIEW = 64;
 export const COVER_LATTICE_ART_PX = 4;
 /** an answer of the cover lookup is asked again after this many frames: the land under it changes seldom (a tree falls, a piece streams in) */
 export const COVER_KEPT_FRAMES = 600;
-/** an answer with a body over the point is kept this long only: painted.ts lists a new body up to half a second late */
-const BODY_KEPT_FRAMES = 30;
+/** an answer with a body over the point is kept this long only (ms of the game's clock, the same at 30 and 60 frames a second): painted.ts lists a new body up to half a second late */
+export const BODY_KEPT_MS = 500;
 /** the bodies near the view are listed again this often (ms), or once the view has moved this far (world px), as painted.ts lists them */
 const LIST_MS = 500;
 const LIST_MOVE = 32;
@@ -111,7 +111,8 @@ interface CoverScene {
  * stands and which frame it shows, so a body that walks or turns is asked about at once.
  */
 class CoverLookup {
-  private readonly kept = new Map<string, { covered: boolean; until: number }>();
+  /** the land's answers hold until a frame, a body's until a time: a frame is half a second only at 60 a second */
+  private readonly kept = new Map<string, { covered: boolean; until: number; untilMs?: number }>();
   private readonly boxes: Box[] = [];
   private frame = 0;
   /** the frame the boxes were read in: by day nothing asks, and they are not read at all */
@@ -141,7 +142,7 @@ class CoverLookup {
       this.listedX = v.x;
       this.listedY = v.y;
       this.list(v);
-      for (const [key, got] of this.kept) if (this.frame >= got.until) this.kept.delete(key);
+      for (const [key, got] of this.kept) if (!this.fresh(got)) this.kept.delete(key);
     }
     this.boxes.length = 0;
     const player = this.scene.player as Phaser.GameObjects.Sprite | undefined;
@@ -170,6 +171,10 @@ class CoverLookup {
     });
   }
 
+  private fresh(got: { until: number; untilMs?: number }): boolean {
+    return got.untilMs === undefined ? this.frame < got.until : this.scene.time.now < got.untilMs;
+  }
+
   covered(x: number, y: number, ground: number): boolean {
     if (this.boxed !== this.frame) this.readBoxes();
     const ax = Math.floor(x * ART);
@@ -189,7 +194,7 @@ class CoverLookup {
   private corner(ax: number, ay: number, ground: number): boolean | undefined {
     // a kept answer was asked with no body over it, and holds whoever stands there now: the speck itself is under none
     const got = this.kept.get(`${ground},${ax},${ay}`);
-    if (got && this.frame < got.until) return got.covered;
+    if (got && this.fresh(got)) return got.covered;
     return this.bodiesAt((ax + 0.5) / ART, (ay + 0.5) / ART, ground) ? undefined : this.at(ax, ay, ground, '');
   }
 
@@ -208,9 +213,9 @@ class CoverLookup {
   private at(ax: number, ay: number, ground: number, bodies: string): boolean {
     const key = `${ground},${ax},${ay}${bodies}`;
     const got = this.kept.get(key);
-    if (got && this.frame < got.until) return got.covered;
+    if (got && this.fresh(got)) return got.covered;
     const covered = this.ask((ax + 0.5) / ART, (ay + 0.5) / ART, ground);
-    this.kept.set(key, { covered, until: this.frame + (bodies ? BODY_KEPT_FRAMES : COVER_KEPT_FRAMES) });
+    this.kept.set(key, bodies ? { covered, until: 0, untilMs: this.scene.time.now + BODY_KEPT_MS } : { covered, until: this.frame + COVER_KEPT_FRAMES });
     return covered;
   }
 }

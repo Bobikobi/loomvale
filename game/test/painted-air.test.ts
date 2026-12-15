@@ -10,7 +10,7 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
-const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES } = await import('../src/painted-air');
+const { PaintedAir, COVER_LATTICE_ART_PX, COVER_KEPT_FRAMES, BODY_KEPT_MS } = await import('../src/painted-air');
 const { GLINT } = await import('../src/air-core');
 
 function fakeImage() {
@@ -60,10 +60,10 @@ function air(covered: (x: number, y: number) => boolean, list: unknown[] = []) {
 /** a glint's own look (lit, so it asks), with the flight set by the test */
 const speck = (vx: number) => ({ ...GLINT, life: [1_000_000, 1_000_000] as const, vx: [vx, vx] as const, vy: [0, 0] as const, spread: [0, 0] as const, alpha: [1, 1] });
 
-/** `frames` steps of the game at 60 a second */
-function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1): void {
+/** `frames` steps of the game at 60 a second (or at `fps`) */
+function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof speck>, frames: number, cap = 1, fps = 60): void {
   for (let n = 0; n < frames; n++) {
-    scene.time.now += 1000 / 60;
+    scene.time.now += 1000 / fps;
     a.step({
       time: scene.time.now,
       view: scene.cameras.main.worldView,
@@ -135,6 +135,21 @@ describe('what covers a lit speck', () => {
     walker.x = 80;
     run(a, spec, 1);
     expect([mine.visible, covered.mock.calls.length]).toEqual([true, 5]);
+  });
+
+  test('keeps an answer with a body over the point for half a second of the clock, at 30 frames a second as at 60', () => {
+    const asks = (fps: number): number => {
+      const covered = vi.fn(() => false);
+      const a = air(covered, [body(50, 55)]);
+      // 3 s of the game with the body standing over the speck's point
+      run(a, speck(0), fps * 3, 1, fps);
+      return covered.mock.calls.length;
+    };
+    const sixty = asks(60);
+    // asked afresh about every BODY_KEPT_MS: about 6 times in 3 s, however many frames a second
+    expect(sixty).toBeGreaterThanOrEqual(Math.floor(3000 / BODY_KEPT_MS));
+    expect(sixty).toBeLessThanOrEqual(Math.ceil(3000 / BODY_KEPT_MS) + 1);
+    expect(asks(30)).toBe(sixty);
   });
 
   test('passes over a sprite whose frame is gone with its texture, which throws when asked its size', () => {
