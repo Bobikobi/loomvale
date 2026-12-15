@@ -984,45 +984,72 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   return { x: r.x + x0, y: r.y + m.feet + y0, w, h, s };
 }
 
-/** Normalised Gaussian weights of a sigma, out to three sigmas (made once per sigma). */
-const KERNELS = new Map<number, { r: number; k: Float32Array }>();
-function kernelOf(sigma: number): { r: number; k: Float32Array } {
+/**
+ * The 1-D Gaussian weights of a sigma, out to three sigmas and normalised (made once per sigma). The 2-D Gaussian kernel is exactly their outer product (the Gaussian is separable and its
+ * sum is the 1-D sum squared), so a spread done as a row pass and a column pass gives the same shares as the scatter over the 2-D kernel.
+ */
+const KERNELS_1D = new Map<number, { r: number; k: Float32Array }>();
+function kernel1Of(sigma: number): { r: number; k: Float32Array } {
   const key = Math.round(sigma * 100);
-  let t = KERNELS.get(key);
+  let t = KERNELS_1D.get(key);
   if (!t) {
     const r = Math.ceil(3 * sigma);
-    const k = new Float32Array((2 * r + 1) ** 2);
+    const k = new Float32Array(2 * r + 1);
     let sum = 0;
-    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) sum += k[(j + r) * (2 * r + 1) + i + r] = Math.exp(-(i * i + j * j) / (2 * sigma * sigma));
+    for (let i = -r; i <= r; i++) sum += k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
     for (let i = 0; i < k.length; i++) k[i]! /= sum;
     t = { r, k };
-    KERNELS.set(key, t);
+    KERNELS_1D.set(key, t);
   }
   return t;
 }
 
-/** Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. */
-function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
+/**
+ * Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. One row pass and one column pass per band
+ * (the Gaussian is separable: the same shares as spreading each pixel over the 2-D kernel, `(2r+1)` times fewer steps a pixel), the pixels of a band alone in its pass; what falls outside the grid is dropped.
+ */
+export function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
   const out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const v = a[y * w + x]!;
-      if (v <= 0) continue;
-      const sigma = FALLOFF.bands[band[y * w + x]!]!.blur * blur;
-      if (sigma < 0.1) {
-        out[y * w + x]! += v;
-        continue;
-      }
-      const { r, k } = kernelOf(sigma);
-      const n = 2 * r + 1;
-      for (let j = -r; j <= r; j++) {
-        const yy = y + j;
-        if (yy < 0 || yy >= h) continue;
-        for (let i = -r; i <= r; i++) {
-          const xx = x + i;
-          if (xx < 0 || xx >= w) continue;
-          out[yy * w + xx]! += v * k[(j + r) * n + i + r]!;
+  for (let b = 0; b < FALLOFF.bands.length; b++) {
+    const sigma = FALLOFF.bands[b]!.blur * blur;
+    if (sigma < 0.1) {
+      for (let q = 0; q < out.length; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
+      continue;
+    }
+    const { r, k } = kernel1Of(sigma);
+    // the band's own pixels; the rows that hold none are skipped in both passes
+    const src = new Float32Array(w * h);
+    const rowHas = new Uint8Array(h);
+    let any = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const q = y * w + x;
+        if (band[q] === b && a[q]! > 0) {
+          src[q] = a[q]!;
+          rowHas[y] = 1;
+          any = true;
         }
+      }
+    }
+    if (!any) continue;
+    const mid = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      if (!rowHas[y]) continue;
+      for (let x = 0; x < w; x++) {
+        const v = src[y * w + x]!;
+        if (v <= 0) continue;
+        const i0 = Math.max(-r, -x);
+        const i1 = Math.min(r, w - 1 - x);
+        for (let i = i0; i <= i1; i++) mid[y * w + x + i]! += v * k[i + r]!;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = mid[y * w + x]!;
+        if (v <= 0) continue;
+        const j0 = Math.max(-r, -y);
+        const j1 = Math.min(r, h - 1 - y);
+        for (let j = j0; j <= j1; j++) out[(y + j) * w + x]! += v * k[j + r]!;
       }
     }
   }
