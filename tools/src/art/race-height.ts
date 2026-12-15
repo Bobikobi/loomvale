@@ -1,10 +1,10 @@
 /**
  * One standing height per race: the same figure at every view (DECISIONS 2026-12-14: the human 67 art px, the elf taller at 75.8, the
- * skeleton shorter at 54.5). `pnpm check` measures frame 0 of every idle clip and every walk sheet, x the clip's fit, at every view, and
+ * skeleton shorter at 54.5). `pnpm check` measures frame 0 of every idle clip and the stand frame of every walk sheet (`STAND_LAST`), x the clip's fit, at every view, and
  * refuses a sheet more than `TOLERANCE` px from its race's number.
  *
  * Not measured, and the info line says so: the action sheets (strike, lift, dig, fell, ...), carry, sneak, jog, run and slow walk, whose frame 0
- * is a pose and not a stand, and every figure that is not one of the three races (the player, the trader, the elder, the woman).
+ * is a pose and not a stand, and a walk sheet with no known stand frame, and every figure that is not one of the three races (the player, the trader, the elder, the woman).
  *
  * The sheets that stand off today are frozen by name and measured height in `known-off.json`. The list only shrinks (a registered ratchet):
  * a redraw that brings a sheet within tolerance takes its name off, a sheet on the list that now fits is refused until it is taken off, a
@@ -27,6 +27,36 @@ export const KNOWN_OFF_FILE = 'docs/design/frames/race-height-2026-12-15/known-o
 export const RACE_HEIGHT: Readonly<Record<string, number>> = { human: 67.0, elf: 75.8, skeleton: 54.5 };
 export const TOLERANCE = 2;
 
+/**
+ * The walk sheets whose last frame is a stand (feet together, upright), named by looking at every one at 1:1 on 15.12: the 30.10 `_w_` sheets end on
+ * one extra stand frame after their stride cycle, the outfit sheets (5 frames) and the skeleton's on their last frame. Frame 0 of a walk sheet is often a
+ * stride, so it is not read as a height. A walk sheet not listed here has no stand frame known and is not measured (the info line says so); there is no
+ * tallest-frame rule.
+ */
+export const STAND_LAST: readonly string[] = [
+  'chars/elf_reed-walker_down',
+  'chars/elf_reed-walker_left',
+  'chars/elf_reed-walker_up',
+  'chars/elf_w_down',
+  'chars/elf_w_left',
+  'chars/elf_w_up',
+  'chars/human_digger-leathers_down',
+  'chars/human_digger-leathers_left',
+  'chars/human_digger-leathers_up',
+  'chars/human_hardened-leathers_down',
+  'chars/human_hardened-leathers_left',
+  'chars/human_hardened-leathers_up',
+  'chars/human_reed-walker_down',
+  'chars/human_reed-walker_left',
+  'chars/human_reed-walker_up',
+  'chars/human_w_down',
+  'chars/human_w_left',
+  'chars/human_w_up',
+  'chars/skeleton_reed-walker_down',
+  'chars/skeleton_reed-walker_left',
+  'chars/skeleton_reed-walker_up',
+];
+
 const VIEW: Record<string, string> = { front: 'front', down: 'front', left: 'left', back: 'back', up: 'back' };
 
 export interface RaceSheet {
@@ -34,6 +64,8 @@ export interface RaceSheet {
   race: string;
   view: string;
   kind: 'idle' | 'walk';
+  /** the frame measured: 0 for an idle clip, the last for a walk sheet */
+  frame: number;
   height: number;
 }
 
@@ -73,6 +105,10 @@ export function measureRaceSheets(root = ROOT, retired: readonly string[] = (JSO
     const walk = !s.clip && s.stride !== undefined;
     const idle = verb === 'idle';
     const race = s.clip?.race?.split('/').pop() ?? raceOfSheet(name) ?? name.slice('chars/'.length).split('_')[0] ?? '';
+    if (walk && !STAND_LAST.includes(name)) {
+      skip('walk sheets with no stand frame');
+      continue;
+    }
     if (!idle && !walk) {
       skip(s.clip ? (verb === 'carry' || verb === 'sneak' || verb === 'jog' || verb === 'run' || verb === 'slow_walk' ? `${verb} sheets` : 'action sheets') : 'figures that are not a race');
       continue;
@@ -89,8 +125,9 @@ export function measureRaceSheets(root = ROOT, retired: readonly string[] = (JSO
     }
     const png = PNG.sync.read(readFileSync(join(dir, s.file)));
     const fit = (s.clip?.fit_permille ?? 1000) / 1000;
-    const height = Math.round(opaqueHeight(png, s.w, 0, s.h, s.cols ?? s.frames ?? 1) * fit * 10) / 10;
-    out.measured.push({ name, race, view, kind: idle ? 'idle' : 'walk', height });
+    const frame = idle ? 0 : (s.frames ?? 1) - 1;
+    const height = Math.round(opaqueHeight(png, s.w, frame, s.h, s.cols ?? s.frames ?? 1) * fit * 10) / 10;
+    out.measured.push({ name, race, view, kind: idle ? 'idle' : 'walk', frame, height });
   }
   return out;
 }

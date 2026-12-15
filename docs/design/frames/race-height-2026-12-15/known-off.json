@@ -1,17 +1,16 @@
 {
-  "chars/human_w_up": 73,
-  "chars/human_w_left": 54,
-  "chars/elf_w_up": 94,
-  "chars/elf_w_left": 65,
+  "chars/human_w_up": 64,
+  "chars/elf_w_down": 79,
+  "chars/elf_w_up": 83,
+  "chars/elf_w_left": 81,
   "chars/human_idle_back": 71,
   "chars/human_idle_back_v2": 71,
   "chars/elf_idle_back": 80.6,
-  "chars/human_hardened-leathers_up": 71,
+  "chars/human_hardened-leathers_up": 72,
   "chars/human_reed-walker_up": 72,
   "chars/human_reed-walker_left": 71,
   "chars/elf_reed-walker_down": 80,
   "chars/elf_reed-walker_up": 85,
   "chars/elf_reed-walker_left": 85,
-  "chars/human_digger-leathers_up": 71,
-  "chars/skeleton_reed-walker_up": 52
+  "chars/human_digger-leathers_up": 72
 }

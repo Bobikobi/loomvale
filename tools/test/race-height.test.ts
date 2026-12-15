@@ -1,9 +1,25 @@
 import { describe, expect, test } from 'vitest';
 
-import { knownOff, measureRaceSheets, raceHeightIssues, raceHeightLine, raceHeightProblems, RACE_HEIGHT, type RaceHeights, type RaceSheet } from '../src/art/race-height.js';
+import { knownOff, STAND_LAST, measureRaceSheets, raceHeightIssues, raceHeightLine, raceHeightProblems, RACE_HEIGHT, type RaceHeights, type RaceSheet } from '../src/art/race-height.js';
 
-const sheet = (name: string, race: string, height: number, view = 'front'): RaceSheet => ({ name, race, view, kind: 'idle', height });
+const sheet = (name: string, race: string, height: number, view = 'front'): RaceSheet => ({ name, race, view, kind: 'idle', frame: 0, height });
 const heights = (...measured: RaceSheet[]): RaceHeights => ({ measured, unmeasured: {}, unknown: [] });
+
+describe('a walk sheet is read at its stand frame', () => {
+  test('a stride at frame 0 is not read as the height: the last frame is', () => {
+    const rows = measureRaceSheets().measured.filter((m) => m.kind === 'walk');
+    expect(rows.length).toBe(STAND_LAST.length);
+    const w = rows.find((m) => m.name === 'chars/human_w_left')!;
+    expect(w.frame).toBe(10);
+    expect(w.height).toBe(66);
+    expect(w.height).not.toBe(54);
+  });
+
+  test('a walk sheet that is not on the stand list is not measured', () => {
+    expect(STAND_LAST).not.toContain('chars/human_idle_left');
+    expect(Object.keys(measureRaceSheets().unmeasured)).toContain('action sheets');
+  });
+});
 
 describe('one standing height per race', () => {
   test('the numbers of DECISIONS 2026-12-14', () => {
