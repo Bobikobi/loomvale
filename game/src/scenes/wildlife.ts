@@ -228,8 +228,8 @@ export class WildLife {
     d.stride = step ? strideOn(d.stride, [x, y], now, step, baseOf(d.spr)) : undefined;
     const frame = d.stride ? creatureFrame(d.stride.poses * found.frame_ms, found) : creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick });
     d.spr.setFrame(frame).setFlipX(found.flip);
-    // a quarter of a world unit is one art pixel: the image is placed on that grid
-    const at4 = (v: number) => Math.round(v * 4) / 4;
+    // a quarter of a world unit is one art pixel: a creature's image is placed on that grid; a bird flies free of it, at the screen's pixel
+    const at4 = (v: number) => (isWildBird(kind) ? v : Math.round(v * 4) / 4);
     const bodyX = at4(creatureX(x, found, baseOf(d.spr)));
     if (flight) {
       const height = wildFlightLift(d.flight, tick, now, flightLeadMs, flight.frame_ms);

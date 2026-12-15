@@ -201,6 +201,13 @@ describe('drawn bird flight', () => {
     expect(wildFlightAt(start, 'FLEE', last, path, last, THINK_MS, 0, standingHeight)).toBeUndefined();
   });
 
+  test('a flying bird is placed at its drawn point, not on the art grid: a point between two art pixels stays between them', () => {
+    const place = wildFlightPlacement(100.13, 200.37, 2.4);
+    expect(place.ground).toEqual([100.13, 200.37]);
+    expect(place.lift).toBe(2.4);
+    expect(place.y).toBeCloseTo(197.97, 9);
+  });
+
   test('display lift leaves the target path, depth and cast baseline on the ground', () => {
     const at = wildDrawnAt(fleeing, last + THINK_MS / 4).at;
     const x = (at[0] + 0.5) * 16;

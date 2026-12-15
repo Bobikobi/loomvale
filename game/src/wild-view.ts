@@ -184,11 +184,13 @@ export function wildFlightLift(flight: WildFlight | undefined, tick: number, now
   return flight.height * rise * settle;
 }
 
-/** Place the picture on the art grid, with the depth and both shadows following its ground point. */
+/**
+ * Place the picture at its drawn point, free of the art grid: a bird moves in screen pixels (3 on the painted valley), not whole art pixels, the way the
+ * owner asked of 15.12 (the experience is 3D, the graphics are pixel art). The picture itself stays drawn in art pixels. The depth and both shadows follow its ground point.
+ */
 export function wildFlightPlacement(x: number, y: number, height: number): { y: number; depth: number; lift: number; ground: readonly [number, number] } {
-  const ground = [Math.round(x * 4) / 4, Math.round(y * 4) / 4] as const;
-  const lift = Math.round(height * 4) / 4;
-  return { y: ground[1] - lift, depth: Math.round(y), lift, ground };
+  const ground = [x, y] as const;
+  return { y: y - height, depth: Math.round(y), lift: height, ground };
 }
 
 /** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
