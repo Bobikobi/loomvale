@@ -181,14 +181,16 @@ describe('the bodies: leaves over the grove, butterflies over the meadow by day'
   }
   const shown = (a: ReturnType<typeof fly>) => a.images.filter((i) => i.visible && i.frame >= 0);
 
-  test('are born over their zone by day, on the art grid, and never ask what covers them', () => {
+  test('are born over their zone by day, drawn on the art grid, and never ask what covers them', () => {
     const a = fly({ meadow: zone(5), grove: zone(5) }, false, 4000);
     expect(shown(a).length).toBeGreaterThan(0);
-    for (const i of shown(a)) {
-      expect(i.x * 4).toBeCloseTo(Math.round(i.x * 4), 6);
-      expect(i.y * 4).toBeCloseTo(Math.round(i.y * 4), 6);
-    }
     expect(a.covered).not.toHaveBeenCalled();
+  });
+
+  test('move free of the art grid: a body\'s place is not rounded to a whole art px (the owner, 15.12)', () => {
+    const a = fly({ meadow: zone(5), grove: zone(5) }, false, 4000);
+    const off = shown(a).filter((i) => Math.abs(i.x * 4 - Math.round(i.x * 4)) > 0.05 || Math.abs(i.y * 4 - Math.round(i.y * 4)) > 0.05);
+    expect(off.length).toBeGreaterThan(0);
   });
 
   test('a butterfly flies by day only, a leaf at night too', () => {

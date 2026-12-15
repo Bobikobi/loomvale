@@ -346,7 +346,7 @@ export class PaintedAir {
     for (const b of this.bodies) this.drawBody(b, time, night, zones);
   }
 
-  /** a body: a kit sprite on the art grid, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
+  /** a body: a kit sprite drawn on the art grid and placed at the screen's pixel, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
   private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, zones: AirNow['zones']): void {
     const zone = zones?.[spec.zone];
     // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
@@ -368,8 +368,8 @@ export class PaintedAir {
       img
         .setFrame(now.frame)
         .setFlipX(now.flip)
-        // on the art grid: a body never sits between two art px
-        .setPosition(Math.round(now.x * ART) / ART, Math.round(now.y * ART) / ART)
+        // free of the art grid: the picture is drawn in art px, but its place moves at the screen's pixel (3 on the valley), the owner's rule of 15.12
+        .setPosition(now.x, now.y)
         // a wing-beat narrows the body to whole art px, never to a fraction of one
         .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
         .setAlpha(now.alpha)
