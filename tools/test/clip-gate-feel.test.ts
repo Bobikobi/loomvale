@@ -48,6 +48,19 @@ describe('feel-frame-time', () => {
     expect(c.value).toMatchObject({ max_ms: 80, over_50ms: 1 });
     expect(c.note).toContain('80');
   });
+  test('the printed number and the verdict agree: every interval 16.74 ms prints 16.74 and fails', () => {
+    const log = route(() => 0, []);
+    log.frames = Array.from({ length: 60 }, (_, i) => ({ t_ms: i * 16.74, x_art: 0, y_art: 0, pose: 'p0', view: 'right' }));
+    const c = feelOf(log, 'feel-frame-time');
+    expect(c.pass).toBe(false);
+    expect(c.value).toMatchObject({ p90_ms: 16.74 });
+  });
+  test('worst_at_ms is the late frame of the slow interval', () => {
+    const c = feelOf(steady(63.3), 'feel-frame-time');
+    const late = steady(63.3).frames[61]!.t_ms;
+    expect(c.value).toMatchObject({ worst_at_ms: late });
+    expect(c.note).toContain(`t=${late}`);
+  });
   test('a stepped recording fails with its own message', () => {
     const c = feelOf({ ...steady(), realtime: false }, 'feel-frame-time');
     expect(c.pass).toBe(false);
@@ -72,6 +85,38 @@ describe('feel-set-off-stop', () => {
     const c = feelOf(walk(100, 31), 'feel-set-off-stop');
     expect(c.pass).toBe(false);
     expect((c.value as Value).stop_ms).toBeGreaterThan(120);
+  });
+  // a walk from `down` (ramp 100 ms to 90%, then full pace) until `fall0`, then a fall over 8 steps of 10 ms; `end` ends the log
+  const pace = (down: number, fall0: number, ramp = 100) => (t: number) => (t < down ? 0 : t < fall0 ? Math.min(PACE, (0.9 * PACE * (t - down)) / ramp) : PACE * Math.max(0, 1 - (t - fall0) / 10 / 8));
+  const press = (t_ms: number, phase: 'down' | 'up'): FeelLog['inputs'][number] => ({ t_ms, kind: 'key', phase });
+  test('a key pressed while she is walking is not a set-off', () => {
+    const c = feelOf(route(pace(200, 1000), [press(200, 'down'), press(800, 'down'), press(1000, 'up')]), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ set_off_ms: 100, set_off_presses: 1, set_off_found: 1, downs: 2, stop_ms: 80 });
+    expect(c.pass).toBe(true);
+  });
+  test('a key released while she keeps walking has no stop of its own', () => {
+    const c = feelOf(route(pace(200, 1900), [press(200, 'down'), press(820, 'up')], {}, 10, 2400), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ stop_presses: 1, stop_found: 0, stop_ms: null });
+    expect(c.pass).toBe(false);
+    expect(c.note).toContain('fewer found than pressed');
+  });
+  test('a tap that never reaches full pace does not borrow the next press\'s set-off', () => {
+    const tap = (t: number) => (t > 200 && t <= 300 ? 30 : t < 600 ? 0 : pace(600, 1000)(t));
+    const c = feelOf(route(tap, [press(200, 'down'), press(300, 'up'), press(600, 'down'), press(1000, 'up')]), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ set_off_presses: 2, set_off_found: 1, stop_presses: 1, stop_found: 1 });
+    expect(c.pass).toBe(false);
+    expect(c.note).toContain('set-off for 1 of 2');
+  });
+  test('a set-off later than 1000 ms is not found', () => {
+    const c = feelOf(route(pace(100, 5000, 1100), [press(100, 'down'), press(1900, 'up')], {}, 10, 2400), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ set_off_presses: 1, set_off_found: 0, set_off_ms: null });
+    expect(c.pass).toBe(false);
+  });
+  test('a log that ends inside the 100 ms window does not count its last frame', () => {
+    const slow = (t: number) => (t <= 1180 ? PACE : t === 1190 ? 50 : 5);
+    const c = feelOf(route(slow, [press(0, 'down'), press(1150, 'up')]), 'feel-set-off-stop');
+    expect(c.value).toMatchObject({ stop_found: 0, stop_ms: null });
+    expect(c.pass).toBe(false);
   });
   test('no down and up pair fails', () => {
     expect(feelOf({ ...walk(100, 8), inputs: [] }, 'feel-set-off-stop')).toMatchObject({ pass: false, value: expect.stringContaining('pair') });
@@ -136,7 +181,7 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     const log = steady();
     log.frames = log.frames.map((f, i) => ({ ...f, t_ms: i * 16.66666 }));
     const out = checkFeel(JSON.stringify(log));
-    expect(out.checks.find((c) => c.id === 'feel-frame-time')!.value).toMatchObject({ p50_ms: 16.7 });
+    expect(out.checks.find((c) => c.id === 'feel-frame-time')!.value).toMatchObject({ p50_ms: 16.67 });
     expect((out.feel['feel-frame-time'] as Value).p50_ms).toBeCloseTo(16.66666, 5);
   });
 });
@@ -155,7 +200,10 @@ describe('feel-facing-8', () => {
 
 describe('a malformed log', () => {
   const bad = ['not json', '[]', '{"frames": 3}', JSON.stringify({ ...walk(100, 8), frames: [{ t_ms: null, x_art: 0, y_art: 0 }] }),
-    JSON.stringify({ ...walk(100, 8), frames: [{ t_ms: 5, x_art: 0, y_art: 0 }, { t_ms: 5, x_art: 0, y_art: 0 }] }), JSON.stringify({ ...walk(100, 8), pace_art_px_per_s: 'fast' })];
+    JSON.stringify({ ...walk(100, 8), frames: [{ t_ms: 5, x_art: 0, y_art: 0 }, { t_ms: 5, x_art: 0, y_art: 0 }] }), JSON.stringify({ ...walk(100, 8), pace_art_px_per_s: 'fast' }),
+    JSON.stringify({ ...walk(100, 8), inputs: [{ t_ms: 250, kind: 'pointer', phase: 'down' }] }), JSON.stringify({ ...walk(100, 8), inputs: [{ t_ms: 250, kind: 'key', phase: 'hover' }] }),
+    JSON.stringify({ ...walk(100, 8), inputs: [{ t_ms: 250, phase: 'down' }] }), JSON.stringify({ ...walk(100, 8), pace_art_px_per_s: 0 }),
+    JSON.stringify({ ...walk(100, 8), standing_h_art_px: 0 }), JSON.stringify({ ...walk(100, 8), screen_h_px: -5 })];
   test.each(bad)('fails every feel line with one message: %s', (text) => {
     const { checks } = checkFeel(text);
     expect(checks.map((c) => c.id)).toEqual([...FEEL_IDS]);
@@ -175,8 +223,16 @@ describe('the flag', () => {
       err.mockRestore();
     }
   };
-  test('a derived cut with --feel is a usage error', () => {
-    expect(quiet(['cut.mp4', '--derived-from', 'parent.mp4', '--crop', '0,0,10,10', '--feel', 'log.json'])).toBe(2);
+  test('a derived cut with --feel is a usage error, and the guard says so', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(main(['cut.mp4', '--derived-from', 'parent.mp4', '--crop', '0,0,10,10', '--feel', 'log.json'])).toBe(2);
+      expect(err.mock.calls.flat().join('\n')).toContain('--feel belongs to a clip of its own');
+    } finally {
+      log.mockRestore();
+      err.mockRestore();
+    }
   });
   const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
   describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not on PATH)', () => {
@@ -201,6 +257,9 @@ describe('the flag', () => {
       expect(JSON.stringify(rest)).toBe(JSON.stringify(JSON.parse(plain)));
       expect(feel).toBeDefined();
       expect(quiet([clip, '--body', 'none', '--feel', join(dir, 'nowhere.json')])).toBe(2);
+      writeFileSync(logFile, JSON.stringify({ ...walk(100, 8), inputs: [{ t_ms: 250, kind: 'pointer', phase: 'down' }] }));
+      expect(quiet([clip, '--body', 'none', '--feel', logFile])).toBe(1);
+      expect(record(clip).feel).toEqual({ error: 'inputs[0].kind is not key or drag' });
     }, 60_000);
   });
 });

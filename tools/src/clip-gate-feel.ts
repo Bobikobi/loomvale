@@ -13,12 +13,15 @@
  *   inputs[]            { t_ms, kind: key|drag, phase: down|up }: the injected inputs
  *   pace_art_px_per_s   the full walking pace the route was driven at
  *   headings[]?         { t_ms, heading_deg, facing_deg }
- * A malformed log (not JSON, frames not an array, a non-finite number, t_ms not increasing) fails every feel line with one message.
+ * A malformed log (not JSON, frames not an array, a non-finite number, an input kind other than key/drag or phase other than down/up, a pace or height not above 0, t_ms not increasing) fails every feel line with one message.
  *
  * Speed is the frame-to-frame ground speed. A set-off (stop) counts at the first frame from which the speed stays at 90% of the pace
- * (under 10%) through the next 100 ms, so one lucky frame does not stand for it. Bars (a line that holds none prints INFO with its
+ * (under 10%) through the next 100 ms (a frame whose 100 ms runs past the log's end does not count), so one lucky frame does not stand for it.
+ * Each is tied to its own press: a key down counts only when she stood the frame before (under 10% of the pace), a key up only when she was at
+ * pace (90% or more); each search ends at the next input or after 1000 ms; fewer set-offs/stops found than counted presses fails the line with a note.
+ * The log does not say which key it was, so a key released while another is held and she keeps walking is a press with no stop. Bars (a line that holds none prints INFO with its
  * proposed bar; it becomes a bar in the pull request that lands its mend): frame time and set-off/stop hold now; the rest print.
- * Percentiles are nearest-rank. Print rounds ms to 0.1 and ratios to 0.001; the record's `feel` keeps the raw numbers.
+ * Percentiles are nearest-rank. Print rounds ms to 0.01 and ratios to 0.001; the record's `feel` keeps the raw numbers.
  */
 import type { Check } from './clip-gate.js';
 
@@ -61,9 +64,9 @@ const pct = (xs: number[], p: number): number => {
 };
 const median = (xs: number[]): number => pct(xs, 0.5);
 const round = (n: number, step: number): number => Math.round(n / step) * step;
-/** Print rounding: a key ending `_ms` to 0.1, any other number to 0.001. */
+/** Print rounding: a key ending `_ms` to 0.01, any other number to 0.001. */
 const printed = (v: unknown, key = ''): unknown => {
-  if (typeof v === 'number') return Number(round(v, key.endsWith('_ms') ? 0.1 : 0.001).toFixed(3));
+  if (typeof v === 'number') return Number(round(v, key.endsWith('_ms') ? 0.01 : 0.001).toFixed(3));
   if (Array.isArray(v)) return v.map((x) => printed(x, key));
   if (v !== null && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, printed(x, k)]));
   return v;
@@ -80,6 +83,7 @@ function parse(text: string): { log: Partial<FeelLog> } | { error: string } {
   if (log === null || typeof log !== 'object' || Array.isArray(log)) return { error: 'the feel log is not an object' };
   const l = log as Record<string, unknown>;
   for (const k of ['load_avg', 'screen_h_px', 'standing_h_art_px', 'pace_art_px_per_s']) if (l[k] !== undefined && !num(l[k])) return { error: `${k} is not a finite number` };
+  for (const k of ['screen_h_px', 'standing_h_art_px', 'pace_art_px_per_s']) if (l[k] !== undefined && !((l[k] as number) > 0)) return { error: `${k} is not greater than 0` };
   if (l.realtime !== undefined && typeof l.realtime !== 'boolean') return { error: 'realtime is not a boolean' };
   const list = (k: string, fields: string[]): string | undefined => {
     if (l[k] === undefined) return undefined;
@@ -91,7 +95,14 @@ function parse(text: string): { log: Partial<FeelLog> } | { error: string } {
     }
     return undefined;
   };
-  const bad = list('frames', ['t_ms', 'x_art', 'y_art']) ?? list('inputs', ['t_ms']) ?? list('headings', ['t_ms', 'heading_deg', 'facing_deg']);
+  const kinds = (inputs: unknown): string | undefined => {
+    for (const [i, row] of ((inputs as Record<string, unknown>[] | undefined) ?? []).entries()) {
+      if (row.kind !== 'key' && row.kind !== 'drag') return `inputs[${i}].kind is not key or drag`;
+      if (row.phase !== 'down' && row.phase !== 'up') return `inputs[${i}].phase is not down or up`;
+    }
+    return undefined;
+  };
+  const bad = list('frames', ['t_ms', 'x_art', 'y_art']) ?? list('inputs', ['t_ms']) ?? kinds(l.inputs) ?? list('headings', ['t_ms', 'heading_deg', 'facing_deg']);
   if (bad) return { error: bad };
   const t = ((l.frames as FeelFrame[] | undefined) ?? []).map((f) => f.t_ms);
   for (let i = 1; i < t.length; i++) if (!(t[i]! > t[i - 1]!)) return { error: `frames[${i}].t_ms does not increase (${t[i - 1]} then ${t[i]})` };
@@ -101,10 +112,15 @@ function parse(text: string): { log: Partial<FeelLog> } | { error: string } {
 /** Frame-to-frame ground speed, art px per second; the first frame has none (0). */
 const speeds = (frames: FeelFrame[]): number[] => frames.map((f, i) => (i === 0 ? 0 : Math.hypot(f.x_art - frames[i - 1]!.x_art, f.y_art - frames[i - 1]!.y_art) / ((f.t_ms - frames[i - 1]!.t_ms) / 1000)));
 
-/** The ms from `at` to the first frame (at or after it) from which every speed in the next 100 ms satisfies `holds`; undefined when none. */
-function settle(frames: FeelFrame[], v: number[], at: number, holds: (s: number) => boolean): number | undefined {
+/**
+ * The ms from `at` to the first frame (at or after it, before `until`) from which every speed in the next 100 ms satisfies `holds`; undefined
+ * when none. A frame whose 100 ms runs past the log's last frame is skipped: the log did not see the window out.
+ */
+function settle(frames: FeelFrame[], v: number[], at: number, until: number, holds: (s: number) => boolean): number | undefined {
+  const last = frames.at(-1)?.t_ms ?? 0;
   for (let i = 0; i < frames.length; i++) {
     if (frames[i]!.t_ms < at) continue;
+    if (frames[i]!.t_ms >= until || last < frames[i]!.t_ms + WINDOW_MS) break;
     let ok = true;
     for (let k = i; k < frames.length && frames[k]!.t_ms <= frames[i]!.t_ms + WINDOW_MS; k++) if (!holds(v[k]!)) ok = false;
     if (ok) return frames[i]!.t_ms - at;
@@ -161,7 +177,7 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     else {
       const dt = frames.slice(1).map((f, i) => f.t_ms - frames[i]!.t_ms);
       const worst = dt.indexOf(Math.max(...dt));
-      const raw = { p50_ms: median(dt), p90_ms: pct(dt, 0.9), p99_ms: pct(dt, 0.99), max_ms: dt[worst]!, over_50ms: dt.filter((d) => d > 50 + EPS).length, load_avg: log.load_avg, worst_at_ms: frames[worst]!.t_ms };
+      const raw = { p50_ms: median(dt), p90_ms: pct(dt, 0.9), p99_ms: pct(dt, 0.99), max_ms: dt[worst]!, over_50ms: dt.filter((d) => d > 50 + EPS).length, load_avg: log.load_avg, worst_at_ms: frames[worst + 1]!.t_ms };
       feel['feel-frame-time'] = raw;
       const pass = raw.p90_ms <= 16.7 + EPS && raw.p99_ms <= 33 + EPS && raw.over_50ms === 0;
       checks.push(done('feel-frame-time', pass, printed(raw), bar, pass ? undefined : `the slowest frame took ${printed(raw.max_ms, '_ms')} ms, at t=${printed(raw.worst_at_ms, '_ms')} ms`));
@@ -194,17 +210,24 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     const gone = missing('feel-set-off-stop', bar, 'inputs', 'frames', 'pace_art_px_per_s');
     if (gone) checks.push(gone);
     else {
-      const first = (inputs: FeelInput[], holds: (s: number) => boolean) => inputs.map((i) => settle(frames, v, i.t_ms, holds)).filter((x): x is number => x !== undefined);
-      const downs = log.inputs!.filter((i) => i.phase === 'down');
-      const ups = log.inputs!.filter((i) => i.phase === 'up');
-      const on = first(downs, (s) => s >= 0.9 * pace - EPS);
-      const off = first(ups, (s) => s < 0.1 * pace);
+      const inputs = log.inputs!;
+      const before = (t: number) => Math.max(0, frames.findLastIndex((f) => f.t_ms <= t));
+      const endOf = (t: number) => Math.min(t + NO_RESPONSE_MS, ...inputs.filter((i) => i.t_ms > t).map((i) => i.t_ms));
+      const first = (presses: FeelInput[], holds: (s: number) => boolean) => presses.map((i) => settle(frames, v, i.t_ms, endOf(i.t_ms), holds)).filter((x): x is number => x !== undefined);
+      const downs = inputs.filter((i) => i.phase === 'down');
+      const ups = inputs.filter((i) => i.phase === 'up');
+      const fromRest = downs.filter((i) => v[before(i.t_ms)]! < 0.1 * pace);
+      const atPace = ups.filter((i) => v[before(i.t_ms)]! >= 0.9 * pace - EPS);
+      const on = first(fromRest, (s) => s >= 0.9 * pace - EPS);
+      const off = first(atPace, (s) => s < 0.1 * pace);
       if (downs.length === 0 || ups.length === 0) checks.push(done('feel-set-off-stop', false, 'no key down and up pair in the feel log', bar));
       else {
-        const raw = { set_off_ms: on.length ? median(on) : null, stop_ms: off.length ? median(off) : null, downs: downs.length, ups: ups.length, set_off_found: on.length, stop_found: off.length };
+        const raw = { set_off_ms: on.length ? median(on) : null, stop_ms: off.length ? median(off) : null, downs: downs.length, ups: ups.length, set_off_presses: fromRest.length, stop_presses: atPace.length, set_off_found: on.length, stop_found: off.length };
         feel['feel-set-off-stop'] = raw;
-        const pass = raw.set_off_ms !== null && raw.stop_ms !== null && raw.set_off_ms >= 50 - EPS && raw.set_off_ms <= 150 + EPS && raw.stop_ms >= 50 - EPS && raw.stop_ms <= 120 + EPS;
-        checks.push(done('feel-set-off-stop', pass, printed(raw), bar));
+        const all = fromRest.length > 0 && atPace.length > 0 && on.length === fromRest.length && off.length === atPace.length;
+        const pass = all && raw.set_off_ms !== null && raw.stop_ms !== null && raw.set_off_ms >= 50 - EPS && raw.set_off_ms <= 150 + EPS && raw.stop_ms >= 50 - EPS && raw.stop_ms <= 120 + EPS;
+        const note = all ? undefined : `fewer found than pressed: set-off for ${on.length} of ${fromRest.length} key down(s) from standing, stop for ${off.length} of ${atPace.length} key up(s) at pace (a search ends at the next input or after ${NO_RESPONSE_MS} ms)`;
+        checks.push(done('feel-set-off-stop', pass, printed(raw), bar, note));
       }
     }
   }
