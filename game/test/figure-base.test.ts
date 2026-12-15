@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Bundle, PublicState } from '@game/kernel';
 import { loadBases, raceOfSheet } from '../../tools/src/kit/bases';
-import { BASE_FRAME, ownFigure, standSheet } from '../src/figure-base';
+import { BASE_FRAME, ownFigure, raceFigure, standSheet } from '../src/figure-base';
 
 const PREFIX = 'core/base-kit:';
 const data = loadBases();
@@ -53,5 +53,31 @@ describe("a window's picture of the player is the one the world draws at rest", 
   test('the walk sheet at rest off the painted page, and for the other look of a race', () => {
     expect(ownFigure(bundle, state(0), false, '')).toEqual({ ref: `${PREFIX}chars/elf_down`, frame: 15 });
     expect(ownFigure(bundle, state(1), true, '')).toEqual({ ref: `${PREFIX}chars/elf_w_down`, frame: 15 });
+  });
+});
+
+describe('the race window draws each race by the same rule', () => {
+  test('every race of the real bundle gets, in the window, the sheet and frame the valley stands on', async () => {
+    const { loadBundle } = await import('../../tools/test/helpers/world');
+    const b = loadBundle();
+    for (const [id, race] of Object.entries(b.races)) {
+      const asked = { player: { race: id, look: 0, worn: {} } } as unknown as PublicState;
+      expect(raceFigure(b, id, 0, true, ''), id).toEqual(ownFigure(b, asked, true, ''));
+      expect(raceFigure(b, id, 0, true, '').ref in b.sprites, `${id}: the sheet exists`).toBe(true);
+      expect(raceFigure(b, id, 0, true, '').ref, `${id}: the base body, not the retired walk sheet ${race.sprite}`).toBe(standSheet(race.sprite, 'down')?.key ?? race.sprite);
+      // off the painted page the walk sheet stands, as the world draws it there
+      expect(raceFigure(b, id, 0, false, '').ref, `${id}: unpainted`).toBe(race.sprite);
+    }
+  });
+
+  test('the other look of a race and a race with no sheet', () => {
+    const stride = { frames: 16, stride: {} };
+    const bundle = {
+      races: { 'core/elf': { sprite: `${PREFIX}chars/elf_down`, sprite_alt: `${PREFIX}chars/elf_w_down` }, 'core/none': {} },
+      sprites: { [`${PREFIX}chars/elf_down`]: stride, [`${PREFIX}chars/elf_w_down`]: stride, [`${PREFIX}chars/elf_hit_front`]: { frames: 45 } },
+      items: {},
+    } as unknown as Bundle;
+    expect(raceFigure(bundle, 'core/elf', 1, true, '')).toEqual({ ref: `${PREFIX}chars/elf_w_down`, frame: 15 });
+    expect(raceFigure(bundle, 'core/none', 0, true, '')).toEqual({ ref: '', frame: 0 });
   });
 });
