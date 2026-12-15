@@ -2,13 +2,13 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 497,
-  "in game": 249,
-  "draft only": 64,
-  "missing": 184,
+  "in game": 253,
+  "draft only": 72,
+  "missing": 172,
   "asked": 362,
-  "askedMissing": 91
+  "askedMissing": 79
  },
- "tagged_drafts": 14683,
+ "tagged_drafts": 14699,
  "required": [
   {
    "gap": "B4",
@@ -159,8 +159,8 @@
    "body": "crow",
    "verb": "alert",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -247,8 +247,8 @@
    "body": "crow",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -8139,33 +8139,33 @@
      "body": "crow",
      "verb": "run",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "run",
      "view": "back",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "run",
      "view": "side",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -8215,33 +8215,33 @@
      "body": "crow",
      "verb": "alert",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "alert",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_back.png",
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "alert",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_left.png",
+     "takes": 1,
      "groups": []
     },
     {
@@ -8314,33 +8314,33 @@
      "body": "crow",
      "verb": "graze",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "graze",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_graze_back.png",
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_graze_left.png",
+     "takes": 1,
      "groups": []
     }
    ]
@@ -9069,33 +9069,33 @@
      "body": "sparrow",
      "verb": "run",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "run",
      "view": "back",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "run",
      "view": "side",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
