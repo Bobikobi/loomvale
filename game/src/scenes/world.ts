@@ -113,6 +113,7 @@ import { campAir, fireAir, glintAir, type AirSource } from '../air-core';
 import { natureAt, soundscape } from '../soundscape';
 import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
+import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
@@ -692,6 +693,8 @@ export class WorldScene extends Phaser.Scene {
   /** the threat telegraph's far and near beats, and its drawn bites (NEXT.md 12 c); made with the session's bundle */
   private telegraph: Telegraph | undefined;
   private bites: Bites | undefined;
+  /** the valley's fight on the night wolf: a client-local overlay, nothing it changes is saved or sent (fight-on.ts); none while `combat.enabled` is 0 */
+  private fightOn: FightOn | undefined;
   /** the leap's eye trail is drawn on one layer, cleared each frame (`trailEye`) */
   private trailGfx: Phaser.GameObjects.Graphics | undefined;
   /** the shadow casters of the drawn wolves, by their image: a leap raises the body and the shadow stays down (`Caster.lift`) */
@@ -875,7 +878,7 @@ export class WorldScene extends Phaser.Scene {
     cam.on(Phaser.Cameras.Scene2D.Events.POST_RENDER, () => {
       const reduced = document.documentElement.dataset.motion === 'reduced';
       if (this.fightWords.active) this.fightWords.update(performance.now(), reduced);
-      if (this.foeBars.active) this.foeBars.update(performance.now(), this.session?.state.player.fight?.foe, reduced);
+      if (this.foeBars.active) this.foeBars.update(performance.now(), this.fightOn?.foe ?? this.session?.state.player.fight?.foe, reduced);
     });
     cam.setBounds(0, 0, this.b.map.width * T, this.b.map.height * T);
     app.painted?.frame(cam);
@@ -2766,6 +2769,8 @@ export class WorldScene extends Phaser.Scene {
     this.lastAt = [...session.pos];
     this.telegraph = new Telegraph(this.b);
     this.bites = new Bites(this.b);
+    this.fightOn?.dispose();
+    this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
     this.unbind = [
       session.on('busy', ({ verb, ms }) => {
         this.busyFrom = session.tick;
@@ -3048,6 +3053,25 @@ export class WorldScene extends Phaser.Scene {
     this.showPlayer(shown.found.key, shown.frame, shown.found.flip);
   }
 
+  /**
+   * One frame of the valley's fight: the host (fight-on.ts) steps the kernel's fight over a private copy of her state, and what it tells goes
+   * through the layers a told fight reaches: the blow's sound and flash, her clip, the words and the bar; a bite of the wolf's also starts
+   * its drawn leap. Display only: her saved state is never written.
+   */
+  private fightFrame(s: GameSession): void {
+    const fo = this.fightOn;
+    if (!fo) return;
+    const events = fo.frame(s.state, s.tick);
+    if (events.length === 0) return;
+    const now = performance.now();
+    this.hitBeat(events);
+    this.fightClips(events);
+    this.fightEffects(events);
+    this.fightWords.play(events, now);
+    this.foeBars.play(events, now);
+    for (const e of events) if (e.e === 'hit' && e.striker.side === 'foe') this.leap(e.striker.id);
+  }
+
   /** The player's figure answers each outcome of the fight (#726) with the clip of its kind: display only, the kernel has already told it. */
   private fightClips(events: readonly GameEvent[]): void {
     for (const e of events) {
@@ -3258,6 +3282,7 @@ export class WorldScene extends Phaser.Scene {
     const real = Math.min(LONGEST_FRAME_MS, this.game.loop.rawDelta);
     s.advance(real);
     app.painted?.afterAdvance(s.tick);
+    this.fightFrame(s);
     const clears = this.drawMist(s, real);
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
@@ -5960,6 +5985,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (this.room) return this.room.interact();
     if (!s || !this.canControl(s)) return;
+    // a wolf in the fight: the button strikes toward the way she faces, and the kernel decides whether it reaches
+    if (this.fightOn?.strike(facingStep(s.facing))) return;
     this.target(s)?.run();
   }
 

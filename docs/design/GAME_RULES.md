@@ -432,6 +432,10 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   after the server and the presence relay. The start outfit carries no
   weapon (decision 42 of 22.10), and the road thieves of the boards entry
   wait for the fight.
+  **The one fight (the owner, 15.12): "the valley has one fight from the next
+  release, the axe against the wolf at night; the demo's other dangers stay
+  the hour and what the player eats."** `combat.enabled` is 1; the fight is a
+  client-local overlay on the night wolf, and a fight leaves no saved trace.
 
 - **G47 A watched road is a rule the eyes can read.** A predator that rounds
   after dark walks a closed loop at one pace, its place set by the clock; it
