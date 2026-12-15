@@ -110,7 +110,7 @@ describe('the rule as CI runs it', () => {
         cwd: dir,
         input: diff,
         encoding: 'utf8',
-        env: { ...process.env, BASE: 'develop', HEAD_REF: 'work', HEAD_REPOSITORY: 'a/b', GITHUB_REPOSITORY: 'a/b', PR_BODY: body },
+        env: { ...process.env, BASE: 'develop', HEAD_REF: 'work', HEAD_REPOSITORY: 'a/b', GITHUB_REPOSITORY: 'a/b', PR_NUMBER: '7', PR_BODY: `${body}\nCode review: high #7 - clean` },
       });
       return { status: result.status, out: result.stdout + result.stderr };
     } finally {

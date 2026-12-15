@@ -4,8 +4,8 @@ import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { decide, labelled, parseNameStatus, treeForm, PLAYER_EYE_CLIPS, PRIVACY_PATHS } from '../src/pr-rules';
+import { afterAll, describe, expect, it } from 'vitest';
+import { decide, labelled, parseNameStatus, reviewExempt, treeForm, CODE_PATHS, CODE_REVIEW_ENFORCED_FROM, PLAYER_EYE_CLIPS, PRIVACY_PATHS, SECURITY_PATHS } from '../src/pr-rules';
 
 const quest = { status: 'M', path: 'content/core/quests/first-fire.json' };
 const sprite = { status: 'A', path: 'content/kit/core/props/stool.png' };
@@ -15,7 +15,7 @@ const blink = { status: 'A', path: 'content/kit/core/chars/elder_blink.png' };
 const lift = { status: 'M', path: 'content/kit/core/chars/human_lift_left.png' };
 const world = 'Player eye: pass';
 /** a file that stores personal data (the developers' sign-in), and the page that describes it */
-const signIn = { status: 'M', path: 'web/src/dev/auth.ts' };
+const signIn = { status: 'M', path: 'schema/src/s1.ts' };
 const policyPage = { status: 'M', path: 'web/src/pages/privacy/index.astro' };
 /** every body owes the tree line, so the bodies below that should pass carry it */
 const tree = 'Tree: none: a test body, nothing a player grows in';
@@ -44,7 +44,7 @@ describe('the body rule script', () => {
       if (status === 0) {
         expect(stdout).toBe('::notice::Release pull request. Each change carried its own lines when it entered develop.\n');
       } else {
-        expect(stdout.split('\n')[0]).toBe('quest files changed: 1; story files changed: 1; pictures added under content/kit/: 1; player-eye pictures: 1; privacy files: 0; tree line: missing');
+        expect(stdout.split('\n')[0]).toBe('quest files changed: 1; story files changed: 1; pictures added under content/kit/: 1; player-eye pictures: 1; privacy files: 0; code files: 0; security files: 0; tree line: missing');
         expect(stdout.match(/^::error::/gm)).toHaveLength(4);
         expect(stdout.match(/^::warning::/gm)).toHaveLength(1);
       }
@@ -221,8 +221,12 @@ describe('reading', () => {
   it('reads git name-status, a rename by its new path', () => {
     expect(parseNameStatus('M\ta.json\nR100\told.png\tnew.png\n')).toEqual([
       { status: 'M', path: 'a.json' },
-      { status: 'R100', path: 'new.png' },
+      { status: 'R100', path: 'new.png', from: 'old.png' },
     ]);
+  });
+  it('finds a written line below an untouched placeholder of the same label', () => {
+    expect(labelled('Code review: <low | medium>\nCode review: high #3 - clean', 'Code review')).toBe('high #3 - clean');
+    expect(labelled('Code review: <low | medium>', 'Code review')).toBeUndefined();
   });
 });
 
@@ -272,7 +276,7 @@ describe('the privacy review notice (public #995)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pr-rules-privacy-'));
     const diff = join(dir, 'diff');
     const report = join(dir, 'report');
-    writeFileSync(diff, `M\t${signIn.path}\n`);
+    writeFileSync(diff, 'M\tdocs/legal/DATA_INVENTORY.md\n');
     const input = openSync(diff, 'r');
     const output = openSync(report, 'w');
     try {
@@ -296,3 +300,264 @@ describe('the privacy review notice (public #995)', () => {
   });
 });
 
+
+describe('the code review and security review lines (track #1385)', () => {
+  const code = { status: 'M', path: 'tools/src/pr-rules.ts' };
+  const workflow = { status: 'M', path: '.github/workflows/pr-triggers.yml' };
+  const before = new Date('2026-12-21T23:59:59Z');
+  const onTheDay = new Date('2026-12-22T00:00:00Z');
+  const line = 'Code review: high #1400 - one finding fixed, none left';
+  const sec = 'Security review: no findings, the route checks the session first';
+  const run = (changes: { status: string; path: string }[], body: string, now = before, extra: { prNumber?: number; exempt?: boolean } = {}) =>
+    decide(changes, `${body}\n${tree}`, { prNumber: 1400, now, ...extra });
+
+  it('names the day the warning turns into a failure', () => {
+    expect(CODE_REVIEW_ENFORCED_FROM).toBe('2026-12-22');
+  });
+
+  describe('Code review: which changes owe it', () => {
+    it.each([
+      'game/src/scene.ts',
+      'kernel/src/step.ts',
+      'server/src/index.ts',
+      'web/src/components/Nav.tsx',
+      'tools/src/pr-rules.ts',
+      'web/src/lib/x.js',
+      'tools/src/x.mjs',
+      'tools/src/x.py',
+    ])('is owed by %s', (path) => {
+      expect(run([{ status: 'M', path }], '').warnings.join()).toMatch(/Code review/);
+      expect(run([{ status: 'A', path }], '').code).toEqual([path]);
+    });
+    it.each([
+      'tools/test/pr-rules.test.ts',
+      'game/test/scene.test.ts',
+      'docs/team/PARALLEL.md',
+      'AGENTS.md',
+      'content/core/items/stick.json',
+      'schema/json/item.schema.json',
+      'content/values.lock.json',
+      'web/src/pages/index.astro',
+      'game/src/data.json',
+      'xgame/src/a.ts',
+      'tools/src/readme.md',
+    ])('is not owed by %s', (path) => {
+      const v = run([{ status: 'M', path }], '');
+      expect(v.code).toEqual([]);
+      expect(v.warnings).toEqual([]);
+      expect(v.problems).toEqual([]);
+    });
+    it('is not owed by a deleted code file, but a renamed one counts by its new path', () => {
+      expect(run([{ status: 'D', path: 'tools/src/old.ts' }], '').code).toEqual([]);
+      expect(run(parseNameStatus('R100\ttools/src/old.ts\ttools/src/new.ts\n'), '').code).toEqual(['tools/src/new.ts']);
+    });
+    it('holds a path list that stays on source files', () => {
+      expect(CODE_PATHS.test('tools/src/pr-rules.ts')).toBe(true);
+      expect(CODE_PATHS.test('tools/test/pr-rules.test.ts')).toBe(false);
+    });
+  });
+
+  describe('Code review: the line', () => {
+    it('is met by a level, this pull request\'s number and an outcome', () => {
+      for (const level of ['low', 'medium', 'high', 'xhigh', 'High']) {
+        const v = run([code], `Code review: ${level} #1400 - clean`, onTheDay);
+        expect(v.problems, level).toEqual([]);
+        expect(v.warnings, level).toEqual([]);
+      }
+    });
+    it('is a warning before 22 December', () => {
+      const v = run([code], '', before);
+      expect(v.problems).toEqual([]);
+      expect(v.warnings).toHaveLength(1);
+      expect(v.warnings[0]).toMatch(/Code review: <low \| medium \| high \| xhigh> #<this pull request's number> - <outcome>/);
+      expect(v.warnings[0]).toMatch(/Code review: high #1400 - /);
+      expect(v.warnings[0]).toMatch(/warning until 2026-12-22/);
+      expect(v.warnings[0]).toMatch(/tools\/src\/pr-rules\.ts/);
+    });
+    it('is a problem on 22 December and after', () => {
+      for (const day of [onTheDay, new Date('2027-03-01T12:00:00Z')]) {
+        const v = run([code], '', day);
+        expect(v.warnings).toEqual([]);
+        expect(v.problems).toHaveLength(1);
+        expect(v.problems[0]).toMatch(/Run \/code-review/);
+      }
+    });
+    it.each([
+      ['another number', 'Code review: high #1399 - clean', /ran on #1399 and this pull request is #1400/],
+      ['no number', 'Code review: high - clean', /not the form/],
+      ['no level', 'Code review: #1400 - clean', /not the form/],
+      ['a made-up level', 'Code review: maximal #1400 - clean', /not the form/],
+      ['no outcome', 'Code review: high #1400', /not the form/],
+      ['an empty outcome after the dash', 'Code review: high #1400 -', /not the form/],
+      ['the template placeholder', 'Code review: <low | medium | high | xhigh> #<n> - <outcome>', /Run \/code-review/],
+      ['an empty line', 'Code review:', /Run \/code-review/],
+      ['a line inside a comment', '<!-- Code review: high #1400 - clean -->', /Run \/code-review/],
+    ])('counts %s as missing', (_case, body, message) => {
+      const soon = run([code], body, before);
+      expect(soon.warnings).toHaveLength(1);
+      expect(soon.warnings[0]).toMatch(message);
+      const late = run([code], body, onTheDay);
+      expect(late.problems).toHaveLength(1);
+      expect(late.problems[0]).toMatch(message);
+    });
+    it('is never asked of a pull request that changes no code, and a line written anyway is no problem', () => {
+      expect(run([docs], 'Code review: whatever', onTheDay).problems).toEqual([]);
+      expect(run([docs], 'Code review: high #1 - clean', onTheDay).warnings).toEqual([]);
+    });
+    it('skips the number check only when the number is not known', () => {
+      expect(decide([code], `Code review: low #7 - ok\n${tree}`, { now: onTheDay }).problems).toEqual([]);
+    });
+  });
+
+  describe('Security review: which changes owe it', () => {
+    it.each([
+      'server/src/index.ts',
+      'server/src/routes/save.ts',
+      'web/src/dev/auth.ts',
+      'web/src/pages/api/feedback.ts',
+      'web/src/feedback/form.ts',
+      '.github/workflows/ci.yml',
+      'deploy/vercel.json',
+      'deploy/run.sh',
+    ])('is owed by %s', (path) => {
+      expect(run([{ status: 'M', path }], '').problems.join()).toMatch(/Run \/security-review/);
+    });
+    it.each([
+      'game/src/scene.ts',
+      'kernel/src/step.ts',
+      'tools/src/pr-rules.ts',
+      'web/src/components/Nav.tsx',
+      'web/src/pages/index.astro',
+      'server/test/save.test.ts',
+      'docs/team/PARALLEL.md',
+      'content/core/items/stick.json',
+      'web/src/developers.ts',
+      'xdeploy/run.sh',
+    ])('is not owed by %s', (path) => {
+      expect(run([{ status: 'M', path }], '', onTheDay).problems.join()).not.toMatch(/security-review/);
+    });
+    it('holds a path list that stays on the sensitive folders', () => {
+      expect(SECURITY_PATHS.test('.github/workflows/pr-triggers.yml')).toBe(true);
+      expect(SECURITY_PATHS.test('.github/pull_request_template.md')).toBe(false);
+      expect(SECURITY_PATHS.test('web/src/pages/apix.ts')).toBe(false);
+    });
+  });
+
+  describe('Security review: the line', () => {
+    it('is a problem from the start when missing, and names the files', () => {
+      const v = run([workflow, { status: 'A', path: 'server/src/a.ts' }], '', new Date('2026-01-01T00:00:00Z'));
+      expect(v.problems.filter((p) => /security-review/.test(p))).toHaveLength(1);
+      expect(v.problems.join()).toMatch(/\.github\/workflows\/pr-triggers\.yml, server\/src\/a\.ts/);
+      expect(v.problems.join()).toMatch(/Security review: no findings/);
+    });
+    it('is met by a few words of outcome', () => {
+      expect(run([workflow], sec).problems).toEqual([]);
+      expect(run([workflow], 'Security review: no secrets, no new permissions').problems).toEqual([]);
+    });
+    it.each([
+      ['one word', 'Security review: clean'],
+      ['two words', 'Security review: all clear'],
+      ['only marks', 'Security review: - - - -'],
+      ['the placeholder', 'Security review: <outcome of /security-review in a line>'],
+      ['an empty line', 'Security review:'],
+    ])('is not met by %s', (_case, body) => {
+      expect(run([workflow], body).problems.join()).toMatch(/security-review/);
+    });
+    it('names a too-short outcome', () => {
+      expect(run([workflow], 'Security review: clean').problems.join()).toMatch(/too short.*at least 3 words/);
+    });
+    it('is fine on a non-sensitive change, written or not', () => {
+      expect(run([code], `${line}\n${sec}`, onTheDay)).toMatchObject({ problems: [], warnings: [] });
+      expect(run([code], `${line}\nSecurity review: x`, onTheDay).problems).toEqual([]);
+    });
+    it('is owed when a file moves out of a sensitive folder', () => {
+      const v = run(parseNameStatus('R100\tserver/src/auth.ts\ttools/src/auth.ts\nR100\t.github/workflows/x.yml\tdocs/x.yml\n'), `${line}`, onTheDay);
+      expect(v.security).toEqual(['server/src/auth.ts', '.github/workflows/x.yml']);
+      expect(v.problems.join()).toMatch(/security-review/);
+    });
+    it.each(['n/a - code change', 'N/A', 'none needed here', 'skipped for now', 'not needed at all'])('is not met by the stock skip answer "%s"', (answer) => {
+      expect(run([workflow], `Security review: ${answer}`).problems.join()).toMatch(/security-review/);
+    });
+    it('accepts a real outcome that starts with "no"', () => {
+      expect(run([workflow], 'Security review: no findings in the workflow permissions').problems).toEqual([]);
+    });
+    it('is found below an untouched placeholder line', () => {
+      expect(run([workflow], `Security review: <outcome>\n${sec}`).problems).toEqual([]);
+    });
+    it('is asked beside the code line, not instead of it', () => {
+      const v = run([{ status: 'M', path: 'server/src/index.ts' }], '', onTheDay);
+      expect(v.problems).toHaveLength(2);
+      expect(run([{ status: 'M', path: 'server/src/index.ts' }], `${line}\n${sec}`, onTheDay).problems).toEqual([]);
+    });
+  });
+
+  describe('exemptions', () => {
+    const both = [code, workflow];
+    it('a fork', () => {
+      expect(reviewExempt('feat/x', 'alice/vale', 'mist/vale')).toBe(true);
+      expect(reviewExempt('feat/x', 'Mist/Vale', 'mist/vale')).toBe(false);
+      expect(reviewExempt('feat/x', '', 'mist/vale')).toBe(true);
+      expect(reviewExempt('feat/x', undefined, undefined)).toBe(false);
+    });
+    it('the ledger bot branch', () => {
+      expect(reviewExempt('bot/verdict-ledger', 'mist/vale', 'mist/vale')).toBe(true);
+      expect(reviewExempt('bot/verdict-ledger-2', 'mist/vale', 'mist/vale')).toBe(false);
+    });
+    it('asks nothing of an exempt pull request, however late', () => {
+      const v = run(both, '', onTheDay, { exempt: true });
+      expect(v).toMatchObject({ problems: [], warnings: [], code: [], security: [] });
+    });
+    it('never makes a line written anyway a problem', () => {
+      expect(run(both, 'Code review: nonsense\nSecurity review: x', onTheDay, { exempt: true })).toMatchObject({ problems: [], warnings: [] });
+    });
+    it('still asks the tree line', () => {
+      expect(decide(both, '', { exempt: true, now: onTheDay }).problems.join()).toMatch(/Tree/);
+    });
+  });
+
+  describe('through the CLI', () => {
+    const cli = fileURLToPath(new URL('../src/pr-rules-cli.ts', import.meta.url));
+    const dir = mkdtempSync(join(tmpdir(), 'pr-rules-review-'));
+    const cliRun = (diffText: string, body: string, env: Record<string, string>) => {
+      const diff = join(dir, 'diff');
+      writeFileSync(diff, diffText);
+      const input = openSync(diff, 'r');
+      try {
+        return spawnSync(process.execPath, ['--import', 'tsx', cli], {
+          input: undefined,
+          stdio: [input, 'pipe', 'inherit'],
+          encoding: 'utf8',
+          env: { ...process.env, BASE: 'develop', HEAD_REF: 'feat/x', HEAD_REPOSITORY: 'mist/vale', GITHUB_REPOSITORY: 'mist/vale', PR_NUMBER: '1400', PR_BODY: body, ...env },
+        });
+      } finally {
+        closeSync(input);
+      }
+    };
+    const diff = `M\t${code.path}\nM\t${workflow.path}\n`;
+    it('fails a workflow change with no security line, and warns or fails on the code line by the clock', () => {
+      const r = cliRun(diff, tree, {});
+      expect(r.status, r.stdout).toBe(1);
+      expect(r.stdout).toMatch(/code files: 1; security files: 1;/);
+      expect(r.stdout).toMatch(/::error::.*security-review/);
+      expect(r.stdout).toMatch(/::(?:warning|error)::.*Code review/);
+    });
+    it('passes when both lines are in the body', () => {
+      const r = cliRun(diff, `${line}\n${sec}\n${tree}`, {});
+      expect(r.status, r.stdout).toBe(0);
+    });
+    it('takes the number from the environment', () => {
+      const r = cliRun(diff, `${line}\n${sec}\n${tree}`, { PR_NUMBER: '1401' });
+      expect(r.stdout).toMatch(/ran on #1400 and this pull request is #1401/);
+    });
+    it('fails a code change when the workflow gave no number', () => {
+      const r = cliRun(`M\t${code.path}\n`, `${line}\n${tree}`, { PR_NUMBER: '' });
+      expect(r.status, r.stdout).toBe(1);
+      expect(r.stdout).toMatch(/did not pass PR_NUMBER/);
+    });
+    it('exempts a fork and the ledger bot', () => {
+      expect(cliRun(diff, tree, { HEAD_REPOSITORY: 'alice/vale' }).status).toBe(0);
+      expect(cliRun(diff, tree, { HEAD_REF: 'bot/verdict-ledger' }).status).toBe(0);
+    });
+    afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  });
+});
