@@ -10157,7 +10157,8 @@
             62,
             94
           ]
-        }
+        },
+        "scale": 0.13
       },
       "creatures/sparrow_run_back": {
         "file": "creatures/sparrow_run_back.png",
@@ -10186,7 +10187,8 @@
             62,
             91
           ]
-        }
+        },
+        "scale": 0.17
       },
       "creatures/sparrow_run_left": {
         "file": "creatures/sparrow_run_left.png",
@@ -10215,7 +10217,8 @@
             63,
             95
           ]
-        }
+        },
+        "scale": 0.14
       },
       "creatures/crow_run_front": {
         "file": "creatures/crow_run_front.png",
@@ -10244,7 +10247,8 @@
             64,
             77
           ]
-        }
+        },
+        "scale": 0.21
       },
       "creatures/crow_run_back": {
         "file": "creatures/crow_run_back.png",
@@ -10273,7 +10277,8 @@
             64,
             84
           ]
-        }
+        },
+        "scale": 0.24
       },
       "creatures/crow_run_left": {
         "file": "creatures/crow_run_left.png",
@@ -10302,7 +10307,8 @@
             66,
             97
           ]
-        }
+        },
+        "scale": 0.22
       }
     },
     "ramps": [
