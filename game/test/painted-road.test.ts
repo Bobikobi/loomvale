@@ -1,6 +1,5 @@
 /**
- * The way from the wake to the camp over the painted valley's trunks (public #1019). The tile planner sees tiles; the body is a 28 x 16 box and the painted
- * land closes it with one disc per trunk (trunk-discs.test.ts). A road the planner offers must be one the box can walk, so this searches the box's own
+ * The way from the wake to the camp over the painted valley's trunks (public #1019). The tile planner sees tiles; the walk uses a tile box and a round foot against one disc per trunk (trunk-discs.test.ts). A road the planner offers must be one the box can walk, so this searches the box's own
  * positions (4 art px apart) over the real scene's discs and the real tile rule (`canEnter`, ready bushes included) and asks that the camp's fire be reached from the wake tile.
  */
 import { readFileSync } from 'node:fs';
@@ -68,7 +67,7 @@ describe('the road over the painted valley', () => {
     const camp = bundle.map.slots.find((s) => s.id === 'core/camp')!;
     const fire: Tile = [camp.x + 2, camp.y + 2];
     const from = middle(wake);
-    const route = boxRoute(from, { tile: fire }, free, GRID);
+    const route = boxRoute(from, { tile: fire }, open, all, GRID);
     expect(route, `no walk for the box from the wake ${wake.join(',')} to the fire ${fire.join(',')}`).toBeDefined();
     expect(walkable(route!, from, free)).toBe(true);
   });
@@ -77,20 +76,26 @@ describe('the road over the painted valley', () => {
     const open: Open = (x, y) => x >= 0 && x < 3 && y >= 0 && y < 1;
     const wall: Disc[] = [{ x: 96, y: 14, r: 3 }, { x: 96, y: 30, r: 3 }, { x: 96, y: 46, r: 3 }];
     // a lane 3 tiles long and one high, with trunks across it 16 px apart (10 px between their edges): the box (16 high) cannot slip between, nor over the top
-    const route = boxRoute([32, 32], { tile: [2, 0] }, (x, y) => boxFree(x, y, open, wall), 4);
+    const route = boxRoute([32, 32], { tile: [2, 0] }, open, wall, 4);
     expect(route).toBeUndefined();
-    const clear = boxRoute([32, 32], { tile: [2, 0] }, (x, y) => boxFree(x, y, open, []), 4);
+    const clear = boxRoute([32, 32], { tile: [2, 0] }, open, [], 4);
     expect(clear).toBeDefined();
   });
 
-  test('a lane wide enough is walked round the trunk, not through it', () => {
+  test('a lane wide enough is walked round the trunk', () => {
     const open: Open = (x, y) => x >= 0 && x < 4 && y >= 0 && y < 2;
     const oak: Disc[] = [{ x: 150, y: 40, r: 9 }];
     const free = (x: number, y: number): boolean => boxFree(x, y, open, oak);
-    const route = boxRoute([32, 40], { tile: [3, 0] }, free, 4);
+    const route = boxRoute([32, 40], { tile: [3, 0] }, open, oak, 4);
     expect(route).toBeDefined();
     expect(walkable(route!, [32, 40], free)).toBe(true);
     expect(route!.some((p) => p.dir[1] !== 0)).toBe(true);
+  });
+
+  test('the swept route refuses a closed height edge between otherwise open tiles', () => {
+    const open: Open = (x, y, from) => y === 0 && x >= 0 && x < 3 && (x < 1) === (from[0] < 1);
+    expect(boxFree(96, 32, open, [])).toBe(true);
+    expect(boxRoute([32, 32], { tile: [2, 0] }, open, [], 8)).toBeUndefined();
   });
 
   test.each([30, 60])('a body steered at the plate oak (803,750) at %i degrees slides along it and gains the tangent, it does not stop dead', (deg) => {

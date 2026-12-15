@@ -36,6 +36,9 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
  */
 export const FIGURE_ART_H = 67;
 
+/** The round foot's diameter as a share of the standing figure's height. */
+export const FOOT_DIAMETER_PER_HEIGHT = 0.25;
+
 /**
  * The kit's native sheets on a painted land (the owner, 07.12): one sheet pixel is one art pixel, so every device pixel scale of the painting draws the kit in whole blocks and no sheet is
  * reduced at build time. From 06.12 it was 3/4 (the adult 50.25). A clip's own fit (`fit_permille`) still comes on top of it. The hand-cut objects below keep the size they had, except the
