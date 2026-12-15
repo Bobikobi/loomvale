@@ -10250,15 +10250,16 @@
       },
       "props/air_leaf": {
         "file": "props/air_leaf.png",
-        "w": 10,
-        "h": 10,
+        "w": 16,
+        "h": 12,
         "frames": 3,
         "density": 4,
         "ramps": [
-          "green",
+          "linen",
+          "fire",
           "bark"
         ],
-        "scale": 0.1
+        "scale": 0.15
       },
       "props/air_butterfly": {
         "file": "props/air_butterfly.png",

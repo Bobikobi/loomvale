@@ -6706,3 +6706,10 @@ Result: `LEAF` and `BUTTERFLY` (`BodySpec` in air-core.ts) fly on the classic do
 Why: the art is reuse, not drawn: the leaf poses from draft 2393f056147444de and the monarch from b0b86911bf38f763 (cropped, area-averaged, snapped to the core ramps, ringed; `docs/art/reuse/painted-air/reuse-review.json`); proven by the unit tests (flight numbers, frames, grid, day-only), the look is for the manager and the owner on the 1:1 stills.
 Retry when: the owner finds the butterfly too large or the flap too fast on the live page (the numbers are `BUTTERFLY.flap`, `bob` and the sheet's size), or a season wants the autumn leaves of draft 7025bf86b9b20fb0 as a tint.
 Model: sonnet, effort high. Source: manager ruling 15.12, tracker #1307.
+
+## 2026-12-15 ❌ A green leaf on the green grove: the first leaf sheet was camouflage at 1:1, replaced by straw leaves from the autumn draft (track #1307, point 2)
+Tried: the leaf's three poses cut from the green draft 2393f056147444de (greens #2e6b3b and #4c9a3f with the ink rim), flown over the grove's tiles.
+Result: the manager could not find either leaf on `leaves-day-on.png` at 1:1 without the points in `at.json`: a green speck with a dark ring on a green grove (grove 30 px block means 36 to 122 of 255 in luminance, the leaf's face 94 to 119). The unit tests passed: the look was never in them.
+Why: proven by the stills (hypothesis for the cause: the face sat inside the grove's own luminance and hue). Replaced by `props/air_leaf` from draft 7025bf86b9b20fb0: a straw leaf face-on and one tilted (linen and fire steps, luminance about 190 and 165) and a dark russet one flat (bark, about 81), so the tumble flickers light and dark; cells 16 x 12 art px.
+Retry when: the owner finds the straw leaf out of place in a green valley (the sheet is one file and the colours are three ramp steps per pose; a seasonal tint is another sheet).
+Model: sonnet, effort high. Source: manager, 15.12 (mend at the cause: ramp, tumble, size), tracker #1307.
