@@ -91,6 +91,23 @@ describe('no trembling between trunks', () => {
     }
   });
 
+  // Narrow ways through that a stricter guard (refusing the first turn back) shut: leaning into one, she gets through only after a step aside and back.
+  // Each gap has 30 px of clear ground; the wall is the closed tiles from x 832.
+  test.each([
+    ['two posts, one 3 px lower, leaning down and left of the middle', [[781, 800, 4], [819, 803, 4]], false, [794, 730], 80, 144],
+    ['a trunk and a wall, leaning up', [[793, 803, 9]], true, [817, 870], 260, 60],
+  ] as const)('a narrow gap between %s is still walked through', (_, feet, walled, start, deg, hz) => {
+    const discs: Disc[] = feet.map(([x, y, r]) => ({ x, y, r }));
+    const open: Open = walled ? (tx) => tx < 13 : () => true;
+    const down = start[1] < 800;
+    const w = new Walker();
+    [w.x, w.y] = start;
+    const input: [number, number] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    const past = () => (down ? w.y > 850 : w.y < 750);
+    for (let i = 0; i < 3 * hz && !past(); i++) w.frame(input, 1000 / hz, STEP_MS, open, discs);
+    expect(past()).toBe(true);
+  });
+
   test("nowhere among the painted valley's trunks: where two stand within a tile of each other, or one beside a closed tile", () => {
     const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cells: string[]; feet: [number, number, number][] };
     const woods = JSON.parse(readFileSync(join(LAND, 'woods.json'), 'utf8')) as { trees: { x: number; y: number; r: number }[] };
