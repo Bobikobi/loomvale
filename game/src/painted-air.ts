@@ -6,7 +6,7 @@
  * meadow's tiles.
  */
 import * as Phaser from 'phaser';
-import { AirFlight, BUTTERFLY, bodyAt, DUST, duskShade, FLY, LEAF, MOTE, pieceAt, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
@@ -73,6 +73,8 @@ interface BodyKind {
   spec: BodySpec;
   flight: AirFlight;
   imgs: Phaser.GameObjects.Image[];
+  /** where its next piece is born, made once: a closure made in each frame would be garbage each frame */
+  pick: () => readonly [number, number];
 }
 
 interface Kind {
@@ -306,6 +308,9 @@ export class PaintedAir {
   private readonly dust: Kind;
   private readonly fly: Kind;
   private readonly bodies: BodyKind[];
+  /** the zones of the frame being drawn, read by the bodies' births, and the one place every body's frame is written into: nothing is allocated per frame */
+  private bodyZones: AirNow['zones'];
+  private readonly bodyNow = newBodyNow();
   private readonly cover: CoverLookup;
 
   constructor(
@@ -323,7 +328,7 @@ export class PaintedAir {
     this.mote = kind(MOTE, amb.motes);
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
-    const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [] });
+    const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
     this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
   }
 
@@ -342,19 +347,20 @@ export class PaintedAir {
   }
 
   /** a body: a kit sprite on the art grid, born over its zone's tiles in view, sorted by its ground row like any piece that stands there */
-  private drawBody({ spec, flight, imgs }: BodyKind, time: number, night: boolean, zones: AirNow['zones']): void {
+  private drawBody({ spec, flight, imgs, pick }: BodyKind, time: number, night: boolean, zones: AirNow['zones']): void {
     const zone = zones?.[spec.zone];
     // motion off: the scene gives no zones, and what still flies goes at once, as the classic door's emitters do
     if (!zones) {
       for (const img of imgs) img?.setVisible(false);
       return;
     }
-    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && bakeBody(this.scene, spec), () => zone!.pick(this.rng));
+    this.bodyZones = zones;
+    flight.step(time, !!zone && zone.count > 0 && !(spec.day && night) && bakeBody(this.scene, spec), pick);
     for (let i = 0; i < flight.slots.length; i++) {
       const piece = flight.slots[i];
-      const now = piece && bodyAt(piece, spec, time);
+      const now = this.bodyNow;
       let img = imgs[i];
-      if (!now) {
+      if (!piece || !bodyInto(now, piece, spec, time)) {
         img?.setVisible(false);
         continue;
       }

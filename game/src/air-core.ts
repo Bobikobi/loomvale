@@ -205,12 +205,15 @@ export interface BodySpec extends FlightSpec {
   bob?: { amp: number; hz: number };
 }
 
-/** A leaf falling from the grove, as the classic door's: 3 to 5 s, a drift of a few px a second either way, falling 5 to 11. */
+/**
+ * A leaf falling from the grove, as the classic door's: 3 to 5 s, a drift of a few px a second either way, falling 5 to 11. Its sheet is a straw leaf (linen and fire steps)
+ * face-on, tilted, and a dark russet one (bark) flat: it flickers light and dark as it turns, and stands off the grove's greens (a green one was camouflage at 1:1, 15.12).
+ */
 export const LEAF: BodySpec = {
   key: 'fx-air-leaf',
   ref: 'core/base-kit:props/air_leaf',
   frames: 3,
-  cell: [10, 10],
+  cell: [16, 12],
   zone: 'grove',
   day: false,
   life: [3000, 5000],
@@ -349,35 +352,62 @@ export function duskShade(dusk: NonNullable<AirSpec['dusk']>, darkness: number):
 /** A body's turn of the frames (leaf): the four poses of a sheet of three, the last the second turned over. */
 const TUMBLE: readonly (readonly [number, boolean])[] = [[0, false], [1, false], [2, false], [1, true]];
 
-/**
- * Where a body is at `now` and which frame it shows: the flight's own place, a bob about it, the frame its turn or its wings are at. Each piece
- * keeps its own phase, taken from when it was born. Undefined once its life is over.
- */
-export function bodyAt(p: AirPiece, spec: BodySpec, now: number): { x: number; y: number; alpha: number; frame: number; flip: boolean; wide: number } | undefined {
-  const at = pieceAt(p, spec, now);
-  if (!at) return undefined;
-  const t = (now - p.born) / 1000;
-  const phase = (Math.abs(Math.floor(p.born)) % 997) / 997;
-  const bob = spec.bob ? spec.bob.amp * Math.sin((t * spec.bob.hz + phase) * Math.PI * 2) : 0;
-  let frame = 0;
-  let flip = false;
-  if (spec.tumble) [frame, flip] = TUMBLE[Math.floor(t * spec.tumble.hz + phase * 4) % 4]!;
-  const wide = spec.flap ? spec.flap.min + (1 - spec.flap.min) * Math.abs(Math.cos((t * spec.flap.hz + phase) * Math.PI)) : 1;
-  return { x: at.x, y: at.y + bob, alpha: at.alpha, frame, flip, wide };
+/** A body's place and look at one moment: the shape `bodyInto` fills, so a frame writes into one of these and makes no new object. */
+export interface BodyNow {
+  x: number;
+  y: number;
+  alpha: number;
+  scale: number;
+  frame: number;
+  flip: boolean;
+  wide: number;
 }
 
-/** Where a piece is at `now`, or undefined once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */
-export function pieceAt(p: AirPiece, spec: FlightSpec, now: number): { x: number; y: number; alpha: number; scale: number } | undefined {
+export const newBodyNow = (): BodyNow => ({ x: 0, y: 0, alpha: 0, scale: 1, frame: 0, flip: false, wide: 1 });
+
+/**
+ * Where a body is at `now` and which frame it shows: the flight's own place, a bob about it, the frame its turn or its wings are at. Each piece
+ * keeps its own phase, taken from when it was born. False once its life is over. Written into `out`, nothing allocated: it runs for every live body in every frame.
+ */
+export function bodyInto(out: BodyNow, p: AirPiece, spec: BodySpec, now: number): boolean {
+  if (!pieceInto(out, p, spec, now)) return false;
+  const t = (now - p.born) / 1000;
+  const phase = (Math.abs(Math.floor(p.born)) % 997) / 997;
+  if (spec.bob) out.y += spec.bob.amp * Math.sin((t * spec.bob.hz + phase) * Math.PI * 2);
+  out.frame = 0;
+  out.flip = false;
+  if (spec.tumble) {
+    const turn = TUMBLE[Math.floor(t * spec.tumble.hz + phase * 4) % 4]!;
+    out.frame = turn[0];
+    out.flip = turn[1];
+  }
+  out.wide = spec.flap ? spec.flap.min + (1 - spec.flap.min) * Math.abs(Math.cos((t * spec.flap.hz + phase) * Math.PI)) : 1;
+  return true;
+}
+
+/** `bodyInto` into a fresh object, or undefined once the body's life is over (for the tests and the one-off reader). */
+export function bodyAt(p: AirPiece, spec: BodySpec, now: number): BodyNow | undefined {
+  const out = newBodyNow();
+  return bodyInto(out, p, spec, now) ? out : undefined;
+}
+
+/** Where a piece is at `now`, written into `out` (nothing allocated), or false once its life is over. Never snapped to a grid: a medium moves by the screen's pixels. */
+export function pieceInto(out: { x: number; y: number; alpha: number; scale: number }, p: AirPiece, spec: FlightSpec, now: number): boolean {
   const u = (now - p.born) / p.life;
-  if (u < 0 || u >= 1) return undefined;
+  if (u < 0 || u >= 1) return false;
   const t = (now - p.born) / 1000;
   const half = (t * t) / 2;
-  return {
-    x: p.x + p.vx * t + (p.ax ?? 0) * half,
-    y: p.y + p.vy * t + (spec.ay ?? 0) * half,
-    alpha: across(spec.alpha, u),
-    scale: (spec.size ?? 1) * (1 + ((spec.grow ?? 1) - 1) * u),
-  };
+  out.x = p.x + p.vx * t + (p.ax ?? 0) * half;
+  out.y = p.y + p.vy * t + (spec.ay ?? 0) * half;
+  out.alpha = across(spec.alpha, u);
+  out.scale = (spec.size ?? 1) * (1 + ((spec.grow ?? 1) - 1) * u);
+  return true;
+}
+
+/** Where a piece is at `now`, or undefined once its life is over. */
+export function pieceAt(p: AirPiece, spec: FlightSpec, now: number): { x: number; y: number; alpha: number; scale: number } | undefined {
+  const out = { x: 0, y: 0, alpha: 0, scale: 1 };
+  return pieceInto(out, p, spec, now) ? out : undefined;
 }
 
 /**
@@ -413,15 +443,18 @@ export class AirFlight {
 
   /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from. A kind that stops emitting lets its pieces live out. */
   step(now: number, emitting: boolean, spot: () => readonly [number, number, number?]): void {
-    const { free, alive } = this.sweep(now);
-    if (!emitting || now < this.next || alive >= this.rate.cap) return;
+    this.sweep(now);
+    if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
     this.next = now + this.rate.every;
-    this.put(free, now, spot());
+    this.put(this.free_, now, spot());
   }
 
   /** `n` pieces at once, past the rate and the cap. */
   burst(now: number, n: number, spot: () => readonly [number, number, number?]): void {
-    for (let i = 0; i < n; i++) this.put(this.sweep(now).free, now, spot());
+    for (let i = 0; i < n; i++) {
+      this.sweep(now);
+      this.put(this.free_, now, spot());
+    }
   }
 
   /** Whether anything of this flight is still in the air. */
@@ -429,7 +462,11 @@ export class AirFlight {
     return this.slots.some((p) => p && now - p.born < p.life);
   }
 
-  private sweep(now: number): { free: number; alive: number } {
+  /** the first free slot (-1: none) and the count alive, left by the last `sweep` (fields, so a frame makes no result object) */
+  private free_ = -1;
+  private alive_ = 0;
+
+  private sweep(now: number): void {
     let free = -1;
     let alive = 0;
     for (let i = 0; i < this.slots.length; i++) {
@@ -440,7 +477,8 @@ export class AirFlight {
         if (free < 0) free = i;
       }
     }
-    return { free, alive };
+    this.free_ = free;
+    this.alive_ = alive;
   }
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?]): void {
