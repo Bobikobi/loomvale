@@ -880,12 +880,16 @@ export class PaintedBlades {
     this.edge = this.rule && ft.on && world.player.visible && world.player.alpha > 0.05 ? this.edgeFor(ft) : undefined;
     // the walker and the large creatures near it bend what they reach
     const near = this.creaturesStep();
-    const pushers = [ft, ...near.filter((c) => c.large).map((c) => c.th)];
-    const standing = [{ th: ft, dc }, ...near];
-    const marks = (world.groundMarks ?? []).map((r) => {
-      const hw = (r.wide * this.art) / 2;
-      return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * SQUASH, depth: r.depth };
-    });
+    // only the code-drawn blades read what follows (the threads are given the bodies by threadsStep): with none alive it is not made
+    const drawn = this.live.length > 0 || this.logBlades.size > 0;
+    const pushers = drawn ? [ft, ...near.filter((c) => c.large).map((c) => c.th)] : [];
+    const standing = drawn ? [{ th: ft, dc }, ...near] : [];
+    const marks = drawn
+      ? (world.groundMarks ?? []).map((r) => {
+          const hw = (r.wide * this.art) / 2;
+          return { ax: (r.x - this.x) * this.art, ay: (r.y - this.y) * this.art, hw, hh: hw * SQUASH, depth: r.depth };
+        })
+      : [];
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
       // a field blade is never taken away: where it would cover a creature it is drawn behind it
