@@ -2880,6 +2880,9 @@ export class WorldScene extends Phaser.Scene {
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
+  /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
+  private poseNow: { walked: number; travel: number } | undefined;
+
   /** the walk pose last shown, for `holdPose` */
   private poseSeen: PoseSeen | undefined;
 
@@ -2897,16 +2900,35 @@ export class WorldScene extends Phaser.Scene {
     if (!travel) return 0;
     let rows = this.headRows.get(k);
     if (!rows) {
-      rows = [];
-      for (let f = 0; f < info.frames; f++) {
-        let top = info.h;
-        for (let y = 0; y < info.h && top === info.h; y++) for (let x = 0; x < info.w; x += 2) if ((this.textures.getPixelAlpha(x, y, k, f) ?? 0) > 0) { top = y; break; }
-        rows.push(top);
-      }
+      rows = this.readHeadRows(k, info);
       this.headRows.set(k, rows);
     }
     const art = (Math.abs(this.player.scaleY) * ART_PX) / T;
-    return jogBobAt(RICH.motion, true, this.body.walked, (travel * (c.fit_permille ?? 1000)) / 1e6 * WALK_POSE_STRETCH, rows, art);
+    const shown = this.poseNow;
+    const poseTravel = shown?.travel ?? (travel * (c.fit_permille ?? 1000)) / 1e6 * WALK_POSE_STRETCH;
+    return jogBobAt(RICH.motion, true, shown?.walked ?? this.body.walked, poseTravel, rows, art);
+  }
+
+  /** The first opaque row of each frame of a sheet, sheet px from the frame's top: one read of the frame's pixels each, once per sheet (not a read per pixel in the frame loop). */
+  private readHeadRows(k: string, info: ClipSprite): number[] {
+    const rows: number[] = [];
+    const tex = this.textures.get(k);
+    const cv = document.createElement('canvas');
+    cv.width = info.w;
+    cv.height = info.h;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    for (let f = 0; f < info.frames; f++) {
+      let top = info.h;
+      const fr = tex.get(f);
+      if (cx) {
+        cx.clearRect(0, 0, info.w, info.h);
+        cx.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, info.w, info.h);
+        const px = cx.getImageData(0, 0, info.w, info.h).data;
+        for (let i = 3; i < px.length && top === info.h; i += 4) if (px[i]! > 0) top = Math.floor(i / 4 / info.w);
+      }
+      rows.push(top);
+    }
+    return rows;
   }
 
   private walkOld(): boolean {
@@ -3004,6 +3026,8 @@ export class WorldScene extends Phaser.Scene {
   private walkFrame(): void {
     const s = this.session;
     if (!s) return;
+    this.poseNow = undefined;
+    if (this.gaitNow === 'still') this.poseSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
     const info = this.b.sprites[k];
@@ -3016,13 +3040,14 @@ export class WorldScene extends Phaser.Scene {
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
       const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
-        // the walk's pose stays on screen at least MIN_POSE_HOLD_MS (a late frame carries the body several poses on); not under `?walk=old`, not for a run's faster poses
+        // the walk's pose stays on screen at least MIN_POSE_HOLD_MS (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose
         let frame = found.frame;
-        if (this.gaitNow === 'walk' && !this.walkOld()) {
+        if (this.gaitNow === 'walk' && !this.walkOld() && walked === this.body.walked) {
           const held = holdPose(this.poseSeen, found, this.time.now);
           frame = held.frame;
           this.poseSeen = held.seen;
-        }
+        } else this.poseSeen = undefined;
+        if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
