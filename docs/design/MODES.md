@@ -89,7 +89,7 @@ Everything below already has a decision behind it. The list is the work, in orde
 
 The questions only the owner can answer:
 
-1. **A private co-op world.** Do you want a world a group owns, in the way of the farming RPG or the biome-based survival game? **Default: no.** Co-op is a group inside the one world.
+1. **A private co-op world.** Do you want a world a group owns, in the way of the farming RPG or the biome-based survival game? **Default: no.** Co-op is a group inside the one world. **Answered by the owner, 16.12 (DECISIONS 2026-12-16):** one shared world; the expeditions and the night ruins are private to each group; the list of private places stays open, and more may join it later. Questions 2 to 5 are still open.
 2. **A "solo" setting on the shared world.** May a player turn off seeing others and being seen, as the classic quest-focused MMO's Ironman turns off trade (S8; it hides nobody, so the closer precedent is our own block rule)? **Default: yes, later,** after presence, as a setting; the block already hides one player, this hides all. It costs little and keeps the quiet game open to those who want it.
 3. **Group size.** How many in a group? **Default: 4,** the farming RPG's size (S2); a quest's `party.max` may be lower.
 4. **Where co-op sits in the order.** Should the group layer (friends, signals, party quests) ship before chat, as the first thing after presence? **Default: yes.**
