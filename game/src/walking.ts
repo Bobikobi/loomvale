@@ -149,7 +149,7 @@ export const FOOT_RADIUS = FIGURE_ART_H * FOOT_DIAMETER_PER_HEIGHT / 2;
 
 const EPS = 1e-7;
 const GLANCE_INSET = 4;
-const FACE_DISC_RADIUS = 0.5;
+export const FACE_DISC_RADIUS = 0.5;
 const MAX_CONTACTS = 8;
 
 type Point = readonly [number, number];
