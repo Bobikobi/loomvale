@@ -36,7 +36,8 @@ jobs:
     # No production database exists yet (NEXT 18 b); this one is created for the run and thrown away.
     services:
       postgres:
-        image: postgres:16
+        # the same official image and tag through Google's mirror: Docker Hub refused the runners' anonymous pulls (toomanyrequests, 16.12)
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_USER: game
           POSTGRES_PASSWORD: game
