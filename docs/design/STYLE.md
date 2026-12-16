@@ -45,6 +45,8 @@ A section marked *proposal* is the art session's recommendation, not yet the own
 
 The owner, 18.10, on the walk video where an oak stood barely taller than Pell: "64 is the new standard ... bring in proportions". The character is the measure, and it is two numbers that are not the same thing: the frame is 1 x 1.5 tiles (64 x 96 px of room), and the body inside it is the adult human's 67 art px, 1.05 tiles or 16.75 world units (the human base body, frame 0 of `chars/human_hit_front` at its fit, named in `tools/kit-gen/bases/bases.json`: the height `pnpm art:scale` and every "characters" column measure against; until 2026-11-28 it was the tallest frame of the old walk sheet, 73 px, and every declared height was re-measured then). "A character's height" on this page and in NATURE is that 67 px body; 1.5 tiles is only the frame's room. An elf stands taller (1.08 to 1.37 of it, the scale audit of 31.10). A top-down game shrinks the world around its people, and so does this one, but never below the ratios here.
 
+*Superseded by DECISIONS 2026-12-16 "The adult figure stands 50 art px in the valley": the 67 px body above shows at 50 (a person's body at 50/67 of its native sheet; creatures take the same factor). The ratios in the tables were not amended; which base they now use is open (see [ONE_PAGE.md](ONE_PAGE.md)).*
+
 | Thing | Today at 16 (tiles) | At 64 (tiles, art px) | Against a character's height |
 |---|---|---|---|
 | Character frame | 1 x 1.5 | 1 x 1.5 (64 x 96) | 1 |
@@ -103,6 +105,8 @@ People and animals, seen by the owner on 20.10 on `frames/2026-10-21-nature-scal
 
 ## 3. Grounds
 
+*Superseded, for the valley, by DECISIONS 2026-11-22 "The first valley's base look is the painted new world" and 2026-11-30 "The valley is built forward, by one hand": the valley's ground is a painted plate, not fill tiles and motifs.*
+
 A ground is data:
 - its fill tiles: 64 x 64, edge to edge, at least four variants;
 - its scatter motifs (below);
@@ -143,12 +147,15 @@ The engine draws the edges between grounds, so a new ground ships only its fill 
 
 Every number above is whole art pixels at one alpha as built; the edge is under A/B since 2026-11-04, and STYLE 2 allows a feathered one. The build is checked by full-frame stills at fixed hours against this table. Creators do nothing: every shadow comes from the sprite's alpha.
 
+*Superseded, for the river world's painted land, by DECISIONS 2026-12-08 "The day light is pick B" (a soft warm edge, one sun: every shadow of a moment falls one way and turns with the hour). The pixel door keeps its flat ink. See [ONE_PAGE.md](ONE_PAGE.md).*
+
 ## 5. The night (decided)
 
 The owner, 18.10: "darker than N3; street lighting and the houses' light will light the town, but in nature it has to be scary and dark".
 
 - **One darkness over the whole screen**, deeper than N3. Today the full night multiplies the screen by `#172a52` at 50%, and N3 is 85%. The build starts at 92%, and the owner sets the final level in the live game.
 - **Every light cuts a pool** in that darkness, in two hard steps: no tint inside, half the tint in a ring around it. *Under review since 2026-11-04:* the engine's layers may be continuous (STYLE 2), so a soft halo is allowed; the night wave picks the pool's edge by full-frame stills, and the 30.10 build draws four steps (LIGHTING.md).
+  - *Superseded by DECISIONS 2026-12-14 "The night pool's ground and a painted lamp head's glow fall on one smooth curve at screen resolution": no steps, no dither. See [ONE_PAGE.md](ONE_PAGE.md).*
 - **The town reads lit because it is full of lights:**
   - street lamps (the `lantern_post` prop), enough that every walkable town tile is within 3 tiles of a light (on 18.10, 19 of the 175 are not);
   - lit windows on the buildings the player uses: the shops and the stall.

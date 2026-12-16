@@ -443,13 +443,20 @@ export class WalkWatch {
 }
 
 /**
+ * The roe's planted step: 16/3 = 5.333 art px a pose, so that 30 poses a second hold exactly 160 art px/s, the kernel's two-tile think (2 tiles / 800 ms). Source: the sole chains of
+ * 6 holds or more on the valley takes of 15.12 (58 chains, five takes, `measure_wild.py`): median 5.43, mean 5.40; the sheet's own pixels read 5.0 on average but the paws
+ * step unevenly (rear 5/5/5.5, front 5/5.5/4.5/5.5/4/4.5). On a logged stretch the long-chain slip peaks at 0.081 with this step against 0.142 with 5.0 (the manager's ruling, 15.12).
+ */
+const ROE_PLANTED_STEP = 16 / 3;
+
+/**
  * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk
  * named here is played by the distance its body is drawn moving, so the paws hold the ground at every pace; the rest keep their frame time.
  */
-export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': 5 };
+export const PLANTED_STEP: Readonly<Record<string, number>> = { 'core/wolf': 6.25, 'core/roe': ROE_PLANTED_STEP };
 
 /** The most poses a second a walk shows: two screen frames a pose at 60 Hz. */
-const STRIDE_POSES_PER_S = 30;
+export const STRIDE_POSES_PER_S = 30;
 
 /** A walking body's place in its stride: where and when it was last drawn, and the poses it has gone through. */
 export interface Stride {
