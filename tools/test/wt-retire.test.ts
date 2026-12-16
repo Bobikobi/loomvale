@@ -361,7 +361,32 @@ test('a worktree named by a systemd unit, its env file, a maintenance script or 
     expect(result.stderr).toContain(job);
     expect(existsSync(target)).toBe(true);
   }
-  // a folder none of them names is still retired, and a name that only starts the same is not a match
+  // a folder none of them names is still retired
   await git('worktree', 'add', '-qb', 'plain-two', join(root, 'plain-two'));
   expect((await retire(join(root, 'plain-two'), '--dry')).status).toBe(0);
+});
+
+test('a job file that is a link, one in a drop-in folder, one that cannot be read: the first two hold, the third and a commented-out line, a longer sibling name or a longer path around the folder do not stop a retire', async () => {
+  const dir = timers();
+  const elsewhere = join(root, 'dotfiles');
+  mkdirSync(elsewhere);
+  writeFileSync(join(elsewhere, 'job.service'), `[Service]\nWorkingDirectory=${plain}\n`);
+  symlinkSync(join(elsewhere, 'job.service'), join(dir, 'job.service'));
+  mkdirSync(join(dir, 'other.service.d'));
+  writeFileSync(join(dir, 'other.service.d', 'override.conf'), `[Service]\nWorkingDirectory=${real}\n`);
+  extraEnv = { WT_HELD_DIRS: dir };
+  for (const [target, file] of [[plain, join(dir, 'job.service')], [real, join(dir, 'other.service.d', 'override.conf')]] as const) {
+    const result = await retire(target, '--dry');
+    expect(result.status, `${target}: ${result.stderr}`).toBe(2);
+    expect(result.stderr).toContain(file);
+  }
+  rmSync(join(dir, 'job.service'));
+  rmSync(join(dir, 'other.service.d'), { recursive: true });
+  await git('worktree', 'add', '-qb', 'plain-two', join(root, 'plain-two'));
+  const two = join(root, 'plain-two');
+  writeFileSync(join(dir, 'sibling.sh'), `cd ${two}-extra\ncd /backup${two}\n# cd ${two}\n`);
+  writeFileSync(join(dir, 'locked.sh'), `cd ${two}\n`);
+  chmodSync(join(dir, 'locked.sh'), 0);
+  symlinkSync(join(dir, 'nowhere'), join(dir, 'dangling.service'));
+  expect((await retire(two, '--dry')).status).toBe(0);
 });

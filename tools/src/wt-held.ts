@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { type Dirent, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, join } from 'node:path';
 
@@ -19,12 +19,35 @@ function expanded(text: string): string {
   return text.replaceAll('%h', home).replaceAll('${HOME}', home).replaceAll('$HOME', home).replace(/(^|[\s=:"'])~\//g, `$1${home}/`);
 }
 
-function textFiles(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && !entry.name.includes('.bak') && !entry.name.endsWith('.log'))
-    .map((entry) => join(dir, entry.name))
-    .filter((file) => statSync(file).size <= MAX_BYTES);
+function textFiles(dir: string, depth = 0): string[] {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const found: string[] = [];
+  for (const entry of entries) {
+    if (entry.name.includes('.bak') || entry.name.endsWith('.log')) continue;
+    const file = join(dir, entry.name);
+    try {
+      const info = statSync(file); // follows a link: a unit or a script is often one into a dotfiles repo
+      if (info.isDirectory() && depth < 3) found.push(...textFiles(file, depth + 1)); // `x.service.d/` drop-ins, `x.wants/`, a subfolder of scripts
+      else if (info.isFile() && info.size <= MAX_BYTES) found.push(file);
+    } catch {
+      // gone between the listing and the read, or a dangling link: nothing to read
+    }
+  }
+  return found;
+}
+
+/** A file's text, or nothing when it cannot be read (a retire is never stopped by an unreadable job file). */
+function readText(file: string): string {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
 }
 
 /** Every file a job place or a unit's `EnvironmentFile=` line leads to, with the units that lead to it. */
@@ -32,10 +55,10 @@ function jobFiles(): Map<string, string[]> {
   const files = new Map<string, string[]>();
   for (const dir of PLACES()) for (const file of textFiles(dir)) files.set(file, []);
   for (const file of [...files.keys()]) {
-    if (!/\.(service|timer)$/.test(file)) continue;
-    for (const line of expanded(readFileSync(file, 'utf8')).split('\n')) {
+    if (!/\.(service|timer|conf)$/.test(file)) continue;
+    for (const line of expanded(readText(file)).split('\n')) {
       const named = /^\s*EnvironmentFile\s*=\s*-?(\S+)/.exec(line)?.[1];
-      if (named && existsSync(named) && statSync(named).isFile() && statSync(named).size <= MAX_BYTES) files.set(named, [...(files.get(named) ?? []), basename(file)]);
+      if (named && readText(named)) files.set(named, [...(files.get(named) ?? []), basename(file)]);
     }
   }
   return files;
@@ -45,13 +68,20 @@ function jobFiles(): Map<string, string[]> {
 export function heldBy(folders: string[]): string[] {
   const named: string[] = [];
   for (const [file, units] of [...jobFiles()].sort(([a], [b]) => a.localeCompare(b))) {
-    for (const line of expanded(readFileSync(file, 'utf8')).split('\n')) {
-      const hit = [...new Set(folders)].find((folder) => {
-        for (let at = line.indexOf(folder); at !== -1; at = line.indexOf(folder, at + 1)) if (!/[\w.-]/.test(line[at + folder.length] ?? '')) return true;
-        return false;
-      });
+    for (const line of expanded(readText(file)).split('\n')) {
+      if (/^\s*[#;]/.test(line)) continue; // a commented-out line holds nothing
+      let hit: string | undefined;
+      let end = 0;
+      for (const folder of new Set(folders)) {
+        for (let at = line.indexOf(folder); at !== -1 && !hit; at = line.indexOf(folder, at + 1)) {
+          if (!/[\w.-]/.test(line[at + folder.length] ?? '') && !/[\w./-]/.test(line[at - 1] ?? ' ')) {
+            hit = folder;
+            end = at + folder.length;
+          }
+        }
+      }
       if (!hit) continue;
-      const job = basename(file) === 'holds.txt' ? line.slice(line.indexOf(hit) + hit.length).trim() : units.join(' ');
+      const job = basename(file) === 'holds.txt' ? line.slice(end).trim() : units.join(' ');
       named.push(job ? `${file} (${job})` : file);
       break;
     }
