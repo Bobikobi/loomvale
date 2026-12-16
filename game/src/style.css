@@ -969,8 +969,8 @@ body {
 }
 
 .tbtn.b {
-  width: calc(56px * var(--btn-scale, 1));
-  height: calc(56px * var(--btn-scale, 1));
+  width: max(48px, calc(56px * var(--btn-scale, 1)));
+  height: max(48px, calc(56px * var(--btn-scale, 1)));
   font-size: 18px;
   margin-bottom: 30px;
   background: var(--grey2);
