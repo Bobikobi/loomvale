@@ -53,6 +53,12 @@ describe('the committed clip table is the base of a rebuild', () => {
     expect(Object.keys(t.gate_fails)).toEqual(['lane-a/old']);
   });
 
+  test('numbers of an entry a found source replaced are free again: another key may then hold them', () => {
+    const t = mergeClipTable(base, { clips: {}, gate_fails: { 'lane-a/old': entry({ a_spread_after: 5 }), 'lane-c/copy': entry({ a_spread_after: 8 }) }, eye_fails: {} });
+    expect(Object.keys(t.gate_fails).sort()).toEqual(['lane-a/old', 'lane-c/copy']);
+    expect(t.gate_fails['lane-a/old']!.a_spread_after).toBe(5);
+  });
+
   test('only prune drops what no source supports', () => {
     const t = buildClipTable({ animSet: animSet(), lanes: lanes(), base, prune: true });
     expect(Object.keys(t.gate_fails)).toEqual(['lane-b/x']);

@@ -24,7 +24,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -480,8 +480,8 @@ export class PaintedPool {
         if (!ct) continue;
         const r = ct.raster!;
         // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
-        const ps = herSuns(cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, world.night, Math.max(1, r.foot - r.y) / ART);
-        const made = this.herShadesOf(ct, ps, world.shadowBlur ?? 0);
+        const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, world.night, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART);
+        const made = this.herShadesOf(ct, ps, world.shadowBlur ?? 0, cs.view.groundX === undefined ? undefined : r.foot);
         for (const e of made) shades.push({ ...e, of: c });
         // the cast layer leaves it to the pool only when the pool made it a shadow: a piece lit by her held light alone, or a post at its own lamp, keeps the layer's
         if (cs.by && made.length) this.laid.add(cs.by);
@@ -632,7 +632,7 @@ export class PaintedPool {
   }
 
   /** Her shadows on the land's grid, one per sun that has its light's box (pool-casters.ts herShade), kept by her place and frame, the sun and the blur: a flame's step casts none again. */
-  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number): { li: number; key: string; sh: HerShade }[] {
+  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, groundFoot?: number): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
     for (const sun of suns) {
@@ -642,7 +642,7 @@ export class PaintedPool {
       const key = `${ct.place};${sunKey(sun)}:${sun.alpha};${blur}`;
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
-        sh = herShade(r, sun, ct.full ?? r.mask, blur);
+        sh = herShade(r, sun, ct.full ?? r.mask, blur, groundFoot);
         // a land's standing pieces in view each keep theirs, and her walk's last few
         // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
         if (this.herShades.size >= SHADES_KEPT) this.herShades.delete(this.herShades.keys().next().value!);

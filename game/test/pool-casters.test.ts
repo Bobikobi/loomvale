@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -352,6 +352,18 @@ describe('a lit body keeps its texture while nothing it hangs on moves', () => {
   test('the same frame in the same art pixel gives the same key, a step under an art pixel too', () => {
     expect(key()).toBe(key({ ...view }));
     expect(key({ ...view, bx: 10.2, footY: 28.05 })).toBe(key());
+  });
+
+  test('a flying body keeps its key while its ground point moves less than an art pixel, and changes it at one', () => {
+    const fly = { ...view, groundX: 14.1 };
+    expect(key({ ...fly, groundX: 14.2 })).toBe(key(fly));
+    expect(key({ ...fly, groundX: 14.4 })).not.toBe(key(fly));
+  });
+
+  test('a flying body is shaded from its own height, not the height it is lifted to', () => {
+    expect(casterShadeHeight({}, 28, 20, 8)).toBe(8);
+    expect(casterShadeHeight({}, 28, 12, 16)).toBe(16);
+    expect(casterShadeHeight({ groundX: 14 }, 28, 12, 8)).toBe(8);
   });
 
   test('a new frame, an art pixel of travel or a new cover in front gives a new key', () => {

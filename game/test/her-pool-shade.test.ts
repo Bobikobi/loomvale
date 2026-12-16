@@ -47,6 +47,17 @@ describe('her shade on the land\'s art grid', () => {
     expect(far).toBeGreaterThan(0);
   });
 
+  test('a bird casts from its ground point even with the body and lowest wing row raised', () => {
+    const stand = body();
+    const air = { ...stand, y: 90, h: 34, count: stand.w * 34 };
+    const mask = new Uint8Array(air.count).fill(1);
+    const onGround = herShade(stand, leftSun(), stand.mask, 0, stand.foot)!;
+    const inFlight = herShade(air, leftSun(), mask, 0, stand.foot)!;
+    expect(inFlight.y).toBe(onGround.y);
+    expect(at(inFlight, stand.x, stand.foot)).toBeGreaterThan(0);
+    expect(herShade(air, leftSun(), mask)!.y).toBeLessThan(inFlight.y);
+  });
+
   test('blurred by its bands, as every shadow of the land: soft away from the ground, the same darkness on the whole', () => {
     const hard = herShade(body(), leftSun(), body().mask)!;
     const soft = herShade(body(), leftSun(), body().mask, 1.8)!;
