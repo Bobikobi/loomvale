@@ -29,6 +29,7 @@ import {
   runFor,
   trimKept,
   type GroundReads,
+  type Thread,
   type Patch,
   type Seed,
 } from '../src/painted-threads-core';
@@ -393,7 +394,7 @@ describe('the cut at the feet, worked out in reused buffers', () => {
 
   it('gives the same line as a list per column, over many fields, bodies and caps', () => {
     let seed = 12345;
-    const rnd = (): number => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const rnd = (): number => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
     const all = [...shapes().of.values()];
     for (let round = 0; round < 300; round++) {
       const count = Math.floor(rnd() * (round % 5 === 0 ? 400 : 60));
@@ -408,6 +409,18 @@ describe('the cut at the feet, worked out in reused buffers', () => {
         expect(got.high).toBe(want.high);
         expect([...got.tips]).toEqual([...want.tips]);
       }
+    }
+  });
+});
+
+describe('a thread keeps its tint for the light it was worked out in', () => {
+  const thread = (): Thread => ({ x: 5, y: 6, h: 9, shape: [...shapes().of.values()][3]!, mean: [90, 120, 60], span: [20, 30, 10] });
+
+  it('gives the same pair as a thread that never had one, at every light, in any order', () => {
+    const kept = thread();
+    for (const f of [1, 0.8, 1, 0.5, 0.8, 1, 0.5]) {
+      const fresh = thread();
+      expect(tints(kept, f)).toEqual(tints(fresh, f));
     }
   });
 });

@@ -286,7 +286,7 @@ function midOf(shape: number): number {
   return mid;
 }
 
-/** A thread's two tints, foot and tip (0xrrggbb), at a light factor `f`: the ground's mean colour, darker at the foot and lighter at the tip by the ground's own spread. */
+/** A thread's two tints, foot and tip (0xrrggbb), at a light factor `f`: the ground's mean colour, darker at the foot and lighter at the tip by the ground's own spread. A thread's `mean` and `span` are set when it is made and never written after, so the pair kept with `f` stays true; the pair is shared by every ask at that `f` and is not to be written to. */
 export function tints(t: Thread, f: number): [number, number] {
   const was = t[LIT];
   if (was && was.f === f) return was.v;

@@ -243,6 +243,8 @@ export class PaintedBlades {
 
   /** The sprouts' sheet, once the scene exists. (x, y) is the land's origin in world px. */
   build(world: World, x: number, y: number): void {
+    // the origin may move: no kept footing answer is for this ground
+    this.meadowV++;
     this.world = world;
     this.x = x;
     this.y = y;
