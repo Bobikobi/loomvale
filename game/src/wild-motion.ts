@@ -157,7 +157,7 @@ export function viewDir(heading: number, last?: 'left' | 'right' | 'up' | 'down'
 /** The cards, as the leash left them (ramps cut so the lag stays inside it). Keyed by the kernel's kind. */
 export const CARDS: Readonly<Record<string, MotionCard>> = {
   'core/hare': { rampUpMs: 150, rampDownMs: 190, turnDegPerS: 540, radius: 0.3 },
-  'core/roe': { rampUpMs: 350, rampDownMs: 400, turnDegPerS: 240, radius: 1.2 },
+  'core/roe': { rampUpMs: 300, rampDownMs: 350, turnDegPerS: 240, radius: 1.2 },
   'core/sparrow': { rampUpMs: 100, rampDownMs: 100, turnDegPerS: 720, radius: 0.3 },
   'core/crow': { rampUpMs: 200, rampDownMs: 250, turnDegPerS: 360, radius: 0.8 },
   'core/trout': { rampUpMs: 400, rampDownMs: 400, turnDegPerS: 150, radius: 1.0 },

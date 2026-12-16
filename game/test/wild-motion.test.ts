@@ -59,6 +59,13 @@ const LCORNER: [number, number][] = [[0, 0], [5, 0], [5, 5]];
 const BACK: [number, number][] = [[0, 0], [4, 0], [0, 0]];
 
 describe('the wild motion chaser', () => {
+  it("the roe's card sits in the game-feel bands at their gentlest end (manager, 16.12): ramp up 150-300 ms, ramp down 200-350 ms, turn 180-360 deg/s", () => {
+    const roe = CARDS['core/roe']!;
+    expect(roe.rampUpMs).toBe(300);
+    expect(roe.rampDownMs).toBe(350);
+    expect(roe.turnDegPerS).toBeGreaterThanOrEqual(180);
+    expect(roe.turnDegPerS).toBeLessThanOrEqual(360);
+  });
   for (const kind of Object.keys(CARDS)) {
     const card = CARDS[kind]!;
     const v = WALK_TILES_PER_S;
