@@ -77,7 +77,8 @@ function feetRowsOf(spr: Art): number {
  */
 export function feetBelow(spr: Art): number {
   const rows = feetRowsOf(spr);
-  return rows === 0 ? 0 : (rows * spr.displayHeight) / spr.frame.cutHeight;
+  // a person's body on a painted land has its origin lifted (footOrigin), so its drawn sole stands where the native body's did: the same rows over the smaller body's row height
+  return rows === 0 ? 0 : (rows * spr.displayHeight) / spr.frame.cutHeight / bodyOf(spr.texture.key);
 }
 
 /** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */

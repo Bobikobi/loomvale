@@ -49,7 +49,7 @@ export const FIGURE_NATIVE_ART_H = 67;
 /**
  * What a person's body (the human, elf and skeleton sheets: walk, clips and every dress of them) is shown at on a painted land, art pixels a sheet pixel, on top of `KIT_ART_PX`: the
  * figure's height over the adult's native one (50 over 67, DECISIONS 2026-12-16). A clip's own fit comes on top of it as before, so every body keeps its size beside her; the town's
- * people below take it too. Animals, props and items do not (the owner's hold of 15.12 on animal work).
+ * people below take it too, and so do the creatures (`isCreaturePath`, the manager's ruling of 16.12: the 06.12 ratio back). Props and items do not.
  */
 export const BODY_ART_PX = FIGURE_ART_H / FIGURE_NATIVE_ART_H;
 
