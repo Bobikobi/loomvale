@@ -142,7 +142,7 @@ export function parseArgs(argv: readonly string[]): Args | string {
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
-const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
 
 /** One scene in one cold browser: `frames` pictures at the stepped clock. */
 export async function captureScene(dist: string, scene: SceneDef, frames: number, label: string): Promise<Buffer[]> {
