@@ -29,7 +29,7 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, type Page, type Viewport } from './cdp';
-import { boxFree, boxRoute } from '../src/walking';
+import { boxRoute } from '../src/walking';
 import { bestOf, bootBytes, countersText, presetTable, summarize, type CountersRead, type FrameLog, type FrameSummary, type PresetRow } from './frame-stats';
 import { paceOf, paceText, type Pace } from './frame-pace';
 import { START, closeBoxes, serve, wake } from './frame-probe';
@@ -215,27 +215,40 @@ async function heap(page: Page): Promise<{ used_mb: number; retained_mb: number;
   return { used_mb: mb(before.JSHeapUsedSize ?? 0), retained_mb: mb(after.JSHeapUsedSize ?? 0), nodes: after.Nodes ?? 0 };
 }
 
-/**
- * One walk to a place: the opening's planner names the tile to stand on (`plan.goal`), and the body walks there by a route over its own box and the painted land's
- * trunk discs (`boxRoute`), run by run, planning again from where it stands when a trunk slid it (three tries). The planner's own tile path is not walked: a tile a trunk
- * shuts to the 28 px box looks open to it (the camp road at tile 12,11, public #1019).
- */
+/** Follow the opening planner's goal by a swept route over tile edges and trunks, replanning after a slide. */
 export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
     const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
     if (!plan) return 'no-route';
-    const world = await page.eval<{ rows: string[]; discs: [number, number, number][] }>(`(() => {
-      const m = window.__game.bundle.map, rows = [];
-      for (let y = 0; y < m.height; y++) { let r = ''; for (let x = 0; x < m.width; x++) r += __e2e.open(x, y, [x, y]) ? '1' : '0'; rows.push(r); }
+    const world = await page.eval<{ rows: string[]; edges: string[]; discs: [number, number, number][] }>(`(() => {
+      const m = window.__game.bundle.map, rows = [], edges = [], dirs = ${JSON.stringify(dirs)};
+      for (let y = 0; y < m.height; y++) {
+        let row = '', edge = '';
+        for (let x = 0; x < m.width; x++) {
+          const from = [x, y];
+          row += __e2e.open(x, y, from) ? '1' : '0';
+          let mask = 0;
+          dirs.forEach(([dx, dy], i) => { if (x + dx >= 0 && y + dy >= 0 && x + dx < m.width && y + dy < m.height && __e2e.open(x + dx, y + dy, from)) mask |= 1 << i; });
+          edge += mask.toString(16);
+        }
+        rows.push(row);
+        edges.push(edge);
+      }
       const g = window.__game, trunks = (g.painted && g.painted.trunkDiscs) || [];
       // what the body meets as the world hands it: the trunks, the kit props' feet and the nodes standing (world.ts: kitFeet over the painted trunks)
       const all = g.world.kitFeet ? g.world.kitFeet(g.session, trunks) : trunks;
-      return { rows, discs: all.map((d) => [d.x, d.y, d.r]) };
+      return { rows, edges, discs: all.map((d) => [d.x, d.y, d.r]) };
     })()`);
     const discs = world.discs.map(([x, y, r]) => ({ x, y, r }));
-    const free = (x: number, y: number): boolean => boxFree(x, y, (tx, ty) => world.rows[ty]?.[tx] === '1', discs);
+    const open = (tx: number, ty: number, [fx, fy]: readonly [number, number]): boolean => {
+      if (tx === fx && ty === fy) return world.rows[ty]?.[tx] === '1';
+      const edge = dirs.findIndex(([dx, dy]) => fx + dx === tx && fy + dy === ty);
+      const mask = world.edges[fy]?.[fx];
+      return edge >= 0 && mask !== undefined && (Number.parseInt(mask, 16) & (1 << edge)) !== 0;
+    };
     const from = await walk.feet();
-    const route = boxRoute(from, { tile: plan.goal }, free, 8);
+    const route = boxRoute(from, { tile: plan.goal }, open, discs, 8);
     if (!route) return 'no-route';
     for (const run of route) {
       if (Date.now() >= deadline) return 'time';
