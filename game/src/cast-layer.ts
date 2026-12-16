@@ -27,6 +27,7 @@ import { shadowAtLift } from './bite-plan';
 import { ownShadowAt } from './free-place';
 import { type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
+import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
 import { readsWhole, sheetAlpha, solidOfAlpha } from './sheet-alpha';
 import { type HerSun, composeShadows } from './her-shadow';
@@ -501,7 +502,8 @@ export class CastLayer {
       made.getContext().putImageData(out, 0, 0);
       for (const f of frames) if (f.name !== '__BASE') made.add(f.name, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
       made.refresh();
-      made.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      // the overlay is sampled as the figure under it (kit-smooth.ts): smooth on a smooth figure, nearest otherwise
+      followKit(this.scene.game, key);
       this.bodyTex.add(key);
       return key;
     } catch {

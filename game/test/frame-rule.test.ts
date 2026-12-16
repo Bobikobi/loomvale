@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { KIT_ART_PX, phoneCameraZoom } from '../src/contact.js';
 import { MAX_SCALE, reduceArea } from '../src/frame-reduce-math.js';
-import { DRAW_STEP, D_FROM_RATIO, FrameLoad, LOAD_GAIN, LOAD_SETTLE, LOAD_SLACK, LOAD_WINDOW, STRAIGHT_FROM, deviceSize, drawingSize, frameRule, kitSmoothWanted } from '../src/view.js';
+import { DRAW_STEP, D_FROM_RATIO, FrameLoad, LOAD_GAIN, LOAD_SETTLE, LOAD_SLACK, LOAD_WINDOW, STRAIGHT_FROM, deviceSize, drawingSize, figureSmoothWanted, frameRule, kitSmoothWanted } from '../src/view.js';
 
 /** art pixels per world unit on a painted land (painted.ts ART) */
 const ART = 4;
@@ -146,5 +146,16 @@ describe('the kit smoothed at its seams (option F, 06.12; only when asked, the o
   });
   test('not asked (the default): the kit stays nearest everywhere', () => {
     for (let p = 1; p <= 12; p++) expect(kitSmoothWanted(straight(p), false)).toBe(false);
+  });
+});
+
+describe('the figures sampled smooth at the screen\'s pixels (the owner, 16.12 12:4x, "3": full resolution)', () => {
+  test('on by default wherever the frame is drawn straight at a painted camera: any p, including the 1080 laptop at x3', () => {
+    for (const p of [1, 2, 3, 3.5, 6, 7, 12]) expect(figureSmoothWanted({ branch: 'B', draw: p, scale: 1 }), `p ${p}`).toBe(true);
+    expect(figureSmoothWanted(frameRule(3, 1))).toBe(true);
+  });
+  test('not under D (its area reduction smooths the drawing already), and not where there is no painted camera', () => {
+    expect(figureSmoothWanted(frameRule(3, 3))).toBe(false);
+    expect(figureSmoothWanted(frameRule(0, 1))).toBe(false);
   });
 });

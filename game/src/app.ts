@@ -11,6 +11,7 @@ import type { GameSession } from './session-surface';
 import type { UI } from './ui/ui';
 import type { PaintedMount } from './painted';
 import type { KitAtlas } from './kit-atlas';
+import type { DepthGuard } from './depth-guard';
 import type { Trim } from './render-trim';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
@@ -59,6 +60,8 @@ export interface App {
   kitAtlas?: KitAtlas;
   /** what the renderer's uniform trim did and may do, for the debug door (render-trim.ts) */
   trim?: Trim;
+  /** the depth-write guard: what it patched and how many writes it skipped, for the debug door (depth-guard.ts) */
+  depthGuard?: DepthGuard;
   /** the frame rule the canvas was sized by and the D stage's state, for the debug door (view.ts frameRule, frame-reduce.ts) */
   frame?: () => unknown;
 }
