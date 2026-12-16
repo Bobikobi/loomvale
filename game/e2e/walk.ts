@@ -333,6 +333,29 @@ export class FreeWalk {
     await this.install();
     if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
     if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
+    // up to three tries: a runner's slow frames can leave her still moving, or turned back by a trunk she grazed, when the facing is read (develop's red runs 49314759833, 49793964337, 49805494191:
+    // the facing stayed down at 5,14, moving, speed 175.8). Each try waits until she stands, then asks the turn again; only the last one fails.
+    for (let attempt = 1; ; attempt++) {
+      await this.turnOnce(dir, tile, what);
+      // the facing arrives a step at a time and a press is finished after release: read it once it has, and once she has stopped
+      await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
+      await this.page.waitFor('!window.__game.world.body.moving', `her to stop for ${what}`, 3000, false).catch(() => undefined);
+      if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
+      if (attempt < 3) continue;
+      // what the page held at the failure, so a red run on a runner names its own cause (develop's red run 49314759833, the slid bank at 5,14:
+      // the facing stayed down, twice, and nothing in the message said whether the turn was pending, reset, or never asked)
+      const held = await this.page
+        .eval<unknown>(
+          `(() => { const w = window.__game.world, s = window.__game.session; return { facing: s.facing, look: w.look, pending: w.turnPace && w.turnPace.pending, feet: [w.body.x, w.body.y], speed: w.ramp && w.ramp.speed, moving: w.body.moving, drawn: window.__walk.now().drawn }; })()`,
+        )
+        .catch(() => undefined);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what} after ${attempt} tries${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
+    }
+  }
+
+  /** One try of the turn: onto the tile if she is off it, then the push that leaves the facing as `dir` (see `turnTo`). */
+  private async turnOnce(dir: Dir, tile: readonly number[], what: string): Promise<void> {
+    if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
     const [dx, dy] = VEC[dir];
     const ahead = [tile[0]! + dx, tile[1]! + dy];
     const behind = [tile[0]! - dx, tile[1]! - dy];
@@ -344,18 +367,6 @@ export class FreeWalk {
       await this.holdTo(tile, `the tile facing ${what}`);
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
-    }
-    // the facing arrives a step at a time and a press is finished after release: read it once it has
-    await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
-    if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
-      // what the page held at the failure, so a red run on a runner names its own cause (develop's red run 49314759833, the slid bank at 5,14:
-      // the facing stayed down, twice, and nothing in the message said whether the turn was pending, reset, or never asked)
-      const held = await this.page
-        .eval<unknown>(
-          `(() => { const w = window.__game.world, s = window.__game.session; return { facing: s.facing, look: w.look, pending: w.turnPace && w.turnPace.pending, feet: [w.body.x, w.body.y], speed: w.ramp && w.ramp.speed, moving: w.body.moving, drawn: window.__walk.now().drawn }; })()`,
-        )
-        .catch(() => undefined);
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
     }
   }
 
