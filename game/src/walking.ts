@@ -698,7 +698,7 @@ export class Walker {
       }
       unimpeded = walked > EPS && Math.hypot(this.x - x0 - dx, this.y - y0 - dy) <= EPS;
     }
-    if (this.trembles(input, length, [x0, y0], discs.length > 0, unimpeded)) {
+    if (this.trembles(input, length, [x0, y0], rounds.length > 0, unimpeded)) {
       this.x = x0;
       this.y = y0;
       this.previousTile = left;
