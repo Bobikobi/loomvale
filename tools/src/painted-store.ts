@@ -122,7 +122,7 @@ export function storeSource(store: string, options: StoreOptions = {}): BlobSour
     return async (sum) => {
       for (let attempt = 0; ; attempt++) {
         let res: Response | undefined;
-        let failure = '';
+        let failure: string;
         let cause: unknown;
         try {
           res = await fetch(`${base}/${sum}`, { redirect: 'follow' });
