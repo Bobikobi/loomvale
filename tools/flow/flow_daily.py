@@ -199,6 +199,26 @@ Source: the Flow nightly pull (recipe "google-flow uploaded"); the pictures are 
 """
 
 
+def merge_same_id(lines):
+    """One line per picture. The same picture pulled by two accounts (the drafts id is the picture's content hash) is pushed twice and leaves two lines with one id (15.12: three ids,
+    flow-1 and flow-main held the same figure stills); they become the first push's line with every other push's `sources` entries added after its own (an entry
+    already there is not repeated). The first push's other fields are kept as they are. A line without a `sources` list is kept as it is."""
+    out, at = [], {}  # out: [line text, row, merged?]
+    for line in lines:
+        row = json.loads(line)
+        if row["id"] not in at:
+            at[row["id"]] = len(out)
+            out.append([line, row, False])
+            continue
+        first = out[at[row["id"]]]
+        known = first[1].setdefault("sources", [])
+        for source in row.get("sources") or []:
+            if source not in known:
+                known.append(source)
+        first[2] = True
+    return [json.dumps(row, ensure_ascii=False, separators=(",", ":")) if merged else line for line, row, merged in out]
+
+
 def commit_index_lines(repo, dry, run=None, work=None, keep=None, stamp=None):
     """The index lines the drafts push left in the job's checkout go to a pull request, by themselves.
 
@@ -228,14 +248,9 @@ def commit_index_lines(repo, dry, run=None, work=None, keep=None, stamp=None):
         ids = [json.loads(line)["id"] for line in tail]
     except (ValueError, KeyError, TypeError):
         return "index lines: a new line is not an index row (JSON with an id); left as it is", True
-    if len(set(ids)) != len(ids):
-        seen, again = {}, []
-        for line, i in zip(tail, ids):
-            seen.setdefault(i, []).append(",".join(str(x.get("label")) for x in json.loads(line).get("sources", []) if isinstance(x, dict)) or "?")
-        again = [f"{i} ({' and '.join(a)})" for i, a in seen.items() if len(a) > 1]
-        return f"index lines: a new line repeats an id of the night, left as it is: {'; '.join(again)}", True
     keep.mkdir(parents=True, exist_ok=True)
-    (keep / f"index-lines-{stamp}.jsonl").write_text("".join(line + "\n" for line in tail))
+    (keep / f"index-lines-{stamp}.jsonl").write_text("".join(line + "\n" for line in tail))  # the lines as the push left them, before any merge
+    tail = merge_same_id(tail)
     token = run(["gh", "auth", "token", "--user", GH_USER])
     env = {**os.environ, "GH_TOKEN": token.stdout.strip()} if token.returncode == 0 and token.stdout.strip() else None
     if env is None:

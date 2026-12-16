@@ -20,7 +20,7 @@ the header of `flow_daily.py`.
 Each account has its own time allowance: `"minutes"` in its `accounts.json` entry (default 50). `flowdl.py --deadline` stops between two items past it, says
 `RESULT ... stopped on <item>` and exits 5 (the night calls it `partial`, not a failure): everything saved stays saved and the next run resumes, because a held item
 is never fetched again. The wall clock is 10 minutes past the allowance; a run killed there is a failure that names the account. A run that fails exits with the
-failed accounts in its message, and a repeated id in the index lines names the id and the accounts that pushed it. Flow's "Welcome to the new Flow homepage" tour is
+failed accounts in its message, and the same picture pulled by two accounts (one drafts id) becomes one index line: the first push's fields, every account's entry under `sources`. Flow's "Welcome to the new Flow homepage" tour is
 skipped (its Skip button, only on a window with that text); any other window still stops the account for the owner.
 
 Logs: `<archive>/daily/flow-daily.log` (one line a run), `detail.log`. Alerts: a desktop notice and

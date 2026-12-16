@@ -147,17 +147,22 @@ class CommitStep(unittest.TestCase):
         self.assertTrue(bad, text)
         self.assertEqual(git(self.repo, "status", "--short").strip(), "M tools/kit-gen/drafts.jsonl")
 
-    def test_a_repeated_id_fails_the_step_and_names_the_id_and_the_accounts_that_pushed_it(self):
-        def line(i, label):
-            return json.dumps({"id": i, "sources": [{"label": label, "file": "f.jpg"}]}, separators=(",", ":")) + "\n"
+    def test_a_second_push_of_a_known_id_adds_a_source_instead_of_a_new_line(self):
+        def line(i, label, file="f.jpg"):
+            return json.dumps({"id": i, "tool": "google-flow", "sources": [{"label": label, "file": file}]}, separators=(",", ":")) + "\n"
         with (self.repo / INDEX).open("a") as f:
-            f.write(line("ec58315a7906b954", "flow-1") + line("ec58315a7906b954", "flow-main") + line("0123456789abcdef", "flow-2"))
-        text, bad = self.step(Fakes())
-        self.assertTrue(bad, text)
-        self.assertIn("ec58315a7906b954", text)
-        self.assertIn("flow-1", text)
-        self.assertIn("flow-main", text)
-        self.assertNotIn("0123456789abcdef", text)
+            f.write(line("ec58315a7906b954", "flow-1") + line("0123456789abcdef", "flow-2") + line("ec58315a7906b954", "flow-main", "g.jpg") + line("ec58315a7906b954", "flow-1"))
+        fakes = Fakes()
+        text, bad = self.step(fakes)
+        self.assertFalse(bad, text)
+        kept = (Path(self.keep) / "index-lines-20261214-0510.jsonl").read_text().splitlines()
+        self.assertEqual(len(kept), 4, "the lines as the push left them are kept before any merge")
+        committed = [json.loads(ln) for ln in self.branch_file().splitlines() if ln.strip()]
+        merged = [r for r in committed if r["id"] == "ec58315a7906b954"]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual([x["label"] for x in merged[0]["sources"]], ["flow-1", "flow-main"], "the first push's fields stay, the others' sources are added once")
+        self.assertEqual(sum(r["id"] == "0123456789abcdef" for r in committed), 1)
+
 
     def test_an_id_already_on_develop_is_skipped(self):
         self.append(9, 10)  # id 9 reached develop by another PR
