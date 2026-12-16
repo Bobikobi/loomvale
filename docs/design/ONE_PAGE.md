@@ -1,6 +1,6 @@
 # Loomvale on one page
 
-What is decided about the game's design and its look, one line per standing decision, each with its source. It is a summary, not a rule: the pages and entries named here hold the words, and a line changes only when its source does. Where an older page says otherwise, the newer decision wins and the line names the conflict. Written 2026-12-16 from `develop` at f3e3630 (plus the full-resolution pick of #1417, marked).
+What is decided about the game's design and its look, one line per standing decision, each with its source. It is a summary, not a rule: the pages and entries named here hold the words, and a line changes only when its source does. Where an older page says otherwise, the newer decision wins and the line names the conflict. Written 2026-12-16 from `develop` at f3e3630 (plus the full-resolution pick of #1417, marked); amended the same day with the owner's answers of 16.12 (DECISIONS 2026-12-16, six entries).
 
 Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **STYLE** = [STYLE.md](STYLE.md), **DEC** = [DECISIONS.md](../../DECISIONS.md) (date, then a short form of the heading). "Owner" means he said it himself; a line marked *build* is a builder's or manager's ruling.
 
@@ -27,7 +27,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - Playable by more people: text 16 px or more, colour never the only signal, reduced motion honoured, one hand on a phone. GR G29.
 
 **World and modes**
-- One world for everyone, no end, grown ring by ring from authored places stamped on generated ground; a soft misty edge; a split into copies only if a live measurement demands it. DEC 2026-10-23 (the world's structure, owner 19.10); DEC 2026-10-17 (no end).
+- One world for everyone, no end, grown ring by ring from authored places stamped on generated ground; a soft misty edge; a split into copies only if a live measurement demands it. The expeditions and the night ruins are private to each group; the list of private places is open and more may join it. DEC 2026-10-23 (the world's structure, owner 19.10); DEC 2026-10-17 (no end); DEC 2026-12-16 (private places, owner 16.12).
 - The first map: a 96 x 96 valley floor ringed by snowy mountains with three passes, hard routes found by exploring. DEC 2026-10-28 (the first map, owner picked A).
 - The first night is held by size, not by a lock: the walk to another world takes longer than the daylight left at waking. GR G71.
 - A rock face blocks both ways and a crossing suits the place; a jump goes up one level and down any height; paths wind (no straight run over 8 tiles). GR G68, G69; DEC 2026-11-22 (the jump and the fall, built 0.34.0).
@@ -40,7 +40,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - Town, ground at danger level 0 and a burning camp are safe; the night and the mist hunt; nobody falls unwarned; health is the one bar; a death costs the outing and leaves a pack any player may take for a game day. GR G30-G33, G81.
 - A hazard is a rule, not a roll: gear answers a place's condition, a run to a safe place answers a hunter. GR G34.
 - The valley has one fight: the axe against the wolf at night, client-local, `combat.enabled` 1, no saved trace. GR G35; DEC 2026-12-15 (the valley has one fight, owner 15.12).
-- The full fight frame (answered 20.10, not built): real time on the server's own tick; a foe shows two bars with no number; noise turns every head; a fight reads the build, the attributes and the hand. GR G78, G83, G84, G86; COMBAT.md. Conflict: DEC 2026-11-25 draws a number beside the foe's bar (a build choice); G83 stands, question sent to the manager.
+- The full fight frame (answered 20.10, not built): real time on the server's own tick; a foe shows two bars with no number; noise turns every head; a fight reads the build, the attributes and the hand. GR G78, G83, G84, G86; COMBAT.md. A number pops up on each hit; the bar carries none (G83 holds for the bar). DEC 2026-12-16 (owner 16.12); the pop-up is not built, and DEC 2026-11-25's number beside the bar (#866) goes when it is.
 - Menace at PEGI 16 and ESRB T: blood and a body may show, small and brief; nothing close up, dwelt on or sexual. GR G46; TONE.md; DEC 2026-10-23.
 
 **Progression and the skill tree**
@@ -67,9 +67,15 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - The world carries play and menus carry information; nothing is built in the world only to open a menu. GR pillar 4, G10.
 - Sound rules: every beat has a sound, nothing important lives only in sound. GR G24-G27. Music is sampled instruments by default with the synth a per-player setting. DEC 2026-10-30.
 
+**Audience and scope**
+- Loomvale is multiplayer and has no end: it is as long as the community builds it, and its developers extend it ([docs/creators/README.md](../creators/README.md)). DEC 2026-12-16 (owner 16.12), 2026-10-17, 2026-10-26.
+- A typical session's length is **open**: no number is set (see Open).
+- Out of scope now: the wide world past the valley, the 3D door as a gate, the developers' area as a valley gate, telemetry as a product, houses and plots (VALLEY_CHARTER 5; DEC 2026-10-10); a public provenance page for AI-drawn art is deferred by the owner (16.12) and its record stays in the drafts store. DEC 2026-12-16.
+
 **Devices**
 - The measure is the full desktop frame of 1920 x 1080; the phone is an adaptation, landscape only (844 x 390 measured), with the landscape controls skin B. DEC 2026-11-04, 2026-11-20, 2026-11-01; VALLEY_CHARTER.
 - Frames stay smooth: no frame over 50 ms and at most 20 over 20 ms in the 40 s walk, measured on the preset Auto picks. VALLEY_CHARTER 6 (the manager's ruling).
+- 60 fps is the minimum on every device; there is no 30 fps fallback; weak devices are not considered for now. DEC 2026-12-16 (owner 16.12).
 - The normal movement is the light run at 364 ms a tile, a slow walk at 520 ms (T on keys, a gentle stick tilt); a firm push runs. DEC 2026-12-05 (owner, walk-pace-0512), 2026-11-27.
 - Sign-in is an external login with no password of the game's own; a caught bot's account is held for review. DEC 2026-10-23 (world structure, 8, 9).
 
@@ -81,7 +87,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - A tile is 64 art pixels; at 1080 one art pixel is three screen pixels (zoom 3), 10 tiles across. DEC 2026-11-11 (zoom 3); STYLE 1.
 - A camera of 30 degrees, one number for the ground and for what stands on it, allowed range 24 to 36; the camera does not turn. DEC 2026-12-07 (owner); DEC 2026-10-26 (rotation deferred).
 - What stands is drawn at full height; only what lies on the ground is compressed by the camera. DEC 2026-12-12 (owner).
-- Sprites and ground tiles are whole hard pixels from 32 core colours plus declared ramps, baked light from above, an ink outline on every sprite but animals. STYLE 2; DEC 2026-10-23, 2026-10-31.
+- Sprites and ground tiles are whole hard pixels from 32 core colours plus declared ramps, baked light from above, an ink outline on every kit sprite but animals (a figure's outline is by race, see Figures). STYLE 2; DEC 2026-10-23, 2026-10-31.
 - What the engine draws over them (grade, light, shadow, night, fog) is continuous. DEC 2026-11-04 (foundations alignment).
 - A medium (smoke, fog, light, glow, water's surface, sparks, rings, hits) is drawn smooth at the screen's resolution; a body (leaf, bird, butterfly, the flame's tongues) stays in art pixels. DEC 2026-12-12 (owner), 2026-12-09 (owner).
 
@@ -90,6 +96,8 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - A figure's drawing reaches the screen at full resolution, smooth sampling, not the art grid. DEC 2026-12-16 (full resolution, owner's pick 3, 16.12 12:4x). Built in #1417, labelled to land; its DECISIONS entry is on that branch.
 - The races keep their heights on purpose: elf about 1.13 of the human, skeleton about 0.81. DEC 2026-12-14 (owner).
 - The default human looks are the orange-haired woman and the short-bearded man; the figure is the draw-08 dressed figure. DEC 2026-12-14 (owner), 2026-12-12 (owner).
+- A figure's outline is by race: the halo is a trait of the race, light for the elf, black for the skeleton, none for the human, round and soft. DEC 2026-11-12, 2026-12-08 (owner). The ink-or-none A/B is closed. DEC 2026-12-16.
+- A grey, semi-transparent circle on the ground under each figure, only to mark it: decided (owner 16.12), built later. DEC 2026-12-16.
 - Animals wear no outline and are shaded in three tones. DEC 2026-10-31. The three races' looks were picked 2026-10-27 (human A, elf E4-A, skeleton B). DEC 2026-10-27.
 - A thing in the hands keeps its world size. STYLE 1b (owner, 26.11).
 
@@ -129,11 +137,10 @@ Marked in its page with one line "Superseded by DECISIONS ...", nothing deleted 
 
 ## 4. Open
 
-- **Outline of the figures (ink or none)**: STYLE 2 says A/B since 2026-11-04; no pick is recorded, and the figures are now drawn by image tools.
 - **Bush height**, 0.9 or 0.5 of a character (STYLE 1b, A/B since 2026-11-04): no pick recorded.
 - **The proportions table (STYLE 1b)** measures against the 67 px body; the figure shows at 50 and the table was not amended: which base the ratios now use is undecided.
-- **Foe bars: number or none**: G83 (owner, 20.10) says no number, #866 prints one; no owner word on the change.
-- **Modes**: MODES.md's five questions (a private co-op world, a "solo" switch, group size, where co-op sits, visits while houses are paused) have no owner answer recorded.
+- **Modes**: of MODES.md's five questions the first is answered (a shared world, private expeditions and night ruins, DEC 2026-12-16); a "solo" switch, group size, where co-op sits and visits while houses are paused have no owner answer recorded.
+- **A typical session's length**: the owner has not set one (DEC 2026-12-16); the first ten minutes and the day summary are not read against any.
 - **The open world's calls D1, D2, D4, D5** (OPEN_WORLD 4, a draft: the edge's look and landmarks, creators asking for new ground, a safe place far out, walking in prices): only parts are answered (DEC 2026-10-23 items 2, 3, 5; the one far shape, DEC 2026-12-05); no entry found that closes them.
 - **A sign that carries the player's name** (GR 2 ladder, 1-5 min) against the Sight chapter, where "nothing is cut": which still stands.
 - **Weather and sky looks** that wait for stills: the day haze at the valley's edge, the far shape's look, how "ceramic" the smoke reads (DEC 2026-12-05, 2026-12-12).
