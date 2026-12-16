@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { Bundle, PublicState } from '@game/kernel';
 import { loadBases, raceOfSheet } from '../../tools/src/kit/bases';
 import type { ClipSprite } from '../src/clips';
-import { BASE_FRAME, ownFigure, raceFigure, restSheet, standSheet } from '../src/figure-base';
+import { BASE_FRAME, ownFigure, raceFigure, raceRestLoop, restSheet, standSheet } from '../src/figure-base';
 import type { Dir } from '../src/input';
 
 const PREFIX = 'core/base-kit:';
@@ -109,5 +109,25 @@ describe('the race window draws each race by the same rule', () => {
     } as unknown as Bundle;
     expect(raceFigure(bundle, 'core/elf', 1, true, '')).toEqual({ ref: `${PREFIX}chars/elf_w_down`, frame: 15 });
     expect(raceFigure(bundle, 'core/none', 0, true, '')).toEqual({ ref: '', frame: 0 });
+  });
+});
+
+describe("the race cards play the valley's idle", () => {
+  test('a race with a front idle gets its loop on the painted page, at the sheet pace; the pixel page and a look without one get none', async () => {
+    const { loadBundle } = await import('../../tools/test/helpers/world');
+    const b = loadBundle();
+    for (const [id, race] of Object.entries(b.races)) {
+      const loop = raceRestLoop(b, id, 0, true, '');
+      const rest = restSheet(b, { player: { race: id, look: 0, worn: {} } } as unknown as PublicState, 'down', '', (k) => k in b.sprites);
+      // the loop is exactly what the valley rests on in front view, and its first frame is the still the card shows
+      expect(loop?.key, id).toBe(rest && 'frames' in rest && rest.frames > 1 ? rest.key : undefined);
+      if (loop) {
+        expect(loop.frame_ms, `${id}: the sheet's own pace`).toBeGreaterThan(0);
+        expect(raceFigure(b, id, 0, true, '').ref, `${id}: the still is the loop's sheet`).toBe(loop.key);
+      }
+      expect(raceRestLoop(b, id, 0, false, ''), `${id}: the pixel page stays still`).toBeUndefined();
+      void race;
+    }
+    expect(Object.keys(b.races).some((id) => raceRestLoop(b, id, 0, true, '')), 'at least one shipped race plays an idle').toBe(true);
   });
 });

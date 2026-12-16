@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, test } from 'vitest';
 
 import { knownOff, STAND_LAST, measureRaceSheets, raceHeightIssues, raceHeightLine, raceHeightProblems, RACE_HEIGHT, type RaceHeights, type RaceSheet } from '../src/art/race-height.js';
@@ -18,6 +22,25 @@ describe('a walk sheet is read at its stand frame', () => {
   test('a walk sheet that is not on the stand list is not measured', () => {
     expect(STAND_LAST).not.toContain('chars/human_idle_left');
     expect(Object.keys(measureRaceSheets().unmeasured)).toContain('action sheets');
+  });
+
+  test('a real walk sheet outside the stand list is counted as having no stand frame, and never measured', () => {
+    // a kit of its own: one walk sheet (a stride, no clip) whose name is not in STAND_LAST; the branch never reads its picture
+    const root = mkdtempSync(join(tmpdir(), 'raceheight-'));
+    try {
+      mkdirSync(join(root, 'content/kit/core'), { recursive: true });
+      mkdirSync(join(root, 'tools/kit-gen/bases'), { recursive: true });
+      writeFileSync(join(root, 'tools/kit-gen/bases/bases.json'), JSON.stringify({ retired: [] }));
+      const name = 'chars/human_w_nowhere';
+      expect(STAND_LAST).not.toContain(name);
+      writeFileSync(join(root, 'content/kit/core/kit.json'), JSON.stringify({ kit: { sprites: { [name]: { file: 'missing.png', w: 64, h: 64, frames: 8, stride: 12 } } } }));
+      const r = measureRaceSheets(root);
+      expect(r.unmeasured).toEqual({ 'walk sheets with no stand frame': 1 });
+      expect(r.measured).toEqual([]);
+      expect(r.unknown).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

@@ -377,6 +377,15 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
   test('the brace stands on the ground: a lift at the brace fails', () => {
     expect(failed(flight({ contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: 3 } }))).toEqual(['flight-ground']);
   });
+  test('a brace or a push start sunk below the ground fails as a lift does (the bar is two-sided, within one art px of the grid)', () => {
+    const c = TAKE_OFF.flight!.contact;
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: -30 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_start_lift_art_px: -30 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: -1 } }))).toEqual([]);
+    // one art px either way is the grid: a lift of +1 passes now (it failed under the old one-sided bar), +2 fails
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: 1 } }))).toEqual([]);
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: 2 } }))).toEqual(['flight-ground']);
+  });
   test('the toe push starts from the ground and ends one standing height up, its shadow on the drawn path at every sample', () => {
     const c = TAKE_OFF.flight!.contact;
     expect(failed(flight({ contact: { ...c, push_start_lift_art_px: 4 } }))).toEqual(['flight-ground']);
@@ -422,10 +431,10 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
 
   test('the cadence line gives the step in art px and as a share of her height, and the steps a second', () => {
     const cadence = (k: 'A' | 'B' | 'C') => checkMeta({ ...R7[k], view: 'front' }, undefined).find((c) => c.id === 'cadence');
-    expect(cadence('B')).toMatchObject({ info: true, pass: true, value: { cycle_ms: 803.4, steps_per_s: 2.49, step_art_px: 49.2, standing_height_art_px: 67, step_share_of_height: 0.735 } });
-    expect(cadence('C')).toMatchObject({ value: { steps_per_s: 4.91, step_art_px: 25, step_share_of_height: 0.373 } });
+    expect(cadence('B')).toMatchObject({ info: true, pass: true, value: { cycle_ms: 803.4, steps_per_s: 2.49, step_art_px: 49.2, standing_height_art_px: 50, step_share_of_height: 0.985 } });
+    expect(cadence('C')).toMatchObject({ value: { steps_per_s: 4.91, step_art_px: 25, step_share_of_height: 0.499 } });
     // today's shipped walk is 8 cells = two left+right cycles = 4 steps (report-r7d.md: 14.1 steps/s at 8.7 px); the default of two a cycle would read 7.03 and 17.4
-    expect(checkMeta({ ...R7.A, view: 'front', steps_per_cycle: 4 }).find((c) => c.id === 'cadence')).toMatchObject({ value: { steps_per_cycle: 4, steps_per_s: 14.05, step_art_px: 8.7, step_share_of_height: 0.13 } });
+    expect(checkMeta({ ...R7.A, view: 'front', steps_per_cycle: 4 }).find((c) => c.id === 'cadence')).toMatchObject({ value: { steps_per_cycle: 4, steps_per_s: 14.05, step_art_px: 8.7, step_share_of_height: 0.174 } });
     expect(cadence('A')).toMatchObject({ value: { steps_per_cycle: 2 } });
     expect(cadence('B')?.bar).toMatch(/open/);
   });
