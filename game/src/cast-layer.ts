@@ -83,6 +83,11 @@ interface Own {
  * the south (GK2 B) a caster is drawn over its own shadow and a thing standing north, nearer
  * the sun, covers the shadow that falls behind it.
  */
+/** A sparrow or a crow: small enough that its own shadow's soft bands leave its feet looking pasted on bare ground (`?birdcontact`). */
+export function smallBird(key: string): boolean {
+  return /creatures\/(sparrow|crow)/.test(key);
+}
+
 export const CAST_DEPTH = { under: 1.5, standing: 2.5, contact: 0.1 } as const;
 
 const INK = `#${SHADOW.ink.toString(16).padStart(6, '0')}`;
@@ -199,6 +204,8 @@ export class CastLayer {
   /** the lights' suns by night, when the scene has a light layer */
   night: NightSun | undefined;
   /** a painted scene's shadow (painted.ts): white shapes multiplied in at this tint, so it takes the sun away and leaves the colour of what it falls on */
+  /** a painted land's own-shadow contact line under a sparrow or a crow, as the classic door lays one (`?birdcontact=1`, off by default: the manager judges it at 1:1) */
+  smallContact = false;
   multiply: { tint: number; blur: number; lift?: ShadowLift; day?: (minute: number) => number } | undefined;
   /** the colour of the shade's soft edge now (day-light.ts), undefined where it is plain */
   private warm: [number, number, number] | undefined;
@@ -568,7 +575,7 @@ export class CastLayer {
     const sy = (own.image.height * scale * (1 - up.size)) / 2;
     own.image.setPosition(x + corner.x * scale + sx, y + corner.y * scale + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
-    own.contact.setPosition(x, y).setVisible(!this.multiply && (caster.lift ?? 0) <= 0);
+    own.contact.setPosition(x, y).setVisible((!this.multiply || (this.smallContact && smallBird(caster.image.texture.key))) && (caster.lift ?? 0) <= 0);
   }
 
   private hideOwn(own: Own): void {

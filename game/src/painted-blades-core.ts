@@ -369,13 +369,23 @@ export function isWoodColour(r: number, g: number, b: number): boolean {
  * The most of a creature's body the grass may hide, by kind (share of the body's drawn height, 0 to 1): a hare or a sparrow is small, so tall grass up to the mask's edge would swallow it and its pose
  * (alert, graze) would stop reading; a roe and a wolf are tall enough to stand in it. The walker is not capped (the owner's bar for her is the solid hide of 11 art px in tall grass).
  */
-export const HIDE_SHARE = { small: 0.35, medium: 0.45, large: 0.5 } as const;
+export const HIDE_SHARE = { small: 0.35, bird: 0.4, medium: 0.45, large: 0.5 } as const;
 
-/** The share of a creature kit key's body the grass may hide: small (sparrow, crow, hare), large (roe, wolf, lynx), medium otherwise. */
+/** The share of a creature kit key's body the grass may hide: bird (sparrow, crow), small (hare), large (roe, wolf, lynx), medium otherwise. */
 export function hideShareOf(key: string): number {
-  if (/creatures\/(sparrow|crow|hare)/.test(key)) return HIDE_SHARE.small;
+  if (/creatures\/(sparrow|crow)/.test(key)) return HIDE_SHARE.bird;
+  if (/creatures\/hare/.test(key)) return HIDE_SHARE.small;
   if (/creatures\/(roe|wolf)|lynx/.test(key)) return HIDE_SHARE.large;
   return HIDE_SHARE.medium;
+}
+
+/**
+ * Whether a creature's hide stops under its face (`faceFloor`, `hideLimit`): the wolf's and the roe's low muzzle must stay above the grass. A sparrow or a crow is a round body on two thin legs
+ * whose eye is near its top, and the face rule reads the whole of it as face (a front sparrow: 1 of 9 art px may be hidden), so its feet and lower belly never met the grass and it stood
+ * on top of the field (the owner, 16.12). The bird's own share caps it alone.
+ */
+export function hasFaceLimit(key: string): boolean {
+  return !/creatures\/(sparrow|crow)/.test(key);
 }
 
 /** How far below the eyes a face may run, as a share of its width at the eyes: a wolf's muzzle is a third of its head, so a neck or a chest is not the face. */

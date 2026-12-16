@@ -21,6 +21,7 @@ import {
   lean,
   isWoodColour,
   capTip,
+  hasFaceLimit,
   hideShareOf,
   maskRows,
   isFoliageColour,
@@ -250,6 +251,20 @@ describe('the grass mask on a sprite', () => {
   it('takes a smaller share for the small creatures than for the tall ones', () => {
     expect(hideShareOf('core/base-kit:creatures/hare_alert_left')).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
     expect(hideShareOf('core/base-kit:creatures/wolf_idle_left')).toBeGreaterThanOrEqual(hideShareOf('core/base-kit:creatures/sparrow_idle_left'));
+  });
+  it('lets the grass reach a little further up a sparrow or a crow than a hare, over its feet and lower belly, and never as far as a roe', () => {
+    for (const kind of ['sparrow', 'crow']) {
+      const share = hideShareOf(`core/base-kit:creatures/${kind}_idle_front`);
+      expect(share).toBeGreaterThan(hideShareOf('core/base-kit:creatures/hare_alert_left'));
+      expect(share).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
+    }
+  });
+  it('stops a wolf and a roe under the muzzle but does not read a round bird as all face', () => {
+    expect(hasFaceLimit('core/base-kit:creatures/wolf_idle_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/roe_alert_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/hare_alert_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/sparrow_idle_front')).toBe(false);
+    expect(hasFaceLimit('core/base-kit:creatures/crow_idle_front')).toBe(false);
   });
 });
 
