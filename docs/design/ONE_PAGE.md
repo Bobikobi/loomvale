@@ -1,6 +1,6 @@
 # Loomvale on one page
 
-What is decided about the game's design and its look, one line per standing decision, each with its source. It is a summary, not a rule: the pages and entries named here hold the words, and a line changes only when its source does. Where an older page says otherwise, the newer decision wins and the line names the conflict. Written 2026-12-16 from `develop` at f3e3630 (plus one entry still on a branch, marked).
+What is decided about the game's design and its look, one line per standing decision, each with its source. It is a summary, not a rule: the pages and entries named here hold the words, and a line changes only when its source does. Where an older page says otherwise, the newer decision wins and the line names the conflict. Written 2026-12-16 from `develop` at f3e3630 (plus the full-resolution pick of #1417, marked).
 
 Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **STYLE** = [STYLE.md](STYLE.md), **DEC** = [DECISIONS.md](../../DECISIONS.md) (date, then a short form of the heading). "Owner" means he said it himself; a line marked *build* is a builder's or manager's ruling.
 
@@ -87,7 +87,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 
 **Figures**
 - The adult figure stands 50 art pixels (155 screen px, 14.4% of the screen's height); animals take the same reduction. DEC 2026-12-16 (figure 50, owner 16.12).
-- A figure's drawing reaches the screen at full resolution, smooth sampling, not the art grid. DEC 2026-12-16 (full resolution, owner's pick 3). Lands with its PR, branch `feat/figure-full-res`; not on `develop` yet.
+- A figure's drawing reaches the screen at full resolution, smooth sampling, not the art grid. DEC 2026-12-16 (full resolution, owner's pick 3, 16.12 12:4x). Built in #1417, labelled to land; its DECISIONS entry is on that branch.
 - The races keep their heights on purpose: elf about 1.13 of the human, skeleton about 0.81. DEC 2026-12-14 (owner).
 - The default human looks are the orange-haired woman and the short-bearded man; the figure is the draw-08 dressed figure. DEC 2026-12-14 (owner), 2026-12-12 (owner).
 - Animals wear no outline and are shaded in three tones. DEC 2026-10-31. The three races' looks were picked 2026-10-27 (human A, elf E4-A, skeleton B). DEC 2026-10-27.
@@ -105,6 +105,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 **Motion and feel**
 - Movement is free, not tile by tile; the camera follows with an ease that feels the same at any frame rate. DEC 2026-10-18, 2026-12-15.
 - She turns 45 degrees every 60 ms and stops over 120 ms ending on a contact pose; clips follow the distance walked so feet do not slide. DEC 2026-12-13; DEC 2026-12-05.
+- Feel first: the game's pace and her moves go before the rest of the valley's look and atmosphere. DEC 2026-12-15 (owner, chat 15.12 22:5x, relayed by the manager).
 - Effects are drawn at full quality by default; a ring, a slash, a hit are smooth over the pixel world. DEC 2026-12-09 (owner).
 
 **Interface frame**
@@ -114,7 +115,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 
 ## 3. Out of date
 
-Marked in its page with one line "Superseded by DECISIONS ...", nothing deleted (line numbers are those of the pages after this change). The last row waits for its entry to reach `develop`.
+Marked in its page with one line "Superseded by DECISIONS ...", nothing deleted (line numbers are those of the pages after this change). The last row waits for #1417 to reach `develop`.
 
 | Page and line | What it still says | Overridden by |
 |---|---|---|
@@ -124,7 +125,7 @@ Marked in its page with one line "Superseded by DECISIONS ...", nothing deleted 
 | STYLE 157 (5, the pool) | Two hard steps, then four | DEC 2026-12-14 one smooth curve at screen resolution |
 | COMBAT 7 (status paragraph) | The fight tick is switched off (`combat.enabled` 0) | DEC 2026-12-15 the valley has one fight (set to 1, client-local) |
 | ART_SYSTEM 18-20 (1, the ladder L0-L3) | The ladder of stills is the next step | DEC 2026-11-22 painted base look, 2026-11-29 grade pass, 2026-12-08 day light B |
-| STYLE 39 (1, the frame rule) | The kit is drawn with nearest sampling | DEC 2026-12-16 full resolution, for figures only; not marked until it reaches `develop` |
+| STYLE 39 (1, the frame rule) | The kit is drawn with nearest sampling | DEC 2026-12-16 full resolution (figures only, #1417); to be marked in the page when #1417 lands |
 
 ## 4. Open
 
