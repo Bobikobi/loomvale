@@ -36,6 +36,9 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
  */
 export const FIGURE_ART_H = 50;
 
+/** The round foot's diameter as a share of the standing figure's height. */
+export const FOOT_DIAMETER_PER_HEIGHT = 0.25;
+
 /**
  * The kit's native sheets on a painted land (the owner, 07.12): one sheet pixel is one art pixel, so every device pixel scale of the painting draws the kit in whole blocks and no sheet is
  * reduced at build time. From 06.12 it was 3/4 (the adult 50.25). A clip's own fit (`fit_permille`) still comes on top of it. The hand-cut objects below keep the size they had, except the
@@ -61,6 +64,9 @@ export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleto
 
 /** Whether a kit path is a creature (`creatures/roe_walk`): the animals take `BODY_ART_PX` too, so each keeps its size beside her (the manager's ruling of 16.12: the 06.12 ratio back, x0.746). */
 export const isCreaturePath = (path: string): boolean => /^creatures\//.test(path);
+
+/** Whether a kit path is a figure the owner's pick of 16.12 12:4x ("3", full resolution) draws smooth at the screen's pixels: a person's body, a creature, the elder and the trader (and their blink). */
+export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
 
 /** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor and the body's (`BODY_ART_PX`, 16.12) so the person keeps their size beside the figure. */
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
