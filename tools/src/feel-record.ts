@@ -1,0 +1,483 @@
+/**
+ * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
+ * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
+ *
+ *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N]
+ *
+ * One cold browser per run (a fresh profile), 1920 x 1080 at device ratio 1 (DESKTOP_1080, one art pixel to one device pixel as the game sets it).
+ * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `mendBridge` and `leg`): wake on the west bank (seed 6), mend the
+ * bridge, walk to the town square, hold the day at noon with a clear sky and no cloud (`&sky=clear&cloud=0`, `setMinute`), so two builds are measured in
+ * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
+ * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
+ *
+ * Frames come from the page's own requestAnimationFrame time and the key events from the page's own listeners (one clock), so no round trip to the
+ * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; without it the run is
+ * SwiftShader, says so, and its frame time is no measure of a player's.
+ *
+ * A route that did not move (a blocked tile, a box that opened) is a failed run, never a silent log of a standing valley (`routeFault`). A laptop whose
+ * 1-minute load is over its core count is refused: a measure on a loaded laptop lies.
+ * Exit codes: 0 written, 2 bad use, 3 the browser, the load or the route failed.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Browser, sleep, type Page } from '../../game/e2e/cdp';
+import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { DESKTOP_1080 } from '../../game/e2e/viewports';
+import { ART_PX, FreeWalk } from '../../game/e2e/walk';
+import { FIGURE_ART_H } from '../../game/src/contact';
+import { LIGHT_STEP_MS } from '../../game/src/route-run';
+import { boxFree, type Disc } from '../../game/src/walking';
+import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
+
+export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
+export interface RouteEvent {
+  /** ms from the start of the timed leg */
+  at_ms: number;
+  key: Key;
+  phase: 'down' | 'up';
+}
+
+/** How long a recording waits for the laptop's load to fall under its core count before it refuses, ms. */
+export const LOAD_WAIT_MS = 10 * 60_000;
+
+/** The leg's length, ms. */
+export const LEG_MS = 20_000;
+/** The warm-up before the leg, ms: untimed, the page runs its first seconds of the place. */
+export const WARMUP_MS = 8_000;
+/** The seed, the hour and the sky every run is held at: two builds are measured in the same light. */
+export const SEED_QUERY = '&sky=clear&cloud=0';
+export const MINUTE = 780;
+/** The most of the leg's samples that may stand on blocked ground in the chosen turning of the route. */
+export const MAX_BLOCKED = 0.2;
+/** The start tiles tried, as offsets from the tile the walk to the town square ends on: the band east of it is open ground. */
+export const START_OFFSETS: readonly [number, number][] = [[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]];
+
+const R = 'ArrowRight';
+const L = 'ArrowLeft';
+const U = 'ArrowUp';
+const D = 'ArrowDown';
+/** Keys held from `from` to `to` ms, all at once. */
+const hold = (from: number, to: number, ...keys: Key[]): RouteEvent[] => [
+  ...keys.map((key): RouteEvent => ({ at_ms: from, key, phase: 'down' })),
+  ...keys.map((key): RouteEvent => ({ at_ms: to, key, phase: 'up' })),
+];
+/** A turn between two held keys: `a` from `from`, then `b` joins at `turn` (both held 150 ms), `a` lets go, `b` runs to `to`. */
+const turn = (from: number, turn: number, to: number, a: Key, b: Key): RouteEvent[] => [
+  { at_ms: from, key: a, phase: 'down' },
+  { at_ms: turn, key: b, phase: 'down' },
+  { at_ms: turn + 150, key: a, phase: 'up' },
+  { at_ms: to, key: b, phase: 'up' },
+];
+
+/**
+ * The leg, in ms from its start, kept to a band of about eight tiles by two (the town square's open ground): 0 to 2000 standing; a straight walk right (1.4 s, about
+ * 3.8 tiles); a stop; a short diagonal down-right (0.4 s) and its way back up-left; a walk left with a turn to the right over it (the right key joins while the left is held,
+ * the left lets go); a stop; the same again the other way round (left, up-left, down-right, a turn); a stop to the end.
+ */
+export const ROUTE: readonly RouteEvent[] = [
+  ...hold(2000, 3400, R),
+  ...hold(4400, 4800, R, D),
+  ...hold(5600, 6000, L, U),
+  ...turn(6800, 7700, 8500, L, R),
+  ...hold(9500, 10900, L),
+  ...hold(11900, 12300, L, U),
+  ...hold(13100, 13500, R, D),
+  ...turn(14300, 15200, 16000, R, L),
+].sort((a, b) => a.at_ms - b.at_ms || (a.phase === 'down' ? 0 : 1) - (b.phase === 'down' ? 0 : 1));
+
+/** A key's pull on the body's axes: right is +x, down is +y. */
+const PULL: Record<Key, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+/** A held span at least this long (ms) must have walked. */
+export const LONG_SPAN_MS = 800;
+
+/** The first ms of a held key in which she has not yet moved (the set-off). */
+export const SET_OFF_MS = 150;
+
+/** Art px per second at the full walking pace: a tile in `LIGHT_STEP_MS` (`load.light_step_ms`, pinned to the params by route-run.test.ts). */
+export const PACE_ART_PX_PER_S = ART_PX / (LIGHT_STEP_MS / 1000);
+
+/**
+ * Where the feet would be along the route from `start` (art px), every 100 ms, with each held axis at the full pace (a diagonal at the full pace on both
+ * axes: the widest it can go). The fit check, not the walk: the game moves the body itself.
+ */
+export function pathOf(start: readonly [number, number], route: readonly RouteEvent[] = ROUTE, stepMs = 100): [number, number][] {
+  const down = new Map<Key, number>();
+  const out: [number, number][] = [];
+  let [x, y] = start;
+  let i = 0;
+  for (let t = 0; t <= LEG_MS; t += stepMs) {
+    while (i < route.length && route[i]!.at_ms <= t) {
+      const e = route[i++]!;
+      if (e.phase === 'down') down.set(e.key, e.at_ms);
+      else down.delete(e.key);
+    }
+    let dx = 0;
+    let dy = 0;
+    // a key moves her only after the set-off's first SET_OFF_MS
+    for (const [k, at] of down) {
+      if (t - at < SET_OFF_MS) continue;
+      dx += PULL[k][0];
+      dy += PULL[k][1];
+    }
+    x += Math.sign(dx) * PACE_ART_PX_PER_S * (stepMs / 1000);
+    y += Math.sign(dy) * PACE_ART_PX_PER_S * (stepMs / 1000);
+    out.push([x, y]);
+  }
+  return out;
+}
+
+/** The route turned about the vertical axis (`x`: left and right swap) and/or the horizontal one (`y`: up and down swap). */
+export function mirror(route: readonly RouteEvent[], x: boolean, y: boolean): RouteEvent[] {
+  const swap: Record<Key, Key> = { ArrowLeft: x ? 'ArrowRight' : 'ArrowLeft', ArrowRight: x ? 'ArrowLeft' : 'ArrowRight', ArrowUp: y ? 'ArrowDown' : 'ArrowUp', ArrowDown: y ? 'ArrowUp' : 'ArrowDown' };
+  return route.map((e) => ({ ...e, key: swap[e.key] }));
+}
+
+/** The share of the leg's samples (every 100 ms, with a quarter tile's margin either side) at which the body's box would stand on blocked ground, from the feet at `start` (art px). */
+export function blockedShare(start: readonly [number, number], route: readonly RouteEvent[], open: (tx: number, ty: number) => boolean, discs: readonly Disc[], margin = ART_PX / 4): number {
+  const free = (x: number, y: number): boolean => boxFree(x, y, open, discs);
+  const path = pathOf(start, route);
+  let blocked = 0;
+  for (const [x, y] of path) if (![[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]].every(([mx, my]) => free(x + mx!, y + my!))) blocked++;
+  return blocked / path.length;
+}
+
+/** The four turnings of the route in the order tried, each with the share of the leg blocked from `start`; the first with the least blocked wins. */
+export function chooseRoute(start: readonly [number, number], open: (tx: number, ty: number) => boolean, discs: readonly Disc[]): { x: boolean; y: boolean; route: RouteEvent[]; blocked: number } {
+  const all = ([[false, false], [true, false], [false, true], [true, true]] as const).map(([x, y]) => ({ x, y, route: mirror(ROUTE, x, y), blocked: 0 }));
+  for (const c of all) c.blocked = blockedShare(start, c.route, open, discs);
+  return all.reduce((best, c) => (c.blocked < best.blocked - 1e-9 ? c : best));
+}
+
+/** What the page's recorder hands back, all on the page's one clock (ms, `performance.now()`). */
+export interface Capture {
+  /** the requestAnimationFrame time of every frame */
+  t: number[];
+  x: number[];
+  y: number[];
+  pose: string[];
+  view: string[];
+  /** [time, 'down' | 'up'] of every arrow key event */
+  inputs: [number, 'down' | 'up'][];
+  /** when the leg started on the page's clock */
+  t0: number;
+}
+
+/** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
+export const RECORDER = `(() => {
+  const g = window.__game;
+  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], inputs: [], t0: performance.now(), stop: false };
+  const frame = (now) => {
+    if (R.stop) return;
+    const b = g.world.body, p = g.world.player;
+    R.t.push(now); R.x.push(b.x); R.y.push(b.y);
+    R.pose.push(p && p.texture ? p.texture.key + '#' + (p.frame ? p.frame.name : '') : '');
+    R.view.push(g.session.facing);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => {
+    if (e.repeat || !String(e.code).startsWith('Arrow')) return;
+    R.inputs.push([e.timeStamp, type === 'keydown' ? 'down' : 'up']);
+  }, true);
+  return 1;
+})()`;
+
+/** The view a pose key names (`..._front`, `..._back`, `..._left`), else the way the session faces (down is front, up is back, right is the left sheet mirrored). */
+export function viewOf(pose: string, facing: string): string {
+  const m = /_(front|back|left)(?:#|$)/.exec(pose);
+  if (m) return m[1]!;
+  return ({ down: 'front', up: 'back', left: 'left', right: 'left' } as Record<string, string>)[facing] ?? facing;
+}
+
+/** The feel log of one capture: times from the start of the leg, her place in art px, the load, the pace and her height. */
+export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: number; pace_art_px_per_s?: number; standing_h_art_px?: number }): FeelLog & { meta?: Record<string, unknown> } {
+  const frames: FeelFrame[] = [];
+  for (let i = 0; i < c.t.length; i++) {
+    const t = c.t[i]! - c.t0;
+    if (t < 0) continue;
+    frames.push({ t_ms: t, x_art: c.x[i]!, y_art: c.y[i]!, pose: c.pose[i] ?? '', view: viewOf(c.pose[i] ?? '', c.view[i] ?? '') });
+  }
+  const inputs: FeelInput[] = c.inputs.filter(([t]) => t >= c.t0).map(([t, phase]) => ({ t_ms: t - c.t0, kind: 'key', phase }));
+  return {
+    realtime: true,
+    load_avg: meta.load_avg,
+    screen_h_px: meta.screen_h_px,
+    standing_h_art_px: meta.standing_h_art_px ?? FIGURE_ART_H,
+    frames,
+    inputs,
+    pace_art_px_per_s: meta.pace_art_px_per_s ?? PACE_ART_PX_PER_S,
+  };
+}
+
+/**
+ * Why a log is no recording of the route, or undefined when it is: too few frames, or a walk that did not walk. Each long held span of the route (`LONG_SPAN_MS`) must have walked
+ * her at least 40% of the way the full pace would (a trunk or a box may slow it; a standing valley measures nothing and must not pass).
+ */
+export function routeFault(log: FeelLog, route: readonly RouteEvent[] = ROUTE): string | undefined {
+  const f = log.frames;
+  if (f.length < 100) return `only ${f.length} frames in the leg`;
+  if (f.at(-1)!.t_ms < LEG_MS * 0.9) return `the leg ran ${Math.round(f.at(-1)!.t_ms)} ms of ${LEG_MS}`;
+  // each span in which some key is held, from its first down to the moment none is held
+  const held = new Set<Key>();
+  let from: number | undefined;
+  for (const e of route) {
+    if (e.phase === 'down') {
+      if (held.size === 0) from = e.at_ms;
+      held.add(e.key);
+    } else {
+      held.delete(e.key);
+      if (held.size === 0 && from !== undefined) {
+        // the way she walked, not where she ended: a turn between two held keys ends near where it began
+        const span = f.filter((x) => x.t_ms >= from! && x.t_ms <= e.at_ms);
+        let moved = 0;
+        for (let i = 1; i < span.length; i++) moved += Math.hypot(span[i]!.x_art - span[i - 1]!.x_art, span[i]!.y_art - span[i - 1]!.y_art);
+        const full = (PACE_ART_PX_PER_S * Math.max(0, e.at_ms - from - SET_OFF_MS)) / 1000;
+        // a short diagonal may be shut by a trunk's disc at a corner and walk nothing (the same on every build); the long walks and the turns must walk
+        if (e.at_ms - from! >= LONG_SPAN_MS && moved < 0.4 * full) return `the walk from ${from} to ${e.at_ms} ms moved her ${moved.toFixed(0)} art px of ${full.toFixed(0)}: the route is blocked`;
+        from = undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** A picture of the ground round her feet for a refusal: `.` the box fits at the tile's middle, `#` it does not, `@` her tile. */
+export function groundAround(feet: readonly [number, number], open: (tx: number, ty: number) => boolean, discs: readonly Disc[], radius = 9): string {
+  const tx = Math.floor(feet[0] / ART_PX);
+  const ty = Math.floor(feet[1] / ART_PX);
+  const rows: string[] = [];
+  for (let y = ty - radius; y <= ty + radius; y++) {
+    let r = '';
+    for (let x = tx - radius; x <= tx + radius; x++) r += x === tx && y === ty ? '@' : boxFree((x + 0.5) * ART_PX, (y + 0.5) * ART_PX, open, discs) ? '.' : '#';
+    rows.push(r);
+  }
+  return `ground round tile ${tx},${ty} (x ${tx - radius}..${tx + radius}, y ${ty - radius}..${ty + radius}):\n${rows.join('\n')}`;
+}
+
+/** Every box tapped away and any panel closed (Escape), until the walk holds nothing: the leg's keys must reach the game, not a window. */
+async function clearWindows(page: Page, walk: FreeWalk): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    await walk.closeBox();
+    await closeBoxes(page);
+    const now = await page.eval<{ stop: boolean }>('window.__walk.now()');
+    if (!now.stop) return;
+    await page.press('Escape');
+    await sleep(300);
+  }
+  const now = await page.eval<{ stop: boolean; why: unknown }>('window.__walk.now()');
+  if (now.stop) throw new FeelRunError(`a window stays open and holds the walk: ${JSON.stringify(now.why)}`);
+}
+
+/** The feet to the middle of the tile they stand on (one run along x, one along y), so every run's leg starts on the same point to a step. */
+async function settleOn(walk: FreeWalk, feet: readonly [number, number]): Promise<void> {
+  const tx = (Math.floor(feet[0] / ART_PX) + 0.5) * ART_PX;
+  const ty = (Math.floor(feet[1] / ART_PX) + 0.5) * ART_PX;
+  if (Math.abs(tx - feet[0]) > 2) await walk.holdRun([Math.sign(tx - feet[0]), 0], [tx, feet[1]], 4_000);
+  const now = await walk.feet();
+  if (Math.abs(ty - now[1]) > 2) await walk.holdRun([0, Math.sign(ty - now[1])], [now[0], ty], 4_000);
+  await sleep(600);
+}
+
+/** Thrown for everything that makes a run void (exit 3). */
+export class FeelRunError extends Error {}
+
+export interface RecordOptions {
+  dist: string;
+  /** refuse when the 1-minute load average is over this (default: the core count) */
+  maxLoad?: number;
+  /** how long to wait for the load to fall under the limit before refusing, ms (default `LOAD_WAIT_MS`) */
+  loadWaitMs?: number;
+  /** a label for the output lines */
+  label?: string;
+}
+
+const RENDERER = `(() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); if (!gl) return 'no webgl'; const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`;
+
+interface MapRead {
+  rows: string[];
+  discs: Disc[];
+  size: [number, number];
+}
+
+/** In the page: which tiles the body may enter, the trunk and prop discs it meets. */
+const MAP_READ = `(() => {
+  const g = window.__game, m = g.bundle.map, rows = [];
+  for (let y = 0; y < m.height; y++) { let r = ''; for (let x = 0; x < m.width; x++) r += __e2e.open(x, y, [x, y]) ? '1' : '0'; rows.push(r); }
+  const trunks = (g.painted && g.painted.trunkDiscs) || [];
+  const all = g.world.kitFeet ? g.world.kitFeet(g.session, trunks) : trunks;
+  return { rows, discs: all.map((d) => ({ x: d.x, y: d.y, r: d.r })), size: [m.width, m.height] };
+})()`;
+
+/** One recording: a cold browser, the setup off the clock, the warm-up, the leg. Closes what it opened. */
+export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Record<string, unknown> }> {
+  const cores = cpus().length;
+  const limit = o.maxLoad ?? cores;
+  const label = o.label ?? 'feel';
+  // a laptop busy with other jobs is waited out (up to LOAD_WAIT_MS) and then refused: a measure on a loaded laptop lies
+  const waitEnd = Date.now() + (o.loadWaitMs ?? LOAD_WAIT_MS);
+  let load1 = loadavg()[0]!;
+  while (load1 > limit && Date.now() < waitEnd) {
+    console.log(`[${label}] load ${load1.toFixed(2)} is over the ${limit} cores: waiting`);
+    await sleep(15_000);
+    load1 = loadavg()[0]!;
+  }
+  console.log(`[${label}] load ${loadavg().map((v) => v.toFixed(2)).join(' ')} on ${cores} cores`);
+  if (load1 > limit) throw new FeelRunError(`the 1-minute load ${load1.toFixed(2)} stayed over the ${limit} cores: a measure on a loaded laptop lies`);
+  // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
+  process.env.E2E_NO_MAIN = '1';
+  const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
+  const { leg, mendBridge } = await import('../../game/e2e/valley-walk');
+  const local = await serve(resolve(o.dist));
+  let browser: Browser | undefined;
+  let page: Page | undefined;
+  try {
+    browser = await Browser.launch();
+    page = await browser.newPage(DESKTOP_1080);
+    await wake(page, local.url, 'core/west-bank', SEED_QUERY);
+    const renderer = await page.eval<string>(RENDERER);
+    const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
+    if (process.env.E2E_GPU === '1' && software) throw new FeelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
+    if (software) console.log(`[${label}] software renderer (${renderer}): the frame time is no measure of a player's`);
+    await page.eval(openingInPage);
+    const walk = new FreeWalk(page, false);
+    const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
+    await mendBridge(page, walk, wakeTile);
+    const square = await page.eval<object>(`__e2e.slot('core/town-square')`);
+    let state = await leg(page, walk, square, Date.now() + 60_000, false);
+    // a box that opened under the walk, or a trunk that slid her: planned again from where she stands, as the frame walk's own legs do (twice more)
+    for (let again = 0; again < 2 && state !== 'ok'; again++) {
+      await walk.closeBox();
+      state = await leg(page, walk, square, Date.now() + 60_000, false);
+    }
+    if (state !== 'ok') throw new FeelRunError(`setup: the walk to the town square ended ${state}`);
+    await page.eval(`(window.__painted.setMinute(${MINUTE}), 1)`);
+    await page.waitFor(`Math.abs(window.__painted.litMinute - ${MINUTE}) <= 6`, `the light at minute ${MINUTE}`, 60_000);
+    await closeBoxes(page);
+    const map = await page.eval<MapRead>(MAP_READ);
+    const open = (tx: number, ty: number): boolean => map.rows[ty]?.[tx] === '1';
+    // the leg starts on the first of a few tiles from where the town square's walk ended (the walk's own tile first, then eastward along the open band) whose middle leaves
+    // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
+    // the same start and the same turning; she then walks there and settles on the tile's middle.
+    const first = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
+    let pick: ReturnType<typeof chooseRoute> | undefined;
+    let start: [number, number] = first;
+    let tried = '';
+    for (const [dx, dy] of START_OFFSETS) {
+      const tile: [number, number] = [first[0] + dx, first[1] + dy];
+      if (!open(tile[0], tile[1])) continue;
+      const c = chooseRoute([(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX], open, map.discs);
+      tried += ` ${tile.join(',')}:${(c.blocked * 100).toFixed(0)}%`;
+      if (!pick || c.blocked < pick.blocked - 1e-9) {
+        pick = c;
+        start = tile;
+      }
+      if (c.blocked <= MAX_BLOCKED) break;
+    }
+    if (!pick || pick.blocked > MAX_BLOCKED) throw new FeelRunError(`no free ground for the route near the town square (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
+    // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
+    for (let attempt = 0; ; attempt++) {
+      await clearWindows(page, walk);
+      await walk.holdTo(start, 'the route start', 8_000);
+      await walk.release();
+      const at = await page.eval<[number, number]>('__e2e.state().pos');
+      if (at[0] === start[0] && at[1] === start[1]) break;
+      if (attempt >= 3) throw new FeelRunError(`the walk to the route start ${start.join(',')} ended on ${at.join(',')}`);
+    }
+    await clearWindows(page, walk);
+    await settleOn(walk, await walk.feet());
+    await clearWindows(page, walk);
+    console.log(`[${label}] route from tile ${start.join(',')}${pick.x ? ' mirrored in x' : ''}${pick.y ? ' mirrored in y' : ''} (${(pick.blocked * 100).toFixed(0)}% blocked), ${renderer}, warm-up ${WARMUP_MS / 1000} s`);
+    await sleep(WARMUP_MS);
+    await clearWindows(page, walk);
+    // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
+    if (loadavg()[0]! > limit) throw new FeelRunError(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over the ${limit} cores, during the setup: not measured`);
+    // the leg: the recorder in the page, the keys from here at their fixed times
+    const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
+    await page.eval(RECORDER);
+    const t0 = await page.eval<number>('window.__feel.t0');
+    const begin = Date.now();
+    for (const e of pick.route) {
+      const wait = begin + e.at_ms - Date.now();
+      if (wait > 0) await sleep(wait);
+      await page.key(e.key, e.phase === 'down' ? 'keyDown' : 'keyUp');
+    }
+    const rest = begin + LEG_MS - Date.now();
+    if (rest > 0) await sleep(rest);
+    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, inputs: f.inputs, t0: f.t0 }; })()');
+    cap.t0 = t0;
+    const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
+    const load = Math.max(load1, loadavg()[0]!);
+    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height });
+    const fault = routeFault(log, pick.route);
+    if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')})`);
+    return { ...log, meta: { renderer, software, dist: resolve(o.dist), seed_query: SEED_QUERY, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: LEG_MS, warmup_ms: WARMUP_MS, recorded: new Date().toISOString() } };
+  } catch (err) {
+    if (err instanceof FeelRunError) throw err;
+    throw new FeelRunError(`the browser run failed: ${(err as Error).message}`);
+  } finally {
+    if (page) await page.eval(`(window.__feel && (window.__feel.stop = true), 1)`).catch(() => undefined);
+    if (browser) await browser.close();
+    await new Promise<void>((ok) => local.server.close(() => ok()));
+  }
+}
+
+/** One line for a log: the frame time as clip-gate-feel reads it. */
+export function frameLine(log: FeelLog): string {
+  const raw = checkFeel(JSON.stringify(log)).feel['feel-frame-time'] as Record<string, number> | undefined;
+  if (!raw) return 'frame time: unreadable log';
+  return `frames=${log.frames.length} p50=${raw.p50_ms!.toFixed(1)} p90=${raw.p90_ms!.toFixed(1)} p99=${raw.p99_ms!.toFixed(1)} max=${raw.max_ms!.toFixed(1)} over50=${raw.over_50ms} load=${log.load_avg}`;
+}
+
+interface Args {
+  out: string;
+  dist: string;
+  runs: number;
+}
+
+function parseArgs(argv: readonly string[]): Args | string {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1 };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i]!;
+    const v = argv[i + 1];
+    if (k === '--out' && v) a.out = resolve(argv[++i]!);
+    else if (k === '--dist' && v) a.dist = resolve(argv[++i]!);
+    else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N])`;
+  }
+  return a;
+}
+
+export async function main(argv: readonly string[]): Promise<number> {
+  const a = parseArgs(argv);
+  if (typeof a === 'string') {
+    console.error(a);
+    return 2;
+  }
+  mkdirSync(dirname(a.out), { recursive: true });
+  for (let n = 1; n <= a.runs; n++) {
+    try {
+      const log = await recordFeel({ dist: a.dist, label: `feel #${n}` });
+      const file = a.runs === 1 ? a.out : a.out.replace(/(\.json)?$/, `-${n}.json`);
+      writeFileSync(file, JSON.stringify(log));
+      console.log(`[feel #${n}] ${frameLine(log)} -> ${file}`);
+    } catch (err) {
+      console.error(`[feel #${n}] FAILED: ${(err as Error).message}`);
+      return 3;
+    }
+  }
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err: unknown) => {
+      console.error(`FAILED: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(3);
+    },
+  );
+}
