@@ -47,7 +47,8 @@ describe('the see-through box reject', () => {
     expect(boxReaches(pointBox(pts), 10, 10, 3, 3, 3)).toBe(true);
     expect(boxReaches(pointBox(pts), 11, 10, 3, 3, 3)).toBe(false);
     expect(boxReaches(pointBox(pts), 9, 9, 3, 3, 3)).toBe(true);
-    expect(boxReaches(pointBox(pts), 9, 9, 3, 3, 3)).toBe(true);
+    // the far edge is excluded: the frame 9..10 wide holds frame pixels 0..2, and a point at 10 is pixel 3
+    expect(boxReaches(pointBox([[10, 10]]), 9 - 1e-3, 9 - 1e-3, 3, 3, 3)).toBe(false);
   });
 
   it('touches nothing for no points', () => {
