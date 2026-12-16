@@ -17,6 +17,7 @@ import {
   squash,
   swingPhase,
   walkBob,
+  jogBobAt,
 } from '../src/feel';
 
 const STRIDE = 94;
@@ -204,5 +205,28 @@ describe('feel', () => {
     }
     expect(Number.isFinite(sink)).toBe(true);
     expect(perFrame).toBeLessThan(0.3);
+  });
+});
+
+describe('jogBobAt (walk-feel-mends)', () => {
+  // five poses, the head highest (row 30) at pose 2, 0 art px of travel of its own beyond one sheet px
+  const rows = [31, 31, 30, 31, 31];
+  const PT = 10;
+  const at = (w: number, r: readonly number[] = rows, art = 0.75) => jogBobAt(true, true, w, PT, r, art);
+
+  test('lifts FEEL.jogBob at the middle of the highest pose and again half a cycle later, and is down between', () => {
+    expect(at(2.5 * PT)).toBe(-FEEL.jogBob);
+    expect(at(2.5 * PT + (5 * PT) / 2)).toBe(-FEEL.jogBob);
+    const values = Array.from({ length: 50 }, (_, w) => at(w));
+    expect(Math.min(...values)).toBe(-FEEL.jogBob);
+    expect(Math.max(...values)).toBe(0);
+    expect(values.every(Number.isInteger)).toBe(true);
+  });
+
+  test('is none at rest, under reduced motion and on a sheet whose head travels 3 art px or more by itself', () => {
+    expect(jogBobAt(true, false, 25, PT, rows, 0.75)).toBe(0);
+    expect(jogBobAt(false, true, 25, PT, rows, 0.75)).toBe(0);
+    expect(at(25, [40, 34, 36, 40, 38], 0.75)).toBe(0);
+    expect(jogBobAt(true, true, 25, PT, [30], 0.75)).toBe(0);
   });
 });

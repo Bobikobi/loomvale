@@ -65,13 +65,15 @@ export class WildLife {
     /** registers a new image as a walking caster of the shadow layer */
     private readonly onSprite: (spr: Phaser.GameObjects.Sprite) => Caster | undefined,
     private readonly drawnFlight = true,
+    /** the tiles a walking animal never enters (painted-wild.ts), when the land is a painted one */
+    private readonly shut?: readonly number[],
   ) {
-    this.world = wildWorld(b);
+    this.world = wildWorld(b, shut);
   }
 
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
   reset(): void {
-    this.world = wildWorld(this.b);
+    this.world = wildWorld(this.b, this.shut);
     for (const d of this.drawn.values()) this.hide(d);
   }
 
