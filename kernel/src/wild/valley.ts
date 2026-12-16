@@ -125,7 +125,7 @@ function taken(bundle: Bundle, state: PublicState, a: WildAnimal, ms: number): b
 }
 
 /**
- * The footprints of the valley's broken ways: a slot a passable restore names (the old bridge) and the player has not restored, with the bank tile at each end of it where the drawn abutments stand.
+ * The footprints of the valley's broken ways: a slot a passable restore names (the old bridge) and the player has not restored, with, for a slot as wide as it is tall or wider (the bridge spans the river west to east), the bank tile at each end of it where the drawn abutments stand. A slot taller than wide (the arch's way) is its own tiles only: nothing is known of stone beside it.
  * A ruin of stone stands there, which a walking animal does not climb (the roe stood on the bridge's west stones, tile 7 of rows 6 and 7, 16.12). Once the restore is done the slot is a way and
  * is read as the map reads it. Only the animals' map; the player's is not touched.
  */
@@ -134,13 +134,13 @@ function brokenFootprints(bundle: Bundle, state: PublicState): { x: number; y: n
   for (const r of Object.values(bundle.restores)) {
     if (!r.passable || state.player.restored.includes(r.id)) continue;
     const slot = bundle.map.slots.find((s) => s.id === r.place.slot);
-    if (slot) out.push({ x: slot.x - 1, y: slot.y, w: slot.w + 2, h: slot.h });
+    if (slot) out.push(slot.w >= slot.h ? { x: slot.x - 1, y: slot.y, w: slot.w + 2, h: slot.h } : { x: slot.x, y: slot.y, w: slot.w, h: slot.h });
   }
   return out;
 }
 
 /** The tiles an animal of a flight may stand on: the water for a swimmer, any tile for a bird in flight, else the ground it walks. */
-function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut?: ReadonlySet<number>): (x: number, y: number) => boolean {
+function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[]): (x: number, y: number) => boolean {
   const map = bundle.map;
   const walk = walkableFor(bundle);
   const k = map.creatures!.kinds[kind.id]!;
@@ -149,7 +149,6 @@ function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature
   if (kind.flight === 'swim') return (x, y) => inside(x, y) && tagAt(map, x, y) === 'water';
   if (kind.flight === 'fly' && c.state === 'FLEE') return inside;
   const perch = kind.flight === 'fly' && k.perch === 'tree';
-  const broken = brokenFootprints(bundle, state);
   return (x, y) => {
     if (x === anchor[0] && y === anchor[1]) return true;
     if (!inside(x, y)) return false;
@@ -182,6 +181,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   if (world.pulse < 0 || target - world.pulse > longest) world.pulse = target - round;
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;
+  const broken = brokenFootprints(bundle, state);  // the player's restores change only by an action, never inside one step
   const player = state.player.at;
   const noise = noiseRadius(bundle, sense.gait);
   const wake = w.wake_tiles * w.wake_tiles;
@@ -203,7 +203,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
       const view: WildView = {
         tick: now,
         hour,
-        open: openFor(bundle, state, kind, a.c, anchorAt, shut),
+        open: openFor(bundle, state, kind, a.c, anchorAt, shut, broken),
         blocks: (x, y) => {
           const tag = tagAt(bundle.map, x, y);
           return tag === undefined || (tag !== 'water' && !walkableFor(bundle)(x, y, state.player));

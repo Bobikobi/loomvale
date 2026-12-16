@@ -19,7 +19,7 @@ beforeAll(() => { bundle = loadBundle(); });
 
 describe('the painted valley shuts its walls and stone faces to the animals', () => {
   test('a closed cell and a face disc are shut, an open cell and a trunk disc are not', () => {
-    const shut = new Set(shutTiles(scene, 1, 1, scene.cols + 2));
+    const shut = new Set(shutTiles(scene, 1, 1, scene.cols + 2, scene.rows + 2));
     const w = scene.cols + 2;
     for (let cy = 0; cy < scene.rows; cy++) {
       for (let cx = 0; cx < scene.cols; cx++) {
@@ -31,9 +31,14 @@ describe('the painted valley shuts its walls and stone faces to the animals', ()
     expect(shut.has(1 * w + 1)).toBe(false);
   });
 
+  test('a tile outside the map is skipped, not wrapped onto the next row', () => {
+    const w = scene.cols + 2;
+    expect(shutTiles(scene, 5, 1, w, scene.rows + 2).every((i) => i % w >= 5)).toBe(true);
+  });
+
   test('with them shut no roe tile lands on one, and the roe still drinks and grazes', () => {
     const w = scene.cols + 2;
-    const shut = shutTiles(scene, 1, 1, w);
+    const shut = shutTiles(scene, 1, 1, w, scene.rows + 2);
     const set = new Set(shut);
     const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
     if (!r.ok) throw new Error(r.error);
