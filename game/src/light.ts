@@ -163,7 +163,8 @@ export const HELD_FLAME: Readonly<Record<string, Readonly<Record<'front' | 'left
 /** Where the torch's foot lies on the ground from her standing sole, art px on screen (down the screen at the camera's slant), by the way she faces, and the flame's height over it. */
 export function heldTorchAt(facing: Dir, race = 'human'): { out: readonly [number, number]; high: number } {
   const view = facing === 'down' ? 'front' : facing === 'up' ? 'back' : 'left';
-  const f = (HELD_FLAME[race] ?? HELD_FLAME['human']!)[view];
+  // the race arrives as the world holds it (`core/elf`) or as the bare name
+  const f = (HELD_FLAME[race.split('/').pop()!] ?? HELD_FLAME['human']!)[view];
   const { side, forward } = HELD_TORCH;
   // the ground's depth under the flame is the one the picture cannot show: forward (front, back) or side (left, right)
   const gy = facing === 'down' ? forward * SQUASH : facing === 'up' ? 0 - forward * SQUASH : side * SQUASH;

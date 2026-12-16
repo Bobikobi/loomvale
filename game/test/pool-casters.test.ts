@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -663,8 +663,19 @@ describe('a steady piece is keyed by the lights that can reach it (#1204, F: the
   test('a torch within its reach moves the key at each art pixel, and one that comes into reach changes it', () => {
     const r = PAINTED_LIGHTS.torch ? lightNow(PAINTED_LIGHTS.torch, 0).radius : 0;
     expect(keyOf(130)).not.toBe(keyOf(131));
-    expect(keyOf(110 + Math.floor(r) + 30)).toBe(keyOf(900));
+    expect(keyOf(110 + Math.floor(r) + 30 + 2 * CASTER_LIGHT.heldAhead)).toBe(keyOf(900));
     expect(keyOf(110 + Math.floor(r) - 40)).not.toBe(keyOf(900));
+  });
+  test('a held light is read from where its pool lies, ahead of it: a lying piece just past the plain reach is in its key, and out of a standing lamp\'s', () => {
+    // the pool of a held light lies `ahead` art px down from the flame, so on the ground it comes 2 x ahead nearer a piece below it
+    const at = (held: boolean) => {
+      const L = { kind: 'lantern', R: 100, x: 110, y: 0, high: 20, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : {}) } as unknown as CasterLight;
+      // a piece lying half way (ahead past R + 16) down the ground is reached by the pool that lies ahead, not by the flame's own place
+      const y0 = (117 + CASTER_LIGHT.heldAhead) * SQUASH;
+      return steadyKeyFor({ all: [L], parts: ['P'], tail: 'g' }, { x0: 100, x1: 120, y0, y1: y0 + 10, foot: y0 + 10 }, true);
+    };
+    expect(at(true)).toBe('P|g');
+    expect(at(false)).toBe('|g');
   });
   test('a window\'s own light is always in the key of its house, and the tail stays', () => {
     const s = (x: number) => steadyLights([{ kind: 'window', x, y: 900, of: 7 }], base, 1, 'g');

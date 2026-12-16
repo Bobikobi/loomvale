@@ -290,3 +290,10 @@ describe('her torch shadow under free motion (fix/free-motion: her place at the 
     }
   });
 });
+  it('the race as the world holds it (core/elf) takes its own flame place, as the bare name does', () => {
+    for (const race of ['elf', 'skeleton']) {
+      for (const facing of ['down', 'up', 'left', 'right'] as const) expect(heldTorchAt(facing, `core/${race}`)).toEqual(heldTorchAt(facing, race));
+    }
+    expect(heldTorchAt('down', 'core/elf')).not.toEqual(heldTorchAt('down', 'human'));
+  });
+

@@ -734,9 +734,11 @@ export class PaintedPool {
           }
           if (ct) ct.lastFull = full;
           this.counters.fillBodyMs += performance.now() - tf;
-          const bw = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
-          bw[0]!++;
-          bw[1]! += performance.now() - tf;
+          if (this.why) {
+            const bw = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
+            bw[0]!++;
+            bw[1]! += performance.now() - tf;
+          }
         }
         if (!ct) continue;
         bodies.push(ct);
@@ -754,9 +756,11 @@ export class PaintedPool {
         const tc = performance.now();
         const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all);
         this.counters.contactMs += performance.now() - tc;
-        const bc = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
-        bc[2]!++;
-        bc[3]! += performance.now() - tc;
+        if (this.why) {
+          const bc = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
+          bc[2]!++;
+          bc[3]! += performance.now() - tc;
+        }
         if (cn && cs.her) this.herContact = true;
         if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
