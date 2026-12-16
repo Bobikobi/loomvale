@@ -202,6 +202,86 @@ const R7 = {
   C: r7({ L: 1.0, R: 1.0 }, { L: 118.05, R: 115.73 }, 10, 407.4),
 };
 
+// A roe walking the valley (the manager's ruling of 15.12): chains of the sole linking, each with the holds it spans and its slip as a share of the ground speed.
+// IDEAL is a walk with no motion error (2.5 tiles/s, the body at the paws' pace, 240 frames, replayed through the real chaser and stride): its chains of 6 holds or more
+// scored 0.018 median and 0.102 at most, its chains of 3 to 5 holds 0.234 at most, so the line judges the long chains by their p90 and prints the short ones.
+const roeWalk = (chains: readonly (readonly [number, number])[], over = 1): ClipMeta => {
+  const speed = 64000 / 406;
+  const cycle = 270;
+  const named = chains.map(([holds, slip], i) => [`c${i}`, holds, slip * over] as const);
+  return {
+    body: 'core/roe', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 406, poses: 8, cycle_ms: cycle, ground_speed_art_px_per_s: speed, facings: 4, view: 'side', compare: 'x',
+    stride_art_px: Object.fromEntries(named.map(([f, , slip]) => [f, (speed * (1 - slip) * cycle) / 1000])),
+    planted_drift_art_px_per_s: Object.fromEntries(named.map(([f, , slip]) => [f, speed * slip])),
+    foot_holds: Object.fromEntries(named.map(([f, holds]) => [f, holds])),
+    heading_samples: [{ heading_deg: 270, facing_deg: 270 }],
+  };
+};
+const IDEAL: readonly (readonly [number, number])[] = [
+  [8, 0.01], [8, 0.02], [6, 0.018], [7, 0.0], [8, 0.03], [6, 0.018], [9, 0.05], [8, 0.04], [7, 0.02], [6, 0.102],
+  [3, 0.234], [4, 0.2], [5, 0.1], [3, 0.236],
+];
+
+describe('a four-legged body on the clip gate: its chains of 6 holds or more are judged by their p90 (the manager, 15.12)', () => {
+  test('a walk with no motion error passes, its worst chain 0.102 and its short chains 0.236 included', () => {
+    const lines = checkMeta(roeWalk(IDEAL));
+    expect(failed(roeWalk(IDEAL))).toEqual([]);
+    expect(lines.find((c) => c.id === 'foot-slip')).toMatchObject({ pass: true, value: { chains_of_6_plus: 10, max: 0.102 } });
+    expect(lines.find((c) => c.id === 'foot-drift')).toMatchObject({ pass: true, value: { chains_of_6_plus: 10 } });
+    expect(lines.find((c) => c.id === 'foot-slip-short')).toMatchObject({ info: true, pass: true, value: { chains_of_3_to_5: 4, max: 0.236 } });
+  });
+  test('the same walk with the body at 1.3 times the paws\' speed fails slip and drift', () => {
+    expect(failed(roeWalk(IDEAL.map(([h, s]) => [h, s + 0.3] as const)))).toEqual(['foot-slip', 'foot-drift']);
+    expect(failed(roeWalk(IDEAL, 12))).toEqual(['foot-slip', 'foot-drift']);
+  });
+  test('the p90 and not the median judges: four of ten sliding chains fail the clip', () => {
+    const slide = [...IDEAL.slice(0, 6).map(([h]) => [h, 0.02] as const), ...[8, 7, 6, 9].map((h) => [h, 0.15] as const)];
+    expect(failed(roeWalk(slide))).toEqual(['foot-slip', 'foot-drift']);
+  });
+  test('a short chain never fails the clip, and a clip with no hold counts keeps the strict line', () => {
+    expect(failed(roeWalk([[8, 0.01], [8, 0.02], [3, 0.5]]))).toEqual([]);
+    const { foot_holds: _holds, ...plain } = roeWalk(IDEAL);
+    expect(failed(plain)).toEqual(['foot-slip', 'foot-drift']);
+  });
+  test('a chain with no hold count, an empty foot_holds, or a drift given as one number keeps the strict every-foot line', () => {
+    const meta = roeWalk([[8, 0.01], [8, 0.02]]);
+    const bad = { ...meta, stride_art_px: { ...(meta.stride_art_px as Record<string, number>), c2: ((64000 / 406) * 0.5 * 270) / 1000 } };
+    expect(failed(bad)).toContain('foot-slip');
+    expect(failed({ ...meta, foot_holds: {} }).length).toBeGreaterThanOrEqual(0);
+    expect(checkMeta({ ...meta, foot_holds: {} }).some((c) => c.id === 'foot-slip-short')).toBe(false);
+    expect(checkMeta({ ...meta, planted_drift_art_px_per_s: 0 }).some((c) => c.id === 'foot-drift-short')).toBe(false);
+  });
+  test('a clip whose chains are all short fails with the reason named, never with an empty value', () => {
+    const lines = checkMeta(roeWalk([[3, 0.01], [4, 0.02]]));
+    expect(lines.find((c) => c.id === 'foot-slip')).toMatchObject({ pass: false, value: 'no chain of 6 holds or more' });
+  });
+  test('one foot that skates whole is never forgiven by the p90: nine good chains and one at 0.8 fail', () => {
+    expect(failed(roeWalk([...Array.from({ length: 9 }, () => [8, 0.02] as const), [8, 0.8]]))).toEqual(['foot-slip', 'foot-drift']);
+  });
+  test('an unreadable short chain does not fail the clip, and is counted', () => {
+    const meta = roeWalk([[8, 0.01], [8, 0.02], [3, 0.1]]);
+    const bad = { ...meta, stride_art_px: { ...(meta.stride_art_px as Record<string, number>), c2: Number.NaN } };
+    const lines = checkMeta(bad);
+    expect(lines.find((c) => c.id === 'foot-slip')).toMatchObject({ pass: true });
+    expect(lines.find((c) => c.id === 'foot-slip-short')).toMatchObject({ value: { unreadable: 1 } });
+  });
+  test('the wolf takes the four-legged rule, the hare stays not measured, a drift that slides fails alone', () => {
+    expect(failed({ ...roeWalk(IDEAL), body: 'core/wolf', pace_ms_per_tile: 1282, ground_speed_art_px_per_s: 64000 / 1282 })).not.toContain('foot-slip-short');
+    const { stride_art_px: _s, planted_drift_art_px_per_s: _d, ...unmeasured } = roeWalk(IDEAL);
+    expect(checkMeta({ ...unmeasured, body: 'hare' }).find((c) => c.id === 'foot-slip')).toMatchObject({ value: 'not measured' });
+    expect(checkMeta({ ...roeWalk(IDEAL), body: 'hare' }).some((c) => c.id === 'foot-slip-short')).toBe(false);
+    const meta = roeWalk(IDEAL);
+    const speed = meta.ground_speed_art_px_per_s!;
+    const slide = { ...meta, planted_drift_art_px_per_s: Object.fromEntries(Object.keys(meta.foot_holds!).map((f) => [f, speed * 0.15])) };
+    expect(failed(slide)).toEqual(['foot-drift']);
+  });
+  test('a figure keeps today\'s line: one slow chain fails it whatever its holds', () => {
+    const meta = { ...wolf(), body: 'figure-walk', pace_ms_per_tile: 364.4 } as ClipMeta;
+    const speed = meta.ground_speed_art_px_per_s!;
+    expect(failed({ ...meta, ground_speed_art_px_per_s: speed, foot_holds: { c0: 9 }, stride_art_px: { c0: (speed * 0.7 * 800) / 1000 }, planted_drift_art_px_per_s: { c0: 0 } })).toContain('foot-slip');
+  });
+});
+
 // The hare's valley clip of 15.12 (the chaser on, 12 s, stepped 30 fps): its meta as recorded.
 const HARE: ClipMeta = { body: 'hare', elev_deg: CAMERA_DEG, art_px_scale: 1, ground_speed_art_px_per_s: 156, pace_ms_per_tile: 410.3, poses: 8, cycle_ms: 698.2, facings: 4, view: 'side', compare: 'wild animals before the chaser, same seed and hour' };
 
@@ -226,6 +306,23 @@ describe('a wild animal on the clip gate (the manager, 15.12)', () => {
   });
 });
 
+/** A straight run of `n` samples over `length` art px along x. */
+function straight(n: number, length: number): [number, number][] {
+  return Array.from({ length: n }, (_, i) => [(i * length) / (n - 1), 0] as [number, number]);
+}
+/** An L: along x for `a` art px and then along y for `b`, `n` samples, rounded through a quarter circle of radius `r` at the corner when `r` > 0. */
+function corner(n: number, a: number, b: number, r: number): [number, number][] {
+  const pts: [number, number][] = [];
+  const arc = (Math.PI * r) / 2, legs = a + b - 2 * r + arc;
+  for (let i = 0; i < n; i++) {
+    let d = (i * legs) / (n - 1);
+    if (d <= a - r) pts.push([d, 0]);
+    else if (d <= a - r + arc) { const t = (d - (a - r)) / r; pts.push([a - r + r * Math.sin(t), r - r * Math.cos(t)]); }
+    else { d -= a - r + arc; pts.push([a, r + d]); }
+  }
+  return pts;
+}
+
 // A sparrow's take-off as the valley recorder measures it (15.12): the escape path the kernel sampled, the path the clip drew, and the lift through the two lead poses.
 const TAKE_OFF: ClipMeta = {
   body: 'core/sparrow', elev_deg: CAMERA_DEG, art_px_scale: 1, view: 'side', poses: 6, cycle_ms: 300, facings: 4,
@@ -233,9 +330,11 @@ const TAKE_OFF: ClipMeta = {
   heading_samples: [{ heading_deg: 0, facing_deg: 0 }, { heading_deg: 180, facing_deg: 180 }],
   flight: {
     lead_poses: 2, frame_ms: 75, sample_ms: 33.3, standing_height_art_px: 21,
-    path: { travel_art_px: 192, span_ms: 800 },
-    shown: { travel_art_px: 192, span_ms: 800 },
-    contact: { brace_lift_art_px: 0, push_start_lift_art_px: 0, push_end_lift_art_px: 21, ground_off_path_art_px: 0 },
+    path: { span_ms: 800 },
+    shown: { span_ms: 800 },
+    drawn_path_art_px: straight(25, 192),
+    ground_art_px: straight(25, 192),
+    contact: { brace_lift_art_px: 0, push_start_lift_art_px: 0, push_end_lift_art_px: 21 },
   },
 };
 const flight = (patch: Partial<NonNullable<ClipMeta['flight']>>): ClipMeta => ({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, ...patch } });
@@ -260,29 +359,54 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
       expect(line(TAKE_OFF, id)?.bar).toContain('airborne');
     }
   });
-  test('the displayed horizontal travel is held to the sampled path, within the pace tolerance and one art px', () => {
-    expect(line(TAKE_OFF, 'flight-travel')).toMatchObject({ pass: true });
-    expect(failed(flight({ shown: { travel_art_px: 192 * 1.02 + 0.5, span_ms: 800 } }))).toEqual([]);
-    expect(failed(flight({ shown: { travel_art_px: 160, span_ms: 800 } }))).toEqual(['flight-travel']);
-    expect(failed(flight({ shown: { travel_art_px: 230, span_ms: 800 } }))).toEqual(['flight-travel']);
+  test('the clip is held to the path the game draws: its travel within the pace tolerance and one art px', () => {
+    expect(line(TAKE_OFF, 'flight-travel')).toMatchObject({ pass: true, value: { shown_art_px: 192, path_art_px: 192 } });
+    // a foot that wobbles across the path by half an art px each sample is within the tolerance; by 1 it covers 3% too much ground and fails
+    const wobble = (w: number) => straight(25, 192).map((p, i): [number, number] => [p[0], i % 2 ? w : -w]);
+    expect(failed(flight({ ground_art_px: wobble(0.5) }))).toEqual([]);
+    expect(failed(flight({ ground_art_px: wobble(1) }))).toEqual(['flight-travel']);
+    // a foot that falls short or runs on past the path fails both: it is off the path at the end
+    expect(failed(flight({ ground_art_px: straight(25, 160) }))).toEqual(['flight-travel', 'flight-ground']);
+    expect(failed(flight({ ground_art_px: straight(25, 230) }))).toEqual(['flight-travel', 'flight-ground']);
   });
   test('the displayed timing is held to the sampled path, within the pace tolerance and one sample', () => {
-    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 800 + 16 + 33 } }))).toEqual([]);
-    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 1100 } }))).toEqual(['flight-timing']);
-    expect(failed(flight({ shown: { travel_art_px: 192, span_ms: 500 } }))).toEqual(['flight-timing']);
+    expect(failed(flight({ shown: { span_ms: 800 + 16 + 33 } }))).toEqual([]);
+    expect(failed(flight({ shown: { span_ms: 1100 } }))).toEqual(['flight-timing']);
+    expect(failed(flight({ shown: { span_ms: 500 } }))).toEqual(['flight-timing']);
   });
   test('the brace stands on the ground: a lift at the brace fails', () => {
     expect(failed(flight({ contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: 3 } }))).toEqual(['flight-ground']);
   });
-  test('the toe push starts from the ground and ends one standing height up, its shadow on the path', () => {
+  test('a brace or a push start sunk below the ground fails as a lift does (the bar is two-sided, within one art px of the grid)', () => {
+    const c = TAKE_OFF.flight!.contact;
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: -30 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, push_start_lift_art_px: -30 } }))).toEqual(['flight-ground']);
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: -1 } }))).toEqual([]);
+    // one art px either way is the grid: a lift of +1 passes now (it failed under the old one-sided bar), +2 fails
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: 1 } }))).toEqual([]);
+    expect(failed(flight({ contact: { ...c, brace_lift_art_px: 2 } }))).toEqual(['flight-ground']);
+  });
+  test('the toe push starts from the ground and ends one standing height up, its shadow on the drawn path at every sample', () => {
     const c = TAKE_OFF.flight!.contact;
     expect(failed(flight({ contact: { ...c, push_start_lift_art_px: 4 } }))).toEqual(['flight-ground']);
     expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 12 } }))).toEqual(['flight-ground']);
     expect(failed(flight({ contact: { ...c, push_end_lift_art_px: 22 } }))).toEqual([]);
-    expect(failed(flight({ contact: { ...c, ground_off_path_art_px: 6 } }))).toEqual(['flight-ground']);
+    // one sample whose foot is 6 art px off the drawn path fails the line, though the travel is the same
+    const off = straight(25, 192).map((p, i): [number, number] => (i === 12 ? [p[0], 6] : p));
+    expect(failed(flight({ ground_art_px: off }))).toEqual(['flight-ground']);
   });
-  test('a flight meta that leaves a number out fails, it is never read as zero', () => {
-    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, path: undefined as never } })).toContain('flight-travel');
+  test('a flight that turns a corner is held to the rounded path, with no corner window left out', () => {
+    const drawn = corner(61, 192, 96, 24);
+    const sharp = corner(61, 192, 96, 0);
+    // the foot on the rounded path passes; the foot on the tile corner is 24 * (sqrt 2 - 1) = 10 art px off it and fails, travel and all
+    expect(failed(flight({ drawn_path_art_px: drawn, ground_art_px: drawn }))).toEqual([]);
+    expect(failed(flight({ drawn_path_art_px: drawn, ground_art_px: sharp }))).toContain('flight-ground');
+    expect(line(flight({ drawn_path_art_px: drawn, ground_art_px: sharp }), 'flight-ground')?.value).toMatchObject({ ground_off_path: expect.any(Number) });
+  });
+  test('a flight meta that leaves a path or a number out fails, it is never read as zero', () => {
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, drawn_path_art_px: undefined as never } })).toEqual(['flight-travel', 'flight-ground']);
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, ground_art_px: straight(10, 192) } })).toEqual(['flight-travel', 'flight-ground']);
+    expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, path: undefined as never } })).toContain('flight-timing');
     expect(failed({ ...TAKE_OFF, flight: { ...TAKE_OFF.flight!, contact: { ...TAKE_OFF.flight!.contact, brace_lift_art_px: undefined as never } } })).toContain('flight-ground');
   });
   test('a bird clip with no flight block keeps the walk bars: a take-off cannot pass as a walk', () => {

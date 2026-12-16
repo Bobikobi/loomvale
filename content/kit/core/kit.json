@@ -10352,6 +10352,213 @@
           "spec": "tools/kit-gen/gear-icons.json",
           "manifest": "tools/kit-gen/gear-icons.manifest.jsonl:7"
         }
+      },
+      "creatures/sparrow_run_front": {
+        "file": "creatures/sparrow_run_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "front",
+          "verb": "run",
+          "frame_ms": 75,
+          "lead": 2,
+          "anchor": [
+            62,
+            106
+          ],
+          "fit_permille": 429,
+          "head": [
+            62,
+            94
+          ]
+        },
+        "scale": 0.13
+      },
+      "creatures/sparrow_run_back": {
+        "file": "creatures/sparrow_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 75,
+          "lead": 2,
+          "anchor": [
+            62,
+            108
+          ],
+          "fit_permille": 455,
+          "head": [
+            62,
+            91
+          ]
+        },
+        "scale": 0.17
+      },
+      "creatures/sparrow_run_left": {
+        "file": "creatures/sparrow_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "sparrow-fur-1",
+          "sparrow-fur-2",
+          "sparrow-fur-3",
+          "sparrow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/sparrow",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 75,
+          "lead": 2,
+          "anchor": [
+            63,
+            107
+          ],
+          "fit_permille": 404,
+          "head": [
+            63,
+            95
+          ]
+        },
+        "scale": 0.14
+      },
+      "creatures/crow_run_front": {
+        "file": "creatures/crow_run_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "front",
+          "verb": "run",
+          "frame_ms": 100,
+          "lead": 2,
+          "anchor": [
+            64,
+            91
+          ],
+          "fit_permille": 573,
+          "head": [
+            64,
+            77
+          ]
+        },
+        "scale": 0.21
+      },
+      "creatures/crow_run_back": {
+        "file": "creatures/crow_run_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "back",
+          "verb": "run",
+          "frame_ms": 100,
+          "lead": 2,
+          "anchor": [
+            64,
+            106
+          ],
+          "fit_permille": 494,
+          "head": [
+            64,
+            84
+          ]
+        },
+        "scale": 0.24
+      },
+      "creatures/crow_run_left": {
+        "file": "creatures/crow_run_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "crow-fur-1",
+          "crow-fur-2",
+          "crow-fur-3",
+          "crow-fur-4"
+        ],
+        "creature_clip": {
+          "creature": "core/crow",
+          "view": "left",
+          "verb": "run",
+          "frame_ms": 100,
+          "lead": 2,
+          "anchor": [
+            66,
+            110
+          ],
+          "fit_permille": 470,
+          "head": [
+            66,
+            97
+          ]
+        },
+        "scale": 0.22
+      },
+      "props/air_leaf": {
+        "file": "props/air_leaf.png",
+        "w": 16,
+        "h": 12,
+        "frames": 3,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "rust",
+          "wood",
+          "linen"
+        ],
+        "scale": 0.18
+      },
+      "props/air_butterfly": {
+        "file": "props/air_butterfly.png",
+        "w": 24,
+        "h": 17,
+        "density": 4,
+        "ramps": [
+          "fire",
+          "rust",
+          "wood",
+          "bark"
+        ],
+        "scale": 0.25
       }
     },
     "ramps": [

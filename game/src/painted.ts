@@ -22,10 +22,11 @@ import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
+import type { ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
-import { PaintedAir } from './painted-air';
+import { PaintedAir, type AirNow } from './painted-air';
 import { chimneyAir, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -251,6 +252,8 @@ interface WorldShape extends Phaser.Scene {
   readonly airShaft?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
   airSources(): AirSource[];
+  /** where leaves and butterflies are born: the grove's and the meadow's tiles in view (world.ts) */
+  airZones(): AirNow['zones'];
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): unknown;
@@ -1165,8 +1168,15 @@ export class PaintedMount {
   private blades?: PaintedBlades;
   /** the meadow masks of the streamed units, read by the CPU (scene px of each unit's corner, size, and the mask's px per scene px) */
   private meadowUnits: { x: number; y: number; w: number; h: number; k: number; W: number; d: Uint8ClampedArray }[] = [];
-  /** the shadows' copy of each unit, read for the blades' shade: by the unit's key */
-  private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray; w: number }>();
+  /** the shadows' copy of each unit, read for the blades' shade, by the unit's key: the alpha of px (x, y) is d[(y * w + x) * s + a] */
+  private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray | Uint8Array; w: number; s: number; a: number }>();
+  /** reads the sheets for the grass off the main thread (shade-worker.ts); none where the browser has no workers, or with `?hold=noshadeworker`: they are read here */
+  private shadeReader?: Worker;
+  /** a reader that failed is not started again by the next rebuild */
+  private shadeReaderFailed = false;
+  /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
+  private shadeArrived = 0;
+  private shadeNew = false;
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1192,6 +1202,7 @@ export class PaintedMount {
 
   /** the thread grass and what it reads of the land */
   private threads(): PaintedThreads {
+    this.startShadeReader();
     const unitsOver = (x: number, y: number, w: number, h: number): StreamUnitMeta[] => (this.tiles?.units ?? []).filter((u) => u.x < x + w && u.x + u.w > x && u.y < y + h && u.y + u.h > y);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -1206,7 +1217,7 @@ export class PaintedMount {
         return { x, y, w, h, data: ctx.getImageData(0, 0, w, h).data };
       },
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
-      shadeVersion: () => this.shadeCopied,
+      shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
       wind: () => this.wind,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
@@ -1219,12 +1230,61 @@ export class PaintedMount {
     const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
     const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
     if (!cast || !u || !tex) return 0;
-    const c = this.bladeShade.get(`${u.ux},${u.uy}`, this.waterShadeAt, performance.now(), () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w }));
+    const read = () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w, s: 4, a: 3 });
+    const key = `${u.ux},${u.uy}`;
+    const c = this.shadeReader ? this.bladeShade.held(key, this.waterShadeAt, performance.now(), read) : this.bladeShade.get(key, this.waterShadeAt, performance.now(), read);
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * 4 + 3] ?? 0);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a = Math.max(a, c.d[((y + dy) * c.w + x + dx) * c.s + c.a] ?? 0);
     return bladeShade(a, this.lit?.al ?? 1);
+  }
+
+  private startShadeReader(): void {
+    // one for the mount's life: a scene built again keeps it
+    if (this.shadeReader || this.shadeReaderFailed || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
+    try {
+      const reader = new Worker(new URL('./shade-worker.ts', import.meta.url), { type: 'module' });
+      reader.onmessage = (e: MessageEvent<ShadeRead>): void => {
+        const { unit, drawn, w, alpha } = e.data;
+        this.bladeShade.put(unit, { d: alpha, w, s: 1, a: 0 }, drawn);
+        this.shadeNew = true;
+      };
+      reader.onerror = () => this.stopShadeReader();
+      this.shadeReader = reader;
+    } catch (e) {
+      console.warn(`painted: no worker for the grass's shadows, they are read here (${String(e)})`);
+    }
+  }
+
+  private stopShadeReader(): void {
+    this.shadeReaderFailed = true;
+    this.shadeReader?.terminate();
+    this.shadeReader = undefined;
+  }
+
+  /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
+  private askShade(): void {
+    const reader = this.shadeReader;
+    if (!reader) return;
+    const unit = this.bladeShade.due(this.waterShadeAt, performance.now());
+    if (unit === undefined) {
+      if (this.shadeNew && !this.bladeShade.waiting()) {
+        this.shadeNew = false;
+        this.shadeArrived++;
+      }
+      return;
+    }
+    const tex = this.waterUnits.get(unit)?.shade;
+    if (!tex) {
+      this.bladeShade.drop(unit);
+      return;
+    }
+    const drawn = this.waterShadeAt;
+    createImageBitmap(tex.canvas).then(
+      (bitmap) => reader.postMessage({ unit, drawn, bitmap } satisfies ShadeAsk, [bitmap]),
+      () => this.stopShadeReader(),
+    );
   }
 
   /** the land's woods (painted-woods.ts), read beside the scene; absent for a land that has none or with `?nowoods` */
@@ -3000,6 +3060,7 @@ export class PaintedMount {
       const tk = `painted:still-tone@${k}`;
       if (textures.exists(tk)) textures.remove(tk);
       this.waterUnits.delete(k);
+      this.bladeShade.drop(k);
       return;
     }
     for (const [ui, u] of tiles.units.entries()) {
@@ -4451,6 +4512,7 @@ export class PaintedMount {
     if (!this.hold.has('fog')) this.fogTime += delta / 1000;
     this.copyShade();
     this.copyShadeUnits();
+    this.askShade();
     this.stepWind(time);
     this.stepCover(time, delta);
     this.stepGrass(time, delta);
@@ -4496,6 +4558,7 @@ export class PaintedMount {
       darkness: w.darkness,
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],
+      zones: RICH.motion ? w.airZones() : undefined,
     });
   }
 
