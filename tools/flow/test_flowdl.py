@@ -202,5 +202,17 @@ class DeadlineTests(unittest.TestCase):
         self.assertEqual(len(clicks), 2)
 
 
+    def test_the_count_ending_the_run_is_not_a_deadline_and_a_deadline_without_an_item_still_says_so(self):
+        now = [0]
+        by_count = flowdl.Budget(0, deadline=10, clock=lambda: now[0])
+        now[0] = 11
+        self.assertTrue(by_count.out("a"))
+        self.assertFalse(by_count.timed_out, "the count had run out first")
+        by_clock = flowdl.Budget(5, deadline=10, clock=lambda: now[0])
+        self.assertTrue(by_clock.out())
+        self.assertTrue(by_clock.timed_out)
+        self.assertIsNone(by_clock.stopped_on, "no item was named: the exit still counts as the deadline")
+
+
 if __name__ == "__main__":
     unittest.main()

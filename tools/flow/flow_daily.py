@@ -138,11 +138,11 @@ def pull(account, dry):
             cmd = [str(PY), str(HERE / "flowdl.py"), account["name"], str(port), "--root", str(ASSETS), "--deadline", str(deadline)]
             run = subprocess.run(cmd + (["--list-only"] if dry else []), capture_output=True, text=True, timeout=deadline + GRACE_S)
     except subprocess.TimeoutExpired as e:
-        said = (e.stdout or b"")
-        said = said.decode(errors="replace") if isinstance(said, bytes) else said
+        text = lambda b: (b.decode(errors="replace") if isinstance(b, bytes) else b) or ""
+        said, err = text(e.stdout), text(e.stderr)
         with (DAILY / "detail.log").open("a") as f:  # what it said until it was stopped: the only trace of where it stuck
-            f.write(said[-6000:])
-        lines = [ln for ln in said.splitlines() if ln.strip()]
+            f.write(said[-6000:] + err[-3000:])
+        lines = [ln for ln in said.splitlines() if ln.strip() and "DeprecationWarning" not in ln]
         return "failed", f"{account['name']}: flowdl ran past {deadline + GRACE_S} s and was stopped; what it saved is kept and the next run resumes. It last said: {lines[-1][:120] if lines else 'nothing'}"
     except Exception as e:
         return "failed", f"{account['name']}: {str(e).splitlines()[0][:200] if str(e) else type(e).__name__}"
@@ -211,8 +211,10 @@ def merge_same_id(lines):
             out.append([line, row, False])
             continue
         first = out[at[row["id"]]]
-        known = first[1].setdefault("sources", [])
-        for source in row.get("sources") or []:
+        if not isinstance(first[1].get("sources"), list):
+            first[1]["sources"] = []
+        known = first[1]["sources"]
+        for source in row["sources"] if isinstance(row.get("sources"), list) else []:
             if source not in known:
                 known.append(source)
         first[2] = True

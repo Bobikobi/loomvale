@@ -285,5 +285,12 @@ class PullTests(unittest.TestCase):
 
 
 
+    def test_a_repeated_id_with_a_sources_value_that_is_not_a_list_does_not_crash_the_merge(self):
+        rows = [json.dumps({"id": "a", "sources": None}), json.dumps({"id": "a", "sources": [{"label": "flow-2"}]}), json.dumps({"id": "b", "sources": "x"}), json.dumps({"id": "b"})]
+        out = [json.loads(r) for r in flow_daily.merge_same_id(rows)]
+        self.assertEqual([r["id"] for r in out], ["a", "b"])
+        self.assertEqual(out[0]["sources"], [{"label": "flow-2"}])
+
+
 if __name__ == "__main__":
     unittest.main()

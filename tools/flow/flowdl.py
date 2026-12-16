@@ -27,7 +27,7 @@ from playwright.sync_api import sync_playwright
 
 MIN_FREE = 15 * 10**9
 HOME = "https://flow.google.com/"
-TOUR_TEXT = re.compile(r"Welcome to the new Flow|^\s*\d\s*/\s*\d\s")
+TOUR_TEXT = re.compile(r"Welcome to the new Flow|^\s*[1-3]\s*/\s*3\s")
 SKIP_BUTTON = re.compile(r"^\s*Skip\s*$", re.I)
 BLOCK_BUTTONS = re.compile(r"^\s*(I agree|Get started|Agree|Accept all|Accept)\s*$", re.I)
 
@@ -48,7 +48,7 @@ class Budget:
 
     def out(self, what=None):
         late = self.deadline is not None and self.clock() >= self.deadline
-        if late:
+        if late and self.left > 0:  # the clock ended the run only if the count had not
             self.timed_out = True
         if late or self.left <= 0:
             if self.stopped_on is None and what is not None:
@@ -480,7 +480,7 @@ class Account:
         failed = status.count("failed")
         log("RESULT", self.name, "items", len(ids), "held", sum(map(self.held, ids)), "fetched", self.fetched,
             "new", sum(not self.held(i) and st != "not downloadable" for i, st in zip(ids, status)), "failed", failed,
-            *(["stopped on", f"{budget.stopped_on} (the deadline)"] if budget.timed_out and budget.stopped_on else []))
+            *(["stopped on", f"{budget.stopped_on or 'the next project'} (the deadline)"] if budget.timed_out else []))
         return failed
 
 
@@ -512,7 +512,7 @@ def main():
                 pg.close()
         if failed and not a.list_only:
             sys.exit(4)
-        if acc.budget.timed_out and acc.budget.stopped_on:
+        if acc.budget.timed_out:
             sys.exit(5)
 
 if __name__ == "__main__":
