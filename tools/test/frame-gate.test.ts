@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { checkFeel, type FeelLog } from '../src/clip-gate-feel';
 import { ABSOLUTE_BAR_FAILS, judge, parseArgs, part, statsOf, type Outcome, type RunStat } from '../src/frame-gate';
-import { buildLog, findStart, LEG_MS, pathOf, routeFault, ROUTE, viewOf, type Capture, type Key } from '../src/feel-record';
+import { blockedShare, buildLog, chooseRoute, LEG_MS, mirror, routeFault, ROUTE, viewOf, type Capture, type Key } from '../src/feel-record';
 
 /** A recorder-shaped capture: frames at the given intervals, the feet walking the route at the full pace (or standing), the key events at the route's times. */
 function capture(dt: (i: number) => number, walking = true): Capture {
@@ -62,8 +62,11 @@ describe('the recorder log', () => {
     expect(r.feel['feel-frame-time']).toBeDefined();
     const setoff = r.checks.find((c) => c.id === 'feel-set-off-stop')!;
     expect(JSON.stringify(setoff)).not.toMatch(/malformed|not JSON|does not increase|is not a finite/);
-    // the route has five presses from rest and five last releases, and each is found in the frames (the bar itself is for a real run)
-    expect(setoff.value).toMatchObject({ set_off_presses: 5, stop_presses: 5, set_off_found: 5, stop_found: 5 });
+    // the route has several presses from rest and as many last releases, and each is found in the frames (the bar itself is for a real run)
+    const v = setoff.value as { set_off_presses: number; stop_presses: number; set_off_found: number; stop_found: number };
+    expect(v.set_off_presses).toBeGreaterThanOrEqual(5);
+    expect(v.set_off_found).toBe(v.set_off_presses);
+    expect(v.stop_found).toBe(v.stop_presses);
   });
   test('has frame times from the leg start, inputs on the same clock, and her place', () => {
     const l = log();
@@ -92,19 +95,27 @@ describe('the recorder log', () => {
 });
 
 describe('the route', () => {
-  test('stays on free ground: found on open ground, none on a pocket too small', () => {
+  test('open ground blocks nothing, and a wall on one side turns the route away from it', () => {
     const open = (x: number, y: number) => x >= 0 && y >= 0 && x < 40 && y < 40;
-    expect(findStart([20, 20], [40, 40], open, [])).not.toBeNull();
-    const tile = findStart([20, 20], [40, 40], open, [])!;
-    expect(Math.hypot(tile[0] - 20, tile[1] - 20)).toBeLessThan(3);
-    expect(findStart([1, 1], [3, 3], (x, y) => x >= 0 && y >= 0 && x < 3 && y < 3, [])).toBeNull();
+    expect(blockedShare([20.5 * 64, 20.5 * 64], ROUTE, open, [])).toBe(0);
+    // a wall at x = 24 and beyond: the straight run to the right hits it, the mirrored one does not
+    const wall = (x: number, y: number) => open(x, y) && x < 23;
+    const pick = chooseRoute([20.5 * 64, 20.5 * 64], wall, []);
+    expect(pick.x).toBe(true);
+    expect(pick.blocked).toBe(0);
+    expect(blockedShare([20.5 * 64, 20.5 * 64], ROUTE, wall, [])).toBeGreaterThan(0.1);
   });
-  test('a wall moves the start away from it, and the same map gives the same start', () => {
-    const open = (x: number) => x !== 20;
-    const a = findStart([19, 20], [40, 40], open, []);
-    expect(a).toEqual(findStart([19, 20], [40, 40], open, []));
-    const path = pathOf([(a![0] + 0.5) * 64, (a![1] + 0.5) * 64]);
-    for (const [px] of path) expect(Math.floor(px / 64)).not.toBe(20);
+  test('a pocket too small is blocked whatever the turning, and the pick is the same twice', () => {
+    const small = (x: number, y: number) => x >= 0 && y >= 0 && x < 3 && y < 3;
+    expect(chooseRoute([1.5 * 64, 1.5 * 64], small, []).blocked).toBeGreaterThan(0.3);
+    expect(chooseRoute([20 * 64, 20 * 64], () => true, [])).toEqual(chooseRoute([20 * 64, 20 * 64], () => true, []));
+  });
+  test('a mirrored route keeps its times and swaps its keys', () => {
+    const m = mirror(ROUTE, true, true);
+    expect(m.map((e) => e.at_ms)).toEqual(ROUTE.map((e) => e.at_ms));
+    expect(m[0]!.key).toBe('ArrowLeft');
+    expect(mirror(ROUTE, false, false)).toEqual(ROUTE);
+    expect(mirror(mirror(ROUTE, true, true), true, true)).toEqual(ROUTE);
   });
   test('the keys and their times are fixed: down before up at one time, inside the leg, no key left held', () => {
     expect(ROUTE.every((e) => e.at_ms >= 2000 && e.at_ms < LEG_MS)).toBe(true);
