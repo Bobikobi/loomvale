@@ -62,7 +62,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - Plain words, the valley's own names, one voice per character, English only (owner, 8.10). GR G19-G22. The game is named Loomvale. DEC 2026-10-26.
 
 **Interface and sound**
-- Every window and the HUD wear frame D: lacquer black with antique gold, a hairline frame, Cinzel for titles and Jersey 15 for text, tap targets 44 px or more. DEC 2026-10-28, 2026-10-30. Item names take their rarity's colour. DEC 2026-10-29.
+- Every window and the HUD wear frame D: lacquer black with antique gold, a hairline frame, Cinzel for titles and Jersey 15 for text, tap targets 48 px or more on a phone (44 px on a desktop window; the phone's action buttons 64 px or more at 360 px high and up, DEC 2026-12-16). DEC 2026-10-28, 2026-10-30. Item names take their rarity's colour. DEC 2026-10-29.
 - One narrow right window (outfit over bag, trader over bag); the skill tree full screen over the painted landscape. DEC 2026-12-05 (the windows' layout). Chrome is one warm ramp with dark wells and the world steps back behind an open window. DEC 2026-12-08.
 - The world carries play and menus carry information; nothing is built in the world only to open a menu. GR pillar 4, G10.
 - Sound rules: every beat has a sound, nothing important lives only in sound. GR G24-G27. Music is sampled instruments by default with the synth a per-player setting. DEC 2026-10-30.
@@ -119,7 +119,7 @@ Marked in its page with one line "Superseded by DECISIONS ...", nothing deleted 
 
 | Page and line | What it still says | Overridden by |
 |---|---|---|
-| STYLE 46 (1b intro), 50-79 (tables) | The character is the human body at 67 art px | DEC 2026-12-16 figure 50 (the body shows at 50; the ratios are open, see Open) |
+| STYLE 46 (1b intro), 50-79 (tables) | The character is the human body at 67 art px | DEC 2026-12-16 figure 50 (the body shows at 50); the table now carries a column at the figure's 50 and the valley as painted, ratios kept (DEC 2026-12-16, the crossing fixes) |
 | STYLE 106 (3, grounds) | A ground is fill tiles and scattered motifs | DEC 2026-11-22 base look painted, 2026-11-30 E1 (for the valley) |
 | STYLE 139, 141 (4, edge and direction rows) | Cast edge and direction "under A/B" | DEC 2026-12-08 day light B and one sun: a soft warm edge, one way, turns with the hour (the pixel door keeps its flat ink) |
 | STYLE 157 (5, the pool) | Two hard steps, then four | DEC 2026-12-14 one smooth curve at screen resolution |
@@ -131,11 +131,9 @@ Marked in its page with one line "Superseded by DECISIONS ...", nothing deleted 
 
 - **Outline of the figures (ink or none)**: STYLE 2 says A/B since 2026-11-04; no pick is recorded, and the figures are now drawn by image tools.
 - **Bush height**, 0.9 or 0.5 of a character (STYLE 1b, A/B since 2026-11-04): no pick recorded.
-- **The proportions table (STYLE 1b)** measures against the 67 px body; the figure shows at 50 and the table was not amended: which base the ratios now use is undecided.
 - **Foe bars: number or none**: G83 (owner, 20.10) says no number, #866 prints one; no owner word on the change.
 - **Modes**: MODES.md's five questions (a private co-op world, a "solo" switch, group size, where co-op sits, visits while houses are paused) have no owner answer recorded.
 - **The open world's calls D1, D2, D4, D5** (OPEN_WORLD 4, a draft: the edge's look and landmarks, creators asking for new ground, a safe place far out, walking in prices): only parts are answered (DEC 2026-10-23 items 2, 3, 5; the one far shape, DEC 2026-12-05); no entry found that closes them.
-- **A sign that carries the player's name** (GR 2 ladder, 1-5 min) against the Sight chapter, where "nothing is cut": which still stands.
 - **Weather and sky looks** that wait for stills: the day haze at the valley's edge, the far shape's look, how "ceramic" the smoke reads (DEC 2026-12-05, 2026-12-12).
 - **The HUD's arrangement on the full 1920 x 1080 frame** (tracker, meter, chips, small map): frame D styles them on phone, desktop and landscape and the 2026-12-05 layout covers windows only; no pick of the arrangement was found.
 - **The wide world's look** past the valley: nothing is decided on its regions' looks or its landmarks.

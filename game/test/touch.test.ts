@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STICK_DEAD, STICK_FULL, stickFrom } from '../src/input';
 import { BUTTON_SCALE } from '../src/settings';
-import { FloatingStick, GAP, MIN_TAP, type Placed, STICK_RING, controlsLayout, inZone, stickZone } from '../src/ui/stick';
+import { ACTION_TAP, ACTION_TAP_FROM_H, FloatingStick, GAP, MIN_TAP, type Placed, STICK_RING, controlsLayout, inZone, stickZone } from '../src/ui/stick';
 import { needsLandscapeCard } from '../src/ui/touch';
 
 const zone = stickZone(800, 360, 90);
@@ -84,12 +84,12 @@ describe('a floating-stick landscape layout', () => {
   it('cuts a 2400x1080 phone (H 360) to the measured shares', () => {
     const at = controlsLayout(360);
     expect(at.a).toEqual({ right: 68, bottom: 68, d: 68 }); // 0.19 H across, its center 0.19 H from both edges
-    expect(at.b.d).toBe(48); // 0.13 H is 47: the thumb's floor
-    expect(at.bag.d).toBe(44); // 0.11 H is 40: the floor
+    expect(at.b.d).toBe(64); // 0.13 H is 47: the action buttons' floor (ACTION_TAP, 2026-12-16)
+    expect(at.bag.d).toBe(48); // 0.11 H is 40: the floor (MIN_TAP, 2026-12-16)
     expect(at.ring).toBe(96); // 0.26 H is 94: the floor
     expect(at.knob).toBe(38);
     expect(at.b.bottom).toBe(at.a.bottom); // B straight left of A
-    expect(at.sneakDeg).toBeGreaterThan(125);
+    expect(at.sneakDeg).toBeGreaterThan(120); // the arc turns a little more as the buttons grow to 64
     expect(at.sneakDeg).toBeLessThan(135);
   });
 
@@ -106,9 +106,10 @@ describe('a floating-stick landscape layout', () => {
       expect(at.bag.right - at.bag.d / 2).toBeGreaterThanOrEqual(2);
       expect(at.menu.bottom + at.menu.d / 2).toBeLessThan(H);
       // every hit target keeps its floor
-      expect(at.a.d).toBeGreaterThanOrEqual(60);
-      expect(Math.min(at.b.d, at.sneak.d)).toBeGreaterThanOrEqual(48);
-      expect(Math.min(at.bag.d, at.journal.d, at.menu.d)).toBeGreaterThanOrEqual(44);
+      const tall = H >= ACTION_TAP_FROM_H;
+      expect(at.a.d).toBeGreaterThanOrEqual(tall ? ACTION_TAP : 60);
+      expect(Math.min(at.b.d, at.sneak.d, at.jump.d)).toBeGreaterThanOrEqual(tall ? ACTION_TAP : 48);
+      expect(Math.min(at.bag.d, at.journal.d, at.menu.d)).toBeGreaterThanOrEqual(MIN_TAP);
       expect(at.ring).toBeGreaterThanOrEqual(96);
     });
   }
@@ -120,7 +121,7 @@ describe('a floating-stick landscape layout', () => {
       expect(gap(at.a, at.jump)).toBeGreaterThanOrEqual(GAP * at.jump.d - 2);
       expect(gap(at.bag, at.jump)).toBeGreaterThan(0);
       expect(gap(at.b, at.jump)).toBeGreaterThan(0);
-      expect(at.jump.d).toBeGreaterThanOrEqual(48);
+      expect(at.jump.d).toBeGreaterThanOrEqual(H >= ACTION_TAP_FROM_H ? ACTION_TAP : 48);
       // on the screen, and under the HUD's band along the top
       expect(at.jump.right - at.jump.d / 2).toBeGreaterThanOrEqual(2);
       expect(at.jump.bottom + at.jump.d / 2).toBeLessThan(H / 2);
@@ -130,7 +131,7 @@ describe('a floating-stick landscape layout', () => {
   it('grows with the screen', () => {
     const at = controlsLayout(480);
     expect(at.a.d).toBe(91);
-    expect(at.b.d).toBe(62);
+    expect(at.b.d).toBe(64); // 0.13 H is 62, under the action floor
     expect(at.bag.d).toBe(53);
     expect(at.ring).toBe(125);
     expect(STICK_RING).toBe(96);
@@ -147,15 +148,15 @@ describe("the player's stick side and button size (Settings, Controls)", () => {
       const at = controlsLayout(H, scale);
       return { a: at.a.d, b: at.b.d, sneak: at.sneak.d, ring: at.ring };
     };
-    expect(cut(390, 0.85)).toEqual({ a: 63, b: 44, sneak: 44, ring: 86 });
-    expect(cut(390, 1)).toEqual({ a: 74, b: 51, sneak: 51, ring: 101 });
-    expect(cut(390, 1.2)).toEqual({ a: 89, b: 61, sneak: 61, ring: 121 });
-    expect(cut(360, 0.85)).toEqual({ a: 58, b: 44, sneak: 44, ring: 82 });
-    expect(cut(360, 1.2)).toEqual({ a: 82, b: 58, sneak: 58, ring: 115 });
+    expect(cut(390, 0.85)).toEqual({ a: 63, b: 54, sneak: 54, ring: 86 });
+    expect(cut(390, 1)).toEqual({ a: 74, b: 64, sneak: 64, ring: 101 });
+    expect(cut(390, 1.2)).toEqual({ a: 89, b: 77, sneak: 77, ring: 121 });
+    expect(cut(360, 0.85)).toEqual({ a: 58, b: 54, sneak: 54, ring: 82 });
+    expect(cut(360, 1.2)).toEqual({ a: 82, b: 77, sneak: 77, ring: 115 });
   });
 
   for (const H of [320, 360, 390, 412, 480]) {
-    it(`keeps every touch target at 44 px or more at the smallest scale, H ${H} (K3)`, () => {
+    it(`keeps every touch target at 48 px or more at the smallest scale, H ${H} (K3)`, () => {
       const at = controlsLayout(H, BUTTON_SCALE.small);
       for (const p of [at.a, at.b, at.sneak, at.bag, at.journal, at.menu]) expect(p.d).toBeGreaterThanOrEqual(MIN_TAP);
       expect(at.ring).toBeGreaterThanOrEqual(Math.round(STICK_RING * BUTTON_SCALE.small));

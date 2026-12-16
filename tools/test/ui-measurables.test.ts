@@ -202,25 +202,26 @@ describe('the window theme, measured from the stylesheets', () => {
   function sized(selector: string, prop: string): number {
     let value = 0;
     for (const r of ALL) {
-      if (!onPhone(r.media) || !r.selectors.includes(selector)) continue;
+      // a phone's own rules (`.touch-on <selector>...`, style.css) count as the selector's rule on a phone
+      if (!onPhone(r.media) || !r.selectors.some((x) => x === selector || x.startsWith('.touch-on ' + selector))) continue;
       const m = /^(\d+(?:\.\d+)?)px$/.exec(r.decl[prop] ?? '');
       if (m) value = Number(m[1]);
     }
     return value;
   }
 
-  it('gives window controls a 44 px target, with the approved short outfit slots in landscape', () => {
+  it('gives window controls a 48 px target, with the approved short outfit slots in landscape', () => {
     let count = 0;
     for (const [window, taps] of Object.entries(TAPS)) {
       for (const [selector, axes] of taps) {
         if (axes !== 'w') {
           const h = Math.max(sized(selector, 'min-height'), sized(selector, 'height'));
-          expect(h, `${window}: ${selector} height`).toBeGreaterThanOrEqual(44);
+          expect(h, `${window}: ${selector} height`).toBeGreaterThanOrEqual(48);
           count++;
         }
         if (axes !== 'h') {
           const w = Math.max(sized(selector, 'min-width'), sized(selector, 'width'));
-          expect(w, `${window}: ${selector} width`).toBeGreaterThanOrEqual(44);
+          expect(w, `${window}: ${selector} width`).toBeGreaterThanOrEqual(48);
           count++;
         }
       }

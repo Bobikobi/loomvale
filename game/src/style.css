@@ -2889,3 +2889,51 @@ body {
     width: min(100%, 720px);
   }
 }
+
+/* a phone's touch targets are 48 CSS px across at the least (DECISIONS 2026-12-16; they were 44): the window controls below, set only
+   where `touch-on` is, so a desktop keeps its 44. The approved short outfit slots of the worn stage keep their own size. tools/test/ui-measurables.test.ts reads these. */
+.touch-on .ui-btn,
+.touch-on .btn.tab,
+.touch-on .panel header .btn.close,
+.touch-on .btn.plus,
+.touch-on :is(.panel, .dialog, .title-box) .btn:not(.tab, .option),
+.touch-on .window-entry,
+.touch-on .kit-slot:not(.worn-stage .kit-slot),
+.touch-on .kit-toggle button,
+.touch-on .kit-filter,
+.touch-on .shop-price input,
+.touch-on .panel.skills .tree-tools .btn,
+.touch-on .panel.settings .btn.set-opt,
+.touch-on .panel.settings .btn.set-switch,
+.touch-on .choice-plus {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.touch-on .panel header .btn.close {
+  width: 48px;
+  height: 48px;
+}
+
+.touch-on .kit-slot:not(.worn-stage .kit-slot) {
+  width: clamp(48px, 3vw, 56px);
+  height: clamp(48px, 3vw, 56px);
+}
+
+.touch-on .ui-tab,
+.touch-on .kit-btn,
+.touch-on .kit-cell,
+.touch-on .shop-slot,
+.touch-on .tree-slot,
+.touch-on .tree-keys summary,
+.touch-on .tree-key,
+.touch-on .map-row,
+.touch-on .choice,
+.touch-on .dialog .dialog-options .btn.option,
+.touch-on input.name {
+  min-height: 48px;
+}
+
+.touch-on .panel.skills .tree-key .tree-plus {
+  min-width: 48px;
+}
