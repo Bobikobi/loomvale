@@ -980,14 +980,14 @@ body {
 }
 
 .tbtn.sneak {
-  /* frame D: the thin antique-gold line round the gold word on black, 44 px at the least */
+  /* frame D: the thin antique-gold line round the gold word on black, 48 px at the least on a phone (2026-12-16) */
   /* above the round buttons, out of the row: the pad and A/B keep their places and their size */
   position: absolute;
   right: 0;
   bottom: calc(100% + 10px);
   width: auto;
-  min-width: 44px;
-  height: max(44px, calc(44px * var(--btn-scale, 1)));
+  min-width: 48px;
+  height: max(48px, calc(48px * var(--btn-scale, 1)));
   padding: 0 12px;
   border-radius: 0;
   font-size: 16px;
@@ -2936,4 +2936,9 @@ body {
 
 .touch-on .panel.skills .tree-key .tree-plus {
   min-width: 48px;
+}
+
+/* the HUD's own small buttons (Map, Bag, Journal) were 38 px high on a phone */
+.touch-on .hud .btn.small {
+  min-height: 48px;
 }
