@@ -189,6 +189,27 @@ const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 's
  */
 export const WALK_POSE_STRETCH = 1.08;
 
+/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30). */
+export const MIN_POSE_HOLD_MS = 33;
+
+/** The pose last shown on a walking figure: its sheet, its frame, and the scene time it appeared. */
+export interface PoseSeen {
+  key: string;
+  frame: number;
+  at: number;
+}
+
+/**
+ * The pose to show now, and what to remember. The pose is the one for the distance walked; a frame that comes late carries the body several poses on, and the next frame's pose
+ * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen `MIN_POSE_HOLD_MS` yet stays, and the pose for the distance
+ * shows from the next frame on: at the pace's own rate a pose lasts about 63 ms, so this only acts after a hitch.
+ */
+export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number }, now: number, minMs = MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
+  if (seen && seen.key === found.key && seen.frame !== found.frame && now - seen.at < minMs) return { frame: seen.frame, seen };
+  if (seen && seen.key === found.key && seen.frame === found.frame) return { frame: found.frame, seen };
+  return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
+}
+
 /**
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the

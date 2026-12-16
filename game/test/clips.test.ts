@@ -8,7 +8,7 @@ import { readBoard } from '../../tools/src/board';
 import { withoutClips } from '../../tools/test/fixtures/clips/without-clips';
 import { REPO_ROOT, loadAll } from '../../tools/src/load';
 import { MAX_SHEET_PX, sheetGrid } from '@game/kernel';
-import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, gaitPose, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
+import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, gaitPose, holdPose, MIN_POSE_HOLD_MS, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { spriteStyle } from '../src/ui/dom';
 
@@ -427,5 +427,31 @@ describe('a landed blow', () => {
     expect(player.frameAt(1140)?.frame).toBe(4);
     expect(player.frameAt(1150)?.frame).toBe(5);
     expect(player.frameAt(1551)).toBeUndefined();
+  });
+});
+
+describe('holdPose (walk-feel-mends)', () => {
+  const A = { key: 'a', frame: 1 };
+  test('a pose that has been on screen less than MIN_POSE_HOLD_MS stays; the pose for the distance shows after it', () => {
+    let r = holdPose(undefined, A, 100);
+    expect(r.frame).toBe(1);
+    r = holdPose(r.seen, { key: 'a', frame: 3 }, 100 + 16.7);
+    expect(r.frame).toBe(1);
+    r = holdPose(r.seen, { key: 'a', frame: 3 }, 100 + MIN_POSE_HOLD_MS);
+    expect(r.frame).toBe(3);
+    expect(r.seen.at).toBe(100 + MIN_POSE_HOLD_MS);
+  });
+  test('the same pose keeps its first time, and another sheet shows at once', () => {
+    const first = holdPose(undefined, A, 0);
+    expect(holdPose(first.seen, A, 500).seen.at).toBe(0);
+    expect(holdPose(first.seen, { key: 'b', frame: 0 }, 5).frame).toBe(0);
+  });
+  test('at the pace\'s own rate (a pose every 63 ms) it never acts', () => {
+    let seen = holdPose(undefined, A, 0).seen;
+    for (let i = 1; i < 20; i++) {
+      const r = holdPose(seen, { key: 'a', frame: i % 5 }, i * 63);
+      expect(r.frame).toBe(i % 5);
+      seen = r.seen;
+    }
   });
 });
