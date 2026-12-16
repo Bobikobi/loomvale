@@ -64,13 +64,13 @@ Check the installed versions before you install dependencies: `node --version` m
 
    A change to `kernel/` comes with a test. A change to the game's behaviour comes with a test under `game/test/` or the package it touches.
 
-6. **Run the full check before the pull request.** It runs everything CI runs except the browser tests and the database tests, and takes a few minutes:
+6. **Run the touched suites before the pull request.** The whole check, `pnpm verify`, runs in CI on the pull request (with the browser tests and the database tests); you run only the suites your change touches, and `pnpm verify` yourself to debug a red CI:
 
    ```bash
-   pnpm verify
+   pnpm test:changed --stage handover
    ```
 
-   It also fails on anything that belongs to one machine or one person: a home-directory path, a private tool's name, a personal address. Write such things in neutral words.
+   `pnpm verify` (in CI) also fails on anything that belongs to one machine or one person: a home-directory path, a private tool's name, a personal address. Write such things in neutral words.
 
 7. **Commit and push to your fork.** Stage files by name, never `git add -A` or `git add .`. Write the commit subject as `feat(<area>): <what changed>` (or `fix`, `docs`, `chore`). If an AI tool did the work, add a `Co-Authored-By:` line naming the model. That line is the credit for code. `ai_tools` is the credit for content (a kit or an extension), so a pull request that adds both uses both. [CLA.md](../../CLA.md) section 1 asks you to "list the tool": for code, this line is that listing.
 
