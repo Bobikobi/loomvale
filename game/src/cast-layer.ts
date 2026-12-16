@@ -20,6 +20,7 @@
  * - a thing on a beat (`rest`: a sway, a flicker, a blink) casts the shadow of its first frame,
  *   so the beat does not repaint the layer.
  */
+import { isSmallBird } from './painted-blades-core';
 import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
@@ -200,6 +201,9 @@ export class CastLayer {
   private readonly bodyTex = new Set<string>();
   /** the lights' suns by night, when the scene has a light layer */
   night: NightSun | undefined;
+  /** a painted land's own-shadow contact line under a sparrow or a crow, as the classic door lays one (`?birdcontact=1`, read once when the scene's casters are built; off by default: the manager judges it at 1:1) */
+  smallContact = false;
+
   /** a painted scene's shadow (painted.ts): white shapes multiplied in at this tint, so it takes the sun away and leaves the colour of what it falls on */
   multiply: { tint: number; blur: number; lift?: ShadowLift; day?: (minute: number) => number } | undefined;
   /** the colour of the shade's soft edge now (day-light.ts), undefined where it is plain */
@@ -575,7 +579,7 @@ export class CastLayer {
     const sy = (caster.ground ? caster.ground[1] - topEdge : own.image.height * scale / 2) * (1 - up.size);
     own.image.setPosition(leftEdge + sx, topEdge + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
-    own.contact.setPosition(x, y).setVisible(!this.multiply && (caster.lift ?? 0) <= 0);
+    own.contact.setPosition(x, y).setVisible((!this.multiply || (this.smallContact && isSmallBird(caster.image.texture.key))) && (caster.lift ?? 0) <= 0);
   }
 
   private hideOwn(own: Own): void {
