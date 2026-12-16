@@ -73,6 +73,7 @@ import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../paint
 import { FlameOver } from '../flame-over';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
+import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
@@ -857,7 +858,7 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterCasters();
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
-    this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight);
+    this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width) : undefined);
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
