@@ -24,7 +24,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { keepKeyOf, type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -115,6 +115,10 @@ export interface PoolCaster {
 
 /** One caster's own texture: a canvas as large as the largest rectangle it has needed, clear outside the body. */
 interface CasterTex {
+  /** its feet's read of the whole mask, for the place's head (contactFor) */
+  /** the hash of its whole mask for the place's head (herShadesOf) */
+  hashOf?: { head: string; n: number; count: number; text: string };
+  footOf?: { head: string; count: number; w: number; h: number; foot: ContactFoot | null };
   tex: Phaser.Textures.CanvasTexture;
   key: string;
   img: ImageData;
@@ -144,6 +148,10 @@ interface ContactTex {
   at: [number, number];
   /** false: the body casts no contact now (lying, or out of every pool) */
   on: boolean;
+  /** the place it was last asked for (a proof rig's count of the asks a covers-only move did not make it lay again) */
+  seen?: string;
+  /** the grid it was laid from, for a proof rig's check */
+  grid?: { x: number; y: number; w: number; h: number; keep: Uint8Array };
 }
 
 interface BlendPair {
@@ -282,7 +290,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -790,7 +798,15 @@ export class PaintedPool {
       let sh = this.herShades.get(key);
       if (!this.herShades.has(key)) {
         // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
-        hash ||= `${r.w}x${r.h}:${r.count}:${maskHash(mask, r.w * r.h)}`;
+        if (!hash) {
+          // its whole mask is read as its frame and bounds lay it (the head of its place): what stands over it leaves the hash as it was
+          const head = ct.full ? ct.place?.split('+', 1)[0] : undefined;
+          if (head !== undefined && ct.hashOf?.head === head && ct.hashOf.n === r.w * r.h && ct.hashOf.count === r.count) hash = ct.hashOf.text;
+          else {
+            hash = `${r.w}x${r.h}:${r.count}:${maskHash(mask, r.w * r.h)}`;
+            if (head !== undefined) ct.hashOf = { head, n: r.w * r.h, count: r.count, text: hash };
+          }
+        }
         const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}`;
         const had = this.herShapes.get(shape);
         const n = r.w * r.h;
@@ -888,15 +904,34 @@ export class PaintedPool {
   /** Caster `c`'s contact shade under `lights`, made again only when its body's place or the light it leans from changed; undefined when it casts none. */
   private contactFor(c: number, ct: CasterTex, lights: readonly CasterLight[]): ContactTex | undefined {
     const r = ct.raster!;
-    const feet = contactFeet(r, lights, ct.full);
+    // the feet are read from the body's whole mask and its raster, which its frame and bounds make (the head of its place): what stands in front of it changes neither, so a cover that
+    // moves lays the contact no more than a still one
+    const head = ct.place === undefined ? undefined : ct.place.split('+', 1)[0]!;
+    let foot: ContactFoot | null | undefined;
+    if (head !== undefined && ct.full) {
+      if (ct.footOf?.head !== head || ct.footOf.count !== r.count || ct.footOf.w !== r.w || ct.footOf.h !== r.h) ct.footOf = { head, count: r.count, w: r.w, h: r.h, foot: contactFoot(r, ct.full) ?? null };
+      foot = ct.footOf.foot;
+    }
+    const feet = contactFeet(r, lights, ct.full, foot);
     let t = this.contactTex[c];
     if (!feet) {
       if (t) t.on = false;
       return undefined;
     }
-    const shown = `${ct.place};${feet.turn}`;
+    const shown = `${head ?? ct.place};${feet.turn}`;
     if (t?.shown === shown) {
       t.on = true;
+      if (t.seen !== ct.place) {
+        this.counters.contactSaved++;
+        // a proof rig's check: laid again from what this place reads, it is the shade held, texel by texel
+        const held = t.grid;
+        if (this.verifyKeep && held) {
+          const again = contactGrid(r, feet);
+          this.counters.contactChecked++;
+          if (again.x !== held.x || again.y !== held.y || again.w !== held.w || again.h !== held.h || again.keep.some((v, i) => v !== held.keep[i])) this.counters.contactWrong++;
+        }
+      }
+      t.seen = ct.place;
       return t;
     }
     const shade = contactGrid(r, feet);
@@ -924,6 +959,8 @@ export class PaintedPool {
     t.tex.getContext().putImageData(img, 0, 0);
     t.tex.refresh();
     t.shown = shown;
+    t.seen = ct.place;
+    t.grid = { x: shade.x, y: shade.y, w: shade.w, h: shade.h, keep: shade.keep };
     t.at = [shade.x, shade.y];
     t.on = true;
     this.counters.contactFill++;

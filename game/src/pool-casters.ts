@@ -912,7 +912,13 @@ export interface ContactFeet {
   turn: number;
 }
 
-export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask): ContactFeet | undefined {
+/** The lowest solid pixel of each column of a body's mask, and the lowest of all: what contactFeet reads of the mask, kept while the mask is as it was (no light is read). */
+export interface ContactFoot {
+  foot: Int16Array;
+  low: number;
+}
+
+export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count'>, mask: Uint8Array): ContactFoot | undefined {
   if (r.lying || !r.count) return undefined;
   const foot = new Int16Array(r.w);
   let low = -1;
@@ -922,7 +928,14 @@ export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mas
     foot[i] = j;
     if (j > low) low = j;
   }
-  if (low < 0) return undefined;
+  return low < 0 ? undefined : { foot, low };
+}
+
+/** `pre`: the body's feet as contactFoot read them from this very mask (kept by the caller while the mask stands; null when it has none), else they are read here. */
+export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask, pre?: ContactFoot | null): ContactFeet | undefined {
+  const own = pre === undefined ? contactFoot(r, mask) : pre;
+  if (!own) return undefined;
+  const { foot, low } = own;
   // the nearest light whose pool holds the feet (the body's foot centre, art px of the land)
   const fx = r.cx;
   const fy = r.y + low;

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
-import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
+import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
 const RATIO_BAR = 40;
@@ -833,6 +833,20 @@ describe('the night contact under a standing body (track #1204 contact step 1)',
   };
   const lamp = (x: number, y: number, R = 120): CasterLight => ({ x, y, R, held: false });
   const keepAt = (s: ContactShade, gx: number, gy: number) => s.keep[(gy - s.y) * s.w + (gx - s.x)]!;
+
+  test('the feet kept from the mask read the same as the feet read in the call (a cover moving over the body changes neither)', () => {
+    const b = body();
+    // a mask with a notch in its lowest row, so the columns' lowest pixels differ
+    b.mask[9 * b.w + 2] = 0;
+    const pre = contactFoot(b, b.mask)!;
+    expect(pre).toBeDefined();
+    for (const lights of [[lamp(103, 160)], [lamp(140, 109)], [{ ...lamp(103, 125), held: true }], [lamp(103, 400)], []]) {
+      expect(contactFeet(b, lights, b.mask, pre)).toEqual(contactFeet(b, lights, b.mask));
+    }
+    // none kept (null) is none: a lying body, an empty mask
+    expect(contactFoot(body(true), body(true).mask)).toBeUndefined();
+    expect(contactFeet(body(true), [lamp(103, 160)], undefined, null)).toBeUndefined();
+  });
 
   test('a lying body casts none, nor a body no light reaches', () => {
     expect(contactShade(body(true), [lamp(103, 140)])).toBeUndefined();
