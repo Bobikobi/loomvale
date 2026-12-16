@@ -282,7 +282,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -334,6 +334,9 @@ export class PaintedPool {
   /** the map's texels to an art pixel: the camera's screen pixels to one (contact.ts PAINTED_SCREEN_PX_PER_ART_PX), so the ground's light is smooth at screen resolution while the bodies keep their art pixels (night-pool-smooth) */
   private up = 1;
   private drawn = '';
+  /** a proof rig's switch: on each redraw, count which part of the draw key moved (rd* counters) */
+  why = false;
+  private drawnParts: string[] = [];
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.scene = scene;
@@ -492,6 +495,30 @@ export class PaintedPool {
     const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
     if (key === this.drawn) return;
     this.drawn = key;
+    if (this.why) {
+      // a proof rig's tally of what moved in the key since the last drawing (a part can move together with another)
+      const parts = [
+        casterKeys.join('|'),
+        her >= 0 ? casterKeys[her]! : '',
+        `${ox},${oy};${faceOn ? 1 : 0}`,
+        lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')}`).join(';'),
+        lights.map((l, k) => `${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';'),
+        `${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`,
+        suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+'),
+        `${world.shadowBlur ?? 0}${lights.map((l) => l.high ?? '').join(',')}${this.noRim ? 'r' : ''}${this.noGlass ? 'g' : ''}`
+      ];
+      const was = this.drawnParts;
+      const names = ['rdCasters', 'rdHer', 'rdOrigin', 'rdLightAt', 'rdLightGain', 'rdGrade', 'rdSuns', 'rdRest'] as const;
+      let any = false;
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i] !== was[i]) {
+          this.counters[names[i]!]++;
+          any = true;
+        }
+      }
+      if (!any) this.counters.rdNone++;
+      this.drawnParts = parts;
+    }
     // her contact and her shadows are the last drawing's: none when no body is lit
     this.herContact = false;
     this.herShadow = false;
