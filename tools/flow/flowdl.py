@@ -167,13 +167,13 @@ class Account:
         tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=1))
         tmp.replace(self.state_file)
 
-    def guard(self):
+    def guard(self, tours=0):
         url = self.pg.url
         if not url.startswith(HOME) or not re.match(r"(project/[0-9a-f-]{36}(/(edit/[0-9a-f-]{36}|trash))?)?/?$", url[len(HOME):].split("?")[0]):
             raise Blocked(f"sent to {url.split('?')[0]}")
         if self.pg.locator("mat-dialog-container:visible, [role=dialog]:visible, [role=alertdialog]:visible").count():
-            if self.skip_tour():  # 16.12: Flow's "Welcome to the new Flow homepage 1 / 3" tour blocked all three accounts; its Skip button is all it asks
-                return self.guard()
+            if tours < 2 and self.skip_tour():  # at most twice: a tour whose Skip does nothing is a window for the owner, not a loop (13:21 on 16.12, the first live run spun for 20 minutes); 16.12: Flow's "Welcome to the new Flow homepage 1 / 3" tour blocked all three accounts; its Skip button is all it asks
+                return self.guard(tours + 1)
             raise Blocked("a dialog window is on screen")
         if self.pg.get_by_role("button", name=BLOCK_BUTTONS).locator("visible=true").count():
             raise Blocked("a consent or start button is on screen")

@@ -166,5 +166,41 @@ class DeadlineTests(unittest.TestCase):
             self.assertFalse(acct.pg.tour)
 
 
+    def test_a_tour_whose_skip_does_nothing_is_a_window_for_the_owner_after_two_presses(self):
+        clicks = []
+
+        class Hit:
+            first = None
+
+            def __init__(self, n):
+                self.n = n
+                self.first = self
+
+            def locator(self, *_):
+                return self
+
+            def count(self):
+                return self.n
+
+            def click(self):
+                clicks.append(1)
+
+        class Stuck(FakePage):
+            def locator(self, sel, *_):
+                return Hit(1 if "dialog" in sel else 0)
+
+            def get_by_text(self, *_a, **_k):
+                return Hit(1)
+
+            def get_by_role(self, role, name=None, **_k):
+                return Hit(1 if "Skip" in getattr(name, "pattern", str(name)) else 0)
+
+        with tempfile.TemporaryDirectory() as root:
+            acct = flowdl.Account("fake", root, Stuck())
+            with self.assertRaises(flowdl.Blocked):
+                acct.guard()
+        self.assertEqual(len(clicks), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

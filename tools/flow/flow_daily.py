@@ -137,8 +137,13 @@ def pull(account, dry):
         with browser as port:
             cmd = [str(PY), str(HERE / "flowdl.py"), account["name"], str(port), "--root", str(ASSETS), "--deadline", str(deadline)]
             run = subprocess.run(cmd + (["--list-only"] if dry else []), capture_output=True, text=True, timeout=deadline + GRACE_S)
-    except subprocess.TimeoutExpired:
-        return "failed", f"{account['name']}: flowdl ran past {deadline + GRACE_S} s and was stopped; what it saved is kept and the next run resumes"
+    except subprocess.TimeoutExpired as e:
+        said = (e.stdout or b"")
+        said = said.decode(errors="replace") if isinstance(said, bytes) else said
+        with (DAILY / "detail.log").open("a") as f:  # what it said until it was stopped: the only trace of where it stuck
+            f.write(said[-6000:])
+        lines = [ln for ln in said.splitlines() if ln.strip()]
+        return "failed", f"{account['name']}: flowdl ran past {deadline + GRACE_S} s and was stopped; what it saved is kept and the next run resumes. It last said: {lines[-1][:120] if lines else 'nothing'}"
     except Exception as e:
         return "failed", f"{account['name']}: {str(e).splitlines()[0][:200] if str(e) else type(e).__name__}"
     with (DAILY / "detail.log").open("a") as f:
