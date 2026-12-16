@@ -24,6 +24,8 @@ import {
   stabLayers,
   threadEdge,
   tints,
+  runFor,
+  trimKept,
   type GroundReads,
   type Patch,
   type Seed,
@@ -311,5 +313,39 @@ describe('what lies under the grass, and how wide a thread is', () => {
       expect(l).toBeLessThanOrEqual(Math.min(...dx) - 2);
       expect(r).toBeGreaterThanOrEqual(Math.max(...dx) + 3);
     });
+  });
+});
+
+describe('a job run a share at a time', () => {
+  function* five(): Generator<void> {
+    for (let i = 0; i < 4; i++) yield;
+  }
+
+  it('stops when the share is used and ends on its last step', () => {
+    let t = 0;
+    const job = five();
+    const now = (): number => t++;
+    expect(runFor(job, 2, now)).toBe(false);
+    expect(runFor(job, 2, now)).toBe(false);
+    expect(runFor(job, 2, now)).toBe(true);
+  });
+
+  it('takes one step even with no time, and runs whole with all of it', () => {
+    let t = 0;
+    const job = five();
+    expect(runFor(job, 0, () => t++)).toBe(false);
+    expect(runFor(job, Infinity, () => t++)).toBe(true);
+  });
+});
+
+describe('the kept chunks', () => {
+  it('drops the oldest past the cap and never one still needed', () => {
+    const kept = new Map([['a', 1], ['b', 2], ['c', 3], ['d', 4]]);
+    trimKept(kept, 4, () => false);
+    expect([...kept.keys()]).toEqual(['a', 'b', 'c', 'd']);
+    trimKept(kept, 2, (v) => v === 1);
+    expect([...kept.keys()]).toEqual(['a', 'd']);
+    trimKept(kept, 0, () => true);
+    expect([...kept.keys()]).toEqual(['a', 'd']);
   });
 });

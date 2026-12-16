@@ -25,8 +25,8 @@ import {
   faceFloor,
   crossesMark,
   footEdge,
-  hideLimit,
   hash,
+  creatureCapH,
   hideShareOf,
   isFoliageColour,
   isWoodColour,
@@ -935,7 +935,7 @@ export class PaintedBlades {
       const dc = a.depth - th.ay / this.art;
       if (a.visible) near.push({ th, dc, large: share >= HIDE_SHARE.large });
       // the grass hides up to the kind's share, and where the face hangs low (a wolf that looks at the player) no further than lies under the muzzle, a pixel less for the blades' tips
-      const capH = hideLimit(th.h, share, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
+      const capH = creatureCapH(a.texture.key, th.h, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
       const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
       const e = show ? this.edgeFor(th, capH) : undefined;
       this.skirts.set(a, e ? { ...e, cap: th.ay - capH } : undefined);
