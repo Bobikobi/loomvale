@@ -21,6 +21,13 @@ const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 /** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
+/**
+ * Sets a depth only when it changed. Phaser queues a sort of the whole display list (about 2,200 children) at every write of `depth`, the same
+ * value included; a speck's depth is the same frame after frame, so the air asked for a sort for each of its images every frame.
+ */
+function putDepth(img: Phaser.GameObjects.Image, depth: number): void {
+  if (img.depth !== depth) img.setDepth(depth);
+}
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 const OUT_OF_VIEW = 64;
 /**
@@ -332,6 +339,9 @@ export class PaintedAir {
     this.bodies = [body(LEAF, amb.leaves), body(BUTTERFLY, amb.butterflies)];
   }
 
+  /** the keys of the sources in view this frame: one set kept, not one made a frame */
+  private readonly seen = new Set<string>();
+
   hide(): void {
     for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values()]) for (const img of k.imgs) img?.setVisible(false);
   }
@@ -373,13 +383,14 @@ export class PaintedAir {
         // a wing-beat narrows the body to whole art px, never to a fraction of one
         .setScale(Math.max(1, Math.round(now.wide * img.width)) / img.width / ART, 1 / ART)
         .setAlpha(now.alpha)
-        .setDepth(piece.ground + 0.005)
         .setVisible(true);
+      putDepth(img, piece.ground + 0.005);
     }
   }
 
   private stepSources(time: number, view: AirNow['view'], darkness: number, sources: readonly AirSource[]): void {
-    const here = new Set<string>();
+    const here = this.seen;
+    here.clear();
     for (const s of sources) {
       if (s.x < view.x - OUT_OF_VIEW || s.x > view.x + view.width + OUT_OF_VIEW || s.y < view.y - OUT_OF_VIEW || s.y > view.y + view.height + OUT_OF_VIEW) continue;
       here.add(s.key);
@@ -434,9 +445,9 @@ export class PaintedAir {
       img
         .setPosition(now.x, now.y)
         .setScale(now.scale / TEXELS)
-        .setAlpha(now.alpha * (dusk?.alpha ?? 1))
-        .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
-        .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
+        .setAlpha(now.alpha * (dusk?.alpha ?? 1));
+      putDepth(img, lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005));
+      img.setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }
   }
 }

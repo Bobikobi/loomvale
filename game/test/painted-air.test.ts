@@ -27,7 +27,9 @@ function fakeImage() {
     setPosition: (x: number, y: number) => ((img.x = x), (img.y = y), img),
     setScale: (sx: number) => ((img.scaleX = sx), img),
     setAlpha: () => img,
-    setDepth: () => img,
+    depth: 0,
+    depthWrites: 0,
+    setDepth: (d: number) => ((img.depth = d), img.depthWrites++, img),
     setBlendMode: () => img,
     destroy: () => undefined,
     setVisible: (v: boolean) => ((img.visible = v), img),
@@ -77,6 +79,33 @@ function run({ air: a, scene }: ReturnType<typeof air>, spec: ReturnType<typeof 
 
 /** the source's image, taken after the first frame: the day's motes add theirs behind it later */
 const speckImage = (a: ReturnType<typeof air>) => a.images.at(-1)!;
+
+describe('the depth an image is given', () => {
+  // Phaser queues a sort of the whole display list at every write of `depth`, the same value included
+  test('is written once while it stays the same, not once a frame', () => {
+    const a = air(() => false);
+    run(a, speck(0), 120);
+    const mine = speckImage(a);
+    expect(mine.depth).toBeGreaterThan(0);
+    expect(mine.depthWrites).toBe(1);
+  });
+
+  test('is written again when it moves', () => {
+    const a = air(() => false);
+    const spec = speck(0);
+    // by day a speck sorts by its ground row, over the night's pool once the dark is deep (a source's own lights, past 0.15)
+    const step = (darkness: number) => {
+      a.scene.time.now += 16;
+      a.air.step({ time: a.scene.time.now, view: a.scene.cameras.main.worldView, night: false, darkness, sources: [{ key: 's', spec, rate: { every: 0, cap: 1 }, x: 50.1, y: 50.1, ground: 60, emitting: true }] });
+    };
+    step(0);
+    step(0);
+    const mine = speckImage(a);
+    expect(mine.depthWrites).toBe(1);
+    step(1);
+    expect(mine.depthWrites).toBe(2);
+  });
+});
 
 describe('what covers a lit speck', () => {
   test('is asked of the four lattice corners around it, once while the land under them is kept', () => {
