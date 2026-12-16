@@ -5,6 +5,7 @@
 import * as Phaser from 'phaser';
 import { app } from './app';
 import { showStats, watchPerf, type Perf } from './perf';
+import { gameObjectClasses, guardDepth } from './depth-guard';
 import { trimRenderer } from './render-trim';
 import { BootScene } from './scenes/boot';
 import { RoomScene } from './scenes/room';
@@ -16,6 +17,8 @@ import { type FrameRule, FrameLoad, bindDeviceCanvas, deviceRatio, firstSize, fr
 
 export function startGame(perf: Perf, query: string): void {
   const first = firstSize();
+  // before any game object is made: a depth write of the value already held queues no sort (depth-guard.ts); `?depthguard=off` leaves Phaser's own setter, for an A/B in one build
+  app.depthGuard = guardDepth(Phaser.VERSION, gameObjectClasses(Phaser.GameObjects), new URLSearchParams(query).get('depthguard') === 'off');
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
