@@ -75,7 +75,7 @@ export const STRAIGHT_FROM = 6;
 
 /**
  * From this device ratio up, a screen off the step draws D (the phone at 3, a high-density laptop at 2). Below it (a 1080 screen at 1, the Windows laptops at 1.25 and
- * 1.5) it draws straight at its own p with the kit nearest (S): the owner, 06.12 13:41, on the D, S and F stills at 1080 ("no visible difference in a full frame, so the
+ * 1.5) it draws straight at its own p with the kit nearest (S; the figures since 16.12 smooth, see figureSmoothWanted): the owner, 06.12 13:41, on the D, S and F stills at 1080 ("no visible difference in a full frame, so the
  * faster one"; S held 38-60 fps on this laptop where D held 27-49), as long as the walk clips show him none either. D stays in the code for the phone and for his answer.
  */
 export const D_FROM_RATIO = 2;
@@ -94,7 +94,7 @@ export function frameRule(p: number, deviceRatio: number): FrameRule {
 /**
  * Whether the kit's sheets are sampled smooth at their pixel seams under a rule (kit-smooth.ts; option F of the 1080 card, manager 06.12): only where it is asked
  * (`?kitsmooth=1`; the owner chose S, the kit nearest, 13:41, and F stays as it was measured) and the frame is drawn straight at a p whose kit sheet pixel is not a whole
- * number of device pixels (x3: 2.25; x6: 4.5). Under D and at a step of 4 the sheet pixel is whole.
+ * number of device pixels (x3: 2.25; x6: 4.5). Under D and at a step of 4 the sheet pixel is whole. The figures are the exception: `figureSmoothWanted` below, DECISIONS 2026-12-16 (smooth at this frame by default).
  */
 export function kitSmoothWanted(rule: FrameRule, asked: boolean): boolean {
   return asked && rule.branch === 'B' && rule.draw > 0 && !Number.isInteger(rule.draw * KIT_ART_PX);
