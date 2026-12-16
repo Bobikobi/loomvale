@@ -74,8 +74,8 @@ describe('the road over the painted valley', () => {
 
   test('the same walk refuses a way the box cannot pass: a row of trunks 16 px apart shuts a lane that the tiles call open', () => {
     const open: Open = (x, y) => x >= 0 && x < 3 && y >= 0 && y < 1;
-    const wall: Disc[] = [{ x: 96, y: 14, r: 3 }, { x: 96, y: 30, r: 3 }, { x: 96, y: 46, r: 3 }];
-    // a lane 3 tiles long and one high, with trunks across it 16 px apart (10 px between their edges): the box (16 high) cannot slip between, nor over the top
+    const wall: Disc[] = [{ x: 96, y: 14, r: 4 }, { x: 96, y: 30, r: 4 }, { x: 96, y: 46, r: 4 }];
+    // a lane 3 tiles long and one high, with trunks across it 16 px apart (8 px between their edges): the round foot (12.5 px across since #1416) cannot slip between, nor round the ends of the row
     const route = boxRoute([32, 32], { tile: [2, 0] }, open, wall, 4);
     expect(route).toBeUndefined();
     const clear = boxRoute([32, 32], { tile: [2, 0] }, open, [], 4);

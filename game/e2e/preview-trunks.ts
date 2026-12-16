@@ -18,8 +18,8 @@ import { join } from 'node:path';
 import { Browser, type Page, sleep } from './cdp';
 import { FreeWalk } from './walk';
 
-/** the round foot's radius (walking.ts FOOT_RADIUS = 8.375, not imported: the rig runs in node without the game's kernel): a walk from the south stops with the feet this far past the disc's rim */
-const HALF_H = 8.375;
+/** the round foot's radius (walking.ts FOOT_RADIUS = FIGURE_ART_H 50 x 0.25 / 2 = 6.25 since #1416, not imported: the rig runs in node without the game's kernel): a walk from the south stops with the feet this far past the disc's rim */
+const HALF_H = 6.25;
 /** walking.ts FOOT_DRAWN (not imported, as HALF_H): the discs stand where the body's point stands, half a tile (32 art px) over the drawn feet and the painted trunk's foot */
 const FOOT_DRAWN = 32;
 const view = (process.env.TRUNKS_VIEW ?? '1920x1080').split('x').map(Number);
