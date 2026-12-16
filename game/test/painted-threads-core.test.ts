@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { tooth } from '../src/painted-blades-core';
 import {
   CELL,
   CHUNK,
   HALF,
   LEAN,
   LIES,
+  EDGE,
   SHORT_H,
   SLOT,
   STANDING,
@@ -347,5 +349,65 @@ describe('the kept chunks', () => {
     expect([...kept.keys()]).toEqual(['a', 'd']);
     trimKept(kept, 0, () => true);
     expect([...kept.keys()]).toEqual(['a', 'd']);
+  });
+});
+
+describe('the cut at the feet, worked out in reused buffers', () => {
+  // the first way it was written: a list for every column, sorted for its middle
+  const listed = (threads: Seed[], body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number } | undefined => {
+    const reach = Math.ceil(body.hw) + EDGE.reach;
+    const x0 = Math.floor(body.ax) - reach;
+    const w = 2 * reach + 1;
+    const dx = (shape: number): number => shapes().list[shape]!.dx[shapes().list[shape]!.dx.length - 1]!;
+    const cols: number[][] = Array.from({ length: w }, () => []);
+    for (const t of threads) {
+      if (Math.abs(t.y - body.ay) > EDGE.band) continue;
+      const at = t.x + dx(t.shape) - x0;
+      if (at < -EDGE.side || at >= w + EDGE.side) continue;
+      const hid = t.h * (t.h <= SHORT_H[1] ? EDGE.short : 1);
+      for (let c = Math.max(0, at - EDGE.side); c <= Math.min(w - 1, at + EDGE.side); c++) cols[c]!.push(hid);
+    }
+    const ceiling = capH === undefined ? -Infinity : body.ay - capH;
+    const amp = capH === undefined ? 3 : Math.max(1, Math.min(3, Math.floor(capH / 3)));
+    const tips = new Float32Array(w).fill(Infinity);
+    let high = Infinity;
+    const hides = cols.map((list) => (list.length ? list.sort((a, b) => a - b)[list.length >> 1]! : undefined));
+    for (let c = 1, last = hides[0] === undefined ? -1 : 0; c < w; c++) {
+      const right = hides[c];
+      if (right === undefined) continue;
+      const wide = c - last - 1;
+      if (last >= 0 && wide > 0 && wide <= EDGE.gap) {
+        const left = hides[last]!;
+        for (let k = 1; k <= wide; k++) hides[last + k] = left + ((right - left) * k) / (wide + 1);
+      }
+      last = c;
+    }
+    for (let c = 0; c < w; c++) {
+      const hidden = hides[c];
+      if (hidden === undefined) continue;
+      tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
+      high = Math.min(high, tips[c]!);
+    }
+    return Number.isFinite(high) ? { x0, tips, high } : undefined;
+  };
+
+  it('gives the same line as a list per column, over many fields, bodies and caps', () => {
+    let seed = 12345;
+    const rnd = (): number => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const all = [...shapes().of.values()];
+    for (let round = 0; round < 300; round++) {
+      const count = Math.floor(rnd() * (round % 5 === 0 ? 400 : 60));
+      const threads: Seed[] = Array.from({ length: count }, () => ({ x: 60 + Math.floor(rnd() * 80), y: 197 + Math.floor(rnd() * 7), h: 3 + Math.floor(rnd() * 12), shape: all[Math.floor(rnd() * all.length)]! }));
+      const body = { ax: 90 + rnd() * 20, ay: 200 + Math.floor(rnd() * 3), hw: 2 + rnd() * 12 };
+      const cap = rnd() < 0.5 ? undefined : 2 + Math.floor(rnd() * 12);
+      const want = listed(threads, body, cap);
+      const got = threadEdge(threads, body, cap);
+      expect(got === undefined).toBe(want === undefined);
+      if (want && got) {
+        expect(got.x0).toBe(want.x0);
+        expect(got.high).toBe(want.high);
+        expect([...got.tips]).toEqual([...want.tips]);
+      }
+    }
   });
 });
