@@ -28,6 +28,8 @@ const MIDDLE = ART_PX / 2;
 const STICK_OUT = 32;
 /** How often the feet are read while a direction is held, in ms. */
 const POLL = 25;
+/** How many times `turnTo` asks for the turn before it fails the run (the slid bank at 5,14 needed a second ask on a slow runner). */
+const TURN_TRIES = 3;
 /** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
 const STUCK_MS = 200;
 /** And over how many drawn frames: a runner in software draws one every 250-400 ms, and a body no frame has walked is not stuck. */
@@ -333,15 +335,19 @@ export class FreeWalk {
     await this.install();
     if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
     if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
-    // up to three tries: a runner's slow frames can leave her still moving, or turned back by a trunk she grazed, when the facing is read (develop's red runs 49314759833, 49793964337, 49805494191:
+    // up to TURN_TRIES tries: a runner's slow frames can leave her still moving, or turned back by a trunk she grazed, when the facing is read (develop's red runs 49314759833, 49793964337, 49805494191:
     // the facing stayed down at 5,14, moving, speed 175.8). Each try waits until she stands, then asks the turn again; only the last one fails.
     for (let attempt = 1; ; attempt++) {
       await this.turnOnce(dir, tile, what);
       // the facing arrives a step at a time and a press is finished after release: read it once it has, and once she has stopped
       await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
-      await this.page.waitFor('!window.__game.world.body.moving', `her to stop for ${what}`, 3000, false).catch(() => undefined);
-      if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
-      if (attempt < 3) continue;
+      const neverStopped = await this.page.waitFor('!window.__game.world.body.moving', `her to stop for ${what}`, 3000, false).then(() => false, () => true);
+      if ((await this.facing()) === dir && onTile(await this.feet(), tile)) {
+        // a turn that needed a second try is a slow runner or a real drop: the run stays green, but the log says so
+        if (attempt > 1) console.warn(`turnTo: ${what} at ${tile.join(',')} faced ${dir} only on try ${attempt}`);
+        return;
+      }
+      if (attempt < TURN_TRIES) continue;
       // what the page held at the failure, so a red run on a runner names its own cause (develop's red run 49314759833, the slid bank at 5,14:
       // the facing stayed down, twice, and nothing in the message said whether the turn was pending, reset, or never asked)
       const held = await this.page
@@ -349,7 +355,7 @@ export class FreeWalk {
           `(() => { const w = window.__game.world, s = window.__game.session; return { facing: s.facing, look: w.look, pending: w.turnPace && w.turnPace.pending, feet: [w.body.x, w.body.y], speed: w.ramp && w.ramp.speed, moving: w.body.moving, drawn: window.__walk.now().drawn }; })()`,
         )
         .catch(() => undefined);
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what} after ${attempt} tries${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what} after ${attempt} tries${neverStopped ? ' (she was still moving after 3 s)' : ''}${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
     }
   }
 
