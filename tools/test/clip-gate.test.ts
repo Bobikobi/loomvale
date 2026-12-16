@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, main, resolveView, sha256File, sheetPath } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, main, resolveView, sha256File, loopPeriod, sheetPath, sheetTimes } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -605,4 +605,59 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
     expect(run([child, '--crop', '0,0,10,10'])).toBe(2); // a crop with no parent
     expect(run([child, '--derived-from', parent, '--crop', '0,0,10,10', '--meta', 'x.json'])).toBe(2);
   }, 60_000);
+});
+
+describe('the sheet takes its twelve frames so that a loop is not read at one phase', () => {
+  /** how many of `buckets` equal slices of one loop of `period` seconds the times fall in */
+  const phases = (times: number[], period: number, buckets = 6): number => new Set(times.map((t) => Math.floor(((t % period) / period) * buckets + 1e-9))).size;
+  const even = (seconds: number, count: number): number[] => Array.from({ length: count }, (_, i) => (seconds * (i + 0.5)) / count);
+
+  test('the old even steps land on one phase of a loop that divides the step (a 10.8 s clip, a 0.9 s loop: step 0.9 s)', () => {
+    expect(phases(even(10.8, 12), 0.9)).toBe(1);
+  });
+
+  /** grey frames of a clip that repeats every `period` frames: each pose a different, fixed picture (a seeded hash), so only the same pose twice is the same picture */
+  const looping = (n: number, period: number): Uint8Array[] =>
+    Array.from({ length: n }, (_, t) => Uint8Array.from({ length: 64 * 36 }, (_, i) => (Math.imul((t % period) + 1, 2654435761) ^ Math.imul(i + 1, 40503)) >>> 24));
+
+  test('the loop is found from the frames (27 frames at 30 fps: 0.9 s), and a clip that does not repeat has none', () => {
+    expect(loopPeriod(looping(324, 27), 30)).toBeCloseTo(0.9, 5);
+    expect(loopPeriod(looping(324, 45), 30)).toBeCloseTo(1.5, 5);
+    let seed = 12345;
+    const random = (): number => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 24) & 255;
+    const noise = Array.from({ length: 200 }, () => Uint8Array.from({ length: 64 * 36 }, random));
+    expect(loopPeriod(noise, 30)).toBeUndefined();
+  });
+
+  test('with the loop known the twelve frames are the twelve phases of it, in a clip where the old step fell on one', () => {
+    for (const [seconds, period] of [[10.8, 0.9], [10.8, 0.45], [12, 1], [12, 0.5], [12, 0.25], [13.2, 1.1], [12.4, 0.6]] as const) {
+      const times = sheetTimes(seconds, 12, period);
+      expect(phases(times, period, 12), `${seconds} s clip, ${period} s loop`).toBe(12);
+      expect(times[11]! - times[0]!).toBeGreaterThan(seconds * 0.5);
+    }
+  });
+
+  test('a loop longer than a twelfth of the clip gets one loop in twelve steps', () => {
+    const times = sheetTimes(10.8, 12, 6);
+    expect(times[11]! - times[0]!).toBeCloseTo(5.5, 5);
+    expect(phases(times, 6, 12)).toBe(12);
+  });
+
+  test('with no loop found the golden-ratio times still spread over the clip', () => {
+    const times = sheetTimes(10.8, 12);
+    expect(phases(times, 0.9, 12)).toBeGreaterThanOrEqual(5);
+  });
+
+  test('twelve ascending times inside the clip, with room at the end for a frame', () => {
+    for (const seconds of [10, 10.8, 12.4, 15.9]) {
+      const times = sheetTimes(seconds, 12);
+      expect(times).toHaveLength(12);
+      expect([...times].sort((a, b) => a - b)).toEqual(times);
+      expect(times[0]).toBeGreaterThanOrEqual(0);
+      expect(times[11]).toBeLessThan(seconds - 0.04);
+      // still spread over the whole clip: no gap longer than a third of it
+      const gaps = times.map((t, i) => t - (times[i - 1] ?? 0));
+      expect(Math.max(...gaps, seconds - times[11]!)).toBeLessThan(seconds / 3);
+    }
+  });
 });

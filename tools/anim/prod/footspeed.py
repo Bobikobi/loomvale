@@ -55,6 +55,7 @@ FIGURE_ART_H, FIGURE_DRAWN_ART_H = 67, 67      # game/src/contact.ts: the figure
 GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
 SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
+AIR_ROWS, LEVEL_ROWS = 3, 1                    # a frame whose lowest row is more than AIR_ROWS above the clip's ground is in the air; a foot follows only to a sole within LEVEL_ROWS of its own row
 STALL_MAX_SHARE = 1 / 3                        # the share of a foot's steps shorter than MIN_STEP (a plant held) a cycle may have: one held pose in a walk is a plant, every other pose is a freeze
 
 
@@ -76,15 +77,52 @@ def blobs(a):
     return out
 
 
-def steps(frames):
-    """The planted-foot steps of a looping clip, raw px along x, signed (positive = the foot moves right): one per planted foot per pose pair."""
+def grounded(frames):
+    """(the feet of each frame that stands on the clip's ground, whether any frame was in the air). A frame whose lowest row is more than `AIR_ROWS` above the lowest row of the whole clip
+    has no foot on the ground (the flight and swing poses of a jog: the lowest thing in it is a foot in the air); it gives no feet."""
     feet = [blobs(f) for f in frames]
-    n, out = len(feet), []
+    ground = max((b[0][1] for b in feet if b), default=0)
+    on = [b if b and b[0][1] >= ground - AIR_ROWS else [] for b in feet]
+    return on, any(not b and f for b, f in zip(on, feet))
+
+
+def steps(frames):
+    """The planted-foot steps of a looping clip, raw px along x, signed (positive = the foot moves right): one per planted foot per pose pair.
+
+    A walk that keeps a foot on the ground in every pose is read as it always was: the nearest blob of the next pose within `MAX_STEP`.
+
+    A clip with a flight phase (a jog, 16.12: the planted sole moved exactly 7 px six times of six, yet the blob of the lowest rows in a flight pose is a foot in the air, and following it
+    read 1 to 23 px steps) is judged on the frames with a foot on the ground only (`grounded`): a pair needs both poses on the ground, on the same sole level (within `LEVEL_ROWS`: a stance
+    at another height is another stance), and two feet that reach for the same blob (a double support whose rear foot lifts) leave it to the one that travels the way the clip travels;
+    the other is the foot that lifted, and takes no step."""
+    on, flight = grounded(frames)
+    n = len(on)
+    if not flight:
+        out = []
+        for i in range(n):
+            for x, _ in on[i]:
+                near = [nx - x for nx, _ in on[(i + 1) % n] if abs(nx - x) <= MAX_STEP]
+                if near:
+                    out.append(min(near, key=abs))
+        return out
+    pairs = []
     for i in range(n):
-        for x, _ in feet[i]:
-            near = [nx - x for nx, _ in feet[(i + 1) % n] if abs(nx - x) <= MAX_STEP]
+        for x, low in on[i]:
+            near = [(bi, nx - x) for bi, (nx, nlow) in enumerate(on[(i + 1) % n]) if abs(nx - x) <= MAX_STEP and abs(nlow - low) <= LEVEL_ROWS]
             if near:
-                out.append(min(near, key=abs))
+                pairs.append((i, *min(near, key=lambda t: abs(t[1]))))
+    moving = [d for _, _, d in pairs if abs(d) >= MIN_STEP]
+    way = 1 if not moving or float(np.median(moving)) >= 0 else -1
+    out = []
+    for i in range(n):
+        claim = {}
+        for pose, bi, d in pairs:
+            if pose != i:
+                continue
+            held = claim.get(bi)
+            if held is None or (d * way >= 0) > (held * way >= 0) or ((d * way >= 0) == (held * way >= 0) and abs(d) < abs(held)):
+                claim[bi] = d
+        out.extend(claim.values())
     return out
 
 
