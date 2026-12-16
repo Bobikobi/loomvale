@@ -117,8 +117,8 @@ export function judge(base: readonly Outcome[], head: readonly Outcome[], routes
     const all = [...routes.base, ...routes.head].map((r) => JSON.stringify([r.start_tile, r.mirrored]));
     if (new Set(all).size > 1) return { code: 3, parts: [], lines: [`the runs did not walk the same route (start tile and turning: ${[...new Set(all)].join(' vs ')}): a change that moves ground under the route cannot be compared on it`, 'FAIL (exit 3): no verdict'] };
   }
-  const b = base as RunStat[];
-  const h = head as RunStat[];
+  const b = base as (RunStat & { cost?: Cost })[];
+  const h = head as (RunStat & { cost?: Cost })[];
   const parts = [part('p90', b.map((r) => r.p90_ms), h.map((r) => r.p90_ms), P90_FLOOR_MS), part('p99', b.map((r) => r.p99_ms), h.map((r) => r.p99_ms), P99_FLOOR_MS)];
   const lines = parts.map((p) => `${p.name}: base median ${p.base.toFixed(2)} ms, head median ${p.head.toFixed(2)} ms, delta ${p.delta >= 0 ? '+' : ''}${p.delta.toFixed(2)} ms, allowed +${p.allowed.toFixed(2)} ms (runs: base ${b.map((r) => r[`${p.name}_ms`].toFixed(1)).join('/')}, head ${h.map((r) => r[`${p.name}_ms`].toFixed(1)).join('/')}) ${p.fail ? 'FAIL' : 'ok'}`);
   const hp90 = med(h.map((r) => r.p90_ms));
