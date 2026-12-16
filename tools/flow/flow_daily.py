@@ -125,20 +125,34 @@ def rig_browser():
                     os.kill(int(pid), signal.SIGTERM)
 
 
+DEADLINE_S = 50 * 60  # an account's allowance when accounts.json gives it no "minutes": flowdl stops between two items past it (15.12: flow-2 ran 3600 s and lost the night)
+GRACE_S = 10 * 60     # the wall clock past the allowance, for the item in hand and the browser's tab to close; past that the run is killed and counted failed
+
+
 def pull(account, dry):
-    """(state, RESULT text): state is ok, blocked or failed."""
+    """(state, text): state is ok, partial (the allowance ran out between two items: the next run resumes), blocked or failed."""
+    deadline = int(account.get("minutes", DEADLINE_S // 60) * 60)
     browser = rig_browser() if account.get("rig") else profile_browser(account["profile"])
     try:
         with browser as port:
-            cmd = [str(PY), str(HERE / "flowdl.py"), account["name"], str(port), "--root", str(ASSETS)]
-            run = subprocess.run(cmd + (["--list-only"] if dry else []), capture_output=True, text=True, timeout=3600)
+            cmd = [str(PY), str(HERE / "flowdl.py"), account["name"], str(port), "--root", str(ASSETS), "--deadline", str(deadline)]
+            run = subprocess.run(cmd + (["--list-only"] if dry else []), capture_output=True, text=True, timeout=deadline + GRACE_S)
+    except subprocess.TimeoutExpired as e:
+        text = lambda b: (b.decode(errors="replace") if isinstance(b, bytes) else b) or ""
+        said, err = text(e.stdout), text(e.stderr)
+        with (DAILY / "detail.log").open("a") as f:  # what it said until it was stopped: the only trace of where it stuck
+            f.write(said[-6000:] + err[-3000:])
+        lines = [ln for ln in said.splitlines() if ln.strip() and "DeprecationWarning" not in ln]
+        return "failed", f"{account['name']}: flowdl ran past {deadline + GRACE_S} s and was stopped; what it saved is kept and the next run resumes. It last said: {lines[-1][:120] if lines else 'nothing'}"
     except Exception as e:
-        return "failed", str(e).splitlines()[0][:200]
+        return "failed", f"{account['name']}: {str(e).splitlines()[0][:200] if str(e) else type(e).__name__}"
     with (DAILY / "detail.log").open("a") as f:
         f.write(run.stdout + run.stderr[-3000:])
     result = re.search(r"RESULT \S+ (.*)", run.stdout)
-    text = result.group(1) if result else (run.stdout + run.stderr).strip().splitlines()[-1][:200]
-    return {0: "ok", 3: "blocked"}.get(run.returncode, "failed"), text
+    blocked = re.search(r"BLOCKED (.*)", run.stdout)  # 16.12: the last stderr line was a Node warning, not the reason
+    last = [ln for ln in (run.stdout + run.stderr).strip().splitlines() if "DeprecationWarning" not in ln and "trace-deprecation" not in ln]
+    text = result.group(1) if result else (blocked.group(1) if blocked else (last[-1][:200] if last else f"exit {run.returncode}"))
+    return {0: "ok", 3: "blocked", 5: "partial"}.get(run.returncode, "failed"), text
 
 
 def push_images(accounts, dry):
@@ -185,6 +199,28 @@ Source: the Flow nightly pull (recipe "google-flow uploaded"); the pictures are 
 """
 
 
+def merge_same_id(lines):
+    """One line per picture. The same picture pulled by two accounts (the drafts id is the picture's content hash) is pushed twice and leaves two lines with one id (15.12: three ids,
+    flow-1 and flow-main held the same figure stills); they become the first push's line with every other push's `sources` entries added after its own (an entry
+    already there is not repeated). The first push's other fields are kept as they are. A line without a `sources` list is kept as it is."""
+    out, at = [], {}  # out: [line text, row, merged?]
+    for line in lines:
+        row = json.loads(line)
+        if row["id"] not in at:
+            at[row["id"]] = len(out)
+            out.append([line, row, False])
+            continue
+        first = out[at[row["id"]]]
+        if not isinstance(first[1].get("sources"), list):
+            first[1]["sources"] = []
+        known = first[1]["sources"]
+        for source in row["sources"] if isinstance(row.get("sources"), list) else []:
+            if source not in known:
+                known.append(source)
+        first[2] = True
+    return [json.dumps(row, ensure_ascii=False, separators=(",", ":")) if merged else line for line, row, merged in out]
+
+
 def commit_index_lines(repo, dry, run=None, work=None, keep=None, stamp=None):
     """The index lines the drafts push left in the job's checkout go to a pull request, by themselves.
 
@@ -214,10 +250,9 @@ def commit_index_lines(repo, dry, run=None, work=None, keep=None, stamp=None):
         ids = [json.loads(line)["id"] for line in tail]
     except (ValueError, KeyError, TypeError):
         return "index lines: a new line is not an index row (JSON with an id); left as it is", True
-    if len(set(ids)) != len(ids):
-        return "index lines: a new line repeats an id of the night; left as it is", True
     keep.mkdir(parents=True, exist_ok=True)
-    (keep / f"index-lines-{stamp}.jsonl").write_text("".join(line + "\n" for line in tail))
+    (keep / f"index-lines-{stamp}.jsonl").write_text("".join(line + "\n" for line in tail))  # the lines as the push left them, before any merge
+    tail = merge_same_id(tail)
     token = run(["gh", "auth", "token", "--user", GH_USER])
     env = {**os.environ, "GH_TOKEN": token.stdout.strip()} if token.returncode == 0 and token.stdout.strip() else None
     if env is None:
@@ -308,7 +343,9 @@ def main():
         if not dry:
             count("the run", False, str(e)[:200])
         raise
-    sys.exit(0 if ok else 1)
+    if ok:
+        sys.exit(0)
+    sys.exit("flow-daily PROBLEM: " + ("; ".join(FAILED) or "the drafts push or the index step (see flow-daily.log)"))  # exit 1, and the unit's failure says which account
 
 
 def tell_manager(new, drafts):
@@ -343,6 +380,9 @@ def count(name, ok, text):
     state_file.write_text(json.dumps(state, indent=1))
 
 
+FAILED = []  # the accounts a night could not pull, for the run's exit to name
+
+
 def night(dry):
     accounts = json.loads((DAILY / "accounts.json").read_text())
     parts, bad, new = [], False, {}
@@ -353,12 +393,14 @@ def night(dry):
         found = re.search(r"\bnew (\d+)", text)
         if found and int(found[1]):
             new[account["alias"]] = int(found[1])
-        bad |= status != "ok"
+        if status not in ("ok", "partial"):
+            FAILED.append(f"{account['alias']} ({account['name']}) {status}: {text}")
+        bad |= status not in ("ok", "partial")  # partial: stopped on its allowance, resumes next night
         if dry:
             continue
         if status == "blocked":
             alarm("Flow: owner's click needed", f"{account['alias']}: {text}")
-        count(account["alias"], status == "ok", text)
+        count(account["alias"], status in ("ok", "partial"), text)
     subprocess.run([sys.executable, str(HERE / "inventory.py"), "--root", str(ASSETS)], check=True, stdout=subprocess.DEVNULL)
     drafts, drafts_bad = push_images(accounts, dry)
     print(drafts)

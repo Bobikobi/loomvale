@@ -181,14 +181,46 @@ const JOG_RATE_IN_RUN = 0.5;
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
 
 /**
+ * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
+ * walked, so the legs never skate. At 50 art px the side jog lays a pose for 10.3 art px and the planted foot sweeps 10.4 between its stance poses (read from the sole pixels of
+ * human_jog_left, cells 0 to 1 and 2 to 3), at 175.8 art px a second (3.5 body heights): 6.5 steps a second, busier than any reference. Laid 1.08 further apart a pose covers 11.1 art
+ * px, the cadence is 6.0 steps a second and the planted foot is 6% slow against the ground, inside the 10% slip bar of `pnpm clip:gate` (the study's 4.0-4.3 steps a second needs a
+ * stride the sheets do not draw: it would slide the foot 32%, and waits for the art). `?walk=old` lays them at 1.
+ */
+export const WALK_POSE_STRETCH = 1.08;
+
+/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30). */
+export const MIN_POSE_HOLD_MS = 33;
+
+/** The pose last shown on a walking figure: its sheet, its frame, and the scene time it appeared. */
+export interface PoseSeen {
+  key: string;
+  frame: number;
+  at: number;
+}
+
+/**
+ * The pose to show now, and what to remember. The pose is the one for the distance walked; a frame that comes late carries the body several poses on, and the next frame's pose
+ * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen `MIN_POSE_HOLD_MS` yet stays, and the pose for the distance
+ * shows from the next frame on: at the pace's own rate a pose lasts about 63 ms, so this only acts after a hitch.
+ */
+export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number }, now: number, minMs = MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
+  if (seen && seen.key === found.key && seen.frame !== found.frame && now - seen.at < minMs) return { frame: seen.frame, seen };
+  if (seen && seen.key === found.key && seen.frame === found.frame) return { frame: found.frame, seen };
+  return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
+}
+
+/**
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
  * own for this race and view (the elf's and skeleton's slow walk, sneak, and a run from a view not drawn) takes the normal pace's poses by the
  * distance walked, so the body stays the race's base body B and does not swap to the retired walk sheet while it moves (DECISIONS 2026-12-07).
  */
-export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number): (Found & { frame: number }) | undefined {
+export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Dir, walked: number, walkCycle?: number, stretch = WALK_POSE_STRETCH): (Found & { frame: number }) | undefined {
   const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
-  const found = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
-  if (!found) return undefined;
+  const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
+  if (!base) return undefined;
+  // the walk's own poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`); no other gait is touched
+  const found = gait === 'walk' && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
   // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
   if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
   if (gait !== 'run' && gait !== 'sneak') return undefined;
