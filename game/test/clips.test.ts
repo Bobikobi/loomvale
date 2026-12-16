@@ -8,7 +8,7 @@ import { readBoard } from '../../tools/src/board';
 import { withoutClips } from '../../tools/test/fixtures/clips/without-clips';
 import { REPO_ROOT, loadAll } from '../../tools/src/load';
 import { MAX_SHEET_PX, sheetGrid } from '@game/kernel';
-import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, gaitPose, verbOfOutcome, viewOf, type ClipSprites } from '../src/clips';
+import { ClipPlayer, VERB_OF_AUTO, bootSprites, clipFor, raceClips, runFrame, clipFrame, gaitPose, verbOfOutcome, viewOf, WALK_POSE_STRETCH, type ClipSprites } from '../src/clips';
 import type { Dir } from '../src/input';
 import { spriteStyle } from '../src/ui/dom';
 
@@ -270,7 +270,9 @@ describe('the packed kit', () => {
         expect(found.key).toBe(`core/base-kit:chars/human_${verb}_${view}`);
         expect(found.frame).toBe(0);
         const side = gaitPose(real, gait, HUMAN, 'left', 0)!;
-        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
+        // the walk's poses are laid WALK_POSE_STRETCH further apart than the sheet's measured stride (walk-feel-mends); `?walk=old` (stretch 1) lays them at the measure; no other gait is stretched
+        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * (gait === 'walk' ? WALK_POSE_STRETCH : 1), 6);
+        expect(gaitPose(real, gait, HUMAN, 'left', 0, undefined, 1)!.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
         expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
@@ -303,10 +305,10 @@ describe('the packed kit', () => {
           const own = OWN[`${race}|${gait}`]!.includes(view);
           expect(found.key, `${race} ${gait} ${view}`).toBe(own ? `core/base-kit:chars/${race.slice(5)}_${gait}_${view}` : jog.key);
         }
-        // a run on the jog's poses comes at the jog's own rate: twice the distance, the same poses a second as the jog at its pace
+        // a run on the jog's poses comes at the jog's own (unstretched) rate: twice the distance, the same poses a second as the jog at its pace before the walk's stretch
         if (!OWN[`${race}|run`]!.includes(view)) {
           const at = jog.poseTravel! * 2.5;
-          expect(gaitPose(real, 'run', race, FACING[view], at * 2)?.frame).toBe(gaitPose(real, 'walk', race, FACING[view], at)?.frame);
+          expect(gaitPose(real, 'run', race, FACING[view], (at * 2) / WALK_POSE_STRETCH)?.frame).toBe(gaitPose(real, 'walk', race, FACING[view], at)?.frame);
         }
       }
     }
