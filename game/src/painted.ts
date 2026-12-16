@@ -5212,6 +5212,14 @@ export class PaintedMount {
     const mx = sx;
     const my = foot - (SEE_LOCAL.figH * fk) / 2 / ART;
     const step = delta * SEE_LOCAL.perMs;
+    // the box her sampled points lie in: a piece whose frame the box does not touch cannot cover one of them, so it skips the per-point test (the same answer, 0 points)
+    let boxL = Infinity, boxR = -Infinity, boxT = Infinity, boxB = -Infinity;
+    for (const [px, py] of pts) {
+      if (px < boxL) boxL = px;
+      if (px > boxR) boxR = px;
+      if (py < boxT) boxT = py;
+      if (py > boxB) boxB = py;
+    }
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < sprites.length + woods.length; k++) {
@@ -5223,7 +5231,9 @@ export class PaintedMount {
       const oh = o ? o.h : this.woods!.sizeOf(s)[1];
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
-      if (s.visible && s.depth > p.depth) {
+      // a point counts when its frame pixel (floor of its offset from the corner, times ART) lies in 0..ow-1 and 0..oh-1: the frame's box in the figure's units is [left, left + ow / ART), with a hair of margin so only a clear miss skips
+      const touches = boxR >= left - 1e-6 && boxL < left + ow / ART + 1e-6 && boxB >= top - 1e-6 && boxT < top + oh / ART + 1e-6;
+      if (touches && s.visible && s.depth > p.depth) {
         let n = 0;
         for (const [px, py] of pts) {
           let lx = Math.floor((px - left) * ART);
