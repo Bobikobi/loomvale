@@ -1,0 +1,153 @@
+/**
+ * The frame-time gate (queue frame-time-gate, step 2): does a change make the game's frames slower than develop's?
+ *
+ *   [E2E_GPU=1] pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3]
+ *
+ * Records N runs of the fixed valley route (tools/src/feel-record.ts) on each build, alternating base and head (base, head, base, head, ...) so a swing of
+ * the laptop's load lands on both. The p90 and p99 of the frame interval are read by clip-gate-feel.ts's own `checkFeel` (imported, not copied). FAIL when the
+ * median p90 of head is over the base's by more than max(1.0 ms, the spread of the base's p90 over its runs), or the same for the p99 with max(2.0 ms, spread).
+ * The absolute bar of #1402 (p90 16.7, p99 33, none over 50 ms) prints as an information line and fails nothing until the manager turns it on:
+ * `ABSOLUTE_BAR_FAILS`, one constant.
+ *
+ * Exit codes: 0 pass, 1 fail, 2 bad use, 3 the browser, the load (over the core count) or the route failed: never a silent pass.
+ */
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { median } from '../../game/e2e/frame-pace';
+import { checkFeel, type FeelLog } from './clip-gate-feel';
+import { FeelRunError, recordFeel } from './feel-record';
+
+/** The manager turns this on when the absolute bar (16.7 / 33 / 50 ms) should fail a build too. */
+export const ABSOLUTE_BAR_FAILS = false;
+/** The absolute bar of #1402 (clip-gate-feel.ts feel-frame-time), printed as information. */
+export const ABSOLUTE_BAR = { p90_ms: 16.7, p99_ms: 33, over_50ms: 0 } as const;
+/** The least a median may grow before it fails, ms, and the share of the base's own spread it may grow by. */
+export const P90_FLOOR_MS = 1.0;
+export const P99_FLOOR_MS = 2.0;
+
+export interface RunStat {
+  p50_ms: number;
+  p90_ms: number;
+  p99_ms: number;
+  max_ms: number;
+  over_50ms: number;
+  load_avg: number;
+}
+export type Outcome = RunStat | { error: string };
+
+/** The frame statistics of a log, read by clip-gate-feel's own frame-time line; an error when the log cannot be read as a real-time recording. */
+export function statsOf(log: FeelLog | string): Outcome {
+  const { feel } = checkFeel(typeof log === 'string' ? log : JSON.stringify(log));
+  const raw = feel['feel-frame-time'] as RunStat | undefined;
+  if (!raw) return { error: 'the log has no readable frame time (not a real-time recording, or too few frames)' };
+  return { p50_ms: raw.p50_ms, p90_ms: raw.p90_ms, p99_ms: raw.p99_ms, max_ms: raw.max_ms, over_50ms: raw.over_50ms, load_avg: raw.load_avg };
+}
+
+const med = (xs: readonly number[]): number => median([...xs].sort((a, b) => a - b));
+const spread = (xs: readonly number[]): number => Math.max(...xs) - Math.min(...xs);
+
+export interface Part {
+  name: 'p90' | 'p99';
+  base: number;
+  head: number;
+  delta: number;
+  /** what the head's median may grow by: the floor, or the spread of the base's runs when that is larger */
+  allowed: number;
+  fail: boolean;
+}
+
+/** One percentile's verdict: head's median over base's by more than max(floor, base's own spread) fails. */
+export function part(name: 'p90' | 'p99', base: readonly number[], head: readonly number[], floor: number): Part {
+  const allowed = Math.max(floor, spread(base));
+  const delta = med(head) - med(base);
+  return { name, base: med(base), head: med(head), delta, allowed, fail: delta > allowed + 1e-9 };
+}
+
+export interface Verdict {
+  /** 0 pass, 1 fail, 3 a run failed */
+  code: 0 | 1 | 3;
+  parts: Part[];
+  lines: string[];
+}
+
+/** The gate's verdict from the runs' outcomes, in the order they were taken. A failed run on either side is exit 3, whatever the others say. */
+export function judge(base: readonly Outcome[], head: readonly Outcome[]): Verdict {
+  const bad = [...base.map((o, i) => ['base', i, o] as const), ...head.map((o, i) => ['head', i, o] as const)].filter(([, , o]) => 'error' in o);
+  if (bad.length > 0 || base.length === 0 || head.length === 0) {
+    const lines = bad.map(([side, i, o]) => `${side} run ${i + 1} failed: ${(o as { error: string }).error}`);
+    if (base.length === 0 || head.length === 0) lines.push('no runs on one side');
+    return { code: 3, parts: [], lines: [...lines, 'FAIL (exit 3): a run did not record, so there is no verdict'] };
+  }
+  const b = base as RunStat[];
+  const h = head as RunStat[];
+  const parts = [part('p90', b.map((r) => r.p90_ms), h.map((r) => r.p90_ms), P90_FLOOR_MS), part('p99', b.map((r) => r.p99_ms), h.map((r) => r.p99_ms), P99_FLOOR_MS)];
+  const lines = parts.map((p) => `${p.name}: base median ${p.base.toFixed(2)} ms, head median ${p.head.toFixed(2)} ms, delta ${p.delta >= 0 ? '+' : ''}${p.delta.toFixed(2)} ms, allowed +${p.allowed.toFixed(2)} ms (runs: base ${b.map((r) => r[`${p.name}_ms`].toFixed(1)).join('/')}, head ${h.map((r) => r[`${p.name}_ms`].toFixed(1)).join('/')}) ${p.fail ? 'FAIL' : 'ok'}`);
+  const hp90 = med(h.map((r) => r.p90_ms));
+  const hp99 = med(h.map((r) => r.p99_ms));
+  const hover = Math.max(...h.map((r) => r.over_50ms));
+  const abs = hp90 <= ABSOLUTE_BAR.p90_ms && hp99 <= ABSOLUTE_BAR.p99_ms && hover <= ABSOLUTE_BAR.over_50ms;
+  lines.push(`INFO absolute bar (p90 <= ${ABSOLUTE_BAR.p90_ms}, p99 <= ${ABSOLUTE_BAR.p99_ms}, none over 50 ms) on head: p90 ${hp90.toFixed(2)}, p99 ${hp99.toFixed(2)}, most frames over 50 ms in a run ${hover}: ${abs ? 'holds' : 'does not hold'}${ABSOLUTE_BAR_FAILS ? '' : ' (information only)'}`);
+  const fail = parts.some((p) => p.fail) || (ABSOLUTE_BAR_FAILS && !abs);
+  lines.push(fail ? 'FAIL: the change makes frames slower than the base' : 'PASS');
+  return { code: fail ? 1 : 0, parts, lines };
+}
+
+interface Args {
+  base: string;
+  head: string;
+  runs: number;
+}
+
+export function parseArgs(argv: readonly string[]): Args | string {
+  const a: Partial<Args> & { runs: number } = { runs: 3 };
+  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3]';
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i]!;
+    const v = argv[i + 1];
+    if (k === '--base' && v) a.base = resolve(argv[++i]!);
+    else if (k === '--head' && v) a.head = resolve(argv[++i]!);
+    else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
+    else return `bad use: ${k}${v ? ` ${v}` : ''}\n${usage}`;
+  }
+  if (!a.base || !a.head) return `bad use: --base and --head are both needed\n${usage}`;
+  for (const [side, dir] of [['base', a.base], ['head', a.head]] as const) if (!existsSync(join(dir, 'index.html'))) return `bad use: no index.html in the ${side} build ${dir}`;
+  return a as Args;
+}
+
+export async function main(argv: readonly string[]): Promise<number> {
+  const a = parseArgs(argv);
+  if (typeof a === 'string') {
+    console.error(a);
+    return 2;
+  }
+  const base: Outcome[] = [];
+  const head: Outcome[] = [];
+  for (let n = 1; n <= a.runs; n++) {
+    for (const [side, dist, into] of [['base', a.base, base], ['head', a.head, head]] as const) {
+      try {
+        const log = await recordFeel({ dist, label: `${side} ${n}/${a.runs}` });
+        const s = statsOf(log);
+        into.push(s);
+        console.log(`[${side} ${n}/${a.runs}] ${'error' in s ? s.error : `p50 ${s.p50_ms.toFixed(1)} p90 ${s.p90_ms.toFixed(1)} p99 ${s.p99_ms.toFixed(1)} max ${s.max_ms.toFixed(1)} over50 ${s.over_50ms} load ${s.load_avg}`}`);
+      } catch (err) {
+        into.push({ error: (err as Error).message });
+        console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);
+        if (!(err instanceof FeelRunError)) throw err;
+        // a failed run ends the gate: every later run would only repeat it on a laptop that cannot measure
+        return finish(base, head);
+      }
+    }
+  }
+  return finish(base, head);
+}
+
+function finish(base: readonly Outcome[], head: readonly Outcome[]): number {
+  const v = judge(base, head);
+  for (const l of v.lines) console.log(l);
+  return v.code;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main(process.argv.slice(2)).then((code) => process.exit(code));
+}
