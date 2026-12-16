@@ -10,8 +10,8 @@ A walk drawn for the game's pace holds the foot at 175.8 / 30 = 5.9 art px a pos
 
   foot step      the planted foot's travel along the ground (x) between two poses it is on the ground in both, in raw px
   art step       raw step x fit (`fit_permille`/1000 of the clip's kit row; default 0.719, the human left clips) x GAME_SCALE: the sheet is
-                 shown at the kit's 67 px figure and the painted lands draw the figure at 67 too (game/src/contact.ts, the owner 07.12), so a step on
-                 screen is the sheet's own; from 29.11 to 07.12 the figure was 50 and a step 50/67 of the sheet's (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
+                 drawn at the kit's 67 px figure and the painted lands draw the figure at 50 (game/src/contact.ts, the owner 16.12: a person's body is shown at 50/67 of its sheet), so a step on
+                 screen is 50/67 of the sheet's; it was the sheet's own from 07.12 to 16.12 (figure 67), and 50/67 too from 29.11 to 07.12 (5.12: the gate counted at the sheet's fit, ~69 px, and passed clips that show 33-43 poses a second)
   poses/s        the poses a second the game would have to show to hold the foot at a pace: pace / art step
   gate (g)       PASS when, at every pace the clip is meant for (walk 5.9, run 11.7 at the figure's art px, the walk by default), (median) the median art step is >= pace / POSES_PER_S_MAX,
                  (step) EVERY art step is >= it, and (spread) the longest step is at most SPREAD_MAX times the shortest. The median alone passed a cycle of
@@ -51,8 +51,8 @@ PACE_WALK, PACE_RUN, PACE_SNEAK, PACE_SLOW_WALK = paces_from_params()
 PACES = {"walk": PACE_WALK, "run": PACE_RUN, "sneak": PACE_SNEAK, "slow_walk": PACE_SLOW_WALK}
 POSES_PER_S_MAX = 30
 FIT = 0.719
-FIGURE_ART_H, FIGURE_DRAWN_ART_H = 67, 67      # game/src/contact.ts: the figure's painted height over the height the kit draws the adult at (a test reads both)
-GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
+FIGURE_ART_H, FIGURE_NATIVE_ART_H = 50, 67     # game/src/contact.ts: the figure's painted height over the height the kit's native sheets draw the adult at (a test reads both)
+GAME_SCALE = FIGURE_ART_H / FIGURE_NATIVE_ART_H
 SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
 AIR_SHARE_MIN_DEN = 6                           # the frames in the air are at least 1/6 of the clip's, and at least two

@@ -2877,7 +2877,7 @@ export class WorldScene extends Phaser.Scene {
     const [fx0, fy0] = this.flinch;
     const fx = fx0;
     const fy = fy0;
-    this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
+    this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
   /** The race's sprite for a direction, in the look the player picked (races wear today's sheets until their own art). */
