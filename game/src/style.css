@@ -2938,7 +2938,16 @@ body {
   min-width: 48px;
 }
 
-/* the HUD's own small buttons (Map, Bag, Journal) were 38 px high on a phone */
+/* the HUD's own small buttons (Map, Bag, Journal) were 38 px high on a phone; in landscape the Map button, now taller than the band's 43 px, stands
+   left of the navigation column instead of above it */
 .touch-on .hud .btn.small {
   min-height: 48px;
+}
+
+.touch-on.landscape .hud-right {
+  margin-right: var(--column-clear, 56px);
+}
+
+:root[data-stick-side='right'] .touch-on.landscape .hud-right {
+  margin-right: 0;
 }
