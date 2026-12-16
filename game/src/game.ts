@@ -12,8 +12,8 @@ import { RoomScene } from './scenes/room';
 import { WorldScene } from './scenes/world';
 import { canReduce, reduceFrame, reduceState } from './frame-reduce';
 import { COUNTS } from './counters';
-import { kitSmoothNow, smoothKit } from './kit-smooth';
-import { type FrameRule, FrameLoad, bindDeviceCanvas, deviceRatio, firstSize, frameNow, frameStraight, kitSmoothWanted, pixelRatio } from './view';
+import { figureSmoothNow, kitSmoothNow, smoothKit } from './kit-smooth';
+import { type FrameRule, FrameLoad, bindDeviceCanvas, deviceRatio, firstSize, figureSmoothWanted, frameNow, frameStraight, kitSmoothWanted, pixelRatio } from './view';
 
 export function startGame(perf: Perf, query: string): void {
   const first = firstSize();
@@ -36,7 +36,7 @@ export function startGame(perf: Perf, query: string): void {
   });
   app.perf = perf;
   app.game = game;
-  app.frame = () => ({ rule: frameNow(), device: deviceRatio(), drawing: pixelRatio(), stage: reduceState(game), kitSmooth: kitSmoothNow(game) });
+  app.frame = () => ({ rule: frameNow(), device: deviceRatio(), drawing: pixelRatio(), stage: reduceState(game), kitSmooth: kitSmoothNow(game), figureSmooth: figureSmoothNow(game) });
   watchPerf(game, perf);
   if (new URLSearchParams(query).get('stats') === '1') showStats(game, perf);
   // a painted land draws its frame by the screen's rule (view.ts frameRule): straight onto the canvas, or larger and reduced onto it (frame-reduce.ts)
@@ -47,7 +47,7 @@ export function startGame(perf: Perf, query: string): void {
     artPx: (cssHeight: number, ratio: number) => (canReduce(game) ? painted.artPx(cssHeight, ratio) : 0),
     reduce: (g: Phaser.Game, canvas: { w: number; h: number }, rule: FrameRule) => {
       reduceFrame(g, canvas, rule);
-      smoothKit(g, kitSmoothWanted(rule, kitSmooth));
+      smoothKit(g, kitSmoothWanted(rule, kitSmooth), figureSmoothWanted(rule));
     },
   };
   // `?reduce=0`: straight at the screen's own p from the start (painted.ts directFrame)

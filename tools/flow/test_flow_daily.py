@@ -147,6 +147,23 @@ class CommitStep(unittest.TestCase):
         self.assertTrue(bad, text)
         self.assertEqual(git(self.repo, "status", "--short").strip(), "M tools/kit-gen/drafts.jsonl")
 
+    def test_a_second_push_of_a_known_id_adds_a_source_instead_of_a_new_line(self):
+        def line(i, label, file="f.jpg"):
+            return json.dumps({"id": i, "tool": "google-flow", "sources": [{"label": label, "file": file}]}, separators=(",", ":")) + "\n"
+        with (self.repo / INDEX).open("a") as f:
+            f.write(line("ec58315a7906b954", "flow-1") + line("0123456789abcdef", "flow-2") + line("ec58315a7906b954", "flow-main", "g.jpg") + line("ec58315a7906b954", "flow-1"))
+        fakes = Fakes()
+        text, bad = self.step(fakes)
+        self.assertFalse(bad, text)
+        kept = (Path(self.keep) / "index-lines-20261214-0510.jsonl").read_text().splitlines()
+        self.assertEqual(len(kept), 4, "the lines as the push left them are kept before any merge")
+        committed = [json.loads(ln) for ln in self.branch_file().splitlines() if ln.strip()]
+        merged = [r for r in committed if r["id"] == "ec58315a7906b954"]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual([x["label"] for x in merged[0]["sources"]], ["flow-1", "flow-main"], "the first push's fields stay, the others' sources are added once")
+        self.assertEqual(sum(r["id"] == "0123456789abcdef" for r in committed), 1)
+
+
     def test_an_id_already_on_develop_is_skipped(self):
         self.append(9, 10)  # id 9 reached develop by another PR
         text, bad = self.step(Fakes())
@@ -205,6 +222,74 @@ class CommitStep(unittest.TestCase):
             self.assertNotIn("token-not-printed", " ".join(c))
         pushes = [(c, e) for c, _, e in fakes.calls if c[:2] == ["git", "push"]]
         self.assertTrue(pushes and all(e and e.get("GH_TOKEN") == "token-not-printed" for _, e in pushes))
+
+
+class PullTests(unittest.TestCase):
+    """pull(): each account has its own time allowance, a run past it resumes the next night, and what is said names the account and the item."""
+
+    def pull(self, account, result=None, boom=None):
+        calls = []
+        orig_run, orig_browser = flow_daily.subprocess.run, flow_daily.profile_browser
+
+        class Browser:
+            def __enter__(self):
+                return 9222
+
+            def __exit__(self, *_):
+                return False
+
+        def run(cmd, **kw):
+            calls.append((cmd, kw))
+            if boom:
+                raise boom
+            return result
+
+        flow_daily.subprocess.run, flow_daily.profile_browser = run, lambda _n: Browser()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                flow_daily.DAILY = Path(tmp)
+                out = flow_daily.pull(account, False)
+        finally:
+            flow_daily.subprocess.run, flow_daily.profile_browser = orig_run, orig_browser
+        return out, calls
+
+    def done(self, code, out="", err=""):
+        return subprocess.CompletedProcess([], code, out, err)
+
+    def test_an_account_gets_its_own_deadline_and_the_wall_clock_is_a_little_past_it(self):
+        _out, calls = self.pull({"name": "eladjohny", "alias": "flow-2", "profile": 2, "minutes": 20}, self.done(0, "RESULT eladjohny items 1 held 1 new 0 failed 0\n"))
+        cmd, kw = calls[0]
+        self.assertEqual(cmd[cmd.index("--deadline") + 1], "1200")
+        self.assertEqual(kw["timeout"], 1200 + flow_daily.GRACE_S)
+        _out, calls = self.pull({"name": "x", "alias": "flow-1", "profile": 1}, self.done(0, "RESULT x items 1 held 1 new 0 failed 0\n"))
+        self.assertEqual(calls[0][0][calls[0][0].index("--deadline") + 1], str(flow_daily.DEADLINE_S))
+
+    def test_a_run_that_stops_on_its_deadline_is_partial_and_names_the_item(self):
+        out = self.pull({"name": "eladjohny", "alias": "flow-2", "profile": 2}, self.done(5, "RESULT eladjohny items 90 held 40 fetched 12 new 50 failed 0 stopped on video/2026-12-14/clip-ab12cd34 (the deadline)\n"))[0]
+        self.assertEqual(out[0], "partial")
+        self.assertIn("stopped on video/2026-12-14/clip-ab12cd34", out[1])
+
+    def test_a_wall_clock_timeout_is_a_failure_that_names_the_account_and_says_the_next_run_resumes(self):
+        out = self.pull({"name": "eladjohny", "alias": "flow-2", "profile": 2}, boom=subprocess.TimeoutExpired(["flowdl"], 3600))[0]
+        self.assertEqual(out[0], "failed")
+        self.assertIn("eladjohny", out[1])
+        self.assertIn("3600", out[1])
+        self.assertIn("resumes", out[1])
+
+    def test_a_blocked_account_says_what_blocked_it_not_the_last_warning_line(self):
+        err = "(node:1) [DEP0169] DeprecationWarning: url.parse()\n(Use `node --trace-deprecation ...` to show where the warning was created)\n"
+        out = self.pull({"name": "eladjohny", "alias": "flow-2", "profile": 2}, self.done(3, "05:13:28 BLOCKED owner's click needed: eladjohny a dialog window is on screen /x/blocked.png\n", err))[0]
+        self.assertEqual(out[0], "blocked")
+        self.assertIn("a dialog window is on screen", out[1])
+        self.assertNotIn("trace-deprecation", out[1])
+
+
+
+    def test_a_repeated_id_with_a_sources_value_that_is_not_a_list_does_not_crash_the_merge(self):
+        rows = [json.dumps({"id": "a", "sources": None}), json.dumps({"id": "a", "sources": [{"label": "flow-2"}]}), json.dumps({"id": "b", "sources": "x"}), json.dumps({"id": "b"})]
+        out = [json.loads(r) for r in flow_daily.merge_same_id(rows)]
+        self.assertEqual([r["id"] for r in out], ["a", "b"])
+        self.assertEqual(out[0]["sources"], [{"label": "flow-2"}])
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX, FreeWalk } from '../../game/e2e/walk';
+import { T } from '../../game/src/config';
 import { FIGURE_ART_H } from '../../game/src/contact';
 import { LIGHT_STEP_MS } from '../../game/src/route-run';
 import { boxFree, type Disc } from '../../game/src/walking';
@@ -159,6 +160,9 @@ export interface Capture {
   y: number[];
   pose: string[];
   view: string[];
+  /** the screen y of the drawn figure's highest opaque pixel and the screen height of her standing height H (device px), every frame; absent from a capture that lacks them */
+  head?: number[];
+  figH?: number[];
   /** [time, 'down' | 'up'] of every arrow key event */
   inputs: [number, 'down' | 'up'][];
   /** when the leg started on the page's clock */
@@ -168,13 +172,23 @@ export interface Capture {
 /** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
 export const RECORDER = `(() => {
   const g = window.__game;
-  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], inputs: [], t0: performance.now(), stop: false };
+  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, inputs: [], t0: performance.now(), stop: false };
+  // the first opaque row of a frame, in sheet px, read once per frame
+  const rowOf = (p, key) => {
+    if (R.rows[key] !== undefined) return R.rows[key];
+    let top = p.frame.realHeight;
+    for (let y = 0; y < p.frame.realHeight && top === p.frame.realHeight; y++) for (let x = 0; x < p.frame.realWidth; x += 2) if ((g.world.textures.getPixelAlpha(x, y, p.texture.key, p.frame.name) || 0) > 0) { top = y; break; }
+    return (R.rows[key] = top);
+  };
   const frame = (now) => {
     if (R.stop) return;
     const b = g.world.body, p = g.world.player;
     R.t.push(now); R.x.push(b.x); R.y.push(b.y);
     R.pose.push(p && p.texture ? p.texture.key + '#' + (p.frame ? p.frame.name : '') : '');
     R.view.push(g.session.facing);
+    const cam = g.world.cameras.main, z = cam.zoom, sy = Math.abs(p.scaleY);
+    R.head.push((p.y - p.originY * p.displayHeight + rowOf(p, p.texture.key + '#' + p.frame.name) * sy - cam.scrollY) * z);
+    R.figH.push(${FIGURE_ART_H} * ${T} / ${ART_PX} * z);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -198,7 +212,7 @@ export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: numb
   for (let i = 0; i < c.t.length; i++) {
     const t = c.t[i]! - c.t0;
     if (t < 0) continue;
-    frames.push({ t_ms: t, x_art: c.x[i]!, y_art: c.y[i]!, pose: c.pose[i] ?? '', view: viewOf(c.pose[i] ?? '', c.view[i] ?? '') });
+    frames.push({ t_ms: t, x_art: c.x[i]!, y_art: c.y[i]!, pose: c.pose[i] ?? '', view: viewOf(c.pose[i] ?? '', c.view[i] ?? ''), ...(c.head?.[i] === undefined ? {} : { head_top_px: c.head[i]! }), ...(c.figH?.[i] === undefined ? {} : { fig_h_px: c.figH[i]! }) });
   }
   const inputs: FeelInput[] = c.inputs.filter(([t]) => t >= c.t0).map(([t, phase]) => ({ t_ms: t - c.t0, kind: 'key', phase }));
   return {
@@ -406,7 +420,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     const rest = begin + LEG_MS - Date.now();
     if (rest > 0) await sleep(rest);
-    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, inputs: f.inputs, t0: f.t0 }; })()');
+    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, inputs: f.inputs, t0: f.t0 }; })()');
     cap.t0 = t0;
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
     const load = Math.max(load1, loadavg()[0]!);
