@@ -182,12 +182,12 @@ const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 's
 
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
- * walked, so the legs never skate; at 50 art px the drawn foot sweeps 53.4 art px a cycle and the pace is 175.8 art px a second (3.5 body heights), which gave 6.5 steps a second,
- * busier than any reference. Slowing the cycle by this factor keeps the planted foot within the 10% slip bar of `pnpm clip:gate` (foot speed 1.045 / 1.10 of the ground: 5%) and
- * brings the cadence to about 5.9 steps a second. The study's band of 4.0-4.3 needs a stride longer than the sheets draw (it would slide the foot 32%): that waits for the art.
- * `?walk=old` lays them at 1.
+ * walked, so the legs never skate. At 50 art px the side jog lays a pose for 10.3 art px and the planted foot sweeps 10.4 between its stance poses (read from the sole pixels of
+ * human_jog_left, cells 0 to 1 and 2 to 3), at 175.8 art px a second (3.5 body heights): 6.5 steps a second, busier than any reference. Laid 1.08 further apart a pose covers 11.1 art
+ * px, the cadence is 6.0 steps a second and the planted foot is 6% slow against the ground, inside the 10% slip bar of `pnpm clip:gate` (the study's 4.0-4.3 steps a second needs a
+ * stride the sheets do not draw: it would slide the foot 32%, and waits for the art). `?walk=old` lays them at 1.
  */
-export const WALK_POSE_STRETCH = 1.1;
+export const WALK_POSE_STRETCH = 1.08;
 
 /**
  * The gait's sheet and pose at the distance actually walked. Old run and sneak sheets use their estimated stride. A gait with no sheet of its
