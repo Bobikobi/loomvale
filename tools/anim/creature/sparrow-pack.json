@@ -1,5 +1,5 @@
 {
-  "about": "The drawn sparrow (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id.",
+  "about": "The drawn sparrow (valley animals, 27.11): side, front and back views as eight frames of walk and idle each, from PixelLab's PixMiniMax on the stills of the same day (DECISIONS 2026-11-27 'The valley's small animals at the game's angle'). Frames are drafts of the store Bobikobi/GAME-art-drafts, named by id; packcreature.py reads them from .scratch/art-drafts (pnpm art:drafts fetch <ids>) and checks each against its id. The flight sheets (15.12) use one built-in image generation row per view, registered on the torso by rowcut.py fly. Pack the cut frame hashes with --only run against the shipped idle registration.",
   "creature": "core/sparrow",
   "name": "sparrow",
   "fit_permille": {
@@ -217,6 +217,48 @@
         "4e734c0ff0f782b3",
         "081ebeba8785a2d7",
         "e0265d27759c5048"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "front",
+      "verb": "run",
+      "frame_ms": 75,
+      "frames": [
+        "482b677641236190",
+        "16536a364ea75f34",
+        "746dea1867f4c9a3",
+        "8d2a0478696e342f",
+        "b77556c93fe1998b",
+        "8f67e80016c26bef"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "back",
+      "verb": "run",
+      "frame_ms": 75,
+      "frames": [
+        "7e8b733dcd65a71d",
+        "6743afd8de247c69",
+        "102f3f6166061f1a",
+        "a8956db547e25c03",
+        "0be6db625c597ce5",
+        "2b17f2e492ee9014"
+      ],
+      "lead": 2
+    },
+    {
+      "view": "left",
+      "verb": "run",
+      "frame_ms": 75,
+      "frames": [
+        "4f4c9917f4d6bb71",
+        "1dae130a2e7d5759",
+        "97517767dbfb717a",
+        "947f286bb531740f",
+        "e02d93b189ada51c",
+        "13a04ccb564f0c73"
       ],
       "lead": 2
     }
