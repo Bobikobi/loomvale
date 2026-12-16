@@ -175,7 +175,7 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
   };
   test('exact numbers', () => {
     const log = steady();
-    expect(value(log, 'feel-figure-share')).toEqual({ share: 0.125, target: 0.125, tolerance: 0.009 });
+    expect(value(log, 'feel-figure-share')).toEqual({ share: 0.125, target: 0.125 });
     expect(value(log, 'feel-ground-h')).toEqual({ h_per_s: 4 });
     expect(value(log, 'feel-cadence')).toMatchObject({ cycles: 4, steps_per_s: 4.167, stride_h: 0.96 });
     expect(feelOf(log, 'feel-cadence').note).toContain('pose cycles x 2');
@@ -208,7 +208,7 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     expect(feelOf(at(PACE, 12, 60), 'feel-head-travel').pass).toBe(false);
     expect(feelOf(at(PACE, 8, 20), 'feel-pose-hold').pass).toBe(false);
   });
-  test('the figure share is a bar at the 50 art px pick: 0.139 of a 1080 high screen, 0.009 either way', () => {
+  test('the figure share is a bar at the 50 art px pick: 0.139 of a 1080 high screen, 0.0085 either way', () => {
     expect(figureShareTarget(1080)).toBeCloseTo(150 / 1080, 6);
     const at = (figPx: number, screenH: number): FeelLog => {
       const log = steady();

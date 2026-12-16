@@ -53,8 +53,8 @@ export interface FeelLog {
 }
 
 export const FEEL_IDS = ['feel-frame-time', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
-/** The tolerance of the figure's share of the screen height: the half width of the 0.125-0.142 band the line proposed before the pick (0.0085, track #70), rounded up to the print's step of 0.001. */
-export const FIGURE_SHARE_TOL = 0.009;
+/** The tolerance of the figure's share of the screen height: half the width of the 0.125-0.142 band the line proposed before the pick (track #70); the pick is 50 art px, so 45 fails. */
+export const FIGURE_SHARE_TOL = 0.0085;
 /** The share of the screen's height the picked figure has: its art px height times the camera's screen px per art px (the game's own `phoneArtPx`: 3 on a 1080 high screen) over the screen height. */
 export const figureShareTarget = (screenH: number): number => (FIGURE_ART_H * phoneArtPx(screenH)) / screenH;
 const SOURCE = 'the order of 2026-12-15 (track #71)';
@@ -261,7 +261,7 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     else if (figs.length === 0) checks.push(unchecked('feel-figure-share', bar, 'no fig_h_px in the frames'));
     else {
       const target = figureShareTarget(log.screen_h_px!);
-      const raw = { share: median(figs) / log.screen_h_px!, target, tolerance: FIGURE_SHARE_TOL };
+      const raw = { share: median(figs) / log.screen_h_px!, target };
       feel['feel-figure-share'] = raw;
       const pass = Math.abs(raw.share - target) <= FIGURE_SHARE_TOL + EPS;
       checks.push(done('feel-figure-share', pass, printed(raw), bar, pass ? undefined : `her share ${printed(raw.share)} is ${raw.share < target ? 'under' : 'over'} the pick's ${printed(target)} by more than ${FIGURE_SHARE_TOL}`));
