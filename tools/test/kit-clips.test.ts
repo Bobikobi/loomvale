@@ -165,4 +165,41 @@ describe('takes: a near-identical drawing of a clip is kept as a later take', ()
     for (const bad of [1, 0, 10, 2.5, '2']) expect(refuse('take', bad).some((i) => i.path.endsWith('/clip/take')), JSON.stringify(bad)).toBe(true);
     expect(refuse('take', 2)).toEqual([]);
   });
+
+  test('each look has its own first take and its own gap and duplicate checks', () => {
+    const look = 'core/base-kit:chars/human_w_down';
+    const first = 'chars/human_hit_left';
+    const second = `${first}_v2`;
+    const addLook = (sprites: Record<string, { clip: Record<string, unknown> }>) => {
+      for (const name of [first, second]) {
+        const entry = structuredClone(sprites[name]!);
+        entry.clip.look_sprite = look;
+        sprites[`${name}_alt`] = entry;
+      }
+    };
+    expect(build(addLook)).toEqual([]);
+    expect(build((sprites) => {
+      addLook(sprites);
+      delete sprites[`${first}_alt`];
+    }).map((i) => i.message)).toEqual([expect.stringContaining(`for ${look} take 2 has no take 1`)]);
+    expect(build((sprites) => {
+      addLook(sprites);
+      delete sprites[`${second}_alt`]!.clip.take;
+    }).map((i) => i.message)).toEqual([expect.stringContaining(`already plays hit core/human left for ${look} take 1`)]);
+    expect(refuse('look_sprite', look)).toEqual([]);
+    expect(refuse('look_sprite', 'human_w_down').some((i) => i.path.endsWith('/clip/look_sprite'))).toBe(true);
+  });
+
+  test('the lead crosses into the bundle and leaves at least one frame to loop', () => {
+    const data = fixture();
+    const look = 'core/base-kit:chars/human_w_down';
+    Object.assign(data.kit.sprites[STRIKE]!.clip, { verb: 'idle', lead: 1, look_sprite: look });
+    const a = assemble([...withoutClips(loadAll().files), { rel: 'kit/core/clip-fixture.json', abs: FIXTURE, data }], readBoard());
+    expect(a.issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(a.bundle!.sprites[`core/clip-fixture:${STRIKE}`]).toMatchObject({ clip: { lead: 1, look_sprite: look } });
+    expect(build((sprites) => {
+      Object.assign(sprites[STRIKE]!.clip, { verb: 'idle', lead: 4, look_sprite: look });
+    }).map((i) => i.where)).toEqual([`kit.sprites.${STRIKE}.clip.lead`]);
+    expect(refuse('lead', 0).some((i) => i.path.endsWith('/clip/lead'))).toBe(true);
+  });
 });

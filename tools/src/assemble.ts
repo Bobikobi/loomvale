@@ -480,7 +480,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
     }
   }
 
-  // a clip is found by verb + race + view (game/src/clips.ts): two sheets for one lookup would leave the figure to guess, and a race that is not one plays nothing
+  // a clip is found by verb + race + view + look (game/src/clips.ts); each lookup has its own sequence of takes
   const clipAt = new Map<string, string>();
   for (const [kitId, kit] of Object.entries(kits)) {
     for (const [name, s] of Object.entries(kit.sprites)) {
@@ -492,9 +492,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (s.clip.hand && s.clip.hand.length > s.frames) {
         issues.push({ file, where: `${where}.hand`, message: `${s.clip.hand.length} hand points for ${s.frames} frames: a hand is at most one point a frame`, level: 'error' });
       }
-      const lookup = `${s.clip.verb} ${s.clip.race} ${s.clip.view} take ${s.clip.take ?? 1}`;
+      if (s.clip.lead !== undefined && s.clip.lead >= s.frames) {
+        issues.push({ file, where: `${where}.lead`, message: `a lead of ${s.clip.lead} leaves no frame to loop: it is less than the sheet's ${s.frames} frames`, level: 'error' });
+      }
+      const look = s.clip.look_sprite ? ` for ${s.clip.look_sprite}` : '';
+      const lookup = `${s.clip.verb} ${s.clip.race} ${s.clip.view}${look} take ${s.clip.take ?? 1}`;
       const other = clipAt.get(lookup);
-      if (other) issues.push({ file, where, message: `${other} already plays ${lookup}: a clip take is one sheet for one verb, race and view`, level: 'error' });
+      if (other) issues.push({ file, where, message: `${other} already plays ${lookup}: a clip take is one sheet for one verb, race, view and look`, level: 'error' });
       else clipAt.set(lookup, `${kitId}:${name}`);
     }
   }

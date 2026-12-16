@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildVerb } from '../src/wild-view';
+import { wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildSplitSheets, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
+import { footRows } from '../src/cast';
 import params from '../../content/core/params.json';
 
 type Sample = Parameters<typeof wildDrawnAt>[0];
@@ -155,5 +156,177 @@ describe('the frame of a sheet with a lead', () => {
 
   test('with no lead the whole sheet loops', () => {
     expect([at(0, 0, 8), at(799, 0, 8), at(800, 0, 8), at(1750, 0, 8)]).toEqual([0, 7, 0, 1]);
+  });
+});
+
+describe('drawn bird flight', () => {
+  const fleeing = animal({ path: [[6, 5], [7, 5], [8, 5]], c: { at: [8, 5], state: 'FLEE' } });
+  const last = fleeing.last;
+  const path = wildDrawnAt(fleeing, last);
+  const lead = 150;
+  const standingHeight = () => 2.5;
+
+  test('the first frame braces, the push rises to one standing height, and the loop holds it across turns', () => {
+    const start = wildFlightAt(undefined, 'FLEE', last, path, last, 0, lead, standingHeight)!;
+    const lift = (now: number) => wildFlightLift(start, last + now, now, lead, 75);
+    expect([lift(0), lift(75), lift(112.5), lift(150), lift(400)]).toEqual([0, 0, 1.25, 2.5, 2.5]);
+    const turn = wildFlightAt(start, 'FLEE', last, { ...path, heading: [0, -1] }, last + 300, 300, lead, () => 7);
+    expect(turn).toMatchObject({ start: 0, heading: [0, -1], height: 2.5 });
+  });
+
+  test('a one-tile final path holds flight up to its last lead-length, then eases down', () => {
+    const start = wildFlightAt(undefined, 'FLEE', last, path, last, 0, lead, standingHeight)!;
+    const stop = last + THINK_MS;
+    const end = stop + THINK_MS;
+    const terminal: typeof path = { ...path, heading: [0, -1], tiles: 1 };
+    const at = (tick: number) => wildFlightAt(start, 'ALERT', stop, terminal, tick, tick - last, lead, standingHeight);
+    expect(at(stop)).toMatchObject({ end, heading: [0, -1] });
+    const lift = (tick: number) => wildFlightLift(at(tick), tick, tick - last, lead, 75);
+    expect([lift(end - lead), lift(end - 75), lift(end)]).toEqual([2.5, 1.25, 0]);
+    expect(lift(end - 1)).toBeLessThan(0.001);
+    expect(at(end)).toBeUndefined();
+  });
+
+  test('a zero-tile stop eases at its last heading, and hidden or reset state loses its lift', () => {
+    const start = wildFlightAt(undefined, 'FLEE', last, path, last, 0, lead, standingHeight)!;
+    const stop = last + THINK_MS;
+    const standing = { ...path, tiles: 0 };
+    const settle = wildFlightAt(start, 'WANDER', stop, standing, stop, THINK_MS, lead, standingHeight);
+    expect(settle).toMatchObject({ end: stop + lead, heading: path.heading });
+    expect(wildFlightLift(settle, stop + lead, THINK_MS + lead, lead, 75)).toBe(0);
+    const reset = wildFlightAt(start, 'FLEE', -1, path, stop, THINK_MS, lead, standingHeight);
+    expect(reset).toBeUndefined();
+    expect(wildFlightLift(reset, stop, THINK_MS, lead, 75)).toBe(0);
+    expect(wildFlightAt(undefined, 'WANDER', stop, standing, stop, THINK_MS, lead, standingHeight)).toBeUndefined();
+    expect(wildFlightAt(start, 'FLEE', last, path, last, THINK_MS, 0, standingHeight)).toBeUndefined();
+  });
+
+  test('a flying bird is placed at its drawn point, not on the art grid: a point between two art pixels stays between them', () => {
+    const place = wildFlightPlacement(100.13, 200.37, 2.4);
+    expect(place.ground).toEqual([100.13, 200.37]);
+    expect(place.lift).toBe(2.4);
+    expect(place.y).toBeCloseTo(197.97, 9);
+  });
+
+  test('display lift leaves the target path, depth and cast baseline on the ground', () => {
+    const at = wildDrawnAt(fleeing, last + THINK_MS / 4).at;
+    const x = (at[0] + 0.5) * 16;
+    const y = (at[1] + 1) * 16;
+    const ground = wildFlightPlacement(x, y, 0);
+    const air = wildFlightPlacement(x, y, 2.5);
+    expect(air).toEqual({ ...ground, y: ground.y - 2.5, lift: 2.5 });
+    expect(wildDrawnAt(fleeing, last + THINK_MS / 4).at).toEqual(at);
+    const row = air.ground[1] * 4;
+    expect(footRows(row, { base: -12 }, row)).toEqual(footRows(row, { base: -20 }, row));
+    expect(footRows(row, { base: -12 }, row).shadow).toBe(row);
+    expect(footRows(row, { base: -12 }).shadow).toBe(row - 12);
+  });
+});
+
+describe('a bird turns and flies a curve', () => {
+  test('a half turn shows the side view between the back and the front, and between left and right, never one flip', () => {
+    expect(wildTurnDir({ from: 'up', to: 'down', start: 100 }, 100)).toBe('left');
+    expect(wildTurnDir({ from: 'up', to: 'down', start: 100 }, 100 + TURN_STEP_MS - 1)).toBe('left');
+    expect(wildTurnDir({ from: 'up', to: 'down', start: 100 }, 100 + TURN_STEP_MS)).toBe('down');
+    expect(wildTurnDir({ from: 'down', to: 'up', start: 0 }, 0)).toBe('left');
+    expect(wildTurnDir({ from: 'left', to: 'right', start: 0 }, 10)).toBe('down');
+    expect(wildTurnDir({ from: 'right', to: 'left', start: 0 }, TURN_STEP_MS)).toBe('left');
+  });
+
+  test('a quarter turn, or none, shows its end at once', () => {
+    expect(wildTurnDir({ from: 'up', to: 'left', start: 0 }, 0)).toBe('left');
+    expect(wildTurnDir({ from: 'down', to: 'right', start: 0 }, 0)).toBe('right');
+    expect(wildTurnDir({ from: 'down', to: 'down', start: 0 }, 0)).toBe('down');
+  });
+
+  // the kernel's path: south two tiles, then east four, a square corner at (17, 9); a tile every 200 ms
+  const raw = (ms: number): { at: [number, number]; heading: [number, number] } => {
+    const t = ms / 200;
+    return t <= 2 ? { at: [17, 7 + t], heading: [0, 1] } : { at: [17 + (t - 2), 9], heading: [1, 0] };
+  };
+  const fly = (stepMs: number): WildEased[] => {
+    const out: WildEased[] = [];
+    let e: WildEased | undefined;
+    for (let i = 0; i * stepMs <= 1800 + 1e-6; i++) {
+      const r = raw(i * stepMs);
+      e = wildFlightEase(e, r.at, r.heading, stepMs);
+      out.push(e);
+    }
+    return out;
+  };
+
+  test('the drawn point rounds the corner: the picture turns once, where the point crosses 45 degrees, and never jumps', () => {
+    const path = fly(1000 / 30);
+    const turns = path.filter((e, i) => i > 0 && (e.heading[0] !== path[i - 1]!.heading[0] || e.heading[1] !== path[i - 1]!.heading[1]));
+    expect(turns).toHaveLength(1);
+    const i = path.indexOf(turns[0]!);
+    // the point has moved off the corner by then: it is neither on the old leg nor the new one
+    expect(path[i]!.at[0]).toBeGreaterThan(17);
+    expect(path[i]!.at[1]).toBeLessThan(9);
+    // the step across the turn is no bigger than a step on a straight leg (a tile in 200 ms)
+    const step = (j: number) => Math.hypot(path[j]!.at[0] - path[j - 1]!.at[0], path[j]!.at[1] - path[j - 1]!.at[1]);
+    expect(step(i)).toBeLessThanOrEqual(step(i - 3) + 1e-9);
+  });
+
+  test('the turn takes at least 150 ms from a tenth of the way round to nine tenths', () => {
+    const ms = 1000 / 240;
+    const path = fly(ms);
+    const share = path.map((e, i) => {
+      const p = path[i - 1] ?? e;
+      const vx = Math.abs(e.at[0] - p.at[0]), vy = Math.abs(e.at[1] - p.at[1]);
+      return vx + vy === 0 ? 0 : vx / (vx + vy);
+    });
+    const from = share.findIndex((v) => v > 0.1);
+    const to = share.findIndex((v) => v > 0.9);
+    expect((to - from) * ms).toBeGreaterThanOrEqual(150);
+  });
+
+  test('the lag is small: the point is never more than a half tile from the tile legs, and settles on the end of a path', () => {
+    for (const e of fly(1000 / 30)) expect(Math.min(Math.abs(e.at[0] - 17), Math.abs(e.at[1] - 9))).toBeLessThan(0.5);
+    const end = wildFlightEase({ at: [20, 9], heading: [1, 0], raw: [21, 9] }, [21, 9], [1, 0], 10 * FLIGHT_EASE_MS);
+    expect(end.at[0]).toBeCloseTo(21, 2);
+  });
+
+  test('the same path eased at 30 and at 60 steps a second is the same curve to a fiftieth of a tile', () => {
+    const a = fly(1000 / 30), b = fly(1000 / 60);
+    for (let i = 0; i < a.length; i++) expect(Math.hypot(a[i]!.at[0] - b[i * 2]!.at[0], a[i]!.at[1] - b[i * 2]!.at[1])).toBeLessThan(0.02);
+  });
+
+  test('the first step takes the path as it is', () => {
+    expect(wildFlightEase(undefined, [3, 4], [0, 1], 33)).toEqual({ at: [3, 4], heading: [0, 1], raw: [3, 4] });
+  });
+});
+
+describe('the end of a flight, the grid and the sheets of a look', () => {
+  test('a creature is placed on the art grid unless it is in flight or settling', () => {
+    expect(wildGridPx(10.13, false)).toBe(10.25);
+    expect(wildGridPx(10.13, true)).toBe(10.13);
+  });
+
+  test('the landing goes on to the path end in steps and does not jump to it', () => {
+    const end: [number, number] = [5, 3];
+    // a flight along x ended at `end` with the drawn point one lag behind
+    let state: WildEased | undefined = { at: [end[0] - 0.0875, end[1]], heading: [1, 0], raw: end };
+    const gaps: number[] = [];
+    let last = state.at[0];
+    for (let i = 0; i < 60 && state; i++) {
+      state = wildFlightSettle(state, end, 1000 / 30);
+      if (!state) break;
+      expect(state.at[0] - last).toBeLessThan(0.0875 * 0.5);
+      expect(state.at[0]).toBeGreaterThanOrEqual(last);
+      last = state.at[0];
+      gaps.push(end[0] - state.at[0]);
+    }
+    expect(gaps.length).toBeGreaterThan(3);
+    expect(gaps[0]!).toBeLessThan(0.0875);
+    expect(gaps.every((g, i) => i === 0 || g < gaps[i - 1]!)).toBe(true);
+    expect(state).toBeUndefined();
+  });
+
+  test('a bird tells its flight sheets from the sheets it stands in, whatever the order', () => {
+    const keys = ['c/sparrow_run_front', 'c/sparrow_idle_front', 'c/sparrow_run_left', 'c/sparrow_idle_left'];
+    const { runs, base } = wildSplitSheets(keys, (k) => k.includes('_run_'));
+    expect(base[0]).toBe('c/sparrow_idle_front');
+    expect(runs).toEqual(['c/sparrow_run_front', 'c/sparrow_run_left']);
   });
 });

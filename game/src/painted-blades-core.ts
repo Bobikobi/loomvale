@@ -17,9 +17,12 @@ export const TALL_CELL = { w: 13, h: 7 } as const;
  * The grass's copies of the shadows' sheets, one a map unit: a copy is read again once the sheets were drawn again, and not more than once a second. Each copy keeps the
  * drawing it came from: with one number for all, the first unit read took it and the others kept an old hour's shadows (dark tufts where nothing stands). A read costs
  * about 12 ms (a unit of 1280 x 896), so the units take turns, a quarter of a second apart, and none stays older than three seconds.
+ *
+ * Where the sheets are read off the main thread (shade-worker.ts), a copy is read here only when there is none yet (`held`); each newer one is asked for (`due`) and
+ * put in when it arrives (`put`).
  */
 export class ShadeCopies<T> {
-  private readonly of = new Map<string, { data: T; drawn: number; at: number }>();
+  private readonly of = new Map<string, { data: T; drawn: number; at: number; asked?: boolean }>();
   private again = -1e9;
   get(unit: string, drawn: number, now: number, read: () => T): T {
     const c = this.of.get(unit);
@@ -28,6 +31,52 @@ export class ShadeCopies<T> {
     this.of.set(unit, { data, drawn, at: now });
     if (c) this.again = now;
     return data;
+  }
+
+  /** the copy held, whatever its age; read now only when there is none */
+  held(unit: string, drawn: number, now: number, read: () => T): T {
+    const c = this.of.get(unit);
+    if (c) return c.data;
+    const data = read();
+    this.of.set(unit, { data, drawn, at: now });
+    return data;
+  }
+
+  /** the unit that has waited longest among those behind the drawing and not asked for in the last second, marked as asked; none, or one still on its way: undefined */
+  due(drawn: number, now: number): string | undefined {
+    let unit: string | undefined;
+    let oldest: { at: number; asked?: boolean } | undefined;
+    for (const [u, c] of this.of) {
+      // a reply that never came is given up after five seconds
+      if (c.asked && now - c.at < 5000) return undefined;
+      if (c.drawn === drawn || now - c.at <= 1000 || (oldest && c.at >= oldest.at)) continue;
+      unit = u;
+      oldest = c;
+    }
+    if (oldest) {
+      oldest.asked = true;
+      oldest.at = now;
+    }
+    return unit;
+  }
+
+  /** whether a copy is still on its way */
+  waiting(): boolean {
+    for (const c of this.of.values()) if (c.asked) return true;
+    return false;
+  }
+
+  /** a copy that was asked for came in; one dropped meanwhile stays dropped */
+  put(unit: string, data: T, drawn: number): void {
+    const c = this.of.get(unit);
+    if (!c) return;
+    c.data = data;
+    c.drawn = drawn;
+    c.asked = false;
+  }
+
+  drop(unit: string): void {
+    this.of.delete(unit);
   }
 }
 /** the hour's shadow strength from which a shaded blade takes the whole shade; under it the shade fades out with the shadows themselves */

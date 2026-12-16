@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { BACK_PX_S, ROOT_EASE_MS, WalkWatch, biteStand, easeBack, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { BACK_PX_S, ROOT_EASE_MS, WalkWatch, biteStand, easeBack, creatureClipFor, creatureFrame, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
 import { leapAt, timingOf } from '../src/bite-plan';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
@@ -18,6 +18,24 @@ let sprites: CreatureSprites;
 beforeAll(() => {
   b = loadBundle();
   sprites = b.sprites as CreatureSprites;
+});
+
+describe('the birds find a two-pose take-off and a four-pose wingbeat in the kit', () => {
+  test.each([['sparrow', 75], ['crow', 100]] as const)('%s keeps the standing registration through all flight views', (bird, ms) => {
+    const kind = `core/${bird}`;
+    for (const dir of ['left', 'right', 'up', 'down'] as const) {
+      const run = creatureClipFor(sprites, kind, 'run', dir);
+      const stand = creatureClipFor(sprites, kind, 'idle', dir)!;
+      expect(run).toMatchObject({ frames: 6, frame_ms: ms, lead: 2, anchor: stand.anchor, fit: stand.fit, flip: dir === 'right' });
+      expect(Array.from({ length: 11 }, (_, i) => creatureFrame(i * ms, run!))).toEqual([0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 2]);
+      expect(wildSheet(sprites, kind, 'walk', 'WANDER', dir, false, run).found).toBe(run);
+      expect(wildSheet(sprites, kind, 'walk', 'FLEE', dir, true)).toMatchObject({ verb: 'walk' });
+    }
+    const partial = Object.fromEntries(Object.entries(sprites).filter(([key]) => key !== `core/base-kit:creatures/${bird}_run_back`));
+    const missing = creatureClipFor(partial, kind, 'run', 'up');
+    expect(missing).toBeUndefined();
+    expect(wildSheet(partial, kind, 'walk', 'FLEE', 'up', true, missing)).toMatchObject({ verb: 'walk', found: { view: 'back' } });
+  });
 });
 
 describe('the wolf finds its sheet by its heading', () => {
