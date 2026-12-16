@@ -16,9 +16,10 @@ export const FEEL = {
   /**
    * the bob a clip's jog gets (walk-feel-mends, DECISIONS 2026-12-16): peak-to-trough art px, peaking at the sheet's highest pose, only on a sheet whose own head travel is under
    * `jogBobBelow` art px (the human's: 0 side, 1.6 front, 2.1 back at the 50 px figure; the elf's and skeleton's carry 6 or more of their own, DECISIONS 2026-10-30). 2 px was tried
-   * first (the order of 16.12) and left the side view at 2 px = 0.04 H, under the study's 0.06 floor, since the side jog's head does not move by itself; 3 px is 0.06 H of the 50 px figure.
+   * first (the order of 16.12) and left the side view at 2 px = 0.04 H, under the study's 0.06 floor, since the side jog's head does not move by itself; 3 px sat exactly on the floor
+   * (0.060 H on the real log, no margin); 4 px is 0.08 H of the 50 px figure, the middle of the band (the manager's ruling of 16.12).
    */
-  jogBob: 3,
+  jogBob: 4,
   jogBobBelow: 3,
   /** the chest lifts this many px, for half of a period of this many ms (by id) */
   breath: { px: 1, minMs: 1000, maxMs: 1500 },
