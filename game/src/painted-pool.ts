@@ -23,7 +23,7 @@ import { sunKey } from './cast';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
 import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
@@ -490,9 +490,10 @@ export class PaintedPool {
       const now = lightNow(row, level);
       at.push([Math.round((l.x - ox) * ART), Math.round((l.y - oy) * ART)]);
       radii.push(now.radius);
-      gains.push(poolGain(world.base, world.night * now.strength * (l.share ?? 1), row.lamp));
-      const most = Math.max(...row.lamp);
-      this.glassLit.push({ tint: row.lamp.map((v) => v / most), burn: l.share ?? 1 });
+      const lamp = lampOf(l.kind, l.held);
+      gains.push(poolGain(world.base, world.night * now.strength * (l.share ?? 1), lamp));
+      const most = Math.max(...lamp);
+      this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });
       this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;

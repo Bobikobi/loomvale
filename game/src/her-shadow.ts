@@ -10,7 +10,7 @@
  */
 import { FALLOFF, type Shadow, type ShadowSpan, type Sun, shadowBox } from './cast';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, HELD_TORCH, type Hand, PAINTED_LIGHTS, type PaintedLightKind, paintedPoolTexel } from './light';
+import { CASTER_LIGHT, HELD_TORCH, type Hand, type PaintedLightKind, lampOf, paintedPoolTexel } from './light';
 
 /** A light as the pool reports it, in world px: where it stands, how far it reaches now, how strongly it burns, and whether she holds it. */
 export interface HerLight {
@@ -99,7 +99,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     // the pool's own step where she stands (art px about the pool's centre): the share of the core's light the ground holds there
     const c = Math.round(l.radius);
     const level = paintedPoolTexel(Math.round(c + (dx * 4) - 0.5), Math.round(c + (dy * 4) - 0.5), c, l.radius);
-    const lamp = PAINTED_LIGHTS[l.kind ?? 'lantern'].lamp;
+    const lamp = lampOf(l.kind ?? 'lantern', l.held);
     const add: [number, number, number] = [lamp[0]! * l.strength * level, lamp[1]! * l.strength * level, lamp[2]! * l.strength * level];
     reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength), add, k });
   }

@@ -260,7 +260,7 @@ export interface PaintedLightRow {
 export const POOL_WINDOW_REACH = (16 * 4) / PAINTED_POOL.radius;
 export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>> = {
   lantern: { lamp: PAINTED_POOL.lamp, reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
-  torch: { lamp: [0.95, 0.46, 0.04], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
+  torch: { lamp: [0.95, 0.46, 0.1], reach: 1, strength: 1.1, flicker: { strength: 0.06, radius: 0.05, every: 120 } },
   lamp: { lamp: [0.78, 0.58, 0.3], reach: 0.9, strength: 0.9, flicker: { strength: 0, radius: 0, every: 0 } },
   // a camp fire or a fire on the ground: the torch's warmth, stronger and slower, its ring the safe ring and a little more (the depth track, #1204)
   fire: { lamp: [1, 0.5, 0.12], reach: 1, strength: 1.2, flicker: { strength: 0.07, radius: 0.04, every: 150 } },
@@ -268,6 +268,13 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
 };
+/**
+ * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).
+ * Only the held torch takes it: a painted torch emitter keeps the row's colour as it shipped, whether those should take it too is for the owner.
+ */
+export const HELD_TORCH_LAMP: readonly [number, number, number] = [0.95, 0.46, 0.04];
+/** The colour a light's pool adds: its row's lamp, and for the torch she holds `HELD_TORCH_LAMP`. */
+export const lampOf = (kind: PaintedLightKind, held?: boolean): readonly number[] => (held === true && kind === 'torch' ? HELD_TORCH_LAMP : PAINTED_LIGHTS[kind].lamp);
 /** Every kind of the night pool's table, for the dev hooks that read a kind by name. */
 export const PAINTED_LIGHT_KINDS = Object.keys(PAINTED_LIGHTS) as PaintedLightKind[];
 
