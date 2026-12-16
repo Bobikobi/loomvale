@@ -39,6 +39,9 @@ export interface RouteEvent {
   phase: 'down' | 'up';
 }
 
+/** How long a recording waits for the laptop's load to fall under its core count before it refuses, ms. */
+export const LOAD_WAIT_MS = 10 * 60_000;
+
 /** The leg's length, ms. */
 export const LEG_MS = 20_000;
 /** The warm-up before the leg, ms: untimed, the page runs its first seconds of the place. */
@@ -285,6 +288,8 @@ export interface RecordOptions {
   dist: string;
   /** refuse when the 1-minute load average is over this (default: the core count) */
   maxLoad?: number;
+  /** how long to wait for the load to fall under the limit before refusing, ms (default `LOAD_WAIT_MS`) */
+  loadWaitMs?: number;
   /** a label for the output lines */
   label?: string;
 }
@@ -308,11 +313,19 @@ const MAP_READ = `(() => {
 
 /** One recording: a cold browser, the setup off the clock, the warm-up, the leg. Closes what it opened. */
 export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Record<string, unknown> }> {
-  const load1 = loadavg()[0]!;
   const cores = cpus().length;
+  const limit = o.maxLoad ?? cores;
   const label = o.label ?? 'feel';
+  // a laptop busy with other jobs is waited out (up to LOAD_WAIT_MS) and then refused: a measure on a loaded laptop lies
+  const waitEnd = Date.now() + (o.loadWaitMs ?? LOAD_WAIT_MS);
+  let load1 = loadavg()[0]!;
+  while (load1 > limit && Date.now() < waitEnd) {
+    console.log(`[${label}] load ${load1.toFixed(2)} is over the ${limit} cores: waiting`);
+    await sleep(15_000);
+    load1 = loadavg()[0]!;
+  }
   console.log(`[${label}] load ${loadavg().map((v) => v.toFixed(2)).join(' ')} on ${cores} cores`);
-  if (load1 > (o.maxLoad ?? cores)) throw new FeelRunError(`the 1-minute load ${load1.toFixed(2)} is over the ${o.maxLoad ?? cores} cores: a measure on a loaded laptop lies`);
+  if (load1 > limit) throw new FeelRunError(`the 1-minute load ${load1.toFixed(2)} stayed over the ${limit} cores: a measure on a loaded laptop lies`);
   // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
