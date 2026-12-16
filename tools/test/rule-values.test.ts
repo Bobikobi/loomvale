@@ -24,7 +24,7 @@ describe('rules.values', () => {
     expect(ruleValueIssues(repo, undefined, { sources: false })).toEqual([
       {
         file: 'docs/build/scale.md', where: 'rules.values:1', level: 'warning',
-        message: 'says "the figure 51 px tall" - current: 67 art px at native sheet scale (1 art px per sheet px) (DECISIONS 2026-12-07)',
+        message: 'says "the figure 51 px tall" - current: 50 art px, a person's body at 50/67 of its native sheet (DECISIONS 2026-12-16)',
       },
       {
         file: 'docs/build/scale.md', where: 'rules.values:2', level: 'warning',
@@ -51,7 +51,7 @@ describe('rules.values', () => {
       'The camera used about 35 degrees in the trial (DECISIONS 2026-11-04).',
       'The human\'s bag trait migrates from `bag_places` to `bag_columns`.',
       'The Blender preset is 35 degrees, within the 24-36 degree range.',
-      'The figure stands at 67 art px. The classic 64 by 64 pixel valley is a frozen test fixture.',
+      'The figure stands at 50 art px. The classic 64 by 64 pixel valley is a frozen test fixture.',
       'The trial used 16 px sprites (DECISIONS 2026-10-23). The trial commands follow.',
       '', '```sh',
       'pnpm kit:import assets/gen/maru_walk_2.png content/kit/core/chars/maru_walk_2.png 16 24',

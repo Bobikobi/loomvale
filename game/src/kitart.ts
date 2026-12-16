@@ -7,9 +7,9 @@
 import type * as Phaser from 'phaser';
 import { app } from './app';
 import type { ClipSprite, CreatureSprite } from './clips';
-import { bottomRow, feetBelowAnchor } from './contact';
+import { BODY_ART_PX, bottomRow, feetBelowAnchor, isBodyPath } from './contact';
 import { BASE_FRAME } from './figure-base';
-import { groundFit } from './painted-scale';
+import { castFactor, groundFit } from './painted-scale';
 import { standingFrame } from './work';
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
@@ -28,26 +28,33 @@ export function unitOf(ref: string): { w: number; h: number } | undefined {
 
 /**
  * Where the feet stand in a sprite's frame, as a share of its height, for the sprite's origin: the bottom row (1) for a
- * sprite drawn to its feet, the ground point a stride sheet (tools/anim/anim.json `frame.anchor`) or a clip names for one with room below.
+ * sprite drawn to its feet, the ground point a stride sheet (tools/anim/anim.json `frame.anchor`) or a clip (kit `clip.anchor`, #742) names for one with room below.
+ * A person's body on a painted land is drawn at `BODY_ART_PX` of the kit's native size (16.12) and its ground point stands over the drawn feet, so it is not the sole: given the sprite,
+ * the origin moves up the sheet by the rows between the point and the sole times what the smaller body gives back, which keeps her sole where the native body stood it (the body's box and the cast
+ * bands were set to that row).
  */
-export function footOrigin(ref: string): number {
+export function footOrigin(ref: string, spr?: Art): number {
   const info = app.bundle?.sprites[ref] as ClipSprite | undefined;
-  // a stride sheet names its ground point, and so does a clip (kit `clip.anchor`, #742)
   const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
-  return info && anchor ? anchor[1] / info.h : 1;
+  if (!info || !anchor) return 1;
+  const body = spr && bodyOf(ref) < 1 ? feetRowsOf(spr) * (1 / bodyOf(ref) - 1) : 0;
+  return (anchor[1] - body) / info.h;
+}
+
+/** The share of the native size a person's body is drawn at on a painted land (`BODY_ART_PX`), 1 for every other sprite and on the pixel ground. */
+export function bodyOf(ref: string): number {
+  return castFactor.has(ref) && isBodyPath(ref.slice(ref.indexOf(':') + 1)) ? BODY_ART_PX : 1;
 }
 
 // per sheet: the rows from its ground point down to its drawn feet (contact.ts feetBelowAnchor), read once from the pixels of its standing frame
 const feetRows = new WeakMap<Phaser.Textures.Texture, number>();
 
-/**
- * How far under its ground point a figure's feet are drawn standing, in world units at the sprite's size; 0 for a sheet that names no ground point (its bottom edge
- * is the point). One frame of the sheet, the one it rests on, so neither a stride's lifted foot nor a knock's jump in a clip moves it.
- */
-export function feetBelow(spr: Art): number {
+/** The rows from a sprite's ground point down to its drawn sole in its standing frame, in sheet rows (0 for a sheet that names no ground point), read once per texture. */
+function feetRowsOf(spr: Art): number {
   const key = spr.texture.key;
-  const share = footOrigin(key);
-  if (share === 1) return 0;
+  const info = app.bundle?.sprites[key] as ClipSprite | undefined;
+  const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
+  if (!info || !anchor) return 0;
   const tex = spr.texture;
   let rows = feetRows.get(tex);
   if (rows === undefined) {
@@ -58,10 +65,19 @@ export function feetBelow(spr: Art): number {
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
-    rows = feetBelowAnchor(bottomRow(0, c.width, c.height, (_, x, y) => px[(y * c.width + x) * 4 + 3] ?? 0), share * c.height);
+    rows = feetBelowAnchor(bottomRow(0, c.width, c.height, (_, x, y) => px[(y * c.width + x) * 4 + 3] ?? 0), (anchor[1] / info.h) * c.height);
     feetRows.set(tex, rows);
   }
-  return (rows * spr.displayHeight) / spr.frame.cutHeight;
+  return rows;
+}
+
+/**
+ * How far under its ground point a figure's feet are drawn standing, in world units at the sprite's size; 0 for a sheet that names no ground point (its bottom edge
+ * is the point). One frame of the sheet, the one it rests on, so neither a stride's lifted foot nor a knock's jump in a clip moves it.
+ */
+export function feetBelow(spr: Art): number {
+  const rows = feetRowsOf(spr);
+  return rows === 0 ? 0 : (rows * spr.displayHeight) / spr.frame.cutHeight;
 }
 
 /** The factor a clip sheet shows at on top of its density (kit `clip.fit_permille`, #742; a creature's sheet names it on `creature_clip`, one value per sheet; a painted land names one for a 16 px person, painted-scale.ts): 1 for every other texture. */

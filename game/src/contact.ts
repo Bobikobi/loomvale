@@ -31,10 +31,10 @@ export function phoneCameraZoom(artPxWorld: number, cssHeight: number, canvasPer
 }
 
 /**
- * The figure's height in art pixels on a painted land: the yardstick the lantern's pool, the contact patch's ring and the 16 px people are sized in. 67 is the owner's word of
- * 07.12 on the figure-size study (the kit's native sheets one to one, the adult as the kit draws it); before it 50, his pick of 29.11.
+ * The figure's height in art pixels on a painted land: the yardstick the lantern's pool, the contact patch's ring and the 16 px people are sized in. 50 is the owner's word of
+ * 16.12 ("אז 50", after the stills 67, 58 and 50 at the plaza, DECISIONS 2026-12-16); it was 67 from 07.12 (the kit's native sheets one to one) and 50 before it (his pick of 29.11).
  */
-export const FIGURE_ART_H = 67;
+export const FIGURE_ART_H = 50;
 
 /**
  * The kit's native sheets on a painted land (the owner, 07.12): one sheet pixel is one art pixel, so every device pixel scale of the painting draws the kit in whole blocks and no sheet is
@@ -43,11 +43,24 @@ export const FIGURE_ART_H = 67;
  */
 export const KIT_ART_PX = 1;
 
-/** The adult's height in art pixels as the kit draws it (the human base body's frame 0 of a clip, 96 rows at fit 0.698: DECISIONS 2026-11-28); until 06.12 the cast was reduced by `FIGURE_ART_H` over this. */
-export const FIGURE_DRAWN_ART_H = 67;
+/** The adult's height in art pixels as the kit's native sheets draw it, one sheet pixel to one art pixel (the human base body's walk sheet and its clips at their fit: 96 rows of an idle clip at fit 0.698, DECISIONS 2026-11-28). */
+export const FIGURE_NATIVE_ART_H = 67;
 
-/** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor so the person keeps their size beside the figure. */
-const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX) / (3 / 4);
+/**
+ * What a person's body (the human, elf and skeleton sheets: walk, clips and every dress of them) is shown at on a painted land, art pixels a sheet pixel, on top of `KIT_ART_PX`: the
+ * figure's height over the adult's native one (50 over 67, DECISIONS 2026-12-16). A clip's own fit comes on top of it as before, so every body keeps its size beside her; the town's
+ * people below take it too. Animals, props and items do not (the owner's hold of 15.12 on animal work).
+ */
+export const BODY_ART_PX = FIGURE_ART_H / FIGURE_NATIVE_ART_H;
+
+/** The adult's height in art pixels as the kit draws him on a painted land: his native height at the body's factor (50). Until 06.12 the cast was reduced by `FIGURE_ART_H` over this. */
+export const FIGURE_DRAWN_ART_H = Math.round(FIGURE_NATIVE_ART_H * BODY_ART_PX);
+
+/** Whether a kit path (`chars/human_down`, no pack prefix) is a person's body: the sheets of the races, which take `BODY_ART_PX`. The elder and the trader are hand-cut and take it through `townPerson`. */
+export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleton)_/.test(path);
+
+/** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor and the body's (`BODY_ART_PX`, 16.12) so the person keeps their size beside the figure. */
+const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
 
 /**
  * Placed kit objects that do NOT follow the kit's factor (KIT_ART_PX; before 06.12 the figure's, FIGURE_ART_H over FIGURE_DRAWN_ART_H), by path in the kit: the height in art
