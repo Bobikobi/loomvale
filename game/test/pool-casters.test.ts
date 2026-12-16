@@ -349,6 +349,13 @@ describe('a lit body keeps its texture while nothing it hangs on moves', () => {
   const view = { bx: 10.1, by: 20.1, bw: 12, bh: 8, cutX: 0, cutY: 0, cutW: 48, cutH: 32, flipX: false, footY: 28 };
   const key = (v = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
 
+  test('the covers\' keys follow the place, each after a plus, in their order, and none adds nothing', () => {
+    const bare = key();
+    expect(key(view, 'wolf#0#0', [{ key: 'bush#0#0@1,2,3,4' }, { key: 'grass' }])).toBe(`${bare}+bush#0#0@1,2,3,4+grass`);
+    expect(key(view, 'wolf#0#0', [])).toBe(bare);
+    expect(bare.endsWith('+')).toBe(false);
+  });
+
   test('the same frame in the same art pixel gives the same key, a step under an art pixel too', () => {
     expect(key()).toBe(key({ ...view }));
     expect(key({ ...view, bx: 10.2, footY: 28.05 })).toBe(key());
