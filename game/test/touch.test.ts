@@ -89,8 +89,7 @@ describe('a floating-stick landscape layout', () => {
     expect(at.ring).toBe(96); // 0.26 H is 94: the floor
     expect(at.knob).toBe(38);
     expect(at.b.bottom).toBe(at.a.bottom); // B straight left of A
-    expect(at.sneakDeg).toBeGreaterThan(120); // the arc turns a little more as the buttons grow to 64
-    expect(at.sneakDeg).toBeLessThan(135);
+    expect(at.sneakDeg).toBeCloseTo(121.7, 1); // the arc turns a little more as the buttons grow to 64 (it was above 125); Jump's right edge is held at the screen, its gaps 11 px against 12.8
   });
 
   for (const H of [320, 360, 390, 412, 480]) {

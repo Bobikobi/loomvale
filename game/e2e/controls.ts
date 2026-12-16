@@ -58,7 +58,7 @@ const FLOOR = 48;
 
 /**
  * Develop's own boxes with nothing stored (K1), in CSS px, read from a build of develop's `game/src` (the branch's
- * source change reversed) by `E2E_DUMP=<file> tsx game/e2e/controls.ts` on 2026-11-14 at both phone orientations. Re-based on 2026-12-16 for the
+ * source change reversed) by `E2E_DUMP=<file> tsx game/e2e/controls.ts` on 2026-11-14 at both phone orientations. From 2026-12-16 the boxes are this layout's own baseline, no longer develop's (the review of #1436): they guard the layout from now on. Re-based for the
  * 48 px phone floor and the 64 px landscape action buttons (stick.ts ACTION_TAP; the sneak button's portrait box and the landscape b, sneak, bag, journal, menu).
  * The stick's ring (landscape) is read for its size only (its place is wherever a thumb raises it, so x and y are 0 here).
  */

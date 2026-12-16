@@ -2898,7 +2898,6 @@ body {
 .touch-on .btn.plus,
 .touch-on :is(.panel, .dialog, .title-box) .btn:not(.tab, .option),
 .touch-on .window-entry,
-.touch-on .kit-slot:not(.worn-stage .kit-slot),
 .touch-on .kit-toggle button,
 .touch-on .kit-filter,
 .touch-on .shop-price input,
@@ -2915,7 +2914,10 @@ body {
   height: 48px;
 }
 
+/* its own rule: a browser that does not read the complex :not() drops only this one, not the list above */
 .touch-on .kit-slot:not(.worn-stage .kit-slot) {
+  min-width: 48px;
+  min-height: 48px;
   width: clamp(48px, 3vw, 56px);
   height: clamp(48px, 3vw, 56px);
 }
