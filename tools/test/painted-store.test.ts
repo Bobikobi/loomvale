@@ -181,11 +181,14 @@ describe('the fetch', () => {
       const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
       const waits: number[] = [];
       const logs: string[] = [];
-      const source = storeSource(base, async (ms) => void waits.push(ms), (l) => logs.push(l));
+      const source = storeSource(base, { wait: async (ms) => void waits.push(ms), log: (l) => logs.push(l) });
       expect(new TextDecoder().decode(await source('a'.repeat(64)))).toBe('blob');
       expect(waits).toEqual([2000, 4000]);
       expect(logs).toHaveLength(2);
-      expect(logs[0]).toContain('answered 503'.replace('503', '504'));
+      expect(logs[0]).toContain('answered 504');
+      expect(logs[0]).toContain('retry 1 of 3 in 2 s');
+      expect(logs[1]).toContain('answered 503');
+      expect(logs[1]).toContain('retry 2 of 3 in 4 s');
       waits.length = 0;
       answers.push(504, 504, 504, 504, 200);
       await expect(source('b'.repeat(64))).rejects.toThrow('the store answered 504');
@@ -198,6 +201,10 @@ describe('the fetch', () => {
     } finally {
       server.close();
     }
+    // no answer at all (nothing listens): retried the same way, then fails as unreachable
+    const waits: number[] = [];
+    await expect(storeSource('http://127.0.0.1:1', { wait: async (ms) => void waits.push(ms), log: () => undefined })('d'.repeat(64))).rejects.toThrow('could not be reached');
+    expect(waits).toEqual([2000, 4000, 8000]);
   });
 
   it('with no store named, the run says so and places nothing; required, it fails', async () => {

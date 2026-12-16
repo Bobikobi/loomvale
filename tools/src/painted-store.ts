@@ -107,22 +107,41 @@ export type BlobSource = (sum: string) => Promise<Uint8Array>;
 /** Waits before the 1st, 2nd and 3rd retry of a store that answered 5xx (a gateway timeout is the store's hiccup, 16.12: twice in a day, a rerun passed). */
 export const STORE_RETRY_WAIT_MS = [2000, 4000, 8000];
 
-export function storeSource(store: string, wait: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms)), log: (line: string) => void = (line) => console.warn(line)): BlobSource {
+export interface StoreOptions {
+  /** waits before a retry (tests pass a fake) */
+  wait?: (ms: number) => Promise<void>;
+  /** where a retry is told */
+  log?: (line: string) => void;
+}
+
+export function storeSource(store: string, options: StoreOptions = {}): BlobSource {
+  const wait = options.wait ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
+  const log = options.log ?? ((line: string) => console.warn(line));
   if (/^https?:\/\//.test(store)) {
     const base = store.replace(/\/+$/, '');
     return async (sum) => {
       for (let attempt = 0; ; attempt++) {
-        let res: Response;
+        let res: Response | undefined;
+        let failure = '';
+        let cause: unknown;
         try {
           res = await fetch(`${base}/${sum}`, { redirect: 'follow' });
+          if (res.ok) return new Uint8Array(await res.arrayBuffer());
+          await res.body?.cancel().catch(() => undefined);
+          // a 4xx (the blob is not there) fails at once; a 5xx is the store's hiccup
+          if (res.status < 500) throw new Error(`the store answered ${res.status} for ${sum}`);
+          failure = `answered ${res.status}`;
         } catch (e) {
-          throw new Error(`the store ${base} could not be reached for ${sum}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+          if (res) throw e;
+          // no answer at all (a reset connection, a socket timeout): retried the same way
+          failure = `could not be reached (${e instanceof Error ? e.message : String(e)})`;
+          cause = e;
         }
-        if (res.ok) return new Uint8Array(await res.arrayBuffer());
-        // a 5xx is retried with backoff; a 4xx (the blob is not there) fails at once
-        if (res.status < 500 || attempt >= STORE_RETRY_WAIT_MS.length) throw new Error(`the store answered ${res.status} for ${sum}`);
+        if (attempt >= STORE_RETRY_WAIT_MS.length) {
+          throw new Error(res ? `the store answered ${res.status} for ${sum}` : `the store ${base} ${failure} for ${sum}`, cause ? { cause } : undefined);
+        }
         const ms = STORE_RETRY_WAIT_MS[attempt]!;
-        log(`the store answered ${res.status} for ${sum}; retry ${attempt + 1} of ${STORE_RETRY_WAIT_MS.length} in ${ms / 1000} s`);
+        log(`the store ${failure} for ${sum}; retry ${attempt + 1} of ${STORE_RETRY_WAIT_MS.length} in ${ms / 1000} s`);
         await wait(ms);
       }
     };
