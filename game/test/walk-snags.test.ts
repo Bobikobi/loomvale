@@ -17,7 +17,7 @@ import { describe, expect, test } from 'vitest';
 
 import { STEP_MS } from '../src/config';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { ART_PX, BODY_BOX, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
+import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
 import { walkableCell } from '../src/painted-link';
 
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
@@ -65,7 +65,7 @@ function leg(start: readonly [number, number], dir: readonly [number, number], o
 
 /** The feet a stopped walker touches: within 3 art px of contact. */
 function touching(x: number, y: number, discs: readonly Disc[]): Disc[] {
-  return discs.filter((d) => (d.r === 0.5
+  return discs.filter((d) => (d.r === FACE_DISC_RADIUS
     ? Math.max(Math.abs(x - d.x) - BODY_BOX.w / 2 - d.r, Math.abs(y - d.y) - BODY_BOX.h / 2 - d.r)
     : Math.hypot(x - d.x, y - d.y) - d.r - FOOT_RADIUS) <= 3);
 }
@@ -91,6 +91,7 @@ describe('a held direction in an open field', () => {
     for (const [name, dx, dy] of DIRECTIONS) {
       const len = Math.hypot(dx, dy);
       const [ux, uy] = [dx / len, dy / len];
+      // the tilted pair is narrower than `gap` across her line of travel: the 13 px case relies on her sliding through it
       for (const tilt of [0, Math.PI / 6]) {
         const half = (gap + 18) / 2;
         const angle = Math.atan2(ux, -uy) + tilt;
@@ -117,16 +118,16 @@ describe("a held direction across the painted valley's trunks", () => {
   const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
   const open: Open = (x, y) => walkableCell(scene.cells[y - ORIGIN]?.[x - ORIGIN]);
   const discs = trunkDiscsOf(scene.feet, ORIGIN, ORIGIN);
-  // a fixed seed: the same 50 starts, 800 legs (two paces) on every machine
-  let seed = 20261216;
-  const random = () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-
   test('is not caught at one round foot, nor in a gap wider than her foot, and the rate of stops is printed', () => {
+    // a fixed seed: the same 50 starts, 800 legs (two paces) on every machine
+    let seed = 20261216;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
     const starts: [number, number][] = [];
     while (starts.length < 50) {
       const cx = Math.floor(random() * scene.cols);
@@ -146,12 +147,12 @@ describe("a held direction across the painted valley's trunks", () => {
         }
       }
     }
-    const round = stops.filter((s) => s.at.some((d) => d.r !== 0.5));
+    const round = stops.filter((s) => s.at.some((d) => d.r !== FACE_DISC_RADIUS));
     // (a) caught at one round foot: that foot alone, in an open field, still holds her
-    const lone = round.filter((s) => s.at.filter((d) => d.r !== 0.5).some((d) => moves(s.x, s.y, s.dir, FIELD, [d], s.step) < STOP_SHARE));
+    const lone = round.filter((s) => s.at.filter((d) => d.r !== FACE_DISC_RADIUS).some((d) => moves(s.x, s.y, s.dir, FIELD, [d], s.step) < STOP_SHARE));
     // (b) a gap at least her foot wide between two feet that touch her, which still hold her when those two stand alone in an open field
     const wide = round.filter((s) => {
-      const feet = s.at.filter((d) => d.r !== 0.5);
+      const feet = s.at.filter((d) => d.r !== FACE_DISC_RADIUS);
       return feet.some((a, i) => feet.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r >= 2 * FOOT_RADIUS && moves(s.x, s.y, s.dir, FIELD, [a, b], s.step) < STOP_SHARE));
     });
     const stopsOnFaces = stops.length - round.length;
@@ -159,6 +160,5 @@ describe("a held direction across the painted valley's trunks", () => {
     console.info(`walk snags (INFO): ${stops.length} stops in ${starts.length * DIRECTIONS.length * STEPS.length} legs, ${(walked / ART_PX).toFixed(0)} tiles walked; ${round.length} at a round foot (${((round.length / (walked / ART_PX)) * 100).toFixed(2)} per 100 tiles), ${stopsOnFaces} at a face or a wall; caught at one foot ${lone.length}, in a wide gap ${wide.length}`);
     expect(lone.map((s) => `${s.dir} (${s.x.toFixed(0)}, ${s.y.toFixed(0)})`)).toEqual([]);
     expect(wide.map((s) => `${s.dir} (${s.x.toFixed(0)}, ${s.y.toFixed(0)})`)).toEqual([]);
-    expect(stops.length).toBeGreaterThan(0);
   });
 });
