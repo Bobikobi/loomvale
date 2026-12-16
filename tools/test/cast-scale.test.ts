@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, KIT_ART_PX } from '../../game/src/contact.js';
+import { BODY_ART_PX, CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath, isCreaturePath, isFigurePath } from '../../game/src/contact.js';
 import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { DRAW_STEP } from '../../game/src/view.js';
 import { readPng } from '../src/pngcache.js';
-import { buildCast, CAST_SCALE, cutHeightOf, densityFor, inCast, opaqueHeight, opaqueWidth, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
+import { buildCast, CAST_SCALE, cutHeightOf, densityFor, factorOf, inCast, opaqueHeight, opaqueWidth, overlayOf, type CastSprite } from '../src/kit/cast-scale.js';
 
 /** the cast step's overlay for one kit sheet copied into a fresh public folder */
 function castOne(ref: string, url: string, s: Omit<CastSprite, 'url'>): ReturnType<typeof buildCast>['overlay'][string] {
@@ -23,23 +23,38 @@ function castOne(ref: string, url: string, s: Omit<CastSprite, 'url'>): ReturnTy
   }
 }
 
-describe('the cast factor (the owner, 07.12: the kit one to one, the figure at 67)', () => {
+describe('the cast factor (the owner, 07.12: the kit one to one; 16.12: the figure at 50, a person\'s body at 50/67 of its sheet)', () => {
   test('is one art pixel a sheet pixel: a whole number of device pixels wherever the painting\'s own pixel is one', () => {
     expect(CAST_SCALE).toBe(KIT_ART_PX);
     expect(KIT_ART_PX).toBe(1);
     expect(DRAW_STEP * KIT_ART_PX).toBe(DRAW_STEP);
     expect(densityFor(KIT_ART_PX)).toBe(4);
   });
-  test('the adult stands 67 art px, the height the yardstick says', () => {
-    expect(FIGURE_ART_H).toBe(67);
-    expect(FIGURE_DRAWN_ART_H * KIT_ART_PX).toBe(FIGURE_ART_H);
+  test('the adult stands 50 art px, the height the yardstick says, from a native 67 at the body\'s factor', () => {
+    expect(FIGURE_ART_H).toBe(50);
+    expect(FIGURE_NATIVE_ART_H).toBe(67);
+    expect(BODY_ART_PX).toBeCloseTo(50 / 67, 12);
+    expect(FIGURE_DRAWN_ART_H).toBe(FIGURE_ART_H);
+    expect(Math.round(FIGURE_NATIVE_ART_H * KIT_ART_PX * BODY_ART_PX)).toBe(FIGURE_ART_H);
+  });
+  test('a person\'s body (human, elf, skeleton: walk, clips, dresses) follows the body\'s factor; a creature follows it too (the manager, 16.12: the 06.12 ratio back); a prop, an item and the hand-cut people do not through it', () => {
+    for (const ref of ['core/base-kit:chars/human_down', 'core/base-kit:chars/human_hit_front', 'core/base-kit:chars/elf_left', 'core/base-kit:chars/skeleton_up', 'core/base-kit:chars/human_reed-walker_left']) expect(factorOf(ref), ref).toBeCloseTo(BODY_ART_PX, 12);
+    for (const ref of ['core/base-kit:creatures/roe_walk_left', 'core/base-kit:creatures/wolf_idle_front', 'core/base-kit:creatures/trout_swim_left']) expect(factorOf(ref), ref).toBeCloseTo(BODY_ART_PX, 12);
+    for (const ref of ['core/base-kit:props/tree_oak', 'core/base-kit:items/apple', 'core/base-kit:chars/elder', 'core/base-kit:chars/trader']) expect(factorOf(ref), ref).toBe(CAST_SCALE);
+    expect(isBodyPath('chars/human_down')).toBe(true);
+    expect(isBodyPath('creatures/human_like')).toBe(false);
+    expect(isCreaturePath('creatures/roe_walk_left')).toBe(true);
+    expect(isCreaturePath('chars/human_down')).toBe(false);
+    // the figures drawn smooth at the screen's pixels (the owner's pick of 16.12): bodies, creatures, the town's two; never a prop or an item
+    for (const f of ['chars/human_down', 'chars/elf_left', 'chars/skeleton_up', 'creatures/roe_walk_left', 'chars/elder', 'chars/elder_blink', 'chars/trader_blink']) expect(isFigurePath(f), f).toBe(true);
+    for (const f of ['props/tree_oak', 'items/apple', 'tiles/grass', 'chars/player_down']) expect(isFigurePath(f), f).toBe(false);
   });
   test('the town\'s people grew with the figure: each keeps the ratio picked on 07.12 (elder 46, trader 50 beside an adult of 50.25)', () => {
     for (const [ref, picked] of [['chars/elder', 46], ['chars/elder_blink', 46], ['chars/trader', 50], ['chars/trader_blink', 50]] as const) {
       expect(CAST_OBJECT_ART_H[ref]! / (FIGURE_DRAWN_ART_H * KIT_ART_PX), ref).toBeCloseTo(picked / 50.25, 12);
     }
-    expect(CAST_OBJECT_ART_H['chars/trader']).toBeCloseTo(66.667, 3);
-    expect(CAST_OBJECT_ART_H['chars/elder']).toBeCloseTo(61.333, 3);
+    expect(CAST_OBJECT_ART_H['chars/trader']).toBeCloseTo(49.751, 3);
+    expect(CAST_OBJECT_ART_H['chars/elder']).toBeCloseTo(45.771, 3);
   });
 });
 
@@ -57,7 +72,7 @@ describe('a kit picture is never reduced again on a painted land', () => {
     for (const [ref, o] of Object.entries(generated)) {
       if (cutHeightOf(ref) !== undefined) continue;
       follow++;
-      expect(o.density, ref).toBeCloseTo(4 / KIT_ART_PX, 12);
+      expect(o.density, ref).toBeCloseTo(4 / factorOf(ref), 12);
     }
     expect(follow).toBeGreaterThan(300);
   });
@@ -80,7 +95,7 @@ describe('a kit picture is never reduced again on a painted land', () => {
     const ref = Object.keys(generated).find((r) => r.endsWith('chars/human_idle_front'))!;
     const was = { url: 'kit/x/idle.png', w: 128, h: 128, frames: 17, density: 4, clip: { anchor: [64, 99], fit_permille: 698 } };
     const out = castScaled({ [ref]: was } as unknown as Parameters<typeof castScaled>[0]) as unknown as Record<string, typeof was>;
-    expect(out[ref]).toEqual({ ...was, density: 4 / KIT_ART_PX });
+    expect(out[ref]).toEqual({ ...was, density: 4 / (KIT_ART_PX * BODY_ART_PX) });
   });
 });
 
@@ -159,12 +174,13 @@ describe('a find on the ground is no more than half the berry bush wide (contact
 });
 
 describe('the adult the kit draws', () => {
-  test('is the 67 FIGURE_DRAWN_ART_H says: the human idle front clip, 96 rows at fit 0.698', () => {
+  test('is the 67 FIGURE_NATIVE_ART_H says at the sheet\'s own pixels (the human idle front clip, 96 rows at fit 0.698) and the 50 FIGURE_DRAWN_ART_H says on a painted land', () => {
     const png = readPng(fileURLToPath(new URL('../../content/kit/core/chars/human_idle_front.png', import.meta.url)));
     let lo = 128;
     let hi = -1;
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (png.data[(y * png.width + x) * 4 + 3]! > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    expect(Math.round((hi - lo + 1) * 0.698)).toBe(FIGURE_DRAWN_ART_H);
+    expect(Math.round((hi - lo + 1) * 0.698)).toBe(FIGURE_NATIVE_ART_H);
+    expect(Math.round((hi - lo + 1) * 0.698 * BODY_ART_PX)).toBe(FIGURE_DRAWN_ART_H);
   });
 });
 
@@ -202,7 +218,7 @@ describe('the people still drawn at 16 px, on a painted land', () => {
     // the elder and the trader are rich sheets now, so the 16 px sample is a person of a test's own
     const bundle = { 'core/base-kit:chars/old_sample': was, 'core/base-kit:chars/trader': rich };
     const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0], { 'core/base-kit:chars/old_sample': 21, 'core/base-kit:chars/trader': 23 }) as unknown as Record<string, { stand_fit_permille?: number }>;
-    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(798);
+    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(595);
     expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
     expect(was).not.toHaveProperty('stand_fit_permille');
   });

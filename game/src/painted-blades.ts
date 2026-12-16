@@ -25,8 +25,8 @@ import {
   faceFloor,
   crossesMark,
   footEdge,
-  hideLimit,
   hash,
+  creatureCapH,
   hideShareOf,
   isFoliageColour,
   isWoodColour,
@@ -35,9 +35,11 @@ import {
   meets,
   occluderOf,
   pieceRgba,
+  anySet,
   pieceTops,
   poolsOf,
   restFrame,
+  satOf,
   type BladesData,
   type Occluder,
   type Pools,
@@ -197,7 +199,9 @@ export class PaintedBlades {
   private occSig = '';
   private occV = 0;
   private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
-  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array } | null>();
+  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array; sat?: Int32Array } | null>();
+  /** the rectangle `placed` asks each sprite's bounds into, one for all */
+  private readonly box = new Phaser.Geom.Rectangle();
   private thingsAt = -1e9;
   private range = '';
   private tint = 0xffffff;
@@ -239,6 +243,8 @@ export class PaintedBlades {
 
   /** The sprouts' sheet, once the scene exists. (x, y) is the land's origin in world px. */
   build(world: World, x: number, y: number): void {
+    // the origin may move: no kept footing answer is for this ground
+    this.meadowV++;
     this.world = world;
     this.x = x;
     this.y = y;
@@ -256,6 +262,7 @@ export class PaintedBlades {
 
   /** The meadow's mask or a shadow arrived: the cells made so far are made again. */
   refresh(): void {
+    this.meadowV++;
     for (const b of this.live) this.drop(b);
     this.live.length = 0;
     this.cells.clear();
@@ -507,6 +514,8 @@ export class PaintedBlades {
     for (const b of this.cells.values()) if (b) this.live.push(b);
   }
 
+  private readonly thingOfSprite = new WeakMap<object, Thing>();
+
   /** A sprite's feet and height in scene px, by the alpha of its frame (the last twelve rows give the feet's width), the way the trial measured it. */
   private thingOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Thing | undefined {
     const f = a.frame;
@@ -553,16 +562,57 @@ export class PaintedBlades {
     if (m.y1 < 0) return undefined;
     let l = m.l;
     let r = m.r;
-    let [wl, wr] = [m.wl, m.wr];
-    if (a.flipX) [l, r, wl, wr] = [f.cutWidth - 1 - m.r, f.cutWidth - 1 - m.l, f.cutWidth - 1 - m.wr, f.cutWidth - 1 - m.wl];
+    let wl = m.wl;
+    let wr = m.wr;
+    if (a.flipX) {
+      l = f.cutWidth - 1 - m.r;
+      r = f.cutWidth - 1 - m.l;
+      wl = f.cutWidth - 1 - m.wr;
+      wr = f.cutWidth - 1 - m.wl;
+    }
     const left = a.x - a.originX * a.displayWidth;
     const top = a.y - a.originY * a.displayHeight;
     const s = Math.abs(a.scaleX);
-    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, body: { ax: (left + ((wl + wr + 1) / 2) * s - this.x) * this.art, hw: (wr - wl + 1) * s * (this.art / 2) }, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
+    // one record per sprite, written over each look (a look is used before the next one of the same sprite is asked for)
+    let t = this.thingOfSprite.get(a);
+    if (!t) {
+      t = { ax: 0, ay: 0, hw: 0, h: 0, on: true, body: { ax: 0, hw: 0 } };
+      this.thingOfSprite.set(a, t);
+    }
+    t.ax = (left + ((l + r + 1) / 2) * s - this.x) * this.art;
+    t.ay = (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art;
+    t.hw = (r - l + 1) * s * (this.art / 2);
+    t.h = (m.y1 - m.y0 + 1) * s * this.art;
+    t.on = true;
+    const body = t.body!;
+    body.ax = (left + ((wl + wr + 1) / 2) * s - this.x) * this.art;
+    body.hw = (wr - wl + 1) * s * (this.art / 2);
+    if (m.face !== undefined) t.faceH = m.face * Math.abs(a.scaleY) * this.art;
+    else delete t.faceH;
+    return t;
   }
 
-  private footing(t: Thing): boolean {
-    return [[-t.hw / 2, 0], [t.hw / 2, 0], [0, 0], [0, -3], [0, 2]].filter(([dx, dy]) => this.host.meadow(t.ax + dx!, t.ay + dy!)).length >= 3;
+  /** the answer of `footing` for a sprite that has not moved, kept while the meadow's mask stands as it was (`meadowV`) */
+  private footOf = new WeakMap<object, { ax: number; ay: number; hw: number; v: number; on: boolean }>();
+  private meadowV = 0;
+
+  /** Whether three of the five places under a thing's feet are meadow. No lists made; the last places are not asked once three are in or three are out (the answer is the same). */
+  private footing(t: Thing, of?: object): boolean {
+    const had = of && this.footOf.get(of);
+    if (had && had.v === this.meadowV && had.ax === t.ax && had.ay === t.ay && had.hw === t.hw) return had.on;
+    const host = this.host;
+    const half = t.hw / 2;
+    let yes = 0;
+    let no = 0;
+    for (let k = 0; k < 5 && yes < 3 && no < 3; k++) {
+      const x = k === 0 ? t.ax - half : k === 1 ? t.ax + half : t.ax;
+      const y = k === 3 ? t.ay - 3 : k === 4 ? t.ay + 2 : t.ay;
+      if (host.meadow(x, y)) yes++;
+      else no++;
+    }
+    const on = yes >= 3;
+    if (of) this.footOf.set(of, { ax: t.ax, ay: t.ay, hw: t.hw, v: this.meadowV, on });
+    return on;
   }
 
   private rgbaOf = new Map<string, Uint8ClampedArray | null>();
@@ -635,7 +685,15 @@ export class PaintedBlades {
       const lying = this.rule && this.lying(a);
       const stands = this.rule && !lying && this.stands(a);
       const feet: [number, number, number][] = [];
+      const sat = satOf(m);
       occ = occluderOf(gx, gy, gw, gh, (i, j) => {
+        // the 81 samples of the cell all lie in one rectangle of the mask: where it holds no set px (most cells round the thing) none of them can hit
+        let u0 = Math.floor(((gx + i + (-3 + 0.5) / 3 - left) / sw) * m.w);
+        let u1 = Math.floor(((gx + i + (5 + 0.5) / 3 - left) / sw) * m.w);
+        if (a.flipX) [u0, u1] = [m.w - 1 - u1, m.w - 1 - u0];
+        const v0 = Math.floor(((gy + j + (-3 + 0.5) / 3 - top) / sh) * m.h);
+        const v1 = Math.floor(((gy + j + (5 + 0.5) / 3 - top) / sh) * m.h);
+        if (!anySet(sat, m.w, m.h, u0, v0, u1, v1)) return false;
         for (let sj = -3; sj <= 5; sj++) for (let si = -3; si <= 5; si++) {
           let u = Math.floor(((gx + i + (si + 0.5) / 3 - left) / sw) * m.w);
           const v = Math.floor(((gy + j + (sj + 0.5) / 3 - top) / sh) * m.h);
@@ -684,7 +742,7 @@ export class PaintedBlades {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
       if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
-      const b = a.getBounds();
+      const b = a.getBounds(this.box);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
@@ -756,7 +814,7 @@ export class PaintedBlades {
       const t = this.thingOf(a);
       if (!t) continue;
       all.push(a);
-      t.on = this.footing(t);
+      t.on = this.footing(t, a);
       if (t.on) near_.push([Math.hypot(t.ax - near, t.ay - nearY), a]);
     }
     this.creatures = all;
@@ -930,12 +988,12 @@ export class PaintedBlades {
         this.skirts.set(a, undefined);
         continue;
       }
-      th.on = this.footing(th);
+      th.on = this.footing(th, a);
       const share = hideShareOf(a.texture.key);
       const dc = a.depth - th.ay / this.art;
       if (a.visible) near.push({ th, dc, large: share >= HIDE_SHARE.large });
       // the grass hides up to the kind's share, and where the face hangs low (a wolf that looks at the player) no further than lies under the muzzle, a pixel less for the blades' tips
-      const capH = hideLimit(th.h, share, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
+      const capH = creatureCapH(a.texture.key, th.h, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
       const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
       const e = show ? this.edgeFor(th, capH) : undefined;
       this.skirts.set(a, e ? { ...e, cap: th.ay - capH } : undefined);
@@ -944,7 +1002,7 @@ export class PaintedBlades {
       if (!a.active || !a.visible || this.tracked.includes(a)) continue;
       const th = this.thingOf(a);
       if (!th) continue;
-      th.on = this.footing(th);
+      th.on = this.footing(th, a);
       near.push({ th, dc: a.depth - th.ay / this.art, large: false });
     }
     const ms = performance.now() - t0;

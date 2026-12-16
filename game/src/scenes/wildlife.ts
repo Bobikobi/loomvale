@@ -13,6 +13,7 @@ import { T } from '../config';
 import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
 import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildSheet, wildRuns, wildSplitSheets, wildTurnDir } from '../wild-view';
+import { atDevice, CARDS, type Chaser, chase, moving, viewDir, walkCap } from '../wild-motion';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -25,7 +26,16 @@ interface Drawn {
   turn?: WildTurn;
   ease?: WildEased & { t: number };
   caster?: Caster;
+  /** the drawn body's chase of the kernel's place (wild-motion.ts), for the kinds it is on for */
+  body?: Chaser;
+  /** the scene clock the body was last stepped at */
+  bodyAt?: number;
+  /** the kernel's interpolated place the body chased this frame, in tiles: what the leash is held against (a test and the clip log read it) */
+  aim?: [number, number];
 }
+
+/** The kinds whose drawn body follows its card (wild-motion.ts): the rest keep the kernel's place as it is. Each kind joins when its clip has passed the gate. */
+export const MOTION_ON: ReadonlySet<string> = typeof location !== 'undefined' && /[?&]motion=off\b/.test(location.search) ? new Set() : new Set(['core/hare', 'core/roe']);
 
 type Look = { sheets: true; first: string; flightLeadMs: number } | { still: string };
 
@@ -55,13 +65,15 @@ export class WildLife {
     /** registers a new image as a walking caster of the shadow layer */
     private readonly onSprite: (spr: Phaser.GameObjects.Sprite) => Caster | undefined,
     private readonly drawnFlight = true,
+    /** the tiles a walking animal never enters (painted-wild.ts), when the land is a painted one */
+    private readonly shut?: readonly number[],
   ) {
-    this.world = wildWorld(b);
+    this.world = wildWorld(b, shut);
   }
 
   /** A new session or a load: the world starts again at its anchors, which is what a long gap gives anyway. */
   reset(): void {
-    this.world = wildWorld(this.b);
+    this.world = wildWorld(this.b, this.shut);
     for (const d of this.drawn.values()) this.hide(d);
   }
 
@@ -99,13 +111,26 @@ export class WildLife {
         d.caster = this.onSprite(spr);
       }
       const drawn = wildDrawnAt(a, tick);
-      const pose = wildPose(a, drawn, tick);
+      let pose = wildPose(a, drawn, tick);
+      let view: Dir | undefined;
+      const card = MOTION_ON.has(a.kind) ? CARDS[a.kind] : undefined;
+      if (card) {
+        // the body chases the kernel's place (held within half a tile of it); while it still moves it shows a walk, facing where it heads
+        // a walk is never drawn faster than the kind's paws hold the ground (a run, a flight, has no planted step to hold)
+        const walking = a.c.state !== 'FLEE' && !wildRuns(drawn.tiles, this.b.params.walk_step_ms);
+        d.body = chase(d.body, pose.at, d.bodyAt === undefined ? 0 : now - d.bodyAt, card, undefined, walking ? walkCap(a.kind) : undefined);
+        d.bodyAt = now;
+        d.aim = [pose.at[0], pose.at[1]];
+        const run = moving(d.body);
+        view = run ? (d.dir = viewDir(d.body.heading, d.dir)) : undefined;
+        pose = { ...pose, at: d.body.at, pose: run && pose.pose === 'idle' ? 'walk' : pose.pose, ...(run ? { heading: [Math.cos(d.body.heading), Math.sin(d.body.heading)] as [number, number] } : {}) };
+      } else d.body = undefined;
       const x = (pose.at[0] + 0.5) * T;
       const y = (pose.at[1] + 1) * T;
       let dip = pose.pose === 'lowered';
-      d.spr.setDepth(Math.round((drawn.at[1] + 1) * T));
-      if ('sheets' in look) dip = this.dress(d, a.kind, a.c, pose, drawn, a.last, tick, now, look.flightLeadMs);
-      else d.spr.setPosition(Math.round(x), Math.round(y + (dip ? 0.75 : 0)));
+      d.spr.setDepth(Math.round((pose.at[1] + 1) * T));
+      if ('sheets' in look) dip = this.dress(d, a.kind, a.c, pose, drawn, a.last, tick, now, look.flightLeadMs, view);
+      else d.spr.setPosition(atDevice(x, this.scene.cameras.main.zoom), atDevice(y + (dip ? 0.75 : 0), this.scene.cameras.main.zoom));
       setRel(d.spr, 1, dip ? 0.91 : 1);
       d.spr.setVisible(true);
     }
@@ -181,7 +206,7 @@ export class WildLife {
    * and has no sheet for it.
    */
   private dress(d: Drawn, kind: string, c: Pick<Creature, 'id' | 'state'>, pose: ReturnType<typeof wildPose>, path: ReturnType<typeof wildDrawnAt>,
-    last: number, tick: number, now: number, flightLeadMs: number): boolean {
+    last: number, tick: number, now: number, flightLeadMs: number, view?: Dir): boolean {
     const sprites = this.b.sprites as CreatureSprites;
     if (isWildBird(kind)) {
       d.flight = wildFlightAt(d.flight, c.state, last, path, tick, now, flightLeadMs, (heading) => {
@@ -189,7 +214,8 @@ export class WildLife {
         return stand ? BIRD_HEIGHT[kind][stand.view] * baseScale(stand.key) : 0;
       });
     }
-    const walkDir = viewOfHeading(pose.heading, d.dir)?.dir ?? d.dir;
+    // a body the chaser moves shows the view its own heading gives; any other takes the step it walks along
+    const walkDir = view ?? viewOfHeading(pose.heading, d.dir)?.dir ?? d.dir;
     // a bird turns to its flight's way through the side view, never in one frame (a standing bird facing away takes off facing the other way)
     if (!d.flight) {
       d.turn = undefined;
@@ -232,8 +258,9 @@ export class WildLife {
     d.stride = step ? strideOn(d.stride, [x, y], now, step, baseOf(d.spr)) : undefined;
     const frame = d.stride ? creatureFrame(d.stride.poses * found.frame_ms, found) : creatureFrame(elapsed, { ...found, frame_ms: found.frame_ms * quick });
     d.spr.setFrame(frame).setFlipX(found.flip);
-    // a quarter of a world unit is one art pixel: a creature's image is placed on that grid; a bird flies free of it, at the screen's pixel
-    const at4 = (v: number) => wildGridPx(v, !!flight || !!d.ease);
+    // the place is free at the screen's pixel (the owner, 15.12: free motion); the drawing stays on the art grid. A bird in flight, and settling from it, is placed unrounded
+    const zoom = this.scene.cameras.main.zoom;
+    const at4 = (v: number) => (flight || d.ease ? wildGridPx(v, true) : atDevice(v, zoom));
     const bodyX = at4(creatureX(x, found, baseOf(d.spr)));
     if (flight) {
       const height = wildFlightLift(d.flight, tick, now, flightLeadMs, flight.frame_ms);

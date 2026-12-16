@@ -33,6 +33,11 @@ export class ShadeCopies<T> {
     return data;
   }
 
+  /** the copy held, whatever its age, or none: nothing is read */
+  peek(unit: string): T | undefined {
+    return this.of.get(unit)?.data;
+  }
+
   /** the copy held, whatever its age; read now only when there is none */
   held(unit: string, drawn: number, now: number, read: () => T): T {
     const c = this.of.get(unit);
@@ -418,13 +423,33 @@ export function isWoodColour(r: number, g: number, b: number): boolean {
  * The most of a creature's body the grass may hide, by kind (share of the body's drawn height, 0 to 1): a hare or a sparrow is small, so tall grass up to the mask's edge would swallow it and its pose
  * (alert, graze) would stop reading; a roe and a wolf are tall enough to stand in it. The walker is not capped (the owner's bar for her is the solid hide of 11 art px in tall grass).
  */
-export const HIDE_SHARE = { small: 0.35, medium: 0.45, large: 0.5 } as const;
+export const HIDE_SHARE = { small: 0.35, bird: 0.4, medium: 0.45, large: 0.5 } as const;
 
-/** The share of a creature kit key's body the grass may hide: small (sparrow, crow, hare), large (roe, wolf, lynx), medium otherwise. */
+/** The share of a creature kit key's body the grass may hide: bird (sparrow, crow), small (hare), large (roe, wolf, lynx), medium otherwise. */
 export function hideShareOf(key: string): number {
-  if (/creatures\/(sparrow|crow|hare)/.test(key)) return HIDE_SHARE.small;
+  if (isSmallBird(key)) return HIDE_SHARE.bird;
+  if (/creatures\/hare/.test(key)) return HIDE_SHARE.small;
   if (/creatures\/(roe|wolf)|lynx/.test(key)) return HIDE_SHARE.large;
   return HIDE_SHARE.medium;
+}
+
+/**
+ * Whether a creature's hide stops under its face (`faceFloor`, `hideLimit`): the wolf's and the roe's low muzzle must stay above the grass. A sparrow or a crow is a round body on two thin legs
+ * whose eye is near its top, and the face rule reads the whole of it as face (a front sparrow: 1 of 9 art px may be hidden), so its feet and lower belly never met the grass and it stood
+ * on top of the field (the owner, 16.12). The bird's own share caps it alone.
+ */
+export function hasFaceLimit(key: string): boolean {
+  return !isSmallBird(key);
+}
+
+/** A sparrow or a crow (any pose or view of the kit's creatures): the one list the bird tier of the hide, the face cap and the contact line (`?birdcontact`) all read. */
+export function isSmallBird(key: string): boolean {
+  return /creatures\/(sparrow|crow)(_|$)/.test(key);
+}
+
+/** The most of a creature's body the blades may hide, art px: its kind's share of its height, and under its face only where the kind has a face limit (`faceH` is the muzzle's reach down the body). */
+export function creatureCapH(key: string, bodyH: number, faceH: number | undefined): number {
+  return hideLimit(bodyH, hideShareOf(key), faceH === undefined || !hasFaceLimit(key) ? undefined : faceH);
 }
 
 /** How far below the eyes a face may run, as a share of its width at the eyes: a wolf's muzzle is a third of its head, so a neck or a chest is not the face. */
@@ -597,4 +622,31 @@ export function maskRows(tips: ArrayLike<number>, x0: number, left: number, sx: 
 /** Whether a colour (0-255 per channel) is foliage: a green that leads red and blue clearly. A trunk, a stone and a post are not. */
 export function isFoliageColour(r: number, g: number, b: number): boolean {
   return g >= 60 && g > r * 1.08 && g > b * 1.2;
+}
+
+/** A mask's summed table: the count of set px in the rectangle from the corner to each px, one row and one column wider than the mask (made once, kept on the mask). */
+export function satOf(m: { w: number; h: number; d: Uint8Array; sat?: Int32Array }): Int32Array {
+  if (m.sat) return m.sat;
+  const W = m.w + 1;
+  const t = new Int32Array(W * (m.h + 1));
+  for (let y = 0; y < m.h; y++) {
+    let row = 0;
+    for (let x = 0; x < m.w; x++) {
+      row += m.d[y * m.w + x] === 1 ? 1 : 0;
+      t[(y + 1) * W + x + 1] = (t[y * W + x + 1] ?? 0) + row;
+    }
+  }
+  m.sat = t;
+  return t;
+}
+
+/** Whether the mask holds a set px in the rectangle u0..u1, v0..v1 (inclusive, clipped to the mask). */
+export function anySet(t: Int32Array, w: number, h: number, u0: number, v0: number, u1: number, v1: number): boolean {
+  const a = Math.max(0, u0);
+  const b = Math.max(0, v0);
+  const c = Math.min(w - 1, u1);
+  const d = Math.min(h - 1, v1);
+  if (a > c || b > d) return false;
+  const W = w + 1;
+  return (t[(d + 1) * W + c + 1] ?? 0) - (t[b * W + c + 1] ?? 0) - (t[(d + 1) * W + a] ?? 0) + (t[b * W + a] ?? 0) > 0;
 }

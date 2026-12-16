@@ -14,6 +14,7 @@
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
 import { untorched } from './held-torch';
+import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
@@ -1172,6 +1173,8 @@ export class PaintedMount {
   private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray | Uint8Array; w: number; s: number; a: number }>();
   /** reads the sheets for the grass off the main thread (shade-worker.ts); none where the browser has no workers, or with `?hold=noshadeworker`: they are read here */
   private shadeReader?: Worker;
+  /** the unit the last thread's shade was read in */
+  private shadeUnit?: { tiles: unknown; u: { x: number; y: number; w: number; h: number; ux: number; uy: number }; key: string };
   /** a reader that failed is not started again by the next rebuild */
   private shadeReaderFailed = false;
   /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
@@ -1227,12 +1230,23 @@ export class PaintedMount {
   /** how much of the sun a shadow takes at a scene px, 0 to 1: the shadows' own copy of the unit, as the ground cover reads it (sampleShadeUnits) */
   private bladeShadeOf(sx: number, sy: number): number {
     const cast = this.world.cast;
-    const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
-    const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
-    if (!cast || !u || !tex) return 0;
-    const read = () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w, s: 4, a: 3 });
-    const key = `${u.ux},${u.uy}`;
-    const c = this.shadeReader ? this.bladeShade.held(key, this.waterShadeAt, performance.now(), read) : this.bladeShade.get(key, this.waterShadeAt, performance.now(), read);
+    // the threads of a chunk lie in one unit nearly always: the last one found is tried first, with its key
+    const tiles = this.tiles;
+    let at = this.shadeUnit;
+    if (!at || at.tiles !== tiles || !(sx >= at.u.x && sx < at.u.x + at.u.w && sy >= at.u.y && sy < at.u.y + at.u.h)) {
+      const found = tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
+      at = this.shadeUnit = found && { tiles, u: found, key: `${found.ux},${found.uy}` };
+    }
+    const u = at?.u;
+    const key = at?.key;
+    const tex = key && this.waterUnits.get(key)?.shade;
+    if (!cast || !u || !key || !tex) return 0;
+    const c =
+      (this.shadeReader && this.bladeShade.peek(key)) ||
+      (() => {
+        const read = () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w, s: 4, a: 3 });
+        return this.shadeReader ? this.bladeShade.held(key, this.waterShadeAt, performance.now(), read) : this.bladeShade.get(key, this.waterShadeAt, performance.now(), read);
+      })();
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;
@@ -5216,6 +5230,8 @@ export class PaintedMount {
     const mx = sx;
     const my = foot - (SEE_LOCAL.figH * fk) / 2 / ART;
     const step = delta * SEE_LOCAL.perMs;
+    // the box her sampled points lie in: a piece whose frame it cannot reach skips the per-point test (see-box.ts: the same answer, 0 points)
+    const box = pointBox(pts);
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < sprites.length + woods.length; k++) {
@@ -5227,7 +5243,8 @@ export class PaintedMount {
       const oh = o ? o.h : this.woods!.sizeOf(s)[1];
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
-      if (s.visible && s.depth > p.depth) {
+      const touches = boxReaches(box, left, top, ow, oh, ART);
+      if (touches && s.visible && s.depth > p.depth) {
         let n = 0;
         for (const [px, py] of pts) {
           let lx = Math.floor((px - left) * ART);

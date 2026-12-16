@@ -27,6 +27,24 @@ const HELD_MS = 900;
 /** Among the valley's trunks one step aside and back is a way round: two reversals. A tremble turns every frame or two, so it passes that at once. */
 const WIGGLE = 2;
 
+/**
+ * The default run walks a fixed sample of the valley's sites so that it ends inside the test's 120 s; `TREMBLE_FULL=1` walks every one (the carried walk map has over a thousand: about 8 minutes).
+ * The sample is the same on every run: a seeded shuffle, so a disc added by a later cut changes it only where the sites change.
+ */
+const FULL = process.env.TREMBLE_FULL === '1';
+const SAMPLE = 250;
+function sample<T>(sites: readonly T[], count: number): T[] {
+  let seed = 1216;
+  const next = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const order = sites.map((site, i) => [next(), i, site] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return order.slice(0, count).map(([, , site]) => site);
+}
+
 /** How often, in the last third of a held walk, a frame's move points back against the move before it. */
 function reversals(x: number, y: number, deg: number, clock: readonly number[], open: Open, discs: readonly Disc[]): number {
   const w = new Walker();
@@ -121,10 +139,14 @@ describe('no trembling between trunks', () => {
     expect(pairs.length).toBeGreaterThan(0);
     expect(walled.length).toBeGreaterThan(0);
     const found: string[] = [];
-    for (const [cx, cy] of [...pairs, ...walled]) {
+    // A face of discs a few px apart gives a site for every pair of them: sites within 4 px of each other are one walk's worth (the starts beside each site already step 4 px).
+    const seen = new Set<string>();
+    const all = [...pairs, ...walled].filter(([x, y]) => !seen.has(`${Math.round(x / 4)},${Math.round(y / 4)}`) && seen.add(`${Math.round(x / 4)},${Math.round(y / 4)}`));
+    const sites = FULL ? all : sample(all, SAMPLE);
+    for (const [cx, cy] of sites) {
       const near = discs.filter((d) => Math.hypot(d.x - cx, d.y - cy) < 6 * ART_PX);
       found.push(...trembling(cx, cy, open, near, WIGGLE));
     }
     expect(found).toEqual([]);
-  }, 120_000);
+  }, FULL ? 3_600_000 : 120_000);
 });
