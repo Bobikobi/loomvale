@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { BODY_ART_PX, CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath } from '../../game/src/contact.js';
+import { BODY_ART_PX, CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath, isCreaturePath } from '../../game/src/contact.js';
 import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { DRAW_STEP } from '../../game/src/view.js';
 import { readPng } from '../src/pngcache.js';
@@ -37,11 +37,14 @@ describe('the cast factor (the owner, 07.12: the kit one to one; 16.12: the figu
     expect(FIGURE_DRAWN_ART_H).toBe(FIGURE_ART_H);
     expect(Math.round(FIGURE_NATIVE_ART_H * KIT_ART_PX * BODY_ART_PX)).toBe(FIGURE_ART_H);
   });
-  test('a person\'s body (human, elf, skeleton: walk, clips, dresses) follows the body\'s factor; an animal, a prop and the hand-cut people do not through it', () => {
+  test('a person\'s body (human, elf, skeleton: walk, clips, dresses) follows the body\'s factor; a creature follows it too (the manager, 16.12: the 06.12 ratio back); a prop, an item and the hand-cut people do not through it', () => {
     for (const ref of ['core/base-kit:chars/human_down', 'core/base-kit:chars/human_hit_front', 'core/base-kit:chars/elf_left', 'core/base-kit:chars/skeleton_up', 'core/base-kit:chars/human_reed-walker_left']) expect(factorOf(ref), ref).toBeCloseTo(BODY_ART_PX, 12);
-    for (const ref of ['core/base-kit:creatures/roe_walk_left', 'core/base-kit:props/tree_oak', 'core/base-kit:items/apple', 'core/base-kit:chars/elder', 'core/base-kit:chars/trader']) expect(factorOf(ref), ref).toBe(CAST_SCALE);
+    for (const ref of ['core/base-kit:creatures/roe_walk_left', 'core/base-kit:creatures/wolf_idle_front', 'core/base-kit:creatures/trout_swim_left']) expect(factorOf(ref), ref).toBeCloseTo(BODY_ART_PX, 12);
+    for (const ref of ['core/base-kit:props/tree_oak', 'core/base-kit:items/apple', 'core/base-kit:chars/elder', 'core/base-kit:chars/trader']) expect(factorOf(ref), ref).toBe(CAST_SCALE);
     expect(isBodyPath('chars/human_down')).toBe(true);
     expect(isBodyPath('creatures/human_like')).toBe(false);
+    expect(isCreaturePath('creatures/roe_walk_left')).toBe(true);
+    expect(isCreaturePath('chars/human_down')).toBe(false);
   });
   test('the town\'s people grew with the figure: each keeps the ratio picked on 07.12 (elder 46, trader 50 beside an adult of 50.25)', () => {
     for (const [ref, picked] of [['chars/elder', 46], ['chars/elder_blink', 46], ['chars/trader', 50], ['chars/trader_blink', 50]] as const) {
@@ -89,7 +92,7 @@ describe('a kit picture is never reduced again on a painted land', () => {
     const ref = Object.keys(generated).find((r) => r.endsWith('chars/human_idle_front'))!;
     const was = { url: 'kit/x/idle.png', w: 128, h: 128, frames: 17, density: 4, clip: { anchor: [64, 99], fit_permille: 698 } };
     const out = castScaled({ [ref]: was } as unknown as Parameters<typeof castScaled>[0]) as unknown as Record<string, typeof was>;
-    expect(out[ref]).toEqual({ ...was, density: 4 / KIT_ART_PX });
+    expect(out[ref]).toEqual({ ...was, density: 4 / (KIT_ART_PX * BODY_ART_PX) });
   });
 });
 
@@ -212,7 +215,7 @@ describe('the people still drawn at 16 px, on a painted land', () => {
     // the elder and the trader are rich sheets now, so the 16 px sample is a person of a test's own
     const bundle = { 'core/base-kit:chars/old_sample': was, 'core/base-kit:chars/trader': rich };
     const out = castScaled({ ...bundle } as unknown as Parameters<typeof castScaled>[0], { 'core/base-kit:chars/old_sample': 21, 'core/base-kit:chars/trader': 23 }) as unknown as Record<string, { stand_fit_permille?: number }>;
-    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(798);
+    expect(out['core/base-kit:chars/old_sample']?.stand_fit_permille).toBe(595);
     expect(out['core/base-kit:chars/trader']?.stand_fit_permille).toBeUndefined();
     expect(was).not.toHaveProperty('stand_fit_permille');
   });

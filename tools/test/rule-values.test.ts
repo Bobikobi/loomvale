@@ -24,7 +24,7 @@ describe('rules.values', () => {
     expect(ruleValueIssues(repo, undefined, { sources: false })).toEqual([
       {
         file: 'docs/build/scale.md', where: 'rules.values:1', level: 'warning',
-        message: 'says "the figure 51 px tall" - current: 50 art px, a person's body at 50/67 of its native sheet (DECISIONS 2026-12-16)',
+        message: 'says "the figure 51 px tall" - current: 50 art px, a person\'s body at 50/67 of its native sheet (DECISIONS 2026-12-16)',
       },
       {
         file: 'docs/build/scale.md', where: 'rules.values:2', level: 'warning',

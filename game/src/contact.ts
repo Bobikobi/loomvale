@@ -59,6 +59,9 @@ export const FIGURE_DRAWN_ART_H = Math.round(FIGURE_NATIVE_ART_H * BODY_ART_PX);
 /** Whether a kit path (`chars/human_down`, no pack prefix) is a person's body: the sheets of the races, which take `BODY_ART_PX`. The elder and the trader are hand-cut and take it through `townPerson`. */
 export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleton)_/.test(path);
 
+/** Whether a kit path is a creature (`creatures/roe_walk`): the animals take `BODY_ART_PX` too, so each keeps its size beside her (the manager's ruling of 16.12: the 06.12 ratio back, x0.746). */
+export const isCreaturePath = (path: string): boolean => /^creatures\//.test(path);
+
 /** A town person's height: picked on 07.12 at a kit factor of 3/4 (hub card people-town-0712b), carried by the kit's factor and the body's (`BODY_ART_PX`, 16.12) so the person keeps their size beside the figure. */
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
 
