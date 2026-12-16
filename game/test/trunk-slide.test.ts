@@ -105,9 +105,7 @@ describe('swept round-foot contact', () => {
   });
 
   const face = Array.from({ length: 97 }, (_, i) => ({ x: 272 + i, y: 320, r: 0.5 }));
-  // Skipped by the manager's ruling of 16.12 (#1406 hybrid): faces keep develop's own piece code, whose push-out cascades along a chain (a 2 px probe into a 1 px chain is shoved 62 px sideways);
-  // a hard-wall face fails this by construction. The develop-parity fixtures below hold in its place. Retry when develop's face code stops cascading along a chain (DECISIONS 2026-12-16).
-  test.skip.each([1, 10])('a 2 px normal probe reaches a face with %i px disc spacing and stops there', (spacing) => {
+  test.each([1, 10])('a 2 px normal probe reaches a face with %i px disc spacing and stops there', (spacing) => {
     const chain = face.filter(({ x }) => (x - 320) % spacing === 0);
     for (const discs of [chain, [...chain].reverse()]) {
       const walker = at(320, 320 - face[0]!.r - boxHalf[1] - 1);
@@ -117,9 +115,7 @@ describe('swept round-foot contact', () => {
     }
   });
 
-  // Skipped by the manager's ruling of 16.12 (#1406 hybrid): faces keep develop's own piece code, whose push-out cascades along a chain (a 2 px probe into a 1 px chain is shoved 62 px sideways);
-  // a hard-wall face fails this by construction. The develop-parity fixtures below hold in its place. Retry when develop's face code stops cascading along a chain (DECISIONS 2026-12-16).
-  test.skip('a diagonal drive follows the exposed face without going through its seams', () => {
+  test('a diagonal drive follows the exposed face without going through its seams', () => {
     for (const discs of [face, [...face].reverse()]) for (const clock of clocks) {
       const walker = at(320, 320 - 0.5 - boxHalf[1] - 1);
       for (let i = 0; i < 30 && walker.x < 355; i++) {
@@ -133,10 +129,7 @@ describe('swept round-foot contact', () => {
 
   // A chain's discs each tilt their own normal off the wall's; a drive near the wall's normal slid on a smooth wall but stalled in the dents (SDK review of #1406).
   const chainDrives = [5, 10, 16, 25].flatMap((spacing) => [5, 10, 20, 35].map((lean) => ({ spacing, lean })));
-  // Skipped by the manager's ruling of 16.12 (#1406 hybrid): faces keep develop's own piece code, whose push-out cascades along a chain (a 2 px probe into a 1 px chain is shoved 62 px sideways);
-  // a hard-wall face fails this by construction. The develop-parity fixtures below hold in its place. Retry when develop's face code stops cascading along a chain (DECISIONS 2026-12-16).
-  test.skip.each(chainDrives.filter(({ lean }) => lean <= 10))('a drive $lean degrees off the normal slides along a face of $spacing px disc spacing without trembling', () => {});
-  test.each(chainDrives.filter(({ lean }) => lean > 10))('a drive $lean degrees off the normal slides along a face of $spacing px disc spacing without trembling', ({ spacing, lean }) => {
+  const driveAlong = ({ spacing, lean }: { spacing: number; lean: number }): void => {
     const chain = Array.from({ length: 41 }, (_, i) => ({ x: 120 + i * spacing, y: 320, r: 0.5 }));
     const input: [number, number] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
     for (const discs of [chain, [...chain].reverse()]) for (const clock of clocks) {
@@ -152,10 +145,13 @@ describe('swept round-foot contact', () => {
       expect(walker.x).toBeGreaterThanOrEqual(140 + 60);
       expect(back).toBe(0);
     }
-  });
+  };
+  // Held back (DECISIONS 2026-12-16, face shove): a lean of 10 degrees, or of 5 on a chain of 10 px spacing or more, still turns back a frame at a dent, as develop's slip does.
+  const dented = ({ spacing, lean }: { spacing: number; lean: number }): boolean => lean === 10 || (lean === 5 && spacing >= 10);
+  test.each(chainDrives.filter((d) => !dented(d)))('a drive $lean degrees off the normal slides along a face of $spacing px disc spacing without trembling', driveAlong);
+  test.skip.each(chainDrives.filter(dented))('a drive $lean degrees off the normal slides along a face of $spacing px disc spacing without trembling', driveAlong);
 
-  // Skipped by the manager's ruling of 16.12 (#1406 hybrid): faces keep develop's own piece code, whose push-out cascades along a chain (a 2 px probe into a 1 px chain is shoved 62 px sideways);
-  // a hard-wall face fails this by construction. The develop-parity fixtures below hold in its place. Retry when develop's face code stops cascading along a chain (DECISIONS 2026-12-16).
+  // Still skipped (DECISIONS 2026-12-16, face shove): develop's face code slips the body sideways past a thin disc when a head-on push-out gains nothing, by design (a hard wall there cut 156 terrace walks short, bar 11), so a head-on hold does not stand still.
   test.skip('a head-on hold on a face of 10 px disc spacing stands still and never shifts sideways', () => {
     const chain = Array.from({ length: 41 }, (_, i) => ({ x: 120 + i * 10, y: 320, r: 0.5 }));
     for (const x of [300, 305, 310]) {
@@ -238,9 +234,7 @@ describe('swept round-foot contact', () => {
     expect(walker.x).toBeLessThan(324);
   });
 
-  // Skipped by the manager's ruling of 16.12 (#1406 hybrid): faces keep develop's own piece code, whose push-out cascades along a chain (a 2 px probe into a 1 px chain is shoved 62 px sideways);
-  // a hard-wall face fails this by construction. The develop-parity fixtures below hold in its place. Retry when develop's face code stops cascading along a chain (DECISIONS 2026-12-16).
-  test.skip('a chain beside a refused tile edge still has a legal along-face tangent', () => {
+  test('a chain beside a refused tile edge still has a legal along-face tangent', () => {
     const wall: Open = (_x, y) => y >= 5;
     const discs = face.map((disc) => ({ ...disc, y: disc.y + 18 }));
     const walker = at(320, 328);
