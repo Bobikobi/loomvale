@@ -46,6 +46,9 @@ export interface FeelLog {
   screen_h_px: number;
   standing_h_art_px: number;
   frames: FeelFrame[];
+  /** per frame, from the recorder (feel-record.ts): WebGL draw calls since the frame before, and the JS heap in bytes (0 where the browser gives none). Read by frame:gate, not a bar of the feel check. */
+  draw_calls?: number[];
+  heap_bytes?: number[];
   inputs: FeelInput[];
   pace_art_px_per_s: number;
   headings?: { t_ms: number; heading_deg: number; facing_deg: number }[];

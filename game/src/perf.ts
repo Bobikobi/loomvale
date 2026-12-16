@@ -9,6 +9,7 @@ import type * as Phaser from 'phaser';
 import { RICH } from './config';
 import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './counters';
 import { FrameTimer, measureRefresh, readDevice, type Device } from './device';
+import { FrameFloor, fpsMode } from './frame-floor';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
 /** How often the overlay redraws, in ms. */
@@ -19,6 +20,8 @@ export interface Perf {
   device: Device;
   effective: Effective;
   timer: FrameTimer;
+  /** the steady-30 fallback (frame-floor.ts): `?fps=60|30|auto` */
+  floor: FrameFloor;
 }
 
 /** Reads the settings and the device, and sets RICH from the preset unless the URL named the groups. Call before the game is made. */
@@ -27,7 +30,8 @@ export function startPerf(query: string, storage: Storage | null): Perf {
   const device = readDevice();
   const effective = resolve(settings, device);
   if (!new URLSearchParams(query).has('rich')) Object.assign(RICH, richOf(effective.quality, motionReduced(settings, phoneAsksReducedMotion())));
-  return { settings, device, effective, timer: new FrameTimer() };
+  // a headless browser is no player's device: the governor stays off there
+  return { settings, device, effective, timer: new FrameTimer(), floor: new FrameFloor(device.headless ? '60' : fpsMode(query)) };
 }
 
 /**
@@ -39,6 +43,8 @@ export const COUNTS_DOOR = { counts: COUNTS, countsDetail, countsReset: () => re
 /** Hands the cap to Phaser's loop; 0 removes the limit. */
 export function applyCap(game: { loop: Pick<Phaser.Game['loop'], 'fpsLimit' | 'setFPSLimit'> }, perf: Perf): void {
   perf.effective = resolve(perf.settings, perf.device);
+  // the floor holds a game that cannot keep 60 to a steady 30 (never raises a cap that is lower already)
+  if (perf.floor.capped && (perf.effective.frameCap === 0 || perf.effective.frameCap > 30)) perf.effective = { ...perf.effective, frameCap: 30 };
   // setFPSLimit restarts a running loop, so it is called only when the limit really changes
   if (game.loop.fpsLimit !== perf.effective.frameCap) game.loop.setFPSLimit(perf.effective.frameCap);
 }
@@ -49,6 +55,10 @@ export function watchPerf(game: Phaser.Game, perf: Perf): void {
   let frames = 0;
   game.events.on('poststep', (_time: number, delta: number) => {
     perf.timer.push(delta);
+    if (perf.floor.push(delta, performance.now())) {
+      console.info(`frame floor: ${perf.floor.capped ? 'cap to a steady 30, 60 is not held' : 'trying 60 again'} (${perf.floor.line})`);
+      applyCap(game, perf);
+    }
     if (++frames !== SETTLE_FRAMES) return;
     perf.device.p50 = perf.timer.p50;
     perf.device.p95 = perf.timer.p95;
@@ -70,7 +80,8 @@ export function showStats(game: Phaser.Game, perf: Perf): void {
     const { device: d, effective: e, timer: t } = perf;
     box.textContent = `fps ${game.loop.actualFps.toFixed(0)}  ms p50 ${t.p50.toFixed(1)} p95 ${t.p95.toFixed(1)}\n`
       + `tier ${d.tier}  screen ${d.refreshHz || '?'} Hz\n`
-      + `preset ${e.quality}  cap ${e.frameCap || 'max'}`
+      + `preset ${e.quality}  cap ${e.frameCap || 'max'}\n`
+      + `floor ${perf.floor.line}`
       + (COUNTS.on ? `\n${countsLine(COUNTS)}` : '');
   }, OVERLAY_MS);
 }
