@@ -330,7 +330,7 @@ export class PaintedPool {
   /** the last shades on the land's grid, by the body's place and frame, the sun and the blur: a flame's step draws the pool again but casts no shadow again */
   private herShades = new Map<string, HerShade | undefined>();
   /** the shadows made, by what makes them (the body's mask, the sun, the blur) and not by where the body stands: a shadow moves with its body unchanged (herShade), so a walk's recurring poses and suns cast once */
-  private readonly herShapes = new Map<string, { mask: Uint8Array; lying: boolean; sh: HerShade | undefined }>();
+  private readonly herShapes = new Map<string, { mask: Uint8Array; lying: boolean; sh: HerShade | undefined; by?: CasterTex; head?: string }>();
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
   private steadySuns: HerLight[] = [];
   private bodyLight: BodyLight | undefined;
@@ -790,6 +790,8 @@ export class PaintedPool {
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
     const mask = ct.full ?? r.mask;
     let hash = '';
+    // its whole mask is read as its frame and bounds lay it: the head of its place (what stands over it leaves the mask as it was)
+    const head = ct.full ? ct.place?.split('+', 1)[0] : undefined;
     for (const sun of suns) {
       if (!this.boxes[sun.light]) continue;
       // the body's place holds its frame and its place (casterKey); no cover is taken out of the shadow: a body in front keeps its own light by being laid after it (or standing
@@ -800,7 +802,6 @@ export class PaintedPool {
         // the same mask under the same sun and blur gives the same shadow wherever the body stands: only its place moves (herShade lays x, y from the raster's)
         if (!hash) {
           // its whole mask is read as its frame and bounds lay it (the head of its place): what stands over it leaves the hash as it was
-          const head = ct.full ? ct.place?.split('+', 1)[0] : undefined;
           if (head !== undefined && ct.hashOf?.head === head && ct.hashOf.n === r.w * r.h && ct.hashOf.count === r.count) hash = ct.hashOf.text;
           else {
             hash = `${r.w}x${r.h}:${r.count}:${maskHash(mask, r.w * r.h)}`;
@@ -810,7 +811,8 @@ export class PaintedPool {
         const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}`;
         const had = this.herShapes.get(shape);
         const n = r.w * r.h;
-        if (had && had.lying === !!r.lying && sameMask(had.mask, mask, n)) {
+        // the same body (its slot) in the same frame and bounds as the shape was made from has the same mask: not read again, but by the proof rig's check below
+        if (had && had.lying === !!r.lying && ((head !== undefined && had.by === ct && had.head === head && !this.verifyKeep) || sameMask(had.mask, mask, n))) {
           sh = had.sh && { ...had.sh, x: had.sh.x + r.x, y: had.sh.y + r.y };
           this.counters.herReuse++;
           // a proof rig's check: made again, it must be the shadow held, texel by texel
@@ -824,7 +826,7 @@ export class PaintedPool {
           this.counters.herCast++;
           if (mine) this.counters.herCastHer++;
           if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);
-          this.herShapes.set(shape, { mask: mask.slice(0, n), lying: !!r.lying, sh: sh && { ...sh, x: sh.x - r.x, y: sh.y - r.y } });
+          this.herShapes.set(shape, { mask: mask.slice(0, n), lying: !!r.lying, sh: sh && { ...sh, x: sh.x - r.x, y: sh.y - r.y }, by: ct, head });
         }
         // a land's standing pieces in view each keep theirs, and her walk's last few
         // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
