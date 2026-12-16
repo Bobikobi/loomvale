@@ -349,7 +349,8 @@ export class CastLayer {
       fit.caster = undefined;
       // a plain caster (no body light, no lights of its own, not laid by the night pool) that lies outside the canvas casts nothing and feeds neither the plane's alpha nor its tint,
       // so it is passed over before the night's sun is looked up for it (a pure read of every light) and before its key is built: the same shadows, fewer calls
-      if (!caster.body && (day.up || (!caster.suns && !this.pooled?.(img)))) {
+      const pooled = !day.up && this.pooled?.(img) === true;
+      if (!caster.body && (day.up || (this.night && !caster.suns && !pooled))) {
         const reached = this.reaches(caster, img, area);
         if (this.verify) this.checkReach(caster, img, area, reached);
         if (!reached) {
@@ -360,12 +361,12 @@ export class CastLayer {
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
       const [sunX, sunY] = caster.ground ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
-      if (!day.up && !mine) this.counters.nightSuns++;
+      if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
-      if (!day.up && !mine && this.pooled?.(img)) {
+      if (!day.up && !mine && pooled) {
         if (!this.pooledAlpha) continue;
         // the pool lays its shadow, but the plane's one alpha and tint stay what they were with it: handing a shadow to the pool changes no other shadow (the bounded rule, DECISIONS 2026-12-14)
         const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
@@ -374,19 +375,7 @@ export class CastLayer {
         continue;
       }
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is (a caster passed the reach test above has these already)
-      if (fit.caster !== caster) {
-        const f = this.frameOf(caster, img);
-        if (!f) continue;
-        const density = this.densityOf(img.texture.key);
-        // the frame's size in world units: a density-4 sprite is drawn at a quarter of its art pixels
-        const width = f.cutWidth / density;
-        const height = f.cutHeight / density;
-        // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
-        const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
-        const left = img.x - width / 2;
-        if (!this.inView(left, feet - height, width, height, area)) continue;
-        this.keepFit(caster, f, density, width, height, left, feet);
-      }
+      if (fit.caster !== caster && !this.reaches(caster, img, area)) continue;
       const { frame, density, width, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; width: number; height: number; left: number; feet: number };
       const tex = img.texture.key;
       const maskKey = `${tex}#${frame.name}`;
@@ -414,6 +403,8 @@ export class CastLayer {
       nightAlpha = Math.max(nightAlpha, sun.alpha);
       sig[caster.layer] += `|${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
     }
+    fit.caster = undefined;
+    fit.frame = undefined;
     for (const [caster, img] of this.bodies) if (!lit.has(caster) && img.visible) img.setVisible(false);
     const alpha = day.up ? day.alpha : nightAlpha;
     const tint = this.multiply ? planeTint(day.up, this.multiply.tint, nightAdd, this.nightTint) : 0;

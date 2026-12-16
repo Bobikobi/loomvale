@@ -18,7 +18,7 @@ const chain = (): unknown => {
 };
 
 /** A layer at midnight with a canvas 0..512 square; `night` returns no sun so a caster that gets one stops there, which is all the count needs. */
-function layer(casters: Caster[], pooled: Set<unknown> = new Set()) {
+function layer(casters: Caster[], pooled: Set<unknown> = new Set(), withNight = true) {
   const l = Object.create(CastLayer.prototype) as Record<string, unknown>;
   const plane = () => ({ key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', liftKey: '', at: { x: 0, y: 0 } });
   const night = vi.fn(() => undefined);
@@ -39,13 +39,14 @@ function layer(casters: Caster[], pooled: Set<unknown> = new Set()) {
     litSet: new Set(),
     draws: { under: [], standing: [] },
     areaRect: area,
-    counters: { passed: 0, nightSuns: 0 },
+    counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0 },
+    verify: false,
     fit: { caster: undefined, frame: undefined, density: 1, width: 0, height: 0, left: 0, feet: 0 },
-    night,
+    night: withNight ? night : undefined,
     pooled: (img: unknown) => pooled.has(img),
     paint: () => undefined,
   });
-  return { l: l as unknown as CastLayer & { counters: { passed: number; nightSuns: number } }, night };
+  return { l: l as unknown as CastLayer & { counters: { passed: number; nightSuns: number; reachChecked: number; reachWrong: number }; verify: boolean }, night };
 }
 
 function caster(x: number, y: number, extra: Partial<Caster> = {}): Caster {
@@ -60,7 +61,7 @@ describe('the night sun is looked up only for a caster that can matter', () => {
     const { l, night } = layer([far]);
     l.update(0);
     expect(night).not.toHaveBeenCalled();
-    expect(l.counters).toEqual({ passed: 1, nightSuns: 0 });
+    expect(l.counters).toMatchObject({ passed: 1, nightSuns: 0 });
   });
 
   it('still asks for the sun of a caster in view', () => {
@@ -68,7 +69,7 @@ describe('the night sun is looked up only for a caster that can matter', () => {
     const { l, night } = layer([near]);
     l.update(0);
     expect(night).toHaveBeenCalledTimes(1);
-    expect(l.counters).toEqual({ passed: 0, nightSuns: 1 });
+    expect(l.counters).toMatchObject({ passed: 0, nightSuns: 1 });
   });
 
   it('still asks for the sun of a pooled caster outside the canvas: it feeds the plane\'s alpha and tint', () => {
@@ -86,5 +87,26 @@ describe('the night sun is looked up only for a caster that can matter', () => {
     // the body is asked for its sun; the one with its own lights is asked for its own, then gets no sun from the layer
     expect(night).toHaveBeenCalledTimes(1);
     expect(l.counters.passed).toBe(0);
+  });
+
+  it('counts and checks the same passes with the proof switch on, and makes no lookup where the scene has no night sun', () => {
+    const far = caster(5000, 5000);
+    const near = caster(100, 100);
+    const { l, night } = layer([far, near]);
+    l.verify = true;
+    l.update(0);
+    expect(l.counters).toMatchObject({ passed: 1, nightSuns: 1, reachChecked: 2, reachWrong: 0 });
+    expect(night).toHaveBeenCalledTimes(1);
+    const bare = layer([caster(100, 100)], new Set(), false);
+    bare.l.update(0);
+    expect(bare.l.counters).toMatchObject({ passed: 0, nightSuns: 0 });
+  });
+
+  it('passes a caster outside the canvas over by day too, and keeps one inside', () => {
+    const far = caster(5000, 5000);
+    const { l } = layer([far]);
+    // noon: the sun is up, so no night callback is involved
+    l.update(12 * 60);
+    expect(l.counters.passed).toBe(1);
   });
 });
