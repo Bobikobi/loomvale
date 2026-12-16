@@ -256,6 +256,7 @@ export class PaintedBlades {
 
   /** The meadow's mask or a shadow arrived: the cells made so far are made again. */
   refresh(): void {
+    this.meadowV++;
     for (const b of this.live) this.drop(b);
     this.live.length = 0;
     this.cells.clear();
@@ -561,8 +562,27 @@ export class PaintedBlades {
     return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, body: { ax: (left + ((wl + wr + 1) / 2) * s - this.x) * this.art, hw: (wr - wl + 1) * s * (this.art / 2) }, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
   }
 
-  private footing(t: Thing): boolean {
-    return [[-t.hw / 2, 0], [t.hw / 2, 0], [0, 0], [0, -3], [0, 2]].filter(([dx, dy]) => this.host.meadow(t.ax + dx!, t.ay + dy!)).length >= 3;
+  /** the answer of `footing` for a sprite that has not moved, kept while the meadow's mask stands as it was (`meadowV`) */
+  private footOf = new WeakMap<object, { ax: number; ay: number; hw: number; v: number; on: boolean }>();
+  private meadowV = 0;
+
+  /** Whether three of the five places under a thing's feet are meadow. No lists made; the last places are not asked once three are in or three are out (the answer is the same). */
+  private footing(t: Thing, of?: object): boolean {
+    const had = of && this.footOf.get(of);
+    if (had && had.v === this.meadowV && had.ax === t.ax && had.ay === t.ay && had.hw === t.hw) return had.on;
+    const host = this.host;
+    const half = t.hw / 2;
+    let yes = 0;
+    let no = 0;
+    for (let k = 0; k < 5 && yes < 3 && no < 3; k++) {
+      const x = k === 0 ? t.ax - half : k === 1 ? t.ax + half : t.ax;
+      const y = k === 3 ? t.ay - 3 : k === 4 ? t.ay + 2 : t.ay;
+      if (host.meadow(x, y)) yes++;
+      else no++;
+    }
+    const on = yes >= 3;
+    if (of) this.footOf.set(of, { ax: t.ax, ay: t.ay, hw: t.hw, v: this.meadowV, on });
+    return on;
   }
 
   private rgbaOf = new Map<string, Uint8ClampedArray | null>();
@@ -756,7 +776,7 @@ export class PaintedBlades {
       const t = this.thingOf(a);
       if (!t) continue;
       all.push(a);
-      t.on = this.footing(t);
+      t.on = this.footing(t, a);
       if (t.on) near_.push([Math.hypot(t.ax - near, t.ay - nearY), a]);
     }
     this.creatures = all;
@@ -930,7 +950,7 @@ export class PaintedBlades {
         this.skirts.set(a, undefined);
         continue;
       }
-      th.on = this.footing(th);
+      th.on = this.footing(th, a);
       const share = hideShareOf(a.texture.key);
       const dc = a.depth - th.ay / this.art;
       if (a.visible) near.push({ th, dc, large: share >= HIDE_SHARE.large });
@@ -944,7 +964,7 @@ export class PaintedBlades {
       if (!a.active || !a.visible || this.tracked.includes(a)) continue;
       const th = this.thingOf(a);
       if (!th) continue;
-      th.on = this.footing(th);
+      th.on = this.footing(th, a);
       near.push({ th, dc: a.depth - th.ay / this.art, large: false });
     }
     const ms = performance.now() - t0;
