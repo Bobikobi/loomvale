@@ -121,6 +121,9 @@ const SAME_SPOT = 0.75;
 const STEADY_MOVE = 0.2;
 const KEPT = 16;
 const TURNS = 2;
+/** How many frames a sidestep is tried for, and how much of full pace the input must gain after it. */
+const SIDESTEP_FRAMES = 8;
+const SIDESTEP_GAIN = 0.5;
 
 /** The facing for a held direction: the axis the motion leads on, kept until the other one leads by `TURN_LEAD`. */
 export function facingFor(input: readonly [number, number], current: Dir): Dir {
@@ -606,6 +609,10 @@ export class Walker {
   /** Recent moves under the held input, and whether a repeated reversal stopped it. */
   /** The tile left at the last report, so a sidestep around a face can avoid bouncing back across that edge. */
   private previousTile: Tile | undefined;
+  /** A copy walked to see a way (see `sidestep`): it never looks for one itself. */
+  private probing = false;
+  /** A way found along the surface that shuts the held input, walked until the input gains ground again. */
+  private sidestepping: { steer: Point; side: Point; frames: number } | undefined;
   private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: Point[]; stalled: boolean } | undefined;
 
   /** Stand in the middle of a tile. */
@@ -615,6 +622,7 @@ export class Walker {
     this.moving = false;
     this.previousTile = undefined;
     this.held = undefined;
+    this.sidestepping = undefined;
   }
 
   /** The tile under the feet's centre. */
@@ -645,11 +653,15 @@ export class Walker {
     const rounds = faces.length === 0 ? discs : discs.filter((d) => !isFace(d));
     let walked = 0;
     let unimpeded = false;
-    if (length > 0 && ms > 0) {
+    const run = (steer: readonly [number, number]): void => {
+      entered.length = 0;
+      walked = 0;
+      unimpeded = false;
+      if (!(length > 0 && ms > 0)) return;
       // A slow frame walks at most a tile, even on a tab returning from sleep.
       const reach = Math.min(ART_PX, (Math.min(1, length) * ART_PX * ms) / stepMs);
-      const dx = (input[0] / length) * reach;
-      const dy = (input[1] / length) * reach;
+      const dx = (steer[0] / length) * reach;
+      const dy = (steer[1] / length) * reach;
       const pieces = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / PIECE));
       const motion: Point = [dx / pieces, dy / pieces];
       let at = this.tile();
@@ -697,18 +709,76 @@ export class Walker {
         if (mx === 0 && Math.abs(before[1] + my - this.y) > EPS) this.toLane(0, Math.abs(before[1] + my - this.y), Math.sign(my), open, discs, visit);
       }
       unimpeded = walked > EPS && Math.hypot(this.x - x0 - dx, this.y - y0 - dy) <= EPS;
-    }
-    if (this.trembles(input, length, [x0, y0], rounds.length > 0, unimpeded)) {
+    };
+    const ux = length > 0 ? input[0] / length : 0;
+    const uy = length > 0 ? input[1] / length : 0;
+    const full = Math.min(ART_PX, (Math.min(1, length) * ART_PX * ms) / stepMs);
+    let lock = this.sidestepping;
+    if (lock && (length === 0 || lock.steer[0] * ux + lock.steer[1] * uy <= SAME_STEER || lock.frames <= 0)) lock = this.sidestepping = undefined;
+    run(input);
+    if (lock && (this.x - x0) * ux + (this.y - y0) * uy < SIDESTEP_GAIN * full) {
+      // going on along the surface until the input gains ground again
+      this.x = x0;
+      this.y = y0;
+      this.previousTile = left;
+      run(lock.side);
+      lock.frames--;
+      if (walked <= EPS) this.sidestepping = undefined;
+    } else if (lock) {
+      this.sidestepping = undefined;
+    } else if (this.trembles(input, length, [x0, y0], rounds.length > 0, unimpeded)) {
       this.x = x0;
       this.y = y0;
       this.previousTile = left;
       entered.length = 0;
       walked = 0;
+      // Held where she stands, the way on may lie along the surface that shuts the input: a sidestep that goes on the way she was going
+      // (no turn back) and after which the input gains ground again frees her; the side is chosen by that, never by the guard.
+      const side = rounds.length > 0 && !this.probing ? this.sidestep(input, length, ms, stepMs, open, discs, left) : undefined;
+      if (side) {
+        this.sidestepping = { steer: [ux, uy], side, frames: 2 * SIDESTEP_FRAMES };
+        this.held = undefined;
+        run(side);
+      }
     }
     if (discs.length === 0) walked = Math.hypot(this.x - x0, this.y - y0);
     this.walked += walked;
     this.moving = walked > 0;
     return entered;
+  }
+
+  /**
+   * The way along the surface that shuts the held input: of the two quarter turns of the input, the one that does not turn back on
+   * her last move and, taken for up to `SIDESTEP_FRAMES` frames from where she stands, lets the input gain `SIDESTEP_GAIN` of a
+   * piece's pace again. Undefined when neither does. Walks copies, nothing of hers.
+   */
+  private sidestep(input: Point, length: number, ms: number, stepMs: number, open: Open, discs: readonly Disc[], left: Tile | undefined): Point | undefined {
+    const held = this.held;
+    if (!held) return undefined;
+    const last = held.move;
+    for (const sign of [1, -1]) {
+      const side: Point = [-sign * input[1], sign * input[0]];
+      if (side[0] * last[0] + side[1] * last[1] < -1e-6) continue;
+      const probe = new Walker();
+      probe.probing = true;
+      probe.x = this.x;
+      probe.y = this.y;
+      probe.previousTile = left;
+      for (let k = 0; k < SIDESTEP_FRAMES; k++) {
+        const [px, py] = [probe.x, probe.y];
+        probe.frame(side, ms, stepMs, open, discs);
+        if (Math.hypot(probe.x - px, probe.y - py) <= EPS) break;
+        const gain = new Walker();
+        gain.probing = true;
+        gain.x = probe.x;
+        gain.y = probe.y;
+        gain.previousTile = probe.previousTile;
+        for (let j = 0; j < SIDESTEP_FRAMES; j++) gain.frame(input, ms, stepMs, open, discs);
+        const along = ((gain.x - probe.x) * input[0] + (gain.y - probe.y) * input[1]) / length;
+        if (along >= SIDESTEP_GAIN * SIDESTEP_FRAMES * Math.min(ART_PX, (ART_PX * ms) / stepMs)) return side;
+      }
+    }
+    return undefined;
   }
 
   /**
