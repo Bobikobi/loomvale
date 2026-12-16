@@ -21,9 +21,10 @@
  * pace (90% or more); each search ends at the next input or after 1000 ms; fewer set-offs/stops found than counted presses fails the line with a note.
  * The log does not say which key it was, so a held count stands in (down +1, up -1, floor 0, per kind, in time order): a down counts as a set-off press only
  * when the count goes 0 -> 1, an up as a stop press only when it goes 1 -> 0, so a turn between two held keys is not a stop. Bars (a line that holds none prints INFO with its
- * proposed bar; it becomes a bar in the pull request that lands its mend): frame time and set-off/stop hold now; the rest print.
+ * proposed bar; it becomes a bar in the pull request that lands its mend): frame time, set-off/stop, the figure share, the ground in her heights, the pose hold and the side head travel hold now; the input latency, the cadence and the facing print.
  * Percentiles are nearest-rank. Print rounds ms to 0.01 and ratios to 0.001; the record's `feel` keeps the raw numbers.
  */
+import { FIGURE_ART_H, phoneArtPx } from '../../game/src/contact';
 import type { Check } from './clip-gate.js';
 
 export interface FeelFrame {
@@ -52,6 +53,10 @@ export interface FeelLog {
 }
 
 export const FEEL_IDS = ['feel-frame-time', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
+/** The tolerance of the figure's share of the screen height: the half width of the 0.125-0.142 band the line proposed before the pick (0.0085, track #70), rounded up to the print's step of 0.001. */
+export const FIGURE_SHARE_TOL = 0.009;
+/** The share of the screen's height the picked figure has: its art px height times the camera's screen px per art px (the game's own `phoneArtPx`: 3 on a 1080 high screen) over the screen height. */
+export const figureShareTarget = (screenH: number): number => (FIGURE_ART_H * phoneArtPx(screenH)) / screenH;
 const SOURCE = 'the order of 2026-12-15 (track #71)';
 const WINDOW_MS = 100;
 const NO_RESPONSE_MS = 1000;
@@ -247,12 +252,20 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     }
   }
 
-  // 4. figure share
+  // 4. figure share: a bar since the owner's pick of 50 art px (DECISIONS 2026-12-16): her drawn height over the screen's, held to the pick's share
   {
-    const bar = 'INFO: proposed 0.125-0.142 of the screen height (waits on the owner\'s size pick, track #70)';
+    const bar = `the share of the screen height the ${FIGURE_ART_H} art px pick gives (${FIGURE_ART_H} x the camera's screen px per art px over the screen height; 0.139 on a 1080 high screen), within ${FIGURE_SHARE_TOL}`;
     const gone = missing('feel-figure-share', bar, 'screen_h_px');
     const figs = frames.flatMap((f) => (f.fig_h_px === undefined ? [] : [f.fig_h_px]));
-    checks.push(gone ?? (figs.length === 0 ? unchecked('feel-figure-share', bar, 'no fig_h_px in the frames') : info('feel-figure-share', { share: median(figs) / log.screen_h_px! }, bar)));
+    if (gone) checks.push(gone);
+    else if (figs.length === 0) checks.push(unchecked('feel-figure-share', bar, 'no fig_h_px in the frames'));
+    else {
+      const target = figureShareTarget(log.screen_h_px!);
+      const raw = { share: median(figs) / log.screen_h_px!, target, tolerance: FIGURE_SHARE_TOL };
+      feel['feel-figure-share'] = raw;
+      const pass = Math.abs(raw.share - target) <= FIGURE_SHARE_TOL + EPS;
+      checks.push(done('feel-figure-share', pass, printed(raw), bar, pass ? undefined : `her share ${printed(raw.share)} is ${raw.share < target ? 'under' : 'over'} the pick's ${printed(target)} by more than ${FIGURE_SHARE_TOL}`));
+    }
   }
 
   // 5. ground covered in her height: a bar since walk-feel-mends (track #1418): 3.5-4.0 body heights a second

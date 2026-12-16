@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 
 import { main } from '../src/clip-gate';
-import { checkFeel, FEEL_IDS, type FeelLog } from '../src/clip-gate-feel';
+import { checkFeel, FEEL_IDS, figureShareTarget, type FeelLog } from '../src/clip-gate-feel';
 
 const PACE = 100;
 const H = 25;
@@ -175,12 +175,15 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
   };
   test('exact numbers', () => {
     const log = steady();
-    expect(value(log, 'feel-figure-share')).toEqual({ share: 0.125 });
+    expect(value(log, 'feel-figure-share')).toEqual({ share: 0.125, target: 0.125, tolerance: 0.009 });
     expect(value(log, 'feel-ground-h')).toEqual({ h_per_s: 4 });
     expect(value(log, 'feel-cadence')).toMatchObject({ cycles: 4, steps_per_s: 4.167, stride_h: 0.96 });
     expect(feelOf(log, 'feel-cadence').note).toContain('pose cycles x 2');
     expect(value(log, 'feel-head-travel')).toEqual({ right: { h: 0.08, cycles: 4, side: true } });
-    for (const id of ['feel-figure-share', 'feel-cadence']) expect(feelOf(log, id)).toMatchObject({ pass: true, info: true });
+    expect(feelOf(log, 'feel-cadence')).toMatchObject({ pass: true, info: true });
+    // since the owner's pick of 50 art px the figure's share is a bar, not INFO
+    expect(feelOf(log, 'feel-figure-share')).toMatchObject({ pass: true });
+    expect(feelOf(log, 'feel-figure-share').info).toBeUndefined();
     // since walk-feel-mends the ground in her heights and the head travel of a side view are bars, not INFO
     for (const id of ['feel-ground-h', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: true });
     for (const id of ['feel-ground-h', 'feel-head-travel']) expect(feelOf(log, id).info).toBeUndefined();
@@ -204,6 +207,24 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     expect(feelOf(at(PACE, 4, 60), 'feel-head-travel').pass).toBe(false);
     expect(feelOf(at(PACE, 12, 60), 'feel-head-travel').pass).toBe(false);
     expect(feelOf(at(PACE, 8, 20), 'feel-pose-hold').pass).toBe(false);
+  });
+  test('the figure share is a bar at the 50 art px pick: 0.139 of a 1080 high screen, 0.009 either way', () => {
+    expect(figureShareTarget(1080)).toBeCloseTo(150 / 1080, 6);
+    const at = (figPx: number, screenH: number): FeelLog => {
+      const log = steady();
+      log.screen_h_px = screenH;
+      log.frames = log.frames.map((f) => ({ ...f, fig_h_px: figPx }));
+      return log;
+    };
+    expect(feelOf(at(150, 1080), 'feel-figure-share').pass).toBe(true);
+    expect(feelOf(at(141, 1080), 'feel-figure-share').pass).toBe(true); // 0.1306
+    expect(feelOf(at(159, 1080), 'feel-figure-share').pass).toBe(true); // 0.1472
+    // the 67 art px figure (201 px: 0.186) and the 45 art px one (135 px: 0.125) are over and under the band
+    expect(feelOf(at(201, 1080), 'feel-figure-share')).toMatchObject({ pass: false, note: expect.stringContaining('over') });
+    expect(feelOf(at(135, 1080), 'feel-figure-share')).toMatchObject({ pass: false, note: expect.stringContaining('under') });
+    // a phone screen takes the camera's own whole px per art px (390 high: 1 px): 50 / 390
+    expect(feelOf(at(50, 390), 'feel-figure-share').pass).toBe(true);
+    expect(feelOf(at(75, 390), 'feel-figure-share').pass).toBe(false);
   });
   test('no head_top_px: head travel is unchecked; no fig_h_px: the share too', () => {
     expect(feelOf(steady(false), 'feel-head-travel')).toMatchObject({ pass: true, value: 'unchecked' });
