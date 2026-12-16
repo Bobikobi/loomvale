@@ -5219,7 +5219,7 @@ export class WorldScene extends Phaser.Scene {
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.coversOf(p, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) })) : this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
@@ -5241,12 +5241,25 @@ export class WorldScene extends Phaser.Scene {
       if (!maps) continue;
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
-      const covers = this.coversOf(p.spr, b, p.coverFrom).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
+      const covers = this.steadyCovers(this.coversOf(p.spr, b, p.coverFrom));
       // a painted lamp (a piece its emitters file gives a light) is its own post: its light, in its glass over its foot, lights it bounded (pool-casters.ts readyLights `post`,
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
       const owns = painted.pieceHasWindows(p.i) && !painted.hold.has('nowinpost');
       out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
+    }
+    return out;
+  }
+
+  /** A cover as a steady piece reads it (its key without a blade's lean): made once for a cover record that stays, not for each piece each frame. */
+  private readonly steadyOf = new WeakMap<object, CasterCover & { key: string }>();
+
+  private steadyCovers(covers: NonNullable<PoolCaster['covers']>): NonNullable<PoolCaster['covers']> {
+    const out: (CasterCover & { key: string })[] = [];
+    for (const c of covers) {
+      let s = this.steadyOf.get(c);
+      if (!s) this.steadyOf.set(c, (s = { ...c, key: steadyCoverKey(c.key) }));
+      out.push(s);
     }
     return out;
   }

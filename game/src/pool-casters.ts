@@ -624,6 +624,11 @@ export function liftTable(passes: number): Float32Array {
   return t;
 }
 
+/** The graded brightness of a texel's channels (unlifted q, lifts l) lit by the factor s on the light, never under no lift: kneeTexel's `at`, a function of its own so no closure is made a texel. */
+function kneeAt(top: GradeTop, q0: number, q1: number, q2: number, l0: number, l1: number, l2: number, s: number): number {
+  return top(q0 * Math.max(1, l0 * s), q1 * Math.max(1, l1 * s), q2 * Math.max(1, l2 * s));
+}
+
 /**
  * A lit pixel's texel held back so the pixel never passes white: the pixel shows its drawn colour `c` (0..1, three from `ci`) times the night's light `base` times the lift
  * (`lift`, liftTable), and then the frame's grade when one is on (`top`, grade-shader.ts gradeTopOf: the evening's grade runs into the first night hours and lifts the light end). Where the brightest
@@ -654,9 +659,8 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
     const q0 = p0 / l0;
     const q1 = p1 / l1;
     const q2 = p2 / l2;
-    const at = (s: number) => top(q0 * Math.max(1, l0 * s), q1 * Math.max(1, l1 * s), q2 * Math.max(1, l2 * s));
     let a = 1 / Math.max(l0, l1, l2);
-    let fa = at(a) - want;
+    let fa = kneeAt(top, q0, q1, q2, l0, l1, l2, a) - want;
     k = a;
     if (fa < 0) {
       let b = 1;
@@ -664,7 +668,7 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
       let side = 0;
       for (let it = 0; it < 8; it++) {
         const s = (a * fb - b * fa) / (fb - fa);
-        const fs = at(s) - want;
+        const fs = kneeAt(top, q0, q1, q2, l0, l1, l2, s) - want;
         if (fs <= 0) {
           a = s;
           fa = fs;

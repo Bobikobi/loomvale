@@ -24,6 +24,7 @@ function scene(list: unknown[]) {
     children: { list },
     coverNear: new Map(),
     coverMade: new WeakMap(),
+    steadyOf: new WeakMap(),
     coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0 },
     verifyCovers: true,
     frameAlpha: { of: () => alpha },
@@ -61,4 +62,15 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(second.key).not.toBe(first.key);
     expect(w.coverCounts).toMatchObject({ made: 2, kept: 0, wrong: 0 });
   });
+
+  it('hands a steady piece the same copy of a cover record each frame, not a new one', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const bush = sprite(24, 40, { depth: 6 });
+    const w = scene([body, bush]) as unknown as { coversOf(p: unknown, pb: unknown): { key: string }[]; steadyCovers(c: { key: string }[]): { key: string }[] };
+    const first = w.steadyCovers(w.coversOf(body, rect));
+    const second = w.steadyCovers(w.coversOf(body, rect));
+    expect(second[0]).toBe(first[0]);
+    expect(first[0]!.key).toBe(w.coversOf(body, rect)[0]!.key);
+  });
 });
+

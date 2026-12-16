@@ -292,7 +292,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -601,14 +601,14 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
-      const luts = gains.map((g) => casterLut(g, LUT_N));
+      const luts = this.lutsFor(this.lutHeld, gains);
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
       const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
       const steady = casters.some((cs) => cs.steady) ? steadyLights(lights.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, hand: l.hand, share: l.share, high: all[k]!.high, of: l.of, glass: glassOf(l, landOx) })), world.base, world.night, tail) : undefined;
-      const steadyLuts = steady?.gains.map((g) => casterLut(g, LUT_N));
+      const steadyLuts = steady ? this.lutsFor(this.steadyLutHeld, steady.gains) : undefined;
       // a body that moves reads the lights as they burn now: its key holds only the lights that can reach it (steadyKeyFor), as they burn now, so a flame stepping or a light moving out of
       // its reach lights it no more than a still one (the same fill, the same texels)
       const live = casters.some((cs) => !cs.steady)
@@ -1090,6 +1090,35 @@ export class PaintedPool {
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
     return ct;
+  }
+
+  /** The caster colour tables last made for each light's gain, kept while the gain is the same three numbers (a steady piece's lights hold still; a flame's do not). */
+  private readonly lutHeld: { g0: number; g1: number; g2: number; lut: Uint8Array }[] = [];
+  private readonly steadyLutHeld: { g0: number; g1: number; g2: number; lut: Uint8Array }[] = [];
+
+  /** `casterLut` for each gain, a table made again only when its light's gain is not what the table was made for. A proof switch (`verifyKeep`) makes each kept table again and compares it. */
+  private lutsFor(held: { g0: number; g1: number; g2: number; lut: Uint8Array }[], gains: readonly (readonly number[])[]): Uint8Array[] {
+    const out: Uint8Array[] = [];
+    for (let k = 0; k < gains.length; k++) {
+      const g = gains[k]!;
+      const h = held[k];
+      if (h && h.g0 === g[0] && h.g1 === g[1] && h.g2 === g[2]) {
+        if (this.verifyKeep) {
+          const fresh = casterLut(g, LUT_N);
+          this.counters.lutChecked++;
+          if (fresh.length !== h.lut.length || fresh.some((v, i) => v !== h.lut[i])) this.counters.lutWrong++;
+        }
+        this.counters.lutKept++;
+        out.push(h.lut);
+        continue;
+      }
+      const lut = casterLut(g, LUT_N);
+      held[k] = { g0: g[0]!, g1: g[1]!, g2: g[2]!, lut };
+      this.counters.lutMade++;
+      out.push(lut);
+    }
+    held.length = gains.length;
+    return out;
   }
 
   destroy(): void {
