@@ -5,6 +5,7 @@ import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { findStrays, indexedHashes } from './art/stray.js';
+import { heldBy } from './wt-held.js';
 
 const execute = promisify(execFile);
 
@@ -174,6 +175,9 @@ async function retire(args: string[]): Promise<number> {
   if (realpathSync(checkout) !== real || realpathSync(targetCommonDir) !== realpathSync(repoCommonDir)) {
     throw new Error('Registered path does not point to a checkout of this repository');
   }
+
+  const held = heldBy([path, real]);
+  if (held.length > 0) throw new Error(`A job on this machine needs this folder, it is named by ${held.join('; ')}: change the job first, then retire`);
 
   const status = (await git(path, 'status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=none'))
     .split('\0').filter(Boolean);
