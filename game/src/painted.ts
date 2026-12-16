@@ -1169,6 +1169,8 @@ export class PaintedMount {
   private bladeShade = new ShadeCopies<{ d: Uint8ClampedArray | Uint8Array; w: number; s: number; a: number }>();
   /** reads the sheets for the grass off the main thread (shade-worker.ts); none where the browser has no workers, or with `?hold=noshadeworker`: they are read here */
   private shadeReader?: Worker;
+  /** the unit the last thread's shade was read in */
+  private shadeUnit?: { tiles: unknown; u: { x: number; y: number; w: number; h: number; ux: number; uy: number }; key: string };
   /** a reader that failed is not started again by the next rebuild */
   private shadeReaderFailed = false;
   /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
@@ -1224,12 +1226,23 @@ export class PaintedMount {
   /** how much of the sun a shadow takes at a scene px, 0 to 1: the shadows' own copy of the unit, as the ground cover reads it (sampleShadeUnits) */
   private bladeShadeOf(sx: number, sy: number): number {
     const cast = this.world.cast;
-    const u = this.tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
-    const tex = u && this.waterUnits.get(`${u.ux},${u.uy}`)?.shade;
-    if (!cast || !u || !tex) return 0;
-    const read = () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w, s: 4, a: 3 });
-    const key = `${u.ux},${u.uy}`;
-    const c = this.shadeReader ? this.bladeShade.held(key, this.waterShadeAt, performance.now(), read) : this.bladeShade.get(key, this.waterShadeAt, performance.now(), read);
+    // the threads of a chunk lie in one unit nearly always: the last one found is tried first, with its key
+    const tiles = this.tiles;
+    let at = this.shadeUnit;
+    if (!at || at.tiles !== tiles || !(sx >= at.u.x && sx < at.u.x + at.u.w && sy >= at.u.y && sy < at.u.y + at.u.h)) {
+      const found = tiles?.units.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
+      at = this.shadeUnit = found && { tiles, u: found, key: `${found.ux},${found.uy}` };
+    }
+    const u = at?.u;
+    const key = at?.key;
+    const tex = key && this.waterUnits.get(key)?.shade;
+    if (!cast || !u || !key || !tex) return 0;
+    const c =
+      (this.shadeReader && this.bladeShade.peek(key)) ||
+      (() => {
+        const read = () => ({ d: tex.getContext().getImageData(0, 0, u.w, u.h).data, w: u.w, s: 4, a: 3 });
+        return this.shadeReader ? this.bladeShade.held(key, this.waterShadeAt, performance.now(), read) : this.bladeShade.get(key, this.waterShadeAt, performance.now(), read);
+      })();
     const x = Math.min(u.w - 2, Math.max(1, Math.round(sx - u.x)));
     const y = Math.min(u.h - 2, Math.max(1, Math.round(sy - u.y)));
     let a = 0;

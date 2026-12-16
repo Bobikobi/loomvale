@@ -33,6 +33,11 @@ export class ShadeCopies<T> {
     return data;
   }
 
+  /** the copy held, whatever its age, or none: nothing is read */
+  peek(unit: string): T | undefined {
+    return this.of.get(unit)?.data;
+  }
+
   /** the copy held, whatever its age; read now only when there is none */
   held(unit: string, drawn: number, now: number, read: () => T): T {
     const c = this.of.get(unit);
