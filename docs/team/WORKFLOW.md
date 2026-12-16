@@ -56,7 +56,7 @@ Each area has an owner, listed in [.github/CODEOWNERS](../../.github/CODEOWNERS)
 Before you open it:
 
 ```bash
-pnpm verify                # schemas, content check, lint, types, tests, build
+pnpm test:changed --stage handover   # the suites the change touches; CI runs the whole pnpm verify (schemas, content check, lint, types, tests, build)
 # CI plays the opening e2e (skipped on a docs-only pull request); run it locally only to debug a red run, under flock /tmp/game-e2e.lock
 ```
 
