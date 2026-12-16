@@ -229,7 +229,7 @@ export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: nu
           const from = [x, y];
           row += __e2e.open(x, y, from) ? '1' : '0';
           let mask = 0;
-          dirs.forEach(([dx, dy], i) => { if (__e2e.open(x + dx, y + dy, from)) mask |= 1 << i; });
+          dirs.forEach(([dx, dy], i) => { if (x + dx >= 0 && y + dy >= 0 && x + dx < m.width && y + dy < m.height && __e2e.open(x + dx, y + dy, from)) mask |= 1 << i; });
           edge += mask.toString(16);
         }
         rows.push(row);

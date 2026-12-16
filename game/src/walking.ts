@@ -307,7 +307,10 @@ function nearby(p: Point, reach: number, discs: readonly Disc[]): Disc[] {
 /** The route walker asks the same geometry for every candidate segment. */
 function segmentFree(p: Point, to: Point, open: Open, discs: readonly Disc[]): boolean {
   const v: Point = [to[0] - p[0], to[1] - p[1]];
-  return sweepTiles(p, v, open).time === 1 && (sweepDiscs(p, v, discs)?.time ?? 1) === 1;
+  // A face is met by the box, as the walker meets it: a segment shorter than the box's height cannot slip through one, so the end is the only place to look (the start is free by the caller).
+  return sweepTiles(p, v, open).time === 1
+    && (sweepDiscs(p, v, discs.filter((d) => !isFace(d)))?.time ?? 1) === 1
+    && !discs.some((d) => isFace(d) && overlapsFace(to[0], to[1], d));
 }
 
 function contactNormals(p: Point, discs: readonly Disc[]): Point[] {
@@ -773,8 +776,7 @@ export class Walker {
     if (!discs.length) this.slide(axis, step, open, visit);
     else {
       const to: Point = axis === 0 ? [this.x + step, this.y] : [this.x, this.y + step];
-      const rounds = discs.filter((d) => !isFace(d));
-      if (step !== 0 && segmentFree([this.x, this.y], to, open, rounds) && !discs.some((d) => isFace(d) && overlapsFace(to[0], to[1], d))) visit(to);
+      if (step !== 0 && segmentFree([this.x, this.y], to, open, discs)) visit(to);
     }
   }
 }
