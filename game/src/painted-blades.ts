@@ -35,9 +35,11 @@ import {
   meets,
   occluderOf,
   pieceRgba,
+  anySet,
   pieceTops,
   poolsOf,
   restFrame,
+  satOf,
   type BladesData,
   type Occluder,
   type Pools,
@@ -197,7 +199,7 @@ export class PaintedBlades {
   private occSig = '';
   private occV = 0;
   private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
-  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array } | null>();
+  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array; sat?: Int32Array } | null>();
   private thingsAt = -1e9;
   private range = '';
   private tint = 0xffffff;
@@ -655,7 +657,15 @@ export class PaintedBlades {
       const lying = this.rule && this.lying(a);
       const stands = this.rule && !lying && this.stands(a);
       const feet: [number, number, number][] = [];
+      const sat = satOf(m);
       occ = occluderOf(gx, gy, gw, gh, (i, j) => {
+        // the 81 samples of the cell all lie in one rectangle of the mask: where it holds no set px (most cells round the thing) none of them can hit
+        let u0 = Math.floor(((gx + i + (-3 + 0.5) / 3 - left) / sw) * m.w);
+        let u1 = Math.floor(((gx + i + (5 + 0.5) / 3 - left) / sw) * m.w);
+        if (a.flipX) [u0, u1] = [m.w - 1 - u1, m.w - 1 - u0];
+        const v0 = Math.floor(((gy + j + (-3 + 0.5) / 3 - top) / sh) * m.h);
+        const v1 = Math.floor(((gy + j + (5 + 0.5) / 3 - top) / sh) * m.h);
+        if (!anySet(sat, m.w, m.h, u0, v0, u1, v1)) return false;
         for (let sj = -3; sj <= 5; sj++) for (let si = -3; si <= 5; si++) {
           let u = Math.floor(((gx + i + (si + 0.5) / 3 - left) / sw) * m.w);
           const v = Math.floor(((gy + j + (sj + 0.5) / 3 - top) / sh) * m.h);

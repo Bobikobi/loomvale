@@ -603,3 +603,30 @@ export function maskRows(tips: ArrayLike<number>, x0: number, left: number, sx: 
 export function isFoliageColour(r: number, g: number, b: number): boolean {
   return g >= 60 && g > r * 1.08 && g > b * 1.2;
 }
+
+/** A mask's summed table: the count of set px in the rectangle from the corner to each px, one row and one column wider than the mask (made once, kept on the mask). */
+export function satOf(m: { w: number; h: number; d: Uint8Array; sat?: Int32Array }): Int32Array {
+  if (m.sat) return m.sat;
+  const W = m.w + 1;
+  const t = new Int32Array(W * (m.h + 1));
+  for (let y = 0; y < m.h; y++) {
+    let row = 0;
+    for (let x = 0; x < m.w; x++) {
+      row += m.d[y * m.w + x] === 1 ? 1 : 0;
+      t[(y + 1) * W + x + 1] = (t[y * W + x + 1] ?? 0) + row;
+    }
+  }
+  m.sat = t;
+  return t;
+}
+
+/** Whether the mask holds a set px in the rectangle u0..u1, v0..v1 (inclusive, clipped to the mask). */
+export function anySet(t: Int32Array, w: number, h: number, u0: number, v0: number, u1: number, v1: number): boolean {
+  const a = Math.max(0, u0);
+  const b = Math.max(0, v0);
+  const c = Math.min(w - 1, u1);
+  const d = Math.min(h - 1, v1);
+  if (a > c || b > d) return false;
+  const W = w + 1;
+  return (t[(d + 1) * W + c + 1] ?? 0) - (t[b * W + c + 1] ?? 0) - (t[(d + 1) * W + a] ?? 0) + (t[b * W + a] ?? 0) > 0;
+}
