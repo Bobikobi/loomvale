@@ -213,7 +213,23 @@ function sweepTiles(p: Point, v: Point, open: Open): TileHit {
   return { time, normals };
 }
 
+/**
+ * A face disc (r 0.5) stands for the lip of a stone face, and the sole bar of the painted faces was drawn for the 28 x 16 box, not the round foot: a round foot put her sole on a face in
+ * 2600 of 8560 terrace walks (61 of 8176 with the box), and no one radius both kept the soles off and left the gaps the box walks through open (a column of discs 17 px apart is open
+ * to the box and shut to a 29 px circle). So faces keep develop's own piece code (the box slides, then a push-out that may sidestep); trunks, kit feet and every other disc get the round foot.
+ */
+const isFace = (disc: Disc): boolean => disc.r === FACE_DISC_RADIUS;
+
+/** Whether the body box meets a face disc: the box's nearest point to the disc's centre is closer than its radius. */
+function overlapsFace(x: number, y: number, disc: Disc): boolean {
+  const dx = Math.max(0, Math.abs(x - disc.x) - HALF[0]);
+  const dy = Math.max(0, Math.abs(y - disc.y) - HALF[1]);
+  const radius = disc.r - 1e-6;
+  return dx * dx + dy * dy < radius * radius;
+}
+
 function overlaps(x: number, y: number, disc: Disc): boolean {
+  if (isFace(disc)) return overlapsFace(x, y, disc);
   const radius = disc.r + FOOT_RADIUS - EPS;
   const dx = x - disc.x;
   const dy = y - disc.y;
@@ -238,7 +254,7 @@ export function boxFree(x: number, y: number, open: Open, discs: readonly Disc[]
 /** A round foot's radial push out, for inspecting placement overlap. Walking can leave a save or regrown foot under its own motion. */
 export function pushOutOfDiscs(x: number, y: number, discs: readonly Disc[]): [number, number] {
   for (const disc of discs) {
-    if (!overlaps(x, y, disc)) continue;
+    if (isFace(disc) || !overlaps(x, y, disc)) continue;
     const dx = x - disc.x;
     const dy = y - disc.y;
     const distance = Math.hypot(dx, dy);
@@ -334,21 +350,107 @@ function detour(p: Point, v: Point, hit: DiscHit, normal: Point, open: Open, dis
   return [0, 0];
 }
 
-/** A contiguous authored foot or small overlapping face discs share one exposed boundary. */
+/** A contiguous authored foot shares one exposed boundary. */
 function joined(disc: Disc, others: readonly Disc[]): boolean {
   return others.some((other) => {
     if (other === disc) return false;
     const radii = disc.r + other.r;
-    const distance = Math.hypot(disc.x - other.x, disc.y - other.y);
-    if (distance <= radii + EPS) return true;
-    // Terrace faces can be spaced apart in the art and still overlap at foot scale.
-    return disc.r === FACE_DISC_RADIUS && other.r === disc.r && distance < radii + 2 * FOOT_RADIUS;
+    return Math.hypot(disc.x - other.x, disc.y - other.y) <= radii + EPS;
   });
+}
+
+/** Develop's push-out: the box leaves each face disc it overlaps by the nearest point of its own edge, and the first disc that caused it. */
+function resolveFaces(x: number, y: number, faces: readonly Disc[]): [number, number, Disc?] {
+  const [hw, hh] = HALF;
+  let px = x;
+  let py = y;
+  let hit: Disc | undefined;
+  for (const d of faces) {
+    if (Math.abs(d.x - px) > hw + d.r || Math.abs(d.y - py) > hh + d.r) continue;
+    const nx = Math.min(px + hw, Math.max(px - hw, d.x));
+    const ny = Math.min(py + hh, Math.max(py - hh, d.y));
+    let vx = nx - d.x;
+    let vy = ny - d.y;
+    const dist = Math.hypot(vx, vy);
+    if (dist >= d.r) continue;
+    hit ??= d;
+    if (dist === 0) {
+      // the disc's centre lies inside the box: leave by the nearer face
+      const left = d.x - (px - hw);
+      const right = px + hw - d.x;
+      const up = d.y - (py - hh);
+      const down = py + hh - d.y;
+      const least = Math.min(left, right, up, down);
+      vx = least === left ? 1 : least === right ? -1 : 0;
+      vy = least === up ? 1 : least === down ? -1 : 0;
+      if (vx !== 0) px += vx * (least + d.r);
+      else py += vy * (least + d.r);
+      continue;
+    }
+    px += (vx / dist) * (d.r - dist);
+    py += (vy / dist) * (d.r - dist);
+  }
+  return [px, py, hit];
+}
+
+/** An all-or-nothing move over checked tile edges, the first axis then the other. Gives the point between the axes and the end, or nothing when the tiles stop it short. */
+function slideAcross(p: Point, to: Point, first: 0 | 1, open: Open): { mid: Point; end: Point } | undefined {
+  const step: Point = [to[0] - p[0], to[1] - p[1]];
+  const second = first === 0 ? 1 : 0;
+  const along = (from: Point, axis: 0 | 1): Point | undefined => {
+    if (Math.abs(step[axis]) <= EPS) return from;
+    const v: Point = axis === 0 ? [step[0], 0] : [0, step[1]];
+    return sweepTiles(from, v, open).time === 1 ? at(from, v, 1) : undefined;
+  };
+  const mid = along(p, first);
+  const end = mid && along(mid, second);
+  return mid && end ? { mid, end: to } : undefined;
+}
+
+/**
+ * Develop's shove for the face discs: a box left overlapping a face by the piece's slides is pushed out when that gives useful motion, and otherwise sidestepped across the move (the
+ * offset's side first, then the other), by at most the piece's reach, from where the piece began. The path the foot took is `via` then `to`; `replaced` says the forward attempt was
+ * replaced or cancelled (the piece's lane easing is then skipped).
+ */
+function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, near: readonly Disc[], left: Tile | undefined): { via: Point[]; to: Point; replaced: boolean } {
+  const [nx, ny, hit] = resolveFaces(landing[0], landing[1], near.filter(isFace));
+  if (!hit) return { via: [], to: landing, replaced: false };
+  // A push or a sidestep may not end on a trunk's round foot either.
+  const free = (x: number, y: number) => !near.some((d) => overlaps(x, y, d));
+  // Another foot or a wall can prevent the push from clearing the overlap.
+  const push = free(nx, ny) ? (slideAcross(landing, [nx, ny], 0, open) ?? slideAcross(landing, [nx, ny], 1, open)) : undefined;
+  const [mx, my] = motion;
+  const reach = Math.hypot(mx, my);
+  if (push && Math.hypot(nx - before[0], ny - before[1]) >= reach / 4) return { via: [push.mid], to: push.end, replaced: false };
+  // The perpendicular points clockwise in screen space from the input. On dead centre, take that side.
+  const sideX = -my;
+  const sideY = mx;
+  const offset = (before[0] - hit.x) * sideX + (before[1] - hit.y) * sideY;
+  const side = offset < -1e-6 * reach ? -1 : 1;
+  const [tx, ty] = [Math.floor(before[0] / ART_PX), Math.floor(before[1] / ART_PX)];
+  let backtrack: { via: Point[]; to: Point } | undefined;
+  for (const s of [side, -side]) {
+    const across = slideAcross(before, [before[0] + s * sideX, before[1] + s * sideY], 0, open);
+    if (across && free(...across.end)) {
+      const [nextX, nextY] = [Math.floor(across.end[0] / ART_PX), Math.floor(across.end[1] / ART_PX)];
+      if (nextX === left?.[0] && nextY === left[1] && ((nextX - tx) * mx < 0 || (nextY - ty) * my < 0)) {
+        backtrack ??= { via: [before, across.mid], to: across.end };
+        continue;
+      }
+      return { via: [before, across.mid], to: across.end, replaced: true };
+    }
+  }
+  // A diagonal sidestep that stays on course avoids bouncing over the same tile edge.
+  if (backtrack) return { ...backtrack, replaced: true };
+  if (push) return { via: [push.mid], to: push.end, replaced: false };
+  // A save or regrowth can place the body inside a foot. Let the player walk out.
+  if (!free(...before)) return { via: [], to: landing, replaced: false };
+  return { via: [], to: before, replaced: true };
 }
 
 /** Spend one piece of motion, calling visit in order only for the segments the foot actually walks. */
 export function walkRoundPiece(start: Point, motion: Point, open: Open, discs: readonly Disc[], visit: (p: Point) => void): boolean {
-  const near = nearby(start, Math.hypot(...motion), discs);
+  const near = nearby(start, Math.hypot(...motion), discs.filter((d) => !isFace(d)));
   let p = start;
   let v = motion;
   let walls: Point[] = [];
@@ -370,7 +472,7 @@ export function walkRoundPiece(start: Point, motion: Point, open: Open, discs: r
     if (tile.time <= time + EPS) walls.push(...tile.normals);
     const canDetour = !metDisc && hit && normals.length === 1 && walls.length === 0
       && (Math.abs(hit.offset) <= EPS || Math.abs(hit.offset) < Math.max(0, hit.disc.r - GLANCE_INSET) - EPS)
-      && !joined(hit.disc, hit.disc.r === FACE_DISC_RADIUS ? discs : near);
+      && !joined(hit.disc, near);
     metDisc ||= hit !== undefined;
     if (canDetour) {
       const step = detour(p, rest, hit, normals[0]!, open, near);
@@ -499,6 +601,8 @@ export class Walker {
   /** whether the body moved in the last frame; standing still is a frame with no motion */
   moving = false;
   /** Recent moves under the held input, and whether a repeated reversal stopped it. */
+  /** The tile left at the last report, so a sidestep around a face can avoid bouncing back across that edge. */
+  private previousTile: Tile | undefined;
   private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: Point[]; stalled: boolean } | undefined;
 
   /** Stand in the middle of a tile. */
@@ -506,6 +610,7 @@ export class Walker {
     this.x = tile[0] * ART_PX + ART_PX / 2;
     this.y = tile[1] * ART_PX + ART_PX / 2;
     this.moving = false;
+    this.previousTile = undefined;
     this.held = undefined;
   }
 
@@ -532,6 +637,9 @@ export class Walker {
     const length = Math.hypot(input[0], input[1]);
     const x0 = this.x;
     const y0 = this.y;
+    const left = this.previousTile;
+    const faces = discs.filter(isFace);
+    const rounds = faces.length === 0 ? discs : discs.filter((d) => !isFace(d));
     let walked = 0;
     let unimpeded = false;
     if (length > 0 && ms > 0) {
@@ -557,6 +665,7 @@ export class Walker {
           const across = Math.abs(tx - ty) <= EPS
             ? open(side[0], side[1], at) && open(side[0], at[1] + Math.sign(to[1] - at[1]), side)
             : tx < ty;
+          this.previousTile = at;
           at = across ? side : [at[0], at[1] + Math.sign(to[1] - at[1])];
           entered.push(at);
         }
@@ -567,13 +676,19 @@ export class Walker {
       const [mx, my] = motion;
       for (let i = 0; i < pieces; i++) {
         const before: Point = [this.x, this.y];
-        if (discs.length > 0) {
-          if (walkRoundPiece(before, motion, open, discs, visit)) continue;
-        } else {
+        let met = false;
+        if (rounds.length > 0) met = walkRoundPiece(before, motion, open, rounds, visit);
+        else {
           // Keep the tile-only axis slide, including the 3D door's whole-tile blockers.
           this.slide(0, mx, open, visit);
           this.slide(1, my, open, visit);
         }
+        if (faces.length > 0) {
+          const shove = shoveFaces([this.x, this.y], before, motion, open, nearby(before, Math.hypot(mx, my) + 2 * FOOT_RADIUS, discs), this.previousTile);
+          for (const point of [...shove.via, shove.to]) visit(point);
+          if (shove.replaced) continue;
+        }
+        if (met) continue;
         // A straight walk meeting a tile corner can ease toward its lane.
         if (my === 0 && Math.abs(before[0] + mx - this.x) > EPS) this.toLane(1, Math.abs(before[0] + mx - this.x), Math.sign(mx), open, discs, visit);
         if (mx === 0 && Math.abs(before[1] + my - this.y) > EPS) this.toLane(0, Math.abs(before[1] + my - this.y), Math.sign(my), open, discs, visit);
@@ -583,6 +698,7 @@ export class Walker {
     if (this.trembles(input, length, [x0, y0], discs.length > 0, unimpeded)) {
       this.x = x0;
       this.y = y0;
+      this.previousTile = left;
       entered.length = 0;
       walked = 0;
     }
@@ -657,7 +773,8 @@ export class Walker {
     if (!discs.length) this.slide(axis, step, open, visit);
     else {
       const to: Point = axis === 0 ? [this.x + step, this.y] : [this.x, this.y + step];
-      if (step !== 0 && segmentFree([this.x, this.y], to, open, discs)) visit(to);
+      const rounds = discs.filter((d) => !isFace(d));
+      if (step !== 0 && segmentFree([this.x, this.y], to, open, rounds) && !discs.some((d) => isFace(d) && overlapsFace(to[0], to[1], d))) visit(to);
     }
   }
 }
