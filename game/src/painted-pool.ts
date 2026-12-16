@@ -334,6 +334,8 @@ export class PaintedPool {
   /** the map's texels to an art pixel: the camera's screen pixels to one (contact.ts PAINTED_SCREEN_PX_PER_ART_PX), so the ground's light is smooth at screen resolution while the bodies keep their art pixels (night-pool-smooth) */
   private up = 1;
   private drawn = '';
+  /** a proof rig's tally per body (its sheet): [fills, fill ms, contact calls, contact ms] */
+  readonly bodyWho: Record<string, number[]> = {};
   /** a proof rig's switch: on each redraw, count which part of the draw key moved (rd* counters) */
   why = false;
   private drawnParts: string[] = [];
@@ -697,6 +699,9 @@ export class PaintedPool {
           const tf = performance.now();
           ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, `${lightsKey}${shadeKey}`, all, luts, world.bodyTop ?? world.base, top, landOx, landOy, on);
           this.counters.fillBodyMs += performance.now() - tf;
+          const bw = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
+          bw[0]!++;
+          bw[1]! += performance.now() - tf;
         }
         if (!ct) continue;
         bodies.push(ct);
@@ -714,6 +719,9 @@ export class PaintedPool {
         const tc = performance.now();
         const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all);
         this.counters.contactMs += performance.now() - tc;
+        const bc = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
+        bc[2]!++;
+        bc[3]! += performance.now() - tc;
         if (cn && cs.her) this.herContact = true;
         if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
