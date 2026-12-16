@@ -475,3 +475,20 @@ export class Trail {
     return out;
   }
 }
+
+/** Keeps a cache to `cap` entries, the oldest put in going first; an entry `keep` says yes to is never dropped, even past the cap. */
+export function trimKept<K, V>(kept: Map<K, V>, cap: number, keep: (v: V) => boolean): void {
+  for (const [k, v] of kept) {
+    if (kept.size <= cap) return;
+    if (!keep(v)) kept.delete(k);
+  }
+}
+
+/** Runs a job made of yields for `ms` of the clock and at least one step of it; true when it is finished. */
+export function runFor(job: Iterator<unknown>, ms: number, now: () => number): boolean {
+  const end = now() + ms;
+  do {
+    if (job.next().done) return true;
+  } while (now() < end);
+  return false;
+}

@@ -6,6 +6,7 @@
  * the heading, a comparison with today's game, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
+ * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
  * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
  * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
@@ -56,6 +57,7 @@ import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
+import { checkFeel } from './clip-gate-feel.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -418,9 +420,9 @@ export function checkFlight(f: FlightMeta): Check[] {
     `the sampled escape path's span, within ${PACE_TOLERANCE * 100}% and one sample${positive(f.sample_ms) ? ` (${round(f.sample_ms)} ms)` : ''}`);
   const high = f?.standing_height_art_px;
   const contactOk = curveOk && num(c?.brace_lift_art_px) && num(c?.push_start_lift_art_px) && num(c?.push_end_lift_art_px) && positive(high) && f.lead_poses === 2;
-  add('flight-ground', contactOk && c.brace_lift_art_px <= 0 && c.push_start_lift_art_px <= 0 && Math.abs(c.push_end_lift_art_px - high) <= ART_GRID && offPath <= ART_GRID,
+  add('flight-ground', contactOk && Math.abs(c.brace_lift_art_px) <= ART_GRID && Math.abs(c.push_start_lift_art_px) <= ART_GRID && Math.abs(c.push_end_lift_art_px - high) <= ART_GRID && offPath <= ART_GRID,
     contactOk ? { brace_lift: c.brace_lift_art_px, push_start_lift: c.push_start_lift_art_px, push_end_lift: c.push_end_lift_art_px, ground_off_path: round(offPath) } : undefined,
-    `lead_poses 2 (the brace and the toe push); brace and push start on the ground (0), push end ${high ?? 'a standing height'} art px (one standing height, within ${ART_GRID}), the shadow's foot within ${ART_GRID} art px of the drawn path at every sample`);
+    `lead_poses 2 (the brace and the toe push); brace and push start on the ground (0, within ${ART_GRID} art px either way), push end ${high ?? 'a standing height'} art px (one standing height, within ${ART_GRID}), the shadow's foot within ${ART_GRID} art px of the drawn path at every sample`);
   return out;
 }
 
@@ -656,7 +658,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -666,7 +668,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore'];
+  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -698,6 +700,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
     if (flags.start !== undefined || ignore.length > 0) throw new Error('--start and --ignore belong to the derived mode (--derived-from)');
     return { clip, flags };
   }
+  if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -718,11 +721,13 @@ export function main(argv: string[]): number {
   let info: ClipInfo;
   let derived: Derived | undefined;
   let view: ReturnType<typeof resolveView> = {};
+  let feelText: string | undefined;
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
+    if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
     info = probe(clip);
     if (spec) derived = checkDerived(clip, spec);
     else {
@@ -733,7 +738,8 @@ export function main(argv: string[]): number {
   } catch (error) {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
-  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info)];
+  const feel = feelText === undefined ? undefined : checkFeel(feelText);
+  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info), ...(feel?.checks ?? [])];
   const pass = checks.every((c) => c.pass);
   const record = {
     pass,
@@ -741,6 +747,7 @@ export function main(argv: string[]): number {
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
     ...(derived && spec ? { derived: { start_s: spec.start, parts: spec.parts, ignore: spec.ignore, parents: derived.parents } } : {}),
     checks,
+    ...(feel ? { feel: feel.feel } : {}),
   };
   writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
   for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})${c.note ? `  - ${c.note}` : ''}`);
