@@ -16,6 +16,8 @@ import {
   footEdge,
   footSlot,
   pieceTops,
+  satOf,
+  anySet,
   tooth,
   keepOut,
   lean,
@@ -429,5 +431,22 @@ describe('restFrame', () => {
   it('reads a swaying piece at its unleaned frame whichever way it leans, so the sway does not change what the grass is cut around', () => {
     expect(['152:0', '152:2', '152:-1', '152:-2'].map(restFrame)).toEqual(['152:0', '152:0', '152:0', '152:0']);
     expect(['__BASE', 'oak-3'].map(restFrame)).toEqual([null, null]);
+  });
+});
+
+describe('the mask table (satOf, anySet)', () => {
+  it('answers whether a rectangle of the mask holds a set px, as a walk over it does', () => {
+    const w = 7;
+    const h = 5;
+    const d = new Uint8Array(w * h);
+    for (const [x, y] of [[2, 1], [6, 4], [0, 3]]) d[y! * w + x!] = 1;
+    const m = { w, h, d };
+    const t = satOf(m);
+    expect(satOf(m)).toBe(t);
+    for (let v0 = -2; v0 < h + 2; v0++) for (let v1 = v0; v1 < h + 2; v1++) for (let u0 = -2; u0 < w + 2; u0++) for (let u1 = u0; u1 < w + 2; u1++) {
+      let any = false;
+      for (let y = Math.max(0, v0); y <= Math.min(h - 1, v1); y++) for (let x = Math.max(0, u0); x <= Math.min(w - 1, u1); x++) if (d[y * w + x] === 1) any = true;
+      expect(anySet(t, w, h, u0, v0, u1, v1)).toBe(any);
+    }
   });
 });
