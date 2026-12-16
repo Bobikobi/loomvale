@@ -1966,6 +1966,7 @@ export class WorldScene extends Phaser.Scene {
   private buildCasters(): void {
     // a density-4 prop casts at the size it is drawn: the layer reads each texture's density
     this.cast = new CastLayer(this, sunTableOf(this.b.params.light?.sun), app.painted ? 4 : 1, (key) => app.painted?.castDensity(key) ?? drawnDensity(key));
+    this.cast.smallContact = new URLSearchParams(window.location.search).get('birdcontact') === '1';
     // nothing that changes every frame is painted into a layer (cast-layer.ts): a thing that walks casts
     // through its own image, a thing on a beat (a sway, a flame, a blink) from its first frame
     const walks = new Set<Phaser.GameObjects.GameObject>(this.hazards.map((h) => h.spr));
@@ -2876,7 +2877,7 @@ export class WorldScene extends Phaser.Scene {
     const [fx0, fy0] = this.flinch;
     const fx = fx0;
     const fy = fy0;
-    this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
+    this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
   /** The race's sprite for a direction, in the look the player picked (races wear today's sheets until their own art). */
