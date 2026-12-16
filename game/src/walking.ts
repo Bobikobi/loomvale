@@ -366,11 +366,12 @@ function joined(disc: Disc, others: readonly Disc[]): boolean {
 const CHAIN_MIN = 6;
 
 /** Develop's push-out: the box leaves each face disc it overlaps by the nearest point of its own edge, and the first disc that caused it. */
-function resolveFaces(x: number, y: number, faces: readonly Disc[]): [number, number, Disc?] {
+function resolveFaces(x: number, y: number, faces: readonly Disc[], again = true): [number, number, Disc?] {
   const [hw, hh] = HALF;
   let px = x;
   let py = y;
   let hit: Disc | undefined;
+  let chained = false;
   for (const d of faces) {
     if (Math.abs(d.x - px) > hw + d.r || Math.abs(d.y - py) > hh + d.r) continue;
     const nx = Math.min(px + hw, Math.max(px - hw, d.x));
@@ -409,10 +410,16 @@ function resolveFaces(x: number, y: number, faces: readonly Disc[]): [number, nu
       }
       px += ax * least;
       py += ay * least;
+      chained = true;
       continue;
     }
     px += (vx / dist) * (d.r - dist);
     py += (vy / dist) * (d.r - dist);
+  }
+  // A chain's push may end against a disc the pass had already gone by: once more, from there (the second pass is develop's own).
+  if (chained && again) {
+    const [qx, qy] = resolveFaces(px, py, faces, false);
+    return [qx, qy, hit];
   }
   return [px, py, hit];
 }
