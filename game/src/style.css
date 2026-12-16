@@ -2949,7 +2949,3 @@ body {
 .touch-on.landscape .hud-right {
   margin-right: var(--column-clear, 56px);
 }
-
-:root[data-stick-side='right'] .touch-on.landscape .hud-right {
-  margin-right: 0;
-}
