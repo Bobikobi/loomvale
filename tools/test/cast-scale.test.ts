@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { BODY_ART_PX, CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath, isCreaturePath } from '../../game/src/contact.js';
+import { BODY_ART_PX, CAST_OBJECT_ART_H, FIGURE_ART_H, FIGURE_DRAWN_ART_H, FIGURE_NATIVE_ART_H, KIT_ART_PX, isBodyPath, isCreaturePath, isFigurePath } from '../../game/src/contact.js';
 import { castScaled, SMALL_PEOPLE_ROWS, smallPersonFit } from '../../game/src/painted-scale.js';
 import { DRAW_STEP } from '../../game/src/view.js';
 import { readPng } from '../src/pngcache.js';
@@ -45,6 +45,9 @@ describe('the cast factor (the owner, 07.12: the kit one to one; 16.12: the figu
     expect(isBodyPath('creatures/human_like')).toBe(false);
     expect(isCreaturePath('creatures/roe_walk_left')).toBe(true);
     expect(isCreaturePath('chars/human_down')).toBe(false);
+    // the figures drawn smooth at the screen's pixels (the owner's pick of 16.12): bodies, creatures, the town's two; never a prop or an item
+    for (const f of ['chars/human_down', 'chars/elf_left', 'chars/skeleton_up', 'creatures/roe_walk_left', 'chars/elder', 'chars/elder_blink', 'chars/trader_blink']) expect(isFigurePath(f), f).toBe(true);
+    for (const f of ['props/tree_oak', 'items/apple', 'tiles/grass', 'chars/player_down']) expect(isFigurePath(f), f).toBe(false);
   });
   test('the town\'s people grew with the figure: each keeps the ratio picked on 07.12 (elder 46, trader 50 beside an adult of 50.25)', () => {
     for (const [ref, picked] of [['chars/elder', 46], ['chars/elder_blink', 46], ['chars/trader', 50], ['chars/trader_blink', 50]] as const) {

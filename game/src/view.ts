@@ -100,6 +100,15 @@ export function kitSmoothWanted(rule: FrameRule, asked: boolean): boolean {
   return asked && rule.branch === 'B' && rule.draw > 0 && !Number.isInteger(rule.draw * KIT_ART_PX);
 }
 
+/**
+ * Whether the figures (a person's body, a creature, the elder and the trader: contact.ts `isFigurePath`) are sampled smooth at the screen's pixels (kit-smooth.ts), the owner's pick of
+ * 16.12 12:4x ("3", full resolution; DECISIONS 2026-12-16): wherever the frame is drawn straight at the screen's own p, where a figure's sheet pixel is not a whole number of device pixels
+ * and nearest would show it 1 or 2 wide and a cell 3 or 4 (a grid the drawing does not have). Under D the area reduction smooths it already; the painting and the props keep nearest.
+ */
+export function figureSmoothWanted(rule: FrameRule): boolean {
+  return rule.branch === 'B' && rule.draw > 0;
+}
+
 /** The drawing's size for a canvas of `w` x `h` device pixels: the canvas at the rule's scale, rounded to whole pixels. */
 export function drawingSize(w: number, h: number, rule: FrameRule): { w: number; h: number } {
   return rule.scale === 1 ? { w, h } : { w: Math.round(w * rule.scale), h: Math.round(h * rule.scale) };
