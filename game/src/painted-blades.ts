@@ -512,6 +512,8 @@ export class PaintedBlades {
     for (const b of this.cells.values()) if (b) this.live.push(b);
   }
 
+  private readonly thingOfSprite = new WeakMap<object, Thing>();
+
   /** A sprite's feet and height in scene px, by the alpha of its frame (the last twelve rows give the feet's width), the way the trial measured it. */
   private thingOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Thing | undefined {
     const f = a.frame;
@@ -558,12 +560,34 @@ export class PaintedBlades {
     if (m.y1 < 0) return undefined;
     let l = m.l;
     let r = m.r;
-    let [wl, wr] = [m.wl, m.wr];
-    if (a.flipX) [l, r, wl, wr] = [f.cutWidth - 1 - m.r, f.cutWidth - 1 - m.l, f.cutWidth - 1 - m.wr, f.cutWidth - 1 - m.wl];
+    let wl = m.wl;
+    let wr = m.wr;
+    if (a.flipX) {
+      l = f.cutWidth - 1 - m.r;
+      r = f.cutWidth - 1 - m.l;
+      wl = f.cutWidth - 1 - m.wr;
+      wr = f.cutWidth - 1 - m.wl;
+    }
     const left = a.x - a.originX * a.displayWidth;
     const top = a.y - a.originY * a.displayHeight;
     const s = Math.abs(a.scaleX);
-    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, body: { ax: (left + ((wl + wr + 1) / 2) * s - this.x) * this.art, hw: (wr - wl + 1) * s * (this.art / 2) }, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
+    // one record per sprite, written over each look (a look is used before the next one of the same sprite is asked for)
+    let t = this.thingOfSprite.get(a);
+    if (!t) {
+      t = { ax: 0, ay: 0, hw: 0, h: 0, on: true, body: { ax: 0, hw: 0 } };
+      this.thingOfSprite.set(a, t);
+    }
+    t.ax = (left + ((l + r + 1) / 2) * s - this.x) * this.art;
+    t.ay = (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art;
+    t.hw = (r - l + 1) * s * (this.art / 2);
+    t.h = (m.y1 - m.y0 + 1) * s * this.art;
+    t.on = true;
+    const body = t.body!;
+    body.ax = (left + ((wl + wr + 1) / 2) * s - this.x) * this.art;
+    body.hw = (wr - wl + 1) * s * (this.art / 2);
+    if (m.face !== undefined) t.faceH = m.face * Math.abs(a.scaleY) * this.art;
+    else delete t.faceH;
+    return t;
   }
 
   /** the answer of `footing` for a sprite that has not moved, kept while the meadow's mask stands as it was (`meadowV`) */
