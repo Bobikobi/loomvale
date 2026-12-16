@@ -88,3 +88,13 @@ export function raceFigure(bundle: Bundle, race: string, look: number, painted: 
   if (!bundle.races[race]?.sprite) return { ref: '', frame: 0 };
   return ownFigure(bundle, { player: { race, look, worn: {} } } as unknown as PublicState, painted, search);
 }
+
+/**
+ * The idle the valley plays for a race and look in the front view, for a window that shows the choice (the title's race cards): its sheet, frame count, pace
+ * and lead. Nothing where the valley rests on a still (a look with no idle yet, the pixel ground).
+ */
+export function raceRestLoop(bundle: Bundle, race: string, look: number, painted: boolean, search: string): Pick<Found, 'key' | 'frames' | 'frame_ms' | 'lead'> | undefined {
+  if (!painted || !bundle.races[race]?.sprite) return undefined;
+  const rest = restSheet(bundle, { player: { race, look, worn: {} } } as unknown as PublicState, 'down', search, (key) => key in bundle.sprites);
+  return rest && 'frames' in rest && rest.frames > 1 ? rest : undefined;
+}
