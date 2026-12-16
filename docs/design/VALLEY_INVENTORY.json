@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 296 drawn clip, 109 code-drawn, 0 missing",
+  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 310,
-    "drawn clip": 296,
-    "code-drawn": 109,
+    "drawn clip": 302,
+    "code-drawn": 103,
     "missing": 0,
     "n/a": 60
   },
@@ -37,8 +37,8 @@
     "creature clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 64,
-      "code-drawn": 62,
+      "drawn clip": 70,
+      "code-drawn": 56,
       "missing": 0,
       "n/a": 0
     },
@@ -1343,31 +1343,31 @@
       "id": "core/crow:run:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/crow_run_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_run_back.png"
     },
     {
       "id": "core/crow:run:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/crow_run_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_run_front.png"
     },
     {
       "id": "core/crow:run:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/crow_run_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/crow_run_left.png"
     },
     {
       "id": "core/crow:walk:back",
@@ -1973,31 +1973,31 @@
       "id": "core/sparrow:run:back",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/sparrow_run_back",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_run_back.png"
     },
     {
       "id": "core/sparrow:run:front",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/sparrow_run_front",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_run_front.png"
     },
     {
       "id": "core/sparrow:run:left",
       "kind": "creature clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the creature keeps its walk sheet, played faster in flight",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:creatures/sparrow_run_left",
       "source": "content/core/map.json",
-      "sheet": null
+      "sheet": "content/kit/core/creatures/sparrow_run_left.png"
     },
     {
       "id": "core/sparrow:walk:back",

@@ -653,6 +653,8 @@ export const pacing = {
 };
 
 const RATE_LIMITED = /rate limit exceeded/i;
+const MAX_QUOTA_WAIT_SECONDS = 3600;
+const QUOTA_RESET_MARGIN_SECONDS = 5;
 
 /** The shared core quota (5000 an hour, every session and the lander draw on it) keeps this much untouched by an upload batch. */
 export const QUOTA_FLOOR = 1500;
@@ -663,8 +665,14 @@ export function waitForQuota(gh: Gh, floor = QUOTA_FLOOR, now: () => number = ()
   if (got.status !== 0) return 0;
   const [remaining = Number.NaN, reset = Number.NaN] = got.stdout.trim().split(/\s+/).map(Number);
   if (!Number.isFinite(remaining) || !Number.isFinite(reset) || remaining >= floor) return 0;
-  const seconds = Math.max(1, Math.ceil(reset - now()) + 5);
-  process.stderr.write(`GitHub core quota low (${remaining} left, floor ${floor}); waiting ${seconds}s for its reset before the next upload batch\n`);
+  const untilReset = Math.ceil(reset - now());
+  const cap = MAX_QUOTA_WAIT_SECONDS + QUOTA_RESET_MARGIN_SECONDS;
+  const seconds = Math.min(cap, Math.max(1, untilReset + QUOTA_RESET_MARGIN_SECONDS));
+  if (untilReset > cap) {
+    process.stderr.write(`GitHub core quota reset time looked wrong (${untilReset}s ahead); wait capped at ${seconds}s before the next upload batch\n`);
+  } else {
+    process.stderr.write(`GitHub core quota low (${remaining} left, floor ${floor}); waiting ${seconds}s for its reset before the next upload batch\n`);
+  }
   pacing.sleep(seconds);
   return seconds;
 }

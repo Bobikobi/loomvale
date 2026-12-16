@@ -68,6 +68,8 @@ export interface Caster {
   suns?: (x: number, y: number) => readonly HerSun[];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
+  /** An airborne body's registered ground point, independent of its current silhouette. */
+  ground?: readonly [number, number];
 }
 
 /** A moving caster's own shadow: its image, its contact line, and the texture both show now. */
@@ -346,8 +348,9 @@ export class CastLayer {
       const img = caster.image;
       if (!img.visible || img.alpha <= MIN_ALPHA) continue;
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
-      const mine = !day.up ? caster.suns?.(img.x, img.y) : undefined;
-      const sun = mine ? mine[0] : day.up ? day : this.night?.(img.x, img.y);
+      const [sunX, sunY] = caster.ground ?? [img.x, img.y];
+      const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
+      const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
@@ -370,7 +373,7 @@ export class CastLayer {
       const height = frame.cutHeight / density;
       const left = img.x - width / 2;
       // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
-      const feet = (this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0);
+      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
       if (!this.inView(left, feet - height, width, height, area)) continue;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
@@ -565,15 +568,19 @@ export class CastLayer {
       own.key = key;
     }
     // the shape is on the layer's art grid (the shadow's rows), the place follows the body at the screen pixel (free-place.ts ownShadowAt; the owner, 15.12)
-    const { x, y } = ownShadowAt(left, feet, shadow.base, this.density, this.scene.cameras.main.zoom);
-    const weak = this.multiply && this.weaken ? 1 - Math.min(1, Math.max(0, this.weaken(caster.image.x, feet))) : 1;
+    // an airborne body registers its ground row, so its shadow lies on that row itself and not a silhouette's base below it
+    const { x, y } = ownShadowAt(left, feet, caster.ground ? 0 : shadow.base, this.density, this.scene.cameras.main.zoom);
+    const gx = caster.ground?.[0] ?? caster.image.x;
+    const weak = this.multiply && this.weaken ? 1 - Math.min(1, Math.max(0, this.weaken(gx, feet))) : 1;
     // under a cloud the moving shadow fades with the painted ones (the lift is read at its foot)
-    const keep = weak * (this.multiply?.lift ? 1 - this.multiply.lift.at(caster.image.x, feet) : 1);
+    const keep = weak * (this.multiply?.lift ? 1 - this.multiply.lift.at(gx, feet) : 1);
     // raised off the ground the shadow stays on it, smaller and lighter, about its own middle (shadowAtLift)
     const up = caster.lift ? shadowAtLift(caster.lift) : { size: 1, strength: 1 };
-    const sx = (own.image.width * scale * (1 - up.size)) / 2;
-    const sy = (own.image.height * scale * (1 - up.size)) / 2;
-    own.image.setPosition(x + corner.x * scale + sx, y + corner.y * scale + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
+    const leftEdge = x + corner.x * scale;
+    const topEdge = y + corner.y * scale;
+    const sx = (caster.ground ? caster.ground[0] - leftEdge : own.image.width * scale / 2) * (1 - up.size);
+    const sy = (caster.ground ? caster.ground[1] - topEdge : own.image.height * scale / 2) * (1 - up.size);
+    own.image.setPosition(leftEdge + sx, topEdge + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
     own.contact.setPosition(x, y).setVisible((!this.multiply || (this.smallContact && smallBird(caster.image.texture.key))) && (caster.lift ?? 0) <= 0);
   }

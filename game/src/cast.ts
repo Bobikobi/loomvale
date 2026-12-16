@@ -532,8 +532,9 @@ function lyingShadowOf(mask: Mask, sun: Sun, share: number): Shadow {
  * is laid on, and the contact line's row. The first two are one row and the contact line is the row under it, so a
  * shadow meets the feet and never shows ground between them.
  */
-export function footRows(edge: number, shadow: Pick<Shadow, 'base'>): { feet: number; shadow: number; contact: number } {
-  const feet = edge + shadow.base;
+export function footRows(edge: number, shadow: Pick<Shadow, 'base'>, ground?: number): { feet: number; shadow: number; contact: number } {
+  // A flying bird's silhouette can change the shape of its shadow, while its registered ground row stays fixed.
+  const feet = ground ?? edge + shadow.base;
   return { feet, shadow: feet, contact: feet + 1 };
 }
 
