@@ -134,9 +134,9 @@ import { lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
-import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
-import { blinking, bob, breath, walkBob } from '../feel';
+import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
@@ -2868,7 +2868,7 @@ export class WorldScene extends Phaser.Scene {
     const dy =
       (!st
         ? (info as ClipSprite | undefined)?.clip
-          ? 0
+          ? this.jogBob(k, info as ClipSprite)
           : walkBob(RICH.motion, this.body.moving, this.body.walked, ART_PX, STRIDE)
         : st.bob === false
           ? 0
@@ -2878,6 +2878,61 @@ export class WorldScene extends Phaser.Scene {
     const fx = fx0;
     const fy = fy0;
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
+  }
+
+  /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
+  private poseNow: { walked: number; travel: number } | undefined;
+
+  /** the walk pose last shown, for `holdPose` */
+  private poseSeen: PoseSeen | undefined;
+
+  /** the rows of the highest opaque pixel of each frame of a sheet (sheet px from the frame's top), read once */
+  private readonly headRows = new Map<string, number[]>();
+
+  /**
+   * The bob of the walk's jog clip, art px (zero or negative, `feelJogBob`): the body lifts as the sheet's own head is highest and `FEEL.jogBob` at most, on a sheet whose head
+   * travels under `FEEL.jogBobBelow` art px by itself. Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
+   */
+  private jogBob(k: string, info: ClipSprite): number {
+    const c = info.clip;
+    if (!c || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
+    const travel = c.travel_mpx;
+    if (!travel) return 0;
+    let rows = this.headRows.get(k);
+    if (!rows) {
+      rows = this.readHeadRows(k, info);
+      this.headRows.set(k, rows);
+    }
+    const art = (Math.abs(this.player.scaleY) * ART_PX) / T;
+    const shown = this.poseNow;
+    const poseTravel = shown?.travel ?? (travel * (c.fit_permille ?? 1000)) / 1e6 * WALK_POSE_STRETCH;
+    return jogBobAt(RICH.motion, true, shown?.walked ?? this.body.walked, poseTravel, rows, art);
+  }
+
+  /** The first opaque row of each frame of a sheet, sheet px from the frame's top: one read of the frame's pixels each, once per sheet (not a read per pixel in the frame loop). */
+  private readHeadRows(k: string, info: ClipSprite): number[] {
+    const rows: number[] = [];
+    const tex = this.textures.get(k);
+    const cv = document.createElement('canvas');
+    cv.width = info.w;
+    cv.height = info.h;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    for (let f = 0; f < info.frames; f++) {
+      let top = info.h;
+      const fr = tex.get(f);
+      if (cx) {
+        cx.clearRect(0, 0, info.w, info.h);
+        cx.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, info.w, info.h);
+        const px = cx.getImageData(0, 0, info.w, info.h).data;
+        for (let i = 3; i < px.length && top === info.h; i += 4) if (px[i]! > 0) top = Math.floor(i / 4 / info.w);
+      }
+      rows.push(top);
+    }
+    return rows;
+  }
+
+  private walkOld(): boolean {
+    return app.controls.mode === 'old';
   }
 
   /** The race's sprite for a direction, in the look the player picked (races wear today's sheets until their own art). */
@@ -2971,6 +3026,8 @@ export class WorldScene extends Phaser.Scene {
   private walkFrame(): void {
     const s = this.session;
     if (!s) return;
+    this.poseNow = undefined;
+    if (this.gaitNow === 'still') this.poseSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
     const info = this.b.sprites[k];
@@ -2978,11 +3035,20 @@ export class WorldScene extends Phaser.Scene {
       const cycle = info?.stride ? (info.stride.travel_mpx / 1000) * (info.frames - 1) : undefined;
       const race = s.state.player.race;
       let walked = this.body.walked;
-      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle);
+      const stretch = this.walkOld() ? 1 : WALK_POSE_STRETCH;
+      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
-      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle);
+      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
-        this.showPlayer(found.key, found.frame, found.flip);
+        // the walk's pose stays on screen at least MIN_POSE_HOLD_MS (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose
+        let frame = found.frame;
+        if (this.gaitNow === 'walk' && !this.walkOld() && walked === this.body.walked) {
+          const held = holdPose(this.poseSeen, found, this.time.now);
+          frame = held.frame;
+          this.poseSeen = held.seen;
+        } else this.poseSeen = undefined;
+        if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
+        this.showPlayer(found.key, frame, found.flip);
         return;
       }
     }
