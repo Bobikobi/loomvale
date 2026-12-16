@@ -5251,11 +5251,27 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
+  private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
+  /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
+  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0 };
+  verifyCovers = false;
+
+  private checkCover(cover: CasterCover & { key: string }, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha): void {
+    const a = alphas.of(o.frame);
+    const c = this.coverCounts;
+    c.checked++;
+    const v = cover.view;
+    const key = `${o.texture.key}#${o.frame.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`;
+    if (!a || key !== cover.key || cover.alpha !== a.alpha || cover.aw !== a.w || cover.ah !== a.h || v.bx !== bx || v.by !== by || v.bw !== bw || v.bh !== bh || v.cutW !== a.w || v.cutH !== a.h || v.flipX !== o.flipX) c.wrong++;
+  }
+
   /**
    * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
    * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
    */
   private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
+    this.coverCounts.calls++;
     const out: (CasterCover & { key: string })[] = [];
     const alphas = (this.frameAlpha ??= new FrameAlpha());
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
@@ -5290,24 +5306,35 @@ export class WorldScene extends Phaser.Scene {
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
       if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
-      const ob = { x: bx, y: by, width: bw, height: bh };
       const fr = o.frame;
       // a window of the painting drawn again over her: its pixels as they are now (its canvas is not where they go)
       const cut = frontCutOf(o);
       if (cut) {
         const px = cut.pixels();
-        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(ob.x * 4)},${Math.round(ob.y * 4)}`, view: { bx: ob.x, by: ob.y, bw: ob.width, bh: ob.height, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
+        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(bx * 4)},${Math.round(by * 4)}`, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
+        continue;
+      }
+      // a cover that has not moved, turned or changed its frame is the same cover as last time: its key and its record are kept, not made again for each body it stands before
+      const held = this.coverMade.get(o);
+      const key = o.texture.key;
+      if (held && held.fr === fr && held.key === key && held.flip === o.flipX && held.bx === bx && held.by === by && held.bw === bw && held.bh === bh) {
+        this.coverCounts.kept++;
+        if (this.verifyCovers) this.checkCover(held.cover, o, bx, by, bw, bh, alphas);
+        out.push(held.cover);
         continue;
       }
       const a = alphas.of(fr);
       if (!a) continue;
-      out.push({
-        key: `${o.texture.key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(ob.x * 4)},${Math.round(ob.y * 4)},${Math.round(ob.width * 4)},${Math.round(ob.height * 4)}`,
-        view: { bx: ob.x, by: ob.y, bw: ob.width, bh: ob.height, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
+      this.coverCounts.made++;
+      const cover = {
+        key: `${key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`,
+        view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
         alpha: a.alpha,
         aw: a.w,
         ah: a.h,
-      });
+      };
+      this.coverMade.set(o, { fr, key, flip: o.flipX, bx, by, bw, bh, cover });
+      out.push(cover);
     }
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
