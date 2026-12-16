@@ -30,8 +30,9 @@ export function startPerf(query: string, storage: Storage | null): Perf {
   const device = readDevice();
   const effective = resolve(settings, device);
   if (!new URLSearchParams(query).has('rich')) Object.assign(RICH, richOf(effective.quality, motionReduced(settings, phoneAsksReducedMotion())));
-  // a headless browser is no player's device: the governor stays off there
-  return { settings, device, effective, timer: new FrameTimer(), floor: new FrameFloor(device.headless ? '60' : fpsMode(query)) };
+  // a browser driven by a test (webdriver) is no player's device: the governor stays off there. A software-drawn page is a player's, and the one most likely to miss 60.
+  const driven = typeof navigator !== 'undefined' && navigator.webdriver === true;
+  return { settings, device, effective, timer: new FrameTimer(), floor: new FrameFloor(driven && !new URLSearchParams(query).has('fps') ? '60' : fpsMode(query)) };
 }
 
 /**

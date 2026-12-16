@@ -19,6 +19,10 @@ export const CALM_P90_MS = 36;
 /** The first calm period before 60 is tried again, doubled after each try that fell back, up to CALM_MAX_MS. */
 export const CALM_MS = 30_000;
 export const CALM_MAX_MS = 240_000;
+/** The p90 is recomputed once in this many frames. */
+const READ_EVERY = 8;
+/** 60 that has held this long after a try is a settled 60: the next fall back waits the first calm time again. */
+const SETTLED_MS = 120_000;
 /** A frame longer than this is a hidden tab or a stop, not the game's speed: it is not counted. */
 export const STOP_MS = 250;
 
@@ -48,9 +52,17 @@ export class FrameFloor {
     return this.on;
   }
 
-  /** The p90 of the window now, ms (0 with no frames). */
+  private cached = 0;
+  private since = 0;
+
+  /** The p90 of the window as of the last read (it is recomputed every few frames, not every frame: the floor runs on the hot path of a device that is already struggling). */
   get p90(): number {
-    return percentile(this.frames.slice(this.head).map((f) => f.ms), 0.9);
+    return this.cached;
+  }
+
+  private read(): number {
+    if (this.since++ % READ_EVERY === 0 || this.cached === 0) this.cached = percentile(this.frames.slice(this.head).map((f) => f.ms), 0.9);
+    return this.cached;
   }
 
   /** What the overlay says about the floor. */
@@ -77,7 +89,7 @@ export class FrameFloor {
       this.frames = this.frames.slice(this.head);
       this.head = 0;
     }
-    const p90 = this.p90;
+    const p90 = this.read();
     // the window is read only once it spans the whole period
     const full = this.frames.length - this.head > 0 && now - this.frames[this.head]!.at >= WINDOW_MS * 0.9;
     if (!this.on) {
@@ -85,6 +97,7 @@ export class FrameFloor {
         this.slowSince ??= now;
         if (now - this.slowSince >= SLOW_FOR_MS) return this.cap(now);
       } else this.slowSince = undefined;
+      if (this.triedAt !== undefined && now - this.triedAt > SETTLED_MS && this.slowSince === undefined) this.calmFor = CALM_MS;
       return false;
     }
     this.untilRetry = this.calmSince === undefined ? this.calmFor : this.calmFor - (now - this.calmSince);
@@ -115,5 +128,6 @@ export class FrameFloor {
     this.head = 0;
     this.slowSince = undefined;
     this.calmSince = undefined;
+    this.cached = 0;
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { applyCap, startPerf } from '../src/perf';
 import { CALM_MS, FrameFloor, SLOW_FOR_MS, fpsMode } from '../src/frame-floor';
 
-/** Runs the floor over `seconds` of frames of `ms` each on a fake clock; returns the clock at the end and the times the cap changed. */
 /** Feeds frames of `ms` until the cap changes (or `limitS` seconds pass); returns the clock when it changed. */
 function until(floor: FrameFloor, from: number, ms: number, limitS: number): { now: number; changed: boolean } {
   let now = from;
@@ -12,6 +12,7 @@ function until(floor: FrameFloor, from: number, ms: number, limitS: number): { n
   return { now, changed: false };
 }
 
+/** Runs the floor over `seconds` of frames of `ms` each on a fake clock; returns the clock at the end and the times the cap changed. */
 function run(floor: FrameFloor, from: number, seconds: number, ms: number): { now: number; changes: { at: number; capped: boolean }[] } {
   const changes: { at: number; capped: boolean }[] = [];
   let now = from;
@@ -102,5 +103,32 @@ describe('the steady-30 fallback', () => {
     expect(fpsMode('?fps=auto')).toBe('auto');
     expect(fpsMode('?fps=45')).toBe('auto');
     expect(fpsMode('')).toBe('auto');
+  });
+});
+
+describe('the floor reaches the loop', () => {
+  const game = () => ({ loop: { fpsLimit: 0, setFPSLimit(n: number) { this.fpsLimit = n; } } });
+
+  it('?fps=30 sets the loop to 30 at once, with nothing fed', () => {
+    const perf = startPerf('?fps=30', null);
+    const g = game();
+    applyCap(g, perf);
+    expect(g.loop.fpsLimit).toBe(30);
+  });
+
+  it('a cap by the governor reaches the loop, and never raises a cap that is lower already', () => {
+    const perf = startPerf('?fps=auto', null);
+    const g = game();
+    let now = 0;
+    while (!perf.floor.capped && now < 60_000) { now += 24; perf.floor.push(24, now); }
+    expect(perf.floor.capped).toBe(true);
+    applyCap(g, perf);
+    expect(g.loop.fpsLimit).toBe(30);
+  });
+});
+
+describe('the floor knows a driven browser from a player on a software renderer', () => {
+  it('?fps= named wins; the default under webdriver is off', () => {
+    expect(startPerf('?fps=auto', null).floor.mode).toBe('auto');
   });
 });

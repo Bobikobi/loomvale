@@ -844,6 +844,7 @@ export class World3D implements WorldView {
   start(): void {
     let last = performance.now();
     let lastDraw = 0;
+    let lastRender = 0;
     // the first frames tell whether this machine needs the lighter draw; `?lite` skips the question
     const probe = this.lite ? undefined : new FrameProbe();
     const frame = (now: number) => {
@@ -855,11 +856,16 @@ export class World3D implements WorldView {
         if (probe.done && probe.slow && this.goLite()) return;
       }
       this.update(dt);
-      const interval = this.frameCap ? 1000 / this.frameCap : 0;
+      // the steady-30 fallback (frame-floor.ts) holds a door that cannot keep 60 to a steady 30, as the pixel door does; it is fed the time between two drawn frames
+      const floor = app.perf?.floor;
+      const cap = floor?.capped && (!this.frameCap || this.frameCap > 30) ? 30 : this.frameCap;
+      const interval = cap ? 1000 / cap : 0;
       const elapsed = now - lastDraw;
       if (!interval || elapsed >= interval - 0.5) {
         lastDraw = interval ? now - Math.max(0, elapsed - interval) % interval : now;
         this.renderer.render(this.scene, this.camera);
+        if (floor && lastRender > 0) floor.push(now - lastRender, now);
+        lastRender = now;
       }
       requestAnimationFrame(frame);
     };

@@ -172,14 +172,14 @@ export interface Capture {
 /** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
 export const RECORDER = `(() => {
   const g = window.__game;
-  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], inputs: [], draws: [], heap: [], t0: performance.now(), stop: false };
+  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], inputs: [], draws: null, heap: [], t0: performance.now(), stop: false };
   // draw calls: counted on the game's own GL context (nothing in the game changes), read as the count since the frame before
   let calls = 0;
   const gl = g.game && g.game.renderer && g.game.renderer.gl;
-  if (gl) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+  if (gl && !gl.__feelCounted) { gl.__feelCounted = true; R.draws = []; for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
     const orig = gl[name];
     if (typeof orig === 'function') gl[name] = function () { calls++; return orig.apply(this, arguments); };
-  }
+  } }
   let last = 0;
   const frame = (now) => {
     if (R.stop) return;
@@ -187,7 +187,7 @@ export const RECORDER = `(() => {
     R.t.push(now); R.x.push(b.x); R.y.push(b.y);
     R.pose.push(p && p.texture ? p.texture.key + '#' + (p.frame ? p.frame.name : '') : '');
     R.view.push(g.session.facing);
-    R.draws.push(calls - last); last = calls;
+    if (R.draws) { R.draws.push(calls - last); last = calls; }
     R.heap.push(performance.memory ? performance.memory.usedJSHeapSize : 0);
     requestAnimationFrame(frame);
   };
