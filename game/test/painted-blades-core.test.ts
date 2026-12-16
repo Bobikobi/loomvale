@@ -21,6 +21,7 @@ import {
   lean,
   isWoodColour,
   capTip,
+  hasFaceLimit,
   hideShareOf,
   maskRows,
   isFoliageColour,
@@ -251,6 +252,20 @@ describe('the grass mask on a sprite', () => {
     expect(hideShareOf('core/base-kit:creatures/hare_alert_left')).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
     expect(hideShareOf('core/base-kit:creatures/wolf_idle_left')).toBeGreaterThanOrEqual(hideShareOf('core/base-kit:creatures/sparrow_idle_left'));
   });
+  it('lets the grass reach a little further up a sparrow or a crow than a hare, over its feet and lower belly, and never as far as a roe', () => {
+    for (const kind of ['sparrow', 'crow']) {
+      const share = hideShareOf(`core/base-kit:creatures/${kind}_idle_front`);
+      expect(share).toBeGreaterThan(hideShareOf('core/base-kit:creatures/hare_alert_left'));
+      expect(share).toBeLessThan(hideShareOf('core/base-kit:creatures/roe_alert_left'));
+    }
+  });
+  it('stops a wolf and a roe under the muzzle but does not read a round bird as all face', () => {
+    expect(hasFaceLimit('core/base-kit:creatures/wolf_idle_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/roe_alert_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/hare_alert_front')).toBe(true);
+    expect(hasFaceLimit('core/base-kit:creatures/sparrow_idle_front')).toBe(false);
+    expect(hasFaceLimit('core/base-kit:creatures/crow_idle_front')).toBe(false);
+  });
 });
 
 describe("the grass that hides a body is the meadow's own, fixed in the world (owner 08.12: grass walked with the figure)", () => {
@@ -375,6 +390,32 @@ describe("the grass's copies of the shadows", () => {
       for (const u of units) copies.get(u, pass, now, () => (read.set(u, now), now));
       for (const u of units) expect(now - read.get(u)!).toBeLessThanOrEqual(3000);
     }
+  });
+  it('read off the thread: reads only the first copy, asks for one unit at a time, oldest first, once a second, and takes what comes', () => {
+    const copies = new ShadeCopies<string>();
+    const ask = (unit: string, now: number): string => copies.held(unit, 1, now, () => `${unit} first`);
+    expect([ask('a', 0), ask('b', 100)]).toEqual(['a first', 'b first']);
+    expect(copies.due(1, 5000)).toBeUndefined();
+    expect(copies.due(2, 900)).toBeUndefined();
+    // the longest waiting one first, and nothing else while it is on its way
+    expect([copies.due(2, 2000), copies.due(2, 2000)]).toEqual(['a', undefined]);
+    expect(copies.waiting()).toBe(true);
+    expect(ask('a', 2500)).toBe('a first');
+    copies.put('a', 'a second', 2);
+    expect(ask('a', 2500)).toBe('a second');
+    expect(copies.due(2, 2500)).toBe('b');
+    copies.put('b', 'b second', 2);
+    expect(copies.waiting()).toBe(false);
+    // asked a moment ago: not again within the second, then again once the sheets are newer
+    expect(copies.due(3, 2900)).toBeUndefined();
+    expect(copies.due(3, 3100)).toBe('a');
+    // no answer for five seconds: asked again
+    expect(copies.due(3, 8000)).toBeUndefined();
+    expect(copies.due(3, 8200)).toBeDefined();
+    copies.drop('a');
+    copies.drop('b');
+    copies.put('b', 'late', 2);
+    expect(ask('b', 4000)).toBe('b first');
   });
   it('keeps a copy for a second, and as long as the sheets are the same', () => {
     const copies = new ShadeCopies<number>();

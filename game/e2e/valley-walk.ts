@@ -216,7 +216,7 @@ async function heap(page: Page): Promise<{ used_mb: number; retained_mb: number;
 }
 
 /** Follow the opening planner's goal by a swept route over tile edges and trunks, replanning after a slide. */
-async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
+export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
     const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
@@ -274,7 +274,7 @@ async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, e
 }
 
 /** The setup that is off the clock: the keystone, the walk to the bridge and the mend the button makes, the box after it closed, the feet back on the wake tile. */
-async function mendBridge(page: Page, walk: FreeWalk, wakeTile: [number, number]): Promise<void> {
+export async function mendBridge(page: Page, walk: FreeWalk, wakeTile: [number, number]): Promise<void> {
   await page.eval(`(() => { const p = window.__game.session.state.player; p.bag['core/keystone'] = (p.bag['core/keystone'] ?? 0) + 1; return 1; })()`);
   const bridge = await page.eval<object>(`__e2e.slot('core/old-bridge')`);
   const state = await leg(page, walk, bridge, Date.now() + 60_000, false);
@@ -494,7 +494,8 @@ async function main(): Promise<void> {
   if (table.length < opts.viewports.length * opts.presets.length) process.exitCode = 1;
 }
 
-main().then(
+// held back when another tool imports `leg` and `mendBridge` (tools/src/feel-record.ts sets E2E_NO_MAIN before the import)
+if (process.env.E2E_NO_MAIN !== '1') void main().then(
   () => process.exit(),
   (error: unknown) => {
     console.error(error instanceof Error ? error.message : error);

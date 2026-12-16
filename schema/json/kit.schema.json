@@ -1067,6 +1067,12 @@
                       "description": "The race id the clip is drawn for, for example \"core/human\".",
                       "type": "string"
                     },
+                    "look_sprite": {
+                      "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+                      "maxLength": 120,
+                      "description": "The down walk sheet of the look this clip is drawn for. Left out, the clip belongs to the legacy race body.",
+                      "type": "string"
+                    },
                     "view": {
                       "description": "left, front or back; the right side is the left one flipped.",
                       "anyOf": [
@@ -1192,13 +1198,19 @@
                     "take": {
                       "minimum": 2,
                       "maximum": 9,
-                      "description": "Which take of the same clip this sheet is. A clip with no `take` is the first take; a second or third take of the same verb, race and view (a near-identical drawing, kept for variety) carries 2, 3 and so on, and the game picks among a clip's takes at random each time it plays. Left out, the first take.",
+                      "description": "Which take of the same clip this sheet is. A clip with no `take` is the first take; later takes of the same verb, race, view and look carry 2, 3 and so on. Action playback can pick a take at random. The painted rest loop uses the first take.",
                       "type": "integer"
                     },
                     "frame_ms": {
                       "minimum": 1,
                       "maximum": 5000,
                       "description": "How long each frame shows, in whole milliseconds: the clip's own speed.",
+                      "type": "integer"
+                    },
+                    "lead": {
+                      "minimum": 1,
+                      "maximum": 63,
+                      "description": "How many first frames play once on entering painted rest before the idle loops. Less than the sheet's frames. Left out, the whole sheet loops.",
                       "type": "integer"
                     },
                     "travel_mpx": {
