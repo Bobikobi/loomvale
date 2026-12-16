@@ -169,6 +169,37 @@ describe('the fetch', () => {
     }
   });
 
+  it('a 5xx from the store is retried 3 times with 2, 4 and 8 s waits and logged; a 4xx or a fourth 5xx still fails', async () => {
+    const answers: number[] = [504, 503, 200];
+    const server = createServer((_req, res) => {
+      const code = answers.shift() ?? 504;
+      res.writeHead(code);
+      res.end(code === 200 ? 'blob' : '');
+    });
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const waits: number[] = [];
+      const logs: string[] = [];
+      const source = storeSource(base, async (ms) => void waits.push(ms), (l) => logs.push(l));
+      expect(new TextDecoder().decode(await source('a'.repeat(64)))).toBe('blob');
+      expect(waits).toEqual([2000, 4000]);
+      expect(logs).toHaveLength(2);
+      expect(logs[0]).toContain('answered 503'.replace('503', '504'));
+      waits.length = 0;
+      answers.push(504, 504, 504, 504, 200);
+      await expect(source('b'.repeat(64))).rejects.toThrow('the store answered 504');
+      expect(waits).toEqual([2000, 4000, 8000]);
+      answers.length = 0;
+      answers.push(404, 200);
+      waits.length = 0;
+      await expect(source('c'.repeat(64))).rejects.toThrow('the store answered 404');
+      expect(waits).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
+
   it('with no store named, the run says so and places nothing; required, it fails', async () => {
     const { root, m, store, cache, out } = setup();
     const manifests = join(root, 'manifests');

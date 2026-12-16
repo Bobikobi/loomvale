@@ -104,18 +104,27 @@ export function manifestProblems(m: unknown): string[] {
 /** Reads one blob from a store: a folder, or an http(s) address serving `<store>/<sha256>`. */
 export type BlobSource = (sum: string) => Promise<Uint8Array>;
 
-export function storeSource(store: string): BlobSource {
+/** Waits before the 1st, 2nd and 3rd retry of a store that answered 5xx (a gateway timeout is the store's hiccup, 16.12: twice in a day, a rerun passed). */
+export const STORE_RETRY_WAIT_MS = [2000, 4000, 8000];
+
+export function storeSource(store: string, wait: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms)), log: (line: string) => void = (line) => console.warn(line)): BlobSource {
   if (/^https?:\/\//.test(store)) {
     const base = store.replace(/\/+$/, '');
     return async (sum) => {
-      let res: Response;
-      try {
-        res = await fetch(`${base}/${sum}`, { redirect: 'follow' });
-      } catch (e) {
-        throw new Error(`the store ${base} could not be reached for ${sum}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+      for (let attempt = 0; ; attempt++) {
+        let res: Response;
+        try {
+          res = await fetch(`${base}/${sum}`, { redirect: 'follow' });
+        } catch (e) {
+          throw new Error(`the store ${base} could not be reached for ${sum}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        }
+        if (res.ok) return new Uint8Array(await res.arrayBuffer());
+        // a 5xx is retried with backoff; a 4xx (the blob is not there) fails at once
+        if (res.status < 500 || attempt >= STORE_RETRY_WAIT_MS.length) throw new Error(`the store answered ${res.status} for ${sum}`);
+        const ms = STORE_RETRY_WAIT_MS[attempt]!;
+        log(`the store answered ${res.status} for ${sum}; retry ${attempt + 1} of ${STORE_RETRY_WAIT_MS.length} in ${ms / 1000} s`);
+        await wait(ms);
       }
-      if (!res.ok) throw new Error(`the store answered ${res.status} for ${sum}`);
-      return new Uint8Array(await res.arrayBuffer());
     };
   }
   const dir = resolve(store);
