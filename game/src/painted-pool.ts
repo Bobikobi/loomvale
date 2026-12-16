@@ -272,6 +272,8 @@ export class PaintedPool {
   /** the parts of each steady piece's key as it was last lit (the `why` counters) */
   /** a proof rig's lever: each refill the share key saves is made again to the side and compared (counters.keepWrong) */
   verifyKeep = false;
+  /** a proof rig's tally: which cover (by its sheet) changed under a steady piece, per refill that its change caused */
+  readonly coverWho: Record<string, number> = {};
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
@@ -625,6 +627,7 @@ export class PaintedPool {
                   this.counters.placeCovers++;
                   const gone = c0.filter((k) => !c1.includes(k)).concat(c1.filter((k) => !c0.includes(k)));
                   const herTex = her >= 0 ? casters[her]!.key.split('#')[0]! : '\0';
+                  for (const k of gone) this.coverWho[k.split('#')[0]!] = (this.coverWho[k.split('#')[0]!] ?? 0) + 1;
                   if (gone.some((k) => k.startsWith(herTex))) this.counters.placeCoversHer++;
                   else if (gone.some((k) => k.startsWith('painted:blades'))) this.counters.placeCoversBlade++;
                 }
