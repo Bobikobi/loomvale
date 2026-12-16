@@ -15,6 +15,7 @@
  * By day it is drawn stronger (the owner, 08.12, on the built ring: "stronger by day"): a wider, warmer line, a deeper groove round it and more light inside; at night it is as picked.
  */
 import * as Phaser from 'phaser';
+import { BODY_ART_PX } from './contact';
 import { keptInPainted } from './idle-air';
 import { SQUASH } from './ring';
 
@@ -60,8 +61,8 @@ export const ringDepth = (cy: number, wide: number): number => cy - (wide * SQUA
 
 /** What may hide the ring and lets it show through: a plant or a placed thing of the land taller than the knee. A body never does. */
 const PLANT = /props\/(reeds|herb_plant|bush|fig_bush|fern|tree|young_tree)|painted:(objects|wind)@/;
-/** the knee of the figure, world px (19 of its 67 art px) */
-export const KNEE = 4.75;
+/** the knee of the figure, world px (19 of the native 67 art px, at the body's 50/67: 14.2 art px) */
+export const KNEE = (19 * BODY_ART_PX) / 4;
 /** the strength of the line that shows through */
 const THROUGH = 0.3;
 

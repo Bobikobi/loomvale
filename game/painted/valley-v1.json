@@ -70,8 +70,8 @@
     },
     {
       "path": "scene.json",
-      "bytes": 86874,
-      "sha256": "e2b021f435813744eba9785c75a0ddd22cb661529c9d1c5b87559e20abd5c1b3"
+      "bytes": 90811,
+      "sha256": "1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b"
     },
     {
       "path": "tiles/alpha-0-0.bin",

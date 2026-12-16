@@ -87,8 +87,9 @@ describe('the valley animals', () => {
     const start = ((hour + 12) % 24) * HOUR;
     const { s, w, roe, ms, path, asleep } = drinkingRoe(start);
     expect(hourOf(bundle, ms)).toBe(hour);
-    expect(path).toEqual([[5, 7], [6, 7], [7, 7]]);
-    expect(roe.c).toMatchObject({ at: [7, 7], face: [1, 0] });
+    // the west abutment of the old bridge (tile 7, rows 6 and 7) is stone and shut: the roe drinks from the next bank tile south of it
+    expect(path).toEqual([[5, 7], [6, 7], [6, 8]]);
+    expect(roe.c).toMatchObject({ at: [6, 8], face: [1, 0] });
     const bank = [...roe.c.at];
     run(w, s, ms + 100, ms + 1_600, asleep, 100);
     expect(roe.c).toMatchObject({ at: bank, state: 'DRINK' });
@@ -106,7 +107,7 @@ describe('the valley animals', () => {
     const { s, w, roe, ms } = drinkingRoe(5 * HOUR);
     s.player.at = [6, 7];
     run(w, s, ms + 100, ms + 800, STILL, 100);
-    expect(roe.c).toMatchObject({ state: 'ALERT', at: [7, 7], src: [6, 7], face: [-1, 0] });
+    expect(roe.c).toMatchObject({ state: 'ALERT', at: [6, 8], src: [6, 7], face: [0, -1] });
     expect(roe.path).toEqual([]);
   });
 
@@ -114,7 +115,7 @@ describe('the valley animals', () => {
     const { s, w, roe, ms, asleep } = drinkingRoe(5 * HOUR);
     wildNoise(w, [6, 7], ms + 100);
     run(w, s, ms + 100, ms + 800, asleep, 100);
-    expect(roe.c).toMatchObject({ state: 'FLEE', src: [6, 7], from: [7, 7] });
+    expect(roe.c).toMatchObject({ state: 'FLEE', src: [6, 7], from: [6, 8] });
   });
 
   test('two runs with the same seed give the same drinking path', () => {
@@ -291,5 +292,47 @@ describe('the valley animals', () => {
     const w = wildWorld(b);
     wildStep(b, w, r.state, STILL, 1_000);
     expect(w.animals.find((a) => a.spot === i)!.stepped).toBe(false);
+  });
+});
+
+
+describe('the old bridge and the painted land\'s walls are no ground for a walking animal', () => {
+  /** every tile each roe or hare of the map enters over `minutes` of game time, the player standing at `at` and asleep (nothing flees) */
+  function visited(at: [number, number], minutes: number, shut?: number[], restored = false): Set<string> {
+    const s = started();
+    s.player.at = at;
+    if (restored) s.player.restored = ['core/old-bridge'];
+    const w = wildWorld(bundle, shut);
+    const seen = new Set<string>();
+    const asleep = { ...STILL, asleep: true };
+    for (let ms = HOUR; ms < HOUR + minutes * 60_000; ms += bundle.params.wild.tick_ms) {
+      wildStep(bundle, w, s, asleep, ms);
+      for (const a of w.animals) if (a.stepped && (a.kind === 'core/roe' || a.kind === 'core/hare')) for (const t of [a.from, ...a.path]) seen.add(`${t[0]},${t[1]}`);
+    }
+    return seen;
+  }
+  /** the old bridge's slot (x 8-9, rows 6-7) and the bank tile at each end, where the abutments stand */
+  const BRIDGE = ['7,6', '7,7', '8,6', '9,6', '8,7', '9,7', '10,6', '10,7'];
+
+  test('with the bridge broken no walking animal enters its footprint (the roe stood on the west abutment, tiles 7,6 and 7,7)', () => {
+    const seen = visited([6, 7], 40);
+    expect(BRIDGE.filter((t) => seen.has(t))).toEqual([]);
+  });
+
+  test('once the bridge is restored the animals read the map as it is', () => {
+    const seen = visited([6, 7], 40, undefined, true);
+    expect(seen.has('7,6') || seen.has('7,7')).toBe(true);
+  });
+
+  test('tiles the land shuts are never entered, and the roe still reaches water and grass', () => {
+    const open = visited([4, 7], 40);
+    const anchors = new Set(bundle.map.creatures!.spots.map((sp) => `${sp.x},${sp.y}`));
+    const shut = [...open].filter((t) => !BRIDGE.includes(t) && !anchors.has(t)).slice(0, 3).map((t) => t.split(',').map(Number) as [number, number]);
+    expect(shut.length).toBe(3);
+    const seen = visited([4, 7], 40, shut.map(([x, y]) => y * bundle.map.width + x));
+    for (const [x, y] of shut) expect(seen.has(`${x},${y}`)).toBe(false);
+    const tags = new Set([...seen].map((t) => tagAt(bundle.map, ...(t.split(',').map(Number) as [number, number]))));
+    expect(tags.has('meadow')).toBe(true);
+    expect(tags.has('riverbank')).toBe(true);
   });
 });
