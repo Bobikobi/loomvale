@@ -376,7 +376,7 @@ export class CastLayer {
       }
       // a thing on a beat casts its first frame, so the beat leaves the layer as it is (a caster passed the reach test above has these already)
       if (fit.caster !== caster && !this.reaches(caster, img, area)) continue;
-      const { frame, density, width, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; width: number; height: number; left: number; feet: number };
+      const { frame, density, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; height: number; left: number; feet: number };
       const tex = img.texture.key;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
