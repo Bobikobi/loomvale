@@ -1,0 +1,255 @@
+/**
+ * Pixel compare of two game builds (a general tool; first use: a speed mend that "draws the same picture" must show 0 wrong pixels).
+ *
+ *   [E2E_GPU=1] pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control] [--out DIR] [--max-load N]
+ *
+ * Each scene is booted in a cold headless browser per build (1920 x 1080, device ratio 1) on the same seed, the same hour and the same standing place, with the
+ * page's Math.random replaced by a seeded one before the game loads. After a warm-up the game's frame clock is ours (game/e2e/stepwalk.ts's own recipe:
+ * requestAnimationFrame callbacks queue and run once per step, with a virtual time that grows by exactly 1000/60 ms), so what is drawn does not depend on the
+ * laptop's load, and the report is the same on a busy machine. After every step a PNG of the page is taken; frame k of build A is compared to frame k of build B,
+ * pixel by pixel (any channel), and the report is the number of differing pixels per frame (0 = equal).
+ *
+ * `--control` also records build A a second time and compares A to itself: what that finds is the picture's own noise (anything the page draws that the stepped
+ * clock and the seed do not hold: a worker, a texture that loads late). The verdict then is per frame: B differs from A by no more than A differs from A. Without
+ * `--control` the verdict is the strict one: 0 on every frame.
+ *
+ * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
+ * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
+import { Browser, sleep, type Page } from '../../game/e2e/cdp';
+import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import { DESKTOP_1080 } from '../../game/e2e/viewports';
+
+export interface SceneDef {
+  id: string;
+  what: string;
+  minute: number;
+  /** the tile she stands on for the capture */
+  tile: readonly [number, number];
+  /** a fire built on this tile first (she stands on `tile` after) */
+  fireAt?: readonly [number, number];
+  lantern: boolean;
+}
+
+/** the speed sweep's three scenes (REPORT.md of #1397: a, b, c), standing where its anchors were */
+export const SCENES: readonly SceneDef[] = [
+  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 3], lantern: false },
+  { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 3], lantern: true },
+  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
+];
+
+export const FPS = 60;
+/** steps of the clock before the first picture: the streams and the first light settle */
+export const WARMUP_STEPS = 180;
+export const DEFAULT_FRAMES = 30;
+/** the seed of the page's Math.random (stepwalk.ts's own generator) */
+export const RANDOM_SEED = 123456789;
+export const SEED_QUERY = '&sky=clear&cloud=0';
+
+export const SEEDED_RANDOM = `(() => { let s = ${RANDOM_SEED}; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();`;
+
+/** In the page: the frame clock becomes ours. */
+export const STEPPED_CLOCK = `(() => { let q = []; let v = performance.now(); window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
+  window.__step = (d) => { v += d; const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`;
+
+export class PixelRunError extends Error {}
+
+/** How many pixels of two equal-sized pictures differ (any of the four channels). Throws when the sizes differ. */
+export function diffPixels(a: Uint8Array, b: Uint8Array): number {
+  if (a.length !== b.length) throw new PixelRunError(`the pictures differ in size (${a.length} and ${b.length} bytes)`);
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++;
+  return n;
+}
+
+/** The bytes of a PNG as RGBA. */
+export function rgba(png: Buffer): { width: number; height: number; data: Uint8Array } {
+  const p = PNG.sync.read(png);
+  return { width: p.width, height: p.height, data: p.data };
+}
+
+export interface SceneResult {
+  scene: string;
+  /** differing pixels per frame, B against A */
+  ab: number[];
+  /** A against its own second recording, when asked for */
+  aa?: number[];
+}
+
+export interface Verdict {
+  code: 0 | 1;
+  lines: string[];
+}
+
+const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
+
+/** The verdict over the scenes: strict (0 on every frame) without a control, B no worse than A against A, frame by frame, with one. */
+export function judge(results: readonly SceneResult[]): Verdict {
+  const lines: string[] = [];
+  let bad = false;
+  for (const r of results) {
+    const worst = Math.max(0, ...r.ab);
+    const frames = r.ab.filter((n) => n > 0).length;
+    const floor = r.aa ? Math.max(0, ...r.aa) : 0;
+    const over = r.ab.filter((n, i) => n > (r.aa ? r.aa[i] ?? 0 : 0)).length;
+    if (over > 0) bad = true;
+    const ctl = r.aa ? `; control A vs A: ${sum(r.aa)} px over ${r.aa.filter((n) => n > 0).length} frames, worst ${floor}` : '';
+    lines.push(`scene ${r.scene}: ${r.ab.length} frames, B differs from A on ${frames}, worst ${worst} px, total ${sum(r.ab)} px${ctl}${over > 0 ? ` - ${over} frames over the control` : ''}`);
+  }
+  lines.push(bad ? 'DIFFERENT' : results.some((r) => r.ab.some((n) => n > 0)) ? 'EQUAL within the control (the picture has its own noise: see the control lines)' : 'EQUAL: 0 wrong pixels');
+  return { code: bad ? 1 : 0, lines };
+}
+
+export interface Args {
+  a: string;
+  b: string;
+  frames: number;
+  scenes: string[];
+  control: boolean;
+  out?: string;
+  maxLoad?: number;
+}
+
+const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control] [--out DIR] [--max-load N]';
+
+export function parseArgs(argv: readonly string[]): Args | string {
+  const a: Partial<Args> = { frames: DEFAULT_FRAMES, scenes: SCENES.map((s) => s.id), control: false };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i]!;
+    const v = (): string => argv[++i] ?? '';
+    if (k === '--a') a.a = v();
+    else if (k === '--b') a.b = v();
+    else if (k === '--frames') a.frames = Number(v());
+    else if (k === '--scenes') a.scenes = v().split(',').filter(Boolean);
+    else if (k === '--control') a.control = true;
+    else if (k === '--out') a.out = v();
+    else if (k === '--max-load') a.maxLoad = Number(v());
+    else return `bad use: unknown ${k}\n${USAGE}`;
+  }
+  if (!a.a || !a.b) return `bad use: --a and --b are needed\n${USAGE}`;
+  if (!Number.isInteger(a.frames) || a.frames! < 1) return `bad use: --frames is a whole number from 1\n${USAGE}`;
+  const unknown = a.scenes!.filter((s) => !SCENES.some((d) => d.id === s));
+  if (unknown.length || !a.scenes!.length) return `bad use: scenes are ${SCENES.map((s) => s.id).join(', ')}\n${USAGE}`;
+  if (a.maxLoad !== undefined && !(a.maxLoad > 0)) return `bad use: --max-load is a number above 0\n${USAGE}`;
+  return a as Args;
+}
+
+const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
+
+/** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
+const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+
+/** One scene in one cold browser: `frames` pictures at the stepped clock. */
+export async function captureScene(dist: string, scene: SceneDef, frames: number, label: string): Promise<Buffer[]> {
+  const local = await serve(resolve(dist));
+  let browser: Browser | undefined;
+  try {
+    browser = await Browser.launch();
+    const page: Page = await browser.newPage(DESKTOP_1080);
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
+    await wake(page, local.url, 'core/west-bank', SEED_QUERY);
+    const renderer = await page.eval<string>(RENDERER);
+    if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new PixelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
+    process.env.E2E_NO_MAIN = '1';
+    await page.eval((await import('../../game/e2e/opening')).IN_PAGE);
+    await closeBoxes(page);
+    const stand = (t: readonly [number, number]): Promise<unknown> => page.eval(`(() => { const s = window.__game.session; s.pos = [${t[0]}, ${t[1]}]; s.report(s.pos, false, 'walk'); return 1; })()`);
+    if (scene.fireAt) {
+      await stand(scene.fireAt);
+      await page.eval(`(() => { const p = window.__game.session.state.player; p.bag['core/log'] = (p.bag['core/log'] ?? 0) + 4; return 1; })()`);
+      const built = await page.eval<boolean>(`(() => { const r = window.__game.session.act({ t: 'build', camp: 'core/campfire', at: window.__game.session.pos }); return !!r && r.ok !== false; })()`);
+      if (!built) throw new PixelRunError(`scene ${scene.id}: the fire was not built`);
+      await page.waitFor('!window.__game.session.busy', 'the build to finish', 30_000);
+      await closeBoxes(page);
+    }
+    await stand(scene.tile);
+    await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
+    if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), window.__game.ui && window.__game.ui.closeAll && window.__game.ui.closeAll(), 1)`);
+    await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
+    await closeBoxes(page);
+    // the UI is DOM over the canvas: a clock, a bar, a box would differ for reasons that are not the picture
+    await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return 1; })()`);
+    // the queues drain in real time (workers and uploads), then the clock is ours
+    for (let k = 0; k < 60; k++) {
+      await sleep(500);
+      if ((await page.eval<number>(BUSY)) === 0 && k > 6) break;
+    }
+    await page.eval(STEPPED_CLOCK);
+    const dt = 1000 / FPS;
+    for (let i = 0; i < WARMUP_STEPS; i++) await page.eval(`window.__step(${dt})`);
+    const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
+    const out: Buffer[] = [];
+    for (let i = 0; i < frames; i++) {
+      await page.eval(`window.__step(${dt})`);
+      const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+      out.push(Buffer.from(r.data, 'base64'));
+    }
+    console.log(`[${label}] scene ${scene.id} (${scene.what}): ${out.length} frames, renderer ${renderer}`);
+    return out;
+  } finally {
+    if (browser) await browser.close();
+    await new Promise<void>((ok) => local.server.close(() => ok()));
+  }
+}
+
+/** Frame by frame, the differing pixels of two recordings of one scene. */
+export function compareRuns(a: readonly Buffer[], b: readonly Buffer[], onFrame?: (i: number, n: number) => void): number[] {
+  if (a.length !== b.length) throw new PixelRunError(`the recordings differ in length (${a.length} and ${b.length} frames)`);
+  return a.map((png, i) => {
+    const n = diffPixels(rgba(png).data, rgba(b[i]!).data);
+    onFrame?.(i, n);
+    return n;
+  });
+}
+
+export async function main(argv: readonly string[]): Promise<number> {
+  const args = parseArgs(argv);
+  if (typeof args === 'string') {
+    console.error(args);
+    return 2;
+  }
+  const cores = cpus().length;
+  const out = args.out ? resolve(args.out) : undefined;
+  if (out) mkdirSync(out, { recursive: true });
+  const results: SceneResult[] = [];
+  const load = (): string => loadavg().map((v) => v.toFixed(2)).join(' ');
+  for (const id of args.scenes) {
+    const scene = SCENES.find((s) => s.id === id)!;
+    // the stepped clock makes the picture independent of the load; the limit is for the laptop's other jobs
+    if (args.maxLoad !== undefined && loadavg()[0]! > args.maxLoad) throw new PixelRunError(`the 1-minute load ${loadavg()[0]!.toFixed(2)} is over --max-load ${args.maxLoad}`);
+    console.log(`[scene ${id}] load ${load()} on ${cores} cores`);
+    const a = await captureScene(args.a, scene, args.frames, 'A');
+    const b = await captureScene(args.b, scene, args.frames, 'B');
+    const aa = args.control ? await captureScene(args.a, scene, args.frames, 'A again') : undefined;
+    const result: SceneResult = { scene: id, ab: compareRuns(a, b), aa: aa ? compareRuns(a, aa) : undefined };
+    results.push(result);
+    if (out) {
+      // the first frame where B differs is kept, with its two sides, for the eye
+      const first = result.ab.findIndex((n) => n > 0);
+      if (first >= 0) {
+        writeFileSync(join(out, `${id}-${String(first).padStart(3, '0')}-A.png`), a[first]!);
+        writeFileSync(join(out, `${id}-${String(first).padStart(3, '0')}-B.png`), b[first]!);
+      }
+    }
+    console.log(`[scene ${id}] differing pixels per frame, B against A: ${result.ab.join(' ')}`);
+  }
+  const v = judge(results);
+  for (const l of v.lines) console.log(l);
+  if (out) writeFileSync(join(out, 'pixel-compare.json'), JSON.stringify({ args, results, verdict: v }, null, 2));
+  return v.code;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err: unknown) => {
+      console.error(`FAIL (exit 3): ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(3);
+    },
+  );
+}
