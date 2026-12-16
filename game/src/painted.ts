@@ -13,6 +13,7 @@
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
+import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type Disc, trunkDiscsOf } from './walking';
@@ -5225,6 +5226,8 @@ export class PaintedMount {
     const mx = sx;
     const my = foot - (SEE_LOCAL.figH * fk) / 2 / ART;
     const step = delta * SEE_LOCAL.perMs;
+    // the box her sampled points lie in: a piece whose frame it cannot reach skips the per-point test (see-box.ts: the same answer, 0 points)
+    const box = pointBox(pts);
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < sprites.length + woods.length; k++) {
@@ -5236,7 +5239,8 @@ export class PaintedMount {
       const oh = o ? o.h : this.woods!.sizeOf(s)[1];
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
-      if (s.visible && s.depth > p.depth) {
+      const touches = boxReaches(box, left, top, ow, oh, ART);
+      if (touches && s.visible && s.depth > p.depth) {
         let n = 0;
         for (const [px, py] of pts) {
           let lx = Math.floor((px - left) * ART);

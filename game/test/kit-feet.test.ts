@@ -6,7 +6,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { footOf, kitFeetOf } from '../src/kit-feet';
-import { ART_PX, BODY_BOX, Walker, canEnter, jumpTarget, pushOutOfDiscs, type Disc, type Open } from '../src/walking';
+import { ART_PX, FOOT_RADIUS, Walker, canEnter, jumpTarget, pushOutOfDiscs, type Disc, type Open } from '../src/walking';
 
 const FIG = 'ceosisrael/glade-figs';
 const SIGN = 'core/base-kit:props/sign';
@@ -54,7 +54,7 @@ function rig(kind: string, picked = false) {
   const s = { state, tick: 0, pos: [AT[0] - 1, AT[1]] as Tile, facing: 'right' as const };
   const discs = kitFeetOf(b, readKitFoot)(s);
   const walkable = makeWalkable(b, true);
-  const open = (x: number, y: number, from: Tile) => canEnter(b, walkable, nodeAt, s, x, y, from, true);
+  const open: Open = (x, y, from) => canEnter(b, walkable, nodeAt, s, x, y, from, true);
   const body = new Walker();
   body.place(s.pos);
   return { b, s, body, discs, open, nodeAt };
@@ -68,7 +68,8 @@ test.each([{ kind: FIG, name: 'ready fig bush' }, { kind: SIGN, name: 'solid sig
   for (let i = 0; i < 45; i++) steps.push(...body.frame([1, 0], FRAME, gaitStepMs(b, s.state, 'walk'), open, discs));
   expect(steps).toContainEqual(AT);
   expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
-  expect(body.y).toBeCloseTo(foot.y - ART_PX / 4, 6);
+  // A round foot that just catches the kit foot can deflect away while passing.
+  expect(body.y).toBeLessThanOrEqual(foot.y - ART_PX / 4);
   expect(canEnter(b, makeWalkable(b), nodeAt, s, AT[0], AT[1])).toBe(false);
   expect(jumpTarget(b, makeWalkable(b), nodeAt, s)).toBeUndefined();
 });
@@ -77,7 +78,7 @@ test.each([{ kind: FIG, name: 'ready fig bush' }, { kind: SIGN, name: 'solid sig
   const { b, s, body, open, discs } = rig(kind);
   const foot = discs[0]!;
   body.y = foot.y;
-  const contactX = foot.x - foot.r - BODY_BOX.w / 2;
+  const contactX = foot.x - foot.r - FOOT_RADIUS;
   let touched = false;
   for (let i = 0; i < 54; i++) {
     body.frame([1, 0], FRAME, gaitStepMs(b, s.state, 'walk'), open, discs);
@@ -113,7 +114,7 @@ test('the hill lantern still blocks at its foot when the rock face prevents the 
   body.x = foot.x + 67;
   body.y = foot.y + 67;
   const walkable = makeWalkable(b, true);
-  const open = (x: number, y: number, from: Tile) => canEnter(b, walkable, new Map(), s, x, y, from, true);
+  const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), s, x, y, from, true);
   for (let i = 0; i < 45; i++) {
     body.frame([-1, -1], FRAME, gaitStepMs(b, player, 'walk'), open, discs);
     const [x, y] = pushOutOfDiscs(body.x, body.y, discs);

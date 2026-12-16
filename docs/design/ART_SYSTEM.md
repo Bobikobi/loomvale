@@ -17,6 +17,8 @@ Already decided, and not reopened here: 64 px per tile and the camera (NEXT 15),
 
 ## 1. The ladder of stills: the direction step
 
+*Superseded by DECISIONS 2026-11-22 "The first valley's base look is the painted new world", 2026-11-29 "The valley's colour is one grade pass" and 2026-12-08 "The day light is pick B": the valley's look and light were decided on those, not by running this ladder. See [ONE_PAGE.md](ONE_PAGE.md).*
+
 One scene, one difference per still, as the sets of 18.10 were made (`frames/2026-10-18-light-and-ground.md`): the square by the elder's house at 19:00, when the last sun, the lamp's pool and the hearth's fire are all in one frame; 390x844 at 3x (1170x2532); the 64 px sprites of the trial where they exist and script-drawn stand-ins where they do not, as 18.10 did.
 
 | Still | Adds | Everything else |
