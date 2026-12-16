@@ -422,7 +422,7 @@ export const HIDE_SHARE = { small: 0.35, bird: 0.4, medium: 0.45, large: 0.5 } a
 
 /** The share of a creature kit key's body the grass may hide: bird (sparrow, crow), small (hare), large (roe, wolf, lynx), medium otherwise. */
 export function hideShareOf(key: string): number {
-  if (/creatures\/(sparrow|crow)/.test(key)) return HIDE_SHARE.bird;
+  if (isSmallBird(key)) return HIDE_SHARE.bird;
   if (/creatures\/hare/.test(key)) return HIDE_SHARE.small;
   if (/creatures\/(roe|wolf)|lynx/.test(key)) return HIDE_SHARE.large;
   return HIDE_SHARE.medium;
@@ -434,7 +434,17 @@ export function hideShareOf(key: string): number {
  * on top of the field (the owner, 16.12). The bird's own share caps it alone.
  */
 export function hasFaceLimit(key: string): boolean {
-  return !/creatures\/(sparrow|crow)/.test(key);
+  return !isSmallBird(key);
+}
+
+/** A sparrow or a crow (any pose or view of the kit's creatures): the one list the bird tier of the hide, the face cap and the contact line (`?birdcontact`) all read. */
+export function isSmallBird(key: string): boolean {
+  return /creatures\/(sparrow|crow)(_|$)/.test(key);
+}
+
+/** The most of a creature's body the blades may hide, art px: its kind's share of its height, and under its face only where the kind has a face limit (`faceH` is the muzzle's reach down the body). */
+export function creatureCapH(key: string, bodyH: number, faceH: number | undefined): number {
+  return hideLimit(bodyH, hideShareOf(key), faceH === undefined || !hasFaceLimit(key) ? undefined : faceH);
 }
 
 /** How far below the eyes a face may run, as a share of its width at the eyes: a wolf's muzzle is a third of its head, so a neck or a chest is not the face. */
