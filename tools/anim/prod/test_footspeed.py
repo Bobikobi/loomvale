@@ -191,6 +191,18 @@ class FootSpeedTest(unittest.TestCase):
         self.assertEqual(verdict, "FAIL")
         self.assertEqual(info["why"], ["spread"])
 
+    def test_one_low_pose_is_a_bob_not_a_flight_and_the_walk_is_read_as_before(self):
+        fr = frames_steps([6, 7, 6, 7, 6, 7, 6, 7])
+        a = np.zeros((128, 128, 4), np.uint8)               # one pose with the whole body 4 rows up
+        a[36:GROUND - 8, 60:70] = (200, 120, 60, 255)
+        a[GROUND - 8:GROUND - 3, 40:46] = (90, 60, 40, 255)
+        fr[4] = a
+        self.assertEqual(footspeed.grounded(fr)[1], False)
+        self.assertEqual(footspeed.gate_g(fr, fit=1.0, scale=1.0)[1]["air"], [])
+
+    def test_the_frames_taken_as_air_are_named_in_the_result(self):
+        self.assertEqual(footspeed.gate_g(jog(7), fit=1.0, scale=1.0)[1]["air"], [4, 5])
+
     def test_a_walk_that_never_leaves_the_ground_is_read_as_before(self):
         self.assertEqual(footspeed.measure(frames_steps([6, 7, 6, 7]), fit=1.0, scale=1.0)["steps"], [6.0, 6.0, 7.0, 7.0, 26.0])   # the loop's wrap counts, as ever
 

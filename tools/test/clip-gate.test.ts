@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, main, resolveView, sha256File, loopPeriod, sheetPath, sheetTimes } from '../src/clip-gate';
+import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
 const wolf = (): ClipMeta => {
   const game = gamePace('core/bank-wolf');
@@ -627,6 +627,9 @@ describe('the sheet takes its twelve frames so that a loop is not read at one ph
     const random = (): number => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 24) & 255;
     const noise = Array.from({ length: 200 }, () => Uint8Array.from({ length: 64 * 36 }, random));
     expect(loopPeriod(noise, 30)).toBeUndefined();
+    // a smooth drift (a walk over a moving land): the picture is closest at the shortest lag and never comes back, so no period
+    const drift = Array.from({ length: 200 }, (_, t) => Uint8Array.from({ length: 64 * 36 }, (_, i) => (i % 7) * 10 + Math.floor(t * 0.6)));
+    expect(loopPeriod(drift, 30)).toBeUndefined();
   });
 
   test('with the loop known the twelve frames are the twelve phases of it, in a clip where the old step fell on one', () => {

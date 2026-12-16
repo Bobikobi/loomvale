@@ -540,7 +540,8 @@ export function loopPeriod(frames: Uint8Array[], fps: number): number | undefine
   const typical = all.reduce((x, y) => x + y, 0) / all.length;
   if (!(lowest < 0.5 * typical)) return undefined;
   for (let lag = min; lag <= max; lag++) {
-    if (d[lag]! <= lowest * 1.15 + 0.05 && d[lag]! <= (d[lag - 1] ?? Infinity) && d[lag]! <= (d[lag + 1] ?? Infinity)) return lag / fps;
+    // a real dip: lower than the lag before it (so the first lag, where a smooth clip is always closest, is no period) and well under the lag after it
+    if (lag > min && d[lag]! <= lowest * 1.15 + 0.05 && d[lag]! < d[lag - 1]! && d[lag]! <= 0.8 * (d[lag + 1] ?? d[lag - 1]!)) return lag / fps;
   }
   return undefined;
 }
@@ -557,18 +558,18 @@ export function sheetTimes(seconds: number, count: number, period?: number): num
     // the most whole loops a step can hold and still keep the twelve frames inside the clip
     const k = Math.max(0, Math.floor(last / ((count - 1) * period) - 1 / count));
     const step = (k + 1 / count) * period;
-    const first = Math.max(0, (seconds - (count - 1) * step) / 2);
+    const first = Math.max(0, (last - (count - 1) * step) / 2);
     return Array.from({ length: count }, (_, i) => Math.min(last, first + i * step));
   }
   return Array.from({ length: count }, (_, i) => Math.min(last, ((i + 0.5) * GOLDEN % 1) * seconds)).sort((x, y) => x - y);
 }
 
-/** The clip as small grey frames for `loopPeriod` (64 by 36, every frame), or none when ffmpeg cannot give them. */
+/** The clip's first 20 s as small grey frames for `loopPeriod` (64 by 36, every frame), or none when ffmpeg cannot give them. */
 function grey(clip: string, info: ClipInfo): { frames: Uint8Array[]; fps: number } | undefined {
   const fps = info.fps;
   if (!fps) return undefined;
   try {
-    const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-i', clip, '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-t', '20', '-i', clip, '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
     const size = 64 * 36;
     const frames: Uint8Array[] = [];
     for (let i = 0; i + size <= raw.length; i += size) frames.push(new Uint8Array(raw.subarray(i, i + size)));

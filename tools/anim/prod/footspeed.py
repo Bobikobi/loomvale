@@ -55,6 +55,7 @@ FIGURE_ART_H, FIGURE_DRAWN_ART_H = 67, 67      # game/src/contact.ts: the figure
 GAME_SCALE = FIGURE_ART_H / FIGURE_DRAWN_ART_H
 SPREAD_MAX = 2.0                               # the longest planted-foot step over the shortest; the composites of 5.12 slid 6 to 20 px a step (3.3), a steady walk drawn by hand 1.1-1.4
 SOLE_ROWS, MAX_STEP, MIN_STEP = 3, 40, 1.0
+AIR_SHARE_MIN_DEN = 6                           # the frames in the air are at least 1/6 of the clip's, and at least two
 AIR_ROWS, LEVEL_ROWS = 3, 1                    # a frame whose lowest row is more than AIR_ROWS above the clip's ground is in the air; a foot follows only to a sole within LEVEL_ROWS of its own row
 STALL_MAX_SHARE = 1 / 3                        # the share of a foot's steps shorter than MIN_STEP (a plant held) a cycle may have: one held pose in a walk is a plant, every other pose is a freeze
 
@@ -83,7 +84,9 @@ def grounded(frames):
     feet = [blobs(f) for f in frames]
     ground = max((b[0][1] for b in feet if b), default=0)
     on = [b if b and b[0][1] >= ground - AIR_ROWS else [] for b in feet]
-    return on, any(not b and f for b, f in zip(on, feet))
+    air = sum(1 for b, f in zip(on, feet) if not b and f)
+    # a flight phase is a real share of the loop (a jog is in the air a fifth to a third of it): one low pose, a bob or a stray pixel is no flight, and the walk is read as before
+    return on, air >= 2 and air * AIR_SHARE_MIN_DEN >= len(feet)
 
 
 def steps(frames):
@@ -165,7 +168,7 @@ def gate_g(frames, fit=FIT, paces=(PACE_WALK,), scale=GAME_SCALE):
             why.append("spread")
         if m["stalled"] > STALL_MAX_SHARE * m["total"]:
             why.append("stall")
-    return ("FAIL" if why else "PASS"), {**m, "needs": {str(int(p)): round(n, 1) for p, n in need.items()}, "short": short, "why": why}
+    return ("FAIL" if why else "PASS"), {**m, "air": [i for i, b in enumerate(grounded(frames)[0]) if not b] if grounded(frames)[1] else [], "needs": {str(int(p)): round(n, 1) for p, n in need.items()}, "short": short, "why": why}
 
 
 def load(folder):
