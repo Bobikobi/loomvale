@@ -170,6 +170,15 @@ describe('the verdict', () => {
     expect(v.code).toBe(3);
     expect(v.lines[0]).toContain('base run 2 failed: the route is blocked');
   });
+  test('two builds that walked different ground are exit 3, not a verdict', () => {
+    const same = { start_tile: [20, 3], mirrored: { x: false, y: true } };
+    const other = { start_tile: [21, 3], mirrored: { x: false, y: true } };
+    const runs = [stat(16.7), stat(16.7), stat(16.7)];
+    expect(judge(runs, runs, { base: [same, same, same], head: [same, same, same] }).code).toBe(0);
+    const v = judge(runs, runs, { base: [same, same, same], head: [other, other, other] });
+    expect(v.code).toBe(3);
+    expect(v.lines[0]).toContain('did not walk the same route');
+  });
   test('no runs on a side is exit 3', () => {
     expect(judge([], [stat(16.7)]).code).toBe(3);
   });
@@ -180,5 +189,6 @@ describe('the command line', () => {
     expect(parseArgs([])).toMatch(/bad use/);
     expect(parseArgs(['--base', '/nonexistent-a', '--head', '/nonexistent-b'])).toMatch(/no index.html in the base build/);
     expect(parseArgs(['--base', '.', '--runs', '0'])).toMatch(/bad use/);
+    expect(parseArgs(['--base', '.', '--head', '.', '--head-first'])).toMatch(/no index.html/);
   });
 });

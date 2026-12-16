@@ -35,6 +35,8 @@ export interface RunStat {
   load_avg: number;
 }
 export type Outcome = RunStat | { error: string };
+/** The route a run walked: its start tile and turning. Base and head must have walked the same one. */
+export type Route = { start_tile: unknown; mirrored: unknown };
 
 /** The frame statistics of a log, read by clip-gate-feel's own frame-time line; an error when the log cannot be read as a real-time recording. */
 export function statsOf(log: FeelLog | string): Outcome {
@@ -72,12 +74,16 @@ export interface Verdict {
 }
 
 /** The gate's verdict from the runs' outcomes, in the order they were taken. A failed run on either side is exit 3, whatever the others say. */
-export function judge(base: readonly Outcome[], head: readonly Outcome[]): Verdict {
+export function judge(base: readonly Outcome[], head: readonly Outcome[], routes?: { base: readonly Route[]; head: readonly Route[] }): Verdict {
   const bad = [...base.map((o, i) => ['base', i, o] as const), ...head.map((o, i) => ['head', i, o] as const)].filter(([, , o]) => 'error' in o);
   if (bad.length > 0 || base.length === 0 || head.length === 0) {
     const lines = bad.map(([side, i, o]) => `${side} run ${i + 1} failed: ${(o as { error: string }).error}`);
     if (base.length === 0 || head.length === 0) lines.push('no runs on one side');
     return { code: 3, parts: [], lines: [...lines, 'FAIL (exit 3): a run did not record, so there is no verdict'] };
+  }
+  if (routes) {
+    const all = [...routes.base, ...routes.head].map((r) => JSON.stringify([r.start_tile, r.mirrored]));
+    if (new Set(all).size > 1) return { code: 3, parts: [], lines: [`the runs did not walk the same route (start tile and turning: ${[...new Set(all)].join(' vs ')}): a change that moves ground under the route cannot be compared on it`, 'FAIL (exit 3): no verdict'] };
   }
   const b = base as RunStat[];
   const h = head as RunStat[];
@@ -97,16 +103,19 @@ interface Args {
   base: string;
   head: string;
   runs: number;
+  /** the first side of each pair: `--head-first` swaps it, to test an order effect */
+  headFirst: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const a: Partial<Args> & { runs: number } = { runs: 3 };
-  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3]';
+  const a: Partial<Args> & { runs: number; headFirst: boolean } = { runs: 3, headFirst: false };
+  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--head-first]';
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
     if (k === '--base' && v) a.base = resolve(argv[++i]!);
     else if (k === '--head' && v) a.head = resolve(argv[++i]!);
+    else if (k === '--head-first') a.headFirst = true;
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else return `bad use: ${k}${v ? ` ${v}` : ''}\n${usage}`;
   }
@@ -121,33 +130,44 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.error(a);
     return 2;
   }
+  if (a.runs < 3) console.log('WARNING: fewer than 3 runs a side: the spread of the base is not a measure of the noise');
+  if (a.base === a.head) console.log('WARNING: --base and --head are the same directory (a develop-vs-develop proving run)');
   const base: Outcome[] = [];
   const head: Outcome[] = [];
+  const routes = { base: [] as Route[], head: [] as Route[] };
   for (let n = 1; n <= a.runs; n++) {
-    for (const [side, dist, into] of [['base', a.base, base], ['head', a.head, head]] as const) {
+    const pair = [['base', a.base, base], ['head', a.head, head]] as const;
+    for (const [side, dist, into] of a.headFirst ? [pair[1], pair[0]] : pair) {
       try {
         const log = await recordFeel({ dist, label: `${side} ${n}/${a.runs}` });
         const s = statsOf(log);
         into.push(s);
+        routes[side].push({ start_tile: log.meta.start_tile, mirrored: log.meta.mirrored });
         console.log(`[${side} ${n}/${a.runs}] ${'error' in s ? s.error : `p50 ${s.p50_ms.toFixed(1)} p90 ${s.p90_ms.toFixed(1)} p99 ${s.p99_ms.toFixed(1)} max ${s.max_ms.toFixed(1)} over50 ${s.over_50ms} load ${s.load_avg}`}`);
       } catch (err) {
         into.push({ error: (err as Error).message });
         console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);
         if (!(err instanceof FeelRunError)) throw err;
         // a failed run ends the gate: every later run would only repeat it on a laptop that cannot measure
-        return finish(base, head);
+        return finish(base, head, routes);
       }
     }
   }
-  return finish(base, head);
+  return finish(base, head, routes);
 }
 
-function finish(base: readonly Outcome[], head: readonly Outcome[]): number {
-  const v = judge(base, head);
+function finish(base: readonly Outcome[], head: readonly Outcome[], routes: { base: readonly Route[]; head: readonly Route[] }): number {
+  const v = judge(base, head, routes);
   for (const l of v.lines) console.log(l);
   return v.code;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  void main(process.argv.slice(2)).then((code) => process.exit(code));
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err: unknown) => {
+      console.error(`FAIL (exit 3): ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(3);
+    },
+  );
 }

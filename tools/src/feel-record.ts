@@ -331,9 +331,10 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
   const { leg, mendBridge } = await import('../../game/e2e/valley-walk');
   const local = await serve(resolve(o.dist));
-  const browser = await Browser.launch();
+  let browser: Browser | undefined;
   let page: Page | undefined;
   try {
+    browser = await Browser.launch();
     page = await browser.newPage(DESKTOP_1080);
     await wake(page, local.url, 'core/west-bank', SEED_QUERY);
     const renderer = await page.eval<string>(RENDERER);
@@ -391,6 +392,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     console.log(`[${label}] route from tile ${start.join(',')}${pick.x ? ' mirrored in x' : ''}${pick.y ? ' mirrored in y' : ''} (${(pick.blocked * 100).toFixed(0)}% blocked), ${renderer}, warm-up ${WARMUP_MS / 1000} s`);
     await sleep(WARMUP_MS);
     await clearWindows(page, walk);
+    // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
+    if (loadavg()[0]! > limit) throw new FeelRunError(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over the ${limit} cores, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
     await page.eval(RECORDER);
@@ -416,7 +419,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     throw new FeelRunError(`the browser run failed: ${(err as Error).message}`);
   } finally {
     if (page) await page.eval(`(window.__feel && (window.__feel.stop = true), 1)`).catch(() => undefined);
-    await browser.close();
+    if (browser) await browser.close();
     await new Promise<void>((ok) => local.server.close(() => ok()));
   }
 }
@@ -470,5 +473,11 @@ export async function main(argv: readonly string[]): Promise<number> {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  void main(process.argv.slice(2)).then((code) => process.exit(code));
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err: unknown) => {
+      console.error(`FAILED: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(3);
+    },
+  );
 }
