@@ -180,7 +180,30 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     expect(value(log, 'feel-cadence')).toMatchObject({ cycles: 4, steps_per_s: 4.167, stride_h: 0.96 });
     expect(feelOf(log, 'feel-cadence').note).toContain('pose cycles x 2');
     expect(value(log, 'feel-head-travel')).toEqual({ right: { h: 0.08, cycles: 4, side: true } });
-    for (const id of ['feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: true, info: true });
+    for (const id of ['feel-figure-share', 'feel-cadence']) expect(feelOf(log, id)).toMatchObject({ pass: true, info: true });
+    // since walk-feel-mends the ground in her heights and the head travel of a side view are bars, not INFO
+    for (const id of ['feel-ground-h', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: true });
+    for (const id of ['feel-ground-h', 'feel-head-travel']) expect(feelOf(log, id).info).toBeUndefined();
+    // 8 poses of 60 ms, so a pose is held 60 ms
+    expect(value(log, 'feel-pose-hold')).toMatchObject({ shortest_ms: 60 });
+    expect(feelOf(log, 'feel-pose-hold')).toMatchObject({ pass: true });
+  });
+  test('the bars fail outside their bands: 3.4 or 4.1 H/s, a head travel of 0.04 or 0.12 H, a pose held 20 ms', () => {
+    const at = (speed: number, bobPx: number, poseMs: number): FeelLog => {
+      const log = route(() => speed, keys(0, 5000), {}, 10, 2000);
+      log.pace_art_px_per_s = speed;
+      log.frames = log.frames.map((f) => {
+        const k = Math.floor(Math.max(0, f.t_ms - 10) / poseMs) % 8;
+        return { ...f, pose: `p${k}`, fig_h_px: 100, head_top_px: 300 + (bob[k]! * bobPx) / 8 };
+      });
+      return log;
+    };
+    expect(feelOf(at(PACE, 8, 60), 'feel-ground-h').pass).toBe(true);
+    expect(feelOf(at(PACE * 0.85, 8, 60), 'feel-ground-h').pass).toBe(false);
+    expect(feelOf(at(PACE * 1.025, 8, 60), 'feel-ground-h').pass).toBe(false);
+    expect(feelOf(at(PACE, 4, 60), 'feel-head-travel').pass).toBe(false);
+    expect(feelOf(at(PACE, 12, 60), 'feel-head-travel').pass).toBe(false);
+    expect(feelOf(at(PACE, 8, 20), 'feel-pose-hold').pass).toBe(false);
   });
   test('no head_top_px: head travel is unchecked; no fig_h_px: the share too', () => {
     expect(feelOf(steady(false), 'feel-head-travel')).toMatchObject({ pass: true, value: 'unchecked' });
@@ -192,7 +215,7 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     const log: Partial<FeelLog> = steady();
     delete log.pace_art_px_per_s;
     delete log.screen_h_px;
-    for (const id of ['feel-set-off-stop', 'feel-ground-h', 'feel-cadence', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: false, value: 'the feel log has no pace_art_px_per_s' });
+    for (const id of ['feel-set-off-stop', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: false, value: 'the feel log has no pace_art_px_per_s' });
     expect(feelOf(log, 'feel-figure-share')).toMatchObject({ pass: false, value: 'the feel log has no screen_h_px' });
   });
   test('print rounds, the record keeps the raw number', () => {
