@@ -341,13 +341,26 @@ export class CastLayer {
     let nightAlpha = 0;
     let nightAdd: readonly number[] | undefined;
     let nightAdded = 0;
+    const fit = this.fit;
     for (const caster of this.casters) {
       if (!caster.enabled) continue;
       const img = caster.image;
       if (!img.visible || img.alpha <= MIN_ALPHA) continue;
+      fit.caster = undefined;
+      // a plain caster (no body light, no lights of its own, not laid by the night pool) that lies outside the canvas casts nothing and feeds neither the plane's alpha nor its tint,
+      // so it is passed over before the night's sun is looked up for it (a pure read of every light) and before its key is built: the same shadows, fewer calls
+      if (!caster.body && (day.up || (!caster.suns && !this.pooled?.(img)))) {
+        const reached = this.reaches(caster, img, area);
+        if (this.verify) this.checkReach(caster, img, area, reached);
+        if (!reached) {
+          this.counters.passed++;
+          continue;
+        }
+      }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
       const [sunX, sunY] = caster.ground ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
+      if (!day.up && !mine) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
@@ -360,19 +373,22 @@ export class CastLayer {
         nightAlpha = Math.max(nightAlpha, sun.alpha);
         continue;
       }
-      // a thing on a beat casts its first frame, so the beat leaves the layer as it is
-      const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
-      const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
-      if (!frame) continue;
+      // a thing on a beat casts its first frame, so the beat leaves the layer as it is (a caster passed the reach test above has these already)
+      if (fit.caster !== caster) {
+        const f = this.frameOf(caster, img);
+        if (!f) continue;
+        const density = this.densityOf(img.texture.key);
+        // the frame's size in world units: a density-4 sprite is drawn at a quarter of its art pixels
+        const width = f.cutWidth / density;
+        const height = f.cutHeight / density;
+        // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
+        const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+        const left = img.x - width / 2;
+        if (!this.inView(left, feet - height, width, height, area)) continue;
+        this.keepFit(caster, f, density, width, height, left, feet);
+      }
+      const { frame, density, width, height, left, feet } = fit as { frame: Phaser.Textures.Frame; density: number; width: number; height: number; left: number; feet: number };
       const tex = img.texture.key;
-      const density = this.densityOf(tex);
-      // the frame's size in world units: a density-4 sprite is drawn at a quarter of its art pixels
-      const width = frame.cutWidth / density;
-      const height = frame.cutHeight / density;
-      const left = img.x - width / 2;
-      // a frame with room below the feet stands on its origin; the shadow's rows are counted from the frame's bottom edge
-      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
-      if (!this.inView(left, feet - height, width, height, area)) continue;
       const maskKey = `${tex}#${frame.name}`;
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
@@ -828,6 +844,76 @@ export class CastLayer {
     if (p.liftKey) lift.paint(ctx, p.at.x, p.at.y, this.density);
     this.version++;
     p.tex.refresh();
+  }
+
+  /** What the update's loop counts, to be read by a test or a measure: casters passed over outside the canvas before their sun, and sun lookups made. */
+  readonly counters = { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0 };
+  /** A proof switch (the measure's `VERIFY`): each reach answer is made again the way the loop made it before (the frame, the box, the same `inView`) and compared, and the numbers left in `fit` with it. */
+  verify = false;
+
+  private checkReach(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle, reached: boolean): void {
+    const c = this.counters;
+    c.reachChecked++;
+    const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
+    const frame = still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
+    let want = false;
+    let same = true;
+    if (frame) {
+      const density = this.densityOf(img.texture.key);
+      const width = frame.cutWidth / density;
+      const height = frame.cutHeight / density;
+      const left = img.x - width / 2;
+      const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+      want = this.inView(left, feet - height, width, height, area);
+      const f = this.fit;
+      if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
+    }
+    if (want !== reached || !same) c.reachWrong++;
+  }
+
+  /** The scratch the reach test leaves for the loop: the frame and the box of the caster it was made for. */
+  private readonly fit: { caster: Caster | undefined; frame: Phaser.Textures.Frame | undefined; density: number; width: number; height: number; left: number; feet: number } = {
+    caster: undefined,
+    frame: undefined,
+    density: 1,
+    width: 0,
+    height: 0,
+    left: 0,
+    feet: 0,
+  };
+
+  private keepFit(caster: Caster, frame: Phaser.Textures.Frame, density: number, width: number, height: number, left: number, feet: number): void {
+    const fit = this.fit;
+    fit.caster = caster;
+    fit.frame = frame;
+    fit.density = density;
+    fit.width = width;
+    fit.height = height;
+    fit.left = left;
+    fit.feet = feet;
+  }
+
+  /** The frame a caster casts from: a thing on a beat casts its first frame (or its resting one), the rest the frame they show. */
+  private frameOf(caster: Caster, img: Caster['image']): Phaser.Textures.Frame | undefined {
+    const still = caster.mode === 'rest' ? (img.getData('rest') as string | undefined) : undefined;
+    return still !== undefined ? img.texture.get(still) : caster.mode === 'rest' && img.texture.has('0') ? img.texture.get('0') : img.frame;
+  }
+
+  /**
+   * Whether a caster's frame reaches the canvas, by the same frame, density, feet and box the loop takes below, so a caster that does not is the one the loop would drop at its
+   * `inView` test (a caster with no frame is dropped there too). When it does reach, the numbers are left in `fit` for the loop.
+   */
+  private reaches(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle): boolean {
+    const frame = this.frameOf(caster, img);
+    if (!frame) return false;
+    const density = this.densityOf(img.texture.key);
+    const width = frame.cutWidth / density;
+    const height = frame.cutHeight / density;
+    const feet = caster.ground?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+    const left = img.x - width / 2;
+    if (!this.inView(left, feet - height, width, height, area)) return false;
+    this.keepFit(caster, frame, density, width, height, left, feet);
+    return true;
   }
 
   private inView(x: number, y: number, w: number, h: number, view: Phaser.Geom.Rectangle): boolean {
