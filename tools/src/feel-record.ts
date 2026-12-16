@@ -254,6 +254,20 @@ export function groundAround(feet: readonly [number, number], open: (tx: number,
   return `ground round tile ${tx},${ty} (x ${tx - radius}..${tx + radius}, y ${ty - radius}..${ty + radius}):\n${rows.join('\n')}`;
 }
 
+/** Every box tapped away and any panel closed (Escape), until the walk holds nothing: the leg's keys must reach the game, not a window. */
+async function clearWindows(page: Page, walk: FreeWalk): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    await walk.closeBox();
+    await closeBoxes(page);
+    const now = await page.eval<{ stop: boolean }>('window.__walk.now()');
+    if (!now.stop) return;
+    await page.press('Escape');
+    await sleep(300);
+  }
+  const now = await page.eval<{ stop: boolean; why: unknown }>('window.__walk.now()');
+  if (now.stop) throw new FeelRunError(`a window stays open and holds the walk: ${JSON.stringify(now.why)}`);
+}
+
 /** The feet to the middle of the tile they stand on (one run along x, one along y), so every run's leg starts on the same point to a step. */
 async function settleOn(walk: FreeWalk, feet: readonly [number, number]): Promise<void> {
   const tx = (Math.floor(feet[0] / ART_PX) + 0.5) * ART_PX;
@@ -349,12 +363,21 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       if (c.blocked <= MAX_BLOCKED) break;
     }
     if (!pick || pick.blocked > MAX_BLOCKED) throw new FeelRunError(`no free ground for the route near the town square (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
-    await walk.holdTo(start, 'the route start', 8_000);
-    await walk.release();
+    // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
+    for (let attempt = 0; ; attempt++) {
+      await clearWindows(page, walk);
+      await walk.holdTo(start, 'the route start', 8_000);
+      await walk.release();
+      const at = await page.eval<[number, number]>('__e2e.state().pos');
+      if (at[0] === start[0] && at[1] === start[1]) break;
+      if (attempt >= 3) throw new FeelRunError(`the walk to the route start ${start.join(',')} ended on ${at.join(',')}`);
+    }
+    await clearWindows(page, walk);
     await settleOn(walk, await walk.feet());
-    await closeBoxes(page);
+    await clearWindows(page, walk);
     console.log(`[${label}] route from tile ${start.join(',')}${pick.x ? ' mirrored in x' : ''}${pick.y ? ' mirrored in y' : ''} (${(pick.blocked * 100).toFixed(0)}% blocked), ${renderer}, warm-up ${WARMUP_MS / 1000} s`);
     await sleep(WARMUP_MS);
+    await clearWindows(page, walk);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
     await page.eval(RECORDER);
