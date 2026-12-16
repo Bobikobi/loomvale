@@ -47,10 +47,14 @@ export interface Seed {
   shape: number;
 }
 
+const LIT: unique symbol = Symbol('lit');
+
 export interface Thread extends Seed {
   /** the ground round the foot: its mean colour and the difference between its light and its dark px, 0-255 per channel */
   mean: [number, number, number];
   span: [number, number, number];
+  /** the last light it was coloured in and what that gave: the same light gives the same tints, so they are not worked out again (a symbol: not part of the thread's data) */
+  [LIT]?: { f: number; v: [number, number] };
 }
 
 let spans: (readonly [number, number])[] | undefined;
@@ -268,18 +272,33 @@ export function chunkThreads(i: number, j: number, ground: GroundReads): Thread[
   return out.sort((a, b) => a.y - b.y);
 }
 
+/** the middle of a shape's rows, as `tints` reads it; a shape's own number, kept */
+const mids: number[] = [];
+function midOf(shape: number): number {
+  let mid = mids[shape];
+  if (mid === undefined) {
+    const dx = shapes().list[shape]!.dx;
+    mid = 0;
+    for (let r = 0; r < dx.length; r++) mid += r / Math.max(1, dx.length - 1);
+    mid /= dx.length;
+    mids[shape] = mid;
+  }
+  return mid;
+}
+
 /** A thread's two tints, foot and tip (0xrrggbb), at a light factor `f`: the ground's mean colour, darker at the foot and lighter at the tip by the ground's own spread. */
 export function tints(t: Thread, f: number): [number, number] {
-  const dx = shapes().list[t.shape]!.dx;
-  let mid = 0;
-  for (let r = 0; r < dx.length; r++) mid += r / Math.max(1, dx.length - 1);
-  mid /= dx.length;
+  const was = t[LIT];
+  if (was && was.f === f) return was.v;
+  const mid = midOf(t.shape);
   const at = (u: number): number => {
     let v = 0;
     for (let c = 0; c < 3; c++) v = v * 256 + Math.round(Math.max(0, Math.min(255, (t.mean[c]! + t.span[c]! * CONTRAST * (u - mid)) * f)));
     return v;
   };
-  return [at(0), at(1)];
+  const lit: [number, number] = [at(0), at(1)];
+  t[LIT] = { f, v: lit };
+  return lit;
 }
 
 export interface AtlasFrame {
