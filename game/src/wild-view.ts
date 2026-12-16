@@ -82,6 +82,141 @@ export function wildPose(a: Pick<WildAnimal, 'last' | 'c'>, drawn: WildDrawn, ti
 
 export type WildVerb = CreatureClipInfo['verb'];
 
+/** First idle frame, from the crown to the standing ground row, in sheet pixels. */
+export const BIRD_HEIGHT = {
+  'core/sparrow': { front: 21, back: 25, left: 20 },
+  'core/crow': { front: 20, back: 30, left: 21 },
+} as const;
+
+type Bird = keyof typeof BIRD_HEIGHT;
+
+export function isWildBird(kind: string): kind is Bird {
+  return Object.hasOwn(BIRD_HEIGHT, kind);
+}
+
+export interface WildFlight {
+  start: number;
+  last: number;
+  heading: WildDrawn['heading'];
+  height: number;
+  end?: number;
+}
+
+/** Follow the displayed escape through its terminal think, even if it covers only one tile or ends in a look back. */
+export function wildFlightAt(previous: WildFlight | undefined, state: Creature['state'], last: number, path: WildDrawn,
+  tick: number, now: number, leadMs: number, standingHeight: (heading: WildDrawn['heading']) => number): WildFlight | undefined {
+  if (last < 0 || !leadMs) return undefined;
+  const prior = previous && last >= previous.last && last - previous.last <= THINK_MS ? previous : undefined;
+  const moving = path.tiles > 0 && tick < last + THINK_MS;
+  if (state === 'FLEE') {
+    if (prior && prior.end === undefined) return { ...prior, last, heading: moving ? path.heading : prior.heading };
+    if (moving) return { start: now, last, heading: path.heading, height: standingHeight(path.heading) };
+    return undefined;
+  }
+  if (!prior) return undefined;
+  const end = prior.end ?? last + (path.tiles > 0 ? THINK_MS : leadMs);
+  return tick < end ? { ...prior, last, end, heading: moving ? path.heading : prior.heading } : undefined;
+}
+
+/** The time constant of a flight's corners, in ms: the drawn point follows the tile path through a lag of this size, so a corner is turned from a tenth to nine tenths of the way round in 150 ms. */
+export const FLIGHT_EASE_MS = 70;
+
+/** Where the eased flight is: its tiles, and the way it is moving now (the axis it moves most along, so a turn shows the new view where it crosses 45 degrees). */
+export interface WildEased {
+  at: [number, number];
+  heading: [number, number];
+  /** where the path was at the last step: the lag is worked out over the straight run from there to now, so it does not depend on the step */
+  raw: [number, number];
+}
+
+/**
+ * One step of a bird's drawn flight. The kernel's escape runs on whole tiles, so its path has square corners; a bird flies a curve, so the
+ * drawn point follows the path through a lag (`FLIGHT_EASE_MS`) that rounds each corner, and its view follows the way the point moves, not the
+ * way the path was last turned. `prev` is the last step (none on the first), `raw` where the path is now, `dt` ms since the last step.
+ * Pure: the clip recorder replays the sampled path through this same function to get the path the game draws.
+ */
+export function wildFlightEase(prev: WildEased | undefined, raw: WildDrawn['at'], rawHeading: WildDrawn['heading'], dt: number): WildEased {
+  const now: [number, number] = [raw[0], raw[1]];
+  if (!prev || dt <= 0) return { at: prev ? prev.at : now, heading: prev ? prev.heading : [rawHeading[0], rawHeading[1]], raw: now };
+  // the lag y' = (r - y) / FLIGHT_EASE_MS over a path that ran straight from `prev.raw` to `raw` in dt: its exact answer, whatever dt is
+  const e = Math.exp(-dt / FLIGHT_EASE_MS);
+  const along = (y: number, r0: number, r1: number): number => {
+    const slope = ((r1 - r0) / dt) * FLIGHT_EASE_MS;
+    return r1 - slope + (y - r0 + slope) * e;
+  };
+  const at: [number, number] = [along(prev.at[0], prev.raw[0], raw[0]), along(prev.at[1], prev.raw[1], raw[1])];
+  const dx = at[0] - prev.at[0], dy = at[1] - prev.at[1];
+  if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return { at, heading: prev.heading, raw: now };
+  return { at, heading: Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)], raw: now };
+}
+
+/** How far, in tiles, the eased point may still be from the path's end before the landing is done (a quarter of an art pixel: 0.0039 of a 16 px tile). */
+export const FLIGHT_SETTLE_TILES = 0.004;
+
+/**
+ * The landing of an eased flight: when the flight ends the drawn point is still `FLIGHT_EASE_MS` behind the path's end, and drawing the path itself would
+ * jump the bird forward by that gap. The ease goes on with the path standing still until the gap is under `FLIGHT_SETTLE_TILES`, then gives `undefined`
+ * (the bird is drawn where the path is).
+ */
+export function wildFlightSettle(prev: WildEased, raw: WildDrawn['at'], dt: number): WildEased | undefined {
+  const next = wildFlightEase(prev, raw, prev.heading, dt);
+  return Math.hypot(next.at[0] - raw[0], next.at[1] - raw[1]) < FLIGHT_SETTLE_TILES ? undefined : next;
+}
+
+/** A creature's image is placed on the art grid (a quarter of a world unit); a bird in flight, and settling from it, flies free of it. */
+export function wildGridPx(v: number, free: boolean): number {
+  return free ? v : Math.round(v * 4) / 4;
+}
+
+/** A kind's sheet keys told apart: the bird's flight (`run`) sheets, and the rest, which it first stands in. */
+export function wildSplitSheets(keys: readonly string[], isRun: (key: string) => boolean): { runs: string[]; base: string[] } {
+  return { runs: keys.filter(isRun), base: keys.filter((k) => !isRun(k)) };
+}
+
+/** A bird's picture turning from the way it stood to the way it flies: `from` is the view it shows when the turn starts. */
+export interface WildTurn {
+  from: Dir;
+  to: Dir;
+  start: number;
+}
+
+/** How long each quarter turn of a half turn is shown, in ms: two frames at 30 fps, so the side view is seen between the back and the front. */
+export const TURN_STEP_MS = 66;
+
+const TURN_RING: readonly Dir[] = ['up', 'right', 'down', 'left'];
+
+/**
+ * The view a turn shows `now`. A quarter turn shows its end at once. A half turn (back to front, left to right) never flips in one frame:
+ * it shows the side first (the left sheet between back and front, the front between left and right), then the end `TURN_STEP_MS` later.
+ */
+export function wildTurnDir(turn: WildTurn, now: number): Dir {
+  const half = (TURN_RING.indexOf(turn.to) - TURN_RING.indexOf(turn.from) + 4) % 4 === 2;
+  if (!half || now - turn.start >= TURN_STEP_MS) return turn.to;
+  return turn.from === 'up' || turn.from === 'down' ? 'left' : 'down';
+}
+
+/** The brace stands on the ground. The push lifts through the rest of the lead, and the final path eases down. */
+// The rise counts from `flight.start` on the render clock and the settle from the flight's end on the kernel's; each is a difference inside its own clock, both in ms, so neither depends on where the other clock stands.
+export function wildFlightLift(flight: WildFlight | undefined, tick: number, now: number, leadMs: number, frameMs: number): number {
+  if (!flight) return 0;
+  const ease = (v: number) => {
+    const t = Math.max(0, Math.min(1, v));
+    return t * t * (3 - 2 * t);
+  };
+  const rise = ease((now - flight.start - frameMs) / Math.max(1, leadMs - frameMs));
+  const settle = flight.end === undefined ? 1 : ease((flight.end - tick) / leadMs);
+  return flight.height * rise * settle;
+}
+
+/**
+ * Place the picture at its drawn point, free of the art grid: a bird moves in screen pixels (3 on the painted valley), not whole art pixels, the way the
+ * owner asked of 15.12 (the experience is 3D, the graphics are pixel art). The picture itself stays drawn in art pixels. The depth and both shadows follow its ground point.
+ */
+export function wildFlightPlacement(x: number, y: number, height: number): { y: number; depth: number; lift: number; ground: readonly [number, number] } {
+  const ground = [x, y] as const;
+  return { y: y - height, depth: Math.round(y), lift: height, ground };
+}
+
 /** Whether a think covered more tiles than a walk can: with the carried credit a walk takes up to THINK_MS / `walkStepMs`, rounded up. */
 export function wildRuns(tiles: number, walkStepMs: number): boolean {
   return tiles > Math.ceil(THINK_MS / walkStepMs);
@@ -102,8 +237,11 @@ export function wildVerb(pose: ReturnType<typeof wildPose>['pose'], state: Creat
  * kind and view shows its walk sheet. Any other pose with no sheet of its own shows the idle sheet, held still when it is not
  * idle, and a head that should be down is then lowered by code (`dip`).
  */
-export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir, fast = false): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
-  const asked = wildVerb(pose, state, fast);
+export function wildSheet(sprites: CreatureSprites, kind: string, pose: ReturnType<typeof wildPose>['pose'], state: Creature['state'], dir: Dir, fast = false,
+  flight?: FoundCreature): { verb: WildVerb; found: FoundCreature | undefined; dip: boolean } {
+  if (flight) return { verb: 'run', found: flight, dip: false };
+  const wanted = wildVerb(pose, state, fast);
+  const asked = wanted === 'run' && isWildBird(kind) ? 'walk' : wanted;
   const own = creatureClipFor(sprites, kind, asked, dir);
   if (own) return { verb: asked, found: own, dip: false };
   const verb: WildVerb = asked === 'walk' || asked === 'run' ? 'walk' : 'idle';

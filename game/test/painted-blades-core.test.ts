@@ -376,6 +376,32 @@ describe("the grass's copies of the shadows", () => {
       for (const u of units) expect(now - read.get(u)!).toBeLessThanOrEqual(3000);
     }
   });
+  it('read off the thread: reads only the first copy, asks for one unit at a time, oldest first, once a second, and takes what comes', () => {
+    const copies = new ShadeCopies<string>();
+    const ask = (unit: string, now: number): string => copies.held(unit, 1, now, () => `${unit} first`);
+    expect([ask('a', 0), ask('b', 100)]).toEqual(['a first', 'b first']);
+    expect(copies.due(1, 5000)).toBeUndefined();
+    expect(copies.due(2, 900)).toBeUndefined();
+    // the longest waiting one first, and nothing else while it is on its way
+    expect([copies.due(2, 2000), copies.due(2, 2000)]).toEqual(['a', undefined]);
+    expect(copies.waiting()).toBe(true);
+    expect(ask('a', 2500)).toBe('a first');
+    copies.put('a', 'a second', 2);
+    expect(ask('a', 2500)).toBe('a second');
+    expect(copies.due(2, 2500)).toBe('b');
+    copies.put('b', 'b second', 2);
+    expect(copies.waiting()).toBe(false);
+    // asked a moment ago: not again within the second, then again once the sheets are newer
+    expect(copies.due(3, 2900)).toBeUndefined();
+    expect(copies.due(3, 3100)).toBe('a');
+    // no answer for five seconds: asked again
+    expect(copies.due(3, 8000)).toBeUndefined();
+    expect(copies.due(3, 8200)).toBeDefined();
+    copies.drop('a');
+    copies.drop('b');
+    copies.put('b', 'late', 2);
+    expect(ask('b', 4000)).toBe('b first');
+  });
   it('keeps a copy for a second, and as long as the sheets are the same', () => {
     const copies = new ShadeCopies<number>();
     let reads = 0;
