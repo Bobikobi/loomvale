@@ -24,8 +24,8 @@
  *
  * `list` prints what waits, what ran and each job's verdict line.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { cpus, loadavg } from 'node:os';
+import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
@@ -46,6 +46,10 @@ export const OVER_SHARE = 0.2;
 export const TRIES = 2;
 /** The last-resort wall time of a run before any other run of the job set a reference, ms. */
 export const FIRST_RUN_WALL_MS = 8 * 60_000;
+/** A job that ends with no verdict (a stalled browser, a crash) is tried this many nights before it is closed as NO VERDICT; its builds stay until then. */
+export const MAX_NIGHTS = 3;
+/** The most runs a side a job may ask for (a typo of 300 would hold the night for ten hours). */
+export const MAX_RUNS = 9;
 
 export type Recorded = FeelLog & { meta: Record<string, unknown> };
 export interface RecordRequest {
@@ -80,6 +84,8 @@ export interface Job {
   verdict?: string;
   /** why the last attempt left the job queued */
   last_try?: string;
+  /** the nights that ended with no verdict so far */
+  nights?: number;
 }
 
 /** True while a battery of `dir` (default the kernel's power supplies) reports Discharging, as heavy.sh reads it. */
@@ -112,15 +118,17 @@ export function readJobs(root: string): Job[] {
     .sort()
     .map((id) => JSON.parse(readFileSync(join(jobDir(root, id), 'job.json'), 'utf8')) as Job);
 }
-const writeJob = (root: string, job: Job): void => writeFileSync(join(jobDir(root, job.id), 'job.json'), JSON.stringify(job, null, 2) + '\n');
+/** Written whole or not at all: a `list` or a `run` never reads half a file. */
+const writeJob = (root: string, job: Job): void => {
+  const file = join(jobDir(root, job.id), 'job.json');
+  writeFileSync(`${file}.tmp`, JSON.stringify(job, null, 2) + '\n');
+  renameSync(`${file}.tmp`, file);
+};
 
-/** Bytes the queue holds now: the copied folders of every job that still has them. */
+/** Bytes the queue holds now: every folder under `jobs/`, a half-copied one of an interrupted `add` included (a finished job keeps only its small result files). */
 export function queueBytes(root: string): number {
-  return readJobs(root).reduce((n, j) => {
-    let b = 0;
-    for (const side of ['base', 'head']) if (existsSync(join(jobDir(root, j.id), side))) b += sizeOf(join(jobDir(root, j.id), side));
-    return n + b;
-  }, 0);
+  if (!existsSync(jobsDir(root))) return 0;
+  return readdirSync(jobsDir(root)).reduce((n, id) => n + sizeOf(jobDir(root, id)), 0);
 }
 
 export interface AddArgs {
@@ -136,14 +144,24 @@ export function add(root: string, a: AddArgs, capMb: number, now: Date): Job {
   for (const [side, dir] of [['base', a.base], ['head', a.head]] as const) if (!existsSync(join(dir, 'index.html'))) throw new Error(`no index.html in the ${side} build ${dir}`);
   for (const s of a.scenes) if (!KNOWN_SCENES.includes(s)) throw new Error(`unknown scene "${s}" (known: ${KNOWN_SCENES.join(', ')})`);
   if (!a.note.trim()) throw new Error('--note is needed: the pull request or the lane the job is for');
+  if ([...a.note].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) || a.note.length > 200) throw new Error('--note is one line of at most 200 characters');
+  if (!Number.isInteger(a.runs) || a.runs < 1 || a.runs > MAX_RUNS) throw new Error(`--runs is 1 to ${MAX_RUNS}`);
   const need = sizeOf(a.base) + sizeOf(a.head);
   const held = queueBytes(root);
   if (held + need > capMb * 1024 * 1024) throw new Error(`the queue would hold ${((held + need) / 1048576).toFixed(0)} MB, over its cap of ${capMb} MB (it holds ${(held / 1048576).toFixed(0)} MB now): wait for the night's run or list what waits`);
   mkdirSync(jobsDir(root), { recursive: true });
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
+  // the folder is the claim on the id: a second add in the same second takes the next suffix
   let id = stamp;
-  for (let n = 2; existsSync(jobDir(root, id)); n++) id = `${stamp}-${n}`;
-  mkdirSync(jobDir(root, id));
+  for (let n = 2; ; n++) {
+    try {
+      mkdirSync(jobDir(root, id));
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      id = `${stamp}-${n}`;
+    }
+  }
   try {
     cpSync(a.base, join(jobDir(root, id), 'base'), { recursive: true });
     cpSync(a.head, join(jobDir(root, id), 'head'), { recursive: true });
@@ -237,11 +255,12 @@ async function measureScene(deps: Deps, job: Job, root: string, scene: string, w
 export async function runJob(deps: Deps, root: string, job: Job): Promise<{ line: string; lines: string[]; code: 0 | 1 | 3; json: unknown }> {
   const lines: string[] = [];
   const json: Record<string, unknown> = { id: job.id, note: job.note, runs: job.runs, scenes: {} };
-  const walls: number[] = [];
+  // the wall time of a scene is the reference for that scene's runs alone: a 60 s scene is no late 20 s one
+  const walls: Record<string, number[]> = {};
   let worst: 0 | 1 | 3 = 0;
   const parts: string[] = [];
   for (const scene of job.scenes) {
-    const r = await measureScene(deps, job, root, scene, walls);
+    const r = await measureScene(deps, job, root, scene, (walls[scene] ??= []));
     const v = judge(r.base, r.head, r.routes);
     lines.push(`scene ${scene}:`, ...v.lines.map((l) => `  ${l}`), ...r.thrown.map((t) => `  thrown away: ${t}`));
     (json.scenes as Record<string, unknown>)[scene] = { code: v.code, base: r.base, head: r.head, lines: v.lines, thrown: r.thrown };
@@ -256,6 +275,52 @@ export async function runJob(deps: Deps, root: string, job: Job): Promise<{ line
   return { line, lines, code: worst, json };
 }
 
+/** Is the lock's pid a live run of a lock written since the machine booted (a pid a reboot handed to another process is no run)? */
+function holderAlive(pid: number, lockMtimeMs: number): boolean {
+  if (!(pid > 0) || lockMtimeMs < Date.now() - uptime() * 1000) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Take the run lock: true when it is ours, else the pid that holds it. The pid is written to a file of our own first and linked into place, so the lock never exists empty
+ * (a second run reading it between its creation and its pid would call it stale); a lock whose holder is gone is stale and replaced.
+ */
+export function takeLock(lock: string): true | number {
+  const mine = `${lock}.${process.pid}`;
+  writeFileSync(mine, String(process.pid));
+  try {
+    for (let again = 0; again < 2; again++) {
+      try {
+        linkSync(mine, lock);
+        return true;
+      } catch {
+        let pid = 0;
+        let at = 0;
+        try {
+          pid = Number(readFileSync(lock, 'utf8'));
+          at = statSync(lock).mtimeMs;
+        } catch {
+          /* gone meanwhile: take it on the next turn */
+        }
+        if (holderAlive(pid, at)) return pid;
+        try {
+          unlinkSync(lock);
+        } catch {
+          /* taken by another run meanwhile */
+        }
+      }
+    }
+    return Number(readFileSync(lock, 'utf8')) || 0;
+  } finally {
+    unlinkSync(mine);
+  }
+}
+
 /** Run every queued job, oldest first. Returns the exit code. */
 export async function runQueue(deps: Deps, root: string): Promise<number> {
   if (deps.onBattery()) {
@@ -264,29 +329,10 @@ export async function runQueue(deps: Deps, root: string): Promise<number> {
   }
   const lock = join(root, 'run.lock');
   mkdirSync(root, { recursive: true });
-  try {
-    writeFileSync(lock, String(process.pid), { flag: 'wx' });
-  } catch {
-    let pid = 0;
-    try {
-      pid = Number(readFileSync(lock, 'utf8'));
-    } catch {
-      /* gone meanwhile */
-    }
-    let alive = false;
-    if (pid > 0) {
-      try {
-        process.kill(pid, 0);
-        alive = true;
-      } catch {
-        alive = false;
-      }
-    }
-    if (alive) {
-      deps.log(`REFUSED: another run (pid ${pid}) holds ${lock}`);
-      return 3;
-    }
-    writeFileSync(lock, String(process.pid));
+  const held = takeLock(lock);
+  if (held !== true) {
+    deps.log(`REFUSED: another run (pid ${held}) holds ${lock}`);
+    return 3;
   }
   const tally = { pass: 0, fail: 0, none: 0, queued: 0 };
   const t0 = deps.now().getTime();
@@ -314,13 +360,22 @@ export async function runQueue(deps: Deps, root: string): Promise<number> {
       const dir = jobDir(root, job.id);
       writeFileSync(resultPath(root, job.id), [res.line, ...res.lines].join('\n') + '\n');
       writeFileSync(join(dir, 'result.json'), JSON.stringify(res.json, null, 2) + '\n');
+      deps.log(res.line);
+      // no verdict may be a night's bad luck (a stalled browser, a crash): the job and its builds wait for the next night, up to MAX_NIGHTS
+      if (res.code === 3 && (job.nights ?? 0) + 1 < MAX_NIGHTS) {
+        job.nights = (job.nights ?? 0) + 1;
+        job.last_try = `${deps.now().toISOString()}: night ${job.nights} of ${MAX_NIGHTS} ended with no verdict`;
+        writeJob(root, job);
+        deps.log(`job ${job.id} stays queued for another night (${job.nights} of ${MAX_NIGHTS} had no verdict)`);
+        tally.none++;
+        continue;
+      }
       job.status = 'done';
       job.finished = deps.now().toISOString();
       job.verdict = res.line;
       delete job.last_try;
       writeJob(root, job);
       for (const side of ['base', 'head']) rmSync(join(dir, side), { recursive: true, force: true });
-      deps.log(res.line);
       if (res.code === 0) tally.pass++;
       else if (res.code === 1) tally.fail++;
       else tally.none++;
@@ -361,7 +416,7 @@ export function parseArgs(argv: readonly string[]): Parsed | string {
     if (k === '--base' && v) a.base = resolve(argv[++i]!);
     else if (k === '--head' && v) a.head = resolve(argv[++i]!);
     else if (k === '--scenes' && v && /^[a-z0-9-]+(,[a-z0-9-]+)*$/.test(v)) a.scenes = argv[++i]!.split(',');
-    else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
+    else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= MAX_RUNS) a.runs = Number(argv[++i]);
     else if (k === '--note' && v) a.note = argv[++i]!;
     else return `bad use: ${k}${v ? ` ${v}` : ''}\n${usage}`;
   }
@@ -394,7 +449,11 @@ export async function main(argv: readonly string[]): Promise<number> {
   // a software renderer is no measure of a player's frames
   process.env.E2E_GPU ??= '1';
   const deps: Deps = {
-    record: (r) => recordFeel({ dist: r.dist, label: r.label, loadWaitMs: 0 }),
+    // this recorder walks the town-noon route and no other: a scene it was not told of is refused, never recorded under another scene's name
+    record: (r) => {
+      if (r.scene !== 'town-noon') throw new Error(`the recorder has no scene "${r.scene}" yet`);
+      return recordFeel({ dist: r.dist, label: r.label, loadWaitMs: 0 });
+    },
     load: () => loadavg()[0]!,
     cores: cpus().length,
     onBattery: () => discharging(),

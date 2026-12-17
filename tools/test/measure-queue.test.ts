@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { FeelRunError } from '../src/feel-record';
-import { add, discharging, listLines, parseArgs, readJobs, resultPath, runQueue, voidReason, type Deps, type Recorded } from '../src/measure-queue';
+import { MAX_NIGHTS, add, discharging, listLines, parseArgs, queueBytes, readJobs, resultPath, runQueue, takeLock, voidReason, type Deps, type Recorded } from '../src/measure-queue';
 
 let tmp = '';
 beforeEach(() => {
@@ -87,10 +87,28 @@ describe('add', () => {
     expect(() => add(root(), { base: dist('b4'), head: dist('h4'), scenes: ['nowhere'], runs: 3, note: 'x' }, 50, new Date())).toThrow(/unknown scene/);
     expect(() => add(root(), { base: dist('b5'), head: dist('h5'), scenes: ['town-noon'], runs: 3, note: ' ' }, 50, new Date())).toThrow(/--note/);
   });
+  test('a note is one short line, the runs are 1 to 9, and a half-copied job of an interrupted add counts against the cap', () => {
+    const base = { base: dist('bn'), head: dist('hn'), scenes: ['town-noon'], runs: 3 };
+    expect(() => add(root(), { ...base, note: 'two\nlines' }, 50, new Date())).toThrow(/one line/);
+    expect(() => add(root(), { ...base, note: 'x'.repeat(201) }, 50, new Date())).toThrow(/one line/);
+    expect(() => add(root(), { ...base, note: 'n', runs: 300 }, 50, new Date())).toThrow(/--runs is 1 to 9/);
+    // an add killed during the copy leaves a folder with no job.json: it is held bytes all the same
+    mkdirSync(join(root(), 'jobs', 'orphan', 'base'), { recursive: true });
+    writeFileSync(join(root(), 'jobs', 'orphan', 'base', 'half.bin'), Buffer.alloc(4096));
+    expect(queueBytes(root())).toBe(4096);
+    expect(readJobs(root())).toEqual([]);
+  });
+  test('a job file is written whole: no half-written file stays beside it', () => {
+    const j = addJob('whole');
+    expect(readdirSync(join(root(), 'jobs', j.id)).sort()).toEqual(['base', 'head', 'job.json']);
+  });
   test('the arguments', () => {
     expect(parseArgs(['add', '--base', 'a', '--head', 'b', '--note', 'n'])).toMatchObject({ cmd: 'add', add: { scenes: ['town-noon'], runs: 3, note: 'n' } });
     expect(parseArgs(['add', '--base', 'a', '--head', 'b'])).toMatch(/--note/);
     expect(parseArgs(['add', '--base', 'a', '--head', 'b', '--note', 'n', '--runs', '0'])).toMatch(/bad use: --runs 0/);
+    // a typo of 300 runs would hold the night for ten hours
+    expect(parseArgs(['add', '--base', 'a', '--head', 'b', '--note', 'n', '--runs', '300'])).toMatch(/bad use: --runs 300/);
+    expect(parseArgs(['add', '--base', 'a', '--head', 'b', '--note', 'n', '--runs', '9'])).toMatchObject({ add: { runs: 9 } });
     expect(parseArgs(['run', 'x'])).toMatch(/bad use/);
     expect(parseArgs(['list'])).toEqual({ cmd: 'list' });
   });
@@ -135,7 +153,30 @@ describe('run', () => {
     expect(await runQueue(r.deps, root())).toBe(3);
     expect(r.calls.length).toBe(2);
     expect(readFileSync(resultPath(root(), j.id), 'utf8').split('\n')[0]).toMatch(/NO VERDICT/);
+    // a night's bad luck is no verdict on the build: the job and its builds wait for the next night
+    expect(existsSync(join(root(), 'jobs', j.id, 'base'))).toBe(true);
+    expect(readJobs(root())[0]).toMatchObject({ status: 'queued', nights: 1 });
+    expect(listLines(root())[0]).toMatch(/queued .*last try: .*night 1 of 3 ended with no verdict/);
+  });
+  test(`a job with no verdict ${MAX_NIGHTS} nights running is closed as NO VERDICT and its builds go`, async () => {
+    const j = addJob('#nights', 1);
+    const r = rig(() => fakeLog((i) => (i === 400 ? 1500 : 16.7)));
+    for (let night = 1; night <= MAX_NIGHTS; night++) {
+      expect(await runQueue(r.deps, root())).toBe(3);
+      expect(readJobs(root())[0]!.status).toBe(night < MAX_NIGHTS ? 'queued' : 'done');
+    }
     expect(existsSync(join(root(), 'jobs', j.id, 'base'))).toBe(false);
+    expect(listLines(root())[0]).toMatch(/done .*NO VERDICT/);
+  });
+  test('a scene is held to its own scene\'s wall times: a 60 s scene after a 20 s one is not thrown away', async () => {
+    const j = addJob('#walls', 1);
+    const job = readJobs(root())[0]!;
+    writeFileSync(join(root(), 'jobs', j.id, 'job.json'), JSON.stringify({ ...job, scenes: ['town-noon', 'cross-valley'] }));
+    // town-noon: 60 s of wall for a 20 s leg; cross-valley: 100 s for a 60 s leg (over a fifth more than the first scene's 60 s)
+    const r = rig((side, call) => (call <= 2 ? smooth() : fakeLog(() => 16.7, 60_000)), { wall: (call) => (call <= 2 ? 60_000 : 100_000) });
+    expect(await runQueue(r.deps, root())).toBe(0);
+    expect(r.calls.length).toBe(4);
+    expect(readFileSync(resultPath(root(), j.id), 'utf8')).not.toMatch(/thrown away/);
   });
   test('a run whose wall time is over a fifth more than its job\'s earlier ones is thrown away; one inside the fifth stands', () => {
     const l = smooth();
@@ -193,6 +234,18 @@ describe('run', () => {
     const r = rig(() => smooth());
     expect(await runQueue(r.deps, root())).toBe(3);
     expect(r.calls).toEqual([]);
+  });
+  test('the lock: taken whole, a live holder is named, a dead one\'s is replaced, and no temp file stays', () => {
+    const lock = join(tmp, 'q.lock');
+    expect(takeLock(lock)).toBe(true);
+    expect(readFileSync(lock, 'utf8')).toBe(String(process.pid));
+    expect(readdirSync(tmp).filter((f) => f.startsWith('q.lock'))).toEqual(['q.lock']);
+    expect(takeLock(lock)).toBe(process.pid);
+    writeFileSync(lock, '999999999'); // no such process
+    expect(takeLock(lock)).toBe(true);
+    writeFileSync(lock, ''); // an empty lock holds nobody
+    expect(takeLock(lock)).toBe(true);
+    expect(readdirSync(tmp).filter((f) => f.startsWith('q.lock'))).toEqual(['q.lock']);
   });
   test('an empty queue is a pass', async () => {
     expect(await runQueue(rig(() => smooth()).deps, root())).toBe(0);
