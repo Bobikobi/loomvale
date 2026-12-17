@@ -43,29 +43,40 @@ describe('a route from a pinch between two feet', () => {
     expect(y - w.y).toBeGreaterThan(20);
   });
 
-  test.each([[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.5, 0.5], [-0.5, -0.5]])('a route to the tile below exists from the apex moved by %f,%f', (dx, dy) => {
+  test.each([[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.5, 0.5], [-0.5, -0.5]])('a route to the tile below exists from the apex moved by %f,%f, and the walker walks it to the tile', (dx, dy) => {
     const [x, y] = apex();
-    const from: [number, number] = [x + dx, y + dy];
-    const route = boxRoute(from, goal, open, [KIT, TRUNK], 4);
-    expect(route, `no route from ${from.join(',')}`).toBeDefined();
+    const route = boxRoute([x + dx, y + dy], goal, open, [KIT, TRUNK], 4);
+    expect(route, `no route from ${x + dx},${y + dy}`).toBeDefined();
     const last = route![route!.length - 1]!;
     expect([Math.floor(last.x / ART_PX), Math.floor(last.y / ART_PX)]).toEqual(goal.tile);
-    // every point of the way is a place the box may stand, corner to corner
-    let at: [number, number] = from;
+    // the e2e's walk (`detour`): hold each leg's direction until the feet are DETOUR_CLOSE from its end along it; the walker slides where a foot is in the way
+    const w = new Walker();
+    w.x = x + dx;
+    w.y = y + dy;
+    let ms = 0;
     for (const leg of route!) {
-      const n = Math.max(1, Math.ceil(Math.hypot(leg.x - at[0], leg.y - at[1]) / 2));
-      for (let i = 1; i <= n; i++) {
-        const px = at[0] + ((leg.x - at[0]) * i) / n;
-        const py = at[1] + ((leg.y - at[1]) * i) / n;
-        expect(boxFree(px, py, open, [KIT, TRUNK]), `${px.toFixed(1)},${py.toFixed(1)} is not a place to stand`).toBe(true);
+      const [hx, hy] = leg.dir;
+      for (; ms < 20_000; ms += 16) {
+        const left = ((leg.x - w.x) * hx + (leg.y - w.y) * hy) / (hx !== 0 && hy !== 0 ? 2 : 1);
+        if (left <= 2.5) break;
+        w.frame([hx, hy], 16, STEP_MS, open, [KIT, TRUNK]);
       }
-      at = [leg.x, leg.y];
     }
+    expect(ms, 'the walk did not end in 20 s').toBeLessThan(20_000);
+    expect(Math.hypot(w.x - last.x, w.y - last.y)).toBeLessThan(6);
+    expect(boxFree(w.x, w.y, open, [KIT, TRUNK])).toBe(true);
   });
 
-  test('a lane the notch closes on both sides still has no route', () => {
-    const shut: Open = (x, y) => x >= 12 && x <= 13 && y >= 21 && y <= 24 && !(x === 13 && y === 21);
+  test('a goal tile that is closed has no route, with or without the escape', () => {
+    const closed: Open = (x, y) => open(x, y, [x, y]) && !(x === goal.tile[0] && y === goal.tile[1]);
     const [x, y] = apex();
-    expect(boxRoute([x, y], goal, shut, [KIT, TRUNK, { x: 800, y: 1400, r: 9 }, { x: 836, y: 1400, r: 9 }], 4)).toBeUndefined();
+    expect(boxRoute([x, y], goal, closed, [KIT, TRUNK], 4)).toBeUndefined();
+  });
+
+  test('a notch walled in on the far side has no route: the escape does not make one', () => {
+    const [x, y] = apex();
+    // the lane is only the apex's own tile column and the row above, and the goal lies beyond a closed row
+    const walled: Open = (tx, ty) => tx >= 11 && tx <= 15 && ty >= 21 && ty <= 24 && ty !== 23;
+    expect(boxRoute([x, y], goal, walled, [KIT, TRUNK], 4)).toBeUndefined();
   });
 });
