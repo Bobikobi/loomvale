@@ -669,6 +669,35 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
   return (0xff000000 | (backLift(l2, k, passes) << 16) | (backLift(l1, k, passes) << 8) | backLift(l0, k, passes)) >>> 0;
 }
 
+/**
+ * A lit body's texels into `out` (0xAABBGGRR, `stride` a row; the texels off the mask and on the rim left as they are): a flame's pixel as drawn (glowTexel), else every
+ * light's colour at the body's share (casterTexel, her shade's `keep`), a lamp's lit glass (`lit`: glassTexel, warmerTexel), then held under white (kneeTexel over `kneeBase`,
+ * the evening's grade `top`) where the sheet's colours are known. `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
+ */
+export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array }, out: Uint32Array, stride: number): void {
+  const { rim, lit, keep } = more;
+  const n = body.n;
+  let glow: number | undefined;
+  for (let j = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++) {
+      const k = j * r.w + i;
+      if (!r.mask[k] || rim?.[k]) continue;
+      // a flame's pixel shows as drawn, held under white as the rest
+      let t: number;
+      if (r.glow?.[k]) t = glow ??= glowTexel(base, passes);
+      else {
+        t = casterTexel(body.share[k]!, body.levels, n, luts, lutMax, k * n, keep);
+        // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
+        if (lit && r.glass![k]) {
+          const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, passes, r.glass![k] === 2);
+          t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, lift);
+        }
+      }
+      out[j * stride + i] = r.c ? kneeTexel(t, r.c, k * 3, kneeBase, lift, passes, top) : t;
+    }
+  }
+}
+
 /** How close under the roll-off's value the graded search stops (a quarter of one 8-bit step). */
 const KNEE_EPS = 0.25 / 255;
 
