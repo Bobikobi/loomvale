@@ -6997,3 +6997,8 @@ Why: proven for the identity and the heap counts; the timing is a hypothesis unt
 - **Measured:** 40% of the world's ~2,200 children are outside the view (77-84% of them the painted objects' pieces and wind frames), and Phaser walks and tests each one: 2.3-2.6 ms of a 7-8 ms render standing, 1.1-2.0 ms walking, runs at load 4-7 (indications, not proof).
 - **Hazard:** a hidden caster must keep its cast (hide the draw, never the cast), and the see-through and depth code read `visible`; the chunk toggling has to be bookkeeping per chunk, not a test per child per frame.
 - **Retry when:** the GPU night light lands and the render walk becomes the top cost. **Model:** Claude Sonnet 5.5. **Link:** the speed sweep's cull study (track #1397).
+## 2026-12-17 ✅ The see-through, grass-cut and creature-cut mask textures are pooled by size and made ahead at idle; a see-through mask is redrawn only when it moved or faded (speed-sweep item 1, public #1461)
+- **Why:** every mask made its texture and framebuffer at its first draw: 55-70 creates and 800-900 ms of `checkFramebufferStatus` in a 10 s town walk window, stalls of 8-38 ms in the frame. The figure's grass cut alone rebuilt about ten masks each time the grass edge came and went.
+- **Built:** `seeTexPool` in `painted.ts` (at most 16 a size, 1 MB a size, 24 MB in all; each crown size warmed to 8 at idle). Levers `hold=noseetex`, `hold=seemaskauto` restore the old way. Counter: created in the walk window 62/70/55 against 0/0/0.
+- **Not proven:** frame time (a quiet night run); pixels where a mask is live (scene a stands in the open).
+- **Retry when:** a creature's or crown's mask size is not in the scene's crown sizes and still creates in the walk (the counter shows it). **Model:** Claude Sonnet 5.5.

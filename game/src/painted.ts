@@ -110,7 +110,6 @@ type BandGL = {
   glWrapper?: { updateTexturing(o: unknown): void };
   createTextureFromSource?(source: null, w: number, h: number, scaleMode: number, forceClamp?: boolean, flipY?: boolean): BandTex;
 };
-/** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
 /** The part of the engine's mask filter the see-through masks reach: the picture it draws the mask into (a texture and a framebuffer it makes on its first draw), and whether it draws it again. */
 type MaskCtl = { _dynamicTexture: Phaser.Textures.DynamicTexture | null; autoUpdate: boolean; needsUpdate: boolean };
 /** The see-through masks' textures kept for the next mask of the size: of one size at most what fits SEE_TEX_SIZE_BYTES (and SEE_TEX_MAX, and at least 2), and SEE_TEX_BYTES in all (a crown's bucket is 128 px steps: a 256 x 384 texture is 0.4 MB). A walk drops and takes a dozen small masks in a window, so the cap of a small size is high. */
@@ -120,6 +119,7 @@ const SEE_TEX_BYTES = 24 * 1024 * 1024;
 /** Each crown size is warmed to this many textures at least (or its cap, when smaller): a first walk through a thicket needs more masks of a small size than the valley has crowns of it. */
 const SEE_TEX_WARM_MIN = 8;
 const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
+/** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
 type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
 /**
@@ -1066,6 +1066,7 @@ export class PaintedMount {
   /** The see-through masks' own textures, parked by size when a mask drops and made ahead at idle: no texture or framebuffer is made, or destroyed, in the walk's frame (a framebuffer made on first use stalled the frame 8 to 38 ms). */
   private seeTexPool = new Map<string, Phaser.Textures.DynamicTexture[]>();
   private seeTexBytes = 0;
+  private seeTexMade = 0;
   private seeTexQ: [number, number, number][] | undefined;
   private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
@@ -5688,7 +5689,7 @@ export class PaintedMount {
     return t;
   }
 
-  /** Keep a mask's texture for the next mask of its size, up to SEE_TEX_PER_SIZE of a size and SEE_TEX_BYTES in all; the rest are destroyed now (an idle frame, not a walking one, when it can). */
+  /** Keep a mask's texture for the next mask of its size, up to seeTexCap of a size and SEE_TEX_BYTES in all; the rest are destroyed at once. */
   private seeTexPark(t: Phaser.Textures.DynamicTexture): boolean {
     const key = `${t.width}x${t.height}`;
     const list = this.seeTexPool.get(key) ?? [];
@@ -5704,13 +5705,20 @@ export class PaintedMount {
   }
 
   /** Moves or fades a mask: its picture is drawn again only when what the engine would draw changed. */
-  private seeMaskAt(m: { img: Phaser.GameObjects.Image; ctrl: unknown; x: number; y: number; a: number }, x: number, y: number, a: number): void {
-    if (m.x === x && m.y === y && m.a === a) return;
+  private seeMaskAt(m: { img: Phaser.GameObjects.Image; ctrl: unknown; x: number; y: number; a: number; t?: unknown; tw?: number; th?: number }, x: number, y: number, a: number): void {
+    // the engine makes, or sizes again, the mask's texture at its first draw and on a new frame size: a texture it changed is drawn into again whatever the mask did
+    const c = m.ctrl as MaskCtl;
+    const t = c._dynamicTexture;
+    const same = t === m.t && t?.width === m.tw && t?.height === m.th;
+    if (same && m.x === x && m.y === y && m.a === a) return;
     m.x = x;
     m.y = y;
     m.a = a;
+    m.t = t;
+    m.tw = t?.width;
+    m.th = t?.height;
     m.img.setPosition(x, y).setAlpha(a);
-    (m.ctrl as MaskCtl).needsUpdate = true;
+    c.needsUpdate = true;
   }
 
   /**
@@ -5738,7 +5746,9 @@ export class PaintedMount {
       this.seeTexQ.shift();
       return true;
     }
-    this.seeTexPark(this.world.textures.addDynamicTexture(`painted:seetex:${this.seeTexQ.length}:${next[0]}x${next[1]}:${have}`, next[0], next[1], false)!);
+    const t = this.world.textures.addDynamicTexture(`painted:seetex:${this.seeTexMade++}:${next[0]}x${next[1]}`, next[0], next[1], false);
+    if (t) this.seeTexPark(t);
+    else this.seeTexQ.shift();
     return true;
   }
 
