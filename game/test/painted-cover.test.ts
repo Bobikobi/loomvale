@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { CANOPY, COVER, coverAt, coverBake, coverKey, warpOf, WARP_REACH, RUN_MAX, coverDeep, coverMasks, isMass, isMassPiece, type CoverCfg } from '../src/painted-cover.js';
+import { CANOPY, COVER, CoverBaker, CoverLink, coverAt, coverBake, coverKey, warpOf, WARP_REACH, RUN_MAX, coverDeep, coverMasks, isMass, isMassPiece, type CoverCfg } from '../src/painted-cover.js';
 
 /** a W x H picture with solid boxes [x0, y0, x1, y1] (inclusive) as cover */
 function picture(W: number, H: number, boxes: number[][]): Uint8Array {
@@ -269,5 +269,88 @@ describe('the key the cover is baked again on (public #976)', () => {
   test('a sun whose rays land on other cells has another key (and another shade)', () => {
     expect(coverKey(m.cfg, 0, -0.5)).not.toBe(coverKey(m.cfg, 0.5, -0.5));
     expect(Buffer.from(bake(0, -0.5)).equals(Buffer.from(bake(0.5, -0.5)))).toBe(false);
+  });
+});
+
+describe('the cover baked in the shade worker (track #1310)', () => {
+  const W = 200;
+  const H = 200;
+  const m = coverMasks(picture(W, H, [[41, 130, 99, 140], [132, 130, 159, 140], [60, 60, 90, 70]]), W, H, { ...COVER, sides: 0 });
+
+  test('the baker, on a structured copy of the masks as postMessage makes it, gives the main thread\'s bytes for every sun', () => {
+    const baker = new CoverBaker();
+    baker.set(structuredClone({ w: m.w, h: m.h, cfg: m.cfg, wood: m.wood, ray: m.ray }));
+    let suns = 0;
+    for (const [sx, sy] of [[-1.2, -0.6], [-0.4, -0.5], [0, -0.45], [0.8, -0.31], [2.5, -0.59]] as [number, number][]) {
+      const want = new Uint8ClampedArray(m.w * m.h * 4);
+      coverBake(m, sx, sy, want);
+      const got = baker.bake(sx, sy)!;
+      expect(got.length).toBe(want.length);
+      expect(Buffer.compare(Buffer.from(got.buffer, got.byteOffset, got.length), Buffer.from(want.buffer, want.byteOffset, want.length))).toBe(0);
+      suns++;
+    }
+    expect(suns).toBe(5);
+  });
+
+  test('a baker with no masks bakes nothing, and new masks of another size resize its buffer', () => {
+    const baker = new CoverBaker();
+    expect(baker.bake(0, -0.5)).toBeUndefined();
+    baker.set(m);
+    expect(baker.bake(0, -0.5)!.length).toBe(m.w * m.h * 4);
+    const small = coverMasks(picture(100, 100, [[10, 10, 40, 20]]), 100, 100, { ...COVER, sides: 0 });
+    baker.set(small);
+    expect(baker.bake(0, -0.5)!.length).toBe(small.w * small.h * 4);
+  });
+});
+
+describe('the main thread side of the worker bake: one job out, the newest ask behind it (track #1310)', () => {
+  const A = { name: 'land A' };
+  const B = { name: 'land B' };
+
+  test('the masks go once per land, ahead of its first bake; one job is out at a time', () => {
+    const link = new CoverLink<object>();
+    const p1 = link.ask(A, 0.1, -0.5)!;
+    expect(p1.masks).toBe(A);
+    expect(p1.bake).toEqual({ id: 1, sx: 0.1, sy: -0.5 });
+    expect(link.busy()).toBe(true);
+    expect(link.ask(A, 0.2, -0.5)).toBeUndefined();
+    const r = link.answer(1, A);
+    expect(r.lay).toBe(true);
+    expect(r.post!.masks).toBeUndefined();
+    expect(r.post!.bake).toEqual({ id: 2, sx: 0.2, sy: -0.5 });
+    expect(link.answer(2, A)).toEqual({ lay: true });
+    expect(link.busy()).toBe(false);
+  });
+
+  test('the newest ask wins: three asks behind one job send only the last', () => {
+    const link = new CoverLink<object>();
+    link.ask(A, 0, -0.5);
+    link.ask(A, 1, -0.5);
+    link.ask(A, 2, -0.5);
+    link.ask(A, 3, -0.5);
+    const r = link.answer(1, A);
+    expect(r.post!.bake).toEqual({ id: 2, sx: 3, sy: -0.5 });
+  });
+
+  test('a picture for the masks of a land that has gone is not laid, and the ask for it is dropped', () => {
+    const link = new CoverLink<object>();
+    link.ask(A, 0, -0.5);
+    link.ask(A, 1, -0.5);
+    const r = link.answer(1, B);
+    expect(r.lay).toBe(false);
+    expect(r.post).toBeUndefined();
+    expect(link.busy()).toBe(false);
+    // the new land's first ask carries its masks
+    expect(link.ask(B, 0, -0.5)!.masks).toBe(B);
+  });
+
+  test('an answer for a job that is not the one out changes nothing; a lost worker clears everything and the masks go again', () => {
+    const link = new CoverLink<object>();
+    link.ask(A, 0, -0.5);
+    expect(link.answer(7, A).lay).toBe(false);
+    expect(link.busy()).toBe(true);
+    link.lost();
+    expect(link.busy()).toBe(false);
+    expect(link.ask(A, 0, -0.5)!.masks).toBe(A);
   });
 });
