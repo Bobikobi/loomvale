@@ -7002,3 +7002,8 @@ Why: proven for the identity and the heap counts; the timing is a hypothesis unt
 - **Built:** `seeTexPool` in `painted.ts` (at most 16 a size, 1 MB a size, 24 MB in all; each crown size warmed to 8 at idle). Levers `hold=noseetex`, `hold=seemaskauto` restore the old way. Counter: created in the walk window 62/70/55 against 0/0/0.
 - **Not proven:** frame time (a quiet night run); pixels where a mask is live (scene a stands in the open).
 - **Retry when:** a creature's or crown's mask size is not in the scene's crown sizes and still creates in the walk (the counter shows it). **Model:** Claude Sonnet 5.5.
+
+## 2026-12-17 ✅ The valley's meadow is drawn inside its ground unit, not as an engine filter (track #1310)
+- **Measured:** the filter cost 2.6-3.0 ms GPU and 8-10 draw calls a frame (camp, 1920x1080, on against off, one round); the gap is 0.17 ms after. Against the old filter on 3 spots x 4 hours x bend on/off: at most 2 levels, 245 px (0.012%), no patch over 3x3, control 0.
+- **Hypothesis, not proven:** at about 0.75 plate px per screen px the old path blended neighbours of different shifts; the new one takes one shifted coordinate per pixel.
+- **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. PR #1455.
