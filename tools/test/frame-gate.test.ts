@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { checkFeel, type FeelLog } from '../src/clip-gate-feel';
-import { ABSOLUTE_BAR_FAILS, judge, parseArgs, part, statsOf, type Outcome, type RunStat } from '../src/frame-gate';
+import { ABSOLUTE_BAR_FAILS, costLines, costOf, judge, parseArgs, part, statsOf, type Outcome, type RunStat } from '../src/frame-gate';
 import { blockedShare, buildLog, chooseRoute, LEG_MS, mirror, routeFault, ROUTE, viewOf, type Capture, type Key } from '../src/feel-record';
 
 /** A recorder-shaped capture: frames at the given intervals, the feet walking the route at the full pace (or standing), the key events at the route's times. */
@@ -202,5 +202,54 @@ describe('the command line', () => {
     expect(parseArgs(['--base', '/nonexistent-a', '--head', '/nonexistent-b'])).toMatch(/no index.html in the base build/);
     expect(parseArgs(['--base', '.', '--runs', '0'])).toMatch(/bad use/);
     expect(parseArgs(['--base', '.', '--head', '.', '--head-first'])).toMatch(/no index.html/);
+  });
+});
+
+describe('the cost beside the frame time (draw calls and JS heap), information only', () => {
+  const MB = 1024 * 1024;
+  const log = (draws: number[], heap: number[]): FeelLog => ({ ...capLog(), draw_calls: draws, heap_bytes: heap });
+  function capLog(): FeelLog {
+    return buildLog(capture(() => 16.7), { load_avg: 0.5, screen_h_px: 1080 });
+  }
+
+  test('costOf reads the draw calls a frame and the heap start, peak and end', () => {
+    const draws = Array.from({ length: 100 }, (_, i) => (i < 90 ? 40 : 90));
+    const heap = Array.from({ length: 100 }, (_, i) => (60 + (i === 50 ? 20 : 0) + i * 0.1) * MB);
+    const c = costOf(log(draws, heap))!;
+    expect(c.draws_p50).toBe(40);
+    expect(c.draws_p90).toBe(90);
+    expect(c.draws_max).toBe(90);
+    expect(c.heap_max_mb).toBeCloseTo(85, 0);
+    expect(c.heap_start_mb).toBeCloseTo(61.4, 0);
+    expect(c.heap_end_mb).toBeCloseTo(68.6, 0);
+  });
+
+  test('a log without them has no cost, and the line says so; a heap of 0 (no reading) is left out', () => {
+    expect(costOf(capLog())).toBeUndefined();
+    expect(costLines([{}], [{}])[0]).toContain('no draw calls or heap');
+    expect(costOf(log([30, 30], [0, 0]))!.heap_max_mb).toBe(0);
+  });
+
+  test('buildLog carries the recorder\'s draws and heap on the frames that count, and none when the recorder gave none', () => {
+    const c = capture(() => 16.7);
+    const n = c.t.length;
+    const built = buildLog({ ...c, draws: Array.from({ length: n }, () => 7), heap: Array.from({ length: n }, () => 5 * MB) }, { load_avg: 0.5, screen_h_px: 1080 });
+    expect(built.draw_calls).toHaveLength(built.frames.length);
+    expect(built.heap_bytes).toHaveLength(built.frames.length);
+    expect(buildLog(c, { load_avg: 0.5, screen_h_px: 1080 }).draw_calls).toBeUndefined();
+  });
+
+  test('judge prints the cost as INFO lines per scene and a worse cost never fails the gate', () => {
+    const withCost = (draws: number, heap: number): Outcome => ({ ...statsOf(log([draws, draws, draws], [heap * MB, heap * MB, heap * MB])) as RunStat });
+    const base = [withCost(40, 60), withCost(40, 60), withCost(40, 60)];
+    const head = [withCost(400, 600), withCost(400, 600), withCost(400, 600)];
+    const v = judge(base, head);
+    expect(v.code).toBe(0);
+    expect(v.lines.some((l) => /^INFO.*scene valley route/.test(l))).toBe(true);
+    expect(v.lines.find((l) => l.includes('draw calls a frame p50'))).toContain('base 40');
+    expect(v.lines.find((l) => l.includes('draw calls a frame p50'))).toContain('head 400');
+    expect(v.lines.find((l) => l.includes('JS heap peak'))).toContain('head 600.0 MB');
+    // a named scene heads its own cost lines
+    expect(judge(base, head, undefined, 'woods-torch-night').lines.some((l) => /^INFO cost, scene woods-torch-night/.test(l))).toBe(true);
   });
 });

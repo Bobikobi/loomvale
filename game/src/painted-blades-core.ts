@@ -650,3 +650,35 @@ export function anySet(t: Int32Array, w: number, h: number, u0: number, v0: numb
   const W = w + 1;
   return (t[(d + 1) * W + c + 1] ?? 0) - (t[b * W + c + 1] ?? 0) - (t[(d + 1) * W + a] ?? 0) + (t[b * W + a] ?? 0) > 0;
 }
+
+/** What `getBounds` reads off a sprite (Phaser's own numbers: the display size is the scale times the frame's real size). */
+export interface BoundsOf {
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  originX: number;
+  originY: number;
+  rotation: number;
+  parentContainer?: unknown;
+  frame: { realWidth: number; realHeight: number };
+}
+
+/**
+ * The sprite's axis-aligned bounds written into `out` with the same sums, in the same order, as the engine's `getBounds` (which makes a dozen boxed numbers a call), for a sprite that is not turned and
+ * sits in no container. Returns false, and writes nothing, for one that is: the engine's own call is for those.
+ */
+export function flatBounds(a: BoundsOf, out: { x: number; y: number; width: number; height: number }): boolean {
+  if (a.rotation !== 0 || a.parentContainer) return false;
+  const w = Math.abs(a.scaleX * a.frame.realWidth);
+  const h = Math.abs(a.scaleY * a.frame.realHeight);
+  const x0 = a.x - w * a.originX;
+  const y0 = a.y - h * a.originY;
+  const x1 = x0 + w;
+  const y1 = y0 + h;
+  out.x = Math.min(x0, x1);
+  out.y = Math.min(y0, y1);
+  out.width = Math.max(x0, x1) - out.x;
+  out.height = Math.max(y0, y1) - out.y;
+  return true;
+}

@@ -16,6 +16,7 @@
 import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
+import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import type { CasterCover } from './pool-casters';
@@ -1059,6 +1060,11 @@ export class PaintedMount {
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
+  /** The ground circle under the figure (ground-circle.ts, #1446), on unless the query says `circle=0`; its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
+  readonly circleLook: GroundCircleLook;
+  private circle?: Phaser.GameObjects.Image;
+  /** the town people's circles, one image each (stepFolkCircles) */
+  private folkCircle = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
   /** Objects in front of the figure fade while they cover it; on in the game's default query (trial.ts) and the preview, off when the query says `seethrough=0` or names no option (it meets W2 and the depth cues: the owner rules) */
   seeThrough: boolean;
   private contact?: Phaser.GameObjects.Image;
@@ -1351,7 +1357,7 @@ export class PaintedMount {
   private animalFacing: 'down' | 'up' | 'left' | 'right' = 'down';
 
   constructor(raw: Bundle, scene: PaintedScene, base: string, lynx: Record<string, LynxStrip>, hold: Set<string>, tileMeans: [number, number, number], stage: number,
-    presence: { edge: boolean; contact: boolean; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
+    presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
     this.tiles = tiles;
     this.figZoom = presence.figZoom ?? 0;
     this.link = presence.link ?? false;
@@ -1359,6 +1365,7 @@ export class PaintedMount {
     this.deviceClock = presence.deviceClock ?? false;
     this.edgeOn = presence.edge;
     this.contactOn = presence.contact;
+    this.circleLook = presence.circle ?? circleOf('');
     this.seeThrough = presence.seeThrough;
     this.scene = scene;
     this.tileMeans = tileMeans;
@@ -1483,6 +1490,7 @@ export class PaintedMount {
       this.stepEdge();
       this.stepSeats();
       this.stepContact(this.lastDelta);
+      this.stepCircle();
       this.standStep();
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
@@ -2181,6 +2189,7 @@ export class PaintedMount {
       s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
     }
     this.contact?.setVisible(false);
+    this.circle?.setVisible(false);
     this.footed = true;
   }
 
@@ -5115,6 +5124,71 @@ export class PaintedMount {
     this.contact.setTint(cfg.tint).setAlpha(this.contactA);
     // the patch's middle `dy` art pixels under the sole row, snapped to the art grid
     this.contact.setPosition(ax / ART, (ay + cfg.dy!) / ART).setDepth(p.depth - 0.6).setVisible(this.contactOn && p.visible && this.contactA > 0.004 && !w.herPoolContact);
+  }
+
+  /** The picture of the ground circle for this look, made once per size (a canvas of art pixels, one texel one art pixel); returns its key. */
+  private circleTexture(): string {
+    const w = this.world;
+    const look = this.circleLook;
+    const key = circleKey(look.rx, look.ry);
+    if (!w.textures.exists(key)) {
+      const tex = w.textures.createCanvas(key, 2 * look.rx + 1, 2 * look.ry + 1) as Phaser.Textures.CanvasTexture;
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      const ctx = tex.getContext();
+      ctx.fillStyle = '#ffffff';
+      for (let y = -look.ry; y <= look.ry; y++) for (let x = -look.rx; x <= look.rx; x++) if (insideCircle(x, y, look.rx, look.ry)) ctx.fillRect(x + look.rx, y + look.ry, 1, 1);
+      tex.refresh();
+    }
+    return key;
+  }
+
+  /** Lays one ground circle (an image from circleTexture) centred on a figure's drawn sole (world units), at its own north edge in the order of who covers whom; `foot` is the row the figure itself sorts by. */
+  private layCircle(img: Phaser.GameObjects.Image, key: string, x: number, sole: number, foot: number, visible: boolean): void {
+    const look = this.circleLook;
+    if (img.texture.key !== key) img.setTexture(key);
+    const grey = (look.grey << 16) | (look.grey << 8) | look.grey;
+    const ax = Math.round(x * ART), ay = Math.round(sole * ART);
+    img.setTint(grey).setAlpha(look.alpha).setLighting(look.lit);
+    img.setPosition(ax / ART, ay / ART).setDepth(circleDepth(Math.min(ay / ART, foot), look.ry, ART)).setVisible(look.on && visible);
+  }
+
+  /**
+   * The ground circle (ground-circle.ts, #1446): one flat grey ellipse of art pixels centred on each person figure's drawn feet, on the art grid, with one alpha. A marker beside the cast shadow and the night pool, not
+   * instead of them. It lies on the ground: its depth is its own north edge (circleDepth), so the figure is drawn over it and whatever stands in front of it, a tree included, is drawn over it too. Drawn with the
+   * normal blend, so the day and the night's light read it as they read the ground under it. Not cast on (noCast). Hers (the figure's own drawn feet, drawnSole) and the town people's (stepFolkCircles) are one module.
+   * Creatures are not named in the owner's word and have none.
+   */
+  private stepCircle(): void {
+    const w = this.world;
+    const p = w.player;
+    const key = this.circleTexture();
+    if (!this.circle) {
+      this.circle = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
+      w.noCast.add(this.circle);
+    }
+    const [fx, sy] = this.drawnSole(p);
+    this.layCircle(this.circle, key, fx, sy, p.depth, p.visible);
+    this.stepFolkCircles(key);
+  }
+
+  /** The town people's circles: one under each person the scene holds (`people`, as their edge), at the drawn sole under their ground point; one a person the scene no longer holds leaves nothing behind. */
+  private stepFolkCircles(key: string): void {
+    const w = this.world;
+    const people = w.people ?? [];
+    for (const [person, img] of this.folkCircle) {
+      if (people.includes(person) && person.scene) continue;
+      img.destroy();
+      this.folkCircle.delete(person);
+    }
+    for (const person of people) {
+      let img = this.folkCircle.get(person);
+      if (!img) {
+        img = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
+        w.noCast.add(img);
+        this.folkCircle.set(person, img);
+      }
+      this.layCircle(img, key, person.x, person.y + feetBelow(person), person.depth, person.visible);
+    }
   }
 
   /**

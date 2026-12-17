@@ -36,6 +36,7 @@ import {
   occluderOf,
   pieceRgba,
   anySet,
+  flatBounds,
   pieceTops,
   poolsOf,
   restFrame,
@@ -742,7 +743,8 @@ export class PaintedBlades {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
       if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
-      const b = a.getBounds(this.box);
+      const b = this.box;
+      if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
