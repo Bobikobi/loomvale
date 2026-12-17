@@ -1,14 +1,16 @@
 // What a query asks of the painted mount's presence options; no engine import, so a test can read it (painted.ts re-exports both).
+import { type GroundCircleLook, circleOf } from './ground-circle';
 
 /** The query of the private preview: the block the private block builder made (the private preview puts its scene folder at painted/preview-block), the way out of the valley, the device's hour, the phone camera `zoom=auto` (the engine's own default stays the fixed 3 until the owner rules), (the page's own query comes first and wins: URLSearchParams.get reads the first). */
 export const PREVIEW_QUERY = '?painted=preview-block&link=1&clock=device&seethrough=1&zoom=auto';
 
 /** The presence options a query asks for. A query with no `seethrough` has it off; the game's default query (trial.ts) and the preview's query turn it on (the owner's like of 12.11), and a `seethrough=0` in the page's own query comes first and turns it off again. */
-export function presenceOf(search: string): { edge: boolean; contact: boolean; seeThrough: boolean; figZoom: number; link: boolean; deviceClock: boolean; base: boolean } {
+export function presenceOf(search: string): { edge: boolean; contact: boolean; circle: GroundCircleLook; seeThrough: boolean; figZoom: number; link: boolean; deviceClock: boolean; base: boolean } {
   const q = new URLSearchParams(search);
   return {
     edge: q.get('figedge') !== '0',
     contact: q.get('contact') !== '0',
+    circle: circleOf(search),
     seeThrough: q.get('seethrough') === '1',
     figZoom: Math.max(0, Math.round(Number(q.get('figzoom') ?? 0)) || 0),
     link: q.get('link') === '1',
