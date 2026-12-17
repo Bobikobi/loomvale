@@ -1,6 +1,6 @@
 /**
  * The grade: one colour pass over the whole frame (valley step F3, public #1030). The numbers and the maths are in grade-shader.ts; this file is the camera's filter and its registration, the
- * shape of painted-grass.ts. It is a camera filter (`camera.filters.external`), so it grades what the scene drew, the cast and the kit objects with the land, and the interface (DOM) is not in it.
+ * shape of grass-shader.ts. It is a camera filter (`camera.filters.external`), so it grades what the scene drew, the cast and the kit objects with the land, and the interface (DOM) is not in it.
  *
  * The pass rests when the row's `k` and the lightning lift are both zero. `hold=grade` removes the hour's colour correction for a measure or still.
  */
