@@ -216,7 +216,10 @@ const STEADY_FILLS = 2;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
 const LIFT = liftTable(PAINTED_POOL.passes);
 /** SPIKE: `?gpuspike=1` checks her texels against the shader (gpu-body-light.ts) */
-const SPIKE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('gpuspike') === '1';
+const SPIKE_Q = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('gpuspike') : null;
+const SPIKE = SPIKE_Q === '1' || SPIKE_Q === 'all';
+/** SPIKE: every body is checked (`?gpuspike=all`), not only her */
+const SPIKE_ALL = SPIKE_Q === 'all';
 /** What a share of her shadow leaves of each texel byte's added light (pool-casters.ts shadeLut). */
 const SHADE = shadeLut(PAINTED_POOL.passes);
 /** how many shadows the pool keeps made (herShadesOf): every standing piece of a view, from two lights each, with room */
@@ -535,6 +538,7 @@ export class PaintedPool {
       const luts = gains.map((g) => casterLut(g, LUT_N));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
+      if (SPIKE) this.spikeGrade = top ? world.grade : undefined;
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
       const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
@@ -794,7 +798,7 @@ export class PaintedPool {
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
   private fillCaster(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[] = []): CasterTex | undefined {
-    const spikeT0 = SPIKE && cs.her ? performance.now() : 0;
+    const spikeT0 = SPIKE && (cs.her || SPIKE_ALL) ? performance.now() : 0;
     const made = this.fillCasterCpu(c, cs, place, lightsKey, lights, luts, base, top, landOx, landOy, shades, spikeT0);
     return made;
   }
@@ -836,6 +840,7 @@ export class PaintedPool {
       const gone = coverCaster(r, cs.covers, ART, landOx, landOy);
       this.counters.covered += gone;
       if (cs.her && SPIKE) this.spike.herCovered += gone;
+      if (SPIKE) this.spikeGone = gone;
     }
     const out = ct.u32;
     out.fill(0);
@@ -863,29 +868,44 @@ export class PaintedPool {
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
-    if (spikeT0 && this.spike.cpuFillMs.length < 5000) this.spike.cpuFillMs.push(performance.now() - spikeT0);
-    if (cs.her && SPIKE) this.spikeCheck(cs, r, ready, luts, cs.drawn ? WHITE : base, top, landOx, landOy, out, ct.w);
+    const spikeMs = spikeT0 ? performance.now() - spikeT0 : 0;
+    const gone = this.spikeGone;
+    this.spikeGone = 0;
+    if (spikeT0 && this.spike.cpuFillMs.length < 5000) this.spike.cpuFillMs.push(spikeMs);
+    if (spikeT0) this.spikeCheck(cs, r, ready, luts, cs.drawn ? WHITE : base, top, landOx, landOy, out, ct.w, spikeMs, gone);
     return ct;
   }
 
   /** SPIKE (?gpuspike=1): her texels lit again in a shader and compared with the CPU's (gpu-body-light.ts); the tally on `spike`. */
-  readonly spike = { fills: 0, checked: 0, skipped: 0, graded: 0, compared: 0, maxDiff: 0, over2: 0, gpuOnly: 0, cpuOnly: 0, herCovered: 0, cpuFillMs: [] as number[], gpuCpuMs: [] as number[], error: '' };
+  /** SPIKE: per frame, the main thread's ms of every fill (`cpu`) and of the GPU path (`gpu`: its calls and readback, the CPU's where it does not take the body) */
+  readonly spikeFrames = new Map<number, { cpu: number; gpu: number; n: number; cpuOnly: number }>();
+  /** SPIKE: the texels the covers took from the body filled last */
+  private spikeGone = 0;
+  /** SPIKE: the grade row the knee read this frame */
+  private spikeGrade?: GradeRow;
+  readonly spike = { fills: 0, checked: 0, skipped: 0, graded: 0, compared: 0, maxDiff: 0, over2: 0, gpuOnly: 0, cpuOnly: 0, herCovered: 0, checkedCovered: 0, cpuFillMs: [] as number[], gpuCpuMs: [] as number[], error: '' };
   private gpu: GpuBodyLight | undefined;
-  private spikeCheck(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], kneeBase: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, out: Uint32Array, stride: number): void {
+  private spikeCheck(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], kneeBase: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, out: Uint32Array, stride: number, cpuMs: number, gone: number): void {
     const s = this.spike;
     s.fills++;
-    if (top) {
-      s.graded++;
-      return;
-    }
+    // the frame's totals: every fill on the CPU, against the GPU path where it takes the body and the CPU where it does not
+    let f = this.spikeFrames.get(this.counters.frames);
+    if (!f) this.spikeFrames.set(this.counters.frames, (f = { cpu: 0, gpu: 0, n: 0, cpuOnly: 0 }));
+    f.cpu += cpuMs;
+    f.n++;
+    if (top) s.graded++;
     try {
       this.gpu ??= new GpuBodyLight();
-      const res = this.gpu.check(cs.view, cs.maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, landOx, landOy, out, stride);
+      const res = this.gpu.check(cs.view, cs.maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, landOx, landOy, out, stride, top && this.spikeGrade ? { row: this.spikeGrade, top } : undefined);
       if (!res) {
         s.skipped++;
+        f.gpu += cpuMs;
+        f.cpuOnly++;
         return;
       }
+      f.gpu += res.cpuMs;
       s.checked++;
+      s.checkedCovered += gone;
       s.compared += res.compared;
       s.maxDiff = Math.max(s.maxDiff, res.maxDiff);
       s.over2 += res.over2;
@@ -900,6 +920,11 @@ export class PaintedPool {
   /** SPIKE: the GPU's own ms per check, as the timer queries answer */
   spikeGpuMs(): number[] {
     return this.gpu?.gpuMs ?? [];
+  }
+
+  /** SPIKE: why bodies were left to the CPU */
+  spikeWhy(): Record<string, number> {
+    return this.gpu?.why ?? {};
   }
 
   destroy(): void {

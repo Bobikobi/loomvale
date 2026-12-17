@@ -1,14 +1,15 @@
 /**
  * SPIKE (track #1204, depth-light, 17.12; no pull request): a body's night-pool texels lit in a fragment shader from the same sheet, normal map, lights and colour tables the
  * CPU fill reads (pool-casters.ts rasterCaster, readyLights, lightBody, casterTexel, kneeTexel), so the CPU fill can be checked texel by texel against it. Bodies with no
- * window's own light, no glow, no glass and no rim (her, a walker); the knee without the evening's grade. Runs in its own WebGL2 context; `?gpuspike=1`.
+ * window's own light, no glow, no glass and no rim (her, a walker); the knee with the evening's grade (its false-position search ported). Runs in its own WebGL2 context; `?gpuspike=1`.
  */
 import { CASTER_LIGHT } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE } from './pool-casters';
 import { SQUASH } from './ring';
+import { type GradeRow, type GradeTop, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG } from './grade-shader';
 
-const MAX_LIGHTS = 8;
+const MAX_LIGHTS = 32;
 const TAP_AT = [0.15, 0.5, 0.85] as const;
 
 const VS = `#version 300 es
@@ -47,9 +48,66 @@ uniform vec3 uBase;
 uniform float uPasses;
 uniform vec4 uT;            // relief, gain, low, high
 uniform vec2 uFo;           // foLow, foHigh
+uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
+uniform vec3 uGM0;
+uniform vec3 uGM1;
+uniform vec3 uGM2;
+uniform vec4 uGC;           // 1 / gamma, contrast, sat, k
+uniform vec3 uGS;           // shadow
+uniform vec3 uGH;           // light
+uniform float uGUp;
+uniform float uGCalm;       // top.below(KNEE.from), worked out once on the CPU
+uniform bool uGTurned;
+uniform vec3 uGHue;
+uniform vec3 uGChroma;
 out vec4 o;
 
 float jsRound(float x) { return floor(x + 0.5); }
+
+const vec3 LUMA = vec3(${LUMA[0]}, ${LUMA[1]}, ${LUMA[2]});
+float c01(float x) { return min(1.0, max(0.0, x)); }
+float smoothJ(float e0, float e1, float x) { float t = c01((x - e0) / (e1 - e0)); return t * t * (3.0 - 2.0 * t); }
+float gcurve(float x) { float y = pow(c01(x), uGC.x); return y + (y * y * (3.0 - 2.0 * y) - y) * uGC.y; }
+vec3 gsecondary(vec3 v) {
+  float l = dot(v, LUMA);
+  float a = (v.r - l) / 0.587;
+  float b = (l - v.b) / 0.587;
+  float ch = sqrt(a * a + b * b);
+  float dx = a / max(ch, 1e-5);
+  float dy = b / max(ch, 1e-5);
+  float cosw = ${Math.cos((SECOND_HALF_DEG * Math.PI) / 180).toFixed(9)};
+  float rot = 0.0;
+  float gain = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float rad = (k == 0 ? ${SECOND_CENTRES_DEG[0]}.0 : k == 1 ? ${SECOND_CENTRES_DEG[1]}.0 : ${SECOND_CENTRES_DEG[2]}.0) * ${(Math.PI / 180).toFixed(12)};
+    float w = smoothJ(cosw, 1.0, dx * cos(rad) + dy * sin(rad));
+    rot += w * (uGHue[k] * ${(Math.PI / 180).toFixed(12)});
+    gain += w * (uGChroma[k] - 1.0);
+  }
+  float gate = smoothJ(0.000225, 0.0036, ch * ch);
+  rot *= gate;
+  gain = 1.0 + gain * gate;
+  float a2 = gain * (cos(rot) * a - sin(rot) * b);
+  float b2 = gain * (sin(rot) * a + cos(rot) * b);
+  float r = l + 0.587 * a2;
+  float bl = l - 0.587 * b2;
+  float g = (l - LUMA.r * r - LUMA.b * bl) / LUMA.g;
+  return vec3(c01(r), c01(g), c01(bl));
+}
+float gtop(vec3 p) {
+  vec3 v = vec3(gcurve(dot(uGM0, p)), gcurve(dot(uGM1, p)), gcurve(dot(uGM2, p)));
+  float l0 = dot(v, LUMA);
+  v = l0 + (v - l0) * uGC.z;
+  float l = c01(dot(v, LUMA));
+  float dark = (1.0 - l) * (1.0 - l);
+  float lit = l * l;
+  v = vec3(c01(v.r + uGS.r * dark + uGH.r * lit), c01(v.g + uGS.g * dark + uGH.g * lit), c01(v.b + uGS.b * dark + uGH.b * lit));
+  if (uGTurned) v = gsecondary(v);
+  vec3 u = vec3(c01(v.r * uGUp), c01(v.g * uGUp), c01(v.b * uGUp));
+  vec3 mm = p + (u - p) * uGC.w;
+  return max(mm.r, max(mm.g, mm.b));
+}
+
 
 int under(int i, int j, int a, int b) {
   int px = texelFetch(uCol, ivec2(i, a), 0).r;
@@ -142,11 +200,42 @@ void main() {
     pc /= 255.0;
     vec3 l3 = vec3(lift(t.r), lift(t.g), lift(t.b));
     vec3 p3 = pc * uBase * l3;
-    float m = max(p3.r, max(p3.g, p3.b));
-    if (m > ${KNEE.from.toFixed(6)}) {
+    float most = max(p3.r, max(p3.g, p3.b));
+    float from = ${KNEE.from.toFixed(6)};
+    float m = most <= (uGOn ? uGCalm : from) ? 0.0 : uGOn ? gtop(p3) : most;
+    if (m > from) {
       float room = ${(KNEE.top - KNEE.from).toFixed(6)};
-      float want = ${KNEE.from.toFixed(6)} + room * (1.0 - exp(-(m - ${KNEE.from.toFixed(6)}) / room));
+      float want = from + room * (1.0 - exp(-(m - from) / room));
       float k = want / m;
+      if (uGOn) {
+        // kneeTexel's false position (Illinois) on the lift's scale between the unlifted body and the light now
+        vec3 qv = p3 / l3;
+        float a = 1.0 / max(l3.r, max(l3.g, l3.b));
+        float fa = gtop(qv * max(vec3(1.0), l3 * a)) - want;
+        k = a;
+        if (fa < 0.0) {
+          float b = 1.0;
+          float fb = m - want;
+          int side = 0;
+          for (int it = 0; it < 8; it++) {
+            float sv = (a * fb - b * fa) / (fb - fa);
+            float fs = gtop(qv * max(vec3(1.0), l3 * sv)) - want;
+            if (fs <= 0.0) {
+              a = sv;
+              fa = fs;
+              if (side == 1) fb /= 2.0;
+              side = 1;
+              if (fs > -${(0.25 / 255).toFixed(9)}) break;
+            } else {
+              b = sv;
+              fb = fs;
+              if (side == -1) fa /= 2.0;
+              side = -1;
+            }
+          }
+          k = a;
+        }
+      }
       t = vec3(backLift(l3.r, k), backLift(l3.g, k), backLift(l3.b, k));
     }
   }
@@ -192,6 +281,8 @@ export class GpuBodyLight {
   private readonly main: Prog;
   private readonly sum: Prog;
   private readonly sheets = new WeakMap<SheetMaps, { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture }>();
+  /** SPIKE: why a body was left to the CPU, counted */
+  readonly why: Record<string, number> = {};
   private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private pending: { q: WebGLQuery; at: number }[] = [];
   readonly gpuMs: number[] = [];
@@ -269,8 +360,12 @@ export class GpuBodyLight {
    * Lights the body `v` of sheet `maps` as the CPU fill did (`r` its raster before the covers, `ready` its lights from readyLights, `luts` the lights' colour tables, `base` the
    * knee's night light) and compares with the CPU's texels `cpu` (`stride` a row). Only lights that are not a body's own (no window, no post) are supported.
    */
-  check(v: CasterView, maps: SheetMaps, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], lutMax: number, base: readonly number[], passes: number, art: number, landOx: number, landOy: number, cpu: Uint32Array, stride: number): SpikeResult | undefined {
-    if (ready.length > MAX_LIGHTS || ready.some((l) => l.own) || maps.glow || maps.glass || maps.full) return undefined;
+  check(v: CasterView, maps: SheetMaps, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], lutMax: number, base: readonly number[], passes: number, art: number, landOx: number, landOy: number, cpu: Uint32Array, stride: number, grade?: { row: GradeRow; top: GradeTop }): SpikeResult | undefined {
+    const why = ready.length > MAX_LIGHTS ? 'lights' : ready.some((l) => l.own) ? 'own' : maps.glow ? 'glow' : maps.glass ? 'glass' : maps.full ? 'full' : '';
+    if (why) {
+      this.why[why] = (this.why[why] ?? 0) + 1;
+      return undefined;
+    }
     const t0 = performance.now();
     const gl = this.gl;
     const { w, h } = r;
@@ -352,6 +447,23 @@ export class GpuBodyLight {
     gl.uniform1f(this.loc(m, 'uPasses'), passes);
     gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
     gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
+    gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
+    if (grade) {
+      const g = grade.row;
+      const M = g.mat;
+      gl.uniform3f(this.loc(m, 'uGM0'), M[0]!, M[1]!, M[2]!);
+      gl.uniform3f(this.loc(m, 'uGM1'), M[3]!, M[4]!, M[5]!);
+      gl.uniform3f(this.loc(m, 'uGM2'), M[6]!, M[7]!, M[8]!);
+      gl.uniform4f(this.loc(m, 'uGC'), 1 / g.gamma, g.contrast, g.sat, g.k);
+      gl.uniform3f(this.loc(m, 'uGS'), g.shadow[0], g.shadow[1], g.shadow[2]);
+      gl.uniform3f(this.loc(m, 'uGH'), g.light[0], g.light[1], g.light[2]);
+      // the pool's lift round the figure at its strongest (gradeTopOf with pool 1)
+      gl.uniform1f(this.loc(m, 'uGUp'), 1 + g.pool);
+      gl.uniform1f(this.loc(m, 'uGCalm'), (grade.top.calm ??= grade.top.below(KNEE.from)));
+      gl.uniform1i(this.loc(m, 'uGTurned'), g.hue.some((x) => x !== 0) || g.chroma.some((x) => x !== 1) ? 1 : 0);
+      gl.uniform3f(this.loc(m, 'uGHue'), g.hue[0]!, g.hue[1]!, g.hue[2]!);
+      gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
+    }
     gl.viewport(0, 0, w, h);
     // pass 1: each texel's top and share
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
