@@ -53,9 +53,18 @@ async function until(page: Pick<Page, 'eval'>, js: string, what: string): Promis
 
 /** The page's queues (workers, uploads, the lazy pictures) drained: a beat of real time and one step at a time, up to `DRAIN_STEPS`, returning the steps taken. A queue that does not empty does not fail the run: its work goes on in the frames. */
 export const DRAIN_STEPS = 60;
+/** a queue that has not gone down for this many steps in a row is a standing one (a job the page keeps for its life), not a backlog: waiting longer only costs minutes */
+export const DRAIN_STALL = 6;
 async function drain(page: Pick<Page, 'eval'>): Promise<number> {
+  let best = Infinity;
+  let still = 0;
   for (let i = 0; i < DRAIN_STEPS; i++) {
-    if ((await page.eval<number>(BUSY)) === 0) return i;
+    const n = await page.eval<number>(BUSY);
+    if (n === 0) return i;
+    if (n < best) {
+      best = n;
+      still = 0;
+    } else if (++still >= DRAIN_STALL) return i;
     await sleep(250);
     await step(page);
   }
