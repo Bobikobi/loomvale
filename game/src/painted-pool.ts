@@ -117,9 +117,9 @@ export interface PoolCaster {
 interface CasterTex {
   /** the whole key its lights would have given it when it was last lit or kept (a proof rig's count of the refills the reach key saved) */
   lastFull?: string;
-  /** its feet's read of the whole mask, for the place's head (contactFor) */
   /** the hash of its whole mask for the place's head (herShadesOf) */
   hashOf?: { head: string; n: number; count: number; text: string };
+  /** its feet's read of the whole mask, for the place's head (contactFor) */
   footOf?: { head: string; count: number; w: number; h: number; foot: ContactFoot | null };
   tex: Phaser.Textures.CanvasTexture;
   key: string;
@@ -284,7 +284,6 @@ interface Box {
 
 export class PaintedPool {
   /** how often each pass did its work: a still view of an unchanged hour adds none (bar X1) */
-  /** the parts of each steady piece's key as it was last lit (the `why` counters) */
   /** a proof rig's lever: each refill the share key saves is made again to the side and compared (counters.keepWrong) */
   verifyKeep = false;
   /** a proof rig's tally: which cover (by its sheet) changed under a steady piece, per refill that its change caused */

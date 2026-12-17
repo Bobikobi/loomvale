@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type * as Phaser from 'phaser';
 
+import { BODY_ART_PX } from '../src/contact';
 import { dropLoose, inkRubbed, torchCopy, torchFlameAt, torchOffset, torchSheetOf, untorched } from '../src/held-torch';
+import { bodyOf } from '../src/kitart';
+import { castFactor } from '../src/painted-scale';
 import type { NormalMaps } from '../src/normal-maps';
 
 const KIT = 'core/base-kit:chars/';
@@ -43,6 +46,17 @@ describe('the torch in her hand', () => {
     set(6, 5);
     dropLoose(rgba, w, w, 4);
     expect([rgba[3 * 4 + 3], rgba[(w + 3) * 4 + 3], rgba[(5 * w + 6) * 4 + 3]]).toEqual([255, 255, 0]);
+  });
+
+  it('stands as the body of the sheet it was made from, so her feet keep their place when the torch copy takes over', () => {
+    const fig = `${KIT}human_hit_front`;
+    castFactor.set(fig, 1);
+    try {
+      expect(bodyOf(`torch:${fig}`)).toBe(BODY_ART_PX);
+      expect(bodyOf(fig)).toBe(BODY_ART_PX);
+    } finally {
+      castFactor.delete(fig);
+    }
   });
 
   describe('a copy is made only from whole pictures', () => {

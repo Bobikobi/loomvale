@@ -2902,10 +2902,12 @@ export class WorldScene extends Phaser.Scene {
     if (!c || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
     const travel = c.travel_mpx;
     if (!travel) return 0;
-    let rows = this.headRows.get(k);
+    // a torch copy's first opaque row is the torch's tip, so the head is read from the sheet it was made from
+    const head = untorched(k);
+    let rows = this.headRows.get(head);
     if (!rows) {
-      rows = this.readHeadRows(k, info);
-      this.headRows.set(k, rows);
+      rows = this.readHeadRows(head, info);
+      this.headRows.set(head, rows);
     }
     const art = (Math.abs(this.player.scaleY) * ART_PX) / T;
     const shown = this.poseNow;
