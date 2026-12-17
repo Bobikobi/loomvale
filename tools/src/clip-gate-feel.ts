@@ -58,6 +58,8 @@ export interface FeelLog {
   fbo_made?: number[];
   uploads?: number[];
   upload_bytes?: number[];
+  /** the page's own clocks of the charter's B6 rows, ms a frame by row id (b6-rows.ts); absent from a recording made without them */
+  b6_ms?: Record<string, number[]>;
   /** the power the laptop ran on while recording: written into the record, a figure on battery is not one on mains (PERFORMANCE.md section 3) */
   power?: 'mains' | 'battery' | 'unknown';
   inputs: FeelInput[];

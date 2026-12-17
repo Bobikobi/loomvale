@@ -19,6 +19,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
 import { checkFeel, hitchesOf, type FeelLog } from './clip-gate-feel';
+import { b6Fails, b6Lines, b6Of, medianRows, type RowStat } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, MS_PROOF_RUNS, powerSource, withheld, type Counters } from './feel-counters';
 import { FeelRunError, recordFeel } from './feel-record';
 import { DEFAULT_SCENE, SCENES, parseScenes, type Scene } from './feel-scenes';
@@ -43,7 +44,7 @@ export interface RunStat {
 }
 /** What a run counted and cost beside its frame time (feel-counters.ts): information until the counter gate sets bars. Absent when the log carries none. */
 export type Cost = Counters;
-export type Outcome = (RunStat & { cost?: Cost }) | { error: string };
+export type Outcome = (RunStat & { cost?: Cost; b6?: RowStat[] }) | { error: string };
 /** The route a run walked: its start tile and turning. Base and head must have walked the same one. */
 export type Route = { start_tile: unknown; mirrored: unknown };
 
@@ -52,8 +53,10 @@ export function statsOf(log: FeelLog | string): Outcome {
   const { feel } = checkFeel(typeof log === 'string' ? log : JSON.stringify(log));
   const raw = feel['feel-frame-time'] as RunStat | undefined;
   if (!raw) return { error: 'the log has no readable frame time (not a real-time recording, or too few frames)' };
-  const cost = typeof log === 'string' ? costOf(JSON.parse(log) as FeelLog) : costOf(log);
-  return { p50_ms: raw.p50_ms, p90_ms: raw.p90_ms, p99_ms: raw.p99_ms, max_ms: raw.max_ms, over_50ms: raw.over_50ms, ...(typeof raw.over_33ms_pct === 'number' ? { over_33ms_pct: raw.over_33ms_pct } : {}), load_avg: raw.load_avg, ...(cost ? { cost } : {}) };
+  const parsed = typeof log === 'string' ? (JSON.parse(log) as FeelLog) : log;
+  const cost = costOf(parsed);
+  const b6 = b6Of(parsed);
+  return { p50_ms: raw.p50_ms, p90_ms: raw.p90_ms, p99_ms: raw.p99_ms, max_ms: raw.max_ms, over_50ms: raw.over_50ms, ...(typeof raw.over_33ms_pct === 'number' ? { over_33ms_pct: raw.over_33ms_pct } : {}), load_avg: raw.load_avg, ...(cost ? { cost } : {}), ...(b6 ? { b6 } : {}) };
 }
 
 /** The cost of a log: its counters (feel-counters.ts), or undefined when it has none. */
@@ -98,8 +101,8 @@ export function judge(base: readonly Outcome[], head: readonly Outcome[], routes
     const all = [...routes.base, ...routes.head].map((r) => JSON.stringify([r.start_tile, r.mirrored]));
     if (new Set(all).size > 1) return { code: 3, parts: [], lines: [`the runs did not walk the same route (start tile and turning: ${[...new Set(all)].join(' vs ')}): a change that moves ground under the route cannot be compared on it`, 'FAIL (exit 3): no verdict'] };
   }
-  const b = base as (RunStat & { cost?: Cost })[];
-  const h = head as (RunStat & { cost?: Cost })[];
+  const b = base as (RunStat & { cost?: Cost; b6?: RowStat[] })[];
+  const h = head as (RunStat & { cost?: Cost; b6?: RowStat[] })[];
   // above the proof load the milliseconds are not reported (PERFORMANCE.md section 3): the counters are, and the verdict is "no verdict"
   const loaded = [...b.map((r, i) => ['base', i, r.load_avg] as const), ...h.map((r, i) => ['head', i, r.load_avg] as const)].filter(([, , l]) => !msProof(l));
   if (loaded.length > 0) {
@@ -125,7 +128,9 @@ export function judge(base: readonly Outcome[], head: readonly Outcome[], routes
   if ([...b, ...h].every((r) => typeof r.over_33ms_pct === 'number')) lines.push(`INFO share of frames over 33 ms (beside the p90, medians over the runs, information only): base ${med(b.map((r) => r.over_33ms_pct!)).toFixed(1)} %, head ${med(h.map((r) => r.over_33ms_pct!)).toFixed(1)} %`);
   if (b.length < MS_PROOF_RUNS || h.length < MS_PROOF_RUNS) lines.push(`INFO fewer than ${MS_PROOF_RUNS} runs a side: these milliseconds are an indication, not proof (PERFORMANCE.md section 3)`);
   lines.push(...costLines(b, h, scene));
-  const fail = parts.some((p) => p.fail) || (ABSOLUTE_BAR_FAILS && !abs);
+  const rows = medianRows(h.map((r) => r.b6));
+  lines.push(...b6Lines(rows, scene, Math.max(...h.map((r) => r.load_avg))));
+  const fail = parts.some((p) => p.fail) || (ABSOLUTE_BAR_FAILS && !abs) || b6Fails(rows);
   lines.push(fail ? 'FAIL: the change makes frames slower than the base' : 'PASS');
   return { code: fail ? 1 : 0, parts, lines };
 }
@@ -226,7 +231,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       const pair = [['base', a.base, base], ['head', a.head, head]] as const;
       for (const [side, dist, into] of a.headFirst ? [pair[1], pair[0]] : pair) {
         try {
-          const log = await recordFeel({ dist, scene: scene.name, anyLoad: true, label: `${a.named ? `${scene.name} ` : ''}${side} ${n}/${a.runs}` });
+          const log = await recordFeel({ dist, scene: scene.name, anyLoad: true, b6: true, label: `${a.named ? `${scene.name} ` : ''}${side} ${n}/${a.runs}` });
           const s = statsOf(log);
           into.push(s);
           routes[side].push({ start_tile: log.meta.start_tile, mirrored: log.meta.mirrored });

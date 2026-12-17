@@ -35,6 +35,7 @@ import { T } from '../../game/src/config';
 import { LIGHT_STEP_MS } from '../../game/src/route-run';
 import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
+import { B6_CLOCKS, B6_READ } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
 import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, placeTile, sceneOf, settleScene, type Scene } from './feel-scenes';
 
@@ -167,6 +168,8 @@ export interface Capture {
   /** the JS heap in use at the frame, bytes (0 where the browser gives none) */
   heap?: number[];
   /** per frame since the frame before: texture binds, framebuffers made, uploads and their bytes (absent when the page's context could not be read) */
+  /** the page's clocks by B6 row, ms a frame (absent without `b6`); `missing` names a clock the build lacks */
+  b6?: Record<string, number[] | string[]>;
   counts?: { binds: number[]; fbos: number[]; ups: number[]; upb: number[] } | null;
   x: number[];
   y: number[];
@@ -285,6 +288,7 @@ export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: numb
     ...(c.heap ? { heap_bytes } : {}),
     ...(c.counts ? { tex_binds: counts.binds, fbo_made: counts.fbos, uploads: counts.ups, upload_bytes: counts.upb } : {}),
     ...(meta.power === undefined ? {} : { power: meta.power }),
+    ...(c.b6 ? { b6_ms: Object.fromEntries(Object.entries(c.b6).filter(([k]) => k !== 'missing')) as Record<string, number[]> } : {}),
     inputs,
     pace_art_px_per_s: meta.pace_art_px_per_s ?? PACE_ART_PX_PER_S,
   };
@@ -371,6 +375,8 @@ export interface RecordOptions {
   maxLoad?: number;
   /** record at any load: no waiting and no refusing; the log carries the load, its counters hold, and its milliseconds are withheld above `MS_PROOF_LOAD` by whoever prints them */
   anyLoad?: boolean;
+  /** wrap the page's systems with clocks for the charter's B6 rows (b6-rows.ts): a few `performance.now()` calls a frame; the log then carries `b6_ms` */
+  b6?: boolean;
   /** how long to wait for the load to fall under the limit before refusing, ms (default `LOAD_WAIT_MS`) */
   loadWaitMs?: number;
   /** a label for the output lines */
@@ -502,6 +508,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (!mayRecord(loadavg()[0]!, o)) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over ${limit}, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
+    if (o.b6) console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS())}`);
     await page.eval(RECORDER);
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
@@ -538,6 +545,11 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (rest > 0) await sleep(rest);
     const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
+    if (o.b6) {
+      cap.b6 = await page.eval<Record<string, number[] | string[]>>(B6_READ);
+      const gone = cap.b6.missing as string[] | undefined;
+      if (gone && gone.length > 0) console.log(`[${label}] B6 clocks this build lacks: ${gone.join(', ')}`);
+    }
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
     const noStand = standFault(cap);
     if (noStand) throw new FeelRunError(noStand);

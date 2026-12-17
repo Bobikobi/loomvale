@@ -17,7 +17,7 @@
  */
 import type { Page } from '../../game/e2e/cdp';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'camp-night', 'meadow-wind', 'cross-valley'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -118,6 +118,19 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.35,
     lantern: true,
     expects: [...NIGHT, ...HER_LIGHT, ...TORCH],
+  },
+  'camp-night': {
+    name: 'camp-night',
+    about: 'the camp at night, the fire\'s pool and the shadows it casts: the place the night frame was measured slowest in (36.5 ms of script a frame walking there on 17.12)',
+    minute: 1350,
+    query: SKY_QUERY,
+    place: { kind: 'art', ax: 800, ay: 860 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: false,
+    expects: NIGHT,
   },
   'meadow-wind': {
     name: 'meadow-wind',
