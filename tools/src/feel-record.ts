@@ -235,6 +235,11 @@ export function viewOf(pose: string, facing: string): string {
   return ({ down: 'front', up: 'back', left: 'left', right: 'left' } as Record<string, string>)[facing] ?? facing;
 }
 
+/** Why a capture has no standing height, or undefined when it has one: the recorder reads it off her side-view idle frame, and a leg that never stood in the side view read none. */
+export function standFault(c: Pick<Capture, 'stand'>): string | undefined {
+  return typeof c.stand === 'number' && c.stand > 0 ? undefined : "her standing height could not be read: she never stood in the side view during the leg, so the figure-share bar would have printed 'unchecked'";
+}
+
 /** The feel log of one capture: times from the start of the leg, her place in art px, the load, the pace and her height. */
 export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: number; pace_art_px_per_s?: number; standing_h_art_px?: number; scene?: string }): FeelLog & { meta?: Record<string, unknown> } {
   const frames: FeelFrame[] = [];
@@ -507,6 +512,9 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (rest > 0) await sleep(rest);
     const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
+    // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
+    const noStand = standFault(cap);
+    if (noStand) throw new FeelRunError(noStand);
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
     const load = Math.max(load1, loadavg()[0]!);
     const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name });

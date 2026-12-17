@@ -2,7 +2,7 @@ import { Script } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
-import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, RECORDER, routeFault, ROUTE, SEED_QUERY, START_OFFSETS, type Capture } from '../src/feel-record';
+import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
 import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, type Scene } from '../src/feel-scenes';
 import { hitchLine, parseArgs, type Hitch } from '../src/frame-gate';
 import { KNOWN_SCENES, recordOptionsOf } from '../src/measure-queue';
@@ -203,6 +203,13 @@ describe('her size is the build\'s own, not the repo\'s constant', () => {
     // her heights a second is information and says why it cannot be read; the ground speed in art px a second needs no height and still has its verdict
     expect(checks.find((c) => c.id === 'feel-ground-h')).toMatchObject({ pass: true, info: true, value: 'unchecked', note: expect.stringContaining('no standing_h_art_px') });
     expect(checks.find((c) => c.id === 'feel-ground-speed')!.value).not.toBe('unchecked');
+  });
+
+  test('a run that never read her height is no run: a bar that prints unchecked would pass without being measured', () => {
+    expect(standFault(cap(50, 150))).toBeUndefined();
+    expect(standFault(cap(null, null))).toContain('never stood in the side view');
+    expect(standFault(cap(undefined, null))).toContain('could not be read');
+    expect(standFault(cap(0, null))).toContain('could not be read');
   });
 
   test('the page recorder reads the figure off the sprite and carries no number of the repo\'s', () => {

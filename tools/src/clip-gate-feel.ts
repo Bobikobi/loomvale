@@ -59,10 +59,10 @@ export interface FeelLog {
 }
 
 export const FEEL_IDS = ['feel-frame-time', 'feel-hitches', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-speed', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
-/** The tolerance of the figure's share of the screen height: half the width of the 0.125-0.142 band the line proposed before the pick (track #70); the pick is 50 art px, so 45 fails. */
 /** The walk's ground speed, art px a second, and the band it is held to (DECISIONS 2026-11-29, corrected 2026-12-05). */
 export const GROUND_SPEED = 176;
 export const GROUND_SPEED_TOL = 0.03;
+/** The tolerance of the figure's share of the screen height: the band's own half width (0.0085 either way of the pick's 0.139 at 1080: 50 art px, 3 screen px each). */
 export const FIGURE_SHARE_TOL = 0.0085;
 /** The share of the screen's height the picked figure has: its art px height times the camera's screen px per art px (the game's own `phoneArtPx`: 3 on a 1080 high screen) over the screen height. */
 export const figureShareTarget = (screenH: number): number => (FIGURE_ART_H * phoneArtPx(screenH)) / screenH;

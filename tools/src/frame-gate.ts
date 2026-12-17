@@ -234,7 +234,9 @@ export async function main(argv: readonly string[]): Promise<number> {
           console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);
           if (!(err instanceof FeelRunError)) throw err;
           // a failed run ends the gate: every later run would only repeat it on a laptop that cannot measure
-          codes.push(finish(base, head, routes, hitches, a.named ? scene.name : undefined));
+          finish(base, head, routes, hitches, a.named ? scene.name : undefined);
+          const rest = a.scenes.slice(a.scenes.indexOf(scene) + 1);
+          if (rest.length > 0) console.log(`not walked: ${rest.map((r) => r.name).join(', ')} (the gate ended at the failed run above)`);
           return 3;
         }
       }
