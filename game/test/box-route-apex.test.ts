@@ -67,16 +67,18 @@ describe('a route from a pinch between two feet', () => {
     expect(boxFree(w.x, w.y, open, [KIT, TRUNK])).toBe(true);
   });
 
-  test('a goal tile that is closed has no route, with or without the escape', () => {
+  test('a goal tile that is closed has no route', () => {
     const closed: Open = (x, y) => open(x, y, [x, y]) && !(x === goal.tile[0] && y === goal.tile[1]);
     const [x, y] = apex();
     expect(boxRoute([x, y], goal, closed, [KIT, TRUNK], 4)).toBeUndefined();
   });
 
-  test('a notch walled in on the far side has no route: the escape does not make one', () => {
+  test('a wall of feet across the lane below the notch leaves no route: the escape makes none through it', () => {
     const [x, y] = apex();
-    // the lane is only the apex's own tile column and the row above, and the goal lies beyond a closed row
-    const walled: Open = (tx, ty) => tx >= 11 && tx <= 15 && ty >= 21 && ty <= 24 && ty !== 23;
-    expect(boxRoute([x, y], goal, walled, [KIT, TRUNK], 4)).toBeUndefined();
+    // the goal tile is open, and a row of round feet (each 14 px from the next, closer than her foot) runs across the whole lane between it and the notch
+    const wall: Disc[] = Array.from({ length: 24 }, (_, i) => ({ x: 704 + i * 14, y: 1480, r: 9 }));
+    expect(boxRoute([x, y], goal, open, [KIT, TRUNK, ...wall], 4)).toBeUndefined();
+    // the same lane without the wall has the route
+    expect(boxRoute([x, y], goal, open, [KIT, TRUNK], 4)).toBeDefined();
   });
 });
