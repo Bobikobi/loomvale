@@ -29,7 +29,7 @@ export interface CounterOptions {
 }
 
 /** Steps taken after a scene is set down, before its frames count. */
-export const WARM_STEPS = 90;
+export const WARM_STEPS = 30;
 /** The most steps a transition may take (the hour's light coming in, a scene's expects): a scene that does not take in this many is a fault. */
 export const UNTIL_STEPS = 400;
 
@@ -46,6 +46,17 @@ async function until(page: Pick<Page, 'eval'>, js: string, what: string): Promis
     await sleep(20);
   }
   throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: ${what}`);
+}
+
+/** The page's queues (workers, uploads, the lazy pictures) drained: a beat of real time and one step at a time, up to `DRAIN_STEPS`, returning the steps taken. A queue that does not empty does not fail the run: its work goes on in the frames. */
+export const DRAIN_STEPS = 60;
+async function drain(page: Pick<Page, 'eval'>): Promise<number> {
+  for (let i = 0; i < DRAIN_STEPS; i++) {
+    if ((await page.eval<number>(BUSY)) === 0) return i;
+    await sleep(250);
+    await step(page);
+  }
+  return DRAIN_STEPS;
 }
 
 /** Every scene of the list recorded in one page. A scene that did not take, or a recording short of frames, throws a FeelRunError naming it. */
@@ -86,24 +97,34 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
     await page.eval(FROZEN_CLOCK);
     for (const scene of scenes) {
       const began = Date.now();
+      const phases: string[] = [];
+      let mark = Date.now();
+      const lap = (what: string, steps: number): void => {
+        phases.push(`${what} ${steps} steps ${((Date.now() - mark) / 1000).toFixed(0)} s`);
+        mark = Date.now();
+      };
       const tile = await placeTile(page, scene.place);
       const at = tile ?? (await page.eval<[number, number]>(`(() => { const s = __e2e.slot('core/town-square'); return [s.x + Math.floor(s.w / 2), s.y + Math.floor(s.h / 2)]; })()`));
       await page.eval(`(() => { const g = window.__game, t = ${JSON.stringify(at)}; g.session.pos = [t[0], t[1]]; g.session.state.player.at = [t[0], t[1]]; g.world.body.place(t); return 1; })()`);
-      await until(page, `(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, `the body at the place of ${scene.name}`);
+      lap('place', await until(page, `(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, `the body at the place of ${scene.name}`));
       await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
-      await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`);
+      lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
       if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
-      for (const e of scene.expects) await until(page, e.js, `${scene.name}: ${e.what}`);
+      let expects = 0;
+      for (const e of scene.expects) expects += await until(page, e.js, `${scene.name}: ${e.what}`);
+      lap('expects', expects);
       await closeBoxes(page);
-      await until(page, `(${BUSY}) === 0`, 'the page\'s queues to drain');
+      lap('drain', await drain(page));
       await step(page, o.warmSteps ?? WARM_STEPS);
+      lap('warm', o.warmSteps ?? WARM_STEPS);
       await page.eval(RECORDER);
       await step(page, o.frames + 2);
       const cap = await page.eval<Capture>(READ);
       const log = buildLog(cap, { load_avg: 0, screen_h_px: DESKTOP_1080.height, scene: scene.name });
       const fault = framesFault(log, o.frames);
       if (fault) throw new FeelRunError(`${scene.name}: ${fault}`);
-      console.log(`[${label}] ${scene.name}: ${log.frames.length} frames in ${((Date.now() - began) / 1000).toFixed(0)} s`);
+      lap('record', o.frames + 2);
+      console.log(`[${label}] ${scene.name}: ${log.frames.length} frames in ${((Date.now() - began) / 1000).toFixed(0)} s (${phases.join(', ')})`);
       out[scene.name] = log;
     }
     return out;

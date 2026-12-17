@@ -281,7 +281,7 @@ jobs:
         with:
           path: tools/.cache/painted
           key: painted-${{ hashFiles('game/painted/*.json') }}
-      # painted ON: VITE_PAINTED_GROUND is not set, as in a deploy
+      # painted ON: the e2e job's off switch is not set here, as in a deploy
       - name: Build the game
         env:
           PAINTED_STORE: ${{ vars.PAINTED_STORE }}
