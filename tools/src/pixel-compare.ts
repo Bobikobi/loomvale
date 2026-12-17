@@ -13,6 +13,10 @@
  * clock and the seed do not hold: a worker, a texture that loads late). The verdict then is per frame: B differs from A by no more than A differs from A. Without
  * `--control` the verdict is the strict one: 0 on every frame.
  *
+ * `--freeze` also takes the clock the stepped one leaves running (`performance.now`, `Date.now`: virtual, a step's time plus a tick a call; `Math.random` seeded again each step)
+ * and holds the layers that move on their own (`hold=` wind, water, air, clock, fog, cloud); `--clock` and `--hold a,b` take the parts alone. `--bisect` runs the control alone, level
+ * by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
+ *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
@@ -51,11 +55,34 @@ export const DEFAULT_FRAMES = 30;
 export const RANDOM_SEED = 123456789;
 export const SEED_QUERY = '&sky=clear&cloud=0';
 
-export const SEEDED_RANDOM = `(() => { let s = ${RANDOM_SEED}; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();`;
+export const SEEDED_RANDOM = `(() => { let s = ${RANDOM_SEED}; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__reseed = (n) => { s = (${RANDOM_SEED} ^ Math.imul(n + 1, 0x9E3779B1)) | 0; }; })();`;
 
 /** In the page: the frame clock becomes ours. */
 export const STEPPED_CLOCK = `(() => { let q = []; let v = performance.now(); window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
   window.__step = (d) => { v += d; const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`;
+
+/**
+ * The frozen frame clock (`--freeze`): the stepped clock above, and with it `performance.now` and `Date.now`, which the game reads for work it budgets in
+ * milliseconds (the grass chunks grown ahead, the cloud shade's rows, the build slices, an animal's idle frame) and so does a different amount of by the load.
+ * Virtual time is the step's time plus 0.0005 ms for every call, so a loop that waits for a budget still ends, after the same count of calls whatever the
+ * laptop does. `Math.random` is seeded again at every step from the step's number, so a draw that comes one call early or late in one frame cannot move every
+ * later one.
+ */
+export const FROZEN_CLOCK = `(() => { let q = []; const p0 = performance.now(); const d0 = Date.now(); let v = p0; let calls = 0; let f = 0;
+  performance.now = () => v + (calls++) * 0.0005;
+  Date.now = () => Math.floor(d0 + (v - p0) + (calls++) * 0.0005);
+  window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
+  window.__step = (d) => { v += d; calls = 0; if (window.__reseed) window.__reseed(f++); const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`;
+
+/** What `--freeze` holds in the page besides the clock: the `hold=` levers of painted.ts that stop a moving layer (wind, water, the air's specks, the day's clock, the fog's clock, the cloud shade). */
+export const FREEZE_HOLDS: readonly string[] = ['wind', 'water', 'air', 'clock', 'fog', 'cloud'];
+
+export interface Freeze {
+  /** the frozen frame clock (FROZEN_CLOCK) in place of the stepped one */
+  clock: boolean;
+  /** `hold=` levers of the page */
+  holds: readonly string[];
+}
 
 export class PixelRunError extends Error {}
 
@@ -113,12 +140,18 @@ export interface Args {
   control: boolean;
   out?: string;
   maxLoad?: number;
+  /** --freeze (the frozen clock and FREEZE_HOLDS) and --hold (more levers, or only those with --clock) */
+  freeze?: Freeze;
+  /** --bisect: the control alone, level by level, to name the layer that moves */
+  bisect: boolean;
 }
 
-const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control] [--out DIR] [--max-load N]';
+const USAGE = 'usage: pnpm pixel:compare --a <dist> --b <dist> [--frames 30] [--scenes a,b,c] [--control] [--freeze] [--clock] [--hold wind,air,...] [--bisect] [--out DIR] [--max-load N]';
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const a: Partial<Args> = { frames: DEFAULT_FRAMES, scenes: SCENES.map((s) => s.id), control: false };
+  const a: Partial<Args> = { frames: DEFAULT_FRAMES, scenes: SCENES.map((s) => s.id), control: false, bisect: false };
+  let clock = false;
+  let holds: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = (): string => argv[++i] ?? '';
@@ -129,8 +162,16 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--control') a.control = true;
     else if (k === '--out') a.out = v();
     else if (k === '--max-load') a.maxLoad = Number(v());
+    else if (k === '--freeze') {
+      clock = true;
+      holds = [...new Set([...holds, ...FREEZE_HOLDS])];
+    } else if (k === '--clock') clock = true;
+    else if (k === '--hold') holds = [...new Set([...holds, ...v().split(',').filter(Boolean)])];
+    else if (k === '--bisect') a.bisect = true;
     else return `bad use: unknown ${k}\n${USAGE}`;
   }
+  if (clock || holds.length) a.freeze = { clock, holds };
+  if (a.bisect && !a.b) a.b = a.a;
   if (!a.a || !a.b) return `bad use: --a and --b are needed\n${USAGE}`;
   if (!Number.isInteger(a.frames) || a.frames! < 1) return `bad use: --frames is a whole number from 1\n${USAGE}`;
   const unknown = a.scenes!.filter((s) => !SCENES.some((d) => d.id === s));
@@ -145,14 +186,14 @@ const RENDERER = `(() => { const g = document.createElement('canvas').getContext
 export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
 
 /** One scene in one cold browser: `frames` pictures at the stepped clock. */
-export async function captureScene(dist: string, scene: SceneDef, frames: number, label: string): Promise<Buffer[]> {
+export async function captureScene(dist: string, scene: SceneDef, frames: number, label: string, freeze?: Freeze): Promise<Buffer[]> {
   const local = await serve(resolve(dist));
   let browser: Browser | undefined;
   try {
     browser = await Browser.launch();
     const page: Page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
-    await wake(page, local.url, 'core/west-bank', SEED_QUERY);
+    await wake(page, local.url, 'core/west-bank', SEED_QUERY + (freeze?.holds.length ? `&hold=${freeze.holds.join(',')}` : ''));
     const renderer = await page.eval<string>(RENDERER);
     if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new PixelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
     process.env.E2E_NO_MAIN = '1';
@@ -179,7 +220,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       await sleep(500);
       if ((await page.eval<number>(BUSY)) === 0 && k > 6) break;
     }
-    await page.eval(STEPPED_CLOCK);
+    await page.eval(freeze?.clock ? FROZEN_CLOCK : STEPPED_CLOCK);
     const dt = 1000 / FPS;
     for (let i = 0; i < WARMUP_STEPS; i++) await page.eval(`window.__step(${dt})`);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
@@ -196,6 +237,26 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     await new Promise<void>((ok) => local.server.close(() => ok()));
   }
 }
+
+/** Where two pictures differ: the count of differing pixels in a 4 x 4 grid of the frame, row by row (what moved: the sky's corner, the ground under her, the whole picture?). */
+export function gridOf(a: { width: number; height: number; data: Uint8Array }, b: { data: Uint8Array }, cells = 4): number[] {
+  const out = new Array<number>(cells * cells).fill(0);
+  for (let y = 0; y < a.height; y++) {
+    const row = Math.min(cells - 1, Math.floor((y * cells) / a.height));
+    for (let x = 0; x < a.width; x++) {
+      const i = (y * a.width + x) * 4;
+      if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2] || a.data[i + 3] !== b.data[i + 3]) out[row * cells + Math.min(cells - 1, Math.floor((x * cells) / a.width))]!++;
+    }
+  }
+  return out;
+}
+
+/** The levels of `--bisect`: what is held after each, so the first level at 0 names the layer that moved (the level before it). */
+export const BISECT_LEVELS: readonly { name: string; freeze?: Freeze }[] = [
+  { name: 'nothing held (the stepped clock only)' },
+  { name: '+ the frozen clock and a seed per step', freeze: { clock: true, holds: [] } },
+  ...FREEZE_HOLDS.map((h, i) => ({ name: `+ hold=${h}`, freeze: { clock: true, holds: FREEZE_HOLDS.slice(0, i + 1) } })),
+];
 
 /** Frame by frame, the differing pixels of two recordings of one scene. */
 export function compareRuns(a: readonly Buffer[], b: readonly Buffer[], onFrame?: (i: number, n: number) => void): number[] {
@@ -223,9 +284,25 @@ export async function main(argv: readonly string[]): Promise<number> {
     // the stepped clock makes the picture independent of the load; the limit is for the laptop's other jobs
     if (args.maxLoad !== undefined && loadavg()[0]! > args.maxLoad) throw new PixelRunError(`the 1-minute load ${loadavg()[0]!.toFixed(2)} is over --max-load ${args.maxLoad}`);
     console.log(`[scene ${id}] load ${load()} on ${cores} cores`);
-    const a = await captureScene(args.a, scene, args.frames, 'A');
-    const b = await captureScene(args.b, scene, args.frames, 'B');
-    const aa = args.control ? await captureScene(args.a, scene, args.frames, 'A again') : undefined;
+    if (args.bisect) {
+      // the control alone, level by level: the first level that reads 0 shows what the level before it left moving
+      for (const level of BISECT_LEVELS) {
+        const x = await captureScene(args.a, scene, args.frames, `bisect ${level.name}`, level.freeze);
+        const y = await captureScene(args.a, scene, args.frames, `bisect ${level.name} again`, level.freeze);
+        const d = compareRuns(x, y);
+        const grid = gridOf(rgba(x[0]!), rgba(y[0]!));
+        console.log(`[bisect ${id}] ${level.name}: A vs A worst ${Math.max(0, ...d)} px, total ${sum(d)}; first frame by 4 x 4 region ${grid.join(' ')}`);
+        if (out && sum(d) > 0) {
+          const f = d.findIndex((n) => n > 0);
+          writeFileSync(join(out, `${id}-bisect-${BISECT_LEVELS.indexOf(level)}-${String(f).padStart(3, '0')}-A.png`), x[f]!);
+          writeFileSync(join(out, `${id}-bisect-${BISECT_LEVELS.indexOf(level)}-${String(f).padStart(3, '0')}-B.png`), y[f]!);
+        }
+      }
+      continue;
+    }
+    const a = await captureScene(args.a, scene, args.frames, 'A', args.freeze);
+    const b = await captureScene(args.b, scene, args.frames, 'B', args.freeze);
+    const aa = args.control ? await captureScene(args.a, scene, args.frames, 'A again', args.freeze) : undefined;
     const result: SceneResult = { scene: id, ab: compareRuns(a, b), aa: aa ? compareRuns(a, aa) : undefined };
     results.push(result);
     if (out) {
@@ -237,7 +314,10 @@ export async function main(argv: readonly string[]): Promise<number> {
       }
     }
     console.log(`[scene ${id}] differing pixels per frame, B against A: ${result.ab.join(' ')}`);
+    const f0 = result.ab.findIndex((n) => n > 0);
+    if (f0 >= 0) console.log(`[scene ${id}] frame ${f0} by 4 x 4 region (row by row): ${gridOf(rgba(a[f0]!), rgba(b[f0]!)).join(' ')}`);
   }
+  if (args.bisect) return 0;
   const v = judge(results);
   for (const l of v.lines) console.log(l);
   if (out) writeFileSync(join(out, 'pixel-compare.json'), JSON.stringify({ args, results, verdict: v }, null, 2));

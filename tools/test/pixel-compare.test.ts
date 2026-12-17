@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
-import { compareRuns, diffPixels, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult } from '../src/pixel-compare';
+import { BISECT_LEVELS, compareRuns, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult } from '../src/pixel-compare';
 
 /** a w x h picture of one colour, as a PNG */
 function png(w: number, h: number, fill: [number, number, number, number], dots: [number, number][] = []): Buffer {
@@ -66,7 +66,7 @@ describe('the command line', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--frames', '2.5'])).toMatch(/whole number/);
   });
   test('the defaults', () => {
-    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false });
+    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, bisect: false });
     expect(parseArgs(['--a', 'x', '--b', 'y', '--control', '--max-load', '3', '--scenes', 'b'])).toMatchObject({ control: true, maxLoad: 3, scenes: ['b'] });
   });
   test('an unknown flag is bad use', () => {
@@ -88,5 +88,91 @@ describe('the stepped clock', () => {
     expect(step(16)).toBe(1);
     expect(step(16)).toBe(0);
     expect(seen).toEqual([1016, 1032]);
+  });
+});
+
+describe('the frozen clock', () => {
+  /** the clock run against a window and a performance of our own; `real` is what the laptop's own clock says */
+  function boot(real: () => number): { win: Record<string, unknown>; perf: { now: () => number }; date: { now: () => number } } {
+    const win: Record<string, unknown> = { __reseed: (n: number) => ((win.seeds as number[]) ??= []).push(n) };
+    const perf = { now: real };
+    const date = { now: () => 5_000_000 };
+    new Function('window', 'performance', 'Date', `return ${FROZEN_CLOCK}`)(win, perf, date);
+    return { win, perf, date };
+  }
+
+  test('performance.now and Date.now follow the step, not the laptop', () => {
+    let lap = 1000;
+    let first = true;
+    // the first call is the page's own start (the clock's base); after it the laptop's clock runs on its own
+    const slow = boot(() => (first ? ((first = false), 1000) : (lap += 7)));
+    const fast = boot(() => 1000);
+    for (const c of [slow, fast]) (c.win.__step as (d: number) => number)(16);
+    // the same virtual time whatever the real clock did between the calls
+    expect(slow.perf.now()).toBeCloseTo(fast.perf.now() - 0, 6);
+    expect(slow.date.now()).toBe(fast.date.now());
+  });
+
+  test('a loop that waits for a budget in milliseconds ends, after the same number of calls on every run', () => {
+    const run = (): number => {
+      const c = boot(() => 1000);
+      (c.win.__step as (d: number) => number)(16);
+      const until = c.perf.now() + 1;
+      let n = 0;
+      do n++;
+      while (c.perf.now() < until);
+      return n;
+    };
+    expect(run()).toBe(run());
+    expect(run()).toBeGreaterThan(1000);
+  });
+
+  test('the random seed is set again at every step from the step number', () => {
+    const c = boot(() => 1000);
+    const step = c.win.__step as (d: number) => number;
+    step(16);
+    step(16);
+    expect(c.win.seeds).toEqual([0, 1]);
+  });
+
+  test('the callbacks get the virtual time of the step', () => {
+    const c = boot(() => 2000);
+    const seen: number[] = [];
+    (c.win.requestAnimationFrame as (cb: (t: number) => void) => number)((t) => seen.push(t));
+    (c.win.__step as (d: number) => number)(16);
+    expect(seen).toEqual([2016]);
+  });
+});
+
+describe('freeze flags and the bisect', () => {
+  test('--freeze takes the clock and every lever of FREEZE_HOLDS', () => {
+    const a = parseArgs(['--a', 'x', '--b', 'y', '--freeze']);
+    expect(typeof a).toBe('object');
+    expect((a as { freeze?: { clock: boolean; holds: string[] } }).freeze).toEqual({ clock: true, holds: [...FREEZE_HOLDS] });
+  });
+
+  test('--hold alone holds the levers and leaves the clock', () => {
+    const a = parseArgs(['--a', 'x', '--b', 'y', '--hold', 'air,wind']) as { freeze?: { clock: boolean; holds: string[] } };
+    expect(a.freeze).toEqual({ clock: false, holds: ['air', 'wind'] });
+  });
+
+  test('--bisect needs one build only, and no flag leaves the old way', () => {
+    expect((parseArgs(['--a', 'x', '--bisect']) as { b: string; bisect: boolean }).bisect).toBe(true);
+    expect((parseArgs(['--a', 'x', '--b', 'y']) as { freeze?: unknown }).freeze).toBeUndefined();
+  });
+
+  test('the bisect goes from nothing held up to everything, one lever a level', () => {
+    expect(BISECT_LEVELS[0]!.freeze).toBeUndefined();
+    expect(BISECT_LEVELS.at(-1)!.freeze).toEqual({ clock: true, holds: [...FREEZE_HOLDS] });
+    expect(BISECT_LEVELS.length).toBe(FREEZE_HOLDS.length + 2);
+  });
+
+  test('gridOf counts the differing pixels by region of the frame', () => {
+    const a = rgba(png(8, 8, [10, 10, 10, 255]));
+    const b = rgba(png(8, 8, [10, 10, 10, 255], [[0, 0], [1, 0], [7, 7]]));
+    const g = gridOf(a, b);
+    expect(g[0]).toBe(2);
+    expect(g[15]).toBe(1);
+    expect(g.reduce((x, y) => x + y, 0)).toBe(3);
   });
 });
