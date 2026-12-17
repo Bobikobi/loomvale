@@ -58,4 +58,23 @@ describe('decisions-entry-cap', () => {
     expect(checkDecisionsCap(`${FILE}${OLD}`, null)).toEqual([]);
     expect(checkDecisionsCap(null, FILE)).toEqual([]);
   });
+
+  it('keeps an old entry old when its status mark flips or its title is retitled', () => {
+    const flipped = OLD.replace('✅', '⏸ superseded');
+    expect(checkDecisionsCap(`${FILE}${flipped}`, `${FILE}${OLD}`)).toEqual([]);
+    expect(checkDecisionsCap(`${FILE}${OLD.replace('An old entry', 'A fixed title')}`, `${FILE}${OLD}`)).toEqual([]);
+  });
+
+  it('measures a new entry under a heading the base already holds', () => {
+    const issues = checkDecisionsCap(`${FILE}${OLD}${entry('An old entry', Array.from({ length: 9 }, () => 'new'))}`, `${FILE}${OLD}`);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.message).toContain('9 body lines');
+  });
+
+  it('closes a fence with a longer one, and does not count a table or a bullet mark as a word', () => {
+    const text = `${FILE}${entry('One', ['````', '## inside', '```', '````', 'tail'])}${entry('Two', ['a'])}`;
+    expect(readEntries(text).map((e) => e.heading)).toEqual(['2026-12-17 ✅ One', '2026-12-17 ✅ Two']);
+    const bars = Array.from({ length: 6 }, () => `| ${'w | '.repeat(24)}-`);
+    expect(checkDecisionsCap(`${FILE}${entry('Table', bars)}`, FILE)).toEqual([]);
+  });
 });
