@@ -11,6 +11,7 @@
 import { resolve } from 'node:path';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
+import type { Viewport } from '../../game/e2e/cdp';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { ART_PX } from '../../game/e2e/walk';
 import type { FeelLog } from './clip-gate-feel';
@@ -25,6 +26,8 @@ export interface CounterOptions {
   frames: number;
   /** steps of game time a scene is stepped through before its frames are recorded: the pictures and the light come in, the grass grows its ring */
   warmSteps?: number;
+  /** the page's size (default 1920 x 1080): a smaller one draws fewer pixels, which a runner without a GPU pays for by the pixel; the counts are the baseline's own for that size */
+  viewport?: Viewport;
   label?: string;
 }
 
@@ -79,7 +82,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
   const out: Record<string, FeelLog> = {};
   try {
     browser = await Browser.launch();
-    const page = await browser.newPage(DESKTOP_1080);
+    const page = await browser.newPage(o.viewport ?? DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
     const loaded = Date.now();
     await wake(page, local.url, 'core/west-bank', `${query}&hold=${MOVING_HOLDS.join(',')}`);
@@ -120,7 +123,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       await page.eval(RECORDER);
       await step(page, o.frames + 2);
       const cap = await page.eval<Capture>(READ);
-      const log = buildLog(cap, { load_avg: 0, screen_h_px: DESKTOP_1080.height, scene: scene.name });
+      const log = buildLog(cap, { load_avg: 0, screen_h_px: (o.viewport ?? DESKTOP_1080).height, scene: scene.name });
       const fault = framesFault(log, o.frames);
       if (fault) throw new FeelRunError(`${scene.name}: ${fault}`);
       lap('record', o.frames + 2);

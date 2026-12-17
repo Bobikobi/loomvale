@@ -185,6 +185,7 @@ interface Args {
   dist: string;
   scenes: string[];
   frames: number;
+  viewport?: { width: number; height: number; mobile: boolean };
   runs: number;
   baseline: string;
   update: boolean;
@@ -194,14 +195,17 @@ interface Args {
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const a: Args = { dist: join(ROOT, 'game', 'dist'), scenes: [...GATE_SCENES], frames: GATE_FRAMES, runs: 1, baseline: BASELINE_FILE, update: false };
-  const usage = `usage: pnpm counter:gate [--dist DIR] [--scenes ${SCENE_NAMES.join(',')}] [--frames N] [--runs N] [--baseline FILE] [--update] [--json FILE]`;
+  const usage = `usage: pnpm counter:gate [--dist DIR] [--scenes ${SCENE_NAMES.join(',')}] [--frames N] [--viewport WxH] [--runs N] [--baseline FILE] [--update] [--json FILE]`;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
     if (k === '--dist' && v) a.dist = resolve(argv[++i]!);
     else if (k === '--baseline' && v) a.baseline = resolve(argv[++i]!);
     else if (k === '--update') a.update = true;
-    else if (k === '--json' && v) a.json = resolve(argv[++i]!);
+    else if (k === '--viewport' && v && /^\d{3,4}x\d{3,4}$/.test(v)) {
+      const [width, height] = argv[++i]!.split('x').map(Number) as [number, number];
+      a.viewport = { width, height, mobile: false };
+    } else if (k === '--json' && v) a.json = resolve(argv[++i]!);
     else if (k === '--frames' && v && Number.isInteger(Number(v)) && Number(v) >= MIN_FRAMES) a.frames = Number(argv[++i]);
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else if (k === '--scenes' && v) {
@@ -224,7 +228,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   for (let n = 1; n <= a.runs; n++) {
     // one page load a run, every scene walked through inside it (counter-record.ts)
     try {
-      const logs = await recordCounters({ dist: a.dist, scenes: a.scenes, frames: a.frames, label: `run ${n}/${a.runs}` });
+      const logs = await recordCounters({ dist: a.dist, scenes: a.scenes, frames: a.frames, ...(a.viewport ? { viewport: a.viewport } : {}), label: `run ${n}/${a.runs}` });
       for (const scene of a.scenes) {
         const row = rowOf(logs[scene]!);
         console.log(`[${scene} ${n}/${a.runs}] ${JSON.stringify(row)}`);

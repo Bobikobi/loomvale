@@ -162,6 +162,8 @@ describe('the baseline file and the command line', () => {
       const a = parseArgs(['--dist', dir, '--scenes', 'town-night', '--runs', '2', '--update']);
       expect(a).toMatchObject({ scenes: ['town-night'], runs: 2, update: true, frames: GATE_FRAMES });
       expect(parseArgs(['--dist', dir, '--frames', '120'])).toMatchObject({ frames: 120 });
+      expect(parseArgs(['--dist', dir, '--viewport', '1280x800'])).toMatchObject({ viewport: { width: 1280, height: 800 } });
+      expect(parseArgs(['--dist', dir, '--viewport', 'wide'])).toMatch(/bad use: --viewport wide/);
       expect(parseArgs(['--dist', dir, '--frames', '5'])).toMatch(/bad use: --frames 5/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
