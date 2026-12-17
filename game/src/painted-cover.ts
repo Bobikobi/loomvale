@@ -254,6 +254,85 @@ export function* coverBakeSteps(m: CoverMasks, sx: number, sy: number, out: Uint
   }
 }
 
+/**
+ * The cover's bake in a worker's hands (shade-worker.ts, track #1310): the masks arrive once per land (`set`, a structured copy of `CoverMasks`), then each sun is one `bake` into a buffer the baker keeps. It runs
+ * `coverBake`, the function the main thread's sliced bake runs, on the same bytes, so the two are byte for byte the same (game/test/painted-cover.test.ts). Pure: no canvas, no worker globals.
+ */
+export class CoverBaker {
+  private m?: CoverMasks;
+  private out = new Uint8ClampedArray(0);
+  set(m: CoverMasks): void {
+    this.m = m;
+    if (this.out.length !== m.w * m.h * 4) this.out = new Uint8ClampedArray(m.w * m.h * 4);
+  }
+  /** the RGBA picture of the shade at a sun (white, the shade in alpha); the buffer is the baker's own and is overwritten by the next bake */
+  bake(sx: number, sy: number): Uint8ClampedArray | undefined {
+    if (!this.m) return undefined;
+    coverBake(this.m, sx, sy, this.out);
+    return this.out;
+  }
+}
+
+/**
+ * The main thread's side of the worker bake: which jobs are out. One job is out at a time; an ask that comes while one is out waits as the newest (a bake that was waiting is dropped, so a fast clock builds
+ * no backlog); the masks go to the worker once per land, ahead of the first bake for them. Pure bookkeeping, no worker, no canvas: painted.ts posts what `ask` and `answer` return.
+ */
+export interface CoverPost<M> {
+  /** the masks to send first (a land the worker does not hold yet) */
+  masks?: M;
+  bake: { id: number; sx: number; sy: number };
+}
+
+export class CoverLink<M> {
+  private sent?: M;
+  private out = 0;
+  private ids = 0;
+  private forM?: M;
+  private next?: { m: M; sx: number; sy: number };
+
+  /** A sun to bake for the masks `m`: the post to make now, or none while a job is out (the ask waits as the newest). */
+  ask(m: M, sx: number, sy: number): CoverPost<M> | undefined {
+    if (this.out) {
+      this.next = { m, sx, sy };
+      return undefined;
+    }
+    return this.post(m, sx, sy);
+  }
+
+  /** The worker's reply to job `id`: whether its picture is for the masks `now` holds (lay it), and the post of the ask that waited, if it is still for them. */
+  answer(id: number, now: M | undefined): { lay: boolean; post?: CoverPost<M> } {
+    let lay = false;
+    if (id === this.out) {
+      this.out = 0;
+      lay = this.forM !== undefined && this.forM === now;
+    }
+    const next = this.next;
+    this.next = undefined;
+    const post = !this.out && next && next.m === now ? this.post(next.m, next.sx, next.sy) : undefined;
+    return post ? { lay, post } : { lay };
+  }
+
+  /** Something is out or waiting (a rig that waits for the land to finish waits for this too). */
+  busy(): boolean {
+    return this.out !== 0 || this.next !== undefined;
+  }
+
+  /** The worker is gone: nothing is out, and the next land's masks go again. */
+  lost(): void {
+    this.out = 0;
+    this.next = undefined;
+    this.sent = undefined;
+  }
+
+  private post(m: M, sx: number, sy: number): CoverPost<M> {
+    const masks = this.sent === m ? undefined : m;
+    this.sent = m;
+    this.out = ++this.ids;
+    this.forM = m;
+    return masks === undefined ? { bake: { id: this.out, sx, sy } } : { masks, bake: { id: this.out, sx, sy } };
+  }
+}
+
 /** The longest stretch of the shade's edge that may follow one cell's side: 3 cells, 6 art px, under the brief's 8 (bar G1). */
 export const RUN_MAX = 3;
 

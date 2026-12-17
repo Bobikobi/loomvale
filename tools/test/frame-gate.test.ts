@@ -135,6 +135,18 @@ describe('the verdict', () => {
     expect(v.code).toBe(0);
     expect(v.lines.at(-1)).toBe('PASS');
   });
+  test('the share of frames over 33 ms is printed beside the p90, as information that fails nothing', () => {
+    const share = (stats: Outcome[]) => (stats as { over_33ms_pct?: number }[]).map((r) => r.over_33ms_pct);
+    const clean = [run(0, 16.7), run(0, 16.7), run(0, 16.7)];
+    expect(share(clean)).toEqual([0, 0, 0]);
+    const slow = [run(2, 40), run(2, 40), run(2, 40)];
+    expect(share(slow).every((n) => typeof n === 'number' && n > 0)).toBe(true);
+    const v = judge(clean, slow);
+    expect(v.lines.find((l) => l.startsWith('INFO share of frames over 33 ms'))).toMatch(/base 0\.0 %, head \d+\.\d %/);
+    // a stat without the share (a log from an older recorder) leaves the line out and judges as before
+    const old = clean.map((r) => { const { over_33ms_pct: _drop, ...rest } = r as RunStat & { over_33ms_pct?: number }; return rest; });
+    expect(judge(old, old).lines.some((l) => l.includes('share of frames over 33 ms'))).toBe(false);
+  });
   test('a head with its p90 3 ms slower fails', () => {
     const v = judge([run(0, 16.7), run(0, 16.7), run(0, 16.7)], [run(2, 20), run(2, 20), run(2, 20)]);
     expect(v.code).toBe(1);
@@ -237,5 +249,7 @@ describe('the cost beside the frame time (draw calls and JS heap), information o
     expect(v.lines.find((l) => l.includes('draw calls a frame p50'))).toContain('base 40');
     expect(v.lines.find((l) => l.includes('draw calls a frame p50'))).toContain('head 400');
     expect(v.lines.find((l) => l.includes('JS heap peak'))).toContain('head 600.0 MB');
+    // a named scene heads its own cost lines
+    expect(judge(base, head, undefined, 'woods-torch-night').lines.some((l) => /^INFO cost, scene woods-torch-night/.test(l))).toBe(true);
   });
 });
