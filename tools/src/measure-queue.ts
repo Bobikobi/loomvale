@@ -30,7 +30,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
 import type { FeelLog } from './clip-gate-feel';
-import { FeelRunError, LOAD_WAIT_MS, recordFeel } from './feel-record';
+import { FeelRunError, LOAD_WAIT_MS, LoadRefused, recordFeel } from './feel-record';
 import { SCENE_NAMES } from './feel-scenes';
 import { judge, statsOf, type Outcome, type Route } from './frame-gate';
 
@@ -244,7 +244,7 @@ async function measureScene(deps: Deps, job: Job, root: string, scene: string, w
         } catch (err) {
           if (!(err instanceof FeelRunError)) throw err;
           // a refused load is not a failed build: the job stays queued
-          if (/loaded laptop|rose to/.test(err.message)) throw new Deferred(err.message);
+          if (err instanceof LoadRefused) throw new Deferred(err.message);
           outcome = { error: err.message };
           deps.log(`[${label}] FAILED: ${err.message}`);
           break;

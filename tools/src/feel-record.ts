@@ -316,6 +316,9 @@ async function settleOn(walk: FreeWalk, feet: readonly [number, number]): Promis
 /** Thrown for everything that makes a run void (exit 3). */
 export class FeelRunError extends Error {}
 
+/** The laptop's load stayed over its cores (before the run, or rose during the setup): nothing was measured and the build is not at fault, so a queue keeps its job for another night. */
+export class LoadRefused extends FeelRunError {}
+
 export interface RecordOptions {
   dist: string;
   /** refuse when the 1-minute load average is over this (default: the core count) */
@@ -365,7 +368,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     load1 = loadavg()[0]!;
   }
   console.log(`[${label}] load ${loadavg().map((v) => v.toFixed(2)).join(' ')} on ${cores} cores`);
-  if (load1 > limit) throw new FeelRunError(`the 1-minute load ${load1.toFixed(2)} stayed over the ${limit} cores: a measure on a loaded laptop lies`);
+  if (load1 > limit) throw new LoadRefused(`the 1-minute load ${load1.toFixed(2)} stayed over the ${limit} cores: a measure on a loaded laptop lies`);
   // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
@@ -445,7 +448,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     await sleep(WARMUP_MS);
     await clearWindows(page, walk);
     // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
-    if (loadavg()[0]! > limit) throw new FeelRunError(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over the ${limit} cores, during the setup: not measured`);
+    if (loadavg()[0]! > limit) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over the ${limit} cores, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
     await page.eval(RECORDER);
