@@ -17,9 +17,12 @@ export const TALL_CELL = { w: 13, h: 7 } as const;
  * The grass's copies of the shadows' sheets, one a map unit: a copy is read again once the sheets were drawn again, and not more than once a second. Each copy keeps the
  * drawing it came from: with one number for all, the first unit read took it and the others kept an old hour's shadows (dark tufts where nothing stands). A read costs
  * about 12 ms (a unit of 1280 x 896), so the units take turns, a quarter of a second apart, and none stays older than three seconds.
+ *
+ * Where the sheets are read off the main thread (shade-worker.ts), a copy is read here only when there is none yet (`held`); each newer one is asked for (`due`) and
+ * put in when it arrives (`put`).
  */
 export class ShadeCopies<T> {
-  private readonly of = new Map<string, { data: T; drawn: number; at: number }>();
+  private readonly of = new Map<string, { data: T; drawn: number; at: number; asked?: boolean }>();
   private again = -1e9;
   get(unit: string, drawn: number, now: number, read: () => T): T {
     const c = this.of.get(unit);
@@ -28,6 +31,57 @@ export class ShadeCopies<T> {
     this.of.set(unit, { data, drawn, at: now });
     if (c) this.again = now;
     return data;
+  }
+
+  /** the copy held, whatever its age, or none: nothing is read */
+  peek(unit: string): T | undefined {
+    return this.of.get(unit)?.data;
+  }
+
+  /** the copy held, whatever its age; read now only when there is none */
+  held(unit: string, drawn: number, now: number, read: () => T): T {
+    const c = this.of.get(unit);
+    if (c) return c.data;
+    const data = read();
+    this.of.set(unit, { data, drawn, at: now });
+    return data;
+  }
+
+  /** the unit that has waited longest among those behind the drawing and not asked for in the last second, marked as asked; none, or one still on its way: undefined */
+  due(drawn: number, now: number): string | undefined {
+    let unit: string | undefined;
+    let oldest: { at: number; asked?: boolean } | undefined;
+    for (const [u, c] of this.of) {
+      // a reply that never came is given up after five seconds
+      if (c.asked && now - c.at < 5000) return undefined;
+      if (c.drawn === drawn || now - c.at <= 1000 || (oldest && c.at >= oldest.at)) continue;
+      unit = u;
+      oldest = c;
+    }
+    if (oldest) {
+      oldest.asked = true;
+      oldest.at = now;
+    }
+    return unit;
+  }
+
+  /** whether a copy is still on its way */
+  waiting(): boolean {
+    for (const c of this.of.values()) if (c.asked) return true;
+    return false;
+  }
+
+  /** a copy that was asked for came in; one dropped meanwhile stays dropped */
+  put(unit: string, data: T, drawn: number): void {
+    const c = this.of.get(unit);
+    if (!c) return;
+    c.data = data;
+    c.drawn = drawn;
+    c.asked = false;
+  }
+
+  drop(unit: string): void {
+    this.of.delete(unit);
   }
 }
 /** the hour's shadow strength from which a shaded blade takes the whole shade; under it the shade fades out with the shadows themselves */
@@ -213,6 +267,8 @@ export interface Thing {
   on: boolean;
   /** a creature that looks at the player: the art px from the lowest row of its face to its feet, the most the grass may hide of it without covering the muzzle (`faceFloor`) */
   faceH?: number;
+  /** the whole drawing's middle and half width (`ax` and `hw` are the feet's): a head and a tail reach past the feet */
+  body?: { ax: number; hw: number };
 }
 
 /**
@@ -367,13 +423,33 @@ export function isWoodColour(r: number, g: number, b: number): boolean {
  * The most of a creature's body the grass may hide, by kind (share of the body's drawn height, 0 to 1): a hare or a sparrow is small, so tall grass up to the mask's edge would swallow it and its pose
  * (alert, graze) would stop reading; a roe and a wolf are tall enough to stand in it. The walker is not capped (the owner's bar for her is the solid hide of 11 art px in tall grass).
  */
-export const HIDE_SHARE = { small: 0.35, medium: 0.45, large: 0.5 } as const;
+export const HIDE_SHARE = { small: 0.35, bird: 0.4, medium: 0.45, large: 0.5 } as const;
 
-/** The share of a creature kit key's body the grass may hide: small (sparrow, crow, hare), large (roe, wolf, lynx), medium otherwise. */
+/** The share of a creature kit key's body the grass may hide: bird (sparrow, crow), small (hare), large (roe, wolf, lynx), medium otherwise. */
 export function hideShareOf(key: string): number {
-  if (/creatures\/(sparrow|crow|hare)/.test(key)) return HIDE_SHARE.small;
+  if (isSmallBird(key)) return HIDE_SHARE.bird;
+  if (/creatures\/hare/.test(key)) return HIDE_SHARE.small;
   if (/creatures\/(roe|wolf)|lynx/.test(key)) return HIDE_SHARE.large;
   return HIDE_SHARE.medium;
+}
+
+/**
+ * Whether a creature's hide stops under its face (`faceFloor`, `hideLimit`): the wolf's and the roe's low muzzle must stay above the grass. A sparrow or a crow is a round body on two thin legs
+ * whose eye is near its top, and the face rule reads the whole of it as face (a front sparrow: 1 of 9 art px may be hidden), so its feet and lower belly never met the grass and it stood
+ * on top of the field (the owner, 16.12). The bird's own share caps it alone.
+ */
+export function hasFaceLimit(key: string): boolean {
+  return !isSmallBird(key);
+}
+
+/** A sparrow or a crow (any pose or view of the kit's creatures): the one list the bird tier of the hide, the face cap and the contact line (`?birdcontact`) all read. */
+export function isSmallBird(key: string): boolean {
+  return /creatures\/(sparrow|crow)(_|$)/.test(key);
+}
+
+/** The most of a creature's body the blades may hide, art px: its kind's share of its height, and under its face only where the kind has a face limit (`faceH` is the muzzle's reach down the body). */
+export function creatureCapH(key: string, bodyH: number, faceH: number | undefined): number {
+  return hideLimit(bodyH, hideShareOf(key), faceH === undefined || !hasFaceLimit(key) ? undefined : faceH);
 }
 
 /** How far below the eyes a face may run, as a share of its width at the eyes: a wolf's muzzle is a third of its head, so a neck or a chest is not the face. */
@@ -546,4 +622,31 @@ export function maskRows(tips: ArrayLike<number>, x0: number, left: number, sx: 
 /** Whether a colour (0-255 per channel) is foliage: a green that leads red and blue clearly. A trunk, a stone and a post are not. */
 export function isFoliageColour(r: number, g: number, b: number): boolean {
   return g >= 60 && g > r * 1.08 && g > b * 1.2;
+}
+
+/** A mask's summed table: the count of set px in the rectangle from the corner to each px, one row and one column wider than the mask (made once, kept on the mask). */
+export function satOf(m: { w: number; h: number; d: Uint8Array; sat?: Int32Array }): Int32Array {
+  if (m.sat) return m.sat;
+  const W = m.w + 1;
+  const t = new Int32Array(W * (m.h + 1));
+  for (let y = 0; y < m.h; y++) {
+    let row = 0;
+    for (let x = 0; x < m.w; x++) {
+      row += m.d[y * m.w + x] === 1 ? 1 : 0;
+      t[(y + 1) * W + x + 1] = (t[y * W + x + 1] ?? 0) + row;
+    }
+  }
+  m.sat = t;
+  return t;
+}
+
+/** Whether the mask holds a set px in the rectangle u0..u1, v0..v1 (inclusive, clipped to the mask). */
+export function anySet(t: Int32Array, w: number, h: number, u0: number, v0: number, u1: number, v1: number): boolean {
+  const a = Math.max(0, u0);
+  const b = Math.max(0, v0);
+  const c = Math.min(w - 1, u1);
+  const d = Math.min(h - 1, v1);
+  if (a > c || b > d) return false;
+  const W = w + 1;
+  return (t[(d + 1) * W + c + 1] ?? 0) - (t[b * W + c + 1] ?? 0) - (t[(d + 1) * W + a] ?? 0) + (t[b * W + a] ?? 0) > 0;
 }

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, test } from 'vitest';
 
-import { PLANTED_STEP, type Stride, strideOn } from '../src/clips.js';
+import { PLANTED_STEP, STRIDE_POSES_PER_S, type Stride, strideOn } from '../src/clips.js';
+import { walkCap } from '../src/wild-motion.js';
 
 const file = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url));
 const { params } = JSON.parse(file('content/core/params.json').toString()) as {
@@ -17,7 +18,7 @@ function pawSpeed(step: number, pace: number, ms = 3000): number {
   return (s!.poses * step) / (ms / 1000);
 }
 
-const { map } = JSON.parse(file('content/core/map.json').toString()) as { map: { creatures: { kinds: Record<string, { fight?: { pace_ms: number } }> } } };
+const { map } = JSON.parse(file('content/core/map.json').toString()) as { map: { creatures: { kinds: Record<string, { fight?: { pace_ms: number }; behaviour?: unknown }> } } };
 
 // art px a second on the ground: a tile is 64 art px
 const think = params.wild.think_ms.value;
@@ -50,5 +51,35 @@ describe("a walking animal's paws hold the ground", () => {
         "wolf": "a7175b04b7d71309",
       }
     `);
+  });
+});
+
+// the rule behind the drawn-speed cap: no sheet may bring the slide back
+const NO_PLANTED_FOOT: Readonly<Record<string, string>> = {
+  'core/hare': 'a bounding gait: its walk sheet gives 9 foot links, too few for a stance (DECISIONS 2026-12-15)',
+  'core/sparrow': 'it hops on both feet together: one ground cluster a pose',
+  'core/crow': 'it hops on both feet together: one ground cluster a pose',
+  'core/trout': 'it swims: no planted foot',
+};
+
+describe("a wild kind's drawn walk is capped to what its paws hold", () => {
+  test.each(Object.keys(PLANTED_STEP))('%s: the walk cap is set and is no more than paw step x the pose cap', (kind) => {
+    const cap = walkCap(kind);
+    expect(cap).toBeDefined();
+    expect(cap! * 64).toBeLessThanOrEqual(PLANTED_STEP[kind]! * STRIDE_POSES_PER_S + 1e-9);
+  });
+
+  test('every wild kind with a behaviour has a planted step (so a cap), or is listed above with its reason', () => {
+    const wild = Object.entries(map.creatures.kinds).filter(([, k]) => k.behaviour).map(([id]) => id);
+    expect(wild.filter((id) => !(id in PLANTED_STEP) && !(id in NO_PLANTED_FOOT))).toEqual([]);
+  });
+
+  test('the scene passes the cap to the chaser on a walk, and a hit or an aim reads the kernel place, never the drawn body', () => {
+    const scene = file('game/src/scenes/wildlife.ts').toString();
+    expect(scene).toMatch(/chase\([^)]*walking \? walkCap\(a\.kind\) : undefined\)/);
+    const shown = scene.slice(scene.indexOf('  shown(near'), scene.indexOf('\n  }\n', scene.indexOf('  shown(near')));
+    expect(shown.length).toBeGreaterThan(100);
+    expect(shown).not.toMatch(/\.body|\.aim|bodyAt/);
+    expect(shown).toMatch(/wildDrawnAt/);
   });
 });

@@ -5,6 +5,9 @@
  *   clips       a clip he saw on a hub card, by its picture's basename; numbers from the set's manifest;
  *   gate_fails  each clip one of the gates a, b, c, e, g refused (distinct by its numbers), from every lane's `clip.json`;
  *   eye_fails   each clip the builder's eye refused that every gate passed: what the gates cannot see.
+ *
+ * The committed table is the base. A rebuild adds or updates the entries of the sources it finds and never drops one whose source is gone (a lane folder
+ * retired or cleaned): the numbers are the only copy once the folder is deleted. An entry leaves only by `prune` (`pnpm verdict:backfill --prune-clip-numbers`).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -38,11 +41,38 @@ export interface ClipTableOptions {
   animSet: string;
   /** a folder holding the lanes' worktrees; every `.scratch/**\/clip.json` under it is read */
   lanes: string;
+  /** the table as committed: every entry of it stays, the sources found add to it or update it */
+  base?: ClipTable;
+  /** drop the entries whose source was not found this run: the one way an entry leaves */
+  prune?: boolean;
 }
+
+/** The base with the found entries laid over it (a found entry replaces the one of its key); with `prune` the found entries alone. A found gate failure whose numbers an entry already holds under another key is not added twice. */
+export function mergeClipTable(base: ClipTable | undefined, found: ClipTable, prune = false): ClipTable {
+  if (base === undefined || prune) return found;
+  const gate_fails: ClipTable['gate_fails'] = { ...base.gate_fails };
+  const held = new Set(Object.values(gate_fails).map((e) => JSON.stringify(numbersOfEntry(e))));
+  for (const [k, e] of Object.entries(found.gate_fails)) {
+    if (k in gate_fails) {
+      // the replaced entry's numbers are free again, the new ones are held (else a later key with the old numbers is dropped as a copy of an entry that no longer exists)
+      gate_fails[k] = e;
+      held.clear();
+      for (const x of Object.values(gate_fails)) held.add(JSON.stringify(numbersOfEntry(x)));
+      continue;
+    }
+    const key = JSON.stringify(numbersOfEntry(e));
+    if (held.has(key)) continue;
+    held.add(key);
+    gate_fails[k] = e;
+  }
+  return { clips: { ...base.clips, ...found.clips }, gate_fails, eye_fails: { ...base.eye_fails, ...found.eye_fails } };
+}
+
+const numbersOfEntry = (e: ClipEntry): ClipNumbers => { const { from: _from, ...n } = e as ClipEntry & { why?: string }; delete (n as { why?: string }).why; return n as ClipNumbers; };
 
 interface ManifestRow { clip: string; verdict: string; gates?: ClipJson; note?: string; flags_for_the_eye?: unknown[] }
 
-export function buildClipTable(o: ClipTableOptions): ClipTable & { stats: { files: number; withGates: number; failing: number; distinct: number } } {
+export function buildClipTable(o: ClipTableOptions): ClipTable & { stats: { files: number; withGates: number; failing: number; distinct: number; kept: number } } {
   const table: ClipTable = { clips: {}, gate_fails: {}, eye_fails: {} };
   const manifest = JSON.parse(readFileSync(`${o.animSet}/manifest.json`, 'utf8')) as { rows: (ManifestRow | null)[] };
   const stemOf = (clip: string): string => clip.replace(/\//g, '-');
@@ -74,7 +104,9 @@ export function buildClipTable(o: ClipTableOptions): ClipTable & { stats: { file
     const rel = relative(o.lanes, f).replace(/\/clip\.json$/, '').replace(/\/\.scratch\//, '/');
     table.gate_fails[rel] = { ...n, from: 'clip.json' };
   }
-  return { ...table, stats: { files: files.length, withGates, failing, distinct: seen.size } };
+  const merged = mergeClipTable(o.base, table, o.prune);
+  const count = (t: ClipTable): number => Object.keys(t.clips).length + Object.keys(t.gate_fails).length + Object.keys(t.eye_fails).length;
+  return { ...merged, stats: { files: files.length, withGates, failing, distinct: seen.size, kept: count(merged) - count(table) } };
 }
 
 const sorted = <T>(o: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));

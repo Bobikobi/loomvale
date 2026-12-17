@@ -1,0 +1,66 @@
+{
+  "id": "painted-air",
+  "what": "The painted valley's falling leaf and butterfly (track #1307, point 2): two small kit sheets props/air_leaf (three 16 x 12 art px cells: a russet leaf with its vein and stem face-on, a dry tan one tilted, and a dark bark one flat) and props/air_butterfly (one 24 x 17 art px butterfly), flown as air bodies in art pixels by game/src/painted-air.ts",
+  "decided_by": "the manager (15.12): reuse existing drawings where they fit, draw new only past one small sheet; the owner (15.12 11:1x) restored the butterflies as atmosphere. The pictures themselves are for the manager's judgement on the 1:1 stills; no owner approval is claimed",
+  "route": "reuse of two kept drafts (docs/art/REUSE.md step 1). Searched first: the drafts index (tools/kit-gen/drafts.jsonl) for leaf, butterfly, feather, petal and small-life; content/kit/core for an existing leaf or butterfly sprite (none: the classic door's fx-leaf-fall is 1 x 2 px and fx-butterfly 2 x 2 px, drawn by code at 16 px). No image model was called and nobody drew pixels: tools only cropped, area-averaged to the art grid, snapped to the core ramps and added the 1 px outline ring.",
+  "assets": [
+    {
+      "id": "2393f056147444de",
+      "source": "Bobikobi/GAME-art-drafts, tools/kit-gen/drafts.jsonl line for fx-leaves (pixellab-wave-1)",
+      "provenance": "indexed recipe: pixellab /vfx, name fx-leaves, prompt 'a few small green leaves swirling past on the wind'; licence terms of the generator output: unknown here, as for the other indexed Pixellab drafts",
+      "family": "pixellab-wave-1 vfx",
+      "intendedSubject": "leaves swirling on the wind",
+      "depicts": "a frame sheet of small green leaves in several poses",
+      "tags": [
+        "vegetation",
+        "animation"
+      ],
+      "reuse": [
+        "the three green leaf poses were the first props/air_leaf: green on the grove's greens was camouflage at 1:1 (manager 15.12), so they are no longer used",
+        "the other frames: more leaf poses for later tints"
+      ],
+      "status": "keep",
+      "suggestedBy": "agent (atmos lane)",
+      "reason": "Replaced by the autumn draft for the falling leaf (a green leaf on a green grove could not be found at 1:1); kept as a candidate"
+    },
+    {
+      "id": "b0b86911bf38f763",
+      "source": "Bobikobi/GAME-art-drafts, tools/kit-gen/drafts.jsonl line for small-life-00 (pixellab-wave-2)",
+      "provenance": "indexed recipe: pixellab /generate-image-v2 64 x 64, seed 795838114, reference pictures; licence terms of the generator output: unknown here",
+      "family": "pixellab-wave-2 small life",
+      "intendedSubject": "tiny living things near the ground",
+      "depicts": "a sheet with a monarch butterfly among other small creatures",
+      "tags": [
+        "creature",
+        "animation"
+      ],
+      "reuse": [
+        "the monarch, crop (3,12,59,40), area-averaged to 22 x 15 and ringed: used as props/air_butterfly",
+        "bee, dragonfly, beetle on small-life-01..03 (a2c2640b4d7f3f1f, d35c30c5eb94e494, eeb79beffdd789ea) for later air bodies or props"
+      ],
+      "status": "reuse-parts",
+      "suggestedBy": "agent (atmos lane)",
+      "reason": "A readable butterfly at the size the air needs; shrunk by area average, not redrawn"
+    },
+    {
+      "id": "7025bf86b9b20fb0",
+      "source": "Bobikobi/GAME-art-drafts, tools/kit-gen/drafts.jsonl line for leaf-litter",
+      "provenance": "indexed; generator licence terms unknown here",
+      "family": "leaf litter",
+      "intendedSubject": "autumn leaves on the ground",
+      "depicts": "leaves 6 x 10 to 13 x 6 px in autumn colours",
+      "tags": [
+        "vegetation"
+      ],
+      "reuse": [
+        "three poses cropped at (11,11,10,11) face-on (a leaf with its vein and stem), (43,19,7,9) tilted and (33,47,13,6) flat, each imported alone (the importer ringed it with the core ink) and its colours moved rank for rank onto core ramp steps: bark and rust for the face-on leaf, wood and linen for the tilted one, bark for the dark one (the pale linen and fire steps of the first try read as a pickup at 1:1, player eye 15.12): used as props/air_leaf",
+        "the other leaves of the draft: more poses for later"
+      ],
+      "status": "reuse-parts",
+      "suggestedBy": "agent (atmos lane)",
+      "reason": "Russet and tan leaves with a darker edge, a vein and a stem stand off the grove canopy; only cropped, imported and palette-converted, nothing redrawn"
+    }
+  ],
+  "tools": "the cropping and snapping script is kept in the lane's .scratch (make-air-art.ts); the result is the two PNGs under content/kit/core/props/",
+  "status": "reuse-parts"
+}

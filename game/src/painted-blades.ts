@@ -6,6 +6,7 @@
  * nothing, `FLAT_PROPS`, so it stood over the ground).
  */
 import * as Phaser from 'phaser';
+import type { CasterCover } from './pool-casters';
 
 import { offTheGround } from './idle-air';
 import { leanSignalAt, type Wind } from './wind';
@@ -24,8 +25,8 @@ import {
   faceFloor,
   crossesMark,
   footEdge,
-  hideLimit,
   hash,
+  creatureCapH,
   hideShareOf,
   isFoliageColour,
   isWoodColour,
@@ -34,9 +35,11 @@ import {
   meets,
   occluderOf,
   pieceRgba,
+  anySet,
   pieceTops,
   poolsOf,
   restFrame,
+  satOf,
   type BladesData,
   type Occluder,
   type Pools,
@@ -44,6 +47,7 @@ import {
   type Spec,
   type Thing,
 } from './painted-blades-core';
+import type { Body, PaintedThreads } from './painted-threads';
 import { SQUASH } from './ring';
 
 export const BLADES_KEY = 'painted:blades';
@@ -107,6 +111,8 @@ export interface BladesHost {
   wind(): Wind;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
   headOf?(textureKey: string): readonly [number, number] | undefined;
+  /** the other people of the land: the thread grass keeps off what stands behind them */
+  people?(): readonly Phaser.GameObjects.Sprite[];
 }
 
 type World = Phaser.Scene & {
@@ -169,7 +175,7 @@ export class PaintedBlades {
   private readonly cells = new Map<string, Blade | null>();
   private readonly live: Blade[] = [];
   private readonly frames = new Map<string, Rgba>();
-  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number; face?: number }>();
+  private readonly geomOf = new Map<string, { y0: number; y1: number; l: number; r: number; wl: number; wr: number; face?: number }>();
   private readonly seats = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
   private readonly woodOf = new Map<string, boolean>();
   /** the lower edge of each lying thing, per column (scene art px: the foot row), and the blades stood along it */
@@ -193,7 +199,9 @@ export class PaintedBlades {
   private occSig = '';
   private occV = 0;
   private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
-  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array } | null>();
+  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array; sat?: Int32Array } | null>();
+  /** the rectangle `placed` asks each sprite's bounds into, one for all */
+  private readonly box = new Phaser.Geom.Rectangle();
   private thingsAt = -1e9;
   private range = '';
   private tint = 0xffffff;
@@ -204,10 +212,39 @@ export class PaintedBlades {
   private shadeAt = -1e9;
   private lastTime = -1;
 
+  /** the thread grass (painted-threads.ts), which grows the meadow and the logs' tufts in the blades' place; the blades keep the seats under the logs and the cuts at the feet */
+  private threads?: PaintedThreads;
+  private sown = false;
+  private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
+
   constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost) {}
+
+  /** Grow the meadow with threads from now on; false (and the blades stay) where the renderer cannot. */
+  sow(threads: PaintedThreads): boolean {
+    if (!this.world) return false;
+    try {
+      if (!threads.build(this.world, this.x, this.y)) return false;
+    } catch (e) {
+      console.warn(`painted: the thread grass did not start (${String(e)})`);
+      return false;
+    }
+    this.threads = threads;
+    this.grow(true);
+    return true;
+  }
+
+  /** Threads or blades (the stills and a measure switch to compare). */
+  grow(threads: boolean): void {
+    if (!this.threads) return;
+    this.sown = threads;
+    this.threads.show(threads);
+    this.refresh();
+  }
 
   /** The sprouts' sheet, once the scene exists. (x, y) is the land's origin in world px. */
   build(world: World, x: number, y: number): void {
+    // the origin may move: no kept footing answer is for this ground
+    this.meadowV++;
     this.world = world;
     this.x = x;
     this.y = y;
@@ -225,10 +262,12 @@ export class PaintedBlades {
 
   /** The meadow's mask or a shadow arrived: the cells made so far are made again. */
   refresh(): void {
+    this.meadowV++;
     for (const b of this.live) this.drop(b);
     this.live.length = 0;
     this.cells.clear();
     this.range = '';
+    // the threads keep their chunks: each is made only once its ground and its mask are both in
     // the tufts along the logs read the meadow's mask too: made again at the next look
     for (const set of this.logBlades.values()) for (const b of set.blades) this.drop(b);
     this.logBlades.clear();
@@ -475,6 +514,8 @@ export class PaintedBlades {
     for (const b of this.cells.values()) if (b) this.live.push(b);
   }
 
+  private readonly thingOfSprite = new WeakMap<object, Thing>();
+
   /** A sprite's feet and height in scene px, by the alpha of its frame (the last twelve rows give the feet's width), the way the trial measured it. */
   private thingOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Thing | undefined {
     const f = a.frame;
@@ -492,9 +533,14 @@ export class PaintedBlades {
       const d = x.getImageData(0, 0, c.width, c.height).data;
       let y0 = 1e9;
       let y1 = -1;
+      // the whole drawing's sides (the head and tail reach past the feet)
+      let wl = 1e9;
+      let wr = -1;
       for (let q = 3; q < d.length; q += 4) {
         if ((d[q] ?? 0) > 128) {
           const yy = Math.floor(q / 4 / c.width);
+          wl = Math.min(wl, (q >> 2) % c.width);
+          wr = Math.max(wr, (q >> 2) % c.width);
           y0 = Math.min(y0, yy);
           y1 = Math.max(y1, yy);
         }
@@ -510,21 +556,63 @@ export class PaintedBlades {
         }
       }
       const head = this.host.headOf?.(a.texture.key);
-      m = { y0, y1, l, r, ...(head && y1 >= 0 ? { face: y1 - faceFloor(d, c.width, c.height, head[0], head[1]) } : {}) };
+      m = { y0, y1, l, r, wl, wr, ...(head && y1 >= 0 ? { face: y1 - faceFloor(d, c.width, c.height, head[0], head[1]) } : {}) };
       this.geomOf.set(key, m);
     }
     if (m.y1 < 0) return undefined;
     let l = m.l;
     let r = m.r;
-    if (a.flipX) [l, r] = [f.cutWidth - 1 - m.r, f.cutWidth - 1 - m.l];
+    let wl = m.wl;
+    let wr = m.wr;
+    if (a.flipX) {
+      l = f.cutWidth - 1 - m.r;
+      r = f.cutWidth - 1 - m.l;
+      wl = f.cutWidth - 1 - m.wr;
+      wr = f.cutWidth - 1 - m.wl;
+    }
     const left = a.x - a.originX * a.displayWidth;
     const top = a.y - a.originY * a.displayHeight;
     const s = Math.abs(a.scaleX);
-    return { ax: (left + ((l + r + 1) / 2) * s - this.x) * this.art, ay: (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art, hw: (r - l + 1) * s * (this.art / 2), h: (m.y1 - m.y0 + 1) * s * this.art, on: true, ...(m.face !== undefined ? { faceH: m.face * Math.abs(a.scaleY) * this.art } : {}) };
+    // one record per sprite, written over each look (a look is used before the next one of the same sprite is asked for)
+    let t = this.thingOfSprite.get(a);
+    if (!t) {
+      t = { ax: 0, ay: 0, hw: 0, h: 0, on: true, body: { ax: 0, hw: 0 } };
+      this.thingOfSprite.set(a, t);
+    }
+    t.ax = (left + ((l + r + 1) / 2) * s - this.x) * this.art;
+    t.ay = (top + (m.y1 + 1) * Math.abs(a.scaleY) - this.y) * this.art;
+    t.hw = (r - l + 1) * s * (this.art / 2);
+    t.h = (m.y1 - m.y0 + 1) * s * this.art;
+    t.on = true;
+    const body = t.body!;
+    body.ax = (left + ((wl + wr + 1) / 2) * s - this.x) * this.art;
+    body.hw = (wr - wl + 1) * s * (this.art / 2);
+    if (m.face !== undefined) t.faceH = m.face * Math.abs(a.scaleY) * this.art;
+    else delete t.faceH;
+    return t;
   }
 
-  private footing(t: Thing): boolean {
-    return [[-t.hw / 2, 0], [t.hw / 2, 0], [0, 0], [0, -3], [0, 2]].filter(([dx, dy]) => this.host.meadow(t.ax + dx!, t.ay + dy!)).length >= 3;
+  /** the answer of `footing` for a sprite that has not moved, kept while the meadow's mask stands as it was (`meadowV`) */
+  private footOf = new WeakMap<object, { ax: number; ay: number; hw: number; v: number; on: boolean }>();
+  private meadowV = 0;
+
+  /** Whether three of the five places under a thing's feet are meadow. No lists made; the last places are not asked once three are in or three are out (the answer is the same). */
+  private footing(t: Thing, of?: object): boolean {
+    const had = of && this.footOf.get(of);
+    if (had && had.v === this.meadowV && had.ax === t.ax && had.ay === t.ay && had.hw === t.hw) return had.on;
+    const host = this.host;
+    const half = t.hw / 2;
+    let yes = 0;
+    let no = 0;
+    for (let k = 0; k < 5 && yes < 3 && no < 3; k++) {
+      const x = k === 0 ? t.ax - half : k === 1 ? t.ax + half : t.ax;
+      const y = k === 3 ? t.ay - 3 : k === 4 ? t.ay + 2 : t.ay;
+      if (host.meadow(x, y)) yes++;
+      else no++;
+    }
+    const on = yes >= 3;
+    if (of) this.footOf.set(of, { ax: t.ax, ay: t.ay, hw: t.hw, v: this.meadowV, on });
+    return on;
   }
 
   private rgbaOf = new Map<string, Uint8ClampedArray | null>();
@@ -551,7 +639,7 @@ export class PaintedBlades {
   }
 
   /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
-  private maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
+  maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
     const img = f.source.image as CanvasImageSource | undefined;
     const key = `${f.texture.key}|${f.name}`;
     const had = this.alphaOf.get(key);
@@ -597,7 +685,15 @@ export class PaintedBlades {
       const lying = this.rule && this.lying(a);
       const stands = this.rule && !lying && this.stands(a);
       const feet: [number, number, number][] = [];
+      const sat = satOf(m);
       occ = occluderOf(gx, gy, gw, gh, (i, j) => {
+        // the 81 samples of the cell all lie in one rectangle of the mask: where it holds no set px (most cells round the thing) none of them can hit
+        let u0 = Math.floor(((gx + i + (-3 + 0.5) / 3 - left) / sw) * m.w);
+        let u1 = Math.floor(((gx + i + (5 + 0.5) / 3 - left) / sw) * m.w);
+        if (a.flipX) [u0, u1] = [m.w - 1 - u1, m.w - 1 - u0];
+        const v0 = Math.floor(((gy + j + (-3 + 0.5) / 3 - top) / sh) * m.h);
+        const v1 = Math.floor(((gy + j + (5 + 0.5) / 3 - top) / sh) * m.h);
+        if (!anySet(sat, m.w, m.h, u0, v0, u1, v1)) return false;
         for (let sj = -3; sj <= 5; sj++) for (let si = -3; si <= 5; si++) {
           let u = Math.floor(((gx + i + (si + 0.5) / 3 - left) / sw) * m.w);
           const v = Math.floor(((gy + j + (sj + 0.5) / 3 - top) / sh) * m.h);
@@ -646,13 +742,15 @@ export class PaintedBlades {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
       if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(key) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
-      const b = a.getBounds();
+      const b = a.getBounds(this.box);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
       if (this.lying(a)) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
+        const e = this.edgeOf.get(a);
+        if (e) this.logFeet.set(a, e.feet);
       }
     }
     for (const [a, im] of this.seats) {
@@ -677,7 +775,7 @@ export class PaintedBlades {
   /** The blades along a lying thing's lower edge (a log): a foot every LOG_STEP columns of its length, each the drawing the field gives there, drawn a hair over the thing so the grass stands over its lower edge. Made once for an edge. */
   private stand_log(a: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
     const e = this.edgeOf.get(a);
-    if (!e) return;
+    if (!e || this.sown) return;
     const had = this.logBlades.get(a);
     if (had?.feet === e.feet) return;
     if (had) for (const b of had.blades) this.drop(b);
@@ -716,7 +814,7 @@ export class PaintedBlades {
       const t = this.thingOf(a);
       if (!t) continue;
       all.push(a);
-      t.on = this.footing(t);
+      t.on = this.footing(t, a);
       if (t.on) near_.push([Math.hypot(t.ax - near, t.ay - nearY), a]);
     }
     this.creatures = all;
@@ -760,7 +858,7 @@ export class PaintedBlades {
   step(time: number, delta: number): void {
     const world = this.world;
     if (!world || !this.pools || !this.sheet) return;
-    this.manage();
+    if (!this.sown) this.manage();
     const t = time / 1000;
     const dt = Math.min(0.1, delta / 1000);
     const step = time !== this.lastTime;
@@ -771,7 +869,10 @@ export class PaintedBlades {
     this.stand(time);
     this.shadeAll(time);
     const p = world.player;
+    // her own place in depth, and the field's: the field stays mapped from her ground point, where it was before she sorted by her drawn feet, so grass away from her
+    // keeps its order with the pieces; the blades about her own frame sort with her
     const dc = p.depth - ft.ay / this.art;
+    const field = Math.round(p.y) + 1 - ft.ay / this.art;
     const wind = this.host.wind();
     const fy = ft.ay;
     this.edge = this.rule && ft.on && world.player.visible && world.player.alpha > 0.05 ? this.edgeFor(ft) : undefined;
@@ -786,7 +887,8 @@ export class PaintedBlades {
     for (const b of this.live) {
       if (b.occV !== this.occV) this.reclip(b);
       // a field blade is never taken away: where it would cover a creature it is drawn behind it
-      let depth = dc + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02);
+      const about = Math.abs(b.fx - ft.ax) < ft.hw + b.bw + 8 && b.fy >= fy - ft.h && b.fy - b.gh <= fy + 4;
+      let depth = (about ? dc : field) + b.fy / this.art + (b.fy >= fy ? 0.02 : -0.02);
       for (const c of standing) if (blocks(c.th, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh })) depth = Math.min(depth, c.dc + c.th.ay / this.art - 0.03);
       // nor does it cover the ring on the ground: where it would, it is drawn under it
       for (const m of marks) if (crossesMark(m, { ax: b.fx, ay: b.fy, bw: b.bw, gh: b.gh })) depth = Math.min(depth, m.depth - 0.02);
@@ -809,6 +911,30 @@ export class PaintedBlades {
         this.sway(b, [ft], t, dt, wind);
       }
     }
+    if (this.sown) this.threadsStep(time, ft, near);
+  }
+
+  /** What the threads need to know of the walker, the creatures, the people and the logs. */
+  private threadsStep(time: number, ft: Thing, near: readonly { th: Thing; dc: number; large: boolean }[]): void {
+    const p = this.world!.player;
+    const body = (th: Thing, depth: number): Body => ({ ax: th.body?.ax ?? th.ax, ay: th.ay, hw: th.body?.hw ?? th.hw, h: th.h, depth });
+    const movers = near.map((c) => body(c.th, c.dc + c.th.ay / this.art));
+    const v = this.world!.cameras.main.worldView;
+    for (const a of this.host.people?.() ?? []) {
+      if (!a.active || !a.visible || a.x < v.x - 32 || a.x > v.right + 32 || a.y < v.y - 32 || a.y > v.bottom + 64) continue;
+      const th = this.thingOf(a);
+      if (th) movers.push(body(th, a.depth));
+    }
+    movers.sort((u, w) => Math.hypot(u.ax - ft.ax, u.ay - ft.ay) - Math.hypot(w.ax - ft.ax, w.ay - ft.ay));
+    for (const a of this.logFeet.keys()) if (!a.active) this.logFeet.delete(a);
+    this.threads!.step({
+      time,
+      figure: p.visible && p.alpha > 0.05 ? body(ft, p.depth) : undefined,
+      bodies: near.filter((c) => c.large).map((c) => body(c.th, c.dc + c.th.ay / this.art)),
+      movers,
+      logs: [...this.logFeet],
+      flowers: this.load.data.keep ?? [],
+    });
   }
 
   /** A blade's lean now: the gust, plus the bend away from whoever walks there, which comes and goes by its own time. */
@@ -830,8 +956,19 @@ export class PaintedBlades {
     }
   }
 
+  /** Whether the grass is the thread layers: they are no sprites, so what they hide is asked here, not read off the scene. */
+  get threaded(): boolean {
+    return this.sown;
+  }
+
+  /** The threads drawn in front of a standing thing, as a cover for the night's pool. */
+  coverOver(pb: { x: number; y: number; width: number; height: number }, from: number): (CasterCover & { key: string }) | undefined {
+    return this.sown ? this.threads!.coverOver(pb, from) : undefined;
+  }
+
   /** Where the meadow's grass cuts a thing standing at `ft` now. */
   private edgeFor(ft: Thing, capH?: number): GrassEdge | undefined {
+    if (this.sown) return this.threads!.edge(ft, capH);
     const tops = (piece: number): Int16Array => {
       let t = this.topsOf.get(piece);
       if (!t) this.topsOf.set(piece, (t = pieceTops(this.sheet!, this.pools!.pieces[piece]!)));
@@ -851,12 +988,12 @@ export class PaintedBlades {
         this.skirts.set(a, undefined);
         continue;
       }
-      th.on = this.footing(th);
+      th.on = this.footing(th, a);
       const share = hideShareOf(a.texture.key);
       const dc = a.depth - th.ay / this.art;
       if (a.visible) near.push({ th, dc, large: share >= HIDE_SHARE.large });
       // the grass hides up to the kind's share, and where the face hangs low (a wolf that looks at the player) no further than lies under the muzzle, a pixel less for the blades' tips
-      const capH = hideLimit(th.h, share, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
+      const capH = creatureCapH(a.texture.key, th.h, th.faceH === undefined ? undefined : th.faceH - FACE_CLEAR);
       const show = this.rule && th.on && a.visible && a.alpha > 0.05 && !offTheGround.has(a);
       const e = show ? this.edgeFor(th, capH) : undefined;
       this.skirts.set(a, e ? { ...e, cap: th.ay - capH } : undefined);
@@ -865,7 +1002,7 @@ export class PaintedBlades {
       if (!a.active || !a.visible || this.tracked.includes(a)) continue;
       const th = this.thingOf(a);
       if (!th) continue;
-      th.on = this.footing(th);
+      th.on = this.footing(th, a);
       near.push({ th, dc: a.depth - th.ay / this.art, large: false });
     }
     const ms = performance.now() - t0;

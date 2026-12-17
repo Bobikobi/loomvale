@@ -1,0 +1,194 @@
+import { describe, expect, test } from 'vitest';
+
+import { checkFeel, type FeelLog } from '../src/clip-gate-feel';
+import { ABSOLUTE_BAR_FAILS, judge, parseArgs, part, statsOf, type Outcome, type RunStat } from '../src/frame-gate';
+import { blockedShare, buildLog, chooseRoute, LEG_MS, mirror, routeFault, ROUTE, viewOf, type Capture, type Key } from '../src/feel-record';
+
+/** A recorder-shaped capture: frames at the given intervals, the feet walking the route at the full pace (or standing), the key events at the route's times. */
+function capture(dt: (i: number) => number, walking = true): Capture {
+  const t0 = 1000;
+  const t: number[] = [];
+  const x: number[] = [];
+  const y: number[] = [];
+  const held = new Set<Key>();
+  let e = 0;
+  let now = 0;
+  let px = 5000;
+  let py = 3000;
+  const PULL: Record<Key, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  for (let i = 0; now <= LEG_MS + 100; i++) {
+    const d = dt(i);
+    while (e < ROUTE.length && ROUTE[e]!.at_ms <= now) {
+      if (ROUTE[e]!.phase === 'down') held.add(ROUTE[e]!.key);
+      else held.delete(ROUTE[e]!.key);
+      e++;
+    }
+    if (walking) {
+      let dx = 0;
+      let dy = 0;
+      for (const k of held) {
+        dx += PULL[k][0];
+        dy += PULL[k][1];
+      }
+      const pace = 175.8;
+      px += Math.sign(dx) * pace * (d / 1000);
+      py += Math.sign(dy) * pace * (d / 1000);
+    }
+    now += d;
+    t.push(t0 + now);
+    x.push(px);
+    y.push(py);
+  }
+  return {
+    t,
+    x,
+    y,
+    pose: t.map((_, i) => `core/base-kit:chars/human_jog_front#${i % 8}`),
+    view: t.map(() => 'down'),
+    inputs: ROUTE.map((r) => [t0 + r.at_ms, r.phase] as [number, 'down' | 'up']),
+    t0,
+  };
+}
+
+const META = { load_avg: 3, screen_h_px: 1080 };
+/** Intervals of 16.7 ms with `share` of every ten frames at `slow` ms (quantised, as a 60 Hz screen's are). */
+const frames = (share: number, slow: number) => (i: number) => (i % 10 < share ? slow : 16.7);
+const log = (share = 0, slow = 33.3): FeelLog => buildLog(capture(frames(share, slow)), META);
+const stat = (p90: number, p99 = 20): RunStat => ({ p50_ms: 16.7, p90_ms: p90, p99_ms: p99, max_ms: 40, over_50ms: 0, load_avg: 3 });
+
+describe('the recorder log', () => {
+  test('is read by clip-gate-feel without a malformed-log error, with the frame line and the set-off/stop line resolved', () => {
+    const r = checkFeel(JSON.stringify(log()));
+    expect(r.feel['feel-frame-time']).toBeDefined();
+    const setoff = r.checks.find((c) => c.id === 'feel-set-off-stop')!;
+    expect(JSON.stringify(setoff)).not.toMatch(/malformed|not JSON|does not increase|is not a finite/);
+    // the route has several presses from rest and as many last releases, and each is found in the frames (the bar itself is for a real run)
+    const v = setoff.value as { set_off_presses: number; stop_presses: number; set_off_found: number; stop_found: number };
+    expect(v.set_off_presses).toBeGreaterThanOrEqual(5);
+    expect(v.set_off_found).toBe(v.set_off_presses);
+    expect(v.stop_found).toBe(v.stop_presses);
+  });
+  test('has frame times from the leg start, inputs on the same clock, and her place', () => {
+    const l = log();
+    expect(l.realtime).toBe(true);
+    expect(l.frames[0]!.t_ms).toBeGreaterThan(0);
+    expect(l.frames.at(-1)!.t_ms).toBeGreaterThanOrEqual(LEG_MS);
+    expect(l.inputs.length).toBe(ROUTE.length);
+    expect(l.inputs[0]).toEqual({ t_ms: ROUTE[0]!.at_ms, kind: 'key', phase: 'down' });
+    expect(l.pace_art_px_per_s).toBeCloseTo(175.8, 0);
+    expect(l.frames[0]!.view).toBe('front');
+  });
+  test('a walking leg is a recording of the route, a standing one is not', () => {
+    expect(routeFault(log())).toBeUndefined();
+    expect(routeFault(buildLog(capture(frames(0, 16.7), false), META))).toMatch(/blocked/);
+  });
+  test('a leg that stops early or has few frames is no recording', () => {
+    const l = log();
+    expect(routeFault({ ...l, frames: l.frames.slice(0, 50) })).toMatch(/only 50 frames/);
+    expect(routeFault({ ...l, frames: l.frames.filter((f) => f.t_ms < 10_000) })).toMatch(/ran/);
+  });
+  test('the view is the pose key\'s own, else the way she faces', () => {
+    expect(viewOf('core/base-kit:chars/human_jog_back#3', 'down')).toBe('back');
+    expect(viewOf('', 'right')).toBe('left');
+    expect(viewOf('', 'up')).toBe('back');
+  });
+});
+
+describe('the route', () => {
+  test('open ground blocks nothing, and a wall on one side turns the route away from it', () => {
+    const open = (x: number, y: number) => x >= 0 && y >= 0 && x < 40 && y < 40;
+    expect(blockedShare([20.5 * 64, 20.5 * 64], ROUTE, open, [])).toBe(0);
+    // a wall at x = 24 and beyond: the straight run to the right hits it, the mirrored one does not
+    const wall = (x: number, y: number) => open(x, y) && x < 23;
+    const pick = chooseRoute([20.5 * 64, 20.5 * 64], wall, []);
+    expect(pick.x).toBe(true);
+    expect(pick.blocked).toBe(0);
+    expect(blockedShare([20.5 * 64, 20.5 * 64], ROUTE, wall, [])).toBeGreaterThan(0.1);
+  });
+  test('a pocket too small is blocked whatever the turning, and the pick is the same twice', () => {
+    const small = (x: number, y: number) => x >= 0 && y >= 0 && x < 3 && y < 3;
+    expect(chooseRoute([1.5 * 64, 1.5 * 64], small, []).blocked).toBeGreaterThan(0.3);
+    expect(chooseRoute([20 * 64, 20 * 64], () => true, [])).toEqual(chooseRoute([20 * 64, 20 * 64], () => true, []));
+  });
+  test('a mirrored route keeps its times and swaps its keys', () => {
+    const m = mirror(ROUTE, true, true);
+    expect(m.map((e) => e.at_ms)).toEqual(ROUTE.map((e) => e.at_ms));
+    expect(m[0]!.key).toBe('ArrowLeft');
+    expect(mirror(ROUTE, false, false)).toEqual(ROUTE);
+    expect(mirror(mirror(ROUTE, true, true), true, true)).toEqual(ROUTE);
+  });
+  test('the keys and their times are fixed: down before up at one time, inside the leg, no key left held', () => {
+    expect(ROUTE.every((e) => e.at_ms >= 2000 && e.at_ms < LEG_MS)).toBe(true);
+    const held = new Set<string>();
+    for (const e of ROUTE) {
+      if (e.phase === 'down') held.add(e.key);
+      else held.delete(e.key);
+    }
+    expect(held.size).toBe(0);
+  });
+});
+
+describe('the verdict', () => {
+  const run = (share: number, slow: number): Outcome => statsOf(log(share, slow));
+  test('a clean pair passes', () => {
+    const v = judge([run(0, 16.7), run(0, 16.7), run(0, 16.7)], [run(0, 16.7), run(0, 16.7), run(0, 16.7)]);
+    expect(v.code).toBe(0);
+    expect(v.lines.at(-1)).toBe('PASS');
+  });
+  test('a head with its p90 3 ms slower fails', () => {
+    const v = judge([run(0, 16.7), run(0, 16.7), run(0, 16.7)], [run(2, 20), run(2, 20), run(2, 20)]);
+    expect(v.code).toBe(1);
+    expect(v.parts[0]!.fail).toBe(true);
+    expect(v.parts[0]!.delta).toBeCloseTo(3.3, 1);
+  });
+  test('a noisy base lets 1.5 ms pass, and 1.5 ms past its spread fail', () => {
+    const base = [stat(15.8), stat(17.3), stat(16.7)];
+    expect(judge(base, [stat(18.2), stat(18.2), stat(18.2)]).code).toBe(0);
+    expect(judge(base, [stat(19.3), stat(19.3), stat(19.3)]).code).toBe(1);
+  });
+  test('the floor is 1.0 ms for p90 and 2.0 ms for p99 on a steady base', () => {
+    const base = [stat(16.7, 30), stat(16.7, 30), stat(16.7, 30)];
+    expect(part('p90', [16.7, 16.7, 16.7], [17.6, 17.6, 17.6], 1.0).fail).toBe(false);
+    expect(part('p90', [16.7, 16.7, 16.7], [17.8, 17.8, 17.8], 1.0).fail).toBe(true);
+    expect(judge(base, [stat(16.7, 31.9), stat(16.7, 31.9), stat(16.7, 31.9)]).code).toBe(0);
+    expect(judge(base, [stat(16.7, 32.2), stat(16.7, 32.2), stat(16.7, 32.2)]).code).toBe(1);
+  });
+  test('the absolute bar is information only until it is turned on', () => {
+    expect(ABSOLUTE_BAR_FAILS).toBe(false);
+    const v = judge([stat(50, 100), stat(50, 100)], [stat(50, 100), stat(50, 100)]);
+    expect(v.code).toBe(0);
+    expect(v.lines.some((l) => l.startsWith('INFO absolute bar') && l.includes('does not hold'))).toBe(true);
+  });
+  test('a stepped log is no recording: exit 3, not a pass', () => {
+    const stepped = { ...log(), realtime: false };
+    const s = statsOf(stepped);
+    expect(s).toHaveProperty('error');
+    expect(judge([stat(16.7), stat(16.7)], [s, stat(16.7)]).code).toBe(3);
+  });
+  test('a run that failed is exit 3 whatever the others say', () => {
+    const v = judge([stat(16.7), { error: 'the route is blocked' }, stat(16.7)], [stat(16.7), stat(16.7), stat(16.7)]);
+    expect(v.code).toBe(3);
+    expect(v.lines[0]).toContain('base run 2 failed: the route is blocked');
+  });
+  test('two builds that walked different ground are exit 3, not a verdict', () => {
+    const same = { start_tile: [20, 3], mirrored: { x: false, y: true } };
+    const other = { start_tile: [21, 3], mirrored: { x: false, y: true } };
+    const runs = [stat(16.7), stat(16.7), stat(16.7)];
+    expect(judge(runs, runs, { base: [same, same, same], head: [same, same, same] }).code).toBe(0);
+    const v = judge(runs, runs, { base: [same, same, same], head: [other, other, other] });
+    expect(v.code).toBe(3);
+    expect(v.lines[0]).toContain('did not walk the same route');
+  });
+  test('no runs on a side is exit 3', () => {
+    expect(judge([], [stat(16.7)]).code).toBe(3);
+  });
+});
+
+describe('the command line', () => {
+  test('needs both builds, and refuses a build without an index', () => {
+    expect(parseArgs([])).toMatch(/bad use/);
+    expect(parseArgs(['--base', '/nonexistent-a', '--head', '/nonexistent-b'])).toMatch(/no index.html in the base build/);
+    expect(parseArgs(['--base', '.', '--runs', '0'])).toMatch(/bad use/);
+    expect(parseArgs(['--base', '.', '--head', '.', '--head-first'])).toMatch(/no index.html/);
+  });
+});

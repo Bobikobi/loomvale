@@ -15,15 +15,15 @@
   },
   {
     "id": "painted-figure-height",
-    "value": "67 art px at native sheet scale (1 art px per sheet px)",
-    "decision": "2026-12-07 The figure stands at 67 art px",
+    "value": "50 art px, a person's body at 50/67 of its native sheet",
+    "decision": "2026-12-16 The figure stands at 50 art px",
     "source": {
       "file": "game/src/contact.ts",
-      "format": "{FIGURE_ART_H} art px at native sheet scale ({KIT_ART_PX} art px per sheet px)"
+      "format": "{FIGURE_ART_H} art px, a person's body at 50/67 of its native sheet"
     },
     "stale": [
       "\\bthe (?:adult )?figure (?:(?:is|was|stands at) )?51 (?:art )?px tall\\b",
-      "\\b50 (?:art )?px figure\\b"
+      "\\bthe (?:adult )?figure (?:(?:is|was|stands at) )?67 (?:art )?px tall\\b"
     ]
   },
   {

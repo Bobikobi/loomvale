@@ -24,14 +24,14 @@ def figure(width, height=150):
     return m
 
 
-def row(path, figures, extra=(), gap=120):
+def row(path, figures, extra=(), gap=120, colour=FUR):
     width = sum(f.shape[1] + gap for f in figures) + gap
     height = max([300 if gap == 120 else 100] + [f.shape[0] + 100 for f in figures])
     im = np.full((height, width, 3), GREY, np.uint8)
     x = gap
     for f in figures:
         h, w = f.shape
-        im[height - 50 - h:height - 50, x:x + w][f] = FUR
+        im[height - 50 - h:height - 50, x:x + w][f] = colour
         x += w + gap
     for x0, y0, size in extra:
         im[y0:y0 + size, x0:x0 + size] = FUR
@@ -105,6 +105,70 @@ class Rows(unittest.TestCase):
         feet = np.median([rowcut.hind_feet(f[..., 3] > 0) for f in rowcut.sheet_frames(rowcut.K / "hare_idle_left.png")])
         for o in out[2:]:
             self.assertLessEqual(abs(rowcut.hind_feet(o) - feet), 0.5)
+
+
+class FlightRows(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.figs = []
+        # The same torso, with wings reaching up, down and to either side, and feet tucked after the push.
+        for i, (x0, x1, y0, y1) in enumerate(((45, 95, 48, 60), (70, 120, 45, 58), (24, 52, 0, 55),
+                                                (0, 140, 49, 62), (19, 53, 50, 95), (86, 116, 27, 59))):
+            f = np.zeros((100, 140), bool)
+            f[38:75, 42:98] = True
+            f[y0:y1, x0:x1] = True
+            f[71:81 - min(i, 2) * 3, 54:66] = True
+            self.figs.append(f)
+
+    def marks(self, flip=False):
+        return {"idle": [64, 101], "idle_width": 14, "first_width": 56,
+                "figures": [[30 + 170 * i + (75 if flip else 64), 101] for i in range(6)]}
+
+    def cut(self, figs=None, *, name="flight", flip=False, **kw):
+        out = self.dir / name
+        grid = row(self.dir / f"{name}.png", self.figs if figs is None else figs, gap=30, colour=(33, 37, 50))
+        numbers = rowcut.cut("crow", grid, "left", "fly", out, flip=flip,
+                             **({"lead": 2, "marks": self.marks(flip)} | kw))
+        return numbers, [np.array(Image.open(p)) for p in sorted(out.glob("*.png"))]
+
+    def test_wings_do_not_change_the_torso_scale_or_registration_or_add_a_patch(self):
+        numbers, cuts = self.cut()
+        self.assertEqual(numbers["scale"], 0.25)
+        self.assertEqual(numbers["chest"], [64, 101])
+        self.assertEqual(numbers["lead"], 2)
+        self.assertEqual(len(cuts), 6)
+        self.assertTrue(all(np.all(c[99:105, 60:71, 3] == 255) for c in cuts))
+        self.assertGreater(numbers["frames"][3]["w"], numbers["frames"][0]["w"])
+        self.assertGreater(numbers["frames"][2]["h"], numbers["frames"][0]["h"])
+        self.assertTrue(all(n["lift"] == 0 for n in numbers["frames"]))
+        self.assertTrue(all(not (c[106:, :, :3] == rowcut.PATCH["crow"]).all(2).any() for c in cuts))
+
+    def test_mirrored_marks_and_figures_keep_the_same_six_poses_in_order(self):
+        _, plain = self.cut()
+        _, mirrored = self.cut([f[:, ::-1] for f in self.figs], name="mirrored", flip=True)
+        self.assertEqual(len(mirrored), len(plain))
+        for a, b in zip(plain, mirrored):
+            np.testing.assert_array_equal(a, b)
+
+    def test_refuses_missing_marks_bad_count_bad_lead_and_other_animals(self):
+        for options, error in [({"marks": None}, "fly needs --marks"), ({"marks": {}}, "one chest mark per figure"),
+                               ({"count": 5}, "six figures and --lead 2"), ({"lead": 3}, "six figures and --lead 2")]:
+            with self.subTest(options=options), self.assertRaisesRegex(SystemExit, error):
+                self.cut(**options)
+        with self.assertRaisesRegex(SystemExit, "5 figures, 6 expected"):
+            self.cut(self.figs[:5])
+        with self.assertRaisesRegex(SystemExit, "sparrow and crow only"):
+            rowcut.cut("hare", "unused", "front", "fly", self.dir, lead=2, marks=self.marks())
+
+    def test_refuses_an_oversized_wing_even_with_a_valid_chest_mark(self):
+        figs = [np.pad(f, ((0, 0), (0, 450))) for f in self.figs]
+        figs[5][48:52, 95:] = True
+        marks = self.marks()
+        marks["figures"] = [[x + 450 * i, y] for i, (x, y) in enumerate(marks["figures"])]
+        with self.assertRaisesRegex(SystemExit, "outside the 128 px frame"):
+            self.cut(figs, marks=marks)
 
 
 if __name__ == "__main__":

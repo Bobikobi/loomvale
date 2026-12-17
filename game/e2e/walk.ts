@@ -7,6 +7,7 @@
  * The input is started from here and let go in the page: a frame can be a quarter of a second on a machine
  * rendering in software, and a release sent over the wire lands a frame late, which walks the body a tile further.
  */
+import { boxRoute } from '../src/walking';
 import { type Page, WALK_WARP, sleep, timed } from './cdp';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
@@ -28,12 +29,26 @@ const MIDDLE = ART_PX / 2;
 const STICK_OUT = 32;
 /** How often the feet are read while a direction is held, in ms. */
 const POLL = 25;
+/** How many times `turnTo` asks for the turn before it fails the run (the slid bank at 5,14 needed a second ask on a slow runner). */
+const TURN_TRIES = 3;
 /** How long (ms) the feet stand still short of the tile before the walk edges them toward its middle on a spanned axis too. */
 const STUCK_MS = 200;
 /** And over how many drawn frames: a runner in software draws one every 250-400 ms, and a body no frame has walked is not stuck. */
 const STUCK_FRAMES = 3;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
+/**
+ * How long (ms) the feet stand still, the nudge already tried, before the walk steers round what holds them, as a player does: by the route the game's own
+ * `boxRoute` finds from the feet to the tile over the round blockers near them (two props closer than her foot are a wall, so a straight column through
+ * them is not a way: the stealth run's column 13 above the herb, DECISIONS 2026-12-16 on the trunk slide).
+ */
+const DETOUR_MS = 600;
+/** What the detour reads from the page: the blockers within this reach (art px) of the feet, and the open tiles within this many tiles of them. */
+const DETOUR_REACH = 500;
+const DETOUR_TILES = 7;
+/** The route's grid (art px), and how close (art px) to a corner the feet must come before the next leg is held. */
+const DETOUR_GRID = 4;
+const DETOUR_CLOSE = 2.5;
 
 /**
  * Whether the legs changed over the four walks: `poses` holds the frame numbers each walk drew while its step was under way. A walk sheet
@@ -271,6 +286,7 @@ export class FreeWalk {
     let last: [number, number] | undefined;
     let stillSince = Date.now();
     let stillFrom = 0;
+    let detours = 0;
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
@@ -313,6 +329,15 @@ export class FreeWalk {
           if (ax === 0 && Math.abs(tx - fx) > NUDGE) ax = Math.sign(tx - fx);
           if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
         }
+        // the nudge was not enough: steer round what holds the feet, at most twice a walk, and take the way the walk's own steering then goes on from
+        if (stuck && !now.turning && detours < 2 && Date.now() - stillSince > DETOUR_MS) {
+          detours++;
+          if (await this.detour(tile, end)) {
+            last = undefined;
+            stillSince = Date.now();
+            continue;
+          }
+        }
         if (ax !== 0 || ay !== 0) await this.steer(ax, ay);
         if (Date.now() > end) {
           throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)}`);
@@ -325,6 +350,53 @@ export class FreeWalk {
   }
 
   /**
+   * Steer the feet to `tile` by the route the game's own `boxRoute` finds over the round blockers and closed tiles near them, a leg at a time with
+   * the held directions it returns. True when a route was found and walked (the feet may stand anywhere on it; the caller's steering goes on from
+   * there); false when the page has no such blockers (the 3D door) or no route exists.
+   */
+  private async detour(tile: readonly number[], end: number): Promise<boolean> {
+    const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> } | null>(`(() => {
+      const g = window.__game, w = g && g.world, s = g && g.session;
+      if (!w || !s || typeof w.kitFeet !== 'function' || typeof w.canWalk !== 'function' || !w.body) return null;
+      const f = [w.body.x, w.body.y], all = w.kitFeet(s, g.painted && g.painted.trunkDiscs) || [], open = {};
+      const tx = Math.floor(f[0] / ${ART_PX}), ty = Math.floor(f[1] / ${ART_PX});
+      for (let y = ty - ${DETOUR_TILES}; y <= ty + ${DETOUR_TILES}; y++) for (let x = tx - ${DETOUR_TILES}; x <= tx + ${DETOUR_TILES}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
+      return { f, open, discs: all.filter((q) => Math.hypot(q.x - f[0], q.y - f[1]) < ${DETOUR_REACH}).map((q) => ({ x: q.x, y: q.y, r: q.r })) };
+    })()`);
+    if (!seen) {
+      console.log('walk: no blockers to steer round on this page');
+      return false;
+    }
+    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] !== false, seen.discs, DETOUR_GRID);
+    if (!route || route.length === 0) {
+      console.log(`walk: no route from ${seen.f.map((v) => v.toFixed(0)).join(',')} to ${tile.join(',')} over ${seen.discs.length} blockers`);
+      return false;
+    }
+    console.log(`walk: steering round what holds the feet at ${seen.f.map((v) => v.toFixed(0)).join(',')}: ${route.map((c) => `${c.dir.join(',')} to ${Math.round(c.x)},${Math.round(c.y)}`).join(' | ')}`);
+    for (const leg of route) {
+      const [dx, dy] = leg.dir;
+      let lastAt = Date.now();
+      let was: [number, number] | undefined;
+      for (;;) {
+        const now = await this.page.eval<Sample>('window.__walk.now()');
+        if (now.stop) return true;
+        const [fx, fy] = now.feet;
+        // the leg is walked when the feet have come to its end along its direction (a diagonal counts both axes)
+        const left = ((leg.x - fx) * dx + (leg.y - fy) * dy) / (dx !== 0 && dy !== 0 ? 2 : 1);
+        if (left <= DETOUR_CLOSE || Date.now() > end) break;
+        if (!was || Math.abs(fx - was[0]) > 0.5 || Math.abs(fy - was[1]) > 0.5) {
+          was = [fx, fy];
+          lastAt = Date.now();
+        } else if (Date.now() - lastAt > 4 * STUCK_MS) break; // held on this leg: the next walk step decides again
+        await this.steer(dx, dy);
+        await sleep(POLL);
+      }
+    }
+    await this.release();
+    return true;
+  }
+
+  /**
    * Face `dir` while standing on `tile` (NEXT 22 a: the facing is the motion's, so a body turns by moving).
    * Into a wall the held input only turns it; otherwise the body steps one tile back and comes back, and the
    * walk onto the tile is the last motion, which leaves the facing as the way it came.
@@ -333,6 +405,33 @@ export class FreeWalk {
     await this.install();
     if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
     if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
+    // up to TURN_TRIES tries: a runner's slow frames can leave her still moving, or turned back by a trunk she grazed, when the facing is read (develop's red runs 49314759833, 49793964337, 49805494191:
+    // the facing stayed down at 5,14, moving, speed 175.8). Each try waits until she stands, then asks the turn again; only the last one fails.
+    for (let attempt = 1; ; attempt++) {
+      await this.turnOnce(dir, tile, what);
+      // the facing arrives a step at a time and a press is finished after release: read it once it has, and once she has stopped
+      await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
+      const neverStopped = await this.page.waitFor('!window.__game.world.body.moving', `her to stop for ${what}`, 3000, false).then(() => false, () => true);
+      if ((await this.facing()) === dir && onTile(await this.feet(), tile)) {
+        // a turn that needed a second try is a slow runner or a real drop: the run stays green, but the log says so
+        if (attempt > 1) console.warn(`turnTo: ${what} at ${tile.join(',')} faced ${dir} only on try ${attempt}`);
+        return;
+      }
+      if (attempt < TURN_TRIES) continue;
+      // what the page held at the failure, so a red run on a runner names its own cause (develop's red run 49314759833, the slid bank at 5,14:
+      // the facing stayed down, twice, and nothing in the message said whether the turn was pending, reset, or never asked)
+      const held = await this.page
+        .eval<unknown>(
+          `(() => { const w = window.__game.world, s = window.__game.session; return { facing: s.facing, look: w.look, pending: w.turnPace && w.turnPace.pending, feet: [w.body.x, w.body.y], speed: w.ramp && w.ramp.speed, moving: w.body.moving, drawn: window.__walk.now().drawn }; })()`,
+        )
+        .catch(() => undefined);
+      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what} after ${attempt} tries${neverStopped ? ' (she was still moving after 3 s)' : ''}${held === undefined ? '' : ` (the page held ${JSON.stringify(held)})`}`);
+    }
+  }
+
+  /** One try of the turn: onto the tile if she is off it, then the push that leaves the facing as `dir` (see `turnTo`). */
+  private async turnOnce(dir: Dir, tile: readonly number[], what: string): Promise<void> {
+    if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
     const [dx, dy] = VEC[dir];
     const ahead = [tile[0]! + dx, tile[1]! + dy];
     const behind = [tile[0]! - dx, tile[1]! - dy];
@@ -344,11 +443,6 @@ export class FreeWalk {
       await this.holdTo(tile, `the tile facing ${what}`);
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
-    }
-    // the facing arrives a step at a time and a press is finished after release: read it once it has
-    await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
-    if ((await this.facing()) !== dir || !onTile(await this.feet(), tile)) {
-      throw new Error(`could not stand on ${tile.join(',')} facing ${dir} for ${what}`);
     }
   }
 

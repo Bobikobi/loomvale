@@ -6,6 +6,8 @@ A decision page, answered. G35 says combat comes after the foundation as a core 
 
 On `develop` the pure fight tick is built and switched off: `kernel/src/fight.ts` holds it, the `kernel/test/fight*.test.ts` files prove it, and `combat.enabled` (0) in `content/core/params.json` keeps the game and the server from calling it. Everything below this paragraph remains design. What is built and what is still design is kept current on [the standards page](../STANDARDS.md). Where the owner has spoken, the line cites his entry. Everything marked **proposed** is a reading of his word or a builder's shape, not his word.
 
+*Superseded in part by DECISIONS 2026-12-15 "The valley has one fight": `combat.enabled` is 1, and the strike against the night wolf runs as a client-local overlay; the server's fight and the rest of the frame stay design.*
+
 How to read it: section 1 is the frame in one paragraph. Section 2 lists what was decided before this page, so nothing was asked twice. Section 3 holds the five questions as they were asked, with the three answers each, their costs, the recommendation, and the owner's word. Section 4 is the kernel shape a builder works from. Section 5 proposes the rule lines in the form GAME_RULES uses. Section 6 is the order.
 
 ## 1. The frame in one paragraph

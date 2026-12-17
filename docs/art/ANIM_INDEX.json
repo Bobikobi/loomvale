@@ -2,13 +2,13 @@
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
   "cells": 497,
-  "in game": 249,
-  "draft only": 64,
-  "missing": 184,
+  "in game": 259,
+  "draft only": 66,
+  "missing": 172,
   "asked": 362,
-  "askedMissing": 91
+  "askedMissing": 79
  },
- "tagged_drafts": 14180,
+ "tagged_drafts": 17340,
  "required": [
   {
    "gap": "B4",
@@ -159,8 +159,8 @@
    "body": "crow",
    "verb": "alert",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -231,7 +231,7 @@
    "body": "crow",
    "verb": "flee",
    "views": 3,
-   "inGame": 0,
+   "inGame": 3,
    "draftOnly": 0
   },
   {
@@ -239,7 +239,7 @@
    "body": "sparrow",
    "verb": "flee",
    "views": 3,
-   "inGame": 0,
+   "inGame": 3,
    "draftOnly": 0
   },
   {
@@ -247,8 +247,8 @@
    "body": "crow",
    "verb": "graze",
    "views": 3,
-   "inGame": 0,
-   "draftOnly": 0
+   "inGame": 2,
+   "draftOnly": 1
   },
   {
    "gap": "B7",
@@ -344,7 +344,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_down.png",
-     "takes": 11,
+     "takes": 18,
      "groups": [
       "04405f78a665cf12",
       "060adc44c91911e7",
@@ -401,7 +401,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_up.png",
-     "takes": 12,
+     "takes": 17,
      "groups": [
       "057f01f0c9f346a0",
       "05d881b75da6cfd7",
@@ -443,7 +443,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/human_left.png",
-     "takes": 19,
+     "takes": 57,
      "groups": [
       "009822197fcbbe79",
       "00b9de463da7ef5a",
@@ -545,7 +545,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_strike_front.png",
-     "takes": 11,
+     "takes": 15,
      "groups": [
       "047458a31d2f6ac6",
       "0fe9487eaca02a96",
@@ -571,7 +571,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_strike_back.png",
-     "takes": 11,
+     "takes": 15,
      "groups": [
       "04b1aca957e3a2d7",
       "05ea7f0fd6e6074e",
@@ -602,7 +602,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_strike_left.png",
-     "takes": 10,
+     "takes": 12,
      "groups": [
       "05353ef630af9061",
       "05b68fbf0121797b",
@@ -655,7 +655,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_guard_front.png",
-     "takes": 8,
+     "takes": 12,
      "groups": [
       "0259c4914b803173",
       "02dbb4c1b460f27b",
@@ -678,7 +678,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_guard_back.png",
-     "takes": 13,
+     "takes": 17,
      "groups": [
       "03f70200723587d4",
       "267d683e75ee7a40",
@@ -701,7 +701,7 @@
      "asked": true,
      "frames": 55,
      "file": "content/kit/core/chars/human_guard_left.png",
-     "takes": 9,
+     "takes": 12,
      "groups": [
       "0a740d573533ab2e",
       "0e48977099bff822",
@@ -734,7 +734,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_dodge_front.png",
-     "takes": 12,
+     "takes": 14,
      "groups": [
       "0ba870b0a0d1ea36",
       "0baa08225d36d4ab",
@@ -757,7 +757,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_dodge_back.png",
-     "takes": 14,
+     "takes": 16,
      "groups": [
       "02b6e8b34c0a1d3b",
       "06a63dd5d832b530",
@@ -779,7 +779,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_dodge_left.png",
-     "takes": 9,
+     "takes": 12,
      "groups": [
       "00740c91754ca58c",
       "022bb50147f9a93d",
@@ -815,7 +815,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_hit_front.png",
-     "takes": 9,
+     "takes": 11,
      "groups": [
       "000a2794c3c38e3c",
       "033fd10aa8bd5dcb",
@@ -860,7 +860,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_hit_back.png",
-     "takes": 10,
+     "takes": 12,
      "groups": [
       "002404ebb94e9113",
       "08ab8fd15b28d75d",
@@ -901,7 +901,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_hit_left.png",
-     "takes": 10,
+     "takes": 13,
      "groups": [
       "020d0526ae9765ff",
       "0405878aef7c7e66",
@@ -946,7 +946,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_fell_front.png",
-     "takes": 13,
+     "takes": 15,
      "groups": [
       "046964c44a287174",
       "08eba4884faa1f42",
@@ -981,7 +981,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_fell_back.png",
-     "takes": 15,
+     "takes": 17,
      "groups": [
       "03ba7655a7215c72",
       "07d09264336f67c7",
@@ -1007,7 +1007,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_fell_left.png",
-     "takes": 45,
+     "takes": 48,
      "groups": [
       "002c23f5e4cb8ad8",
       "008effff268a90bd",
@@ -1417,7 +1417,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_quarry_front.png",
-     "takes": 9,
+     "takes": 11,
      "groups": [
       "016720bd8dae9d3b",
       "017c3b59d30feb2a",
@@ -1439,7 +1439,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_quarry_back.png",
-     "takes": 14,
+     "takes": 16,
      "groups": [
       "0021a8104c0b52e7",
       "079094d8a71b37a5",
@@ -1463,7 +1463,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/human_quarry_left.png",
-     "takes": 12,
+     "takes": 14,
      "groups": [
       "003548f54741da8c",
       "07f659f24e7bc158",
@@ -1533,7 +1533,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_fish_front.png",
-     "takes": 9,
+     "takes": 11,
      "groups": [
       "06cb560f1f483b58",
       "08727c404d247f55",
@@ -1557,7 +1557,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 4,
+     "takes": 6,
      "groups": []
     },
     {
@@ -1568,7 +1568,7 @@
      "asked": true,
      "frames": 16,
      "file": "content/kit/core/chars/human_fish_left.png",
-     "takes": 14,
+     "takes": 17,
      "groups": [
       "0099d70d3c8a6171",
       "00fc512b49ddf42b",
@@ -1647,7 +1647,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_pickup_front.png",
-     "takes": 10,
+     "takes": 11,
      "groups": [
       "00b5ac9e8f0c7a69",
       "056dea1c1a246f0a",
@@ -1678,7 +1678,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_pickup_back.png",
-     "takes": 12,
+     "takes": 13,
      "groups": [
       "011aa10ad2b535c1",
       "08d94c73f6cb7215",
@@ -1701,7 +1701,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/human_pickup_left.png",
-     "takes": 7,
+     "takes": 8,
      "groups": [
       "0258fc248f465759",
       "0364646717bd5807",
@@ -1742,7 +1742,7 @@
      "asked": true,
      "frames": 25,
      "file": "content/kit/core/chars/human_dig_front.png",
-     "takes": 10,
+     "takes": 14,
      "groups": [
       "02f311121b3a393f",
       "0399e5a74be38dd6",
@@ -1783,7 +1783,7 @@
      "asked": true,
      "frames": 25,
      "file": "content/kit/core/chars/human_dig_back.png",
-     "takes": 16,
+     "takes": 20,
      "groups": [
       "0a0b1c5b96a701ab",
       "0c004ae0660c90fd",
@@ -1831,7 +1831,7 @@
      "asked": true,
      "frames": 25,
      "file": "content/kit/core/chars/human_dig_left.png",
-     "takes": 8,
+     "takes": 12,
      "groups": [
       "01afb71f82841d86",
       "03bf89922c368d8a",
@@ -1882,7 +1882,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_carry_front.png",
-     "takes": 10,
+     "takes": 12,
      "groups": [
       "07803b3715cf53a9",
       "2b8dee5627e026f5",
@@ -1905,7 +1905,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_carry_back.png",
-     "takes": 8,
+     "takes": 10,
      "groups": [
       "08f587d686b05431",
       "0cc6f52c488e7b3c",
@@ -1928,7 +1928,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_carry_left.png",
-     "takes": 9,
+     "takes": 11,
      "groups": [
       "08565df72ab7086d",
       "152ad272f71094dc",
@@ -1966,7 +1966,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_front.png",
-     "takes": 12,
+     "takes": 13,
      "groups": [
       "0a707d829fbbfee9",
       "134f03bc462da89b",
@@ -1990,7 +1990,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_back.png",
-     "takes": 9,
+     "takes": 10,
      "groups": [
       "11bb08e23e17d423",
       "2d7fe5bce0368500",
@@ -2015,7 +2015,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_left.png",
-     "takes": 13,
+     "takes": 14,
      "groups": [
       "01104759526e99c8",
       "04418aa39382e3fc",
@@ -2066,7 +2066,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_front.png",
-     "takes": 10,
+     "takes": 11,
      "groups": [
       "0befbca28de5ce3f",
       "18109576661976e1",
@@ -2090,7 +2090,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_back.png",
-     "takes": 10,
+     "takes": 11,
      "groups": [
       "01a12b6ea89298ea",
       "032dc2ac65f850a1",
@@ -2114,7 +2114,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_left.png",
-     "takes": 8,
+     "takes": 9,
      "groups": [
       "033eecd5ee64cc52",
       "1a0b1347bcff38da",
@@ -2149,7 +2149,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_lift_front.png",
-     "takes": 11,
+     "takes": 13,
      "groups": [
       "061d959fba7116b5",
       "4558fdf549e07613",
@@ -2171,7 +2171,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_lift_back.png",
-     "takes": 12,
+     "takes": 14,
      "groups": [
       "03837abf88a6644d",
       "0eb83e68208939ef",
@@ -2193,7 +2193,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_lift_left.png",
-     "takes": 14,
+     "takes": 16,
      "groups": [
       "0a2287c8e86f4fbc",
       "2e455ece05c7ab9d",
@@ -2226,7 +2226,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/human_jump_front.png",
-     "takes": 6,
+     "takes": 9,
      "groups": [
       "073134a782335e2f",
       "08668d3351742369",
@@ -2245,7 +2245,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/human_jump_back.png",
-     "takes": 8,
+     "takes": 11,
      "groups": [
       "146ae75abe08046b",
       "2530cddf391fb040",
@@ -2267,7 +2267,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/human_jump_left.png",
-     "takes": 6,
+     "takes": 11,
      "groups": [
       "09641d2f6b2203ed",
       "0c4f16f438a3c422",
@@ -2304,7 +2304,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/chars/human_land_front.png",
-     "takes": 7,
+     "takes": 10,
      "groups": [
       "16511fa8b2b3649b",
       "1c9e9fe7db505762",
@@ -2325,7 +2325,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/chars/human_land_back.png",
-     "takes": 6,
+     "takes": 9,
      "groups": [
       "2caffba8e2eb87fd",
       "4041572b642dfcb3",
@@ -2346,7 +2346,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/chars/human_land_left.png",
-     "takes": 9,
+     "takes": 12,
      "groups": [
       "14271dc67c8c0ba3",
       "27f8dcb45f3c2a06",
@@ -2376,7 +2376,7 @@
      "asked": true,
      "frames": 14,
      "file": "content/kit/core/chars/human_land_hard_front.png",
-     "takes": 7,
+     "takes": 10,
      "groups": [
       "081ab62b9d9f4deb",
       "19e96583dc654c28",
@@ -2400,7 +2400,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_land_hard_back.png",
-     "takes": 12,
+     "takes": 15,
      "groups": [
       "01e72a79868e2051",
       "088548620665c0bf",
@@ -2433,7 +2433,7 @@
      "asked": true,
      "frames": 14,
      "file": "content/kit/core/chars/human_land_hard_left.png",
-     "takes": 11,
+     "takes": 14,
      "groups": [
       "03150fb6136d5887",
       "063aaec1f49fe10b",
@@ -2466,7 +2466,7 @@
      "asked": true,
      "frames": 19,
      "file": "content/kit/core/chars/human_die_front.png",
-     "takes": 14,
+     "takes": 17,
      "groups": [
       "02d422016899364f",
       "03cb1e7c344a800b",
@@ -2519,7 +2519,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/human_die_back.png",
-     "takes": 12,
+     "takes": 15,
      "groups": [
       "03938e70658734cf",
       "03e79560a985b407",
@@ -2574,7 +2574,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/human_die_left.png",
-     "takes": 15,
+     "takes": 18,
      "groups": [
       "02cb54c8b928de24",
       "0c5ecf9b41eb4e28",
@@ -2634,7 +2634,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_run_front.png",
-     "takes": 13,
+     "takes": 18,
      "groups": [
       "0028018e5547f755",
       "05fb1540c8503da9",
@@ -2693,7 +2693,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_run_back.png",
-     "takes": 11,
+     "takes": 14,
      "groups": [
       "00b0661b6cc95f88",
       "049a28e12f38c14e",
@@ -2751,7 +2751,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_run_left.png",
-     "takes": 13,
+     "takes": 24,
      "groups": [
       "0059943c966fdb89",
       "036fdec4b5a2d6ef",
@@ -2824,7 +2824,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/human_sneak_front.png",
-     "takes": 10,
+     "takes": 13,
      "groups": [
       "0b4b969459357fbd",
       "0c473a9ff5677cb3",
@@ -2858,7 +2858,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/chars/human_sneak_back.png",
-     "takes": 7,
+     "takes": 10,
      "groups": [
       "009df1cacb3ca132",
       "01563086adc94e3d",
@@ -2898,7 +2898,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/chars/human_sneak_left.png",
-     "takes": 8,
+     "takes": 11,
      "groups": [
       "00f89df399e3e97f",
       "011727f81103df3c",
@@ -2957,7 +2957,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_idle_front.png",
-     "takes": 42,
+     "takes": 47,
      "groups": [
       "02536d3a64bc87db",
       "0638597c830185cb",
@@ -2994,7 +2994,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_idle_back.png",
-     "takes": 17,
+     "takes": 21,
      "groups": [
       "001b3687ffca2da6",
       "00a195e42b732522",
@@ -3042,7 +3042,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_idle_left.png",
-     "takes": 20,
+     "takes": 23,
      "groups": [
       "0262eb93be8ba199",
       "0581f62fd9b2e2b4",
@@ -3101,7 +3101,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_hit_heavy_front.png",
-     "takes": 12,
+     "takes": 15,
      "groups": [
       "00584fc58a228dbb",
       "01f8f5300963cfea",
@@ -3158,7 +3158,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_hit_heavy_back.png",
-     "takes": 12,
+     "takes": 15,
      "groups": [
       "00cf005ff17a558e",
       "02c1b7e9b6f102a5",
@@ -3209,7 +3209,7 @@
      "asked": true,
      "frames": 17,
      "file": "content/kit/core/chars/human_hit_heavy_left.png",
-     "takes": 10,
+     "takes": 13,
      "groups": [
       "0248f2a90495ea3f",
       "0a986d8737e90b18",
@@ -3277,7 +3277,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/human_hit_behind_front.png",
-     "takes": 6,
+     "takes": 9,
      "groups": [
       "0bfdace64f8b3ff8",
       "108ebb8c53cf637a",
@@ -3308,7 +3308,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/human_hit_behind_back.png",
-     "takes": 7,
+     "takes": 10,
      "groups": [
       "0ec07db2023f99bf",
       "179fc82301e9acb8",
@@ -3345,7 +3345,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/human_hit_behind_left.png",
-     "takes": 10,
+     "takes": 13,
      "groups": [
       "0a9373d7f5c6997d",
       "0f6264afad4f10cc",
@@ -3528,7 +3528,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_jog_front.png",
-     "takes": 8,
+     "takes": 11,
      "groups": [
       "1094228c2a0aad7b"
      ]
@@ -3541,7 +3541,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/human_jog_back.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "365181d7623203ec",
       "6882371d4a6d6b3b",
@@ -3556,7 +3556,7 @@
      "asked": true,
      "frames": 5,
      "file": "content/kit/core/chars/human_jog_left.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "2f0b99ada81ba864"
      ]
@@ -4116,7 +4116,7 @@
      "asked": true,
      "frames": 16,
      "file": "content/kit/core/chars/elf_down.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "078f573ff3a64068",
       "1aa51a7f426672cf",
@@ -4136,7 +4136,7 @@
      "asked": true,
      "frames": 16,
      "file": "content/kit/core/chars/elf_up.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0b48143f9ac13426",
       "129aace8376e9972",
@@ -4155,7 +4155,7 @@
      "asked": true,
      "frames": 16,
      "file": "content/kit/core/chars/elf_left.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0366f7b803fb069b",
       "1d0a8ebdb96087f3",
@@ -4185,7 +4185,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_strike_front.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "0330f813e54b3ff5",
       "034ea7ad4327f67f",
@@ -4206,7 +4206,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_strike_back.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "06a4c8d812b5b8a2",
       "0ca9a2b0322df71d",
@@ -4231,7 +4231,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_strike_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -4242,7 +4242,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_guard_front.png",
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "0086e7bfbd5f0dd6",
       "02c764ec55164c6a"
@@ -4256,7 +4256,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_guard_back.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0288167fda9795f8",
       "03567757548f5327",
@@ -4281,7 +4281,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_guard_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -4292,7 +4292,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_dodge_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "00c3e7616a74b23a",
       "00e1c2caa633b79e",
@@ -4307,7 +4307,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_dodge_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "00d8a4f9673b3aa6",
       "0e5c0b68550d9a60",
@@ -4329,7 +4329,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_dodge_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "00ffbc65bfd1cbbb",
       "07769bf5f0b52526",
@@ -4352,7 +4352,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_hit_front.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "056c7026ad7e503c",
       "08986029fec8cbb0",
@@ -4394,7 +4394,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_hit_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0193ded38f29bfdf",
       "039d629c1c90a605",
@@ -4418,7 +4418,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_hit_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -4429,7 +4429,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_fell_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0248d7290684c272",
       "0334112284ffd26b",
@@ -4454,7 +4454,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_fell_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "00a75866c54e74d5",
       "0115d8d942c2c77d",
@@ -4484,7 +4484,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_fell_left.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "01ad2766b4d9814d",
       "076269621d88485f",
@@ -4543,7 +4543,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_quarry_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "008b55decb646705",
       "622a045be77a63e5"
@@ -4557,7 +4557,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_quarry_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0c50ba9e975e24cc",
       "16b50493630fa478",
@@ -4578,7 +4578,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/chars/elf_quarry_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "00b407024eeb8383",
       "05b4392cf0a56c22",
@@ -4624,7 +4624,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_fish_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "08fe3a556618ba3e",
       "0b3661adacff2c14",
@@ -4650,7 +4650,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_fish_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "08a4587f3d826725",
       "09c16ba6f69b2f7c",
@@ -4674,7 +4674,7 @@
      "asked": true,
      "frames": 16,
      "file": "content/kit/core/chars/elf_fish_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "018f29c2c9d7324c",
       "0834e7fcd7ebe4b9",
@@ -4728,7 +4728,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_pickup_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "011daf46f8eaf66e",
       "017d6695b1c7e3da",
@@ -4749,7 +4749,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/elf_pickup_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "006ff592bacc72b2",
       "0856642fcc08c5ec",
@@ -4769,7 +4769,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_pickup_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "06b83b9ee566dad8",
       "0b85a7b465aea6b7",
@@ -4813,7 +4813,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/elf_dig_front.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "52d0fb9a96d6e35d",
       "f4fe29e2525bb17a"
@@ -4827,7 +4827,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/elf_dig_back.png",
-     "takes": 3,
+     "takes": 6,
      "groups": [
       "8c77810c0eb8d4e7"
      ]
@@ -4840,7 +4840,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/elf_dig_left.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "034aa159a0d2cf06",
       "d4bdabc91e5302ef"
@@ -4854,7 +4854,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_carry_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "00f88400e1832495",
       "0371e161237bef92",
@@ -4880,7 +4880,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_carry_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0cf90bec0d4fd248",
       "15c3ca1d1d90ef39",
@@ -4899,7 +4899,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_carry_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0ac99bcf1b537988",
       "0edb3f24e0af6b57",
@@ -4923,7 +4923,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_throw_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "03b3a82d06dd10d8",
       "118759da214879b6",
@@ -4942,7 +4942,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_throw_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0432c94a2b17be7d",
       "136bf4f875a8a7d4",
@@ -4960,7 +4960,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_throw_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "1846070785c1ce1d",
       "4d94c953029f342b",
@@ -4980,7 +4980,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0c35c943514b4414",
       "7359d402efc7e744",
@@ -4995,7 +4995,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0755f0ff87cec894",
       "13e8d29cd2057b21",
@@ -5013,7 +5013,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_push_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "03d16061e2d0a12c",
       "0cb192e29bebd8b6",
@@ -5038,7 +5038,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_lift_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0d89d3dfb28cfda0",
       "0fd577e9984bcea2",
@@ -5057,7 +5057,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_lift_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "3b552be19af80a9b",
       "550b1c4d2bb69eea",
@@ -5077,7 +5077,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/elf_lift_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "11ce588f6d22a233",
       "282727c8e8130429",
@@ -5096,7 +5096,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/elf_jump_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0639309fe2d9e52d",
       "0c9ee8b639daef47",
@@ -5126,7 +5126,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/elf_jump_back.png",
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "05e0fb66cb24e9b1",
       "146a1f5a69e8ca80",
@@ -5162,7 +5162,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/elf_jump_left.png",
-     "takes": 6,
+     "takes": 8,
      "groups": [
       "0702ba7243b85418",
       "0d5ed47177073fac",
@@ -5211,7 +5211,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/elf_land_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "09450dd6ac9636f8",
       "0ca72aa64acd7e15",
@@ -5238,7 +5238,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/chars/elf_land_back.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "02440e5f7287c4e5",
       "0667420bb9ca4751",
@@ -5264,7 +5264,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/chars/elf_land_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "064ee7708d69be0b",
       "0c6c6a48266633bd",
@@ -5290,7 +5290,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/elf_land_hard_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "14b2eb649ff78ff7",
       "39b713c667078208",
@@ -5324,7 +5324,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/elf_land_hard_back.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "095eae07e83adfe8",
       "0c85b4e18eb5378d",
@@ -5355,7 +5355,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/elf_land_hard_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0249e2970ccc23cb",
       "03819f5f4e3875fa",
@@ -5386,7 +5386,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/elf_die_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "04eb156fd4178a3b",
       "1123eaf8ff022dfa",
@@ -5410,7 +5410,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/elf_die_back.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "06a723e65a566090",
       "22b91ab231924dee",
@@ -5433,7 +5433,7 @@
      "asked": true,
      "frames": 15,
      "file": "content/kit/core/chars/elf_die_left.png",
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "06acb25ed0f5bbe4",
       "167fa12d43d12c0f",
@@ -5459,7 +5459,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "09489688fe7c3765",
       "10edc799ab73d18c",
@@ -5480,7 +5480,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/elf_run_back.png",
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "03d44a7150c81316",
       "165789b3cc6bd090",
@@ -5503,7 +5503,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/elf_run_left.png",
-     "takes": 4,
+     "takes": 7,
      "groups": [
       "05af4f29b2302bf1",
       "0fa78676457b838f",
@@ -5619,7 +5619,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/elf_idle_front.png",
-     "takes": 6,
+     "takes": 11,
      "groups": [
       "12493fd3a65c9cf1",
       "172a1d432488bf92",
@@ -5640,7 +5640,7 @@
      "asked": true,
      "frames": 6,
      "file": "content/kit/core/chars/elf_idle_back.png",
-     "takes": 5,
+     "takes": 9,
      "groups": [
       "17340c1cffb80409",
       "206c8dc6d6abbe88",
@@ -5657,7 +5657,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 6,
+     "takes": 8,
      "groups": [
       "07085c37948c0c8d",
       "072b7b0c81c353d9",
@@ -5784,7 +5784,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/elf_jog_front.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -5795,7 +5795,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/elf_jog_back.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -5806,7 +5806,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/elf_jog_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -6155,7 +6155,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/skeleton_down.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "00068d89cca21ade",
       "0110418fe57452eb",
@@ -6204,7 +6204,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/skeleton_up.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0009323beda68d5b",
       "0290549ca6058506",
@@ -6247,7 +6247,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/chars/skeleton_left.png",
-     "takes": 5,
+     "takes": 9,
      "groups": [
       "1f94e6989816c786",
       "2b71e5b06d2292a6",
@@ -6274,7 +6274,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_strike_front.png",
-     "takes": 7,
+     "takes": 10,
      "groups": [
       "012c38f7377a5d9b",
       "038725f8564515a6",
@@ -6311,7 +6311,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_strike_back.png",
-     "takes": 7,
+     "takes": 10,
      "groups": [
       "03e8429b87bee16c",
       "04dada4d59e25776",
@@ -6347,7 +6347,7 @@
      "asked": true,
      "frames": 44,
      "file": "content/kit/core/chars/skeleton_strike_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "01ede8a3a217f985",
       "0633aa3a7375a908",
@@ -6370,7 +6370,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_guard_front.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "039117294eed0f03",
       "10721ff93934ff4e",
@@ -6388,7 +6388,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_guard_back.png",
-     "takes": 5,
+     "takes": 8,
      "groups": [
       "01f609844e3776b0",
       "025148701c331b42",
@@ -6409,7 +6409,7 @@
      "asked": true,
      "frames": 55,
      "file": "content/kit/core/chars/skeleton_guard_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0773501e6934b3e9",
       "0eb58dedc8fd052f",
@@ -6428,7 +6428,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_dodge_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "012c1ab71f1a6f5f",
       "02bf7ae37dbedca3",
@@ -6457,7 +6457,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_dodge_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "020255a41e85e1e5",
       "040873a14abea3d9",
@@ -6482,7 +6482,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_dodge_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0e93494259c0d6a9",
       "16a62ee916f2a95d",
@@ -6505,7 +6505,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_hit_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0039150a06c14642",
       "01c1a3160b796a5d",
@@ -6551,7 +6551,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_hit_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "021fea7d2c10306a",
       "02c89bc723ffc462",
@@ -6606,7 +6606,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_hit_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0b154fc6cf9dc768",
       "0e84ed7dffb71d63",
@@ -6634,7 +6634,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_fell_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "01a033447be7ce4b",
       "049e83c0fc9f3b56",
@@ -6669,7 +6669,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_fell_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0c6b9c32c4263780",
       "0cdefd2442db0728",
@@ -6714,7 +6714,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_fell_left.png",
-     "takes": 3,
+     "takes": 6,
      "groups": [
       "02f49ba069f47b08",
       "05a9dc64a2eb2d27",
@@ -6769,7 +6769,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_quarry_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0c2e7f1340839e53",
       "0e62bafe1169bf95",
@@ -6795,7 +6795,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_quarry_back.png",
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "0239e42c6b432daf",
       "05a70a2c8585df18",
@@ -6827,7 +6827,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_quarry_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "137e31332781cd85",
       "1af99d108fe67abd",
@@ -6878,7 +6878,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_fish_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "029193bafd4d66ed",
       "04c2216d2640de14",
@@ -6918,7 +6918,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_fish_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "15058fd0b052af5a",
       "314bb5fa86420053",
@@ -6950,7 +6950,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_fish_left.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0480720b7f0b785b",
       "05697c47c5d08291",
@@ -7010,7 +7010,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_pickup_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "01779160f1a5d6eb",
       "01a992f562194d52",
@@ -7044,7 +7044,7 @@
      "asked": true,
      "frames": 45,
      "file": "content/kit/core/chars/skeleton_pickup_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0b1d147d0a5e8476",
       "0cd91db5f75fa397",
@@ -7076,7 +7076,7 @@
      "asked": true,
      "frames": 44,
      "file": "content/kit/core/chars/skeleton_pickup_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "04a06d9dd14dfcdf",
       "12ff2b6818795316",
@@ -7105,7 +7105,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0bc3b668a121a18e",
       "4281b26d2786a63c",
@@ -7121,7 +7121,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 2,
+     "takes": 3,
      "groups": []
     },
     {
@@ -7132,7 +7132,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/skeleton_dig_left.png",
-     "takes": 6,
+     "takes": 9,
      "groups": [
       "0069075b55681bc8",
       "15b7e8f09faec820",
@@ -7152,7 +7152,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_front.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "06dc7d9c6085ba04",
       "236cf8db55ea689f",
@@ -7168,7 +7168,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_back.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "05fd862191ebc27f",
       "161abd0183c55edb",
@@ -7189,7 +7189,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_carry_left.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0e012de1b2109f86",
       "120a677a87ac5d41",
@@ -7209,7 +7209,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_throw_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "1018623cc72f69f4",
       "187f971b47581ba1",
@@ -7233,7 +7233,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_throw_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "422529e76f217daf",
       "51582fcf49160733",
@@ -7253,7 +7253,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_throw_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0cf30e670f8b8edf",
       "60e2100fd217ce3f",
@@ -7273,7 +7273,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0757ab366dfa1b4a",
       "0e3af640be958587",
@@ -7293,7 +7293,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "1222d6a423412105",
       "3988b98775535f35",
@@ -7312,7 +7312,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_push_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "014b9c403d7773ab",
       "0ecd8fe4384b71b5",
@@ -7333,7 +7333,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_lift_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0b7ae3ace1dfff9d",
       "2f712edc54c8d135",
@@ -7353,7 +7353,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_lift_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0683c508943c4423",
       "145a8697642640ac",
@@ -7372,7 +7372,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/skeleton_lift_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0e7cc0c96738fb86",
       "1d0441e021ad507a",
@@ -7442,7 +7442,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/skeleton_jump_left.png",
-     "takes": 5,
+     "takes": 7,
      "groups": [
       "04fb54aab4c613c9",
       "0c6fcf582f61ee62",
@@ -7536,7 +7536,7 @@
      "asked": true,
      "frames": 7,
      "file": "content/kit/core/chars/skeleton_die_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "5087797b48446ca4",
       "829b4916f3239cfd",
@@ -7578,7 +7578,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/skeleton_run_front.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0baf39a390c0c57a",
       "2b76863328cafe7e",
@@ -7598,7 +7598,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/skeleton_run_back.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "1b68bc51d5a4832f",
       "37f6517b4e89daeb",
@@ -7615,7 +7615,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 1,
+     "takes": 2,
      "groups": [
       "0313366481d05325",
       "515508ce347a8ab3",
@@ -7655,7 +7655,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/chars/skeleton_sneak_left.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "047022c5d51aaad4",
       "07b4537c091b69ed",
@@ -7679,7 +7679,7 @@
      "asked": true,
      "frames": 7,
      "file": "content/kit/core/chars/skeleton_idle_front.png",
-     "takes": 5,
+     "takes": 9,
      "groups": [
       "2761381a6742b022",
       "2948f2cc3274932b",
@@ -7697,7 +7697,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "29a4f31853d47f6b",
       "432f553bf8b19dd3",
@@ -7715,7 +7715,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "12f102857ea35602",
       "190dd36b3b152a9c",
@@ -7833,7 +7833,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/skeleton_jog_front.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -7844,7 +7844,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/skeleton_jog_back.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -7855,7 +7855,7 @@
      "asked": true,
      "frames": 4,
      "file": "content/kit/core/chars/skeleton_jog_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -8098,7 +8098,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/crow_walk_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "05712bf80c4648ba",
       "923175a18057aec3"
@@ -8112,7 +8112,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/crow_walk_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0103c979eb6fb688",
       "17e5b1eae801b3cb",
@@ -8128,7 +8128,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/crow_walk_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0085c71779605973",
       "0306329ccaea074b",
@@ -8139,33 +8139,33 @@
      "body": "crow",
      "verb": "run",
      "view": "front",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 6,
+     "file": "content/kit/core/creatures/crow_run_front.png",
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "run",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 6,
+     "file": "content/kit/core/creatures/crow_run_back.png",
+     "takes": 1,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "run",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 6,
+     "file": "content/kit/core/creatures/crow_run_left.png",
+     "takes": 1,
      "groups": []
     },
     {
@@ -8176,7 +8176,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/crow_idle_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "09a2ceefc70e8414",
       "488e9841fb51b45d"
@@ -8190,7 +8190,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/crow_idle_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0472bc066cde3b53",
       "0e017d95442b39da"
@@ -8204,7 +8204,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/crow_idle_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "02b406c909f973b8",
       "0acbe762058e84d2",
@@ -8215,33 +8215,33 @@
      "body": "crow",
      "verb": "alert",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "alert",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_back.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "alert",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 5,
+     "file": "content/kit/core/creatures/crow_alert_left.png",
+     "takes": 2,
      "groups": []
     },
     {
@@ -8314,33 +8314,33 @@
      "body": "crow",
      "verb": "graze",
      "view": "front",
-     "state": "missing",
+     "state": "draft only",
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 0,
+     "takes": 2,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "graze",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_graze_back.png",
+     "takes": 3,
      "groups": []
     },
     {
      "body": "crow",
      "verb": "graze",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 8,
+     "file": "content/kit/core/creatures/crow_graze_left.png",
+     "takes": 2,
      "groups": []
     }
    ]
@@ -8357,7 +8357,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_walk_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "1343a81f6f6daa98",
       "228c602f787ffb30",
@@ -8373,7 +8373,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_walk_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "03ca07df3489a97a",
       "0ad5b4555fa061f3",
@@ -8392,7 +8392,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_walk_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0a510c2e4629df77",
       "1dca179b58f09d35",
@@ -8411,7 +8411,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "045fd8699c006e04",
       "196d7329502551dd",
@@ -8435,7 +8435,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_run_back.png",
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "0c97c1fe8d505540",
       "22d21431f4070b1d",
@@ -8453,7 +8453,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_run_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "352c4cf87044d1df",
       "47ead42c24012a55",
@@ -8470,7 +8470,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_idle_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0ccc6ad9b43da1f9",
       "3defff0e423e70de"
@@ -8484,7 +8484,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_idle_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "059f4990ddc02764",
       "0ea1fe5dc0a5895a"
@@ -8498,7 +8498,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_idle_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0c983d3b5439ef64",
       "177cb322038bc5b7"
@@ -8512,7 +8512,7 @@
      "asked": true,
      "frames": 12,
      "file": "content/kit/core/creatures/hare_alert_front.png",
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "158704de87b04395",
       "298360e06478437c",
@@ -8527,7 +8527,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/creatures/hare_alert_back.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "2561c0a56fa15446",
       "4b37ffd6184420e3",
@@ -8542,7 +8542,7 @@
      "asked": true,
      "frames": 11,
      "file": "content/kit/core/creatures/hare_alert_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "0a3213b2a89069b7",
       "7c046a67c008132f"
@@ -8600,7 +8600,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/hare_drink_back.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -8611,7 +8611,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/creatures/hare_drink_left.png",
-     "takes": 0,
+     "takes": 1,
      "groups": []
     },
     {
@@ -8622,7 +8622,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "c753ac99e2b4af54",
       "d41609babfc70da1"
@@ -8650,7 +8650,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/creatures/hare_graze_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "01935ec3d10aa57c",
       "5c55a6a06fdf0c18",
@@ -8673,7 +8673,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_walk_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "00e8405bdf02aa19",
       "0534ebb1cfadf7ce"
@@ -8687,7 +8687,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_walk_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0052a63fc2d2384d",
       "057cf87b1ea669fc",
@@ -8704,7 +8704,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_walk_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "03ab95e5d7d0e393",
       "05799bf576600c18",
@@ -8722,7 +8722,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 6,
+     "takes": 7,
      "groups": [
       "052a70fe7ec215d7",
       "06cfefbf9bc90707",
@@ -8743,7 +8743,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_run_back.png",
-     "takes": 4,
+     "takes": 6,
      "groups": [
       "0044f6d8322b43cf",
       "0cb5e7b361c21ca3",
@@ -8762,7 +8762,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_run_left.png",
-     "takes": 2,
+     "takes": 4,
      "groups": [
       "150cfcb541180925",
       "1a8e6bd9826b3167",
@@ -8782,7 +8782,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_idle_front.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "041c9c9dd10e9cf6",
       "16e740d5b268aa55",
@@ -8797,7 +8797,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_idle_back.png",
-     "takes": 5,
+     "takes": 6,
      "groups": [
       "0341cc1ba0c559ac",
       "08883682b7b84c9b",
@@ -8812,7 +8812,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_idle_left.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "03e8a3624eece5f6",
       "187f4243c3510d4c"
@@ -8826,7 +8826,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_alert_front.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "01390c84da52d1f4",
       "03c148ef6a699992",
@@ -8841,7 +8841,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_alert_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "094151081ef1cbbe",
       "6d2a65326bd4c235"
@@ -8855,7 +8855,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_alert_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "12151c2f000f52f5",
       "869f05d6b5b77f44",
@@ -8903,7 +8903,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_drink_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "00e003cc91f9874d",
       "037a1c9af3b7ac9f",
@@ -8935,7 +8935,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_drink_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "009e3493ffbc6d52",
       "e5bf4bf01d04c6c8"
@@ -8949,7 +8949,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/roe_graze_front.png",
-     "takes": 7,
+     "takes": 8,
      "groups": [
       "03581fa1d61bb143",
       "09c9cd2170a33cac",
@@ -8987,7 +8987,7 @@
      "asked": true,
      "frames": 10,
      "file": "content/kit/core/creatures/roe_graze_left.png",
-     "takes": 7,
+     "takes": 8,
      "groups": [
       "0eb725babf58cea1",
       "2a23818eceb2506e",
@@ -9020,7 +9020,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_walk_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "01b4981878c70bfc",
       "1b3a3d8fb5b213fe",
@@ -9037,7 +9037,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_walk_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0b5dc72c8022d75b",
       "0b7fedf89432f7c0",
@@ -9054,7 +9054,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_walk_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "01eb4d88fe52ea9f",
       "08862638e40f17f8",
@@ -9069,33 +9069,33 @@
      "body": "sparrow",
      "verb": "run",
      "view": "front",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 6,
+     "file": "content/kit/core/creatures/sparrow_run_front.png",
+     "takes": 1,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "run",
      "view": "back",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 6,
+     "file": "content/kit/core/creatures/sparrow_run_back.png",
+     "takes": 2,
      "groups": []
     },
     {
      "body": "sparrow",
      "verb": "run",
      "view": "side",
-     "state": "missing",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 0,
+     "frames": 6,
+     "file": "content/kit/core/creatures/sparrow_run_left.png",
+     "takes": 1,
      "groups": []
     },
     {
@@ -9106,7 +9106,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_idle_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "078dd100f0b2c299",
       "2571a1bc3011bea5",
@@ -9123,7 +9123,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_idle_back.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0499707e93439c3a",
       "057f787ab089ae31",
@@ -9143,7 +9143,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_idle_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "07f30593b19a1a6b",
       "150d5e04e5e0eb22",
@@ -9159,7 +9159,7 @@
      "asked": true,
      "frames": 5,
      "file": "content/kit/core/creatures/sparrow_alert_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "5ab9be125ce36c08",
       "c9794c1791fa2888"
@@ -9173,7 +9173,7 @@
      "asked": true,
      "frames": 5,
      "file": "content/kit/core/creatures/sparrow_alert_back.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "081ebeba8785a2d7",
       "304c236163a70014",
@@ -9188,7 +9188,7 @@
      "asked": true,
      "frames": 5,
      "file": "content/kit/core/creatures/sparrow_alert_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "328c41deb0e34d4f",
       "68c67f1d0e3540b2"
@@ -9268,7 +9268,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "47c9d703b867c9e0",
       "c13cfb26b5bb3032"
@@ -9282,7 +9282,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_graze_back.png",
-     "takes": 3,
+     "takes": 5,
      "groups": [
       "0ed59dc8de34c275",
       "0fcb6b4366f6a925",
@@ -9297,7 +9297,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/sparrow_graze_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0ba42701170cd524",
       "8efafaf9c7a857d2"
@@ -9317,7 +9317,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_walk_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "009f4bbea62b7420",
       "00bd02db35100c05",
@@ -9375,7 +9375,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_walk_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "05f622e2265cc1ec",
       "09c9210cc0c50f86",
@@ -9416,7 +9416,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_walk_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "103775b57b3d8d06",
       "202831650a1961d8",
@@ -9468,7 +9468,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_idle_front.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "03350416b7e88d4f",
       "0554a9b9b390af8b",
@@ -9526,7 +9526,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_idle_back.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "01866b6047eaa82e",
       "0379eb7c150e9d70",
@@ -9568,7 +9568,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/trout_idle_left.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "1f9d770d9ba59127",
       "718a27eb2272834b",
@@ -9760,7 +9760,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/wolf_walk_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "0ca2d64b08bed91f",
       "2307abdd0aa83e31",
@@ -9777,7 +9777,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/wolf_walk_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0bd13df86e6e5590",
       "11d6992784989883",
@@ -9793,7 +9793,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/wolf_walk_left.png",
-     "takes": 9,
+     "takes": 10,
      "groups": [
       "0160003ed6d4435e",
       "02875874e7e2f828",
@@ -9984,7 +9984,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/wolf_idle_front.png",
-     "takes": 2,
+     "takes": 3,
      "groups": [
       "112f4517a607ab1b",
       "1aa7cdef6fa40d8b",
@@ -10002,7 +10002,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/wolf_idle_back.png",
-     "takes": 3,
+     "takes": 4,
      "groups": [
       "0a7f873d040d6b76",
       "665aa676e072a946",
@@ -10017,7 +10017,7 @@
      "asked": true,
      "frames": 8,
      "file": "content/kit/core/creatures/wolf_idle_left.png",
-     "takes": 4,
+     "takes": 5,
      "groups": [
       "0977df46a5b07b67",
       "320a06a526f5723f",
@@ -10100,7 +10100,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 1,
+     "takes": 2,
      "groups": [
       "0080e7ab935985ba",
       "19803e9acd124c7c"
@@ -10114,7 +10114,7 @@
      "asked": true,
      "frames": null,
      "file": null,
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "04ab105a40ac3fc6",
       "1da0bc4158d880c3",
@@ -10130,7 +10130,7 @@
      "asked": true,
      "frames": 13,
      "file": "content/kit/core/creatures/wolf_bite_left.png",
-     "takes": 22,
+     "takes": 23,
      "groups": [
       "0027938e972a6cf1",
       "01a95e97b87d6f8a",

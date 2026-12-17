@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -283,4 +283,110 @@ test('a tar of the same name already in the archive is never overwritten', async
   expect(await retire(plain)).toMatchObject({ status: 2, stderr: expect.stringContaining('already exists') });
   expect(existsSync(plain)).toBe(true);
   expect(tars()).toHaveLength(1);
+});
+
+/** A lane's live log: a STATE*.md or HANDOVER*.md in the worktree's `.scratch`, `ageHours` old (a lane keeps writing it while it works; incident of 14.12: a retire took depth-light's live log). */
+function liveLog(worktree: string, name: string, ageHours = 0): string {
+  const file = join(worktree, '.scratch', ...name.split('/'));
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, 'next step: ...\n');
+  const when = new Date(Date.now() - ageHours * 3600_000);
+  utimesSync(file, when, when);
+  return file;
+}
+
+for (const name of ['STATE.md', 'STATE-feed.md', 'HANDOVER.md', 'HANDOVER-1214.md', 'fix/STATE.md', 'lane/deep/HANDOVER-x.md']) {
+  test(`refuses a worktree holding ${name} written in the last 24 hours, and says how to override`, async () => {
+    const file = liveLog(plain, name, 3);
+    for (const args of [[plain], [plain, '--dry']]) {
+      const result = await retire(...args);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain(file);
+      expect(result.stderr).toContain('--owner-ok <lane>');
+      expect(existsSync(file)).toBe(true);
+    }
+    expect(existsSync(archive)).toBe(false);
+  });
+}
+
+test('a STATE or HANDOVER file older than 24 hours, or one that is not a STATE or HANDOVER log, does not stop a retire', async () => {
+  liveLog(plain, 'STATE.md', 25);
+  liveLog(plain, 'HANDOVER-old.md', 72);
+  liveLog(plain, 'STATEMENT.txt');
+  liveLog(plain, 'notes/restate.md');
+  const result = await retire(plain, '--no-tar');
+  expect(result).toMatchObject({ status: 0 });
+  expect(existsSync(plain)).toBe(false);
+});
+
+test('--owner-ok <lane> retires over a live log and says whose it was', async () => {
+  liveLog(plain, 'STATE.md', 1);
+  const result = await retire(plain, '--owner-ok', 'depth-light', '--no-tar');
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain('depth-light');
+  expect(existsSync(plain)).toBe(false);
+});
+
+test('--owner-ok needs a lane name', async () => {
+  liveLog(plain, 'STATE.md', 1);
+  for (const args of [['--owner-ok'], ['--owner-ok', '--no-tar'], ['--owner-ok', '']]) {
+    const result = await retire(plain, ...args);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('Usage');
+    expect(existsSync(plain)).toBe(true);
+  }
+});
+
+/** A folder of the kind a machine keeps its timers in: a unit, the env file it names, a script, and a plain list of held folders. */
+function timers(): string {
+  const dir = join(root, 'timers');
+  mkdirSync(dir);
+  return dir;
+}
+
+test('a worktree named by a systemd unit, its env file, a maintenance script or the holds list is refused, naming the file (16.12: two nightly jobs lost their folders)', async () => {
+  const dir = timers();
+  writeFileSync(join(dir, 'nightly.service'), `[Service]\nEnvironmentFile=-${join(dir, 'nightly.env')}\nExecStart=/bin/true\n`);
+  writeFileSync(join(dir, 'nightly.env'), `JOB_REPO=${plain}\n`);
+  writeFileSync(join(dir, 'backup.sh'), `#!/bin/sh\ncd ${link} || exit 1\n`);
+  writeFileSync(join(dir, 'holds.txt'), `# folder, then the job that needs it\n${join(root, 'held by list')} the-list-job.service\n`);
+  const held = join(root, 'held by list');
+  await git('worktree', 'add', '-qb', 'held', held);
+  extraEnv = { WT_HELD_DIRS: dir };
+  for (const [target, file, job] of [[plain, 'nightly.env', 'nightly.service'], [link, 'backup.sh', 'backup.sh'], [held, 'holds.txt', 'the-list-job.service']] as const) {
+    const result = await retire(target, '--dry');
+    expect(result.status, `${target}: ${result.stderr}`).toBe(2);
+    expect(result.stderr).toContain('named by');
+    expect(result.stderr).toContain(join(dir, file));
+    expect(result.stderr).toContain(job);
+    expect(existsSync(target)).toBe(true);
+  }
+  // a folder none of them names is still retired
+  await git('worktree', 'add', '-qb', 'plain-two', join(root, 'plain-two'));
+  expect((await retire(join(root, 'plain-two'), '--dry')).status).toBe(0);
+});
+
+test('a job file that is a link, one in a drop-in folder, one that cannot be read: the first two hold, the third and a commented-out line, a longer sibling name or a longer path around the folder do not stop a retire', async () => {
+  const dir = timers();
+  const elsewhere = join(root, 'dotfiles');
+  mkdirSync(elsewhere);
+  writeFileSync(join(elsewhere, 'job.service'), `[Service]\nWorkingDirectory=${plain}\n`);
+  symlinkSync(join(elsewhere, 'job.service'), join(dir, 'job.service'));
+  mkdirSync(join(dir, 'other.service.d'));
+  writeFileSync(join(dir, 'other.service.d', 'override.conf'), `[Service]\nWorkingDirectory=${real}\n`);
+  extraEnv = { WT_HELD_DIRS: dir };
+  for (const [target, file] of [[plain, join(dir, 'job.service')], [real, join(dir, 'other.service.d', 'override.conf')]] as const) {
+    const result = await retire(target, '--dry');
+    expect(result.status, `${target}: ${result.stderr}`).toBe(2);
+    expect(result.stderr).toContain(file);
+  }
+  rmSync(join(dir, 'job.service'));
+  rmSync(join(dir, 'other.service.d'), { recursive: true });
+  await git('worktree', 'add', '-qb', 'plain-two', join(root, 'plain-two'));
+  const two = join(root, 'plain-two');
+  writeFileSync(join(dir, 'sibling.sh'), `cd ${two}-extra\ncd /backup${two}\n# cd ${two}\n`);
+  writeFileSync(join(dir, 'locked.sh'), `cd ${two}\n`);
+  chmodSync(join(dir, 'locked.sh'), 0);
+  symlinkSync(join(dir, 'nowhere'), join(dir, 'dangling.service'));
+  expect((await retire(two, '--dry')).status).toBe(0);
 });

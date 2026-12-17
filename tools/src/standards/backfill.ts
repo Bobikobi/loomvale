@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { REPO_ROOT } from '../load';
 import pickVerdicts from './pick-verdicts.json';
-import { gradeFixturesPath, type GradeFixture } from './adapters';
+import { gradeFixturesPath, loadClipCtx, type GradeFixture } from './adapters';
 import { buildClipTable, writeClipTable } from './clip-table';
 import { gridOfPng, gridToBase64, scoreGrids } from './grade-score';
 import {
@@ -148,7 +148,7 @@ export interface Report {
   lands: { notes: number; rows: number };
   chat: { rows: number };
   grade?: { scored: number; skipped: string[] };
-  clips?: { shown: number; files: number; withGates: number; failing: number; distinct: number; eyeFails: number };
+  clips?: { shown: number; files: number; withGates: number; failing: number; distinct: number; eyeFails: number; kept: number };
   append: AppendResult;
 }
 
@@ -165,6 +165,8 @@ export interface Options {
   standardsDir: string;
   ledger: string;
   dryRun: boolean;
+  /** drop the clip-numbers entries whose source is gone (default: keep them) */
+  pruneClipNumbers?: boolean;
   drafts?: DraftLookup;
 }
 
@@ -348,7 +350,7 @@ export function backfill(o: Options): Report {
   if (!o.dryRun) {
     if (Object.keys(grade.fixtures).length > 0) writeGradeFixtures(grade.fixtures, o.standardsDir);
     if (existsSync(join(o.animSet, 'manifest.json'))) {
-      const t = buildClipTable({ animSet: o.animSet, lanes: o.lanes });
+      const t = buildClipTable({ animSet: o.animSet, lanes: o.lanes, base: loadClipCtx(o.standardsDir).table, prune: o.pruneClipNumbers });
       writeClipTable(t, o.standardsDir);
       report.clips = { shown: Object.keys(t.clips).length, ...t.stats, eyeFails: Object.keys(t.eye_fails).length };
     }
@@ -371,7 +373,7 @@ export function formatReport(r: Report, rows: readonly VerdictRow[]): string {
   for (const u of r.hub.unmapped) out.push(`UNMAPPED ${u}`);
   for (const b of r.append.refused) out.push(`REFUSED ${b.id}: ${b.problems.join('; ')}`);
   if (r.grade !== undefined) out.push(`grade: ${r.grade.scored} verdicts scored against their target${r.grade.skipped.length > 0 ? `, ${r.grade.skipped.length} not (picture gone: ${r.grade.skipped.join(', ')})` : ''}`);
-  if (r.clips !== undefined) out.push(`clips: ${r.clips.shown} card clips with gate numbers; ${r.clips.files} clip.json read, ${r.clips.withGates} with gate numbers, ${r.clips.failing} failing a gate (${r.clips.distinct} distinct); ${r.clips.eyeFails} the builder's eye refused that every gate passed`);
+  if (r.clips !== undefined) out.push(`clips: ${r.clips.shown} card clips with gate numbers; ${r.clips.files} clip.json read, ${r.clips.withGates} with gate numbers, ${r.clips.failing} failing a gate (${r.clips.distinct} distinct); ${r.clips.eyeFails} the builder's eye refused that every gate passed; ${r.clips.kept} entries kept from the committed table with no source found now`);
   out.push(`ledger: added ${r.append.added.length}, already there ${r.append.same.length}, differs (not rewritten) ${r.append.changed.length}`);
   out.push(`ledger now ${rows.length} rows`);
   out.push(`  per subject: ${countBy(rows, 'subject')}`);

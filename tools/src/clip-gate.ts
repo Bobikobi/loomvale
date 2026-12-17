@@ -1,11 +1,12 @@
 /**
  * `pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature or figure-gait>] [--compare <what>]`
  *
- * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, the art
+ * Refuses a motion clip that breaks what can be measured, before a person is asked to judge it: the camera, where the subject stands in the frame, the art
  * pixel scale and the pace against the game's own code, the planted foot against the ground speed and for sliding any way, the facing against
  * the heading, a comparison with today's game, and the clip's size and length. Writes `<clip>.gate.json` (the full file
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
+ * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
  * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
  * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
@@ -35,6 +36,12 @@
  *   ground_speed_art_px_per_s    how fast the body crosses the ground in the clip
  *   facings, heading_samples[]   the sheet's facings; { heading_deg, facing_deg } through the clip
  *   compare                      what the clip stands beside (or `--compare`)
+ *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
+ *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
+ *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
+ *                                malformed point fails. A derived cut (`--derived-from`) is out of scope: it takes its parent's checks
+ *   flight                       a bird's take-off (see `FlightMeta`): the walk's pace, ground speed and foot lines give way to the
+ *                                travel and the shadow's foot against the path the game draws (the tile path eased into a curve), timing against the sampled escape, and the lift through the brace and the toe push
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -50,6 +57,7 @@ import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
+import { checkFeel } from './clip-gate-feel.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -58,6 +66,30 @@ export const CAMERA_DEG = (Math.asin(SQUASH) * 180) / Math.PI;
 const PACE_TOLERANCE = 0.02;
 /** The most the planted foot's speed may differ from the ground speed, as a share: the manager's ruling of 2026-12-08, to recalibrate after five real clips (DECISIONS). */
 const SLIP_MAX = 0.1;
+/**
+ * A four-legged sheet links a sole across poses by the nearest sole cluster, and four soles in a pose make a chain of 3 to 5 holds a guess: a zero-error walk (body at the
+ * paws' speed, 2.5 tiles/s, 240 frames) scored 0.234 on its short chains and 0.102 at most on its chains of 6 holds or more (median 0.018). So for a four-legged body the slip and
+ * drift lines judge the chains of at least this many holds, by their p90 (`QUADRUPED_JUDGE`), and report the shorter ones as INFO. Two-legged figures keep the strict line.
+ */
+export const QUADRUPED_MIN_HOLDS = 6;
+/** The share of the long chains that must hold the bar: the p90 of their slip (not the median, which would let 4 of 10 chains slide). */
+export const QUADRUPED_JUDGE = 0.9;
+/** The p90 lets the worst tenth of the chains go, so no long chain may also pass this many times the bar (a foot that skates whole is never forgiven). */
+export const QUADRUPED_MAX_OVER_BAR = 2;
+
+/** The p90 (nearest rank, integer arithmetic) of a list of numbers. */
+export function p90(values: readonly number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  return v[Math.max(0, Math.ceil((9 * v.length) / 10) - 1)]!;
+}
+
+/** The median of a list of numbers (the mean of the two middle ones when the count is even). */
+export function median(values: readonly number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 === 1 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
+}
+
 /** The length a clip is judged at, seconds (the order of 2026-12-08). */
 const SECONDS = { min: 10, max: 16 } as const;
 const SHEET = { columns: 4, rows: 3 } as const;
@@ -71,6 +103,8 @@ export interface Check {
   value: unknown;
   bar: unknown;
   source: string;
+  /** Why a line passed without looking (printed after the source). */
+  note?: string;
 }
 
 export interface ClipMeta {
@@ -82,6 +116,8 @@ export interface ClipMeta {
   cycle_ms?: number;
   stride_art_px?: number | Record<string, number>;
   planted_drift_art_px_per_s?: number | Record<string, number>;
+  /** For a four-legged body: how many holds (frames a sole stays on one pose) each chain in `stride_art_px` and `planted_drift_art_px_per_s` spans, by the same names (see `QUADRUPED_MIN_HOLDS`). */
+  foot_holds?: Record<string, number>;
   ground_speed_art_px_per_s?: number;
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
@@ -92,6 +128,41 @@ export interface ClipMeta {
   steps_per_cycle?: number;
   /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
   standing_height_art_px?: number;
+  /** The largest frame-to-frame step of the drawn body over the walk's own step per frame (the planted-foot advance catches up in a burst; no bar, the owner's no-jerk rule is judged by eye, 14.12). */
+  max_step_ratio?: number;
+  /** A flying escape (a bird's take-off), measured on the render; with it the walk's pace, ground speed and foot lines do not apply (see `FlightMeta`). */
+  flight?: FlightMeta;
+  /** The subject's feet point in clip pixels for the sampled frames, written by the recorder; the `framing` line holds every point to the middle 60% of the frame. */
+  subject_feet_px?: { frame: number; x: number; y: number }[];
+}
+
+/**
+ * What the valley recorder measures on a bird's take-off (track #1360). Distances are art px on the ground plane, times ms.
+ * The path is the kernel's escape (`wildDrawnAt`) eased through the game's own `wildFlightEase`, one point per sample; the shown one is the clip's own
+ * ground point at the same samples. The gate measures travel and the shadow's distance from those two lists, so nothing is skipped at a corner.
+ */
+export interface FlightMeta {
+  /** The poses played once before the wingbeat loops: the brace and the toe push. */
+  lead_poses: number;
+  /** One pose's length. */
+  frame_ms: number;
+  /** The recorder's sample step: the least a time can be told apart by. */
+  sample_ms: number;
+  /** The body's standing height in art px: the lift the push rises to. */
+  standing_height_art_px: number;
+  /** The path's own span, from the first tile entered to the last; its `travel_art_px` is informational, the gate measures the travel from `drawn_path_art_px`. */
+  path: { travel_art_px?: number; span_ms: number };
+  /** The clip's span as drawn; its `travel_art_px` is informational, the gate measures it from `ground_art_px`. */
+  shown: { travel_art_px?: number; span_ms: number };
+  /**
+   * The path the game draws, one ground point per sample through the take-off, art px on the ground plane. A bird flies a curve: the kernel's
+   * tile path is eased through the game's own `wildFlightEase`, so a corner is round, and the clip is held to that path, not to the tile corners.
+   */
+  drawn_path_art_px: [number, number][];
+  /** The clip's registered ground point (the shadow's foot) at the same samples, in the same units. */
+  ground_art_px: [number, number][];
+  /** The lift of the drawn body through the two lead poses; `ground_off_path_art_px` is informational, the gate measures it from the two paths above. */
+  contact: { brace_lift_art_px: number; push_start_lift_art_px: number; push_end_lift_art_px: number; ground_off_path_art_px?: number };
 }
 
 export const VIEWS = ['front', 'back', 'side'] as const;
@@ -130,14 +201,44 @@ function creatures(): { hazard: Hazard; sprite: string }[] {
     .map((hazard) => ({ hazard, sprite: String(map.props.find((p) => p.id === hazard.id)?.sprite ?? '') }));
 }
 
-/** A wild animal that hunts nobody (a deer, a hare) walks one tile a think. */
-function wildPace(body: string): { ms: number; source: string } | undefined {
+/** The wild kind a body names (`hare`, `core/hare`), or undefined. */
+function wildKind(body: string | undefined): string | undefined {
+  if (!body) return undefined;
   const kinds = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')).map.creatures.kinds as Record<string, unknown>;
-  const kind = Object.keys(kinds).find((id) => id === body || id.split('/').pop() === body);
-  if (!kind) return undefined;
-  const think = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/params.json'), 'utf8')).params.wild.think_ms.value as number;
-  return { ms: think, source: `${kind}, one tile a think: ${at('content/core/params.json', '"think_ms"')}` };
+  return Object.keys(kinds).find((id) => id === body || id.split('/').pop() === body);
 }
+
+/**
+ * A wild animal that hunts nobody (a deer, a hare) walks at the walk step a tile: a think carries it one tile or two (`wildRuns`,
+ * game/src/wild-view.ts, counts a think over `ceil(think_ms / walk_step_ms)` tiles as a run). Read from the params, never one pace for every kind.
+ */
+function wildPace(body: string): { ms: number; source: string } | undefined {
+  const kind = wildKind(body);
+  if (!kind) return undefined;
+  const step = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/params.json'), 'utf8')).params.walk_step_ms.value as number;
+  return { ms: step, source: `${kind}, a walk step a tile, two tiles a think: ${at('content/core/params.json', '"walk_step_ms"')}` };
+}
+
+/**
+ * Kinds whose sheet has no planted foot to hold to the ground (measured on the sheets, 15.12): the sparrow and the crow hop on both feet
+ * together (one ground cluster a pose), the trout swims. Their foot-slip and foot-drift are not applicable.
+ */
+const NO_PLANTED_FOOT: Readonly<Record<string, string>> = {
+  'core/sparrow': 'both feet hop together: one ground cluster a pose in every walk sheet',
+  'core/crow': 'both feet hop together: one ground cluster a pose in every walk sheet',
+  'core/trout': 'a fish: no planted foot',
+};
+/** Kinds whose gait the stance linker cannot yet read, with why: their slip, drift and facing show as not measured. */
+const NOT_MEASURED: Readonly<Record<string, string>> = {
+  'core/hare': 'a bounding gait: its walk sheet gives 9 foot links, too few for a stance (a longer clip with at least 30 links first)',
+};
+
+/** Why a flying escape has no foot lines: the body is off the ground through the wingbeat, and the two lead poses are read in `flight-ground`. */
+const AIRBORNE = 'airborne frames have no planted foot: the brace and the toe push are held in flight-ground';
+const FLIGHT_SOURCE = 'the clip gate flight case of 2026-12-15 (DECISIONS), track #1360';
+
+/** The game places a picture on the art grid, a quarter of a world unit: the one art px a drawn place can differ from a sampled one by. */
+const ART_GRID = 1;
 
 /** The game's pace for a body, ms per tile, with where it came from; or why none can be named. */
 export function gamePace(body: string | undefined): { ms: number; source: string } | { why: string } {
@@ -188,7 +289,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   };
 
   const game = gamePace(body);
-  if ('why' in game) {
+  // a flying escape is not held to the walk step: it is held to the escape path the kernel sampled (flight-travel, flight-timing, below)
+  const flying = meta.flight !== undefined;
+  if (flying) {
+    // no pace line
+  } else if ('why' in game) {
     add('pace', false, game.why, 'the pace of a body the game has', 'content/core/map.json, content/core/params.json');
   } else {
     const bar = `${Number(game.ms.toFixed(2))} ms a tile, within ${PACE_TOLERANCE * 100}%`;
@@ -205,7 +310,39 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
   const slips = strides.map(([foot, s]) => [foot, num(s) && positive(cycle) && positive(ground) ? Math.abs((s * 1000) / cycle - ground) / ground : undefined] as const);
-  addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
+  const wild = wildKind(body);
+  /** A wild animal on four legs with a planted foot (the figures, the birds and the fish are none of them). */
+  const quadruped = wild !== undefined && !(wild in NO_PLANTED_FOOT) && !(wild in NOT_MEASURED);
+  /** The four-legged rule reads only a meta that names the holds of every chain (finite, positive): any chain without them, and the clip keeps the strict every-foot line. */
+  const holdsOf: Record<string, unknown> | undefined = typeof meta.foot_holds === 'object' && meta.foot_holds !== null ? meta.foot_holds : undefined;
+  const holdsFor = (list: readonly (readonly [string, unknown])[]): boolean => holdsOf !== undefined && list.length > 0 && list.every(([foot]) => positive(holdsOf[foot]));
+  /** Slip or drift of a four-legged body: chains of QUADRUPED_MIN_HOLDS or more are judged by their p90 (and none past twice the bar), shorter chains print as INFO with their count and worst. */
+  const quadrupedFoot = (id: string, list: readonly (readonly [string, number | undefined])[], what: string, source: string): void => {
+    const holds = holdsOf!;
+    const long = list.filter(([f]) => (holds[f] as number) >= QUADRUPED_MIN_HOLDS);
+    const short = list.filter(([f]) => (holds[f] as number) < QUADRUPED_MIN_HOLDS);
+    const known = (l: typeof list): number[] => l.flatMap(([, v]) => (v === undefined ? [] : [v]));
+    const r = (v: number): number => Number(v.toFixed(3));
+    const lv = known(long);
+    const unreadable = long.length - lv.length;
+    const judged = lv.length > 0 && unreadable === 0;
+    const worst = judged ? Math.max(...lv) : undefined;
+    add(id, judged && p90(lv) <= SLIP_MAX + 1e-9 && worst! <= QUADRUPED_MAX_OVER_BAR * SLIP_MAX + 1e-9,
+      judged ? { chains_of_6_plus: lv.length, p90: r(p90(lv)), median: r(median(lv)), max: r(worst!) } : long.length === 0 ? 'no chain of 6 holds or more' : `${unreadable} chain(s) of 6 holds or more unreadable`,
+      `${what}: the p90 of the chains of ${QUADRUPED_MIN_HOLDS} holds or more, and none past ${QUADRUPED_MAX_OVER_BAR} times the bar (the sole linking cannot tell shorter chains apart on a four-legged sheet)`, source);
+    const sv = known(short);
+    checks.push({ id: `${id}-short`, pass: true, info: true, value: { chains_of_3_to_5: sv.length, ...(sv.length > 0 ? { max: r(Math.max(...sv)) } : {}), ...(short.length > sv.length ? { unreadable: short.length - sv.length } : {}) },
+      bar: `no bar: chains of fewer than ${QUADRUPED_MIN_HOLDS} holds are linked by a guess on a four-legged sheet`, source });
+  };
+  const noFoot = wild === undefined ? undefined : NO_PLANTED_FOOT[wild];
+  const unmeasured = wild === undefined ? undefined : NOT_MEASURED[wild];
+  /** A line that reports why it is not read for this body and holds no bar. */
+  const unread = (id: string, label: string, why: string): void => void checks.push({ id, pass: true, info: true, value: label, bar: `no bar: ${why}`, source: 'the clip gate ruling of 2026-12-15 (DECISIONS), track #1309' });
+  if (flying) unread('foot-slip', 'not applicable', AIRBORNE);
+  else if (noFoot !== undefined) unread('foot-slip', 'not applicable', noFoot);
+  else if (unmeasured !== undefined && !('stride_art_px' in meta)) unread('foot-slip', 'not measured', unmeasured);
+  else if (quadruped && holdsFor(slips)) quadrupedFoot('foot-slip', slips, `at most ${SLIP_MAX} of the ground speed`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
+  else addFoot('foot-slip', slips.length > 0 && slips.every(([, s]) => s !== undefined && s <= SLIP_MAX + 1e-9),
     slips.length > 0 && slips.every(([, s]) => s !== undefined) ? Object.fromEntries(slips.map(([f, s]) => [f, Number(s!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, every foot`, 'the ruling of 2026-12-08 (DECISIONS): to recalibrate after five real clips');
 
@@ -215,11 +352,17 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     ? [...new Set([...Object.keys(given), ...strides.map(([foot]) => foot).filter((foot) => foot !== 'stride')])].map((foot) => [foot, given[foot]])
     : [['every foot', given]];
   const drifts = moves.map(([foot, d]) => [foot, num(d) && d >= 0 && positive(ground) ? d / ground : undefined] as const);
-  addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
+  if (flying) unread('foot-drift', 'not applicable', AIRBORNE);
+  else if (noFoot !== undefined) unread('foot-drift', 'not applicable', noFoot);
+  else if (unmeasured !== undefined && !('planted_drift_art_px_per_s' in meta)) unread('foot-drift', 'not measured', unmeasured);
+  else if (quadruped && holdsFor(drifts)) quadrupedFoot('foot-drift', drifts, `at most ${SLIP_MAX} of the ground speed, any direction`, 'the ruling of 2026-12-08 (DECISIONS), quadruped chains: the ruling of 2026-12-15');
+  else addFoot('foot-drift', drifts.length > 0 && drifts.every(([, d]) => d !== undefined && d <= SLIP_MAX + 1e-9),
     drifts.length > 0 && drifts.every(([, d]) => d !== undefined) ? Object.fromEntries(drifts.map(([f, d]) => [f, Number(d!.toFixed(3))])) : undefined,
     `at most ${SLIP_MAX} of the ground speed, any direction, every foot`, 'the ruling of 2026-12-08 (DECISIONS), and its drift any way the same day');
 
-  if (inPlace) {
+  if (meta.flight !== undefined) checks.push(...checkFlight(meta.flight));
+
+  if (inPlace && !flying) {
     const perCycle = meta.steps_per_cycle ?? 2;
     const steps = positive(cycle) && positive(perCycle) ? (perCycle * 1000) / cycle : undefined;
     const height = positive(meta.standing_height_art_px) ? meta.standing_height_art_px : body?.startsWith('figure-') ? FIGURE_ART_H : undefined;
@@ -234,13 +377,53 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
       source: `ground speed over steps a second; height ${at('game/src/contact.ts', 'export const FIGURE_ART_H')}; the ruling of 2026-12-13 (DECISIONS)` });
   }
 
+  // the drawn body's largest step in a frame against the walk's own: reported where a catch-up (the planted-foot advance) can make a burst, no bar
+  if (num(meta.max_step_ratio)) {
+    checks.push({ id: 'frame-step', pass: true, info: true, value: { max_step_over_walk_step: meta.max_step_ratio }, bar: 'no bar: bodies move without a jerk (the owner, 2026-12-08), judged by eye on the clip; 2x was the manager\'s estimate (14.12)',
+      source: 'the planted-foot advance, track #1309' });
+  }
+
   const samples = Array.isArray(meta.heading_samples) ? meta.heading_samples : undefined;
   const errors = samples?.map((s) => (num(s?.heading_deg) && num(s?.facing_deg) ? Math.abs(((((s.heading_deg - s.facing_deg) % 360) + 540) % 360) - 180) : Number.NaN));
   const worst = errors && errors.length > 0 && errors.every(num) ? Math.max(...errors) : undefined;
   const half = positive(meta.facings) ? 180 / meta.facings : undefined;
-  add('facing', worst !== undefined && half !== undefined && worst <= half + 1e-9, worst === undefined ? undefined : Number(worst.toFixed(2)),
+  if (unmeasured !== undefined && samples === undefined) unread('facing', 'not measured', 'no heading samples for this wild kind yet (its heading comes from the chaser, not the kernel step)');
+  else add('facing', worst !== undefined && half !== undefined && worst <= half + 1e-9, worst === undefined ? undefined : Number(worst.toFixed(2)),
     half === undefined ? 'facings is missing' : `at most ${half} deg, half a facing step`, ORDER);
   return checks;
+}
+
+/**
+ * A bird's take-off against the escape path the game draws (the kernel's tiles eased through `wildFlightEase`, a curve at every corner). Travel and timing take the pace tolerance (the order of 2026-12-08) plus what a
+ * recorder cannot tell apart: one art px of the grid, one sample. Ground contact reads the two lead poses: the brace is on the ground, the toe
+ * push leaves it from there and rises to one standing height (the manager's call of 15.12, open until the valley clips are judged), and the
+ * shadow's foot stays on that drawn path at every sample, a corner included.
+ */
+export function checkFlight(f: FlightMeta): Check[] {
+  const out: Check[] = [];
+  const add = (id: string, pass: boolean, value: unknown, bar: unknown): void => void out.push({ id, pass, value: value ?? 'missing', bar, source: FLIGHT_SOURCE });
+  const round = (v: number): number => Number(v.toFixed(2));
+  const { path, shown, contact: c } = f ?? {};
+  const line = (v: unknown): v is [number, number][] => Array.isArray(v) && v.length >= 2 && v.every((p) => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1]));
+  const drawn = f?.drawn_path_art_px, ground = f?.ground_art_px;
+  const curveOk = line(drawn) && line(ground) && drawn.length === ground.length;
+  const length = (v: [number, number][]): number => v.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p[0] - v[i - 1]![0], p[1] - v[i - 1]![1])), 0);
+  const pathTravel = curveOk ? length(drawn) : 0, shownTravel = curveOk ? length(ground) : 0;
+  const offPath = curveOk ? Math.max(...ground.map((p, i) => Math.hypot(p[0] - drawn[i]![0], p[1] - drawn[i]![1]))) : 0;
+  const travelOk = curveOk && positive(pathTravel);
+  add('flight-travel', travelOk && Math.abs(shownTravel - pathTravel) <= PACE_TOLERANCE * pathTravel + ART_GRID,
+    travelOk ? { shown_art_px: round(shownTravel), path_art_px: round(pathTravel) } : undefined,
+    `the drawn (eased) escape path's travel on the ground plane, within ${PACE_TOLERANCE * 100}% and ${ART_GRID} art px of the grid, every sample`);
+  const timeOk = num(path?.span_ms) && num(shown?.span_ms) && positive(path.span_ms) && positive(f.sample_ms);
+  add('flight-timing', timeOk && Math.abs(shown.span_ms - path.span_ms) <= PACE_TOLERANCE * path.span_ms + f.sample_ms,
+    timeOk ? { shown_ms: round(shown.span_ms), path_ms: round(path.span_ms) } : undefined,
+    `the sampled escape path's span, within ${PACE_TOLERANCE * 100}% and one sample${positive(f.sample_ms) ? ` (${round(f.sample_ms)} ms)` : ''}`);
+  const high = f?.standing_height_art_px;
+  const contactOk = curveOk && num(c?.brace_lift_art_px) && num(c?.push_start_lift_art_px) && num(c?.push_end_lift_art_px) && positive(high) && f.lead_poses === 2;
+  add('flight-ground', contactOk && Math.abs(c.brace_lift_art_px) <= ART_GRID && Math.abs(c.push_start_lift_art_px) <= ART_GRID && Math.abs(c.push_end_lift_art_px - high) <= ART_GRID && offPath <= ART_GRID,
+    contactOk ? { brace_lift: c.brace_lift_art_px, push_start_lift: c.push_start_lift_art_px, push_end_lift: c.push_end_lift_art_px, ground_off_path: round(offPath) } : undefined,
+    `lead_poses 2 (the brace and the toe push); brace and push start on the ground (0, within ${ART_GRID} art px either way), push end ${high ?? 'a standing height'} art px (one standing height, within ${ART_GRID}), the shadow's foot within ${ART_GRID} art px of the drawn path at every sample`);
+  return out;
 }
 
 export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined): Check {
@@ -254,6 +437,40 @@ export interface ClipInfo {
   height: number;
   seconds: number;
   fps?: number;
+}
+
+/** The middle share of the frame the subject's feet must stay in, on each axis (the manager's bar of 15.12, fix desk #40). */
+const FRAME_MIDDLE = { from: 0.2, to: 0.8 } as const;
+const FRAMING_SOURCE = 'the framing ruling of 2026-12-15 (DECISIONS), fix desk #40';
+
+/**
+ * Where the subject stands in the frame. Every sampled feet point (`subject_feet_px`, clip pixels) must lie in the middle 60% of the
+ * clip's own width and height: a camera clamped at the map's edge lets the walker slide out of the picture, and no other line looks.
+ * A clip in which no body walks, and a flight (the foot lines skip it too), has nothing to hold. A meta without the field passes as
+ * `unchecked` until a recorder writes it; an empty list or a malformed point fails. Every point is read before any is judged.
+ */
+export function checkFraming(meta: ClipMeta | undefined, { width, height }: ClipInfo, body = meta?.body): Check {
+  const edge = (size: number, share: number) => Number((size * share).toFixed(1));
+  const [x0, x1] = [edge(width, FRAME_MIDDLE.from), edge(width, FRAME_MIDDLE.to)];
+  const [y0, y1] = [edge(height, FRAME_MIDDLE.from), edge(height, FRAME_MIDDLE.to)];
+  const bar = `every subject feet point inside the middle 60% of the frame (x ${x0}-${x1}, y ${y0}-${y1})`;
+  const done = (pass: boolean, value: unknown, note?: string): Check => ({ id: 'framing', pass, value, bar, source: FRAMING_SOURCE, ...(note ? { note } : {}) });
+  if (body === 'none' || meta?.flight !== undefined) return done(true, 'n/a');
+  const points = meta?.subject_feet_px;
+  if (points === undefined) return done(true, 'unchecked', 'no subject_feet_px in the meta: framing not checked (the recorder does not write it yet)');
+  if (!Array.isArray(points) || points.length === 0) return done(false, "subject_feet_px is empty: the recorder writes the subject's feet point per sampled frame");
+  for (const p of points) {
+    if (!num(p?.frame) || !num(p?.x) || !num(p?.y)) return done(false, `a feet point that is not three numbers (frame, x, y): ${JSON.stringify(p)}`);
+  }
+  const ordered = [...points].sort((a, b) => a.frame - b.frame);
+  for (const p of ordered) {
+    // integers keep the comparison free of float noise: x < 20% of width is x * 5 < width
+    const outX = p.x * 5 < width || p.x * 5 > width * 4;
+    const outY = p.y * 5 < height || p.y * 5 > height * 4;
+    const sides = [...(outX ? [`x ${x0}-${x1}`] : []), ...(outY ? [`y ${y0}-${y1}`] : [])];
+    if (sides.length > 0) return done(false, `frame ${p.frame} at (${Math.round(p.x)},${Math.round(p.y)}) is outside the middle 60% (${sides.join(', ')})`);
+  }
+  return done(true, { points: points.length, frames: `${ordered[0]!.frame}-${ordered[ordered.length - 1]!.frame}` });
 }
 
 export function probe(clip: string): ClipInfo {
@@ -293,15 +510,86 @@ function write(sheet: PNG, text: string, left: number, top: number): void {
   });
 }
 
-/** Twelve frames spread over the whole clip, one to one, four across, each with its time under it. */
+/** The golden ratio's fraction: the step of a sequence that spreads over a span evenly and lands on one phase of a loop only by chance. */
+const GOLDEN = 0.6180339887498949;
+
+/**
+ * The loop of a clip, in seconds, read from its own frames: `frames` are small grey pictures at `fps`. The period is the smallest lag at which the picture comes back, that is a lag whose
+ * mean difference is near the lowest of all lags and well under the typical one. A clip that does not repeat (a walk across a moving land, a clip with no loop) returns undefined.
+ */
+export function loopPeriod(frames: Uint8Array[], fps: number): number | undefined {
+  const n = frames.length;
+  const min = Math.max(2, Math.round(0.2 * fps));
+  const max = Math.floor(n / 2);
+  if (max <= min) return undefined;
+  const diff = (lag: number): number => {
+    let sum = 0, count = 0;
+    for (let t = 0; t + lag < n; t += 2) {
+      const a = frames[t]!, b = frames[t + lag]!;
+      let d = 0;
+      for (let i = 0; i < a.length; i++) d += Math.abs(a[i]! - b[i]!);
+      sum += d / a.length;
+      count++;
+    }
+    return count ? sum / count : Infinity;
+  };
+  const d: number[] = [];
+  for (let lag = min; lag <= max; lag++) d[lag] = diff(lag);
+  const all = d.filter((v) => v !== undefined);
+  const lowest = Math.min(...all);
+  const typical = all.reduce((x, y) => x + y, 0) / all.length;
+  if (!(lowest < 0.5 * typical)) return undefined;
+  for (let lag = min; lag <= max; lag++) {
+    // a real dip: lower than the lag before it (so the first lag, where a smooth clip is always closest, is no period) and well under the lag after it
+    if (lag > min && d[lag]! <= lowest * 1.15 + 0.05 && d[lag]! < d[lag - 1]! && d[lag]! <= 0.8 * (d[lag + 1] ?? d[lag - 1]!)) return lag / fps;
+  }
+  return undefined;
+}
+
+/**
+ * The times of the sheet's frames, ascending. Twelve even steps landed every frame on one phase of a loop that fits the step (a ~0.9 s fell loop in a 10.8 s clip: the crouch in 11 of 12, 16.12).
+ * With the clip's loop known (`period`), the step is the longest that moves a twelfth of the loop past whole loops and keeps the frames inside the clip, so the twelve frames are the twelve phases of the loop, in
+ * order, and still spread over the clip; a loop longer than a twelfth of the clip gets one loop of twelve steps. With no loop found the points are the golden-ratio sequence over the clip, sorted,
+ * which falls on one phase of any loop only by chance.
+ */
+export function sheetTimes(seconds: number, count: number, period?: number): number[] {
+  const last = Math.max(0, seconds - 0.05);
+  if (period !== undefined && period > 0 && period < seconds) {
+    // the most whole loops a step can hold and still keep the twelve frames inside the clip
+    const k = Math.max(0, Math.floor(last / ((count - 1) * period) - 1 / count));
+    const step = (k + 1 / count) * period;
+    const first = Math.max(0, (last - (count - 1) * step) / 2);
+    return Array.from({ length: count }, (_, i) => Math.min(last, first + i * step));
+  }
+  return Array.from({ length: count }, (_, i) => Math.min(last, ((i + 0.5) * GOLDEN % 1) * seconds)).sort((x, y) => x - y);
+}
+
+/** The clip's first 20 s as small grey frames for `loopPeriod` (64 by 36, every frame), or none when ffmpeg cannot give them. */
+function grey(clip: string, info: ClipInfo): { frames: Uint8Array[]; fps: number } | undefined {
+  const fps = info.fps;
+  if (!fps) return undefined;
+  try {
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-t', '20', '-i', clip, '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+    const size = 64 * 36;
+    const frames: Uint8Array[] = [];
+    for (let i = 0; i + size <= raw.length; i += size) frames.push(new Uint8Array(raw.subarray(i, i + size)));
+    return { frames, fps };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Twelve frames (`sheetTimes`: the phases of the clip's own loop when it has one), one to one, four across, each with its time under it. */
 export function writeSheet(clip: string, info: ClipInfo, out = sheetPath(clip)): void {
   const count = SHEET.columns * SHEET.rows;
   const dir = mkdtempSync(join(tmpdir(), 'clip-gate-'));
   try {
     const sheet = new PNG({ width: info.width * SHEET.columns, height: (info.height + BAND) * SHEET.rows });
     for (let i = 0; i < sheet.data.length; i += 4) sheet.data.writeUInt32BE(0x000000ff, i);
+    const small = grey(clip, info);
+    const times = sheetTimes(info.seconds, count, small ? loopPeriod(small.frames, small.fps) : undefined);
     for (let i = 0; i < count; i++) {
-      const t = (info.seconds * (i + 0.5)) / count;
+      const t = times[i]!;
       const file = join(dir, `${i}.png`);
       execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-ss', t.toFixed(3), '-i', clip, '-frames:v', '1', '-pix_fmt', 'rgba', file]);
       const frame = PNG.sync.read(readFileSync(file));
@@ -441,7 +729,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -451,7 +739,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore'];
+  const valued = ['--meta', '--body', '--compare', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -483,6 +771,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
     if (flags.start !== undefined || ignore.length > 0) throw new Error('--start and --ignore belong to the derived mode (--derived-from)');
     return { clip, flags };
   }
+  if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -503,11 +792,13 @@ export function main(argv: string[]): number {
   let info: ClipInfo;
   let derived: Derived | undefined;
   let view: ReturnType<typeof resolveView> = {};
+  let feelText: string | undefined;
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
+    if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
     info = probe(clip);
     if (spec) derived = checkDerived(clip, spec);
     else {
@@ -518,7 +809,8 @@ export function main(argv: string[]): number {
   } catch (error) {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
   }
-  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkCompare(meta, flags.compare), ...checkClip(info)];
+  const feel = feelText === undefined ? undefined : checkFeel(feelText);
+  const checks = derived ? derived.checks : [...checkMeta(meta, flags.body ?? meta?.body, flags.view), checkFraming(meta, info, flags.body ?? meta?.body), checkCompare(meta, flags.compare), ...checkClip(info), ...(feel?.checks ?? [])];
   const pass = checks.every((c) => c.pass);
   const record = {
     pass,
@@ -526,9 +818,10 @@ export function main(argv: string[]): number {
     ...(view.view === undefined ? {} : { view: view.view, view_from: view.from }),
     ...(derived && spec ? { derived: { start_s: spec.start, parts: spec.parts, ignore: spec.ignore, parents: derived.parents } } : {}),
     checks,
+    ...(feel ? { feel: feel.feel } : {}),
   };
   writeFileSync(gatePath(clip), `${JSON.stringify(record, null, 2)}\n`);
-  for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})`);
+  for (const c of checks) console.log(`${c.pass ? (c.info ? 'INFO' : 'PASS') : 'FAIL'}  ${c.id.padEnd(17)} ${JSON.stringify(c.value)}  (bar: ${JSON.stringify(c.bar)}; ${c.source})${c.note ? `  - ${c.note}` : ''}`);
   const how = derived ? `cut of ${derived.parents.map((p) => `${p.path} (${p.pass ? 'passing' : 'not passing'})`).join(' and ')}` : view.view === undefined ? '' : `view ${view.view}, from the ${view.from}`;
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${gatePath(clip)}${how ? `  (${how})` : ''}${derived ? '' : `\n      ${sheetPath(clip)}`}`);
   return pass ? 0 : 1;

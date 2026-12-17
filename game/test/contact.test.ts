@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, easeAlpha, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
+import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, behindTrunk, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
 
 const AIM = { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 };
 const TINT = 0x1b1a2e;
@@ -49,6 +49,20 @@ describe('the feet offset', () => {
   });
 });
 
+describe('how far under its ground point a figure is drawn standing', () => {
+  test('is the standing frame\'s drawn sole less the point the sheet names', () => {
+    // the elf's clip sheets stand on row 117 in every facing; the points they name differ
+    expect(feetBelowAnchor(117, 91)).toBeCloseTo(26.7);
+    expect(feetBelowAnchor(117, 100)).toBeCloseTo(17.7);
+    expect(feetBelowAnchor(117, 103)).toBeCloseTo(14.7);
+    // the elf's walk stride rests on its last frame
+    expect(feetBelowAnchor(102, 90)).toBeCloseTo(12.7);
+  });
+  test('an empty frame moves nothing', () => {
+    expect(feetBelowAnchor(-1, 100)).toBe(0);
+  });
+});
+
 describe('the painted lands camera', () => {
   test('the default is 3 screen px per art px, camera zoom 12 on the 4-per-pixel grid', () => {
     expect(PAINTED_SCREEN_PX_PER_ART_PX).toBe(3);
@@ -79,9 +93,18 @@ describe('the phone camera (zoom=auto)', () => {
     expect(Number.isInteger(phoneCameraZoom(4, 413, 2.75) / 4)).toBe(true);
     expect(phoneCameraZoom(4, 390, 0)).toBe(4);
   });
-  test('the figure keeps her share of the height at every phone height (FIGURE_ART_H art px of 1080 at zoom 3: 67 = 18.6%)', () => {
+  test('the figure keeps her share of the height at every phone height (FIGURE_ART_H art px of 1080 at zoom 3: 50 = 13.9%)', () => {
     const share = (cssH: number): number => (FIGURE_ART_H * phoneArtPx(cssH)) / cssH;
     const ref = share(1080);
     for (const h of [360, 390, 412, 600, 720, 1080, 1440]) expect(Math.abs(share(h) - ref)).toBeLessThan(0.05);
   });
+});
+
+test('behindTrunk names the disc a body stands against from the north, and none from beside, south or far north', () => {
+  const discs = [{ x: 100, y: 200, r: 9 }, { x: 108, y: 195, r: 9 }];
+  expect(behindTrunk(100, 183, discs, 14, 32)).toBe(195);
+  expect(behindTrunk(80, 190, discs, 14, 32)).toBe(200);
+  expect(behindTrunk(70, 183, discs, 14, 32)).toBe(Infinity);
+  expect(behindTrunk(100, 217, discs, 14, 32)).toBe(Infinity);
+  expect(behindTrunk(100, 160, discs, 14, 32)).toBe(Infinity);
 });

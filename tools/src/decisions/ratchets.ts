@@ -22,7 +22,9 @@ export interface Ratchet {
 }
 
 /** The registered shrink-only lists. Empty for now: SIXTEEN_PX_LEFT of tools/src/kit/rich.ts joins once that file is on develop. */
-export const RATCHETS: readonly Ratchet[] = [];
+export const RATCHETS: readonly Ratchet[] = [
+  { name: 'race-height known-off', file: 'docs/design/frames/race-height-2026-12-15/known-off.json', read: 'json-keys', instruction: 'redraw the sheet at its race\'s height' },
+];
 
 /** The list's keys, or null when the source does not hold it in the expected shape. */
 export function readList(source: string, ratchet: Pick<Ratchet, 'name' | 'read'>): string[] | null {

@@ -6,6 +6,7 @@
 
 ## Tools that fire on this pull request
 
+<!-- Code review: asked when the pull request changes a code file under game/src, kernel/src, server/src, web/src or tools/src (a warning until 2026-12-22, a failure after); Security review: asked when it touches the server, the API routes, web/src/dev, web/src/feedback, the workflows or deploy/ (a failure). A fork's pull request and the ledger bot's branch are exempt. -->
 <!-- The first five lines are asked only when this pull request changes a quest, text a player reads as story, adds a picture under content/kit/, or adds or changes an interaction clip (lift, carry, throw, push) or adds a new object (a prop or an item) (the Player eye line is a notice, not a failure, for now), or changes a file that takes, stores or sends personal data or the privacy and terms pages (the Privacy review line is a notice too); otherwise, as in most code pull requests, answer them "n/a - code change". -->
 <!-- Tree: where the work sits in the skill tree (the schools and nodes in content/core/schools/), owed by every pull request in one of the three forms below; docs/team/ONBOARDING.md, "The pull request template", explains them. -->
 Quest review: <verdict of the quest-designer skill in one line, or "no quest changed">
@@ -13,7 +14,10 @@ Story review: <verdict of the story-keeper skill in one line, or "no story text 
 Source: <where each picture added under content/kit/ came from (docs/art/PROP_FROM_REF.md), or "no new picture">
 Player eye: <verdict of the player-eye skill in one line (pass | fail - ... | unsure - ...), or "no new clip or object">
 Privacy review: <verdict of the privacy-keeper skill in one line (pass | fail - ... | unsure - ...), or "no data flow changed">
+Code review: <low | medium | high | xhigh> #<this pull request's number> - <outcome of /code-review on it, or delete the line when no code file under game/src, kernel/src, server/src, web/src or tools/src changed>
+Security review: <outcome of /security-review in a line, or delete the line when the change leaves server/src, web/src/dev, web/src/pages/api, web/src/feedback, .github/workflows and deploy/ alone>
 Tree: <school>/<node ids> | extends the tree: <path of the proposal> | none: <why nothing a player can grow in changes>
+<!-- Kernel: only a pull request that changes the kernel's State or Action types (kernel/src/state.ts, step.ts) and leaves KERNEL_VERSION as it was adds the line "Kernel: no bump: <why this change needs no new version>"; otherwise move KERNEL_VERSION by a minor step. -->
 
 ## Author checklist
 

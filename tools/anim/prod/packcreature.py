@@ -10,7 +10,8 @@ SHA-256) before it is read. The frames are the ones the owner liked, as drawn: n
 What the kit asks of a sprite is done on the pixels as they are (the same importer part as packclips.py, never a resample):
 hard alpha, pockets of see-through of at most 24 px enclosed by the figure filled with the nearest solid colour, and each solid
 pixel taken to the nearest colour (CIELAB) of the core palette and the creature's own ramps. An animal wears no outline in the kit
-(STYLE section 9; the `creatures/` group is not measured), so the edge is left as drawn.
+(STYLE section 9; the `creatures/` group is not measured), so the edge is left as drawn. A clip can set `fill_holes: false`
+to keep the transparent spaces of its cut poses.
 
 The creature's ramps are the colours of its own drawing: `--derive-ramps N` picks the N colours of the drawing that, together
 with the core palette, leave the least colour distance over all its pixels (greedy, weighted by pixel count), sorts them by light
@@ -34,6 +35,7 @@ The fit is the manifest's one value for every view, so the creature does not cha
 
 --write puts the sheets in <kit>/creatures/<name>_<verb>_<view>.png (the same bytes every run); --write-kit puts the ramps and the rows
 in <kit>/kit.json (replacing the rows of an earlier run, and giving the still sprite named by `still` its `still_of`).
+--only VERB packs one verb against the shipped idle or walk's registered points, leaving the other rows and sheets in place.
 Python 3 with numpy and Pillow only; every path is an argument."""
 import argparse, hashlib, json, sys
 from pathlib import Path
@@ -155,12 +157,13 @@ def ramp_problems(ramp):
     return out
 
 
-def snap(a, pal):
+def snap(a, pal, fill_holes=True):
     """One frame as the kit holds an animal: hard alpha, no specks, kit colours, the edge as drawn."""
     a = a.copy()
     a[..., 3] = np.where(a[..., 3] >= 128, 255, 0)
     a[a[..., 3] == 0] = 0
-    a = pc.fill_specks(a)
+    if fill_holes:
+        a = pc.fill_specks(a)
     m = a[..., 3] == 255
     px = pc.lab(a[..., :3][m])
     d = ((px[:, None] - pc.lab(pal)[None]) ** 2).sum(-1)
@@ -195,6 +198,19 @@ def places(snapped):
     return out
 
 
+def kit_places(sprites, creature, clips):
+    """Registered points for a partial pack, from the standing sheets already in the kit."""
+    base = {(c["view"], c["verb"]): c for sprite in sprites.values()
+            if (c := sprite.get("creature_clip")) and c["creature"] == creature and c["verb"] in ("idle", "walk")}
+    out = {}
+    for v in sorted({c["view"] for c in clips}):
+        stand = base.get((v, "idle")) or base.get((v, "walk"))
+        if not stand:
+            raise SystemExit(f"{creature} {v} needs a shipped idle or walk to pack one verb")
+        out[v] = (stand["anchor"], stand.get("head"))
+    return out
+
+
 def keep_foreign(old, row, redrawn=False):
     """The new row with every key of the old one that this tool does not write (`scale`, say) kept. A `scale` was measured off the
     old pixels: of a redrawn sheet it goes, and `pnpm art:scale --declare` measures it again."""
@@ -215,9 +231,15 @@ def main():
     ap.add_argument("--derive-ramps", type=int, metavar="N", help="print the creature's ramps (N colours, a multiple of 6) and stop")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--write-kit", action="store_true")
+    ap.add_argument("--only", metavar="VERB", help="pack one verb using the shipped idle/walk registration")
     a = ap.parse_args()
     man = json.loads(Path(a.manifest).read_text())
-    raw = {(c["view"], c["verb"]): [load_frame(a.drafts, f, canvas_of(c)) for f in c["frames"]] for c in man["clips"]}
+    clips = [c for c in man["clips"] if a.only is None or c["verb"] == a.only]
+    if not clips:
+        raise SystemExit(f"{a.manifest}: no clips for {a.only}")
+    path = Path(a.kit) / "kit.json"
+    data = json.loads(path.read_text()) if a.only or a.write_kit else None
+    raw = {(c["view"], c["verb"]): [load_frame(a.drafts, f, canvas_of(c)) for f in c["frames"]] for c in clips}
     core = pc.palette_of(a.palette, a.kit, [])
     if a.derive_ramps:
         if a.derive_ramps % RAMP_STEPS or a.derive_ramps > 4 * RAMP_STEPS:
@@ -235,12 +257,15 @@ def main():
             raise SystemExit(f"ramp {r['id']}: {ramp_problems(r)}")
     pal = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for r in ramps for h in r["steps"]], dtype=np.uint8)
     pal = np.concatenate([core, pal])
-    snapped = {k: [snap(f, pal) for f in fr] for k, fr in raw.items()}
-    place = places(snapped)
+    snapped = {}
+    for c in clips:
+        key = c["view"], c["verb"]
+        snapped[key] = [snap(f, pal, c.get("fill_holes", True)) for f in raw[key]]
+    place = kit_places(data["kit"]["sprites"], man["creature"], clips) if a.only else places(snapped)
     moved = [float(np.sqrt(((pc.lab(f[..., :3][f[..., 3] > 0]) - pc.lab(g[..., :3][g[..., 3] > 0])) ** 2).sum(1)).mean())
              for k in raw for f, g in zip(raw[k], snapped[k]) if (f[..., 3] >= 128).sum() == (g[..., 3] > 0).sum()]
     rows, redrawn = {}, set()
-    for c in man["clips"]:
+    for c in clips:
         key = (c["view"], c["verb"])
         sheet = f"creatures/{man['name']}_{c['verb']}_{c['view']}"
         anchor, head = place[c["view"]]
@@ -248,7 +273,9 @@ def main():
         head = man.get("head", {}).get(c["view"], head)
         # a clip drawn on a wider canvas with the stand shifted by `offset` (the bite's leap): the same ground and head point, moved with it
         dx, dy = (int(v) for v in c.get("offset", [0, 0]))
-        anchor, head = [anchor[0] + dx, anchor[1] + dy], [head[0] + dx, head[1] + dy]
+        anchor = [anchor[0] + dx, anchor[1] + dy]
+        if head is not None:
+            head = [head[0] + dx, head[1] + dy]
         cw, ch = canvas_of(c)
         rows[sheet] = {
             "file": f"{sheet}.png", "w": cw, "h": ch, "frames": len(snapped[key]), "density": DENSITY,
@@ -256,25 +283,27 @@ def main():
             "creature_clip": {"creature": man["creature"], "view": c["view"], "verb": c["verb"], "frame_ms": c["frame_ms"], **({"lead": c["lead"]} if "lead" in c else {}), "anchor": anchor,
                               **({"root_dx": c["root_dx"]} if "root_dx" in c else {}),
                               **({"phase_ms": c["phase_ms"]} if "phase_ms" in c else {}),
-                              "fit_permille": fit_of(man, c["view"]), "head": head},
+                              "fit_permille": fit_of(man, c["view"]), **({"head": head} if head is not None else {})},
         }
-        strip, path = pc.strip(snapped[key]), Path(a.kit) / f"{sheet}.png"
-        if differs(strip, path):
+        strip, sheet_path = pc.strip(snapped[key]), Path(a.kit) / f"{sheet}.png"
+        if differs(strip, sheet_path):
             redrawn.add(sheet)
         if a.write:
-            pc.save(strip, path)
+            pc.save(strip, sheet_path)
     print(f"{len(rows)} sheets; mean colour distance moved by the import {np.mean(moved):.2f} (max of a frame {max(moved):.2f}) over {len(moved)} frames")
     for k, v in rows.items():
         print(json.dumps({k: v["creature_clip"]}))
     if a.write_kit:
-        path = Path(a.kit) / "kit.json"
-        data = json.loads(path.read_text())
         kit = data["kit"]
         # the creature's ramps stay where an earlier run put them; new ones go to the end
         new = {r["id"]: {"id": r["id"], "steps": r["steps"]} for r in ramps}
         kept = [new.pop(r["id"]) if r["id"] in new else r for r in kit.get("ramps", []) if r["id"] in new or not r["id"].startswith(f"{man['name']}-fur-")]
         kit["ramps"] = kept + list(new.values())
         rows = {k: keep_foreign(kit["sprites"].get(k), v, k in redrawn) for k, v in rows.items()}
+        if a.only:
+            kit["sprites"].update(rows)
+            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+            return 0
         sprites = {k: v for k, v in kit["sprites"].items() if not (k.startswith(f"creatures/{man['name']}_") and "creature_clip" in v)}
         if man.get("still") in sprites:
             sprites[man["still"]]["still_of"] = man["creature"]
