@@ -2,7 +2,8 @@
  * Proves the phone's landscape layout in a real browser (the owner, 30.10: play with
  * a floating-stick landscape layout). A phone on its side, 800 by 360 CSS px: the body wears `landscape`, the portrait
  * pad is gone, the HUD stands in one band along the top and clear of every button, every button keeps its floor
- * (A 60 px, B and Sneak 48, the column 44: sizes approved by the owner through the manager, 30.10)
+ * (A 60 px, B and Sneak 48, the column 44: sizes approved by the owner through the manager, 30.10; from 2026-12-16 a phone 360 px high or more
+ * holds the action buttons to 64 px and the column to 48, DECISIONS 2026-12-16 crossing fixes)
  * and in the right half, no two overlap, nothing reads under 12 px; a thumb landing in the left half raises the
  * stick at that point (a ring of 96 px or more), its push walks the player, its lift lets the stick fade and the
  * walk stop; the column's Menu opens the menu (a window covers the buttons, as in portrait, so B arrives as the controls' press). Every check waits on a condition, never on a fixed time.
@@ -126,7 +127,8 @@ async function main(): Promise<void> {
     const names = seen.buttons.map((b) => b.name);
     for (const want of ['tbtn a', 'tbtn b', 'tbtn sneak', 'tbtn nav menu']) if (!names.includes(want)) throw new Error(`no ${want} in landscape: ${names.join(', ')}`);
     for (const b of seen.buttons) {
-      const floor = b.name.includes('tbtn a') ? 60 : b.name.includes('nav') ? 44 : 48;
+      const tall = H >= 360;
+      const floor = b.name.includes('tbtn a') ? (tall ? 64 : 60) : b.name.includes('nav') ? 48 : tall ? 64 : 48;
       if (b.w < floor || b.h < floor) throw new Error(`${b.name} is ${b.w}x${b.h}, under ${floor} px`);
       if (b.x < W / 2 || b.x + b.w > W || b.y + b.h > H) throw new Error(`${b.name} stands outside the right half of the screen`);
       // the column climbs beside the tracker's row, so the band is held to the boxes the HUD draws, not its row's bottom
