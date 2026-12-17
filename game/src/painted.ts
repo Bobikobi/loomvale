@@ -75,7 +75,7 @@ export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
-import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
+import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
 import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
@@ -927,12 +927,8 @@ export class PaintedMount {
   private coverTmp?: HTMLCanvasElement;
   private coverData?: Uint8ClampedArray;
   private coverSun = '';
-  /** the cover's bake in the shade worker: the masks it holds, the job out (its number, 0 for none, and the masks it is for), the newest ask behind it */
-  private coverSent?: CoverMasks;
-  private coverOut = 0;
-  private coverIds = 0;
-  private coverFor?: CoverMasks;
-  private coverNext?: { m: CoverMasks; sx: number; sy: number };
+  /** the cover's bake in the shade worker: which job is out and which ask waits behind it (CoverLink) */
+  private coverLink = new CoverLink<CoverMasks>();
   private water?: Phaser.GameObjects.Shader;
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
@@ -1289,10 +1285,9 @@ export class PaintedMount {
     this.shadeReader?.terminate();
     this.shadeReader = undefined;
     // a bake that was out is lost with the worker: the next light asks again, and the main thread bakes it in slices
-    this.coverOut = 0;
-    this.coverNext = undefined;
-    this.coverSent = undefined;
+    this.coverLink.lost();
     this.coverSun = '';
+    this.litMinute = -1;
   }
 
   /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
@@ -2695,40 +2690,31 @@ export class PaintedMount {
     const reader = this.shadeReader;
     if (!reader) return false;
     this.coverJob = undefined;
-    if (this.coverOut) this.coverNext = { m, sx, sy };
-    else this.postCoverBake(reader, m, sx, sy);
+    this.postCover(reader, this.coverLink.ask(m, sx, sy));
     return true;
   }
 
-  private postCoverBake(reader: Worker, m: CoverMasks, sx: number, sy: number): void {
+  private postCover(reader: Worker, post: CoverPost<CoverMasks> | undefined): void {
+    if (!post) return;
     // the masks go once per land (a copy: the main thread's figure reads its own)
-    if (this.coverSent !== m) {
-      reader.postMessage({ t: 'cover-masks', w: m.w, h: m.h, cfg: m.cfg, wood: m.wood, ray: m.ray } satisfies CoverMasksAsk);
-      this.coverSent = m;
-    }
-    this.coverOut = ++this.coverIds;
-    this.coverFor = m;
-    reader.postMessage({ t: 'cover-bake', id: this.coverOut, sx, sy } satisfies CoverBakeAsk);
+    if (post.masks) reader.postMessage({ t: 'cover-masks', w: post.masks.w, h: post.masks.h, cfg: post.masks.cfg, wood: post.masks.wood, ray: post.masks.ray } satisfies CoverMasksAsk);
+    reader.postMessage({ t: 'cover-bake', id: post.bake.id, sx: post.bake.sx, sy: post.bake.sy } satisfies CoverBakeAsk);
   }
 
   /** The worker's bake is back: laid in one step (the old shade shows until now), then the newest ask behind it goes out. */
   private coverBaked(r: CoverBaked): void {
     timed('cover.lay', () => {
-      const m = this.coverFor;
+      const m = this.coverM;
       const tex = this.coverTex;
-      if (r.id === this.coverOut) {
-        this.coverOut = 0;
-        if (m && m === this.coverM && tex) {
-          const ctx = tex.getContext();
-          ctx.clearRect(0, 0, m.w, m.h);
-          ctx.drawImage(r.bitmap, 0, 0);
-          tex.refresh();
-        }
+      const { lay, post } = this.coverLink.answer(r.id, m);
+      if (lay && r.bitmap && m && tex) {
+        const ctx = tex.getContext();
+        ctx.clearRect(0, 0, m.w, m.h);
+        ctx.drawImage(r.bitmap, 0, 0);
+        tex.refresh();
       }
-      r.bitmap.close();
-      const next = this.coverNext;
-      this.coverNext = undefined;
-      if (next && next.m === this.coverM && this.shadeReader) this.postCoverBake(this.shadeReader, next.m, next.sx, next.sy);
+      r.bitmap?.close();
+      if (this.shadeReader) this.postCover(this.shadeReader, post);
     });
   }
 
@@ -3416,7 +3402,7 @@ export class PaintedMount {
   deferredDone(): boolean {
     const st = this.stream;
     if (!st) return true;
-    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.fogNoiseJob || this.laterQ.length) return false;
+    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length) return false;
     if (this.stillState === 'off' || this.stillState === 'loading' || this.coverState === 'off' || this.coverState === 'loading' || this.fogState === 'off' || this.fogState === 'loading') return false;
     if (this.fogState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && !this.fogUnits.get(`${u.ux},${u.uy}`)?.quad) return false;
     if (this.stillState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && this.waterUnits.get(`${u.ux},${u.uy}`)?.tone !== 'in') return false;

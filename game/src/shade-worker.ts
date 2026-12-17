@@ -23,7 +23,8 @@ export interface CoverBakeAsk {
 export interface CoverBaked {
   t: 'cover';
   id: number;
-  bitmap: ImageBitmap;
+  /** none when the worker held no masks for the ask: the job is over all the same */
+  bitmap?: ImageBitmap;
 }
 
 export interface ShadeAsk {
@@ -47,7 +48,10 @@ let coverCanvas: OffscreenCanvas | null = null;
 
 function bakeCover(ask: CoverBakeAsk): void {
   const px = baker.bake(ask.sx, ask.sy);
-  if (!px || !coverCanvas) return;
+  if (!px || !coverCanvas) {
+    self.postMessage({ t: 'cover', id: ask.id } satisfies CoverBaked);
+    return;
+  }
   const c = coverCanvas.getContext('2d');
   if (!c) throw new Error('no 2d context');
   c.putImageData(new ImageData(px as unknown as Uint8ClampedArray<ArrayBuffer>, coverCanvas.width, coverCanvas.height), 0, 0);
