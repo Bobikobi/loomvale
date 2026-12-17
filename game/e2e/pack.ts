@@ -151,8 +151,9 @@ async function main(): Promise<void> {
 
     // the raised ledge was only the road to the fall: the ground is put back, so the pack is seen on the valley as it is
     await page.eval(`window.__game.bundle.map.levels[${DEEP[1]}] = ${JSON.stringify(ledge)}`);
-    // The figure starts two tiles west (the woken town is across the valley) and walks the rest.
-    await page.eval(place([pack.at[0] - 2, pack.at[1]], 'right'));
+    // The figure starts one tile west (the woken town is across the valley) and walks the rest. Two west is the founder's statue, a solid
+    // prop: a figure set down on a closed tile cannot walk out of it once the round foot meets round blockers (#1406), and no player stands there.
+    await page.eval(place([pack.at[0] - 1, pack.at[1]], 'right'));
     await page.waitFor(`${drops}.length === ${COUNT}`, 'the scattered finds to be drawn', 5000);
     await page.eval(`window.__game.world.veil.setVisible(false), 0`);
     // the waits that hold the walk run at the real pace (cdp.ts waitFor, `warp: false`): under E2E_WARP the body crosses tiles
