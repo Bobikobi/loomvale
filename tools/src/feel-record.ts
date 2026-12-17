@@ -377,6 +377,11 @@ export interface RecordOptions {
   anyLoad?: boolean;
   /** wrap the page's systems with clocks for the charter's B6 rows (b6-rows.ts): a few `performance.now()` calls a frame; the log then carries `b6_ms` */
   b6?: boolean;
+  /**
+   * A fixed number of frames in place of a leg in time (the counter gate, counter-gate.ts): she is set down at the scene's place and stands there, nothing walks, and the
+   * recording ends when this many frames are in. A runner that draws one frame a second then costs minutes and no more, and the counts a frame do not depend on the speed.
+   */
+  frames?: number;
   /** how long to wait for the load to fall under the limit before refusing, ms (default `LOAD_WAIT_MS`) */
   loadWaitMs?: number;
   /** a label for the output lines */
@@ -401,6 +406,23 @@ const MAP_READ = `(() => {
   const all = g.world.kitFeet ? g.world.kitFeet(g.session, trunks) : trunks;
   return { rows, discs: all.map((d) => ({ x: d.x, y: d.y, r: d.r })), size: [m.width, m.height] };
 })()`;
+
+/** The fewest frames a fixed-frame recording may ask for: a p90 of fewer is a guess. */
+export const MIN_FRAMES = 30;
+/** Frames drawn before a fixed-frame recording starts: the page's first frames (the pools, the first light, the lazy pictures) are not the steady state. */
+export const WARM_FRAMES = 30;
+/** The longest a fixed-frame recording waits for its frames, ms: a runner at a frame a second needs two minutes for a hundred. */
+export const FRAMES_CAP_MS = 900_000;
+
+/** In the page: resolves after `n` animation frames (or the cap). */
+async function framesPass(page: Pick<Page, 'eval'>, n: number, capMs: number): Promise<void> {
+  await page.eval(`new Promise((ok) => { let k = 0; const end = performance.now() + ${capMs}; const f = () => (++k >= ${n} || performance.now() > end ? ok(k) : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
+}
+
+/** Why a fixed-frame recording is no recording, or undefined: it holds fewer frames than asked. */
+export function framesFault(log: Pick<FeelLog, 'frames'>, asked: number): string | undefined {
+  return log.frames.length >= asked ? undefined : `only ${log.frames.length} of the ${asked} frames asked for came in`;
+}
 
 /** Whether a recording may start (or go on) at this 1-minute load: `anyLoad` always, else only at or under the limit (default `MS_PROOF_LOAD`). */
 export const mayRecord = (load1: number, o: Pick<RecordOptions, 'maxLoad' | 'anyLoad'>): boolean => o.anyLoad === true || load1 <= (o.maxLoad ?? MS_PROOF_LOAD);
@@ -443,6 +465,9 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (software) console.log(`[${label}] software renderer (${renderer}): the frame time is no measure of a player's`);
     await page.eval(openingInPage);
     const walk = new FreeWalk(page, false);
+    const framed = o.frames !== undefined;
+    if (framed && (!Number.isInteger(o.frames) || o.frames! < MIN_FRAMES)) throw new FeelRunError(`frames must be a whole number of at least ${MIN_FRAMES}`);
+    if (!framed) {
     const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
     await mendBridge(page, walk, wakeTile);
     const square = await page.eval<object>(`__e2e.slot('core/town-square')`);
@@ -453,9 +478,15 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       state = await leg(page, walk, square, Date.now() + 60_000, false);
     }
     if (state !== 'ok') throw new FeelRunError(`setup: the walk to the town square ended ${state}`);
+    }
     // a scene that is not the town square: she walks to its place by the opening's own planner (off the clock), so the units on the way are drawn as a player's would be
     const tile = await placeTile(page, scene.place);
-    if (tile) {
+    if (framed) {
+      // a runner that draws a frame a second cannot walk the valley in any time worth waiting: she is set down at the place (the session's own position and the body's), the way a load puts her
+      const at = tile ?? (await page.eval<[number, number]>(`(() => { const s = __e2e.slot('core/town-square'); return [s.x + Math.floor(s.w / 2), s.y + Math.floor(s.h / 2)]; })()`));
+      await page.eval(`(() => { const g = window.__game, t = ${JSON.stringify(at)}; g.session.pos = [t[0], t[1]]; g.session.state.player.at = [t[0], t[1]]; g.world.body.place(t); return 1; })()`);
+      await page.waitFor(`(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, 'the body at the place', 30_000);
+    } else if (tile) {
       let there = await leg(page, walk, { x: tile[0], y: tile[1], w: 1, h: 1 }, Date.now() + 150_000, false);
       for (let again = 0; again < 2 && there !== 'ok'; again++) {
         await walk.closeBox();
@@ -467,42 +498,49 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await settleScene(page, scene);
     await closeBoxes(page);
-    const map = await page.eval<MapRead>(MAP_READ);
-    const open = (tx: number, ty: number): boolean => map.rows[ty]?.[tx] === '1';
-    // the leg starts on the first of a few tiles from where the town square's walk ended (the walk's own tile first, then eastward along the open band) whose middle leaves
-    // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
-    // the same start and the same turning; she then walks there and settles on the tile's middle.
-    const first = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
-    // the cross-valley scene has no band: the planner walks its stops for the whole leg, from where she stands (a fixed start and no turning, so two builds compare)
-    let pick: ReturnType<typeof chooseRoute> | undefined = scene.route === 'cross' ? { x: false, y: false, route: [], blocked: 0 } : undefined;
-    let start: [number, number] = first;
-    let tried = '';
-    for (const [dx, dy] of scene.route === 'cross' ? [] : scene.starts) {
-      const tile: [number, number] = [first[0] + dx, first[1] + dy];
-      if (!open(tile[0], tile[1])) continue;
-      const c = chooseRoute([(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX], open, map.discs);
-      tried += ` ${tile.join(',')}:${(c.blocked * 100).toFixed(0)}%`;
-      if (!pick || c.blocked < pick.blocked - 1e-9) {
-        pick = c;
-        start = tile;
+    // the route's start and turning (the counter gate stands where it is set down, with no route)
+    let pick: ReturnType<typeof chooseRoute> | undefined = framed ? { x: false, y: false, route: [], blocked: 0 } : undefined;
+    let start: [number, number] = [0, 0];
+    if (!framed) {
+      const map = await page.eval<MapRead>(MAP_READ);
+      const open = (tx: number, ty: number): boolean => map.rows[ty]?.[tx] === '1';
+      // the leg starts on the first of a few tiles from where the town square's walk ended (the walk's own tile first, then eastward along the open band) whose middle leaves
+      // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
+      // the same start and the same turning; she then walks there and settles on the tile's middle.
+      const first = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
+      // the cross-valley scene has no band: the planner walks its stops for the whole leg, from where she stands (a fixed start and no turning, so two builds compare)
+      pick = scene.route === 'cross' ? { x: false, y: false, route: [], blocked: 0 } : undefined;
+      start = first;
+      let tried = '';
+      for (const [dx, dy] of scene.route === 'cross' ? [] : scene.starts) {
+        const tile: [number, number] = [first[0] + dx, first[1] + dy];
+        if (!open(tile[0], tile[1])) continue;
+        const c = chooseRoute([(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX], open, map.discs);
+        tried += ` ${tile.join(',')}:${(c.blocked * 100).toFixed(0)}%`;
+        if (!pick || c.blocked < pick.blocked - 1e-9) {
+          pick = c;
+          start = tile;
+        }
+        if (c.blocked <= scene.max_blocked) break;
       }
-      if (c.blocked <= scene.max_blocked) break;
-    }
-    if (!pick || pick.blocked > scene.max_blocked) throw new FeelRunError(`no free ground for the route near the ${scene.name} place (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
-    // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
-    for (let attempt = 0; scene.route === 'band'; attempt++) {
+      if (!pick || pick.blocked > scene.max_blocked) throw new FeelRunError(`no free ground for the route near the ${scene.name} place (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
+      // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
+      for (let attempt = 0; scene.route === 'band'; attempt++) {
+        await clearWindows(page, walk);
+        await walk.holdTo(start, 'the route start', 8_000);
+        await walk.release();
+        const at = await page.eval<[number, number]>('__e2e.state().pos');
+        if (at[0] === start[0] && at[1] === start[1]) break;
+        if (attempt >= 3) throw new FeelRunError(`the walk to the route start ${start.join(',')} ended on ${at.join(',')}`);
+      }
       await clearWindows(page, walk);
-      await walk.holdTo(start, 'the route start', 8_000);
-      await walk.release();
-      const at = await page.eval<[number, number]>('__e2e.state().pos');
-      if (at[0] === start[0] && at[1] === start[1]) break;
-      if (attempt >= 3) throw new FeelRunError(`the walk to the route start ${start.join(',')} ended on ${at.join(',')}`);
+      if (scene.route === 'band') await settleOn(walk, await walk.feet());
+      await clearWindows(page, walk);
     }
-    await clearWindows(page, walk);
-    if (scene.route === 'band') await settleOn(walk, await walk.feet());
-    await clearWindows(page, walk);
-    console.log(`[${label}] scene ${scene.name}: ${scene.route === 'cross' ? `a walk across the valley from tile ${start.join(',')}` : `route from tile ${start.join(',')}${pick.x ? ' mirrored in x' : ''}${pick.y ? ' mirrored in y' : ''} (${(pick.blocked * 100).toFixed(0)}% blocked)`}, ${renderer}, warm-up ${WARMUP_MS / 1000} s`);
-    await sleep(WARMUP_MS);
+    if (!pick) throw new FeelRunError('no route was picked');
+    console.log(`[${label}] scene ${scene.name}: ${scene.route === 'cross' ? `a walk across the valley from tile ${start.join(',')}` : `route from tile ${start.join(',')}${pick.x ? ' mirrored in x' : ''}${pick.y ? ' mirrored in y' : ''} (${(pick.blocked * 100).toFixed(0)}% blocked)`}, ${renderer}, warm-up ${framed ? `${WARM_FRAMES} frames` : `${WARMUP_MS / 1000} s`}`);
+    if (framed) await framesPass(page, WARM_FRAMES, 600_000);
+    else await sleep(WARMUP_MS);
     await clearWindows(page, walk);
     // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
     if (!mayRecord(loadavg()[0]!, o)) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over ${limit}, during the setup: not measured`);
@@ -522,7 +560,10 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
     const crossLegs: string[] = [];
-    if (scene.route === 'cross') {
+    if (framed) {
+      // nothing walks: the frames come in, one a rAF each, as fast or slow as the machine draws them
+      await page.waitFor(`window.__feel.t.length >= ${o.frames}`, `${o.frames} frames recorded`, FRAMES_CAP_MS);
+    } else if (scene.route === 'cross') {
       // the planner walks the valley's own stops until the leg's time is up (the opening e2e's and perf:valley's route), the keys it presses logged by the page like any other
       const stops = await page.eval<{ to: string; rect: object; enter: boolean }[]>(`(() => ${JSON.stringify(CROSS_STOPS)}.map((id) => { const s = __e2e.slot(id); return { to: id, rect: id === 'core/camp' ? { x: s.x + 2, y: s.y + 2, w: 1, h: 1 } : s, enter: id === 'core/town-square' }; }))()`);
       const deadline = begin + scene.leg_ms;
@@ -551,7 +592,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       }
     }
     const rest = begin + scene.leg_ms - Date.now();
-    if (rest > 0) await sleep(rest);
+    if (!framed && rest > 0) await sleep(rest);
     const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
     if (clocked) {
@@ -564,12 +605,12 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       }
     }
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
-    const noStand = standFault(cap);
+    const noStand = framed ? undefined : standFault(cap);
     if (noStand) throw new FeelRunError(noStand);
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
     const load = Math.max(load1, loadavg()[0]!);
     const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name, power: powerSource() });
-    const fault = scene.route === 'cross' ? crossFault(log, scene.leg_ms, log.pace_art_px_per_s, crossLegs) : routeFault(log, pick.route, scene.leg_ms);
+    const fault = framed ? framesFault(log, o.frames!) : scene.route === 'cross' ? crossFault(log, scene.leg_ms, log.pace_art_px_per_s, crossLegs) : routeFault(log, pick.route, scene.leg_ms);
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
