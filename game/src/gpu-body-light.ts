@@ -1,0 +1,420 @@
+/**
+ * SPIKE (track #1204, depth-light, 17.12; no pull request): a body's night-pool texels lit in a fragment shader from the same sheet, normal map, lights and colour tables the
+ * CPU fill reads (pool-casters.ts rasterCaster, readyLights, lightBody, casterTexel, kneeTexel), so the CPU fill can be checked texel by texel against it. Bodies with no
+ * window's own light, no glow, no glass and no rim (her, a walker); the knee without the evening's grade. Runs in its own WebGL2 context; `?gpuspike=1`.
+ */
+import { CASTER_LIGHT } from './light';
+import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
+import { KNEE } from './pool-casters';
+import { SQUASH } from './ring';
+
+const MAX_LIGHTS = 8;
+const TAP_AT = [0.15, 0.5, 0.85] as const;
+
+const VS = `#version 300 es
+in vec2 p;
+void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+
+/** One texel of the body: its mask, relief normal and palest colour from the sheet (rasterCaster), then its share of the lights (lightCaster), coloured (casterTexel) and held under white (kneeTexel). */
+const FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+precision highp isampler2D;
+uniform usampler2D uAlpha;  // aw x ah, the sheet's alpha
+uniform usampler2D uNormal; // nw x nh RGBA
+uniform usampler2D uColour; // aw x ah RGB, the sheet's colours as coloursOf lists them
+uniform isampler2D uCol;    // w x 3: the sheet column under texel column i at tap t, -1 off the body
+uniform isampler2D uRow;    // h x 3
+uniform sampler2D uTable;   // per light (row), its smooth level at every quarter art px
+uniform usampler2D uLut;    // per light (row), its colour per 1/255 of a share
+uniform sampler2D uSum;     // 1 x 1: the body's sum of top and of share (pass 2)
+uniform int uPass;          // 1: share and top; 2: the texel
+uniform ivec2 uOrigin;      // the raster's corner, art px of the land
+uniform ivec2 uSize;
+uniform int uFoot;
+uniform bool uLying;
+uniform bool uFlip;
+uniform bool uFull;
+uniform ivec2 uA;           // aw, ah
+uniform ivec2 uN;           // nw, nh
+uniform bool uHasColour;
+uniform int uLights;
+uniform vec4 uL[${MAX_LIGHTS}];   // x, y, gx, gy
+uniform vec4 uL2[${MAX_LIGHTS}];  // gh, dc, mean, table length
+uniform float uLutMax;
+uniform vec3 uBase;
+uniform float uPasses;
+uniform vec4 uT;            // relief, gain, low, high
+uniform vec2 uFo;           // foLow, foHigh
+out vec4 o;
+
+float jsRound(float x) { return floor(x + 0.5); }
+
+int under(int i, int j, int a, int b) {
+  int px = texelFetch(uCol, ivec2(i, a), 0).r;
+  int py = texelFetch(uRow, ivec2(j, b), 0).r;
+  if (px < 0 || py < 0) return -1;
+  if (texelFetch(uAlpha, ivec2(px, py), 0).r < 128u) return -1;
+  return py * uA.x + px;
+}
+
+float lift(float byte) { return pow(1.0 + byte / 255.0, uPasses); }
+float backLift(float l, float k) { return min(255.0, max(0.0, jsRound(255.0 * (pow(max(1.0, l * k), 1.0 / uPasses) - 1.0)))); }
+
+void main() {
+  int i = int(gl_FragCoord.x);
+  int j = int(gl_FragCoord.y);
+  int at = under(i, j, 1, 1);
+  if (at < 0) at = under(i, j, 0, 0);
+  if (at < 0) at = under(i, j, 2, 0);
+  if (at < 0) at = under(i, j, 0, 2);
+  if (at < 0) at = under(i, j, 2, 2);
+  if (at < 0) { o = vec4(0.0); return; }
+  int px = at % uA.x;
+  int py = at / uA.x;
+  int nx = min(uN.x - 1, uFull ? px : px >> 1);
+  int ny = min(uN.y - 1, uFull ? py : py >> 1);
+  uvec4 nm = texelFetch(uNormal, ivec2(nx, ny), 0);
+  vec3 n = vec3(float(nm.r), float(nm.g), float(nm.b)) / 127.5 - 1.0;
+  if (uFlip) n.x = -n.x;
+  // the night's relief normal (reliefOf)
+  vec3 rn = vec3(n.x * uT.x, n.y * uT.x, n.z);
+  float rl = length(rn);
+  rn = rl > 0.0 ? rn / rl : rn;
+  float sx = float(uOrigin.x + i);
+  float sy = float(uOrigin.y + j);
+  float foot = float(uFoot);
+  float levels[${MAX_LIGHTS}];
+  float top = 0.0;
+  float wsum = 0.0;
+  float ssum = 0.0;
+  for (int l = 0; l < ${MAX_LIGHTS}; l++) {
+    levels[l] = 0.0;
+    if (l >= uLights) break;
+    vec4 L = uL[l];
+    vec4 L2 = uL2[l];
+    float dx = sx + 0.5 - L.x;
+    float ground = uLying ? (sy + 0.5 - L.y) / ${SQUASH.toFixed(6)} : (foot - L.y) / ${SQUASH.toFixed(6)} + (sy + 0.5 - foot);
+    float q = jsRound(sqrt(dx * dx + ground * ground) * 4.0);
+    float lev = q < L2.w ? texelFetch(uTable, ivec2(int(q), l), 0).r : 0.0;
+    levels[l] = lev;
+    if (lev <= 0.0) continue;
+    // shadeOf: a half Lambert times the fall-off across the body
+    float lx = L.z - sx;
+    float ly = uLying ? sy - L.w : L2.x - (foot - sy);
+    float lz = uLying ? L2.x : L.w - foot;
+    float d = sqrt(lx * lx + ly * ly + lz * lz);
+    if (d == 0.0) d = 1.0;
+    float qq = L2.y / d;
+    float fo = max(uFo.x, min(uFo.y, qq * qq));
+    float shade = fo * (0.5 + 0.5 * ((rn.x * lx + rn.y * ly + rn.z * lz) / d));
+    top = max(top, lev);
+    wsum += lev * L2.z;
+    ssum += lev * shade;
+  }
+  float share = wsum <= 1e-6 ? top : top * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum / wsum - 1.0)));
+  if (uPass == 1) { o = vec4(top, share, 0.0, 1.0); return; }
+  vec4 sum = texelFetch(uSum, ivec2(0, 0), 0);
+  if (sum.y > 1e-6 && abs(sum.x - sum.y) > 1e-9) share *= sum.x / sum.y;
+  // casterTexel: every light at its own level, turned as the share turns the brightest, the brightest per channel
+  if (top <= 0.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  float turn = share / top;
+  uvec3 c = uvec3(0u);
+  for (int l = 0; l < ${MAX_LIGHTS}; l++) {
+    if (l >= uLights) break;
+    float lev = levels[l];
+    if (lev <= 0.0) continue;
+    int qi = int(jsRound(min(uLutMax, lev * turn) * 255.0));
+    c = max(c, texelFetch(uLut, ivec2(qi, l), 0).rgb);
+  }
+  vec3 t = vec3(c);
+  if (uHasColour) {
+    // the palest of the sheet's pixels the texel shows, then the knee (kneeTexel, no grade)
+    vec3 pc = vec3(texelFetch(uColour, ivec2(px, py), 0).rgb);
+    for (int e = 0; e < 4; e++) {
+      int a = e == 1 || e == 3 ? 2 : 0;
+      int b = e >= 2 ? 2 : 0;
+      int u = under(i, j, a, b);
+      if (u < 0) continue;
+      pc = max(pc, vec3(texelFetch(uColour, ivec2(u % uA.x, u / uA.x), 0).rgb));
+    }
+    pc /= 255.0;
+    vec3 l3 = vec3(lift(t.r), lift(t.g), lift(t.b));
+    vec3 p3 = pc * uBase * l3;
+    float m = max(p3.r, max(p3.g, p3.b));
+    if (m > ${KNEE.from.toFixed(6)}) {
+      float room = ${(KNEE.top - KNEE.from).toFixed(6)};
+      float want = ${KNEE.from.toFixed(6)} + room * (1.0 - exp(-(m - ${KNEE.from.toFixed(6)}) / room));
+      float k = want / m;
+      t = vec3(backLift(l3.r, k), backLift(l3.g, k), backLift(l3.b, k));
+    }
+  }
+  o = vec4(t / 255.0, 1.0);
+}`;
+
+/** The body's sums over its texels (lightBody: its mean lift held to the mean pool level). */
+const SUM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uPart;
+uniform ivec2 uSize;
+out vec4 o;
+void main() {
+  float a = 0.0;
+  float b = 0.0;
+  for (int j = 0; j < uSize.y; j++) for (int i = 0; i < uSize.x; i++) { vec4 v = texelFetch(uPart, ivec2(i, j), 0); a += v.r; b += v.g; }
+  o = vec4(a, b, 0.0, 1.0);
+}`;
+
+export interface SpikeResult {
+  /** texels compared (lit by the CPU), the most any channel differs, and how many differ by more than 2 levels */
+  compared: number;
+  maxDiff: number;
+  over2: number;
+  /** texels the GPU lit that the CPU left clear (what stands in front: the covers), and the other way (a mask fault) */
+  gpuOnly: number;
+  cpuOnly: number;
+  /** ms of the GPU path on the main thread (uploads and calls), and the GPU's own ms when the timer query answers */
+  cpuMs: number;
+  gpuMs?: number;
+}
+
+type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
+
+export class GpuBodyLight {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly main: Prog;
+  private readonly sum: Prog;
+  private readonly sheets = new WeakMap<SheetMaps, { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture }>();
+  private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private pending: { q: WebGLQuery; at: number }[] = [];
+  readonly gpuMs: number[] = [];
+
+  constructor() {
+    const gl = document.createElement('canvas').getContext('webgl2', { antialias: false, premultipliedAlpha: false });
+    if (!gl) throw new Error('gpu spike: no webgl2');
+    this.gl = gl;
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('gpu spike: no float targets');
+    this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+    this.main = this.program(FS);
+    this.sum = this.program(SUM_FS);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+  }
+
+  private program(fs: string): Prog {
+    const gl = this.gl;
+    const sh = (type: number, src: string) => {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`gpu spike shader: ${gl.getShaderInfoLog(s)}`);
+      return s;
+    };
+    const p = gl.createProgram()!;
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'p');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`gpu spike link: ${gl.getProgramInfoLog(p)}`);
+    return { p, u: new Map() };
+  }
+
+  private loc(pr: Prog, name: string): WebGLUniformLocation | null {
+    if (!pr.u.has(name)) pr.u.set(name, this.gl.getUniformLocation(pr.p, name));
+    return pr.u.get(name)!;
+  }
+
+  private tex(unit: number, internal: number, format: number, type: number, w: number, h: number, data: ArrayBufferView | null, reuse?: WebGLTexture): WebGLTexture {
+    const gl = this.gl;
+    const t = reuse ?? gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+    return t;
+  }
+
+  /** The sheet's pictures as the shader reads them, uploaded once a sheet. */
+  private sheetOf(maps: SheetMaps): { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture } {
+    let s = this.sheets.get(maps);
+    if (s) return s;
+    const gl = this.gl;
+    const alpha = this.tex(0, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, maps.alpha);
+    const normal = this.tex(0, gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, maps.nw, maps.nh, new Uint8Array(maps.normal.buffer, maps.normal.byteOffset, maps.nw * maps.nh * 4));
+    let colour: WebGLTexture | undefined;
+    if (maps.colours) {
+      const n = maps.aw * maps.ah;
+      const rgb = new Uint8Array(n * 3);
+      const { idx, pal } = maps.colours;
+      for (let k = 0; k < n; k++) rgb.set(pal.subarray(idx[k]! * 3, idx[k]! * 3 + 3), k * 3);
+      colour = this.tex(0, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, rgb);
+    }
+    s = { alpha, normal, colour };
+    this.sheets.set(maps, s);
+    return s;
+  }
+
+  /**
+   * Lights the body `v` of sheet `maps` as the CPU fill did (`r` its raster before the covers, `ready` its lights from readyLights, `luts` the lights' colour tables, `base` the
+   * knee's night light) and compares with the CPU's texels `cpu` (`stride` a row). Only lights that are not a body's own (no window, no post) are supported.
+   */
+  check(v: CasterView, maps: SheetMaps, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], lutMax: number, base: readonly number[], passes: number, art: number, landOx: number, landOy: number, cpu: Uint32Array, stride: number): SpikeResult | undefined {
+    if (ready.length > MAX_LIGHTS || ready.some((l) => l.own) || maps.glow || maps.glass || maps.full) return undefined;
+    const t0 = performance.now();
+    const gl = this.gl;
+    const { w, h } = r;
+    // the sheet's column and row under each texel's taps (rasterCaster's tables, worked out here the same way)
+    const col = new Int32Array(w * 3);
+    for (let i = 0; i < w; i++)
+      for (let t = 0; t < 3; t++) {
+        let fu = (landOx + (r.x + i + TAP_AT[t]!) / art - v.bx) / v.bw;
+        if (v.flipX) fu = 1 - fu;
+        const px = Math.floor(v.cutX + fu * v.cutW);
+        col[t * w + i] = fu < 0 || fu >= 1 || px < 0 || px >= maps.aw ? -1 : px;
+      }
+    const row = new Int32Array(h * 3);
+    for (let j = 0; j < h; j++)
+      for (let t = 0; t < 3; t++) {
+        const fv = (landOy + (r.y + j + TAP_AT[t]!) / art - v.by) / v.bh;
+        const py = Math.floor(v.cutY + fv * v.cutH);
+        row[t * h + j] = fv < 0 || fv >= 1 || py < 0 || py >= maps.ah ? -1 : py;
+      }
+    const sheet = this.sheetOf(maps);
+    const tCol = this.tex(3, gl.R32I, gl.RED_INTEGER, gl.INT, w, 3, col);
+    const tRow = this.tex(4, gl.R32I, gl.RED_INTEGER, gl.INT, h, 3, row);
+    const tl = Math.max(...ready.map((l) => l.table.length));
+    const table = new Float32Array(tl * ready.length);
+    ready.forEach((l, k) => table.set(l.table, k * tl));
+    const tTable = this.tex(5, gl.R32F, gl.RED, gl.FLOAT, tl, ready.length, table);
+    const ln = luts[0]!.length / 3;
+    const lut = new Uint8Array(ln * 3 * ready.length);
+    luts.forEach((l, k) => lut.set(l, k * ln * 3));
+    const tLut = this.tex(6, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, ln, ready.length, lut);
+    const tPart = this.tex(7, gl.RG32F, gl.RG, gl.FLOAT, w, h, null);
+    const tSum = this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, 1, null);
+    const tOut = this.tex(9, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, w, h, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sheet.alpha);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, sheet.normal);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, sheet.colour ?? sheet.alpha);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const q = this.timer ? gl.createQuery() : null;
+    if (q && this.timer) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, q);
+    const m = this.main;
+    gl.useProgram(m.p);
+    const T = CASTER_LIGHT;
+    const i1 = (n: string, a: number) => gl.uniform1i(this.loc(m, n), a);
+    i1('uAlpha', 0);
+    i1('uNormal', 1);
+    i1('uColour', 2);
+    i1('uCol', 3);
+    i1('uRow', 4);
+    i1('uTable', 5);
+    i1('uLut', 6);
+    i1('uSum', 8);
+    gl.uniform2i(this.loc(m, 'uOrigin'), r.x, r.y);
+    gl.uniform2i(this.loc(m, 'uSize'), w, h);
+    i1('uFoot', r.foot);
+    i1('uLying', r.lying ? 1 : 0);
+    i1('uFlip', v.flipX ? 1 : 0);
+    i1('uFull', maps.full ? 1 : 0);
+    gl.uniform2i(this.loc(m, 'uA'), maps.aw, maps.ah);
+    gl.uniform2i(this.loc(m, 'uN'), maps.nw, maps.nh);
+    i1('uHasColour', maps.colours ? 1 : 0);
+    i1('uLights', ready.length);
+    const L = new Float32Array(MAX_LIGHTS * 4);
+    const L2 = new Float32Array(MAX_LIGHTS * 4);
+    ready.forEach((l, k) => {
+      L.set([l.x, l.y, l.gx, l.gy], k * 4);
+      L2.set([l.gh, l.dc, l.mean, l.table.length], k * 4);
+    });
+    gl.uniform4fv(this.loc(m, 'uL'), L);
+    gl.uniform4fv(this.loc(m, 'uL2'), L2);
+    gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
+    gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
+    gl.uniform1f(this.loc(m, 'uPasses'), passes);
+    gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
+    gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
+    gl.viewport(0, 0, w, h);
+    // pass 1: each texel's top and share
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
+    i1('uPass', 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // the body's sums
+    gl.useProgram(this.sum.p);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, tPart);
+    gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
+    gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
+    gl.viewport(0, 0, 1, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // pass 2: the texel
+    gl.useProgram(m.p);
+    gl.activeTexture(gl.TEXTURE8);
+    gl.bindTexture(gl.TEXTURE_2D, tSum);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tOut, 0);
+    gl.viewport(0, 0, w, h);
+    i1('uPass', 2);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (q && this.timer) {
+      gl.endQuery(this.timer.TIME_ELAPSED_EXT);
+      this.pending.push({ q, at: 0 });
+    }
+    const cpuMs = performance.now() - t0;
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    for (const t of [tCol, tRow, tTable, tLut, tPart, tSum, tOut]) gl.deleteTexture(t);
+    this.harvest();
+    // compare: the CPU's texel (0xAABBGGRR) against the GPU's bytes
+    let compared = 0;
+    let maxDiff = 0;
+    let over2 = 0;
+    let gpuOnly = 0;
+    let cpuOnly = 0;
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const c = cpu[j * stride + i]!;
+        const g = (j * w + i) * 4;
+        const gOn = px[g + 3]! > 0;
+        if (!c) {
+          if (gOn) gpuOnly++;
+          continue;
+        }
+        if (!gOn) {
+          cpuOnly++;
+          continue;
+        }
+        compared++;
+        const d = Math.max(Math.abs((c & 0xff) - px[g]!), Math.abs(((c >>> 8) & 0xff) - px[g + 1]!), Math.abs(((c >>> 16) & 0xff) - px[g + 2]!));
+        if (d > maxDiff) maxDiff = d;
+        if (d > 2) over2++;
+      }
+    return { compared, maxDiff, over2, gpuOnly, cpuOnly, cpuMs };
+  }
+
+  /** The timer queries that have answered. */
+  private harvest(): void {
+    const gl = this.gl;
+    if (!this.timer) return;
+    const disjoint = gl.getParameter(this.timer.GPU_DISJOINT_EXT) as boolean;
+    this.pending = this.pending.filter(({ q }) => {
+      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return true;
+      if (!disjoint) this.gpuMs.push((gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6);
+      gl.deleteQuery(q);
+      return false;
+    });
+  }
+}

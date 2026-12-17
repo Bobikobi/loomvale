@@ -20,11 +20,12 @@
 import * as Phaser from 'phaser';
 
 import { sunKey } from './cast';
+import { GpuBodyLight } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
+import { type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, type ReadyLight, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -214,6 +215,8 @@ const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
 const STEADY_FILLS = 2;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
 const LIFT = liftTable(PAINTED_POOL.passes);
+/** SPIKE: `?gpuspike=1` checks her texels against the shader (gpu-body-light.ts) */
+const SPIKE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('gpuspike') === '1';
 /** What a share of her shadow leaves of each texel byte's added light (pool-casters.ts shadeLut). */
 const SHADE = shadeLut(PAINTED_POOL.passes);
 /** how many shadows the pool keeps made (herShadesOf): every standing piece of a view, from two lights each, with room */
@@ -791,6 +794,12 @@ export class PaintedPool {
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
   private fillCaster(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[] = []): CasterTex | undefined {
+    const spikeT0 = SPIKE && cs.her ? performance.now() : 0;
+    const made = this.fillCasterCpu(c, cs, place, lightsKey, lights, luts, base, top, landOx, landOy, shades, spikeT0);
+    return made;
+  }
+
+  private fillCasterCpu(c: number, cs: PoolCaster, place: string, lightsKey: string, lights: readonly CasterLight[], luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[], spikeT0: number): CasterTex | undefined {
     // a body whose frame, place, covers and lights are as they were keeps its texture: the pool is drawn again when any one body moves or a flame steps, not each body
     const shown = this.shownOf(cs, place, lightsKey);
     const had = this.casterTex[c];
@@ -850,7 +859,43 @@ export class PaintedPool {
     }
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
+    if (spikeT0 && this.spike.cpuFillMs.length < 5000) this.spike.cpuFillMs.push(performance.now() - spikeT0);
+    if (cs.her && SPIKE) this.spikeCheck(cs, r, ready, luts, cs.drawn ? WHITE : base, top, landOx, landOy, out, ct.w);
     return ct;
+  }
+
+  /** SPIKE (?gpuspike=1): her texels lit again in a shader and compared with the CPU's (gpu-body-light.ts); the tally on `spike`. */
+  readonly spike = { fills: 0, checked: 0, skipped: 0, graded: 0, compared: 0, maxDiff: 0, over2: 0, gpuOnly: 0, cpuOnly: 0, cpuFillMs: [] as number[], gpuCpuMs: [] as number[], error: '' };
+  private gpu: GpuBodyLight | undefined;
+  private spikeCheck(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], kneeBase: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, out: Uint32Array, stride: number): void {
+    const s = this.spike;
+    s.fills++;
+    if (top) {
+      s.graded++;
+      return;
+    }
+    try {
+      this.gpu ??= new GpuBodyLight();
+      const res = this.gpu.check(cs.view, cs.maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, landOx, landOy, out, stride);
+      if (!res) {
+        s.skipped++;
+        return;
+      }
+      s.checked++;
+      s.compared += res.compared;
+      s.maxDiff = Math.max(s.maxDiff, res.maxDiff);
+      s.over2 += res.over2;
+      s.gpuOnly += res.gpuOnly;
+      s.cpuOnly += res.cpuOnly;
+      if (s.gpuCpuMs.length < 5000) s.gpuCpuMs.push(res.cpuMs);
+    } catch (e) {
+      s.error = String(e);
+    }
+  }
+
+  /** SPIKE: the GPU's own ms per check, as the timer queries answer */
+  spikeGpuMs(): number[] {
+    return this.gpu?.gpuMs ?? [];
   }
 
   destroy(): void {
