@@ -56,13 +56,17 @@ async function main(): Promise<void> {
       try {
         await page.goto(`${remote ?? local?.url ?? ''}?debug&rich=none`);
         await page.waitFor(`!!document.querySelector('#game canvas') && !!window.__game && !!window.__game.world`, 'the world scene', 30_000);
-        const seen = await page.eval<{ w: number; h: number; zoom: number }>(
-          `({ w: document.querySelector('#game canvas').width, h: document.querySelector('#game canvas').height, zoom: __game.world.cameras.main.zoom })`,
+        // The zoom the page itself asks for at this screen: the painted valley's own camera rule (painted.zoom, the camera by screen, #1151) where the page is
+        // painted (a GPU run builds it; CI's classic page is not), 12 on the classic page. The test reads the rule's answer and pins no new number.
+        const seen = await page.eval<{ w: number; h: number; zoom: number; want: number; painted: boolean }>(
+          `(() => { const c = document.querySelector('#game canvas'), g = __game, ratio = c.width / c.getBoundingClientRect().width;
+            return { w: c.width, h: c.height, zoom: g.world.cameras.main.zoom, painted: !!g.painted,
+              want: g.painted ? g.painted.zoom({ cssHeight: c.height / ratio, deviceRatio: ratio }) : 12 }; })()`,
         );
         // Re-pinned for the same 3x phone on its side: the canvas axes swap; the zoom stays 12 because the step reads the shorter side.
         if (seen.w !== 2532 || seen.h !== 1170) throw new Error(`canvas is ${seen.w}x${seen.h}, expected 2532x1170 device pixels`);
-        if (seen.zoom !== 12) throw new Error(`camera zoom is ${seen.zoom}, expected 12 (k=2, 1.5 times closer)`);
-        console.log(`camera: canvas ${seen.w}x${seen.h}, zoom ${seen.zoom}`);
+        if (seen.zoom !== seen.want) throw new Error(`camera zoom is ${seen.zoom}, expected ${seen.want} (${seen.painted ? 'the painted valley\'s camera rule' : 'classic: k=2, 1.5 times closer'})`);
+        console.log(`camera: canvas ${seen.w}x${seen.h}, zoom ${seen.zoom}${seen.painted ? ' (painted)' : ''}`);
         if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
       } finally {
         page.close();
