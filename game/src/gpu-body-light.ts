@@ -158,11 +158,17 @@ const SUM_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uPart;
 uniform ivec2 uSize;
+uniform int uRows;  // 1: each row's sum into a 1 x h column; 0: the column's sum into 1 x 1
 out vec4 o;
 void main() {
   float a = 0.0;
   float b = 0.0;
-  for (int j = 0; j < uSize.y; j++) for (int i = 0; i < uSize.x; i++) { vec4 v = texelFetch(uPart, ivec2(i, j), 0); a += v.r; b += v.g; }
+  if (uRows == 1) {
+    int j = int(gl_FragCoord.y);
+    for (int i = 0; i < uSize.x; i++) { vec4 v = texelFetch(uPart, ivec2(i, j), 0); a += v.r; b += v.g; }
+  } else {
+    for (int j = 0; j < uSize.y; j++) { vec4 v = texelFetch(uPart, ivec2(0, j), 0); a += v.r; b += v.g; }
+  }
   o = vec4(a, b, 0.0, 1.0);
 }`;
 
@@ -297,6 +303,7 @@ export class GpuBodyLight {
     const tLut = this.tex(6, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, ln, ready.length, lut);
     const tPart = this.tex(7, gl.RG32F, gl.RG, gl.FLOAT, w, h, null);
     const tSum = this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, 1, null);
+    const tRows = this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, h, null);
     const tOut = this.tex(9, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, w, h, null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, sheet.alpha);
@@ -350,13 +357,19 @@ export class GpuBodyLight {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
     i1('uPass', 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    // the body's sums
+    // the body's sums: each row's into a column (h texels at once), then the column's
     gl.useProgram(this.sum.p);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
-    gl.activeTexture(gl.TEXTURE7);
-    gl.bindTexture(gl.TEXTURE_2D, tPart);
     gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
     gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRows, 0);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, tPart);
+    gl.uniform1i(this.loc(this.sum, 'uRows'), 1);
+    gl.viewport(0, 0, 1, h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
+    gl.bindTexture(gl.TEXTURE_2D, tRows);
+    gl.uniform1i(this.loc(this.sum, 'uRows'), 0);
     gl.viewport(0, 0, 1, 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // pass 2: the texel
@@ -376,7 +389,7 @@ export class GpuBodyLight {
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(fb);
-    for (const t of [tCol, tRow, tTable, tLut, tPart, tSum, tOut]) gl.deleteTexture(t);
+    for (const t of [tCol, tRow, tTable, tLut, tPart, tRows, tSum, tOut]) gl.deleteTexture(t);
     this.harvest();
     // compare: the CPU's texel (0xAABBGGRR) against the GPU's bytes
     let compared = 0;

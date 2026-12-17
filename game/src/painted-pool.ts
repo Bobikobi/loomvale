@@ -832,7 +832,11 @@ export class PaintedPool {
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
     // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
     const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
-    if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
+    if (cs.covers?.length) {
+      const gone = coverCaster(r, cs.covers, ART, landOx, landOy);
+      this.counters.covered += gone;
+      if (cs.her && SPIKE) this.spike.herCovered += gone;
+    }
     const out = ct.u32;
     out.fill(0);
     const n = lights.length;
@@ -865,7 +869,7 @@ export class PaintedPool {
   }
 
   /** SPIKE (?gpuspike=1): her texels lit again in a shader and compared with the CPU's (gpu-body-light.ts); the tally on `spike`. */
-  readonly spike = { fills: 0, checked: 0, skipped: 0, graded: 0, compared: 0, maxDiff: 0, over2: 0, gpuOnly: 0, cpuOnly: 0, cpuFillMs: [] as number[], gpuCpuMs: [] as number[], error: '' };
+  readonly spike = { fills: 0, checked: 0, skipped: 0, graded: 0, compared: 0, maxDiff: 0, over2: 0, gpuOnly: 0, cpuOnly: 0, herCovered: 0, cpuFillMs: [] as number[], gpuCpuMs: [] as number[], error: '' };
   private gpu: GpuBodyLight | undefined;
   private spikeCheck(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], kneeBase: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, out: Uint32Array, stride: number): void {
     const s = this.spike;
