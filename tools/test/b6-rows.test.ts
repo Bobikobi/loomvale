@@ -50,7 +50,7 @@ function runClocks(burn: Record<string, number>, frames: number, gl?: object): {
     (P as { stepWind: () => void }).stepWind();
     clock += burn.rest ?? 0;
   };
-  const G: Record<string, unknown> = { loop: { callback: step } };
+  const G: { loop: { callback: () => void }; renderer?: { gl: object } } = { loop: { callback: step } };
   if (gl) G.renderer = { gl };
   const ctx: Record<string, unknown> = { performance: { now: () => clock }, __game: { world: W, game: G, painted: P } };
   ctx.window = ctx;
