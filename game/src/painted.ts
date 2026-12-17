@@ -111,6 +111,13 @@ type BandGL = {
   createTextureFromSource?(source: null, w: number, h: number, scaleMode: number, forceClamp?: boolean, flipY?: boolean): BandTex;
 };
 /** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
+/** The part of the engine's mask filter the see-through masks reach: the picture it draws the mask into (a texture and a framebuffer it makes on its first draw), and whether it draws it again. */
+type MaskCtl = { _dynamicTexture: Phaser.Textures.DynamicTexture | null; autoUpdate: boolean; needsUpdate: boolean };
+/** The see-through masks' textures kept for the next mask of the size: of one size at most what fits SEE_TEX_SIZE_BYTES (and SEE_TEX_MAX, and at least 2), and SEE_TEX_BYTES in all (a crown's bucket is 128 px steps: a 256 x 384 texture is 0.4 MB). A walk drops and takes a dozen small masks in a window, so the cap of a small size is high. */
+const SEE_TEX_MAX = 16;
+const SEE_TEX_SIZE_BYTES = 1024 * 1024;
+const SEE_TEX_BYTES = 24 * 1024 * 1024;
+const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
 type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
 /**
@@ -1054,7 +1061,11 @@ export class PaintedMount {
   private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; on: Map<Phaser.GameObjects.Sprite, unknown> };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number }>();
+  /** The see-through masks' own textures, parked by size when a mask drops and made ahead at idle: no texture or framebuffer is made, or destroyed, in the walk's frame (a framebuffer made on first use stalled the frame 8 to 38 ms). */
+  private seeTexPool = new Map<string, Phaser.Textures.DynamicTexture[]>();
+  private seeTexBytes = 0;
+  private seeTexQ: [number, number, number][] | undefined;
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
@@ -4414,6 +4425,7 @@ export class PaintedMount {
       ['fognoise', () => this.stepFogNoise()],
       ['light', () => this.applyLight()],
       ['warm', () => this.stepPoolWarm()],
+      ['seetex', () => this.stepSeeTexWarm()],
     ];
     for (const [name, fn] of items) {
       if (performance.now() - t0 >= limit) break;
@@ -5342,7 +5354,7 @@ export class PaintedMount {
       const ly = (my - top) * ART;
       // scene sprites are never mirrored in this file (flipX is the figure's and the animal's), so this line has not been exercised
       if (s.flipX) lx = s.displayWidth * ART - lx;
-      m.img.setPosition(lx + m.padX, ly + m.padY).setAlpha(this.seeFade * m.k);
+      this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
     }
     this.stepSeeStand(step, pts, mx, my);
   }
@@ -5377,7 +5389,7 @@ export class PaintedMount {
         m ??= this.addSeeMask(im);
         if (!m) continue;
         m.k = k;
-        m.img.setPosition((mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY).setAlpha(this.seeFade * k);
+        this.seeMaskAt(m, (mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY, this.seeFade * k);
       }
     }
   }
@@ -5431,7 +5443,7 @@ export class PaintedMount {
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
     if (!this.seeTexture()) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it
@@ -5443,7 +5455,10 @@ export class PaintedMount {
     this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
     const ctrl = list.addMask(img, true, this.seeCam, 'local');
     const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
-    const m = { img, ctrl, k: 0, padX, padY };
+    // the mask's picture is drawn again when the mask moved or faded (seeMaskAt), not every frame; its texture is one parked for this size when there is one
+    (ctrl as unknown as MaskCtl).autoUpdate = this.hold.has('seemaskauto');
+    this.seeCtlFit(ctrl, s);
+    const m = { img, ctrl, k: 0, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
     this.seeMasks.set(s, m);
     return m;
   }
@@ -5515,7 +5530,11 @@ export class PaintedMount {
       const m = this.creatureCuts.get(s);
       if (!m) return;
       const list = s.filters?.internal;
-      if (list && s.active) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
+      if (list && s.active) {
+        const tex = this.seeCtlRelease(m.ctrl);
+        list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
+        if (tex) this.seeTexPark(tex);
+      }
       m.img.destroy();
       if (w.textures.exists(m.tex.key)) w.textures.remove(m.tex.key);
       this.creatureCuts.delete(s);
@@ -5547,6 +5566,7 @@ export class PaintedMount {
         mirrorSafe(s);
         const ctrl = list.addMask(img, true, this.seeCam, 'local');
         const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
+        this.seeCtlFit(ctrl, s);
         img.setPosition(fw / 2 + padX, fh / 2 + padY);
         m = { img, tex, ctrl, w: fw, h: fh, rows: new Int32Array(fw).fill(-1) };
         this.creatureCuts.set(s, m);
@@ -5582,7 +5602,10 @@ export class PaintedMount {
       if (!m) return;
       for (const [s, ctrl] of m.on) {
         const list = s.filters?.internal;
-        if (list) list.remove(ctrl as Parameters<typeof list.remove>[0]);
+        if (!list) continue;
+        const tex = this.seeCtlRelease(ctrl);
+        list.remove(ctrl as Parameters<typeof list.remove>[0]);
+        if (tex) this.seeTexPark(tex);
       }
       m.img.destroy();
       this.grassMask = undefined;
@@ -5612,8 +5635,10 @@ export class PaintedMount {
       const list = s.filters?.internal;
       if (!list) continue;
       mirrorSafe(s);
-      m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
+      const ctrl = list.addMask(m.img, true, this.seeCam, 'local');
+      m.on.set(s, ctrl);
       const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
+      this.seeCtlFit(ctrl, s);
       if (s === p) {
         m.padX = padX;
         m.padY = padY;
@@ -5631,9 +5656,88 @@ export class PaintedMount {
     const m = this.seeMasks.get(s);
     if (!m) return;
     const list = s.filters?.internal;
+    // its texture goes back to the pool before the filter's destroy would take it with it
+    const tex = this.seeCtlRelease(m.ctrl);
     if (list) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
     m.img.destroy();
     this.seeMasks.delete(s);
+    if (tex) this.seeTexPark(tex);
+  }
+
+  /** Gives a mask filter a parked texture of the size its sprite's filter will ask for, so its first draw makes none. */
+  private seeCtlFit(ctrl: unknown, s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): void {
+    if (this.hold.has('noseetex')) return;
+    const pooled = this.seeTexTake(bucketUp(s.width), bucketUp(s.height));
+    if (pooled) (ctrl as MaskCtl)._dynamicTexture = pooled;
+  }
+
+  /** Takes the texture off a mask filter that is about to be removed (the removal would destroy it), to be parked or destroyed by the caller. */
+  private seeCtlRelease(ctrl: unknown): Phaser.Textures.DynamicTexture | null {
+    const c = ctrl as MaskCtl;
+    const tex = c._dynamicTexture;
+    c._dynamicTexture = null;
+    return tex;
+  }
+
+  /** A parked texture of the size, or nothing. */
+  private seeTexTake(w: number, h: number): Phaser.Textures.DynamicTexture | undefined {
+    const t = this.seeTexPool.get(`${w}x${h}`)?.pop();
+    if (t) this.seeTexBytes -= t.width * t.height * 4;
+    return t;
+  }
+
+  /** Keep a mask's texture for the next mask of its size, up to SEE_TEX_PER_SIZE of a size and SEE_TEX_BYTES in all; the rest are destroyed now (an idle frame, not a walking one, when it can). */
+  private seeTexPark(t: Phaser.Textures.DynamicTexture): boolean {
+    const key = `${t.width}x${t.height}`;
+    const list = this.seeTexPool.get(key) ?? [];
+    const bytes = t.width * t.height * 4;
+    if (this.hold.has('noseetex') || list.length >= seeTexCap(bytes) || this.seeTexBytes + bytes > SEE_TEX_BYTES) {
+      t.destroy();
+      return false;
+    }
+    list.push(t);
+    this.seeTexPool.set(key, list);
+    this.seeTexBytes += bytes;
+    return true;
+  }
+
+  /** Moves or fades a mask: its picture is drawn again only when what the engine would draw changed. */
+  private seeMaskAt(m: { img: Phaser.GameObjects.Image; ctrl: unknown; x: number; y: number; a: number }, x: number, y: number, a: number): void {
+    if (m.x === x && m.y === y && m.a === a) return;
+    m.x = x;
+    m.y = y;
+    m.a = a;
+    m.img.setPosition(x, y).setAlpha(a);
+    (m.ctrl as MaskCtl).needsUpdate = true;
+  }
+
+  /**
+   * The see-through masks' textures made ahead, one a frame at idle: for the crown sizes the valley has (the most common first), the same sizes B4c warms the pool for. Held off by
+   * `noseetex`. Returns true while it has work.
+   */
+  private stepSeeTexWarm(): boolean {
+    if (this.hold.has('noseetex') || !(this.settled() || performance.now() - this.born > WARM_AFTER_MS)) return false;
+    if (!this.seeTexQ) {
+      const crowns = new Map<string, [number, number, number]>();
+      for (const o of this.scene.objects) {
+        const w = bucketUp(o.w);
+        const h = bucketUp(o.h);
+        const c = crowns.get(`${w}x${h}`);
+        if (c) c[2]++;
+        else crowns.set(`${w}x${h}`, [w, h, 1]);
+      }
+      this.seeTexQ = [...crowns.values()].sort((a, b) => b[2] - a[2]).map(([w, h, n]) => [w, h, n] as [number, number, number]);
+    }
+    const next = this.seeTexQ[0];
+    if (!next) return false;
+    const have = this.seeTexPool.get(`${next[0]}x${next[1]}`)?.length ?? 0;
+    const bytes = next[0] * next[1] * 4;
+    if (have >= Math.min(next[2], seeTexCap(bytes)) || this.seeTexBytes + bytes > SEE_TEX_BYTES) {
+      this.seeTexQ.shift();
+      return true;
+    }
+    this.seeTexPark(this.world.textures.addDynamicTexture(`painted:seetex:${this.seeTexQ.length}:${next[0]}x${next[1]}:${have}`, next[0], next[1], false)!);
+    return true;
   }
 
   /** The mean colour of the ground plate in a small window round the feet, in art pixels. */
