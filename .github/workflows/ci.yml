@@ -257,12 +257,68 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # the counter gate (tools/src/counter-gate.ts, docs/team/PERFORMANCE.md): does the change make the game do more work a frame than the baseline?
+  # It needs the painted ground ON, which the e2e jobs above build OFF (the painted page runs at about a frame a second in software GL, too slow to play
+  # but fine to count): so it builds its own. A fixed number of frames a scene, no time leg, and only counts that do not depend on the frame rate
+  # (draw calls, texture binds, framebuffers made, uploads). The baseline (tools/counter-baseline.json) is taken from this job's own log.
+  counter-gate:
+    name: The counter gate (frame work)
+    needs: e2e-groups
+    # nothing the game draws changed in a docs-only pull request: skipped, and the gate below says so
+    if: needs.e2e-groups.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache the painted pictures
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/.cache/painted
+          key: painted-${{ hashFiles('game/painted/*.json') }}
+      # painted ON: VITE_PAINTED_GROUND is not set, as in a deploy
+      - name: Build the game
+        env:
+          PAINTED_STORE: ${{ vars.PAINTED_STORE }}
+          PAINTED_REQUIRED: '1'
+        run: |
+          pnpm bundle
+          pnpm --filter game build
+      - name: Count a frame's work
+        run: |
+          set -o pipefail
+          pnpm counter:gate --dist game/dist --json counter-rows.json | tee counter-gate.log
+      - name: Put the numbers in the run summary
+        if: always()
+        run: |
+          {
+            echo '### The counter gate'
+            echo '```'
+            tail -n 80 counter-gate.log 2>/dev/null || echo 'no log'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the measured rows
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: counter-gate-rows
+          path: |
+            counter-rows.json
+            counter-gate.log
+          if-no-files-found: ignore
+          retention-days: 30
+
   # the required check, by this exact name: branch protection on main and develop and the landing
   # scripts read it. Green only when every job above passed; a failed, skipped or cancelled one fails it.
   # The one exception: on a docs-only pull request the browser jobs must be skipped (and then only they are).
   verify:
     name: Check, test, build and play
-    needs: [checks, e2e-groups, e2e]
+    needs: [checks, e2e-groups, e2e, counter-gate]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -274,7 +330,7 @@ jobs:
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           if [ "$(echo "$NEEDS" | jq -r '.["e2e-groups"].outputs.docs_only')" = true ]; then
             echo "docs only: the browser tests are skipped, the checks and the group list must have passed"
-            echo "$NEEDS" | jq -e 'length == 3 and .checks.result == "success" and .["e2e-groups"].result == "success" and .e2e.result == "skipped"' > /dev/null
+            echo "$NEEDS" | jq -e 'length == 4 and .checks.result == "success" and .["e2e-groups"].result == "success" and .e2e.result == "skipped" and .["counter-gate"].result == "skipped"' > /dev/null
           else
-            echo "$NEEDS" | jq -e 'length == 3 and all(.[]; .result == "success")' > /dev/null
+            echo "$NEEDS" | jq -e 'length == 4 and all(.[]; .result == "success")' > /dev/null
           fi

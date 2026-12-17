@@ -11,7 +11,7 @@
  * 2048); a job that would pass it is refused. It prints the job's id and the file its result will be in.
  *
  * `run` takes the queued jobs oldest first, one at a time, and records base, head, base, head ... (frame-gate's order) through feel-record's own load
- * gate (the 1-minute load at or under the core count, waited for up to its limit). It refuses to start while the battery discharges (/sys/class/power_supply)
+ * gate (the 1-minute load at or under 3, waited for up to its limit). It refuses to start while the battery discharges (/sys/class/power_supply)
  * and checks again before every recording. A recording is thrown away and made once more when
  *   - a frame took over 1000 ms (the laptop stopped the browser while the owner's other work needed the CPU: a stopped browser reads as one giant frame), or
  *   - the leg's frames span over a fifth more than the leg's length (`leg_ms` of the log), or the whole run's wall time is over a fifth more than the
@@ -25,11 +25,12 @@
  * `list` prints what waits, what ran and each job's verdict line.
  */
 import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { cpus, loadavg, uptime } from 'node:os';
+import { loadavg, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
 import type { FeelLog } from './clip-gate-feel';
+import { MS_PROOF_LOAD } from './feel-counters';
 import { FeelRunError, LOAD_WAIT_MS, LoadRefused, recordFeel } from './feel-record';
 import { SCENE_NAMES } from './feel-scenes';
 import { judge, statsOf, type Outcome, type Route } from './frame-gate';
@@ -67,7 +68,8 @@ export interface Deps {
   record: (r: RecordRequest) => Promise<Recorded>;
   /** the 1-minute load average */
   load: () => number;
-  cores: number;
+  /** the 1-minute load a run may start at: a millisecond figure counts only under it (feel-counters.ts) */
+  maxLoad: number;
   onBattery: () => boolean;
   now: () => Date;
   log: (line: string) => void;
@@ -210,12 +212,12 @@ async function gate(deps: Deps, what: string): Promise<void> {
   if (deps.onBattery()) throw new Deferred('the battery is discharging');
   const end = deps.now().getTime() + deps.loadWaitMs;
   let l = deps.load();
-  while (l > deps.cores && deps.now().getTime() < end) {
-    deps.log(`[${what}] load ${l.toFixed(2)} is over the ${deps.cores} cores: waiting`);
+  while (l > deps.maxLoad && deps.now().getTime() < end) {
+    deps.log(`[${what}] load ${l.toFixed(2)} is over ${deps.maxLoad}: waiting`);
     await deps.sleep(15_000);
     l = deps.load();
   }
-  if (l > deps.cores) throw new Deferred(`the 1-minute load ${l.toFixed(2)} stayed over the ${deps.cores} cores`);
+  if (l > deps.maxLoad) throw new Deferred(`the 1-minute load ${l.toFixed(2)} stayed over ${deps.maxLoad}`);
 }
 
 async function measureScene(deps: Deps, job: Job, root: string, scene: string, walls: number[]): Promise<SceneRuns> {
@@ -457,7 +459,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const deps: Deps = {
     record: (r) => recordFeel(recordOptionsOf(r)),
     load: () => loadavg()[0]!,
-    cores: cpus().length,
+    maxLoad: MS_PROOF_LOAD,
     onBattery: () => discharging(),
     now: () => new Date(),
     log: (l) => console.log(l),
