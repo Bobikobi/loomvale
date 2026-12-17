@@ -57,3 +57,4 @@ Learned on the first three days of building, each line from a real cost.
 | `pnpm loop` | The community loop, run by `.github/workflows/loop.yml` (hourly and on pull request events). By hand only with `--dry-run`, and it needs `GITHUB_TOKEN` and `GITHUB_REPOSITORY`. |
 
 - Read [docs/design/STORY.md](docs/design/STORY.md) before writing lore, a line about the past, a new character or an extension's setting. The narrator never states the past, and every claim about it has a speaker (S1-S6 there).
+- Read [docs/team/PERFORMANCE.md](docs/team/PERFORMANCE.md) before adding a system, a visual layer, a pass or a per-frame loop: the four questions (GPU or CPU, on change or every frame, inside the object's draw or a pass of its own, on the main thread or off it), the budget row it names, and proof by counters first.
