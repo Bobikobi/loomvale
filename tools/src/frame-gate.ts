@@ -36,6 +36,8 @@ export interface RunStat {
   p99_ms: number;
   max_ms: number;
   over_50ms: number;
+  /** the share of the frames over 33 ms, per cent (steadier than the p90 on a 60 Hz clock); absent from a stat that lacks it */
+  over_33ms_pct?: number;
   load_avg: number;
 }
 export type Outcome = RunStat | { error: string };
@@ -47,7 +49,7 @@ export function statsOf(log: FeelLog | string): Outcome {
   const { feel } = checkFeel(typeof log === 'string' ? log : JSON.stringify(log));
   const raw = feel['feel-frame-time'] as RunStat | undefined;
   if (!raw) return { error: 'the log has no readable frame time (not a real-time recording, or too few frames)' };
-  return { p50_ms: raw.p50_ms, p90_ms: raw.p90_ms, p99_ms: raw.p99_ms, max_ms: raw.max_ms, over_50ms: raw.over_50ms, load_avg: raw.load_avg };
+  return { p50_ms: raw.p50_ms, p90_ms: raw.p90_ms, p99_ms: raw.p99_ms, max_ms: raw.max_ms, over_50ms: raw.over_50ms, ...(typeof raw.over_33ms_pct === 'number' ? { over_33ms_pct: raw.over_33ms_pct } : {}), load_avg: raw.load_avg };
 }
 
 const med = (xs: readonly number[]): number => median([...xs].sort((a, b) => a - b));
@@ -98,6 +100,8 @@ export function judge(base: readonly Outcome[], head: readonly Outcome[], routes
   const hover = Math.max(...h.map((r) => r.over_50ms));
   const abs = hp90 <= ABSOLUTE_BAR.p90_ms && hp99 <= ABSOLUTE_BAR.p99_ms && hover <= ABSOLUTE_BAR.over_50ms;
   lines.push(`INFO absolute bar (p90 <= ${ABSOLUTE_BAR.p90_ms}, p99 <= ${ABSOLUTE_BAR.p99_ms}, none over 50 ms) on head: p90 ${hp90.toFixed(2)}, p99 ${hp99.toFixed(2)}, most frames over 50 ms in a run ${hover}: ${abs ? 'holds' : 'does not hold'}${ABSOLUTE_BAR_FAILS ? '' : ' (information only)'}`);
+  // the share of frames over 33 ms beside the p90: on a 60 Hz clock the p90 is a step that flips when a tenth of the frames pass one vsync; the share does not
+  if ([...b, ...h].every((r) => typeof r.over_33ms_pct === 'number')) lines.push(`INFO share of frames over 33 ms (beside the p90, medians over the runs, information only): base ${med(b.map((r) => r.over_33ms_pct!)).toFixed(1)} %, head ${med(h.map((r) => r.over_33ms_pct!)).toFixed(1)} %`);
   const fail = parts.some((p) => p.fail) || (ABSOLUTE_BAR_FAILS && !abs);
   lines.push(fail ? 'FAIL: the change makes frames slower than the base' : 'PASS');
   return { code: fail ? 1 : 0, parts, lines };
@@ -172,7 +176,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           routes[side].push({ start_tile: log.meta.start_tile, mirrored: log.meta.mirrored });
           const h = hitchesOf(log.frames);
           if (h) hitches[side].push(h);
-          console.log(`[${side} ${n}/${a.runs}] ${'error' in s ? s.error : `p50 ${s.p50_ms.toFixed(1)} p90 ${s.p90_ms.toFixed(1)} p99 ${s.p99_ms.toFixed(1)} max ${s.max_ms.toFixed(1)} over50 ${s.over_50ms} load ${s.load_avg}`}`);
+          console.log(`[${side} ${n}/${a.runs}] ${'error' in s ? s.error : `p50 ${s.p50_ms.toFixed(1)} p90 ${s.p90_ms.toFixed(1)} p99 ${s.p99_ms.toFixed(1)} over33 ${s.over_33ms_pct === undefined ? '-' : s.over_33ms_pct.toFixed(1) + '%'} max ${s.max_ms.toFixed(1)} over50 ${s.over_50ms} load ${s.load_avg}`}`);
         } catch (err) {
           into.push({ error: (err as Error).message });
           console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);

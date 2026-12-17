@@ -200,7 +200,9 @@ describe('her size is the build\'s own, not the repo\'s constant', () => {
     expect(log.frames.every((f) => f.fig_h_px === undefined)).toBe(true);
     const checks = checkFeel(JSON.stringify(log)).checks;
     expect(checks.find((c) => c.id === 'feel-figure-share')!.value).toBe('unchecked');
-    expect(String(checks.find((c) => c.id === 'feel-ground-h')!.value)).toContain('no standing_h_art_px');
+    // her heights a second is information and says why it cannot be read; the ground speed in art px a second needs no height and still has its verdict
+    expect(checks.find((c) => c.id === 'feel-ground-h')).toMatchObject({ pass: true, info: true, value: 'unchecked', note: expect.stringContaining('no standing_h_art_px') });
+    expect(checks.find((c) => c.id === 'feel-ground-speed')!.value).not.toBe('unchecked');
   });
 
   test('the page recorder reads the figure off the sprite and carries no number of the repo\'s', () => {

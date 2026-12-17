@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 
 import { main } from '../src/clip-gate';
-import { checkFeel, FEEL_IDS, figureShareTarget, type FeelLog } from '../src/clip-gate-feel';
+import { checkFeel, FEEL_IDS, GROUND_SPEED, figureShareTarget, type FeelLog } from '../src/clip-gate-feel';
 
 const PACE = 100;
 const H = 25;
@@ -41,6 +41,16 @@ describe('feel-frame-time', () => {
     const c = feelOf(steady(), 'feel-frame-time');
     expect(c.pass).toBe(true);
     expect(c.value).toMatchObject({ p50_ms: 16.7, p90_ms: 16.7, p99_ms: 16.7, over_50ms: 0, load_avg: 1.5 });
+  });
+  test('the share of frames over 33 ms is printed beside the p90: the p90 is a step on a 60 Hz clock, the share is not', () => {
+    expect((feelOf(steady(), 'feel-frame-time').value as Value).over_33ms_pct).toBe(0);
+    // every 8th interval is two vsyncs (33.4 ms): 12.5% of the frames are over 33 ms and the p90 reads 33.4; one frame fewer in ten and the p90 would read 16.7
+    const log = steady();
+    let t = 0;
+    log.frames = log.frames.map((f, i) => ({ ...f, t_ms: (t += i % 8 === 7 ? 33.4 : 16.7) }));
+    const v = feelOf(log, 'feel-frame-time').value as Value;
+    expect(v.p90_ms).toBe(33.4);
+    expect(v.over_33ms_pct as number).toBeCloseTo(12.6, 0);
   });
   test('one 80 ms interval fails and names it', () => {
     const c = feelOf(steady(63.3), 'feel-frame-time');
@@ -177,6 +187,7 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     const log = steady();
     expect(value(log, 'feel-figure-share')).toEqual({ share: 0.125, target: 0.125 });
     expect(value(log, 'feel-ground-h')).toEqual({ h_per_s: 4 });
+    expect(value(log, 'feel-ground-speed')).toEqual({ art_px_per_s: 100 });
     expect(value(log, 'feel-cadence')).toMatchObject({ cycles: 4, steps_per_s: 4.167, stride_h: 0.96 });
     expect(feelOf(log, 'feel-cadence').note).toContain('pose cycles x 2');
     expect(value(log, 'feel-head-travel')).toEqual({ right: { h: 0.08, cycles: 4, side: true } });
@@ -184,14 +195,17 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     // since the owner's pick of 50 art px the figure's share is a bar, not INFO
     expect(feelOf(log, 'feel-figure-share')).toMatchObject({ pass: true });
     expect(feelOf(log, 'feel-figure-share').info).toBeUndefined();
-    // since walk-feel-mends the ground in her heights and the head travel of a side view are bars, not INFO
-    for (const id of ['feel-ground-h', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: true });
-    for (const id of ['feel-ground-h', 'feel-head-travel']) expect(feelOf(log, id).info).toBeUndefined();
+    // the head travel of a side view is a bar; the ground is a bar in art px a second (this walk's 100 is far from 176), and her heights a second is information
+    expect(feelOf(log, 'feel-head-travel')).toMatchObject({ pass: true });
+    expect(feelOf(log, 'feel-head-travel').info).toBeUndefined();
+    expect(feelOf(log, 'feel-ground-speed')).toMatchObject({ pass: false });
+    expect(feelOf(log, 'feel-ground-speed').info).toBeUndefined();
+    expect(feelOf(log, 'feel-ground-h')).toMatchObject({ pass: true, info: true });
     // 8 poses of 60 ms, so a pose is held 60 ms
     expect(value(log, 'feel-pose-hold')).toMatchObject({ shortest_ms: 60 });
     expect(feelOf(log, 'feel-pose-hold')).toMatchObject({ pass: true });
   });
-  test('the bars fail outside their bands: 3.4 or 4.1 H/s, a head travel of 0.04 or 0.12 H, a pose held 20 ms', () => {
+  test('the bars fail outside their bands: a ground speed 4% off 176 art px/s, a head travel of 0.04 or 0.12 H, a pose held 20 ms', () => {
     const at = (speed: number, bobPx: number, poseMs: number): FeelLog => {
       const log = route(() => speed, keys(0, 5000), {}, 10, 2000);
       log.pace_art_px_per_s = speed;
@@ -201,9 +215,12 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
       });
       return log;
     };
-    expect(feelOf(at(PACE, 8, 60), 'feel-ground-h').pass).toBe(true);
-    expect(feelOf(at(PACE * 0.85, 8, 60), 'feel-ground-h').pass).toBe(false);
-    expect(feelOf(at(PACE * 1.025, 8, 60), 'feel-ground-h').pass).toBe(false);
+    expect(feelOf(at(GROUND_SPEED, 8, 60), 'feel-ground-speed').pass).toBe(true);
+    expect(feelOf(at(GROUND_SPEED * 1.025, 8, 60), 'feel-ground-speed').pass).toBe(true);
+    expect(feelOf(at(GROUND_SPEED * 0.975, 8, 60), 'feel-ground-speed').pass).toBe(true);
+    expect(feelOf(at(GROUND_SPEED * 0.96, 8, 60), 'feel-ground-speed').pass).toBe(false);
+    expect(feelOf(at(GROUND_SPEED * 1.04, 8, 60), 'feel-ground-speed').pass).toBe(false);
+    expect(feelOf(at(GROUND_SPEED * 0.85, 8, 60), 'feel-ground-speed').pass).toBe(false);
     expect(feelOf(at(PACE, 4, 60), 'feel-head-travel').pass).toBe(false);
     expect(feelOf(at(PACE, 12, 60), 'feel-head-travel').pass).toBe(false);
     expect(feelOf(at(PACE, 8, 20), 'feel-pose-hold').pass).toBe(false);
@@ -221,6 +238,8 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     expect(feelOf(at(159, 1080), 'feel-figure-share').pass).toBe(true); // 0.1472
     // the 67 art px figure (201 px: 0.186) and the 45 art px one (135 px: 0.125) are over and under the band
     expect(feelOf(at(201, 1080), 'feel-figure-share')).toMatchObject({ pass: false, note: expect.stringContaining('over') });
+    // the size the build draws against the pick waits for the manager's check against the record: the FAIL says so
+    expect(feelOf(at(201, 1080), 'feel-figure-share').note).toMatch(/^OPEN manager: /);
     expect(feelOf(at(135, 1080), 'feel-figure-share')).toMatchObject({ pass: false, note: expect.stringContaining('under') });
     // a phone screen takes the camera's own whole px per art px (390 high: 1 px): 50 / 390
     expect(feelOf(at(50, 390), 'feel-figure-share').pass).toBe(true);
@@ -236,7 +255,7 @@ describe('the size and shape lines on a constructed walk (never fail)', () => {
     const log: Partial<FeelLog> = steady();
     delete log.pace_art_px_per_s;
     delete log.screen_h_px;
-    for (const id of ['feel-set-off-stop', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: false, value: 'the feel log has no pace_art_px_per_s' });
+    for (const id of ['feel-set-off-stop', 'feel-ground-speed', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel']) expect(feelOf(log, id)).toMatchObject({ pass: false, value: 'the feel log has no pace_art_px_per_s' });
     expect(feelOf(log, 'feel-figure-share')).toMatchObject({ pass: false, value: 'the feel log has no screen_h_px' });
   });
   test('print rounds, the record keeps the raw number', () => {

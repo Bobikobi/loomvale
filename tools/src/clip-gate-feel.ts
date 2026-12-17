@@ -7,7 +7,7 @@
  *   realtime            true only for a recording driven by the browser's own frames (not stepped)
  *   load_avg            the 1-minute load average during the recording
  *   screen_h_px         the canvas height in device px
- *   standing_h_art_px   her standing height H in art px, from the sheet
+ *   standing_h_art_px?  her standing height H in art px, as the build under test draws her (read off its sprite; the share and her heights a second print `unchecked` without it)
  *   frames[]            one per presented frame: { t_ms (the browser's frame time), x_art, y_art (her ground position), pose (id), view
  *                       (front|back|left|right|...), head_top_px? (the head top's screen y), fig_h_px? (her displayed height, device px) }
  *   inputs[]            { t_ms, kind: key|drag, phase: down|up }: the injected inputs
@@ -21,7 +21,7 @@
  * pace (90% or more); each search ends at the next input or after 1000 ms; fewer set-offs/stops found than counted presses fails the line with a note.
  * The log does not say which key it was, so a held count stands in (down +1, up -1, floor 0, per kind, in time order): a down counts as a set-off press only
  * when the count goes 0 -> 1, an up as a stop press only when it goes 1 -> 0, so a turn between two held keys is not a stop. Bars (a line that holds none prints INFO with its
- * proposed bar; it becomes a bar in the pull request that lands its mend): frame time, set-off/stop, the figure share, the ground in her heights, the pose hold and the side head travel hold now; the input latency, the cadence and the facing print.
+ * proposed bar; it becomes a bar in the pull request that lands its mend): frame time, set-off/stop, the figure share (its FAIL says "OPEN manager" while the size pick is checked against the record), the ground speed in art px a second (her heights a second beside it is information), the pose hold and the side head travel hold now; the input latency, the cadence and the facing print.
  * Percentiles are nearest-rank. Print rounds ms to 0.01 and ratios to 0.001; the record's `feel` keeps the raw numbers.
  */
 import { FIGURE_ART_H, phoneArtPx } from '../../game/src/contact';
@@ -55,8 +55,11 @@ export interface FeelLog {
   headings?: { t_ms: number; heading_deg: number; facing_deg: number }[];
 }
 
-export const FEEL_IDS = ['feel-frame-time', 'feel-hitches', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
+export const FEEL_IDS = ['feel-frame-time', 'feel-hitches', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-speed', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
 /** The tolerance of the figure's share of the screen height: half the width of the 0.125-0.142 band the line proposed before the pick (track #70); the pick is 50 art px, so 45 fails. */
+/** The walk's ground speed, art px a second, and the band it is held to (DECISIONS 2026-11-29, corrected 2026-12-05). */
+export const GROUND_SPEED = 176;
+export const GROUND_SPEED_TOL = 0.03;
 export const FIGURE_SHARE_TOL = 0.0085;
 /** The share of the screen's height the picked figure has: its art px height times the camera's screen px per art px (the game's own `phoneArtPx`: 3 on a 1080 high screen) over the screen height. */
 export const figureShareTarget = (screenH: number): number => (FIGURE_ART_H * phoneArtPx(screenH)) / screenH;
@@ -196,7 +199,8 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     else {
       const dt = frames.slice(1).map((f, i) => f.t_ms - frames[i]!.t_ms);
       const worst = dt.indexOf(Math.max(...dt));
-      const raw = { p50_ms: median(dt), p90_ms: pct(dt, 0.9), p99_ms: pct(dt, 0.99), max_ms: dt[worst]!, over_50ms: dt.filter((d) => d > 50 + EPS).length, load_avg: log.load_avg, worst_at_ms: frames[worst + 1]!.t_ms };
+      // the share of frames over 33 ms sits beside the p90: on a 60 Hz clock the p90 is a step (16.7 or 33.3 ms) that flips when a tenth of the frames pass one vsync, the share is the steady number
+      const raw = { p50_ms: median(dt), p90_ms: pct(dt, 0.9), over_33ms_pct: (dt.filter((d) => d > 33 + EPS).length * 100) / dt.length, p99_ms: pct(dt, 0.99), max_ms: dt[worst]!, over_50ms: dt.filter((d) => d > 50 + EPS).length, load_avg: log.load_avg, worst_at_ms: frames[worst + 1]!.t_ms };
       feel['feel-frame-time'] = raw;
       const pass = raw.p90_ms <= 16.7 + EPS && raw.p99_ms <= 33 + EPS && raw.over_50ms === 0;
       checks.push(done('feel-frame-time', pass, printed(raw), bar, pass ? undefined : `the slowest frame took ${printed(raw.max_ms, '_ms')} ms, at t=${printed(raw.worst_at_ms, '_ms')} ms`));
@@ -284,22 +288,31 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
       const raw = { share: median(figs) / log.screen_h_px!, target };
       feel['feel-figure-share'] = raw;
       const pass = Math.abs(raw.share - target) <= FIGURE_SHARE_TOL + EPS;
-      checks.push(done('feel-figure-share', pass, printed(raw), bar, pass ? undefined : `her share ${printed(raw.share)} is ${raw.share < target ? 'under' : 'over'} the pick's ${printed(target)} by more than ${FIGURE_SHARE_TOL}`));
+      checks.push(done('feel-figure-share', pass, printed(raw), bar, pass ? undefined : `OPEN manager: her share ${printed(raw.share)} is ${raw.share < target ? 'under' : 'over'} the pick's ${printed(target)} by more than ${FIGURE_SHARE_TOL}; the figure-size pick against the size the build draws waits for the manager's check against the record (DECISIONS 2026-12-16)`));
     }
   }
 
-  // 5. ground covered in her height: a bar since walk-feel-mends (track #1418): 3.5-4.0 body heights a second
+  // 5. ground speed: a bar in art px a second, the recorded fact (DECISIONS 2026-11-29, corrected 2026-12-05: 176 art px/s, +-3%); her heights a second, derived from it, is information
   {
-    const bar = '3.5-4.0 H/s (the walk study of 2026-12-15, the first cut\'s table)';
-    const gone = missing('feel-ground-h', bar, 'frames', 'pace_art_px_per_s', 'standing_h_art_px');
+    const bar = `${GROUND_SPEED} art px/s, +-${GROUND_SPEED_TOL * 100}% (DECISIONS 2026-11-29, corrected 2026-12-05)`;
+    const gone = missing('feel-ground-speed', bar, 'frames', 'pace_art_px_per_s');
     const moving = v.filter((s) => s >= 0.9 * pace - EPS);
     if (gone) checks.push(gone);
-    else if (moving.length === 0) checks.push(done('feel-ground-h', false, 'no frame moves at 90% of the pace', bar));
+    else if (moving.length === 0) checks.push(done('feel-ground-speed', false, 'no frame moves at 90% of the pace', bar));
     else {
-      const raw = { h_per_s: median(moving) / H };
-      feel['feel-ground-h'] = raw;
-      checks.push(done('feel-ground-h', raw.h_per_s >= 3.5 - EPS && raw.h_per_s <= 4.0 + EPS, printed(raw), bar));
+      const raw = { art_px_per_s: median(moving) };
+      feel['feel-ground-speed'] = raw;
+      checks.push(done('feel-ground-speed', Math.abs(raw.art_px_per_s - GROUND_SPEED) <= GROUND_SPEED * GROUND_SPEED_TOL + EPS, printed(raw), bar));
     }
+  }
+
+  // 5b. the same ground in her height: information (the 3.5-4.0 H/s of the walk study of 2026-12-15 was set against a 50 art px figure; the build's own height reads here)
+  {
+    const bar = 'INFO: her heights a second at the height the build draws her (the walk study of 2026-12-15 asked 3.5-4.0 at 50 art px)';
+    const moving = v.filter((s) => s >= 0.9 * pace - EPS);
+    if (log.standing_h_art_px === undefined) checks.push(unchecked('feel-ground-h', bar, 'no standing_h_art_px: the build\'s figure could not be read'));
+    else if (log.pace_art_px_per_s === undefined || moving.length === 0) checks.push(unchecked('feel-ground-h', bar, 'no frame moves at 90% of the pace'));
+    else checks.push(info('feel-ground-h', { h_per_s: median(moving) / H }, bar));
   }
 
   // 6. cadence: the log does not tell the sheet's contact poses, so a step is half a full pose cycle
