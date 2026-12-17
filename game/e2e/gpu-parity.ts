@@ -15,7 +15,7 @@ const browser = await Browser.launch();
 let failed = 0;
 try {
   const page = await browser.newPage({ width: 800, height: 450, mobile: false, scale: 1 });
-  await page.goto(url);
+  await page.goto(`${url}?gpuparity`);
   await page.waitFor('typeof window.__gpuParity === "function"', 'the parity check', 60_000, false);
   const cases = await page.eval<{ name: string; compared: number; maxDiff: number; over2: number; cpuOnly: number; gpuOnly: number; uses: string[] }[]>('window.__gpuParity()');
   for (const c of cases) {

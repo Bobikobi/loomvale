@@ -42,7 +42,7 @@ const HER_KEY = 'fx-pool-her';
 /** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
 /** The light a body drawn at its own colours shows them by (PoolCaster.drawn). */
 const WHITE: readonly number[] = [1, 1, 1];
-/** the first GPU body fills of a run compared with the CPU's (drawn) before the GPU's are taken as they come */
+/** the first GPU body fills of a run compared with the CPU's (drawn) before the GPU's are taken as they come; the first fill of each kind is compared too (gpuKinds) */
 const GPU_CHECKS = 3;
 
 export interface PoolLight {
@@ -298,6 +298,8 @@ export class PaintedPool {
   gpuBodyOff = '';
   /** the GPU fills compared with the CPU's so far, and the tally of those compares */
   private gpuChecked = 0;
+  /** the kinds of fill (gpuKindOf: rim, flame, glass, shade kept, grade, own light, window) already checked: the first fill of each new kind is checked too */
+  private readonly gpuKinds = new Set<string>();
   readonly gpuParity = { fills: 0, compared: 0, maxDiff: 0, over2: 0, cpuOnly: 0, gpuOnly: 0, covered: 0 };
   /** the evening's grade the bodies' knee reads this frame (its row: the GPU body light reads the row, the CPU its `top`) */
   private gradeRow?: GradeRow;
@@ -842,6 +844,8 @@ export class PaintedPool {
       if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
       // what stands in front keeps the ground's light: the GPU lit the whole body, the mask after the covers takes those texels out
       const out = ct.u32;
+      // the canvas may be larger than this raster (it is kept for a larger one): nothing of an earlier fill stays outside it
+      out.fill(0);
       const src = new Uint32Array(gpu.px.buffer, gpu.px.byteOffset, r.w * r.h);
       for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) out[j * ct.w + i] = r.mask[j * r.w + i] ? src[j * r.w + i]! : 0;
       ct.tex.getContext().putImageData(ct.img, 0, 0);
@@ -895,9 +899,22 @@ export class PaintedPool {
       if (!px) return undefined;
       this.counters.gpuFill++;
       this.counters.gpuMs += performance.now() - t0;
-      return { px, check: this.gpuCheckAll || this.gpuChecked < GPU_CHECKS };
+      const kind = [
+        cs.maps.full && !this.noRim ? 'rim' : '',
+        cs.maps.glow ? 'flame' : '',
+        ownAt >= 0 ? 'glass' : '',
+        keep ? 'keep' : '',
+        grade ? 'grade' : '',
+        ready.some((l) => l.own && !l.base) ? 'own' : '',
+        ready.some((l) => l.own && l.base) ? 'window' : '',
+      ].join(',');
+      const check = this.gpuCheckAll || this.gpuChecked < GPU_CHECKS || !this.gpuKinds.has(kind);
+      if (check) this.gpuKinds.add(kind);
+      return { px, check };
     } catch (e) {
       this.gpuBodyOff = String(e);
+      this.gpuBody?.dispose();
+      this.gpuBody = undefined;
       console.warn('the night pool lights bodies on the CPU:', this.gpuBodyOff);
       return undefined;
     }
@@ -918,10 +935,14 @@ export class PaintedPool {
     if (c.over2 > 0 || c.cpuOnly > 0 || c.gpuOnly !== gone) {
       this.gpuBodyOff = `a check failed: max diff ${c.maxDiff}, ${c.over2} over 2, ${c.cpuOnly} CPU only, ${c.gpuOnly} GPU only for ${gone} covered`;
       console.warn('the night pool lights bodies on the CPU:', this.gpuBodyOff);
+      this.gpuBody?.dispose();
+      this.gpuBody = undefined;
     }
   }
 
   destroy(): void {
+    this.gpuBody?.dispose();
+    this.gpuBody = undefined;
     for (const img of this.images) img.destroy();
     this.images = [];
     this.map?.destroy();

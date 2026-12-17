@@ -5,14 +5,15 @@
  * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
  * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
-import { CASTER_LIGHT } from './light';
+import { CASTER_LIGHT, GLASS } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
-import { GLASS } from './light';
 import { SQUASH } from './ring';
 import { type GradeRow, type GradeTop, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG } from './grade-shader';
 
 const MAX_LIGHTS = 32;
+/** the GPU timings kept for a measure (a run's first fills): the list never grows past it */
+const GPU_MS_KEPT = 5000;
 const PIECE_RIM = 2;
 const TAP_AT = [0.15, 0.5, 0.85] as const;
 
@@ -415,7 +416,10 @@ export class GpuBodyLight {
   ms = 0;
   private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private pending: { q: WebGLQuery; at: number }[] = [];
+  /** the GPU's own ms per fill, the first GPU_MS_KEPT of the run */
   readonly gpuMs: number[] = [];
+  /** the largest texture side the context takes: a body that needs more is left to the CPU */
+  private readonly maxTex: number;
 
   constructor() {
     const canvas = document.createElement('canvas');
@@ -424,6 +428,7 @@ export class GpuBodyLight {
     this.gl = gl;
     canvas.addEventListener('webglcontextlost', () => (this.lost = true));
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('gpu body light: no float targets');
+    this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
     this.main = this.program(FS);
     this.sum = this.program(SUM_FS);
@@ -507,6 +512,10 @@ export class GpuBodyLight {
     const t0 = performance.now();
     const gl = this.gl;
     const { w, h } = r;
+    // every texture inside the context's largest side (her shade's keep is the widest: w texels a light), else the CPU fills this body
+    const tl = Math.max(1, ...ready.map((l) => Math.max(l.table.length, l.base?.length ?? 0)));
+    const ln = luts[0]!.length / 3;
+    if (Math.max(w * (more.keep ? ready.length : 1), h, tl, ln, maps.aw, maps.ah, maps.nw, maps.nh) > this.maxTex) return undefined;
     // the sheet's column and row under each texel's taps (rasterCaster's tables, worked out here the same way)
     const col = new Int32Array(w * 3);
     for (let i = 0; i < w; i++)
@@ -523,157 +532,171 @@ export class GpuBodyLight {
         const py = Math.floor(v.cutY + fv * v.cutH);
         row[t * h + j] = fv < 0 || fv >= 1 || py < 0 || py >= maps.ah ? -1 : py;
       }
-    const sheet = this.sheetOf(maps);
-    const tCol = this.tex(3, gl.R32I, gl.RED_INTEGER, gl.INT, w, 3, col);
-    const tRow = this.tex(4, gl.R32I, gl.RED_INTEGER, gl.INT, h, 3, row);
-    // each light's smooth table in row l, a window's ground pool under its house (`base`) in row n + l
-    const tl = Math.max(1, ...ready.map((l) => Math.max(l.table.length, l.base?.length ?? 0)));
-    const table = new Float32Array(tl * ready.length * 2);
-    ready.forEach((l, k) => {
-      table.set(l.table, k * tl);
-      if (l.base) table.set(l.base, (ready.length + k) * tl);
-    });
-    const tTable = this.tex(5, gl.R32F, gl.RED, gl.FLOAT, tl, ready.length * 2, table);
-    const n = ready.length;
-    const tKeep = more.keep ? this.tex(10, gl.R32F, gl.RED, gl.FLOAT, w * n, h, more.keep.subarray(0, w * h * n)) : null;
-    const ln = luts[0]!.length / 3;
-    const lut = new Uint8Array(ln * 3 * ready.length);
-    luts.forEach((l, k) => lut.set(l, k * ln * 3));
-    const tLut = this.tex(6, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, ln, ready.length, lut);
-    const tPart = this.tex(7, gl.RG32F, gl.RG, gl.FLOAT, w, h, null);
-    const tSum = this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, 1, null);
-    const tRows = this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, h, null);
-    const tOut = this.tex(9, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, w, h, null);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, sheet.alpha);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, sheet.normal);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, sheet.colour ?? sheet.alpha);
-    const fb = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const q = this.timer ? gl.createQuery() : null;
-    if (q && this.timer) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, q);
-    const m = this.main;
-    gl.useProgram(m.p);
-    const T = CASTER_LIGHT;
-    const i1 = (n: string, a: number) => gl.uniform1i(this.loc(m, n), a);
-    i1('uAlpha', 0);
-    i1('uNormal', 1);
-    i1('uColour', 2);
-    i1('uCol', 3);
-    i1('uRow', 4);
-    i1('uTable', 5);
-    i1('uLut', 6);
-    i1('uSum', 8);
-    gl.uniform2i(this.loc(m, 'uOrigin'), r.x, r.y);
-    gl.uniform2i(this.loc(m, 'uSize'), w, h);
-    i1('uFoot', r.foot);
-    i1('uLying', r.lying ? 1 : 0);
-    i1('uFlip', v.flipX ? 1 : 0);
-    i1('uFull', maps.full ? 1 : 0);
-    gl.uniform2i(this.loc(m, 'uA'), maps.aw, maps.ah);
-    gl.uniform2i(this.loc(m, 'uN'), maps.nw, maps.nh);
-    i1('uHasColour', maps.colours ? 1 : 0);
-    i1('uLights', ready.length);
-    const L = new Float32Array(MAX_LIGHTS * 4);
-    const L2 = new Float32Array(MAX_LIGHTS * 4);
-    const L3 = new Float32Array(MAX_LIGHTS * 4);
-    const L4 = new Float32Array(MAX_LIGHTS * 4);
-    const L5 = new Float32Array(MAX_LIGHTS * 4);
-    ready.forEach((l, k) => {
-      L.set([l.x, l.y, l.gx, l.gy], k * 4);
-      L2.set([l.gh, l.dc, l.mean, l.table.length], k * 4);
-      L3.set([l.own ? (l.base ? 2 : 1) : 0, l.fy ?? 0, l.base?.length ?? 0, l.top ?? 0], k * 4);
-      L4.set([l.half?.[0] ?? 0, l.half?.[1] ?? 0, l.mid ?? 0, l.midx ?? 0], k * 4);
-      L5[k * 4] = l.sx ?? 1;
-    });
-    gl.uniform4fv(this.loc(m, 'uL'), L);
-    gl.uniform4fv(this.loc(m, 'uL2'), L2);
-    gl.uniform4fv(this.loc(m, 'uL3'), L3);
-    gl.uniform4fv(this.loc(m, 'uL4'), L4);
-    gl.uniform4fv(this.loc(m, 'uL5'), L5);
-    i1('uRim', more.rim ? 1 : 0);
-    i1('uFlags', 11);
-    i1('uHasFlags', sheet.flags ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE11);
-    gl.bindTexture(gl.TEXTURE_2D, sheet.flags ?? sheet.alpha);
-    i1('uGlassOn', more.glass ? 1 : 0);
-    gl.uniform3f(this.loc(m, 'uTint'), more.glass?.tint[0] ?? 0, more.glass?.tint[1] ?? 0, more.glass?.tint[2] ?? 0);
-    gl.uniform1f(this.loc(m, 'uBurn'), more.glass?.burn ?? 0);
-    gl.uniform3f(this.loc(m, 'uBaseNight'), more.poolBase[0]!, more.poolBase[1]!, more.poolBase[2]!);
-    const gt = glowTexel(more.poolBase, passes);
-    gl.uniform3f(this.loc(m, 'uGlow'), gt & 0xff, (gt >>> 8) & 0xff, (gt >>> 16) & 0xff);
-    i1('uKeep', 10);
-    i1('uHasKeep', tKeep ? 1 : 0);
-    if (!tKeep) {
-      gl.activeTexture(gl.TEXTURE10);
-      gl.bindTexture(gl.TEXTURE_2D, tTable);
+    const made: WebGLTexture[] = [];
+    const mk = (t: WebGLTexture) => (made.push(t), t);
+    let fb: WebGLFramebuffer | null = null;
+    try {
+      const sheet = this.sheetOf(maps);
+      mk(this.tex(3, gl.R32I, gl.RED_INTEGER, gl.INT, w, 3, col));
+      mk(this.tex(4, gl.R32I, gl.RED_INTEGER, gl.INT, h, 3, row));
+      // each light's smooth table in row l, a window's ground pool under its house (`base`) in row n + l
+      const table = new Float32Array(tl * ready.length * 2);
+      ready.forEach((l, k) => {
+        table.set(l.table, k * tl);
+        if (l.base) table.set(l.base, (ready.length + k) * tl);
+      });
+      const tTable = mk(this.tex(5, gl.R32F, gl.RED, gl.FLOAT, tl, ready.length * 2, table));
+      const n = ready.length;
+      const tKeep = more.keep ? mk(this.tex(10, gl.R32F, gl.RED, gl.FLOAT, w * n, h, more.keep.subarray(0, w * h * n))) : null;
+      const lut = new Uint8Array(ln * 3 * ready.length);
+      luts.forEach((l, k) => lut.set(l, k * ln * 3));
+      mk(this.tex(6, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, ln, ready.length, lut));
+      const tPart = mk(this.tex(7, gl.RG32F, gl.RG, gl.FLOAT, w, h, null));
+      const tSum = mk(this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, 1, null));
+      const tRows = mk(this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, h, null));
+      const tOut = mk(this.tex(9, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, w, h, null));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sheet.alpha);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, sheet.normal);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, sheet.colour ?? sheet.alpha);
+      fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      const q = this.timer ? gl.createQuery() : null;
+      if (q && this.timer) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, q);
+      const m = this.main;
+      gl.useProgram(m.p);
+      const T = CASTER_LIGHT;
+      const i1 = (n: string, a: number) => gl.uniform1i(this.loc(m, n), a);
+      i1('uAlpha', 0);
+      i1('uNormal', 1);
+      i1('uColour', 2);
+      i1('uCol', 3);
+      i1('uRow', 4);
+      i1('uTable', 5);
+      i1('uLut', 6);
+      i1('uSum', 8);
+      gl.uniform2i(this.loc(m, 'uOrigin'), r.x, r.y);
+      gl.uniform2i(this.loc(m, 'uSize'), w, h);
+      i1('uFoot', r.foot);
+      i1('uLying', r.lying ? 1 : 0);
+      i1('uFlip', v.flipX ? 1 : 0);
+      i1('uFull', maps.full ? 1 : 0);
+      gl.uniform2i(this.loc(m, 'uA'), maps.aw, maps.ah);
+      gl.uniform2i(this.loc(m, 'uN'), maps.nw, maps.nh);
+      i1('uHasColour', maps.colours ? 1 : 0);
+      i1('uLights', ready.length);
+      const L = new Float32Array(MAX_LIGHTS * 4);
+      const L2 = new Float32Array(MAX_LIGHTS * 4);
+      const L3 = new Float32Array(MAX_LIGHTS * 4);
+      const L4 = new Float32Array(MAX_LIGHTS * 4);
+      const L5 = new Float32Array(MAX_LIGHTS * 4);
+      ready.forEach((l, k) => {
+        L.set([l.x, l.y, l.gx, l.gy], k * 4);
+        L2.set([l.gh, l.dc, l.mean, l.table.length], k * 4);
+        L3.set([l.own ? (l.base ? 2 : 1) : 0, l.fy ?? 0, l.base?.length ?? 0, l.top ?? 0], k * 4);
+        L4.set([l.half?.[0] ?? 0, l.half?.[1] ?? 0, l.mid ?? 0, l.midx ?? 0], k * 4);
+        L5[k * 4] = l.sx ?? 1;
+      });
+      gl.uniform4fv(this.loc(m, 'uL'), L);
+      gl.uniform4fv(this.loc(m, 'uL2'), L2);
+      gl.uniform4fv(this.loc(m, 'uL3'), L3);
+      gl.uniform4fv(this.loc(m, 'uL4'), L4);
+      gl.uniform4fv(this.loc(m, 'uL5'), L5);
+      i1('uRim', more.rim ? 1 : 0);
+      i1('uFlags', 11);
+      i1('uHasFlags', sheet.flags ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, sheet.flags ?? sheet.alpha);
+      i1('uGlassOn', more.glass ? 1 : 0);
+      gl.uniform3f(this.loc(m, 'uTint'), more.glass?.tint[0] ?? 0, more.glass?.tint[1] ?? 0, more.glass?.tint[2] ?? 0);
+      gl.uniform1f(this.loc(m, 'uBurn'), more.glass?.burn ?? 0);
+      gl.uniform3f(this.loc(m, 'uBaseNight'), more.poolBase[0]!, more.poolBase[1]!, more.poolBase[2]!);
+      const gt = glowTexel(more.poolBase, passes);
+      gl.uniform3f(this.loc(m, 'uGlow'), gt & 0xff, (gt >>> 8) & 0xff, (gt >>> 16) & 0xff);
+      i1('uKeep', 10);
+      i1('uHasKeep', tKeep ? 1 : 0);
+      if (!tKeep) {
+        gl.activeTexture(gl.TEXTURE10);
+        gl.bindTexture(gl.TEXTURE_2D, tTable);
+      }
+      gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
+      gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
+      gl.uniform1f(this.loc(m, 'uPasses'), passes);
+      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
+      gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
+      gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
+      if (grade) {
+        const g = grade.row;
+        const M = g.mat;
+        gl.uniform3f(this.loc(m, 'uGM0'), M[0]!, M[1]!, M[2]!);
+        gl.uniform3f(this.loc(m, 'uGM1'), M[3]!, M[4]!, M[5]!);
+        gl.uniform3f(this.loc(m, 'uGM2'), M[6]!, M[7]!, M[8]!);
+        gl.uniform4f(this.loc(m, 'uGC'), 1 / g.gamma, g.contrast, g.sat, g.k);
+        gl.uniform3f(this.loc(m, 'uGS'), g.shadow[0], g.shadow[1], g.shadow[2]);
+        gl.uniform3f(this.loc(m, 'uGH'), g.light[0], g.light[1], g.light[2]);
+        // the pool's lift round the figure at its strongest (gradeTopOf with pool 1)
+        gl.uniform1f(this.loc(m, 'uGUp'), 1 + g.pool);
+        gl.uniform1f(this.loc(m, 'uGCalm'), (grade.top.calm ??= grade.top.below(KNEE.from)));
+        gl.uniform1i(this.loc(m, 'uGTurned'), g.hue.some((x) => x !== 0) || g.chroma.some((x) => x !== 1) ? 1 : 0);
+        gl.uniform3f(this.loc(m, 'uGHue'), g.hue[0]!, g.hue[1]!, g.hue[2]!);
+        gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
+      }
+      gl.viewport(0, 0, w, h);
+      // pass 1: each texel's top and share
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('gpu body light: float target incomplete');
+      i1('uPass', 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // the body's sums: each row's into a column (h texels at once), then the column's
+      gl.useProgram(this.sum.p);
+      gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
+      gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRows, 0);
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D, tPart);
+      gl.uniform1i(this.loc(this.sum, 'uRows'), 1);
+      gl.viewport(0, 0, 1, h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
+      gl.bindTexture(gl.TEXTURE_2D, tRows);
+      gl.uniform1i(this.loc(this.sum, 'uRows'), 0);
+      gl.viewport(0, 0, 1, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // pass 2: the texel
+      gl.useProgram(m.p);
+      gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D, tSum);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tOut, 0);
+      gl.viewport(0, 0, w, h);
+      i1('uPass', 2);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (q && this.timer) {
+        gl.endQuery(this.timer.TIME_ELAPSED_EXT);
+        this.pending.push({ q, at: 0 });
+      }
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      // the read back has waited for the GPU already, so asking for an error costs nothing more: any error and the pool goes back to the CPU
+      const err = gl.getError();
+      if (err !== gl.NO_ERROR) throw new Error(`gpu body light: gl error ${err}`);
+      this.harvest();
+      this.ms = performance.now() - t0;
+      return px;
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (fb) gl.deleteFramebuffer(fb);
+      for (const t of made) gl.deleteTexture(t);
     }
-    gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
-    gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
-    gl.uniform1f(this.loc(m, 'uPasses'), passes);
-    gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
-    gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
-    gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
-    if (grade) {
-      const g = grade.row;
-      const M = g.mat;
-      gl.uniform3f(this.loc(m, 'uGM0'), M[0]!, M[1]!, M[2]!);
-      gl.uniform3f(this.loc(m, 'uGM1'), M[3]!, M[4]!, M[5]!);
-      gl.uniform3f(this.loc(m, 'uGM2'), M[6]!, M[7]!, M[8]!);
-      gl.uniform4f(this.loc(m, 'uGC'), 1 / g.gamma, g.contrast, g.sat, g.k);
-      gl.uniform3f(this.loc(m, 'uGS'), g.shadow[0], g.shadow[1], g.shadow[2]);
-      gl.uniform3f(this.loc(m, 'uGH'), g.light[0], g.light[1], g.light[2]);
-      // the pool's lift round the figure at its strongest (gradeTopOf with pool 1)
-      gl.uniform1f(this.loc(m, 'uGUp'), 1 + g.pool);
-      gl.uniform1f(this.loc(m, 'uGCalm'), (grade.top.calm ??= grade.top.below(KNEE.from)));
-      gl.uniform1i(this.loc(m, 'uGTurned'), g.hue.some((x) => x !== 0) || g.chroma.some((x) => x !== 1) ? 1 : 0);
-      gl.uniform3f(this.loc(m, 'uGHue'), g.hue[0]!, g.hue[1]!, g.hue[2]!);
-      gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
-    }
-    gl.viewport(0, 0, w, h);
-    // pass 1: each texel's top and share
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tPart, 0);
-    i1('uPass', 1);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    // the body's sums: each row's into a column (h texels at once), then the column's
-    gl.useProgram(this.sum.p);
-    gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
-    gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRows, 0);
-    gl.activeTexture(gl.TEXTURE7);
-    gl.bindTexture(gl.TEXTURE_2D, tPart);
-    gl.uniform1i(this.loc(this.sum, 'uRows'), 1);
-    gl.viewport(0, 0, 1, h);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
-    gl.bindTexture(gl.TEXTURE_2D, tRows);
-    gl.uniform1i(this.loc(this.sum, 'uRows'), 0);
-    gl.viewport(0, 0, 1, 1);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    // pass 2: the texel
-    gl.useProgram(m.p);
-    gl.activeTexture(gl.TEXTURE8);
-    gl.bindTexture(gl.TEXTURE_2D, tSum);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tOut, 0);
-    gl.viewport(0, 0, w, h);
-    i1('uPass', 2);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (q && this.timer) {
-      gl.endQuery(this.timer.TIME_ELAPSED_EXT);
-      this.pending.push({ q, at: 0 });
-    }
-    const px = new Uint8Array(w * h * 4);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.deleteFramebuffer(fb);
-    for (const t of [tCol, tRow, tTable, tLut, tPart, tRows, tSum, tOut, ...(tKeep ? [tKeep] : [])]) gl.deleteTexture(t);
-    this.harvest();
-    this.ms = performance.now() - t0;
-    return px;
+  }
+
+  /** Lets the context go (the pool has turned the GPU off, or a check is done with it): the browser keeps only a few contexts alive. */
+  dispose(): void {
+    if (!this.lost) (this.gl.getExtension('WEBGL_lose_context') as { loseContext(): void } | null)?.loseContext();
+    this.lost = true;
   }
 
   /** The timer queries that have answered. */
@@ -683,7 +706,7 @@ export class GpuBodyLight {
     const disjoint = gl.getParameter(this.timer.GPU_DISJOINT_EXT) as boolean;
     this.pending = this.pending.filter(({ q }) => {
       if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return true;
-      if (!disjoint) this.gpuMs.push((gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6);
+      if (!disjoint && this.gpuMs.length < GPU_MS_KEPT) this.gpuMs.push((gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6);
       gl.deleteQuery(q);
       return false;
     });

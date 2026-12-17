@@ -130,30 +130,35 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
 /** Every case (the browser test's bar: max diff at most 1, none over 2, no texel only the CPU lit, none only the GPU lit: these bodies stand uncovered). */
 export function runParity(): ParityCase[] {
   const gpu = new GpuBodyLight();
-  const rows = lightRowsOf({ id: 'gpu-parity' });
-  const night = gradeAt(rows, 1350);
-  const dawn = gradeAt(rows, 345);
-  // a figure 12 x 16 world px standing at (100, 120), lit by a held lantern at her feet and a lamp to her right
-  const fig = sheet(48, 64, 1, {});
-  const fv: CasterView = { bx: 94, by: 104, bw: 12, bh: 16, cutX: 0, cutY: 0, cutW: 48, cutH: 64, flipX: false, footY: 120 };
-  const held: CasterLight = { x: 100 * ART, y: 120 * ART, R: 160, held: true };
-  const lamp: CasterLight = { x: 118 * ART, y: 116 * ART, R: 220, held: false, high: 60 };
-  const out: ParityCase[] = [];
-  out.push(one(gpu, 'figure, lantern and lamp', fig, fv, [held, lamp], {}));
-  out.push(one(gpu, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
-  out.push(one(gpu, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
-  out.push(one(gpu, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));
-  // a lamp's post: its own light from the flame over its foot, the flame's pixels as drawn, its glass lit
-  const post = sheet(32, 96, 2, { glow: true, glass: true });
-  const pv: CasterView = { bx: 200, by: 72, bw: 8, bh: 24, cutX: 0, cutY: 0, cutW: 32, cutH: 96, flipX: false, footY: 96 };
-  const own: CasterLight = { x: 204 * ART, y: 96 * ART, R: 220, held: false, high: 70 };
-  out.push(one(gpu, 'lamp post, own light, glow and glass', post, pv, [own, held], { post: true, lit: true, drawn: true }));
-  out.push(one(gpu, 'lamp post, the 22:30 grade', post, pv, [own], { post: true, lit: true, grade: night }));
-  // a painted house (full-size maps, its rim) lit by its own window and a lamp
-  const house = sheet(96, 80, 3, { full: true });
-  const hv: CasterView = { bx: 300, by: 60, bw: 24, bh: 20, cutX: 0, cutY: 0, cutW: 96, cutH: 80, flipX: false, footY: 80 };
-  const win: CasterLight = { x: 312 * ART, y: 84 * ART, R: 120, held: false, high: 40, of: 5, glass: [4, 5, 2, 0] };
-  out.push(one(gpu, 'house, its window and a lamp, rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { piece: 5 }));
-  out.push(one(gpu, 'house, the 05:45 grade', house, hv, [win], { piece: 5, grade: dawn }));
-  return out;
+  try {
+    const rows = lightRowsOf({ id: 'gpu-parity' });
+    const night = gradeAt(rows, 1350);
+    const dawn = gradeAt(rows, 345);
+    // a figure 12 x 16 world px standing at (100, 120), lit by a held lantern at her feet and a lamp to her right
+    const fig = sheet(48, 64, 1, {});
+    const fv: CasterView = { bx: 94, by: 104, bw: 12, bh: 16, cutX: 0, cutY: 0, cutW: 48, cutH: 64, flipX: false, footY: 120 };
+    const held: CasterLight = { x: 100 * ART, y: 120 * ART, R: 160, held: true };
+    const lamp: CasterLight = { x: 118 * ART, y: 116 * ART, R: 220, held: false, high: 60 };
+    const out: ParityCase[] = [];
+    out.push(one(gpu, 'figure, lantern and lamp', fig, fv, [held, lamp], {}));
+    out.push(one(gpu, 'figure flipped, her shade kept', fig, { ...fv, flipX: true }, [held, lamp], { keep: true }));
+    out.push(one(gpu, 'figure, the 22:30 grade', fig, fv, [held, lamp], { grade: night }));
+    out.push(one(gpu, 'figure, the 05:45 grade', fig, fv, [lamp], { grade: dawn }));
+    // a lamp's post: its own light from the flame over its foot, the flame's pixels as drawn, its glass lit
+    const post = sheet(32, 96, 2, { glow: true, glass: true });
+    const pv: CasterView = { bx: 200, by: 72, bw: 8, bh: 24, cutX: 0, cutY: 0, cutW: 32, cutH: 96, flipX: false, footY: 96 };
+    const own: CasterLight = { x: 204 * ART, y: 96 * ART, R: 220, held: false, high: 70 };
+    out.push(one(gpu, 'lamp post, own light, glow and glass', post, pv, [own, held], { post: true, lit: true, drawn: true }));
+    out.push(one(gpu, 'lamp post, the 22:30 grade', post, pv, [own], { post: true, lit: true, grade: night }));
+    // a painted house (full-size maps, its rim) lit by its own window and a lamp
+    const house = sheet(96, 80, 3, { full: true });
+    const hv: CasterView = { bx: 300, by: 60, bw: 24, bh: 20, cutX: 0, cutY: 0, cutW: 96, cutH: 80, flipX: false, footY: 80 };
+    const win: CasterLight = { x: 312 * ART, y: 84 * ART, R: 120, held: false, high: 40, of: 5, glass: [4, 5, 2, 0] };
+    out.push(one(gpu, 'house, its window and a lamp, rim', house, hv, [win, { ...lamp, x: 330 * ART, y: 82 * ART }], { piece: 5 }));
+    out.push(one(gpu, 'house, the 05:45 grade', house, hv, [win], { piece: 5, grade: dawn }));
+    return out;
+  } finally {
+    // its context let go: a check run again opens one of its own and never crowds out the game's
+    gpu.dispose();
+  }
 }

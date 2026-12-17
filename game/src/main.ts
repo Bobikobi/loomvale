@@ -71,5 +71,6 @@ if (new URLSearchParams(location.search).has('debug')) {
   (window as unknown as { __game: typeof app }).__game = Object.assign(app, { rich: RICH, ...COUNTS_DOOR });
 }
 
-// the GPU body light's parity check, for the browser test game/e2e/gpu-parity.ts: its own file, fetched only when asked
-(window as unknown as { __gpuParity: () => Promise<unknown> }).__gpuParity = () => import('./gpu-parity').then((m) => m.runParity());
+// the GPU body light's parity check, for the browser test game/e2e/gpu-parity.ts (`?gpuparity`): its own file, fetched only when asked
+if (new URLSearchParams(location.search).has('gpuparity'))
+  (window as unknown as { __gpuParity: () => Promise<unknown> }).__gpuParity = () => import('./gpu-parity').then((m) => m.runParity());
