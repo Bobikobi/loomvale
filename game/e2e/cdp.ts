@@ -157,6 +157,8 @@ export class Browser {
       '--no-first-run',
       '--no-default-browser-check',
       '--mute-audio',
+      // the JS heap read exact, not rounded: the recorders count the bytes a frame allocates from it
+      '--enable-precise-memory-info',
       // WebGL without a GPU, so the real renderer is what gets tested; E2E_GPU=1 asks for this laptop's real GPU instead (the only flags that
       // give one in headless Chrome here; others break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one
       ...(process.env.E2E_GPU === '1' ? ['--use-gl=angle', '--use-angle=vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
