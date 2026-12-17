@@ -31,6 +31,10 @@ What changed underneath
 - The grass's patches are kept when pushed out of view, its shadow sheet is read back in a worker, a thread keeps its tint for the light it was worked out in, and the depth write of a value already held queues no sort (#1401, #1415, #1414). Wild motion is a view-only chaser, and hits and aims read the kernel's place, never the drawn body (#1361).
 - Tests: the opening's walk-cycle tile is never a resource node's home, the sampler judges a settled page, and a failed turn reports what the page held (#1349, #1351); the race-height branch test, the clip table's freed numbers and the flight ground bar were mended (#1403).
 
+Known
+- A roe behind the painted valley's stones may keep grazing when she cannot reach it (#1428). It still takes flight when she comes within three tiles.
+- The scripted opening and the stealth walk, played on a real graphics card, still stop on some runs, as they did on v0.1.19; the same scripts on CI pass.
+
 ## v0.1.19 - 2026-12-14
 
 What players notice
