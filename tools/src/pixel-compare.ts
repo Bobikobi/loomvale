@@ -195,7 +195,9 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     browser = await Browser.launch();
     const page: Page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
-    await wake(page, local.url, 'core/west-bank', SEED_QUERY + (freeze?.holds.length ? `&hold=${freeze.holds.join(',')}` : ''));
+    // a scene that builds a fire needs the game's clock to run until the build is done: `clock` is held after it
+    const loadHolds = (freeze?.holds ?? []).filter((h) => !(scene.fireAt && h === 'clock'));
+    await wake(page, local.url, 'core/west-bank', SEED_QUERY + (loadHolds.length ? `&hold=${loadHolds.join(',')}` : ''));
     const renderer = await page.eval<string>(RENDERER);
     if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new PixelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
     process.env.E2E_NO_MAIN = '1';
@@ -218,8 +220,8 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     // the UI is DOM over the canvas: a clock, a bar, a box would differ for reasons that are not the picture
     await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return 1; })()`);
     if (freeze?.clock) {
-      // her idle clip, her blink, the birds, the eyes and the whispers are rolled on the page's own random after seconds of the real wait below: none of them plays in a frozen run, so it is set before the wait
-      await page.eval(`(() => { const w = window.__game.world; for (const k of ['nextIdleClip', 'nextBlink', 'nextBird', 'nextEyes', 'nextWhisper']) w[k] = 1e15; return 1; })()`);
+      // her idle clip, her blink, the birds, the eyes and the whispers are rolled on the page's own random after seconds of the real wait below: none of them plays in a frozen run, so it is set before the wait; the phases of every light, fire and glow were rolled on the page's random as they were made (how many draws came before them depends on the real time), so they are set to fixed ones
+      await page.eval(`(() => { const w = window.__game.world; for (const k of ['nextIdleClip', 'nextBlink', 'nextBird', 'nextEyes', 'nextWhisper']) w[k] = 1e15; ${freeze.holds.includes('clock') ? "window.__painted.hold.add('clock');" : ''} let n = 0; for (const l of w.light ? w.light.lights : []) l.phase = 0.37 * ++n; for (const f of w.fires.values()) f.phase = 0.9 + 0.5 * ++n; for (const g of w.glows) g.phase = 0.21 * ++n; return 1; })()`);
     }
     // the queues drain in real time (workers and uploads), then the clock is ours
     for (let k = 0; k < 60; k++) {
