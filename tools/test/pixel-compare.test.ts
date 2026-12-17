@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
-import { BISECT_LEVELS, compareRuns, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, type SceneResult, unexplainedPixels } from '../src/pixel-compare';
 
 /** a w x h picture of one colour, as a PNG */
 function png(w: number, h: number, fill: [number, number, number, number], dots: [number, number][] = []): Buffer {
@@ -49,8 +50,34 @@ describe('the verdict', () => {
     expect(judge([{ scene: 'a', ab: [4, 0, 2], aa: [5, 1, 2] }]).code).toBe(0);
     expect(judge([{ scene: 'a', ab: [4, 3, 2], aa: [5, 1, 2] }]).code).toBe(1);
   });
+  test('with per-pixel controls, B may differ only where A differs from itself', () => {
+    expect(judge([{ scene: 'a', ab: [300, 291], aa: [335, 335], controls: 3, unexplained: [0, 0] }]).code).toBe(0);
+    // fewer pixels than the control's worst frame, but some of them are not the control's pixels: a real difference hidden under a noisy frame
+    const v = judge([{ scene: 'a', ab: [100, 0], aa: [335, 0], controls: 3, unexplained: [4, 0] }]);
+    expect(v.code).toBe(1);
+    expect(v.lines[0]).toContain('unexplained by the control 4 px');
+  });
   test('a noisy picture that is equal within its control says so, and is not called exactly equal', () => {
     expect(judge([{ scene: 'a', ab: [1], aa: [1] }]).lines.at(-1)).toContain('within the control');
+  });
+});
+
+describe('the control', () => {
+  const pic = (...px: number[]): Uint8Array => Uint8Array.from(px.flatMap((v) => [v, 0, 0, 255]));
+  test('a pixel that B changes and some control also changes is the noise; one only B changes is not', () => {
+    const a = pic(1, 1, 1, 1);
+    const b = pic(1, 2, 2, 1);
+    expect(unexplainedPixels(a, b, [])).toBe(2);
+    expect(unexplainedPixels(a, b, [pic(1, 9, 1, 1)])).toBe(1);
+    expect(unexplainedPixels(a, b, [pic(1, 9, 1, 1), pic(1, 1, 7, 1)])).toBe(0);
+  });
+  test('the pictures must be the same size', () => {
+    expect(() => unexplainedPixels(pic(1), pic(1, 1), [])).toThrow(PixelRunError);
+  });
+  test('--control takes three recordings unless --controls says another number', () => {
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--control'])).toMatchObject({ control: true, controls: 3 });
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--controls', '5'])).toMatchObject({ control: true, controls: 5 });
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--controls', '0'])).toMatch(/whole number/);
   });
 });
 
@@ -66,8 +93,23 @@ describe('the command line', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--frames', '2.5'])).toMatch(/whole number/);
   });
   test('the defaults', () => {
-    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, bisect: false });
+    expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, controls: DEFAULT_CONTROLS, bisect: false });
     expect(parseArgs(['--a', 'x', '--b', 'y', '--control', '--max-load', '3', '--scenes', 'b'])).toMatchObject({ control: true, maxLoad: 3, scenes: ['b'] });
+  });
+  test('a hold= lever the page does not know is refused, a known one is taken', () => {
+    const known = new Set(['wind', 'clock']);
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--hold', 'wnd'], known)).toMatch(/no such hold= lever: wnd/);
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--hold', 'wind'], known)).toMatchObject({ freeze: { holds: ['wind'] } });
+  });
+  test('the levers FREEZE_HOLDS names are all levers of the game\'s source', () => {
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--freeze'])).toMatchObject({ freeze: { clock: true } });
+  });
+  test('an empty --out, and a bisect with flags it would drop, are refused', () => {
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--out', ''])).toMatch(/--out needs a folder/);
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--out'])).toMatch(/--out needs a folder/);
+    expect(parseArgs(['--a', 'x', '--bisect', '--freeze'])).toMatch(/takes none of --freeze/);
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--bisect'])).toMatch(/takes none of --b/);
+    expect(parseArgs(['--a', 'x', '--bisect', '--control'])).toMatch(/takes none of --control/);
   });
   test('an unknown flag is bad use', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y', '--what'])).toMatch(/unknown --what/);
@@ -91,6 +133,26 @@ describe('the stepped clock', () => {
   });
 });
 
+describe('holding the day clock', () => {
+  test('--hold clock alone (no frozen clock) still holds it in the page', () => {
+    const a = parseArgs(['--a', 'x', '--b', 'y', '--hold', 'clock'], new Set(['clock'])) as { freeze?: { clock: boolean; holds: string[] } };
+    expect(a.freeze).toEqual({ clock: false, holds: ['clock'] });
+    expect(clockHoldScript(a.freeze as never)).toContain("hold.add('clock')");
+    expect(clockHoldScript(undefined)).toBe('');
+    expect(clockHoldScript({ clock: true, holds: ['wind'] })).toBe('');
+  });
+  test('the hold is made outside the frozen-clock block of captureScene (a fire scene without --clock lost it there)', () => {
+    const src = readFileSync(new URL('../src/pixel-compare.ts', import.meta.url), 'utf8');
+    const cap = src.slice(src.indexOf('export async function captureScene'), src.indexOf('export function gridOf'));
+    const open = cap.indexOf('if (freeze?.clock) {\n      // her idle clip');
+    const block = cap.slice(open, cap.indexOf('\n    }\n', open));
+    expect(open).toBeGreaterThan(0);
+    expect(block).not.toContain("hold.add('clock')");
+    expect(cap).toContain('clockHoldScript(freeze)');
+    expect(cap.indexOf('clockHoldScript(freeze)')).toBeLessThan(open);
+  });
+});
+
 describe('the frozen clock', () => {
   /** the clock run against a window and a performance of our own; `real` is what the laptop's own clock says */
   function boot(real: () => number): { win: Record<string, unknown>; perf: { now: () => number }; date: { now: () => number } } {
@@ -104,13 +166,16 @@ describe('the frozen clock', () => {
   test('performance.now and Date.now follow the step, not the laptop', () => {
     let lap = 1000;
     let first = true;
-    // the first call is the page's own start (the clock's base); after it the laptop's clock runs on its own
-    const slow = boot(() => (first ? ((first = false), 1000) : (lap += 7)));
+    let after = 0;
+    // the first call is the page's own start (the clock's base); after it the laptop's clock runs on its own and every read of it is counted
+    const slow = boot(() => (first ? ((first = false), 1000) : (after++, (lap += 7))));
     const fast = boot(() => 1000);
     for (const c of [slow, fast]) (c.win.__step as (d: number) => number)(16);
-    // the same virtual time whatever the real clock did between the calls
-    expect(slow.perf.now()).toBeCloseTo(fast.perf.now() - 0, 6);
+    // the same virtual time whatever the real clock did between the calls, a time of the step's own, and the laptop's clock not read at all
+    expect(slow.perf.now()).toBe(fast.perf.now());
+    expect(slow.perf.now()).toBeCloseTo(1e7 + 16, 3);
     expect(slow.date.now()).toBe(fast.date.now());
+    expect(after).toBe(0);
   });
 
   test('a loop that waits for a budget in milliseconds ends, after the same number of calls on every run', () => {
