@@ -70,7 +70,9 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS): string => `(() => {
     const t = performance.now();
     try { return step.apply(this, a); } finally { cur.total = performance.now() - t; if (!S.stop) S.frames.push(cur); cur = {}; }
   };
-  if (G.loop && typeof G.loop.callback === 'function') G.loop.callback = closing(G.loop.callback); else G.step = closing(G.step);
+  if (G.loop && typeof G.loop.callback === 'function') G.loop.callback = closing(G.loop.callback);
+  else if (typeof G.step === 'function') G.step = closing(G.step);
+  else S.missing.push('B6 game step');
   return JSON.stringify({ missing: S.missing });
 })()`;
 

@@ -11,7 +11,7 @@ const BASE_ROW: Row = { draws_p50: 100, draws_p90: 120, binds_p50: 50, binds_p90
 const baseline = (row: Row = BASE_ROW): Baseline => ({ note: 'test', scenes: { 'town-noon': row } });
 const now = (patch: Row): Record<string, Row> => ({ 'town-noon': { ...BASE_ROW, ...patch } });
 
-describe('the counter gate: a counter that rose by more than 5% fails', () => {
+describe('the counter gate: a counter that rose by more than its tolerance (10%, 12% for the p90s) fails', () => {
   test('the same counters pass', () => {
     const v = judge(baseline(), now({}));
     expect(v.code).toBe(0);

@@ -167,9 +167,9 @@ export interface Capture {
   draws?: number[];
   /** the JS heap in use at the frame, bytes (0 where the browser gives none) */
   heap?: number[];
-  /** per frame since the frame before: texture binds, framebuffers made, uploads and their bytes (absent when the page's context could not be read) */
   /** the page's clocks by B6 row, ms a frame (absent without `b6`); `missing` names a clock the build lacks */
   b6?: Record<string, number[] | string[]>;
+  /** per frame since the frame before: texture binds, framebuffers made, uploads and their bytes (absent when the page's context could not be read) */
   counts?: { binds: number[]; fbos: number[]; ups: number[]; upb: number[] } | null;
   x: number[];
   y: number[];
@@ -536,6 +536,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
       }
     }
     await page.eval(RECORDER);
+    // the clocks hold the steps since they were put on: the recorder's frames start here, so the clocks' do too
+    if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0), 1)');
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
     const crossLegs: string[] = [];
