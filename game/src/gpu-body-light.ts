@@ -1,8 +1,9 @@
 /**
- * The night pool's body light on the GPU (track #1204; DECISIONS 2026-12-17, the GPU body light): a body's texels lit in a fragment shader from the same sheet, normal map,
+ * The night pool's body light on the GPU (track #1204; DECISIONS 2026-12-18, the GPU body light): a body's texels lit in a fragment shader from the same sheet, normal map,
  * lights and colour tables the CPU fill reads (pool-casters.ts rasterCaster, readyLights, lightBody, casterTexel, glowTexel, glassTexel, warmerTexel, kneeTexel with the
- * evening's grade), so the pool's main thread no longer works each texel. Its own WebGL2 context; the texels are read back into the body's canvas texture (the game's own
- * context comes in a later step). The CPU fill stays the oracle (`compareTexels`) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
+ * evening's grade). Its own WebGL2 context; the texels are read back into the body's canvas texture. Read back it is slower than the CPU fill (readPixels waits for the
+ * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
+ * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
 import { CASTER_LIGHT } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';

@@ -286,8 +286,11 @@ export class PaintedPool {
   noRim = false;
   /** hold=noglass: a lamp's lit glass shows as any surface by night, the before of the glass pairs (a measure's lever) */
   noGlass = false;
-  /** a measure's lever (`hold=nogpubody`): every body's texels on the CPU, the before of the GPU body light */
-  noGpuBody = false;
+  /**
+   * a measure's lever (`hold=gpubody`): bodies lit by the GPU body light (gpu-body-light.ts) and read back. Off by default: the readback waits for the GPU, about
+   * 4-5 ms a body, so the town at night costs 40.0 ms of caster time a frame against the CPU's 18.3 (DECISIONS 2026-12-18). Kept for the in-context draw that follows.
+   */
+  gpuBodyOn = false;
   /** a measure's lever (`hold=gpucheck`): every GPU fill compared with the CPU's (drawn), the tally in `gpuParity` */
   gpuCheckAll = false;
   /** the GPU body light, once asked for; why the pool went back to the CPU for good, once it has */
@@ -869,12 +872,12 @@ export class PaintedPool {
   }
 
   /**
-   * The body's texels from the GPU body light (gpu-body-light.ts), or undefined where the CPU fills it: the lever off (`hold=nogpubody`), no WebGL2 or float targets, a lost
+   * The body's texels from the GPU body light (gpu-body-light.ts), or undefined where the CPU fills it: the lever off (no `hold=gpubody`), no WebGL2 or float targets, a lost
    * context, a failed check, a throw or more lights than the shader takes. `check` is set while the GPU's texels are only compared with the CPU's (GPU_CHECKS first fills,
    * every fill under `hold=gpucheck`).
    */
   private gpuBodyFill(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], n: number, luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[]): { px: Uint8Array; check: boolean } | undefined {
-    if (this.noGpuBody || this.gpuBodyOff) return undefined;
+    if (!this.gpuBodyOn || this.gpuBodyOff) return undefined;
     try {
       this.gpuBody ??= new GpuBodyLight();
       if (this.gpuBody.lost) throw new Error('gpu body light: context lost');
