@@ -37,7 +37,7 @@ import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
-import { GrassPass, installGrass } from './painted-grass';
+import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -1149,8 +1149,8 @@ export class PaintedMount {
   private stripWant = new Set<number>();
   private stripAsk = new Set<number>();
   /** per unit (`ux,uy`), a CPU copy of its ground for the figure's edge and contact, made when first read */
-  /** the meadow's pass on each streamed ground unit (painted-grass.ts), by the unit's ground key, with the mask's texture key; `ctl` is set when the mask has arrived */
-  private grassUnits = new Map<string, { im: Phaser.GameObjects.Image; mk: string; ctl?: GrassPass }>();
+  /** the meadow of each streamed ground unit (painted-meadow.ts), by the unit's ground key, with the mask's texture key and the plate's texture; `mu` is set when the mask has arrived */
+  private grassUnits = new Map<string, { im: Phaser.GameObjects.Image; mk: string; plate?: unknown; mu?: MeadowUnit }>();
   /** how far over the meadow round her feet is bent, 0 to 1 (the ground cover's BEND times) */
   private grassBend = 0;
   /** the meadow's clock in seconds when something other than the game's own time must drive it (the clip rig steps it frame by frame); undefined: the game's time */
@@ -2311,7 +2311,7 @@ export class PaintedMount {
     const mask = this.tiles?.grass?.mask;
     if (!mask) return;
     try {
-      if (!installGrass(this.world.game)) return;
+      if (!installMeadow(this.world.game)) return;
     } catch {
       return; // a renderer without custom filters still plays; the meadow holds still
     }
@@ -2319,7 +2319,7 @@ export class PaintedMount {
     const file = mask[ui];
     if (!file) return;
     const mk = `painted:grass@${unit.ux},${unit.uy}`;
-    const entry: { im: Phaser.GameObjects.Image; mk: string; ctl?: GrassPass } = { im, mk };
+    const entry: { im: Phaser.GameObjects.Image; mk: string; plate?: unknown; mu?: MeadowUnit } = { im, mk };
     this.grassUnits.set(key, entry);
     BROWSER_EARLY.fetch(`${this.base}/${file}`)
       .then((b) => this.decodeBoth(b))
@@ -2331,9 +2331,22 @@ export class PaintedMount {
         }
         this.readMeadow(unit, img[1]);
         const tex = this.bitmapTex(mk, img); // nearest from its making (a mask is read pixel for pixel, never blended)
-        im.enableFilters();
-        entry.ctl = new GrassPass(this.world.cameras.main, tex, [unit.w, unit.h], [unit.x, unit.y], [this.wind.x, this.wind.y, this.wind.speed * TILE_PX]);
-        im.filters?.internal.add(entry.ctl);
+        const plate = im.frame.source.glTexture;
+        entry.plate = plate;
+        entry.mu = {
+          mask: tex,
+          size: [unit.w, unit.h],
+          at: [unit.x, unit.y],
+          time: 0,
+          amp: 0,
+          wind: [this.wind.x, this.wind.y, this.wind.speed * TILE_PX],
+          fig: [0, 0, 0],
+          bend: 0,
+          on: true,
+          flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
+        };
+        meadowUnits.set(plate, entry.mu);
+        im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
   }
@@ -2351,7 +2364,7 @@ export class PaintedMount {
     this.blades.refresh();
   }
 
-  /** The meadow's clock, the walker and the hold, each frame: `hold=grass` takes the pass off (every pixel the plate's own; `hold=wind` stops the leaning pieces and leaves the meadow to `grass`). */
+  /** The meadow's clock, the walker and the hold, each frame: `hold=grass` takes the meadow off (every pixel the plate's own; `hold=wind` stops the leaning pieces and leaves the meadow to `grass`). */
   private stepGrass(time: number, delta: number): void {
     if (!this.grassUnits.size) return;
     const held = this.hold.has('grass');
@@ -2363,15 +2376,18 @@ export class PaintedMount {
     if (target === 0 && this.grassBend < 0.02) this.grassBend = 0;
     const fx = w.body.x - this.x0 * 64;
     const fy = w.body.y - this.y0 * 64;
-    for (const { ctl } of this.grassUnits.values()) {
-      if (!ctl) continue;
-      ctl.time = this.grassClock ?? time / 1000;
-      ctl.amp = held || this.hold.has('grassamp0') ? 0 : this.wind.k;
-      ctl.wind = [this.wind.x, this.wind.y, this.wind.speed * TILE_PX];
-      ctl.fig = [fx, fy, near ? 1 : 0];
-      ctl.bend = this.grassBend;
-      ctl.show = this.hold.has('grassmap') ? 1 : 0;
-      ctl.active = !held && !this.hold.has('nomeadow'); // held: the pass is off, the plate goes the old way, so the rest frame is the old picture itself (`grassamp0` keeps it running at amp 0, to measure what the filter's own path costs)
+    for (const { mu } of this.grassUnits.values()) {
+      if (!mu) continue;
+      mu.time = this.grassClock ?? time / 1000;
+      mu.amp = held || this.hold.has('grassamp0') ? 0 : this.wind.k;
+      mu.wind[0] = this.wind.x;
+      mu.wind[1] = this.wind.y;
+      mu.wind[2] = this.wind.speed * TILE_PX;
+      mu.fig[0] = fx;
+      mu.fig[1] = fy;
+      mu.fig[2] = near ? 1 : 0;
+      mu.bend = this.grassBend;
+      mu.on = !held && !this.hold.has('nomeadow'); // held: the pass is off, the plate goes the old way, so the rest frame is the old picture itself (`grassamp0` keeps it running at amp 0, to measure what the pass's own path costs)
     }
   }
 
@@ -2405,6 +2421,7 @@ export class PaintedMount {
     if (layer.name === 'ground') {
       const g = this.grassUnits.get(key);
       this.grassUnits.delete(key);
+      if (g?.plate) meadowUnits.delete(g.plate);
       if (g && textures.exists(g.mk)) textures.remove(g.mk);
     }
     if (layer.name === 'walls') this.shadeQueue.push({ unit, on: false });
