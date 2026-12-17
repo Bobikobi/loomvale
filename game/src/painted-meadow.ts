@@ -3,12 +3,13 @@
  *
  * It was one engine filter on each ground unit: the unit drawn into its own framebuffer, a pass over the whole unit, then that framebuffer drawn into the scene (two draws and a unit's worth
  * of fill each). Now the shift is a change of the quad program's `texCoord` (grass-shader.ts GRASS_FS): the plate and its normal map are read from the shifted pixel, so the unit is drawn once and
- * lit once. The painting is kept (nothing is cut out of it): a pixel the mask does not name never changes and never lends its colour.
+ * lit once. The painting is kept (nothing is cut out of it): a pixel the mask does not name is never moved (at a shift's edge the linear filter can blend a neighbour texel: a few levels, DECISIONS 2026-12-17).
  *
  * The program is the engine's own lit quad program plus that one addition, in a handler of its own that only the ground units use (`setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow')`);
  * nothing else's program changes. Each unit's numbers wait in a table keyed by its plate's texture; the handler flushes between two units, sets that unit's uniforms for its draw and binds the
  * unit's mask as a third texture beside the plate and its normal map. The identity "shift, then light" = "light the shifted pixel" holds while the ground has one far light (the sun, painted.ts);
- * a near light reaching the ground's shader must move the shift in front of the lighting.
+ * a near light reaching the ground's shader must move the shift in front of the lighting (a test holds it: no light but the sun is added in game/src). The handler binds the mask at slot 2, after
+ * the plate (0) and its normal map (1): it is used by lit images only, and every ground unit is `setLighting(true)`.
  */
 import * as Phaser from 'phaser';
 

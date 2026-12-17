@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { GRASS, GRASS_FS } from '../src/grass-shader.js';
@@ -43,5 +45,20 @@ describe('the meadow shader', () => {
     expect(GRASS.lean).toBe(2);
     expect(GRASS_FS).toContain(`clamp(shift, -${GRASS.lean + 1}.0, ${GRASS.lean + 1}.0)`);
     expect(GRASS_FS).toContain('floor(clamp(');
+  });
+
+  test('the ground has one far light: the only light added in the game is the sun, at height 1e9 (meadow shift, then light = light, then shift)', () => {
+    // a lantern or torch light reaching the ground's shader means the shift must move in front of the lighting (painted-meadow.ts, DECISIONS 2026-12-17); the day that is built, this goes red on purpose
+    const dir = join(__dirname, '..', 'src');
+    const calls: string[] = [];
+    const walk = (d: string): void => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(join(d, e.name));
+        else if (/\.tsx?$/.test(e.name)) for (const line of readFileSync(join(d, e.name), 'utf8').split('\n')) if (/\baddLight\(/.test(line) && !line.trim().startsWith('//')) calls.push(`${e.name}: ${line.trim()}`);
+      }
+    };
+    walk(dir);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const c of calls) expect(c).toMatch(/addLight\(0, 0, 1e9,/);
   });
 });

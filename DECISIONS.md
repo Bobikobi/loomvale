@@ -6986,4 +6986,4 @@ Why: proven for the identity and the heap counts; the timing is a hypothesis unt
 ## 2026-12-17 ✅ The valley's meadow is drawn inside its ground unit, not as an engine filter (track #1310)
 - **Measured:** the filter cost 2.6-3.0 ms GPU and 8-10 draw calls a frame (camp, 1920x1080, on against off, one round); the gap is 0.17 ms after. Against the old filter on 3 spots x 4 hours x bend on/off: at most 2 levels, 245 px (0.012%), no patch over 3x3, control 0.
 - **Hypothesis, not proven:** at about 0.75 plate px per screen px the old path blended neighbours of different shifts; the new one takes one shifted coordinate per pixel.
-- **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. Branch feat/valley-meadow-shader.
+- **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. PR #1455.

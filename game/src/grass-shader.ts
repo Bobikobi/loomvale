@@ -8,7 +8,7 @@ export const GRASS = { lean: 2, band: 3, lag: 0.9, rx: 64, ry: 40 } as const;
 
 /**
  * The meadow as a change of texture coordinate, in the ground unit's own quad program (painted-meadow.ts adds it to the program's `texCoord` slot): where the unit's meadow mask is set, the
- * plate and its normal map are read from the pixel `shift` to the left, and only when that one is meadow too. A pixel the mask does not name never changes and never lends its colour. With
+ * plate and its normal map are read from the pixel `shift` to the left, and only when that one is meadow too. A pixel the mask does not name is never moved; at a shift's edge the screen's linear filter can blend a neighbour texel (a few levels, DECISIONS 2026-12-17). With
  * `uAmp` 0 every pixel is the one the plate holds (the rest frame, `hold=grass`). The shift is the gust's: the same front the trees and the ground cover lean with, in whole plate px, in
  * bands of `band` rows that each lag the front a little; a walker pushes the meadow round her feet.
  *
