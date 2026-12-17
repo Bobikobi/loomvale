@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { FeelRunError } from '../src/feel-record';
+import { FeelRunError, LoadRefused } from '../src/feel-record';
 import { MAX_NIGHTS, add, discharging, listLines, parseArgs, queueBytes, readJobs, resultPath, runQueue, takeLock, voidReason, type Deps, type Recorded } from '../src/measure-queue';
 
 let tmp = '';
@@ -218,6 +218,21 @@ describe('run', () => {
     expect(await runQueue(r.deps, root())).toBe(3);
     expect(r.calls).toEqual([]);
     expect(listLines(root())[0]).toMatch(/queued .*last try: .*stayed over the 12 cores/);
+  });
+  test('a load the recorder itself refuses is told by its type, not its words: the job stays queued, whatever the message says', async () => {
+    addJob('#refused', 1);
+    const r = rig(() => {
+      throw new LoadRefused('worded in some other way');
+    });
+    expect(await runQueue(r.deps, root())).toBe(3);
+    expect(listLines(root())[0]).toMatch(/queued .*last try: .*worded in some other way/);
+    // a failed run that merely mentions a loaded laptop is no refusal: it is the build's NO VERDICT
+    const j = addJob('#says-loaded', 1, 10, '2026-12-16T21:00:00Z');
+    const r2 = rig(() => {
+      throw new FeelRunError('a measure on a loaded laptop lies, but this run failed on its own');
+    });
+    await runQueue(r2.deps, root());
+    expect(readFileSync(resultPath(root(), j.id), 'utf8')).toMatch(/NO VERDICT/);
   });
   test('a run that fails inside the recorder (the route) is NO VERDICT, with the recorder\'s words', async () => {
     const j = addJob('#route', 1);
