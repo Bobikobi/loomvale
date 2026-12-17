@@ -506,7 +506,7 @@ const ROUTE_STEPS: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0
  * Search centres on an art-pixel grid from `start` to the first centre in `goal`.
  * Each route edge uses the walker's swept geometry. Return the corners of the route as held directions.
  */
-export function boxRoute(
+function latticeRoute(
   start: Point,
   goal: { tile: Tile },
   open: Open,
@@ -587,6 +587,45 @@ export function boxRoute(
       from.set(nk, [i, j]);
       push({ f: cost + h(ni, nj), i: ni, j: nj });
     }
+  }
+  return undefined;
+}
+
+/** How far (art px) a held direction is tried from a start that touches a foot; a leg shorter than the e2e's close-enough (2.5) would end at once. */
+const ESCAPE = 8;
+/** The least ground (art px) a slid escape must gain along its held direction to count. */
+const ESCAPE_GAIN = 3;
+
+/**
+ * The route from `start` to `goal` (`latticeRoute`), and when the grid finds none, from the places the walker itself slides to out of a contact. A body that stands against
+ * two feet closer than her foot rests at the notch's apex, where the moves that gain ground lie in a wedge that holds none of the eight grid directions (the wolf ring, stealth e2e):
+ * the walker slides out along the foot, so the search is begun again from where each held direction takes it (`walkRoundPiece`, the walker's own step), the escape being the first leg.
+ */
+export function boxRoute(
+  start: Point,
+  goal: { tile: Tile },
+  open: Open,
+  discs: readonly Disc[],
+  grid = 8,
+  limit = 200_000,
+): { x: number; y: number; dir: Point }[] | undefined {
+  const direct = latticeRoute(start, goal, open, discs, grid, limit);
+  if (direct || contactNormals(start, discs).length === 0) return direct;
+  const mid: Point = [goal.tile[0] * ART_PX + ART_PX / 2, goal.tile[1] * ART_PX + ART_PX / 2];
+  const escapes: { x: number; y: number; dir: Point; left: number }[] = [];
+  for (const dir of ROUTE_STEPS) {
+    const length = Math.hypot(dir[0], dir[1]);
+    let end: Point = start;
+    walkRoundPiece(start, [(dir[0] / length) * ESCAPE, (dir[1] / length) * ESCAPE], open, discs, (p) => (end = p));
+    if (((end[0] - start[0]) * dir[0] + (end[1] - start[1]) * dir[1]) / length < ESCAPE_GAIN) continue;
+    escapes.push({ x: end[0], y: end[1], dir, left: Math.hypot(end[0] - mid[0], end[1] - mid[1]) });
+  }
+  for (const escape of escapes.sort((a, b) => a.left - b.left)) {
+    const rest = latticeRoute([escape.x, escape.y], goal, open, discs, grid, limit);
+    if (!rest) continue;
+    const leg = { x: escape.x, y: escape.y, dir: escape.dir };
+    // the held direction goes on: one leg, not two
+    return rest[0] && rest[0].dir[0] === leg.dir[0] && rest[0].dir[1] === leg.dir[1] ? rest : [leg, ...rest];
   }
   return undefined;
 }
