@@ -17,6 +17,7 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, type Page } from './cdp';
 import { PHONE } from './viewports';
+import { FreeWalk } from './walk';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,6 +45,13 @@ const TYPES: Record<string, string> = {
 const ROE_SPOT = 23;
 const FROM: [number, number] = [12, 17];
 const APPROACH: [number, number] = [2, 20];
+/**
+ * The tile she walks to, 2.8 tiles from the roe. Straight up from APPROACH she stops at 2,19 against the strip's rubble (the round foot of #1406
+ * does not pass between the stones), 4.5 tiles off, and since #1428 shut the tiles beside the roe (the painted valley's stones, 16.12) it no
+ * longer takes flight from there: it grazes on, as the owner's ruling lets it. 2,17 is the near tile the game's own route (`boxRoute`, which the
+ * walker steers by since #1445) reaches from APPROACH: a probe on the GPU walked there and the roe took flight three seconds after.
+ */
+const STAND: [number, number] = [2, 17];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -129,15 +137,24 @@ async function main(): Promise<void> {
     console.log(`wildlife: ${counts.stepped} animals stepped (cap ${counts.cap}), ${counts.shown} shown; the roe ${calm.state} at ${calm.at.join(',')}, the figure at ${calm.player.join(',')}`);
     await page.screenshot(join(OUT, 'wildlife-calm.png'));
 
-    // set down south of it and walked up at it until the roe takes flight or the figure stands three tiles from it
+    // set down south of it. On the painted valley she walks to STAND by the game's own route, since straight up she stops at the rubble (2,19) with
+    // the roe still grazing; on the pixel ground (CI) she walks up at it until the roe takes flight or she stands three tiles from it.
     await page.eval(place(APPROACH, 'up'));
-    await page.key('ArrowUp', 'keyDown');
-    await page
-      .waitFor(`(() => { const r = ${READ}; return r.state === 'FLEE' || Math.hypot(r.at[0] - r.player[0], r.at[1] - r.player[1]) <= 3; })()`, 'the figure to come up to the roe', 15_000)
-      .catch(async (err: unknown) => {
-        throw new Error(`${err instanceof Error ? err.message : String(err)}: ${JSON.stringify(await page.eval<Read>(READ))}`);
-      });
-    await page.key('ArrowUp', 'keyUp');
+    if (await page.eval<boolean>(`!!window.__game.painted`)) {
+      const walk = new FreeWalk(page, false);
+      await walk.holdTo(STAND, 'a tile three tiles from the roe');
+      await walk.release();
+      const close = await page.eval<Read>(READ);
+      if (close.state !== 'FLEE' && d(close.at, close.player) > 3) throw new Error(`the figure stands ${d(close.at, close.player).toFixed(1)} tiles from the roe and it has not taken flight: ${JSON.stringify(close)}`);
+    } else {
+      await page.key('ArrowUp', 'keyDown');
+      await page
+        .waitFor(`(() => { const r = ${READ}; return r.state === 'FLEE' || Math.hypot(r.at[0] - r.player[0], r.at[1] - r.player[1]) <= 3; })()`, 'the figure to come up to the roe', 15_000)
+        .catch(async (err: unknown) => {
+          throw new Error(`${err instanceof Error ? err.message : String(err)}: ${JSON.stringify(await page.eval<Read>(READ))}`);
+        });
+      await page.key('ArrowUp', 'keyUp');
+    }
     await page.waitFor(`${roe}.c.state === 'FLEE'`, 'the roe to take flight', 15_000);
     const fled = await page.eval<Read>(READ);
     await page.screenshot(join(OUT, 'wildlife-flight.png'));
