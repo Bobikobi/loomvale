@@ -254,6 +254,25 @@ export function* coverBakeSteps(m: CoverMasks, sx: number, sy: number, out: Uint
   }
 }
 
+/**
+ * The cover's bake in a worker's hands (shade-worker.ts, track #1310): the masks arrive once per land (`set`, a structured copy of `CoverMasks`), then each sun is one `bake` into a buffer the baker keeps. It runs
+ * `coverBake`, the function the main thread's sliced bake runs, on the same bytes, so the two are byte for byte the same (game/test/painted-cover.test.ts). Pure: no canvas, no worker globals.
+ */
+export class CoverBaker {
+  private m?: CoverMasks;
+  private out = new Uint8ClampedArray(0);
+  set(m: CoverMasks): void {
+    this.m = m;
+    if (this.out.length !== m.w * m.h * 4) this.out = new Uint8ClampedArray(m.w * m.h * 4);
+  }
+  /** the RGBA picture of the shade at a sun (white, the shade in alpha); the buffer is the baker's own and is overwritten by the next bake */
+  bake(sx: number, sy: number): Uint8ClampedArray | undefined {
+    if (!this.m) return undefined;
+    coverBake(this.m, sx, sy, this.out);
+    return this.out;
+  }
+}
+
 /** The longest stretch of the shade's edge that may follow one cell's side: 3 cells, 6 art px, under the brief's 8 (bar G1). */
 export const RUN_MAX = 3;
 

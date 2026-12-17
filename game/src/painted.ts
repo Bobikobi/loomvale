@@ -23,7 +23,7 @@ import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
-import type { ShadeAsk, ShadeRead } from './shade-worker';
+import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -927,6 +927,12 @@ export class PaintedMount {
   private coverTmp?: HTMLCanvasElement;
   private coverData?: Uint8ClampedArray;
   private coverSun = '';
+  /** the cover's bake in the shade worker: the masks it holds, the job out (its number, 0 for none, and the masks it is for), the newest ask behind it */
+  private coverSent?: CoverMasks;
+  private coverOut = 0;
+  private coverIds = 0;
+  private coverFor?: CoverMasks;
+  private coverNext?: { m: CoverMasks; sx: number; sy: number };
   private water?: Phaser.GameObjects.Shader;
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
@@ -1262,7 +1268,11 @@ export class PaintedMount {
     if (this.shadeReader || this.shadeReaderFailed || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const reader = new Worker(new URL('./shade-worker.ts', import.meta.url), { type: 'module' });
-      reader.onmessage = (e: MessageEvent<ShadeRead>): void => {
+      reader.onmessage = (e: MessageEvent<ShadeRead | CoverBaked>): void => {
+        if ('t' in e.data) {
+          this.coverBaked(e.data);
+          return;
+        }
         const { unit, drawn, w, alpha } = e.data;
         this.bladeShade.put(unit, { d: alpha, w, s: 1, a: 0 }, drawn);
         this.shadeNew = true;
@@ -1278,6 +1288,11 @@ export class PaintedMount {
     this.shadeReaderFailed = true;
     this.shadeReader?.terminate();
     this.shadeReader = undefined;
+    // a bake that was out is lost with the worker: the next light asks again, and the main thread bakes it in slices
+    this.coverOut = 0;
+    this.coverNext = undefined;
+    this.coverSent = undefined;
+    this.coverSun = '';
   }
 
   /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
@@ -2658,7 +2673,8 @@ export class PaintedMount {
     if (k === this.coverSun) return;
     this.coverSun = k;
     if (this.stream) {
-      // a streamed land bakes it in slices inside the frame's budget (stepCoverBake); the shade shown stays the last one until the new one is whole
+      // a streamed land bakes it in the shade worker, or without one in slices inside the frame's budget (stepCoverBake); the shade shown stays the last one until the new one is whole
+      if (this.askCoverBake(m, d.sx, d.sy)) return;
       const out = new Uint8ClampedArray(m.w * m.h * 4);
       this.coverJob = { gen: coverBakeSteps(m, d.sx, d.sy, out), out, m, tex, tmp };
       return;
@@ -2671,6 +2687,49 @@ export class PaintedMount {
     ctx.clearRect(0, 0, m.w, m.h);
     ctx.drawImage(tmp, 0, 0);
     tex.refresh();
+  }
+
+  /** Hands the shade worker a sun to bake the cover at; one job is out at a time and the newest ask waits behind it (a bake that was waiting is dropped). False where there is no worker. */
+  private askCoverBake(m: CoverMasks, sx: number, sy: number): boolean {
+    this.startShadeReader();
+    const reader = this.shadeReader;
+    if (!reader) return false;
+    this.coverJob = undefined;
+    if (this.coverOut) this.coverNext = { m, sx, sy };
+    else this.postCoverBake(reader, m, sx, sy);
+    return true;
+  }
+
+  private postCoverBake(reader: Worker, m: CoverMasks, sx: number, sy: number): void {
+    // the masks go once per land (a copy: the main thread's figure reads its own)
+    if (this.coverSent !== m) {
+      reader.postMessage({ t: 'cover-masks', w: m.w, h: m.h, cfg: m.cfg, wood: m.wood, ray: m.ray } satisfies CoverMasksAsk);
+      this.coverSent = m;
+    }
+    this.coverOut = ++this.coverIds;
+    this.coverFor = m;
+    reader.postMessage({ t: 'cover-bake', id: this.coverOut, sx, sy } satisfies CoverBakeAsk);
+  }
+
+  /** The worker's bake is back: laid in one step (the old shade shows until now), then the newest ask behind it goes out. */
+  private coverBaked(r: CoverBaked): void {
+    timed('cover.lay', () => {
+      const m = this.coverFor;
+      const tex = this.coverTex;
+      if (r.id === this.coverOut) {
+        this.coverOut = 0;
+        if (m && m === this.coverM && tex) {
+          const ctx = tex.getContext();
+          ctx.clearRect(0, 0, m.w, m.h);
+          ctx.drawImage(r.bitmap, 0, 0);
+          tex.refresh();
+        }
+      }
+      r.bitmap.close();
+      const next = this.coverNext;
+      this.coverNext = undefined;
+      if (next && next.m === this.coverM && this.shadeReader) this.postCoverBake(this.shadeReader, next.m, next.sx, next.sy);
+    });
   }
 
   /** How much of the cover's shade lies on an art pixel of the picture now (0 to 1): the figure's and the low pieces' share of the light the cover takes. */
