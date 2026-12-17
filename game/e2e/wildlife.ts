@@ -137,13 +137,24 @@ async function main(): Promise<void> {
     console.log(`wildlife: ${counts.stepped} animals stepped (cap ${counts.cap}), ${counts.shown} shown; the roe ${calm.state} at ${calm.at.join(',')}, the figure at ${calm.player.join(',')}`);
     await page.screenshot(join(OUT, 'wildlife-calm.png'));
 
-    // set down south of it and walked to STAND by the game's own route, until the figure stands within three tiles of the roe
+    // set down south of it. On the painted valley she walks to STAND by the game's own route, since straight up she stops at the rubble (2,19) with
+    // the roe still grazing; on the pixel ground (CI) she walks up at it until the roe takes flight or she stands three tiles from it.
     await page.eval(place(APPROACH, 'up'));
-    const walk = new FreeWalk(page, false);
-    await walk.holdTo(STAND, 'a tile three tiles from the roe');
-    await walk.release();
-    const close = await page.eval<Read>(READ);
-    if (d(close.at, close.player) > 3 && close.state !== 'FLEE') throw new Error(`the figure stands ${d(close.at, close.player).toFixed(1)} tiles from the roe: ${JSON.stringify(close)}`);
+    if (await page.eval<boolean>(`!!window.__game.painted`)) {
+      const walk = new FreeWalk(page, false);
+      await walk.holdTo(STAND, 'a tile three tiles from the roe');
+      await walk.release();
+      const close = await page.eval<Read>(READ);
+      if (close.state !== 'FLEE' && d(close.at, close.player) > 3) throw new Error(`the figure stands ${d(close.at, close.player).toFixed(1)} tiles from the roe and it has not taken flight: ${JSON.stringify(close)}`);
+    } else {
+      await page.key('ArrowUp', 'keyDown');
+      await page
+        .waitFor(`(() => { const r = ${READ}; return r.state === 'FLEE' || Math.hypot(r.at[0] - r.player[0], r.at[1] - r.player[1]) <= 3; })()`, 'the figure to come up to the roe', 15_000)
+        .catch(async (err: unknown) => {
+          throw new Error(`${err instanceof Error ? err.message : String(err)}: ${JSON.stringify(await page.eval<Read>(READ))}`);
+        });
+      await page.key('ArrowUp', 'keyUp');
+    }
     await page.waitFor(`${roe}.c.state === 'FLEE'`, 'the roe to take flight', 15_000);
     const fled = await page.eval<Read>(READ);
     await page.screenshot(join(OUT, 'wildlife-flight.png'));
