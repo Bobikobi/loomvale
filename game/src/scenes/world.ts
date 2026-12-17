@@ -3147,7 +3147,12 @@ export class WorldScene extends Phaser.Scene {
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
       queued++;
     }
-    if (queued > 0 && !this.load.isLoading()) this.load.start();
+    if (queued === 0) return;
+    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+    });
+    if (!this.load.isLoading()) this.load.start();
   }
 
   /**
