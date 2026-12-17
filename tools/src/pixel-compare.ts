@@ -17,6 +17,11 @@
  * and holds the layers that move on their own (`hold=` wind, water, air, clock, fog, cloud); `--clock` and `--hold a,b` take the parts alone. `--bisect` runs the control alone, level
  * by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
+ * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
+ * (209k over 6 frames; 4.3k px above 8 of 255, none above 40). Scene c's rest is two or three patches: one is a market stall at the right of the camp that is
+ * drawn darker in one run (a standing piece lit or shaded differently by the night pool; not proven which path), the others are small shade patches near her lantern.
+ * `PC_TICK=0.0001` (a smaller tick per clock call) did not move it. A pull request that changes only what c shows cannot be proven pixel-equal to that floor.
+ *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
