@@ -26,6 +26,7 @@ describe('the ground circle (#1446)', () => {
     expect([odd.rx, odd.grey, odd.alpha]).toEqual([GROUND_CIRCLE.rx, GROUND_CIRCLE.grey, GROUND_CIRCLE.alpha]);
     const w = circleOf('?circle=21');
     expect(circleOf('?circlelit=0').lit).toBe(false);
+    expect(circleOf('?circle=0,160,0.5').on).toBe(false);
     expect([w.rx, w.grey, w.alpha]).toEqual([10, GROUND_CIRCLE.grey, GROUND_CIRCLE.alpha]);
   });
 
