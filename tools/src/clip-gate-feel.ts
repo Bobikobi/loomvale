@@ -54,7 +54,7 @@ export interface FeelLog {
   headings?: { t_ms: number; heading_deg: number; facing_deg: number }[];
 }
 
-export const FEEL_IDS = ['feel-frame-time', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-head-travel', 'feel-facing-8'] as const;
+export const FEEL_IDS = ['feel-frame-time', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
 const SOURCE = 'the order of 2026-12-15 (track #71)';
 const WINDOW_MS = 100;
 const NO_RESPONSE_MS = 1000;
@@ -258,17 +258,23 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     checks.push(gone ?? (figs.length === 0 ? unchecked('feel-figure-share', bar, 'no fig_h_px in the frames') : info('feel-figure-share', { share: median(figs) / log.screen_h_px! }, bar)));
   }
 
-  // 5. ground covered in her height
+  // 5. ground covered in her height: a bar since walk-feel-mends (track #1418): 3.5-4.0 body heights a second
   {
-    const bar = 'INFO: proposed 3.5-4.0 H/s (waits on the size pick)';
+    const bar = '3.5-4.0 H/s (the walk study of 2026-12-15, the first cut\'s table)';
     const gone = missing('feel-ground-h', bar, 'frames', 'pace_art_px_per_s', 'standing_h_art_px');
     const moving = v.filter((s) => s >= 0.9 * pace - EPS);
-    checks.push(gone ?? (moving.length === 0 ? done('feel-ground-h', false, 'no frame moves at 90% of the pace', bar) : info('feel-ground-h', { h_per_s: median(moving) / H }, bar)));
+    if (gone) checks.push(gone);
+    else if (moving.length === 0) checks.push(done('feel-ground-h', false, 'no frame moves at 90% of the pace', bar));
+    else {
+      const raw = { h_per_s: median(moving) / H };
+      feel['feel-ground-h'] = raw;
+      checks.push(done('feel-ground-h', raw.h_per_s >= 3.5 - EPS && raw.h_per_s <= 4.0 + EPS, printed(raw), bar));
+    }
   }
 
   // 6. cadence: the log does not tell the sheet's contact poses, so a step is half a full pose cycle
   {
-    const bar = 'INFO: proposed 4.0-4.3 steps/s, stride 0.6-1.0 H';
+    const bar = 'INFO: the study\'s 4.0-4.3 steps/s, stride 0.6-1.0 H; not met on today\'s sheets (the planted foot would slide 32%, over the 10% bar: DECISIONS 2026-12-16)';
     const gone = missing('feel-cadence', bar, 'frames', 'pace_art_px_per_s', 'standing_h_art_px');
     const cs = gone ? [] : cycles(frames, v, pace);
     if (gone) checks.push(gone);
@@ -280,9 +286,34 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
     }
   }
 
-  // 7. head travel
+  // 6b. pose hold: how long each pose stays on screen at full pace (a pose is held from its first frame to the frame the next one shows), in one view; the first and last pose of a run are partial and left out
   {
-    const bar = 'INFO: proposed 0.06-0.10 H for the side views (the bob mend is queued after the size pick)';
+    const bar = 'no pose held under 33 ms';
+    const gone = missing('feel-pose-hold', bar, 'frames', 'pace_art_px_per_s');
+    const holds: number[] = [];
+    if (!gone) {
+      let i = 0;
+      while (i < frames.length) {
+        if (v[i]! < 0.9 * pace - EPS) { i++; continue; }
+        let j = i;
+        while (j + 1 < frames.length && v[j + 1]! >= 0.9 * pace - EPS && frames[j + 1]!.view === frames[i]!.view) j++;
+        const at = [i, ...Array.from({ length: j - i }, (_, k) => i + 1 + k).filter((k) => frames[k]!.pose !== frames[k - 1]!.pose)];
+        for (let k = 1; k + 1 < at.length; k++) holds.push(frames[at[k + 1]!]!.t_ms - frames[at[k]!]!.t_ms);
+        i = j + 1;
+      }
+    }
+    if (gone) checks.push(gone);
+    else if (holds.length === 0) checks.push(unchecked('feel-pose-hold', bar, 'no pose held through a full change at full pace'));
+    else {
+      const raw = { shortest_ms: Math.min(...holds), median_ms: median(holds), holds: holds.length };
+      feel['feel-pose-hold'] = raw;
+      checks.push(done('feel-pose-hold', raw.shortest_ms >= 33 - 0.5, printed(raw), bar));
+    }
+  }
+
+  // 7. head travel: a bar on the side views since walk-feel-mends: 0.06-0.10 of her height over a pose cycle
+  {
+    const bar = '0.06-0.10 H for the side views (the walk study of 2026-12-15)';
     const gone = missing('feel-head-travel', bar, 'frames', 'pace_art_px_per_s');
     const per: Record<string, number[]> = {};
     if (!gone) {
@@ -294,7 +325,15 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
       }
     }
     const views = Object.keys(per);
-    checks.push(gone ?? (views.length === 0 ? unchecked('feel-head-travel', bar, 'no head_top_px and fig_h_px over a full pose cycle') : info('feel-head-travel', Object.fromEntries(views.map((k) => [k, { h: median(per[k]!), cycles: per[k]!.length, side: SIDE_VIEWS.includes(k) }])), bar)));
+    const raw = Object.fromEntries(views.map((k) => [k, { h: median(per[k]!), cycles: per[k]!.length, side: SIDE_VIEWS.includes(k) }]));
+    const sides = Object.values(raw).filter((r) => r.side);
+    if (gone) checks.push(gone);
+    else if (views.length === 0) checks.push(unchecked('feel-head-travel', bar, 'no head_top_px and fig_h_px over a full pose cycle'));
+    else if (sides.length === 0) checks.push(unchecked('feel-head-travel', bar, 'no side view over a full pose cycle (the front and back views are printed, not held to the band)'));
+    else {
+      feel['feel-head-travel'] = raw;
+      checks.push(done('feel-head-travel', sides.every((r) => r.h >= 0.06 - 0.0005 && r.h <= 0.1 + 0.0005), printed(raw), bar));
+    }
   }
 
   // 8. facing against heading
