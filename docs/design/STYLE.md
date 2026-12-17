@@ -45,26 +45,26 @@ A section marked *proposal* is the art session's recommendation, not yet the own
 
 The owner, 18.10, on the walk video where an oak stood barely taller than Pell: "64 is the new standard ... bring in proportions". The character is the measure, and it is two numbers that are not the same thing: the frame is 1 x 1.5 tiles (64 x 96 px of room), and the body inside it is the adult human's 67 art px, 1.05 tiles or 16.75 world units (the human base body, frame 0 of `chars/human_hit_front` at its fit, named in `tools/kit-gen/bases/bases.json`: the height `pnpm art:scale` and every "characters" column measure against; until 2026-11-28 it was the tallest frame of the old walk sheet, 73 px, and every declared height was re-measured then). "A character's height" on this page and in NATURE is that 67 px body; 1.5 tiles is only the frame's room. An elf stands taller (1.08 to 1.37 of it, the scale audit of 31.10). A top-down game shrinks the world around its people, and so does this one, but never below the ratios here.
 
-*Superseded by DECISIONS 2026-12-16 "The adult figure stands 50 art px in the valley": the 67 px body above shows at 50 (a person's body at 50/67 of its native sheet; creatures take the same factor). The ratios in the tables were not amended; which base they now use is open (see [ONE_PAGE.md](ONE_PAGE.md)).*
+*Re-based by DECISIONS 2026-12-16 "The adult figure stands 50 art px in the valley" and its follow-up on this page's base: the measure of a character is now the figure at 50 art px, 0.78 tile (a person's body shows at 50/67 of its native sheet; creatures take the same factor). The ratios in the last column are kept as they were; what changes is the base they multiply, 50 instead of 67, so each ratio gives the "At the figure's 50" column. The "At 64" column is the size the kit's sprites were drawn at under the old base and is kept as the record of them (`pnpm art:scale` and the checks of `tools/src/check.ts` still measure the old way: moving them is a code change of its own). The last column was measured once on 2026-12-16 from the painted valley's `scene.json` (653 objects, 1 plate pixel = 1 art pixel) and its `openings.json`: the medians of the objects' heights in art px, and the figure against them. The painted valley is the owner's pick of the look (DECISIONS 2026-11-22), so it is a measure, not a rule: where it stands under a floor below, the floor is for kit props made from now on, and whether the painted trees and houses rise is not decided here.*
 
-| Thing | Today at 16 (tiles) | At 64 (tiles, art px) | Against a character's height |
-|---|---|---|---|
-| Character frame | 1 x 1.5 | 1 x 1.5 (64 x 96) | 1 |
-| Work pose | 2 x 2 | 2 x 2 (128 x 128) | - |
-| Grown tree (oak) | 2 x 2 | 3 x 5 (192 x 320) | at least 3 |
-| Young tree | 1 x 1.5 | 2 x 3 (128 x 192) | 2 |
-| Dead tree | 2 x 2 | 3 x 4 (192 x 256) | 2.5 |
-| Canopy over a forest block | 2 x 2 | 3 x 3 (192 x 192) | over the head |
-| Bush, berry bush | 1 x 1 | 1 x 1 (64 x 64) | *under A/B* (DECISIONS 2026-11-04): half, about 48 px, as before, or 0.9, as the references' bushes measure (0.8 to 1.1) |
-| Tall grass, reeds, flowers | 1 x 1 | 1 x 1 (64 x 64), blades up to 24 px | a quarter |
-| Street lamp | 1 x 2 | 1 x 3 (64 x 192) | 2 |
-| Standing stone, pillar, totem, statue | 1 x 2 | 1 x 2.5 to 2 x 3 | 1.5 to 2 |
-| Small house | 3 x 3 | 3 x 5 (192 x 320): the door 1 tile wide and about 112 px tall, the eaves at about 2.5 characters | 3 |
-| Market stall | 2 x 2 | 2 x 3 (128 x 192), the counter at 48 px | 2 |
-| Well | 2 x 2 | 2 x 2 (128 x 128), the rim at about 40 px | - |
-| Rubble | 2 x 1 | 2 x 1 (128 x 64) | - |
-| Ruin arch, ruin wall | 2 x 2 | 2 x 3 to 3 x 4 | - |
-| Item | 1 x 1 | 1 x 1 (64 x 64), an icon, the thing filling 40 to 56 px of it | - |
+| Thing | Today at 16 (tiles) | At 64 (tiles, art px) | Against a character's height | At the figure's 50 (art px) | The valley as painted (median, art px; against the figure) |
+|---|---|---|---|---|---|
+| Character frame | 1 x 1.5 | 1 x 1.5 (64 x 96) | 1 | the body 50 in the frame's 96 | - |
+| Work pose | 2 x 2 | 2 x 2 (128 x 128) | - | - | - |
+| Grown tree (oak) | 2 x 2 | 3 x 5 (192 x 320) | at least 3 | at least 150 tall | oak 83 (1.66) |
+| Young tree | 1 x 1.5 | 2 x 3 (128 x 192) | 2 | 100 | pine 42 (0.83) |
+| Dead tree | 2 x 2 | 3 x 4 (192 x 256) | 2.5 | 125 | dead tree 101 (2.02), snag 28 (0.57) |
+| Canopy over a forest block | 2 x 2 | 3 x 3 (192 x 192) | over the head | over 50 | - |
+| Bush, berry bush | 1 x 1 | 1 x 1 (64 x 64) | *under A/B* (DECISIONS 2026-11-04): half, about 48 px, as before, or 0.9, as the references' bushes measure (0.8 to 1.1) | 45 at 0.9, 25 at half of the figure | 14 (0.28) |
+| Tall grass, reeds, flowers | 1 x 1 | 1 x 1 (64 x 64), blades up to 24 px | a quarter | 12 | - |
+| Street lamp | 1 x 2 | 1 x 3 (64 x 192) | 2 | 100 | - |
+| Standing stone, pillar, totem, statue | 1 x 2 | 1 x 2.5 to 2 x 3 | 1.5 to 2 | 75 to 100 | pillar 52 (1.04), totem 62 (1.23) |
+| Small house | 3 x 3 | 3 x 5 (192 x 320): the door 1 tile wide and about 112 px tall, the eaves at about 2.5 characters | 3 | 150, the door about 84 tall (1.67 of the figure, the old door-to-character ratio kept) and the eaves at about 125 | house 89 (1.78), hut 100 (2.00); the doors 29 (0.58), the figure stands 1.72 doors |
+| Market stall | 2 x 2 | 2 x 3 (128 x 192), the counter at 48 px | 2 | 100 | stall 64 (1.28) |
+| Well | 2 x 2 | 2 x 2 (128 x 128), the rim at about 40 px | - | - | well 64 (1.28) |
+| Rubble | 2 x 1 | 2 x 1 (128 x 64) | - | - | rock 19 (0.38) |
+| Ruin arch, ruin wall | 2 x 2 | 2 x 3 to 3 x 4 | - | - | arch 151 (3.02), ruin 79 (1.58) |
+| Item | 1 x 1 | 1 x 1 (64 x 64), an icon, the thing filling 40 to 56 px of it | - | - | - |
 
 People and animals, seen by the owner on 20.10 on `frames/2026-10-21-nature-scale.png` and picked as drawn, with the young tree at 2 above (DECISIONS 2026-10-20, "Nature's laws"). NATURE.md section 1 holds the kinds no still has shown yet.
 
