@@ -113,6 +113,9 @@ function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCont
 
 type Picture = CanvasImageSource & { width: number; height: number };
 
+/** Whether `p` holds at least one whole `w` x `h` frame. */
+const whole = (p: { width: number; height: number }, w: number, h: number): boolean => p.width >= w && p.height >= h;
+
 /**
  * Draws one sheet's torch copy onto `ctx`, cell by cell. `scale` is the picture's pixels per frame pixel (1 for the colours, 0.5 for a normal map), `stand` the
  * sheet a held frame is drawn from. It yields after each cell, so a caller can spread the sheet over frames (`torchPump`).
@@ -178,9 +181,11 @@ function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, 
   const info = sprites[key];
   const standKey = `${s.kit}${s.race}_hit_${s.view}`;
   const patchKey = `${s.kit}${s.race}_torch_${s.view}`;
-  if (!info || !textures.exists(standKey) || !textures.exists(patchKey)) return undefined;
+  if (!info || !textures.exists(key) || !textures.exists(standKey) || !textures.exists(patchKey)) return undefined;
+  const picture = (k: string) => textures.get(k).getSourceImage() as unknown as Picture;
+  // a sheet still on its way is a small stand-in picture (the 32 x 32 grid of a missing texture): a copy made from it would stay under its key for good, so none is made until every picture holds a whole frame
+  if (![key, standKey, patchKey].every((k) => whole(picture(k), info.w, info.h))) return undefined;
   return (function* (): Steps {
-    const picture = (k: string) => textures.get(k).getSourceImage() as unknown as Picture;
     const sheet = picture(key);
     const made = canvasOf(sheet.width, sheet.height);
     if (!made) return undefined;
@@ -209,6 +214,8 @@ function copyOf(textures: Phaser.Textures.TextureManager, sprites: SpriteTable, 
     normals.claim(out);
     const normal = (k: string) => load(sprites[k]!.url.replace(/\.png$/, '_n.png'));
     void Promise.all([normal(key), normal(standKey), normal(patchKey)]).then(([a, b, c]) => {
+      // the same guard at the maps' half size: a map that is not whole leaves the copy lit as a flat card
+      if (![a, b, c].every((m) => whole(m!, info.w / 2, info.h / 2))) return;
       jobs.set(`${out}:map`, (function* (): Steps {
         const half = canvasOf(a!.width, a!.height);
         if (!half) return undefined;
