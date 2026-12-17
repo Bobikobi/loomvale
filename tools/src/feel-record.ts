@@ -156,6 +156,10 @@ export function chooseRoute(start: readonly [number, number], open: (tx: number,
 export interface Capture {
   /** the requestAnimationFrame time of every frame */
   t: number[];
+  /** WebGL draw calls the game made since the frame before (absent when the page's context could not be read) */
+  draws?: number[];
+  /** the JS heap in use at the frame, bytes (0 where the browser gives none) */
+  heap?: number[];
   x: number[];
   y: number[];
   pose: string[];
@@ -172,7 +176,15 @@ export interface Capture {
 /** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
 export const RECORDER = `(() => {
   const g = window.__game;
-  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, inputs: [], t0: performance.now(), stop: false };
+  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, inputs: [], draws: null, heap: [], t0: performance.now(), stop: false };
+  // draw calls: counted on the game's own GL context (nothing in the game changes), read as the count since the frame before
+  let calls = 0;
+  const gl = g.game && g.game.renderer && g.game.renderer.gl;
+  if (gl && !gl.__feelCounted) { gl.__feelCounted = true; R.draws = []; for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const orig = gl[name];
+    if (typeof orig === 'function') gl[name] = function () { calls++; return orig.apply(this, arguments); };
+  } }
+  let last = 0;
   // the first opaque row of a frame, in sheet px, read once per frame
   const rowOf = (p, key) => {
     if (R.rows[key] !== undefined) return R.rows[key];
@@ -186,6 +198,8 @@ export const RECORDER = `(() => {
     R.t.push(now); R.x.push(b.x); R.y.push(b.y);
     R.pose.push(p && p.texture ? p.texture.key + '#' + (p.frame ? p.frame.name : '') : '');
     R.view.push(g.session.facing);
+    if (R.draws) { R.draws.push(calls - last); last = calls; }
+    R.heap.push(performance.memory ? performance.memory.usedJSHeapSize : 0);
     const cam = g.world.cameras.main, z = cam.zoom, sy = Math.abs(p.scaleY);
     R.head.push((p.y - p.originY * p.displayHeight + rowOf(p, p.texture.key + '#' + p.frame.name) * sy - cam.scrollY) * z);
     R.figH.push(${FIGURE_ART_H} * ${T} / ${ART_PX} * z);
@@ -209,9 +223,13 @@ export function viewOf(pose: string, facing: string): string {
 /** The feel log of one capture: times from the start of the leg, her place in art px, the load, the pace and her height. */
 export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: number; pace_art_px_per_s?: number; standing_h_art_px?: number }): FeelLog & { meta?: Record<string, unknown> } {
   const frames: FeelFrame[] = [];
+  const draw_calls: number[] = [];
+  const heap_bytes: number[] = [];
   for (let i = 0; i < c.t.length; i++) {
     const t = c.t[i]! - c.t0;
     if (t < 0) continue;
+    if (c.draws) draw_calls.push(c.draws[i] ?? 0);
+    if (c.heap) heap_bytes.push(c.heap[i] ?? 0);
     frames.push({ t_ms: t, x_art: c.x[i]!, y_art: c.y[i]!, pose: c.pose[i] ?? '', view: viewOf(c.pose[i] ?? '', c.view[i] ?? ''), ...(c.head?.[i] === undefined ? {} : { head_top_px: c.head[i]! }), ...(c.figH?.[i] === undefined ? {} : { fig_h_px: c.figH[i]! }) });
   }
   const inputs: FeelInput[] = c.inputs.filter(([t]) => t >= c.t0).map(([t, phase]) => ({ t_ms: t - c.t0, kind: 'key', phase }));
@@ -221,6 +239,8 @@ export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: numb
     screen_h_px: meta.screen_h_px,
     standing_h_art_px: meta.standing_h_art_px ?? FIGURE_ART_H,
     frames,
+    ...(c.draws ? { draw_calls } : {}),
+    ...(c.heap ? { heap_bytes } : {}),
     inputs,
     pace_art_px_per_s: meta.pace_art_px_per_s ?? PACE_ART_PX_PER_S,
   };
@@ -420,7 +440,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     const rest = begin + LEG_MS - Date.now();
     if (rest > 0) await sleep(rest);
-    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, inputs: f.inputs, t0: f.t0 }; })()');
+    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, inputs: f.inputs, draws: f.draws, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
     const load = Math.max(load1, loadavg()[0]!);

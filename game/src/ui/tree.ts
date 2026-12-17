@@ -9,7 +9,7 @@
  * arrow, Home back to the trunk), zoom (+ and -), show the
  * whole tree (0) or one wing (1 to 9), learn the chosen node (L) and show its number (V). A phone keeps
  * working: a drag pans, two fingers zoom, a tap chooses a node and a long press shows its number, and
- * at the starting zoom every node takes a tap 44 px wide. No number is written on the tree: a node says
+ * at the starting zoom every node takes a tap 48 px wide. No number is written on the tree: a node says
  * its name and one sentence, and its number shows only when asked for.
  *
  * Every change goes through session.act(), and the reasons a node cannot be learned are the kernel's
@@ -32,7 +32,7 @@ export const TREE_UNIT = 56;
 export const TREE_ZOOM_MIN = 0.12;
 export const TREE_ZOOM_MAX = 2.5;
 /** A tap on a phone is at least this wide at the starting zoom. */
-export const TREE_TAP = 44;
+export const TREE_TAP = 48;
 /** How long a press is held before it shows the node's number. */
 const LONG_PRESS_MS = 450;
 /** How far a press moves before it is a drag and no longer a tap. */

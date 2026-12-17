@@ -7,7 +7,7 @@
  * - K1 with nothing stored every box equals develop's (DEVELOP below, read from develop's own build);
  * - K2 with the stick on the right every control's box is its default box reflected about the vertical centre line
  *   (x' = width - x - w, same y, w, h), nothing overlaps another control or the HUD, the stick zone is the other half;
- * - K3 small, medium and large measure 0.85, 1 and 1.2 of medium (a 44 px floor), no touch target is under 44 px, and at
+ * - K3 small, medium and large measure 0.85, 1 and 1.2 of medium (a 48 px floor), no touch target is under 48 px, and at
  *   large nothing leaves the screen or overlaps, on either side;
  * - K5 the Controls section's words read 16 px or more, and a choice made in the open Settings window moves the boxes
  *   at once with no reload and is kept.
@@ -54,11 +54,12 @@ const SIDES: Side[] = ['left', 'right'];
 const SCALE: Record<Size, number> = { small: 0.85, medium: 1, large: 1.2 };
 const SIZES = Object.keys(SCALE) as Size[];
 const SETTINGS_KEY = 'openfold.settings.1';
-const FLOOR = 44;
+const FLOOR = 48;
 
 /**
  * Develop's own boxes with nothing stored (K1), in CSS px, read from a build of develop's `game/src` (the branch's
- * source change reversed) by `E2E_DUMP=<file> tsx game/e2e/controls.ts` on 2026-11-14 at both phone orientations.
+ * source change reversed) by `E2E_DUMP=<file> tsx game/e2e/controls.ts` on 2026-11-14 at both phone orientations. From 2026-12-16 the boxes are this layout's own baseline, no longer develop's (the review of #1436): they guard the layout from now on. Re-based for the
+ * 48 px phone floor and the 64 px landscape action buttons (stick.ts ACTION_TAP; the sneak button's portrait box and the landscape b, sneak, bag, journal, menu).
  * The stick's ring (landscape) is read for its size only (its place is wherever a thumb raises it, so x and y are 0 here).
  */
 const DEVELOP: Record<ViewName, Boxes> = {
@@ -66,17 +67,17 @@ const DEVELOP: Record<ViewName, Boxes> = {
     pad: { x: 14, y: 682, w: 148, h: 148 },
     a: { x: 308, y: 762, w: 68, h: 68 },
     b: { x: 238, y: 744, w: 56, h: 56 },
-    sneak: { x: 315.03, y: 690, w: 60.97, h: 44 },
+    sneak: { x: 315.03, y: 686, w: 60.97, h: 48 },
   },
   landscape: {
     zone: { x: 0, y: 0, w: 422, h: 390 },
     ring: { x: 0, y: 0, w: 101, h: 101 },
     a: { x: 733, y: 279, w: 74, h: 74 },
-    b: { x: 671.5, y: 290.5, w: 51, h: 51 },
-    sneak: { x: 697.5, y: 234.5, w: 51, h: 51 },
-    bag: { x: 795, y: 182, w: 44, h: 44 },
-    journal: { x: 795, y: 129, w: 44, h: 44 },
-    menu: { x: 795, y: 77, w: 44, h: 44 },
+    b: { x: 656, y: 284, w: 64, h: 64 },
+    sneak: { x: 692, y: 216, w: 64, h: 64 },
+    bag: { x: 793, y: 159, w: 48, h: 48 },
+    journal: { x: 793, y: 101, w: 48, h: 48 },
+    menu: { x: 793, y: 43, w: 48, h: 48 },
   },
 };
 
