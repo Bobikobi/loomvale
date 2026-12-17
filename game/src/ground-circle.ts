@@ -7,7 +7,7 @@
  *
  * It lies on the ground, so its place in the order of who covers whom is its own north edge (as the target ring's, target-ring.ts `ringDepth`): a thing that stands in front of it (its foot further south
  * than the circle's north edge) is drawn over it, the figure is drawn over it, and nothing behind it is ever covered by a figure standing in front: the circle is never above a tree that stands in front of her
- * (memory figure-never-above-trees). The picture is plain art pixels on the art grid (one texel one art pixel), a flat grey with one alpha: the day and the night read it as they read the ground under it.
+ * (memory figure-never-above-trees). The picture is plain art pixels on the art grid (one texel one art pixel), a flat grey with one alpha, lit by the world's light as the ground under it is (a flat grey over the night's dark ground glows).
  *
  * Pure: no Phaser here, so the numbers and the rules are tested alone (test/ground-circle.test.ts); painted.ts `stepCircle` draws it.
  */
@@ -31,6 +31,8 @@ export interface GroundCircleLook {
   /** one grey level 0 to 255 for the three channels */
   grey: number;
   alpha: number;
+  /** whether the world's light (the ambient, the sun, a lantern's pool) lights it as it lights the ground under it; `circlelit=0` for the trial's flat before */
+  lit: boolean;
 }
 
 const clamp = (v: number, [lo, hi]: readonly [number, number] | readonly number[]): number => Math.min(hi!, Math.max(lo!, v));
@@ -41,7 +43,7 @@ export const ryOf = (rx: number): number => Math.max(1, Math.round(rx * SQUASH))
 /** The circle a query asks for: on unless `circle=0`; `circle=WIDTH[,GREY[,ALPHA]]` with the width in art px across (odd widths are the exact ones: 2 rx + 1); a value that is not a number leaves the default. */
 export function circleOf(search: string): GroundCircleLook {
   const raw = new URLSearchParams(search).get('circle');
-  const look: GroundCircleLook = { on: raw !== '0', rx: GROUND_CIRCLE.rx, ry: ryOf(GROUND_CIRCLE.rx), grey: GROUND_CIRCLE.grey, alpha: GROUND_CIRCLE.alpha };
+  const look: GroundCircleLook = { on: raw !== '0', rx: GROUND_CIRCLE.rx, ry: ryOf(GROUND_CIRCLE.rx), grey: GROUND_CIRCLE.grey, alpha: GROUND_CIRCLE.alpha, lit: new URLSearchParams(search).get('circlelit') !== '0' };
   if (!raw || raw === '0') return look;
   const [w, g, a] = raw.split(',').map((s) => (s.trim() === '' ? NaN : Number(s)));
   if (w !== undefined && Number.isFinite(w)) look.rx = Math.round(clamp((w - 1) / 2, GROUND_CIRCLE_LIMITS.rx));

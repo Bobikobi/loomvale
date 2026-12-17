@@ -11,7 +11,7 @@ describe('the ground circle (#1446)', () => {
     expect([d.rx, d.ry, d.grey, d.alpha]).toEqual([GROUND_CIRCLE.rx, ryOf(GROUND_CIRCLE.rx), GROUND_CIRCLE.grey, GROUND_CIRCLE.alpha]);
     expect(presenceOf('?circle=0').circle.on).toBe(false);
     expect(presenceOf('').circle.on).toBe(true);
-    expect(presenceOf('?circle=21,90,0.5').circle).toEqual({ on: true, rx: 10, ry: 5, grey: 90, alpha: 0.5 });
+    expect(presenceOf('?circle=21,90,0.5').circle).toEqual({ on: true, rx: 10, ry: 5, grey: 90, alpha: 0.5, lit: true });
   });
 
   it('reads width, grey and alpha from the query and keeps each inside its limits', () => {
@@ -25,6 +25,7 @@ describe('the ground circle (#1446)', () => {
     const odd = circleOf('?circle=abc,,x');
     expect([odd.rx, odd.grey, odd.alpha]).toEqual([GROUND_CIRCLE.rx, GROUND_CIRCLE.grey, GROUND_CIRCLE.alpha]);
     const w = circleOf('?circle=21');
+    expect(circleOf('?circlelit=0').lit).toBe(false);
     expect([w.rx, w.grey, w.alpha]).toEqual([10, GROUND_CIRCLE.grey, GROUND_CIRCLE.alpha]);
   });
 

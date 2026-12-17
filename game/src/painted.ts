@@ -5148,7 +5148,7 @@ export class PaintedMount {
     if (img.texture.key !== key) img.setTexture(key);
     const grey = (look.grey << 16) | (look.grey << 8) | look.grey;
     const ax = Math.round(x * ART), ay = Math.round(sole * ART);
-    img.setTint(grey).setAlpha(look.alpha);
+    img.setTint(grey).setAlpha(look.alpha).setLighting(look.lit);
     img.setPosition(ax / ART, ay / ART).setDepth(circleDepth(Math.min(ay / ART, foot), look.ry, ART)).setVisible(look.on && visible);
   }
 
