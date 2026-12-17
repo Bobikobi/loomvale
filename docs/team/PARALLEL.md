@@ -53,6 +53,7 @@ its own first, so the others merge it once instead of discovering it in a confli
 | `kernel/src/step.ts`, `kernel/src/state.ts` | A new verb or field comes with its test in a pull request that does only that. |
 | `tools/src/assemble.ts` | Same: the check or the bundle step first, content that needs it after. |
 | `DECISIONS.md` | Append at the end only. `.gitattributes` merges both sides (see below). |
+| `game/src/scenes/world.ts`, `game/src/painted.ts` | The two hottest files (64 and 55 of 302 commits up to 17.12). Tell the other streams that touch them before editing; keep a change to one system's block; a block a rewrite touches moves to its own module first, with no change in behaviour ([PERFORMANCE.md](PERFORMANCE.md) section 5). |
 | `game/src/ui/ui.ts`, `panels.ts`, `text.ts`, `game/test/text.test.ts` | Keep the change to the lines you need; renaming a string means grepping every test for it first (`AGENTS.md`). |
 
 Cross-cutting means everyone builds on it: a rename, a reshaped schema type, a moved folder.
