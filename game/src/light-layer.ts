@@ -64,7 +64,8 @@ function lampBlend(renderer: Phaser.Renderer.WebGL.WebGLRenderer): number {
   if (!gl) return Phaser.BlendModes.NORMAL;
   const existing = LAMP_BLENDS.get(renderer);
   if (existing !== undefined) return existing;
-  const max = gl.getExtension('EXT_blend_minmax')?.MAX_EXT;
+  // MAX is core in WebGL2 (the game's context, game.ts webgl2), an extension in WebGL 1
+  const max = (gl as unknown as { MAX?: number }).MAX ?? gl.getExtension('EXT_blend_minmax')?.MAX_EXT;
   if (max === undefined) return Phaser.BlendModes.NORMAL;
   renderer.addBlendMode([gl.ONE, gl.ONE], max);
   const blend = renderer.blendModes.length - 1;

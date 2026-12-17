@@ -1,0 +1,40 @@
+/**
+ * GLSL ES 1.00 shaders run on the game's WebGL2 context (game.ts webgl2). Phaser 4 and the game write their shaders in GLSL ES 1.00, which WebGL2 still compiles,
+ * all but one feature: the derivatives (`dFdx`, `dFdy`) that Phaser's smooth pixel art sampling (DefineBlockyTexCoord) takes from the extension
+ * GL_OES_standard_derivatives, which a WebGL2 context does not offer to a 1.00 shader. So every 1.00 shader is said again in GLSL ES 3.00, where derivatives are
+ * core: the same statements and the same arithmetic, only the words of the dialect changed. A shader that already says `#version 300 es` is left as it is.
+ */
+
+/** Words free in GLSL ES 1.00 but reserved in 3.00, renamed where a shader uses them as names (Phaser's `vec4 sample`, `vec4 texture`). */
+const RESERVED_3 = ['sample', 'patch', 'subroutine', 'coherent', 'resource', 'atomic_uint', 'noperspective', 'readonly', 'writeonly', 'restrict', 'partition', 'active', 'common'];
+
+/** The fragment shader's colour output in 3.00, standing in for gl_FragColor. */
+export const FRAG_OUT = 'glsl3_FragColor';
+
+/** One GLSL ES 1.00 source as GLSL ES 3.00 (`vertex` for a vertex shader). */
+export function toGlsl3(src: string, vertex: boolean): string {
+  if (/^\s*#version\s+300\s+es/.test(src)) return src;
+  // the version line must be the first: an old one goes, the derivatives' extension line goes (core in 3.00)
+  let s = src.replace(/^[ \t]*#version[^\n]*\n?/m, '').replace(/^[ \t]*#extension\s+GL_OES_standard_derivatives[^\n]*\n?/gm, '');
+  for (const w of RESERVED_3) s = s.replace(new RegExp(`\\b${w}\\b`, 'g'), `${w}_`);
+  // `texture` used as a name (not called) would hide 3.00's texture(): renamed before the 1.00 calls take that name
+  s = s.replace(/\btexture\b(?!\s*\()/g, 'texture_');
+  s = s.replace(/\btexture2D(Lod)?\s*\(/g, (_m, lod: string | undefined) => (lod ? 'textureLod(' : 'texture('));
+  s = s.replace(/\btextureCube(Lod)?\s*\(/g, (_m, lod: string | undefined) => (lod ? 'textureLod(' : 'texture('));
+  s = s.replace(/\btexture2D(Proj)\s*\(/g, 'textureProj(');
+  if (vertex) {
+    s = s.replace(/\battribute\b/g, 'in').replace(/\bvarying\b/g, 'out');
+  } else {
+    s = s.replace(/\bvarying\b/g, 'in');
+    s = s.replace(/\bgl_FragColor\b/g, FRAG_OUT).replace(/\bgl_FragData\s*\[\s*0\s*\]/g, FRAG_OUT);
+    if (s.includes(FRAG_OUT)) s = `out mediump vec4 ${FRAG_OUT};\n${s}`;
+  }
+  return `#version 300 es\n${s}`;
+}
+
+/** Makes `gl` say every GLSL ES 1.00 shader it is given in 3.00 (toGlsl3), at `shaderSource`: Phaser's and the game's shaders alike, wherever they are made. */
+export function speakGlsl3(gl: WebGL2RenderingContext): void {
+  const source = gl.shaderSource.bind(gl);
+  const typeOf = gl.getShaderParameter.bind(gl);
+  gl.shaderSource = (shader: WebGLShader, src: string) => source(shader, toGlsl3(src, typeOf(shader, gl.SHADER_TYPE) === gl.VERTEX_SHADER));
+}

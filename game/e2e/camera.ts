@@ -1,4 +1,4 @@
-/** Proves the device-pixel canvas and the camera zoom at a 3x phone, in a real browser. */
+/** Proves the device-pixel canvas, the camera zoom at a 3x phone and the game's WebGL2 context, in a real browser. */
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize } from 'node:path';
@@ -67,6 +67,11 @@ async function main(): Promise<void> {
         if (seen.w !== 2532 || seen.h !== 1170) throw new Error(`canvas is ${seen.w}x${seen.h}, expected 2532x1170 device pixels`);
         if (seen.zoom !== seen.want) throw new Error(`camera zoom is ${seen.zoom}, expected ${seen.want} (${seen.painted ? 'the painted valley\'s camera rule' : 'classic: k=2, 1.5 times closer'})`);
         console.log(`camera: canvas ${seen.w}x${seen.h}, zoom ${seen.zoom}${seen.painted ? ' (painted)' : ''}`);
+        // the game draws in a WebGL2 context where the browser has one (game.ts webgl2; software GL has it too), the context the night pool's body light needs
+        const gl = await page.eval<string>(`(() => { const r = __game.world.sys.game.renderer; return r.gl instanceof WebGL2RenderingContext ? 'webgl2' : r.gl ? 'webgl' : 'none'; })()`);
+        const can2 = await page.eval<boolean>(`!!document.createElement('canvas').getContext('webgl2')`);
+        if (can2 && gl !== 'webgl2') throw new Error(`the game's context is ${gl}, expected webgl2 (the browser has it)`);
+        console.log(`camera: the game's context is ${gl}`);
         if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
       } finally {
         page.close();
