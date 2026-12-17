@@ -13,11 +13,11 @@
  */
 import { SQUASH } from './ring';
 
-/** The first trial's numbers: half the width in art px (the figure stands 50 art px, so the circle is about two thirds of her height across), the grey level and the alpha. */
+/** Half the width in art px (the figure stands 50 art px, so the circle is about two thirds of her height across), the grey level and the alpha. The grey and the alpha are picked by the measure of 17.12 (DECISIONS 2026-12-17): the figure is darker than the ground, so only a grey lighter than the lit ground lifts her figure/ground gap; 160 at 0.5 lifts it on cobble and on grass at day and at night and still reads as a grey mark, not a pale disc. */
 export const GROUND_CIRCLE = {
   rx: 16,
-  grey: 128,
-  alpha: 0.4,
+  grey: 160,
+  alpha: 0.5,
 } as const;
 
 /** The least and the most half-width the query may ask for, art px: under 4 it is a speck, over 40 it is wider than the figure is tall. */
