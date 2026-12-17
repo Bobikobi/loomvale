@@ -376,8 +376,8 @@ function resolveFaces(x: number, y: number, faces: readonly Disc[], again = true
     if (Math.abs(d.x - px) > hw + d.r || Math.abs(d.y - py) > hh + d.r) continue;
     const nx = Math.min(px + hw, Math.max(px - hw, d.x));
     const ny = Math.min(py + hh, Math.max(py - hh, d.y));
-    let vx = nx - d.x;
-    let vy = ny - d.y;
+    const vx = nx - d.x;
+    const vy = ny - d.y;
     const dist = Math.hypot(vx, vy);
     if (dist >= d.r) continue;
     hit ??= d;
