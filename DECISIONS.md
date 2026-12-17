@@ -7015,3 +7015,7 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Measured:** the filter cost 2.6-3.0 ms GPU and 8-10 draw calls a frame (camp, 1920x1080, on against off, one round); the gap is 0.17 ms after. Against the old filter on 3 spots x 4 hours x bend on/off: at most 2 levels, 245 px (0.012%), no patch over 3x3, control 0.
 - **Hypothesis, not proven:** at about 0.75 plate px per screen px the old path blended neighbours of different shifts; the new one takes one shifted coordinate per pixel.
 - **Retry when:** a lantern or torch light reaches the ground's shader (the shift must then move in front of the lighting; it holds with one far light, the sun) or the bar is exceeded. Model: Sonnet 5.5. PR #1455.
+## 2026-12-18 ✅ The frame target: every scene, night included, at p90 8.3 ms or less and p99 16.7 ms or less on the laptop's GPU
+- **The owner, 18.12 00:3x:** speed is the most urgent thing; the target is every scene, night included, on the laptop's GPU, at a p90 of 8.3 ms or less (room for 120 fps) and a p99 of 16.7 ms or less.
+- **Measured by:** `pnpm frame:gate` (the five scenes and camp-night), a quiet machine (load under 3), the GPU (`E2E_GPU=1`), 3 runs, the median read; the morning table also prints the share of frames over 8.3, 16.7 and 33.3 ms.
+- **Guarded in CI by:** `pnpm counter:gate` (job `counter-gate`): draw calls and texture binds a frame under a stepped clock, so a change that adds work fails before its milliseconds are ever measured. Model: Sonnet 5.5. PR #1463.
