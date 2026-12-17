@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import {
   LEAN,
   NC,
@@ -18,6 +20,7 @@ import {
   pieceTops,
   satOf,
   anySet,
+  flatBounds,
   tooth,
   keepOut,
   lean,
@@ -448,5 +451,50 @@ describe('the mask table (satOf, anySet)', () => {
       for (let y = Math.max(0, v0); y <= Math.min(h - 1, v1); y++) for (let x = Math.max(0, u0); x <= Math.min(w - 1, u1); x++) if (d[y * w + x] === 1) any = true;
       expect(anySet(t, w, h, u0, v0, u1, v1)).toBe(any);
     }
+  });
+});
+
+describe('flatBounds', () => {
+  // the engine's own component, read from the package (its export map lists no file inside it)
+  const require = createRequire(import.meta.url);
+  const GetBounds = require(join(dirname(require.resolve('phaser/package.json')), 'src/gameobjects/components/GetBounds.js')) as object;
+  // the engine's own getBounds, read off a stand-in with the engine's display size getters
+  const engine = (a: { x: number; y: number; scaleX: number; scaleY: number; originX: number; originY: number; rotation: number; frame: { realWidth: number; realHeight: number } }): { x: number; y: number; width: number; height: number; right: number; bottom: number } => {
+    const o = Object.assign(Object.create(null), a, GetBounds, {
+      parentContainer: null,
+      get displayWidth() { return Math.abs(a.scaleX * a.frame.realWidth); },
+      get displayHeight() { return Math.abs(a.scaleY * a.frame.realHeight); },
+    }) as { getBounds(r?: unknown): { x: number; y: number; width: number; height: number; right: number; bottom: number } };
+    return o.getBounds();
+  };
+  it('writes the numbers the engine writes for a sprite that is not turned, to the last bit', () => {
+    let seed = 7;
+    const rnd = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const out = { x: 0, y: 0, width: 0, height: 0 };
+    for (let n = 0; n < 500; n++) {
+      const a = {
+        x: rnd() * 900 - 100,
+        y: rnd() * 700 - 100,
+        scaleX: (rnd() < 0.3 ? -1 : 1) * (0.5 + rnd() * 2),
+        scaleY: (rnd() < 0.3 ? -1 : 1) * (0.5 + rnd() * 2),
+        originX: rnd() < 0.5 ? 0.5 : rnd(),
+        originY: rnd() < 0.5 ? 1 : rnd(),
+        rotation: 0,
+        frame: { realWidth: 1 + Math.floor(rnd() * 200), realHeight: 1 + Math.floor(rnd() * 200) },
+      };
+      expect(flatBounds(a, out)).toBe(true);
+      const e = engine(a);
+      expect([out.x, out.y, out.width, out.height, out.x + out.width, out.y + out.height]).toEqual([e.x, e.y, e.width, e.height, e.right, e.bottom]);
+    }
+  });
+  it('leaves a turned sprite and one in a container to the engine, and writes nothing for them', () => {
+    const out = { x: 1, y: 2, width: 3, height: 4 };
+    const a = { x: 10, y: 10, scaleX: 1, scaleY: 1, originX: 0.5, originY: 1, rotation: 0.3, frame: { realWidth: 8, realHeight: 8 } };
+    expect(flatBounds(a, out)).toBe(false);
+    expect(flatBounds({ ...a, rotation: 0, parentContainer: {} }, out)).toBe(false);
+    expect(out).toEqual({ x: 1, y: 2, width: 3, height: 4 });
   });
 });
