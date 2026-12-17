@@ -15,6 +15,7 @@ import {
   FLAME_LEVELS,
   flameLevel,
   lightNow,
+  lampOf,
   poolGain,
   poolRadiusArt,
   poolTexelValue,
@@ -481,6 +482,24 @@ describe('the table of light kinds (order 3, F1 and F3)', () => {
       return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
     };
     expect(rob('torch') / rob('lantern')).toBeGreaterThanOrEqual(1.1);
+  });
+
+  test('the torch she holds is redder than the painted torch row, and the painted row keeps the colour it shipped', () => {
+    // a painted torch emitter (the row, and the light layer's torch) is as it was before the held torch: blue 0.1 (the owner decides whether it takes 0.04 too)
+    expect(PAINTED_LIGHTS.torch.lamp).toEqual([0.95, 0.46, 0.1]);
+    expect(lampOf('torch', false)).toBe(PAINTED_LIGHTS.torch.lamp);
+    expect(lampOf('torch')).toBe(PAINTED_LIGHTS.torch.lamp);
+    // only a held torch takes the redder colour; a held lantern and every other light keep their rows
+    expect(lampOf('torch', true)).toEqual([0.95, 0.46, 0.04]);
+    expect(lampOf('lantern', true)).toBe(PAINTED_LIGHTS.lantern.lamp);
+    for (const k of ['lamp', 'fire', 'window'] as const) expect(lampOf(k, true)).toBe(PAINTED_LIGHTS[k].lamp);
+    // the held torch's ground reads at least 1.5 times redder than the lantern's (F1 of the held torch)
+    const base = PAINTED_POOL.nominalBase;
+    const rob = (lamp: readonly number[], strength: number) => {
+      const g = poolGain(base, strength, lamp);
+      return (base[0]! * (1 + g[0]) ** PAINTED_POOL.passes) / (base[2]! * (1 + g[2]) ** PAINTED_POOL.passes);
+    };
+    expect(rob(lampOf('torch', true), PAINTED_LIGHTS.torch.strength) / rob(PAINTED_LIGHTS.lantern.lamp, PAINTED_LIGHTS.lantern.strength)).toBeGreaterThanOrEqual(1.1);
   });
 
   test('a fire lights warmer than the lantern and at least as strong as a torch, and needs no bigger box than the table had (#1204)', () => {

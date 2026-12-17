@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { FALLOFF, type Sun } from '../src/cast';
 import { HER_SHADOW, SHARE_STEPS, herSuns } from '../src/her-shadow';
 import { PAINTED_POOL } from '../src/light';
-import { type CasterRaster, type HerShade, bodyKeep, casterLut, casterTexel, herShade, standsIn, liftTable, shadeLut, shadePatch } from '../src/pool-casters';
+import { type CasterRaster, type HerShade, bodyKeep, keepKeyOf, casterLut, casterTexel, herShade, standsIn, liftTable, shadeLut, shadePatch, spreadShade } from '../src/pool-casters';
 
 // Her night shadow laid in the pool's own light (track #1204, the manager's ruling A of 12.12): her shadow takes the light that casts it away inside that light's box,
 // so the near half reads as dark as the pool is bright, never as a multiply under the pool's lift.
@@ -160,5 +160,108 @@ describe('a body standing in her shadow takes it, a body in front of it keeps it
     expect(kept & 0xff).toBeLessThan(whole & 0xff);
     // share / top = 1: the weaker light at its own level 0.5
     expect(kept & 0xff).toBe(luts[0]![Math.round(0.5 * 255) * 3]);
+  });
+});
+
+// The shade's edge spread (pool-casters.ts spreadShade) is one row pass and one column pass per band: the same shares as spreading each pixel over the 2-D Gaussian (track #1204, F: a caster in the
+// torch's reach is shaded again every few frames, and this spread was most of that cost). The reference below is the earlier scatter, kept here as the proof.
+describe('the shade spread is the Gaussian scatter, in fewer steps', () => {
+  const reference = (a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array => {
+    const out = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = a[y * w + x]!;
+        if (v <= 0) continue;
+        const sigma = FALLOFF.bands[band[y * w + x]!]!.blur * blur;
+        if (sigma < 0.1) {
+          out[y * w + x]! += v;
+          continue;
+        }
+        const r = Math.ceil(3 * sigma);
+        const n = 2 * r + 1;
+        const k = new Float32Array(n * n);
+        let sum = 0;
+        for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) sum += k[(j + r) * n + i + r] = Math.exp(-(i * i + j * j) / (2 * sigma * sigma));
+        for (let i = 0; i < k.length; i++) k[i]! /= sum;
+        for (let j = -r; j <= r; j++) {
+          const yy = y + j;
+          if (yy < 0 || yy >= h) continue;
+          for (let i = -r; i <= r; i++) {
+            const xx = x + i;
+            if (xx < 0 || xx >= w) continue;
+            out[yy * w + xx]! += v * k[(j + r) * n + i + r]!;
+          }
+        }
+      }
+    }
+    return out;
+  };
+
+  /** An oak (crown and trunk), a bush (a low heap) and a log (a long low bar) as shares and bands, the way herShade lays them before the spread (a different speckle in each). */
+  const shapes = (kind: 'oak' | 'bush' | 'log', w: number, h: number, seed: number): { a: Float32Array; band: Int8Array } => {
+    const a = new Float32Array(w * h);
+    const band = new Int8Array(w * h);
+    let s = seed;
+    const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const inside = kind === 'oak'
+          ? ((x - w / 2) / (w * 0.42)) ** 2 + ((y - h * 0.4) / (h * 0.4)) ** 2 < 1 || (Math.abs(x - w / 2) < 4 && y > h * 0.7)
+          : kind === 'bush'
+            ? ((x - w / 2) / (w * 0.5)) ** 2 + ((y - h * 0.6) / (h * 0.4)) ** 2 < 1
+            : y > h * 0.35 && y < h * 0.8 && x > 2 && x < w - 2;
+        if (!inside) continue;
+        a[y * w + x] = Math.round((0.35 + 0.65 * rnd()) * SHARE_STEPS) / SHARE_STEPS;
+        band[y * w + x] = Math.min(FALLOFF.bands.length - 1, Math.floor((y / h) * FALLOFF.bands.length));
+      }
+    }
+    return { a, band };
+  };
+
+  test.each([0, 0.8, 1.8])('blur %s: every texel is the scatter\'s to a rounding of a thousandth, flips of a sixteenth counted', (blur) => {
+    let texels = 0;
+    let flips = 0;
+    let worst = 0;
+    for (const [kind, w, h, seed] of [['oak', 110, 160, 2], ['oak', 40, 60, 1], ['bush', 70, 50, 5], ['log', 120, 30, 6], ['bush', 9, 7, 3], ['log', 1, 30, 4]] as const) {
+      const { a, band } = shapes(kind, w, h, seed);
+      const want = reference(a, band, w, h, blur);
+      const got = spreadShade(a, band, w, h, blur);
+      for (let i = 0; i < want.length; i++) {
+        worst = Math.max(worst, Math.abs(want[i]! - got[i]!));
+        // the sixteenth a texel is stored at (herShade): a flip only where the two sit either side of a half step
+        if (Math.round(Math.min(1, want[i]!) * SHARE_STEPS) !== Math.round(Math.min(1, got[i]!) * SHARE_STEPS)) flips++;
+      }
+      texels += want.length;
+    }
+    console.log(`spread vs scatter, blur ${blur}: ${texels} texels, worst difference ${worst.toExponential(2)}, sixteenth flips ${flips}`);
+    expect(worst).toBeLessThan(1e-3);
+    expect(flips).toBeLessThanOrEqual(Math.ceil(texels * 0.0005));
+  });
+
+  test('a band with no spread stays where it is, and an empty shade stays empty', () => {
+    const band = new Int8Array(12);
+    const a = new Float32Array(12);
+    a[5] = 0.75;
+    expect(Array.from(spreadShade(a, band, 4, 3, 0.05))).toEqual(Array.from(a));
+    expect(spreadShade(new Float32Array(12), band, 4, 3, 1.8).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('a piece is keyed by the share her shadow leaves it, not by the shadow (#1204, F)', () => {
+  const piece = { x: 205, y: 104, w: 4, h: 4, foot: 108, mask: new Uint8Array(16).fill(1) };
+  const shadeAt = (x: number): HerShade => ({ x, y: 100, w: 20, h: 10, s: new Uint8Array(200).fill(SHARE_STEPS) });
+  test('a shade that moves and still covers the whole piece leaves the same key; one that stops covering it changes it', () => {
+    const key = (x: number) => keepKeyOf(bodyKeep(piece, 2, [{ li: 1, sh: shadeAt(x) }]));
+    expect(key(200)).toBe(key(198));
+    expect(key(200)).not.toBe('');
+    // the shade's left edge now past the piece's columns: no texel is touched
+    expect(key(215)).toBe('');
+  });
+  test('one texel of the share changing changes the key', () => {
+    const a = bodyKeep(piece, 2, [{ li: 1, sh: shadeAt(200) }])!;
+    const b = new Float32Array(a);
+    b[5] = 0.5;
+    expect(keepKeyOf(a)).not.toBe(keepKeyOf(b));
+    expect(keepKeyOf(undefined)).toBe('');
   });
 });

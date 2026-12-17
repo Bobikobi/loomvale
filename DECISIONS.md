@@ -6724,6 +6724,12 @@ Then the same still is taken again. After that come her sheets (stand, walk, run
 - **Drawers:** one drawer per figure keeps her look the same across moves (manager, OPEN). Both app slots reached their image limit after 13 moves and 16 draws that day.
 - **Retry when:** the app's picture limit stops a figure half way (then a second drawer is a direction question), or the valley gate (clip:gate at the game's pace) fails a cell the process gates passed. Model: Claude Sonnet 5.5 · track #62 flow-gen lane · sheets in `/mnt/data/flow-assets/gen/woman-1215/proof/`.
 
+## 2026-12-15 ✅ The held light sits where the torch's flame is drawn, one place a race and view; the stick is 24-25 art px; the patches come from a tool (track #1204)
+- **Tried:** the constant `HELD_TORCH` against the drawn flame's centre per race and view (`held-torch.data.json`); the stick cut to 24-25 art px by deleting patch rows, not by drawing.
+- **Result (22:30):** ground R/B 1.57-1.71 (floor 1.5); her shadow's sun-err 7.2-11.0 deg (bar 11.25); ground kept in her shadow .47-.99 near to far. Laid-err runs 5-10 deg over sun-err, the lantern too: the body's shape (hypothesis).
+- **Also:** `tools/art/held_torch.py` makes the patches and data; a test regenerates and compares them. The lantern stays the default, the torch behind `?held=torch`; no 3D twin.
+- **Retry when:** the figures are redrawn or a view has no patch. Sonnet 5.5, branch feat/held-light-shadows.
+
 ## 2026-12-15 ✅ A held direction never trembles her between two trunks: after two turns back, a turn that gets nowhere is refused (fix desk)
 - **Tried (❌ all four):** resolving every overlapping disc together over a few passes (no change, 48 and 55 reversing walks stay: it is not one disc pushing into the other); a one-piece look-ahead in `shove`; remembering the last sidestep's side; standing whenever the discs ahead disagree on the way round (357 still reverse on the valley at 60 fps, 254 steady walks cut short). Refusing any return to a recent spot passed at steady frame rates and stopped 20 calm walks under uneven ones.
 - **Result (the valley's trunks and woods):** today 2 / 592 / 762 of 17672 sampled walks tremble at 30 / 60 / 144 fps and 448 under uneven frames; with `Walker.trembles` none does at any of the four, no steady walk is cut short at 30, 60 or 144 (under uneven frames 37 are, each of them trembling today), and no gap today's walker gets through is lost (57120 walks).

@@ -9,6 +9,7 @@ import { app } from './app';
 import type { ClipSprite, CreatureSprite } from './clips';
 import { BODY_ART_PX, bottomRow, feetBelowAnchor, isBodyPath } from './contact';
 import { BASE_FRAME } from './figure-base';
+import { untorched } from './held-torch';
 import { castFactor, groundFit } from './painted-scale';
 import { standingFrame } from './work';
 
@@ -43,7 +44,9 @@ export function footOrigin(ref: string, spr?: Art): number {
 
 /** The share of the native size a person's body is drawn at on a painted land (`BODY_ART_PX`), 1 for every other sprite and on the pixel ground. */
 export function bodyOf(ref: string): number {
-  return castFactor.has(ref) && isBodyPath(ref.slice(ref.indexOf(':') + 1)) ? BODY_ART_PX : 1;
+  // a torch copy of a sheet (held-torch.ts) is the body of the sheet it was made from
+  const k = untorched(ref);
+  return castFactor.has(k) && isBodyPath(k.slice(k.indexOf(':') + 1)) ? BODY_ART_PX : 1;
 }
 
 // per sheet: the rows from its ground point down to its drawn feet (contact.ts feetBelowAnchor), read once from the pixels of its standing frame
