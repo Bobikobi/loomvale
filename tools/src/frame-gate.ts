@@ -1,7 +1,10 @@
 /**
  * The frame-time gate (queue frame-time-gate, step 2): does a change make the game's frames slower than develop's?
  *
- *   [E2E_GPU=1] pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3]
+ *   [E2E_GPU=1] pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--scenes town-noon,town-night,woods-torch-night,meadow-wind,cross-valley]
+ *
+ * `--scenes` walks each named scene (tools/src/feel-scenes.ts: a place, an hour, a light, a fixed route) in turn, judged one by one: its lines, a hitch line (frames over 33 ms a minute and
+ * frames over 50 ms, base against head, information only) and its verdict; the exit code is the worst of them (3 over 1 over 0). The default is `town-noon`, the route the gate has always walked.
  *
  * Records N runs of the fixed valley route (tools/src/feel-record.ts) on each build, alternating base and head (base, head, base, head, ...) so a swing of
  * the laptop's load lands on both. The p90 and p99 of the frame interval are read by clip-gate-feel.ts's own `checkFeel` (imported, not copied). FAIL when the
@@ -15,8 +18,9 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
-import { checkFeel, type FeelLog } from './clip-gate-feel';
+import { checkFeel, hitchesOf, type FeelLog } from './clip-gate-feel';
 import { FeelRunError, recordFeel } from './feel-record';
+import { DEFAULT_SCENE, SCENES, parseScenes, type Scene } from './feel-scenes';
 
 /** The manager turns this on when the absolute bar (16.7 / 33 / 50 ms) should fail a build too. */
 export const ABSOLUTE_BAR_FAILS = false;
@@ -99,23 +103,42 @@ export function judge(base: readonly Outcome[], head: readonly Outcome[], routes
   return { code: fail ? 1 : 0, parts, lines };
 }
 
+/** What a run's hitches are (clip-gate-feel.ts `hitchesOf`). */
+export type Hitch = NonNullable<ReturnType<typeof hitchesOf>>;
+
+/** The INFO line of the hitches, base against head: the median over the runs of the frames over 33 ms a minute and of the frames over 50 ms. It fails nothing. */
+export function hitchLine(base: readonly Hitch[], head: readonly Hitch[]): string {
+  const side = (hs: readonly Hitch[]): string => (hs.length === 0 ? '-' : `${med(hs.map((h) => h.over_33_per_min)).toFixed(1)} a minute / ${med(hs.map((h) => h.over_50ms)).toFixed(0)} over 50 ms`);
+  return `INFO hitches (frames over 33 ms, frames over 50 ms; medians over the runs, information only): base ${side(base)}, head ${side(head)}`;
+}
+
 interface Args {
   base: string;
   head: string;
   runs: number;
   /** the first side of each pair: `--head-first` swaps it, to test an order effect */
   headFirst: boolean;
+  /** the scenes walked, in order (default: the town square at noon) */
+  scenes: Scene[];
+  /** whether `--scenes` was given: the scenes' lines then carry their names */
+  named: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const a: Partial<Args> & { runs: number; headFirst: boolean } = { runs: 3, headFirst: false };
-  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--head-first]';
+  const a: Partial<Args> & { runs: number; headFirst: boolean; scenes: Scene[]; named: boolean } = { runs: 3, headFirst: false, scenes: [SCENES[DEFAULT_SCENE]], named: false };
+  const usage = 'usage: pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--head-first] [--scenes a,b]';
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
     if (k === '--base' && v) a.base = resolve(argv[++i]!);
     else if (k === '--head' && v) a.head = resolve(argv[++i]!);
     else if (k === '--head-first') a.headFirst = true;
+    else if (k === '--scenes' && v) {
+      const scenes = parseScenes(argv[++i]!);
+      if (typeof scenes === 'string') return `bad use: --scenes: ${scenes}\n${usage}`;
+      a.scenes = scenes;
+      a.named = true;
+    }
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else return `bad use: ${k}${v ? ` ${v}` : ''}\n${usage}`;
   }
@@ -132,33 +155,45 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   if (a.runs < 3) console.log('WARNING: fewer than 3 runs a side: the spread of the base is not a measure of the noise');
   if (a.base === a.head) console.log('WARNING: --base and --head are the same directory (a develop-vs-develop proving run)');
-  const base: Outcome[] = [];
-  const head: Outcome[] = [];
-  const routes = { base: [] as Route[], head: [] as Route[] };
-  for (let n = 1; n <= a.runs; n++) {
-    const pair = [['base', a.base, base], ['head', a.head, head]] as const;
-    for (const [side, dist, into] of a.headFirst ? [pair[1], pair[0]] : pair) {
-      try {
-        const log = await recordFeel({ dist, label: `${side} ${n}/${a.runs}` });
-        const s = statsOf(log);
-        into.push(s);
-        routes[side].push({ start_tile: log.meta.start_tile, mirrored: log.meta.mirrored });
-        console.log(`[${side} ${n}/${a.runs}] ${'error' in s ? s.error : `p50 ${s.p50_ms.toFixed(1)} p90 ${s.p90_ms.toFixed(1)} p99 ${s.p99_ms.toFixed(1)} max ${s.max_ms.toFixed(1)} over50 ${s.over_50ms} load ${s.load_avg}`}`);
-      } catch (err) {
-        into.push({ error: (err as Error).message });
-        console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);
-        if (!(err instanceof FeelRunError)) throw err;
-        // a failed run ends the gate: every later run would only repeat it on a laptop that cannot measure
-        return finish(base, head, routes);
+  const codes: number[] = [];
+  for (const scene of a.scenes) {
+    if (a.named) console.log(`== scene ${scene.name}: ${scene.about} ==`);
+    const base: Outcome[] = [];
+    const head: Outcome[] = [];
+    const routes = { base: [] as Route[], head: [] as Route[] };
+    const hitches = { base: [] as Hitch[], head: [] as Hitch[] };
+    for (let n = 1; n <= a.runs; n++) {
+      const pair = [['base', a.base, base], ['head', a.head, head]] as const;
+      for (const [side, dist, into] of a.headFirst ? [pair[1], pair[0]] : pair) {
+        try {
+          const log = await recordFeel({ dist, scene: scene.name, label: `${a.named ? `${scene.name} ` : ''}${side} ${n}/${a.runs}` });
+          const s = statsOf(log);
+          into.push(s);
+          routes[side].push({ start_tile: log.meta.start_tile, mirrored: log.meta.mirrored });
+          const h = hitchesOf(log.frames);
+          if (h) hitches[side].push(h);
+          console.log(`[${side} ${n}/${a.runs}] ${'error' in s ? s.error : `p50 ${s.p50_ms.toFixed(1)} p90 ${s.p90_ms.toFixed(1)} p99 ${s.p99_ms.toFixed(1)} max ${s.max_ms.toFixed(1)} over50 ${s.over_50ms} load ${s.load_avg}`}`);
+        } catch (err) {
+          into.push({ error: (err as Error).message });
+          console.error(`[${side} ${n}/${a.runs}] FAILED: ${(err as Error).message}`);
+          if (!(err instanceof FeelRunError)) throw err;
+          // a failed run ends the gate: every later run would only repeat it on a laptop that cannot measure
+          codes.push(finish(base, head, routes, hitches));
+          return 3;
+        }
       }
     }
+    codes.push(finish(base, head, routes, hitches));
   }
-  return finish(base, head, routes);
+  return codes.includes(3) ? 3 : codes.includes(1) ? 1 : 0;
 }
 
-function finish(base: readonly Outcome[], head: readonly Outcome[], routes: { base: readonly Route[]; head: readonly Route[] }): number {
+function finish(base: readonly Outcome[], head: readonly Outcome[], routes: { base: readonly Route[]; head: readonly Route[] }, hitches: { base: readonly Hitch[]; head: readonly Hitch[] }): number {
   const v = judge(base, head, routes);
-  for (const l of v.lines) console.log(l);
+  // the hitch line goes before the verdict's last line (PASS or FAIL), and only when the runs were read
+  const lines = [...v.lines];
+  if (v.code !== 3 && hitches.head.length > 0) lines.splice(lines.length - 1, 0, hitchLine(hitches.base, hitches.head));
+  for (const l of lines) console.log(l);
   return v.code;
 }
 

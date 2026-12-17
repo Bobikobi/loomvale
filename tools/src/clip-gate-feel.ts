@@ -42,17 +42,20 @@ export interface FeelInput {
   phase: 'down' | 'up';
 }
 export interface FeelLog {
+  /** the scene the recorder walked (feel-scenes.ts); absent from a log of the town square at noon made before scenes existed */
+  scene?: string;
   realtime: boolean;
   load_avg: number;
   screen_h_px: number;
-  standing_h_art_px: number;
+  /** her standing height in art px as the build under test draws her; absent when the recorder could not read it (the lines that need it then fail naming it) */
+  standing_h_art_px?: number;
   frames: FeelFrame[];
   inputs: FeelInput[];
   pace_art_px_per_s: number;
   headings?: { t_ms: number; heading_deg: number; facing_deg: number }[];
 }
 
-export const FEEL_IDS = ['feel-frame-time', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
+export const FEEL_IDS = ['feel-frame-time', 'feel-hitches', 'feel-input-latency', 'feel-set-off-stop', 'feel-figure-share', 'feel-ground-h', 'feel-cadence', 'feel-pose-hold', 'feel-head-travel', 'feel-facing-8'] as const;
 /** The tolerance of the figure's share of the screen height: half the width of the 0.125-0.142 band the line proposed before the pick (track #70); the pick is 50 art px, so 45 fails. */
 export const FIGURE_SHARE_TOL = 0.0085;
 /** The share of the screen's height the picked figure has: its art px height times the camera's screen px per art px (the game's own `phoneArtPx`: 3 on a 1080 high screen) over the screen height. */
@@ -91,6 +94,7 @@ function parse(text: string): { log: Partial<FeelLog> } | { error: string } {
   for (const k of ['load_avg', 'screen_h_px', 'standing_h_art_px', 'pace_art_px_per_s']) if (l[k] !== undefined && !num(l[k])) return { error: `${k} is not a finite number` };
   for (const k of ['screen_h_px', 'standing_h_art_px', 'pace_art_px_per_s']) if (l[k] !== undefined && !((l[k] as number) > 0)) return { error: `${k} is not greater than 0` };
   if (l.realtime !== undefined && typeof l.realtime !== 'boolean') return { error: 'realtime is not a boolean' };
+  if (l.scene !== undefined && (typeof l.scene !== 'string' || l.scene === '')) return { error: 'scene is not a name' };
   const list = (k: string, fields: string[]): string | undefined => {
     if (l[k] === undefined) return undefined;
     if (!Array.isArray(l[k])) return `${k} is not an array`;
@@ -151,6 +155,15 @@ function cycles(frames: FeelFrame[], v: number[], pace: number): { view: string;
   return out;
 }
 
+/** The hitches of a run: frames over 33 ms (two missed 60 Hz frames, a stutter a player sees) a minute of the log's own span, and frames over 50 ms. Undefined under 2 frames. */
+export function hitchesOf(frames: readonly { t_ms: number }[]): { span_s: number; over_33ms: number; over_33_per_min: number; over_50ms: number } | undefined {
+  if (frames.length < 2) return undefined;
+  const dt = frames.slice(1).map((f, i) => f.t_ms - frames[i]!.t_ms);
+  const span_s = (frames.at(-1)!.t_ms - frames[0]!.t_ms) / 1000;
+  const over_33ms = dt.filter((d) => d > 33 + EPS).length;
+  return { span_s, over_33ms, over_33_per_min: span_s > 0 ? (over_33ms * 60) / span_s : 0, over_50ms: dt.filter((d) => d > 50 + EPS).length };
+}
+
 /** The feel lines for a log's text, and the raw numbers behind them. */
 export function checkFeel(text: string): { checks: Check[]; feel: Record<string, unknown> } {
   const parsed = parse(text);
@@ -188,6 +201,13 @@ export function checkFeel(text: string): { checks: Check[]; feel: Record<string,
       const pass = raw.p90_ms <= 16.7 + EPS && raw.p99_ms <= 33 + EPS && raw.over_50ms === 0;
       checks.push(done('feel-frame-time', pass, printed(raw), bar, pass ? undefined : `the slowest frame took ${printed(raw.max_ms, '_ms')} ms, at t=${printed(raw.worst_at_ms, '_ms')} ms`));
     }
+  }
+
+  // 1b. hitches: frames over 33 ms a minute and frames over 50 ms, by the scene the log names (information; no bar of its own)
+  {
+    const bar = 'INFO: frames over 33 ms a minute and frames over 50 ms in the scene\'s walk (no bar of its own: the absolute bar of the line above stays off until the manager turns it on)';
+    const h = log.realtime === true ? hitchesOf(frames) : undefined;
+    checks.push(h ? info('feel-hitches', { scene: log.scene ?? 'town-noon', ...h }, bar) : unchecked('feel-hitches', bar, 'no real-time frames to read the hitches of'));
   }
 
   // 2. input latency
