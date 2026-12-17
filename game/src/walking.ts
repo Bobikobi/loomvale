@@ -362,36 +362,64 @@ function joined(disc: Disc, others: readonly Disc[]): boolean {
   });
 }
 
+/** How many face centres inside the box make a chain pushed out in one move (fewer are pushed out one by one, as develop does). */
+const CHAIN_MIN = 6;
+
 /** Develop's push-out: the box leaves each face disc it overlaps by the nearest point of its own edge, and the first disc that caused it. */
-function resolveFaces(x: number, y: number, faces: readonly Disc[]): [number, number, Disc?] {
+function resolveFaces(x: number, y: number, faces: readonly Disc[], again = true): [number, number, Disc?] {
   const [hw, hh] = HALF;
   let px = x;
   let py = y;
   let hit: Disc | undefined;
+  let chained = false;
   for (const d of faces) {
     if (Math.abs(d.x - px) > hw + d.r || Math.abs(d.y - py) > hh + d.r) continue;
     const nx = Math.min(px + hw, Math.max(px - hw, d.x));
     const ny = Math.min(py + hh, Math.max(py - hh, d.y));
-    let vx = nx - d.x;
-    let vy = ny - d.y;
+    const vx = nx - d.x;
+    const vy = ny - d.y;
     const dist = Math.hypot(vx, vy);
     if (dist >= d.r) continue;
     hit ??= d;
     if (dist === 0) {
-      // the disc's centre lies inside the box: leave by the nearer face
-      const left = d.x - (px - hw);
-      const right = px + hw - d.x;
-      const up = d.y - (py - hh);
-      const down = py + hh - d.y;
-      const least = Math.min(left, right, up, down);
-      vx = least === left ? 1 : least === right ? -1 : 0;
-      vy = least === up ? 1 : least === down ? -1 : 0;
-      if (vx !== 0) px += vx * (least + d.r);
-      else py += vy * (least + d.r);
+      // The disc's centre lies inside the box: the box leaves by one face for all the centres inside it, the face that takes the least,
+      // so a chain of discs is left in one push and not shoved on by each disc in turn.
+      const inside = faces.filter((e) => Math.abs(e.x - px) <= hw && Math.abs(e.y - py) <= hh);
+      if (inside.length < CHAIN_MIN) {
+        // a few centres: each leaves as develop's push leaves it, by the nearer face
+        const left = d.x - (px - hw);
+        const right = px + hw - d.x;
+        const up = d.y - (py - hh);
+        const down = py + hh - d.y;
+        const nearest = Math.min(left, right, up, down);
+        if (nearest === left || nearest === right) px += (nearest === left ? 1 : -1) * (nearest + d.r);
+        else py += (nearest === up ? 1 : -1) * (nearest + d.r);
+        continue;
+      }
+      let least = Infinity;
+      let ax = 0;
+      let ay = 0;
+      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        // the push along (sx, sy) that clears every centre inside the box
+        const need = Math.max(...inside.map((e) => (sx !== 0 ? (sx > 0 ? e.x - (px - hw) : px + hw - e.x) : sy > 0 ? e.y - (py - hh) : py + hh - e.y) + e.r));
+        if (need < least) {
+          least = need;
+          ax = sx;
+          ay = sy;
+        }
+      }
+      px += ax * least;
+      py += ay * least;
+      chained = true;
       continue;
     }
     px += (vx / dist) * (d.r - dist);
     py += (vy / dist) * (d.r - dist);
+  }
+  // A chain's push may end against a disc the pass had already gone by: once more, from there (the second pass is develop's own).
+  if (chained && again) {
+    const [qx, qy] = resolveFaces(px, py, faces, false);
+    return [qx, qy, hit];
   }
   return [px, py, hit];
 }
@@ -415,40 +443,43 @@ function slideAcross(p: Point, to: Point, first: 0 | 1, open: Open): { mid: Poin
  * offset's side first, then the other), by at most the piece's reach, from where the piece began. The path the foot took is `via` then `to`; `replaced` says the forward attempt was
  * replaced or cancelled (the piece's lane easing is then skipped).
  */
-function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, near: readonly Disc[], left: Tile | undefined): { via: Point[]; to: Point; replaced: boolean } {
+function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, near: readonly Disc[], left: Tile | undefined, kept: Point | undefined): { via: Point[]; to: Point; replaced: boolean; hit: boolean; side?: Point } {
   const [nx, ny, hit] = resolveFaces(landing[0], landing[1], near.filter(isFace));
-  if (!hit) return { via: [], to: landing, replaced: false };
+  if (!hit) return { via: [], to: landing, replaced: false, hit: false };
   // A push or a sidestep may not end on a trunk's round foot either.
   const free = (x: number, y: number) => !near.some((d) => overlaps(x, y, d));
   // Another foot or a wall can prevent the push from clearing the overlap.
   const push = free(nx, ny) ? (slideAcross(landing, [nx, ny], 0, open) ?? slideAcross(landing, [nx, ny], 1, open)) : undefined;
   const [mx, my] = motion;
   const reach = Math.hypot(mx, my);
-  if (push && Math.hypot(nx - before[0], ny - before[1]) >= reach / 4) return { via: [push.mid], to: push.end, replaced: false };
+  if (push && Math.hypot(nx - before[0], ny - before[1]) >= reach / 4) return { via: [push.mid], to: push.end, replaced: false, hit: true };
   // The perpendicular points clockwise in screen space from the input. On dead centre, take that side.
   const sideX = -my;
   const sideY = mx;
   const offset = (before[0] - hit.x) * sideX + (before[1] - hit.y) * sideY;
-  const side = offset < -1e-6 * reach ? -1 : 1;
+  // The side she last stepped along this face goes first, so a pocket the nearer side ends in is not paced back and forth; the offset's side decides the first step.
+  const side = kept ? (kept[0] * sideX + kept[1] * sideY < 0 ? -1 : 1) : offset < -1e-6 * reach ? -1 : 1;
   const [tx, ty] = [Math.floor(before[0] / ART_PX), Math.floor(before[1] / ART_PX)];
-  let backtrack: { via: Point[]; to: Point } | undefined;
+  let backtrack: { via: Point[]; to: Point; side: Point } | undefined;
   for (const s of [side, -side]) {
+    // A way she has been stepping along the face is not turned back on: at its end she stands (a pocket's two ends are no beat to pace).
+    if (kept && s * (kept[0] * sideX + kept[1] * sideY) < 0) continue;
     const across = slideAcross(before, [before[0] + s * sideX, before[1] + s * sideY], 0, open);
     if (across && free(...across.end)) {
       const [nextX, nextY] = [Math.floor(across.end[0] / ART_PX), Math.floor(across.end[1] / ART_PX)];
       if (nextX === left?.[0] && nextY === left[1] && ((nextX - tx) * mx < 0 || (nextY - ty) * my < 0)) {
-        backtrack ??= { via: [before, across.mid], to: across.end };
+        backtrack ??= { via: [before, across.mid], to: across.end, side: [s * sideX, s * sideY] as Point };
         continue;
       }
-      return { via: [before, across.mid], to: across.end, replaced: true };
+      return { via: [before, across.mid], to: across.end, replaced: true, hit: true, side: [s * sideX, s * sideY] };
     }
   }
   // A diagonal sidestep that stays on course avoids bouncing over the same tile edge.
-  if (backtrack) return { ...backtrack, replaced: true };
-  if (push) return { via: [push.mid], to: push.end, replaced: false };
+  if (backtrack) return { ...backtrack, replaced: true, hit: true };
+  if (push) return { via: [push.mid], to: push.end, replaced: false, hit: true };
   // A save or regrowth can place the body inside a foot. Let the player walk out.
-  if (!free(...before)) return { via: [], to: landing, replaced: false };
-  return { via: [], to: before, replaced: true };
+  if (!free(...before)) return { via: [], to: landing, replaced: false, hit: true };
+  return { via: [], to: before, replaced: true, hit: true };
 }
 
 /** Spend one piece of motion, calling visit in order only for the segments the foot actually walks. */
@@ -645,6 +676,8 @@ export class Walker {
   /** Recent moves under the held input, and whether a repeated reversal stopped it. */
   /** The tile left at the last report, so a sidestep around a face can avoid bouncing back across that edge. */
   private previousTile: Tile | undefined;
+  /** The way she last stepped along a stone face, kept while she is against it. */
+  private faceSide: { way: Point; steer: Point } | undefined;
   private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: Point[]; stalled: boolean } | undefined;
 
   /** Stand in the middle of a tile. */
@@ -653,6 +686,7 @@ export class Walker {
     this.y = tile[1] * ART_PX + ART_PX / 2;
     this.moving = false;
     this.previousTile = undefined;
+    this.faceSide = undefined;
     this.held = undefined;
   }
 
@@ -726,9 +760,12 @@ export class Walker {
           this.slide(1, my, open, visit);
         }
         if (faces.length > 0) {
-          const shove = shoveFaces([this.x, this.y], before, motion, open, nearby(before, Math.hypot(mx, my) + 2 * FOOT_RADIUS, discs), this.previousTile);
+          const same = !!this.faceSide && this.faceSide.steer[0] * mx + this.faceSide.steer[1] * my > SAME_STEER * Math.hypot(mx, my) * Math.hypot(...this.faceSide.steer);
+          const shove = shoveFaces([this.x, this.y], before, motion, open, nearby(before, Math.hypot(mx, my) + 2 * FOOT_RADIUS, discs), this.previousTile, same ? this.faceSide?.way : undefined);
+          this.faceSide = shove.hit ? (shove.side ? { way: shove.side, steer: motion } : same ? this.faceSide : undefined) : undefined;
           for (const point of [...shove.via, shove.to]) visit(point);
-          if (shove.replaced) continue;
+          // a push off a face is not a tile corner to ease round
+          if (shove.replaced || shove.hit) continue;
         }
         if (met) continue;
         // A straight walk meeting a tile corner can ease toward its lane.
