@@ -104,28 +104,32 @@ export interface ControlsLayout {
 /** The gap between two buttons that stand side by side: a fifth of the smaller one's diameter. */
 export const GAP = 0.2;
 
-/** No action button goes under this across, in CSS px, whatever size the player chooses. */
-export const MIN_TAP = 44;
+/** No touch target goes under this across, in CSS px, whatever size the player chooses (48 since 2026-12-16; it was 44). */
+export const MIN_TAP = 48;
+
+/** The action buttons (A, B, Sneak, Jump) are 64 CSS px across or more at the default size on a phone 360 px high or taller (DECISIONS 2026-12-16); a shorter one keeps the older floors, there is no room for the column above them. */
+export const ACTION_TAP = 64;
+export const ACTION_TAP_FROM_H = 360;
 
 /**
  * A floating-stick landscape layout for a screen `H` CSS px tall. Each size is a share of H with a floor for the thumb.
- * - A, the attack: 0.19 H across (60 at the least), its center 0.19 H from the right and the bottom edge.
- * - B and Sneak, the ability arc: 0.13 H (48 at the least), on one arc round A at A's radius, their own and a gap;
+ * - A, the attack: 0.19 H across (64 at the least, 60 under 360 px high), its center 0.19 H from the right and the bottom edge.
+ * - B and Sneak, the ability arc: 0.13 H (64 at the least, 48 under 360 px high), on one arc round A at A's radius, their own and a gap;
  *   B straight left, Sneak up-left at the angle that leaves one gap between B's edge and its own. The rest of the
  *   arc stays open for the hunt's buttons.
  * - Jump, on the same arc one gap past Sneak (the next place round A, a little left of straight up).
- * - Bag, Journal and Menu, the column at the right edge: 0.11 H (44 at the least), centers 0.07 H from the edge,
+ * - Bag, Journal and Menu, the column at the right edge: 0.11 H (48 at the least), centers 0.07 H from the edge,
  *   from just above Sneak's top upward, one gap apart.
  * - The stick: a ring of 0.26 H (96 at the least), the knob 0.4 of it.
  * The player's size scale (0.85, 1 or 1.2) applies to A, B, Sneak and the stick ring. The navigation column keeps
- * its existing size and place: at its 44 px floor, growing it would collide with the HUD on a 360 px-high phone.
+ * its existing size and place: at its 48 px floor, growing it would collide with the HUD on a 360 px-high phone.
  */
 export function controlsLayout(H: number, scale = 1): ControlsLayout {
   const arc = actionArc(H, scale);
   const { aD, aC, sD, sneakDeg, sneak } = arc;
   // The navigation column stays at today's place while the action cluster changes size.
   const medium = scale === 1 ? arc : actionArc(H, 1);
-  const cD = Math.max(44, Math.round(0.11 * H));
+  const cD = Math.max(MIN_TAP, Math.round(0.11 * H));
   const cR = Math.max(Math.round(0.07 * H), cD / 2 + 2);
   const step = cD + GAP * cD;
   const bagBottom = medium.sneak.bottom + medium.sD / 2 + GAP * cD + cD / 2;
@@ -149,9 +153,10 @@ export function controlsLayout(H: number, scale = 1): ControlsLayout {
 /** A, and B and Sneak on their arc around it, at one of the Settings scales. */
 function actionArc(H: number, scale: number) {
   const size = (share: number, floor: number) => Math.max(MIN_TAP, Math.round(Math.max(floor, Math.round(share * H)) * scale));
-  const aD = size(0.19, 60);
+  const tall = H >= ACTION_TAP_FROM_H;
+  const aD = size(0.19, tall ? ACTION_TAP : 60);
   const aC = Math.round(0.19 * H * scale);
-  const sD = size(0.13, 48);
+  const sD = size(0.13, tall ? ACTION_TAP : 48);
   const arc = aD / 2 + sD / 2 + GAP * sD;
   // The chord between B's and Sneak's centers is one diameter and one gap.
   const sneakDeg = 180 - (2 * Math.asin(((1 + GAP) * sD) / (2 * arc)) * 180) / Math.PI;
@@ -159,6 +164,7 @@ function actionArc(H: number, scale: number) {
   const sneak = { right: aC - arc * Math.cos(rad), bottom: aC + arc * Math.sin(rad), d: sD };
   // the next place on the arc: the same angle again past Sneak, so the three buttons keep one gap between neighbours
   const jumpRad = ((2 * sneakDeg - 180) * Math.PI) / 180;
-  const jump = { right: aC - arc * Math.cos(jumpRad), bottom: aC + arc * Math.sin(jumpRad), d: sD };
+  // at the 64 px floor on a 360 px phone the arc's next place would touch the screen's edge: it keeps 2 px, a shift the gap's own tolerance absorbs
+  const jump = { right: Math.max(aC - arc * Math.cos(jumpRad), sD / 2 + 2), bottom: aC + arc * Math.sin(jumpRad), d: sD };
   return { aD, aC, sD, arc, sneakDeg, sneak, jump };
 }
