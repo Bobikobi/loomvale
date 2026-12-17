@@ -1,10 +1,9 @@
 /**
- * The meadow's frames (private #44 step A): from a preview build, whole 1920 x 1080 frames of the meadow with everything but the wind held, to measure the grass pass (painted-grass.ts) against its bars.
+ * The meadow's frames (private #44 step A): from a preview build, whole 1920 x 1080 frames of the meadow with everything but the wind held, to measure the grass pass (painted-meadow.ts) against its bars.
  *
  *   [GR_MINUTE=780] [GR_SECS=6] tsx game/e2e/preview-grass.ts BASE_URL PASSWORD OUT_DIR SEAM_COL,ROW [SCENE_X,SCENE_Y]
  *
- * Signs in, walks out into the block, hides the figure and the page's overlays, sets the hour and looks at the scene point. Then, in OUT_DIR: map.png (hold=grassmap: the pass's mask, white on black),
- * nomeadow.png (hold=nomeadow: the pass taken off, the old picture), rest.png and rest2.png (the pass with wind and grass held: amp 0), and w00..wNN.png, a frame every ~0.5 s with the gust running.
+ * Signs in, walks out into the block, hides the figure and the page's overlays, sets the hour and looks at the scene point. Then, in OUT_DIR: nomeadow.png (hold=nomeadow: the pass taken off, the old picture), rest.png and rest2.png (the pass with wind and grass held: amp 0), and w00..wNN.png, a frame every ~0.5 s with the gust running.
  * The private meadow bars read them. Prints INFO (how many ground units hold the pass) and one JSON line {bar:'grassrig'}.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -93,14 +92,13 @@ async function main(): Promise<number> {
     await sleep(800);
     await page.waitFor('window.__painted.deferredDone()', 'the work after the move', 120_000);
     await sleep(1200);
-    const info = await page.eval<unknown>(`(() => { const p = window.__painted; return { units: p.grassUnits.size, withPass: [...p.grassUnits.values()].filter((g) => g.ctl).length, zoom: window.__game.world.cameras.main.zoom, scroll: [window.__game.world.cameras.main.scrollX, window.__game.world.cameras.main.scrollY] }; })()`);
+    const info = await page.eval<unknown>(`(() => { const p = window.__painted; return { units: p.grassUnits.size, withPass: [...p.grassUnits.values()].filter((g) => g.mu).length, zoom: window.__game.world.cameras.main.zoom, scroll: [window.__game.world.cameras.main.scrollX, window.__game.world.cameras.main.scrollY] }; })()`);
     console.log('INFO', JSON.stringify(info));
     const shot = async (name: string, hold: string): Promise<void> => {
       await page.eval(`(window.__painted.setHold('${hold}'), 1)`);
       await sleep(350);
       await page.screenshot(join(outDir, name));
     };
-    await shot('map.png', `${HOLD},wind,covers,grassamp0,grassmap`);
     await shot('nomeadow.png', `${HOLD},wind,covers,grass,nomeadow`);
     await shot('amp0.png', `${HOLD},wind,covers,grassamp0`);
     await shot('rest.png', `${HOLD},wind,covers,grass`);
@@ -108,7 +106,7 @@ async function main(): Promise<number> {
     // moving: the meadow's pass runs; the leaning pieces and the ground cover are held (wind, covers), so only the meadow can change; a frame every 500 ms
     await page.eval(`(window.__painted.setHold('${HOLD},wind,covers${process.env.GR_PASSOFF === '1' ? ',nomeadow' : ''}'), 1)`);
     // where the screen lies in the scene, and the game's clock at each moving frame: the private meadow bars replay the shader's shift from them (the meadow must lean with the table's wind)
-    const geo = await page.eval<unknown>(`(() => { const c = window.__game.world.cameras.main; const p = window.__painted; const a = c.getWorldPoint(0, 0); const b = c.getWorldPoint(1920, 1080); return { x0: p.x0, y0: p.y0, a: [a.x, a.y], b: [b.x, b.y], zoom: c.zoom, units: [...p.grassUnits.entries()].map(([k, g]) => ({ key: k, x: g.im.x, y: g.im.y, w: g.im.displayWidth, h: g.im.displayHeight, at: g.ctl ? g.ctl.at : null, size: g.ctl ? g.ctl.size : null })) }; })()`);
+    const geo = await page.eval<unknown>(`(() => { const c = window.__game.world.cameras.main; const p = window.__painted; const a = c.getWorldPoint(0, 0); const b = c.getWorldPoint(1920, 1080); return { x0: p.x0, y0: p.y0, a: [a.x, a.y], b: [b.x, b.y], zoom: c.zoom, units: [...p.grassUnits.entries()].map(([k, g]) => ({ key: k, x: g.im.x, y: g.im.y, w: g.im.displayWidth, h: g.im.displayHeight, at: g.mu ? g.mu.at : null, size: g.mu ? g.mu.size : null })) }; })()`);
     const times: number[] = [];
     const n = Math.round(secs * 2);
     for (let k = 0; k <= n; k++) {
