@@ -84,6 +84,7 @@
     "clip:gate": "tsx tools/src/clip-gate.ts",
     "feel:record": "tsx tools/src/feel-record.ts",
     "frame:gate": "tsx tools/src/frame-gate.ts",
+    "pixel:compare": "tsx tools/src/pixel-compare.ts",
     "measure:queue": "tsx tools/src/measure-queue.ts",
     "valley:deadmap": "tsx tools/src/dead-screens-cli.ts",
     "tree:coverage": "tsx tools/src/tree/cli.ts",
