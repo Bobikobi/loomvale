@@ -20,7 +20,7 @@
 import * as Phaser from 'phaser';
 
 import { sunKey } from './cast';
-import { GpuBodyLight } from './gpu-body-light';
+import { type BodyMore, GpuBodyLight } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
@@ -837,7 +837,9 @@ export class PaintedPool {
     // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
     const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
     if (cs.covers?.length) {
+      const pre = SPIKE && rim ? r.mask.slice(0, r.w * r.h) : undefined;
       const gone = coverCaster(r, cs.covers, ART, landOx, landOy);
+      if (pre) for (let k = 0; k < pre.length; k++) if (pre[k] && !r.mask[k] && rim![k]) this.spikeRimGone++;
       this.counters.covered += gone;
       if (cs.her && SPIKE) this.spike.herCovered += gone;
       if (SPIKE) this.spikeGone = gone;
@@ -872,7 +874,8 @@ export class PaintedPool {
     const gone = this.spikeGone;
     this.spikeGone = 0;
     if (spikeT0 && this.spike.cpuFillMs.length < 5000) this.spike.cpuFillMs.push(spikeMs);
-    if (spikeT0) this.spikeCheck(cs, r, ready, luts, cs.drawn ? WHITE : base, top, landOx, landOy, out, ct.w, spikeMs, gone);
+    if (spikeT0) this.spikeCheck(cs, r, ready, luts, cs.drawn ? WHITE : base, top, landOx, landOy, out, ct.w, spikeMs, gone, { rim: rim !== undefined, glass: lit, poolBase: base, keep });
+    this.spikeRimGone = 0;
     return ct;
   }
 
@@ -881,11 +884,13 @@ export class PaintedPool {
   readonly spikeFrames = new Map<number, { cpu: number; gpu: number; n: number; cpuOnly: number }>();
   /** SPIKE: the texels the covers took from the body filled last */
   private spikeGone = 0;
+  /** SPIKE: of those, the texels on a piece's rim (the CPU leaves them clear either way) */
+  private spikeRimGone = 0;
   /** SPIKE: the grade row the knee read this frame */
   private spikeGrade?: GradeRow;
   readonly spike = { fills: 0, checked: 0, skipped: 0, graded: 0, compared: 0, maxDiff: 0, over2: 0, gpuOnly: 0, cpuOnly: 0, herCovered: 0, checkedCovered: 0, cpuFillMs: [] as number[], gpuCpuMs: [] as number[], error: '' };
   private gpu: GpuBodyLight | undefined;
-  private spikeCheck(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], kneeBase: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, out: Uint32Array, stride: number, cpuMs: number, gone: number): void {
+  private spikeCheck(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], kneeBase: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, out: Uint32Array, stride: number, cpuMs: number, gone: number, more: BodyMore): void {
     const s = this.spike;
     s.fills++;
     // the frame's totals: every fill on the CPU, against the GPU path where it takes the body and the CPU where it does not
@@ -896,7 +901,7 @@ export class PaintedPool {
     if (top) s.graded++;
     try {
       this.gpu ??= new GpuBodyLight();
-      const res = this.gpu.check(cs.view, cs.maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, landOx, landOy, out, stride, top && this.spikeGrade ? { row: this.spikeGrade, top } : undefined);
+      const res = this.gpu.check(cs.view, cs.maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, landOx, landOy, out, stride, top && this.spikeGrade ? { row: this.spikeGrade, top } : undefined, more);
       if (!res) {
         s.skipped++;
         f.gpu += cpuMs;
@@ -905,7 +910,7 @@ export class PaintedPool {
       }
       f.gpu += res.cpuMs;
       s.checked++;
-      s.checkedCovered += gone;
+      s.checkedCovered += gone - this.spikeRimGone;
       s.compared += res.compared;
       s.maxDiff = Math.max(s.maxDiff, res.maxDiff);
       s.over2 += res.over2;

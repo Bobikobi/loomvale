@@ -5,11 +5,13 @@
  */
 import { CASTER_LIGHT } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
-import { KNEE } from './pool-casters';
+import { KNEE, glowTexel } from './pool-casters';
+import { GLASS } from './light';
 import { SQUASH } from './ring';
 import { type GradeRow, type GradeTop, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG } from './grade-shader';
 
 const MAX_LIGHTS = 32;
+const PIECE_RIM = 2;
 const TAP_AT = [0.15, 0.5, 0.85] as const;
 
 const VS = `#version 300 es
@@ -60,6 +62,19 @@ uniform float uGCalm;       // top.below(KNEE.from), worked out once on the CPU
 uniform bool uGTurned;
 uniform vec3 uGHue;
 uniform vec3 uGChroma;
+uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base length, glass top
+uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
+uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
+uniform bool uRim;
+uniform usampler2D uFlags;  // aw x ah: 4 a flame's pixel (glow), 1 or 2 a lamp's glass (2 its heart)
+uniform bool uHasFlags;
+uniform bool uGlassOn;
+uniform vec3 uTint;
+uniform float uBurn;
+uniform vec3 uBaseNight;    // the night's light the glass is lit over (the pool's base, not the drawn body's white)
+uniform vec3 uGlow;         // glowTexel's bytes
+uniform sampler2D uKeep;    // (w x n) x h: the share each light keeps under her shade
+uniform bool uHasKeep;
 out vec4 o;
 
 float jsRound(float x) { return floor(x + 0.5); }
@@ -120,14 +135,32 @@ int under(int i, int j, int a, int b) {
 float lift(float byte) { return pow(1.0 + byte / 255.0, uPasses); }
 float backLift(float l, float k) { return min(255.0, max(0.0, jsRound(255.0 * (pow(max(1.0, l * k), 1.0 / uPasses) - 1.0)))); }
 
-void main() {
-  int i = int(gl_FragCoord.x);
-  int j = int(gl_FragCoord.y);
+int atOf(int i, int j) {
   int at = under(i, j, 1, 1);
   if (at < 0) at = under(i, j, 0, 0);
   if (at < 0) at = under(i, j, 2, 0);
   if (at < 0) at = under(i, j, 0, 2);
   if (at < 0) at = under(i, j, 2, 2);
+  return at;
+}
+
+// a painted piece's rim (rimOf): within ${PIECE_RIM} art px (four-way steps) of the raster's edge or of a texel off the body
+bool onRim(int i, int j) {
+  for (int dj = -${PIECE_RIM}; dj <= ${PIECE_RIM}; dj++)
+    for (int di = -${PIECE_RIM}; di <= ${PIECE_RIM}; di++) {
+      int dd = abs(di) + abs(dj);
+      if (dd == 0 || dd > ${PIECE_RIM}) continue;
+      int a = i + di;
+      int b = j + dj;
+      if (a < 0 || b < 0 || a >= uSize.x || b >= uSize.y || atOf(a, b) < 0) return true;
+    }
+  return false;
+}
+
+void main() {
+  int i = int(gl_FragCoord.x);
+  int j = int(gl_FragCoord.y);
+  int at = atOf(i, j);
   if (at < 0) { o = vec4(0.0); return; }
   int px = at % uA.x;
   int py = at / uA.x;
@@ -147,15 +180,45 @@ void main() {
   float top = 0.0;
   float wsum = 0.0;
   float ssum = 0.0;
+  float top0 = 0.0;
+  float wsum0 = 0.0;
+  float ssum0 = 0.0;
+  // a texel on any lit window's glass or frame ring keeps the ground's light from every window of the house (lightCaster's rung)
+  bool rung = false;
+  for (int l = 0; l < ${MAX_LIGHTS}; l++) {
+    if (l >= uLights) break;
+    vec4 O = uL3[l];
+    vec4 W = uL4[l];
+    if (O.x == 2.0 && abs(sx + 0.5 - W.w) < W.x + 1.0 && abs(sy + 0.5 - W.z) < W.y + 1.0) { rung = true; break; }
+  }
   for (int l = 0; l < ${MAX_LIGHTS}; l++) {
     levels[l] = 0.0;
     if (l >= uLights) break;
     vec4 L = uL[l];
     vec4 L2 = uL2[l];
+    vec4 O = uL3[l];   // own: 0 none, 1 a lamp's post, 2 a window's house; fy; base table length; the glass's top
+    vec4 W = uL4[l];   // the glass's half size, its middle row and column
     float dx = sx + 0.5 - L.x;
     float ground = uLying ? (sy + 0.5 - L.y) / ${SQUASH.toFixed(6)} : (foot - L.y) / ${SQUASH.toFixed(6)} + (sy + 0.5 - foot);
-    float q = jsRound(sqrt(dx * dx + ground * ground) * 4.0);
-    float lev = q < L2.w ? texelFetch(uTable, ivec2(int(q), l), 0).r : 0.0;
+    float lev;
+    float lev0;
+    if (O.x == 2.0) {
+      float qb = jsRound(sqrt(dx * dx + ground * ground) * 4.0);
+      float below = qb < O.z ? texelFetch(uTable, ivec2(int(qb), uLights + l), 0).r : 0.0;
+      float wy = sy + 0.5 - O.y;
+      float side = abs(sx + 0.5 - W.w);
+      float fade = min(1.0, max(0.0, (sy + 0.5 - O.w - max(0.0, side - W.x - 1.0)) / max(1.0, W.y)));
+      float ox = dx * uL5[l].x;
+      float qo = jsRound(sqrt(ox * ox + wy * wy) * 4.0);
+      float mine = rung ? 0.0 : fade * (qo < L2.w ? texelFetch(uTable, ivec2(int(qo), l), 0).r : 0.0);
+      lev = max(mine, below);
+      lev0 = below;
+    } else {
+      float py2 = O.x == 1.0 ? sy + 0.5 - O.y : ground;
+      float q = jsRound(sqrt(dx * dx + py2 * py2) * 4.0);
+      lev = q < L2.w ? texelFetch(uTable, ivec2(int(q), l), 0).r : 0.0;
+      lev0 = lev;
+    }
     levels[l] = lev;
     if (lev <= 0.0) continue;
     // shadeOf: a half Lambert times the fall-off across the body
@@ -170,25 +233,40 @@ void main() {
     top = max(top, lev);
     wsum += lev * L2.z;
     ssum += lev * shade;
+    if (lev0 > 0.0) {
+      top0 = max(top0, lev0);
+      wsum0 += lev0 * L2.z;
+      ssum0 += lev0 * shade;
+    }
   }
   float share = wsum <= 1e-6 ? top : top * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum / wsum - 1.0)));
-  if (uPass == 1) { o = vec4(top, share, 0.0, 1.0); return; }
+  // the body's sums are of the plain levels (without a window's own light), as lightBody holds them
+  if (uPass == 1) { o = vec4(top0, wsum0 <= 1e-6 ? top0 : top0 * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum0 / wsum0 - 1.0))), 0.0, 1.0); return; }
+  if (uRim && onRim(i, j)) { o = vec4(0.0); return; }
   vec4 sum = texelFetch(uSum, ivec2(0, 0), 0);
   if (sum.y > 1e-6 && abs(sum.x - sum.y) > 1e-9) share *= sum.x / sum.y;
-  // casterTexel: every light at its own level, turned as the share turns the brightest, the brightest per channel
-  if (top <= 0.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  float turn = share / top;
-  uvec3 c = uvec3(0u);
-  for (int l = 0; l < ${MAX_LIGHTS}; l++) {
-    if (l >= uLights) break;
-    float lev = levels[l];
-    if (lev <= 0.0) continue;
-    int qi = int(jsRound(min(uLutMax, lev * turn) * 255.0));
-    c = max(c, texelFetch(uLut, ivec2(qi, l), 0).rgb);
+  uint flags = uHasFlags ? texelFetch(uFlags, ivec2(px, py), 0).r : 0u;
+  vec3 t;
+  if ((flags & 4u) != 0u) t = uGlow;
+  else {
+    // casterTexel: every light at its own level, turned as the share turns the brightest, the brightest per channel; her shade on the body keeps a share of each (bodyKeep)
+    if (top <= 0.0) t = vec3(0.0);
+    else {
+      float turn = share / top;
+      uvec3 c = uvec3(0u);
+      for (int l = 0; l < ${MAX_LIGHTS}; l++) {
+        if (l >= uLights) break;
+        float lev = levels[l];
+        if (lev <= 0.0) continue;
+        float kp = uHasKeep ? texelFetch(uKeep, ivec2(i * uLights + l, j), 0).r : 1.0;
+        int qi = int(jsRound(min(uLutMax, lev * turn * kp) * 255.0));
+        c = max(c, texelFetch(uLut, ivec2(qi, l), 0).rgb);
+      }
+      t = vec3(c);
+    }
   }
-  vec3 t = vec3(c);
   if (uHasColour) {
-    // the palest of the sheet's pixels the texel shows, then the knee (kneeTexel, no grade)
+    // the palest of the sheet's pixels the texel shows
     vec3 pc = vec3(texelFetch(uColour, ivec2(px, py), 0).rgb);
     for (int e = 0; e < 4; e++) {
       int a = e == 1 || e == 3 ? 2 : 0;
@@ -198,6 +276,22 @@ void main() {
       pc = max(pc, vec3(texelFetch(uColour, ivec2(u % uA.x, u / uA.x), 0).rgb));
     }
     pc /= 255.0;
+    uint glass = flags & 3u;
+    if ((flags & 4u) == 0u && uGlassOn && glass != 0u) {
+      // a lamp's lit glass (glassTexel): its heart as painted, the rest the warmer of its lit painting and the light's colour (warmerTexel)
+      float luma = 0.299 * pc.r + 0.587 * pc.g + 0.114 * pc.b;
+      vec3 night = pc * uBaseNight;
+      vec3 lit = glass == 2u ? pc : min(vec3(1.0), luma * ${GLASS.gain.toFixed(6)} * uTint);
+      vec3 want = night + (lit - night) * uBurn;
+      vec3 g = vec3(backLift(want.r, 1.0 / max(1e-3, night.r)), backLift(want.g, 1.0 / max(1e-3, night.g)), backLift(want.b, 1.0 / max(1e-3, night.b)));
+      if (glass == 2u) t = g;
+      else {
+        float wa = pc.r * uBaseNight.r * lift(t.r) - pc.b * uBaseNight.b * lift(t.b);
+        float wb = pc.r * uBaseNight.r * lift(g.r) - pc.b * uBaseNight.b * lift(g.b);
+        if (wb > wa) t = g;
+      }
+    }
+    // the knee (kneeTexel), with the evening's grade
     vec3 l3 = vec3(lift(t.r), lift(t.g), lift(t.b));
     vec3 p3 = pc * uBase * l3;
     float most = max(p3.r, max(p3.g, p3.b));
@@ -261,6 +355,14 @@ void main() {
   o = vec4(a, b, 0.0, 1.0);
 }`;
 
+/** What a body adds to the plain fill: a painted piece's rim, a lamp's lit glass, the pool's own base (the glass and the glow are lit over it), her shade's keep. */
+export interface BodyMore {
+  rim: boolean;
+  glass?: { tint: readonly number[]; burn: number };
+  poolBase: readonly number[];
+  keep?: Float32Array;
+}
+
 export interface SpikeResult {
   /** texels compared (lit by the CPU), the most any channel differs, and how many differ by more than 2 levels */
   compared: number;
@@ -280,7 +382,7 @@ export class GpuBodyLight {
   private readonly gl: WebGL2RenderingContext;
   private readonly main: Prog;
   private readonly sum: Prog;
-  private readonly sheets = new WeakMap<SheetMaps, { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture }>();
+  private readonly sheets = new WeakMap<SheetMaps, { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture }>();
   /** SPIKE: why a body was left to the CPU, counted */
   readonly why: Record<string, number> = {};
   private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
@@ -337,7 +439,7 @@ export class GpuBodyLight {
   }
 
   /** The sheet's pictures as the shader reads them, uploaded once a sheet. */
-  private sheetOf(maps: SheetMaps): { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture } {
+  private sheetOf(maps: SheetMaps): { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture } {
     let s = this.sheets.get(maps);
     if (s) return s;
     const gl = this.gl;
@@ -351,7 +453,15 @@ export class GpuBodyLight {
       for (let k = 0; k < n; k++) rgb.set(pal.subarray(idx[k]! * 3, idx[k]! * 3 + 3), k * 3);
       colour = this.tex(0, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, rgb);
     }
-    s = { alpha, normal, colour };
+    // a flame's pixels (glow) and a lamp's glass, one byte a pixel: 4 glow, 1 or 2 glass
+    let flags: WebGLTexture | undefined;
+    if (maps.glow || maps.glass) {
+      const n = maps.aw * maps.ah;
+      const f = new Uint8Array(n);
+      for (let k = 0; k < n; k++) f[k] = (maps.glow?.[k] ? 4 : 0) | (maps.glass?.[k] ?? 0);
+      flags = this.tex(0, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, f);
+    }
+    s = { alpha, normal, colour, flags };
     this.sheets.set(maps, s);
     return s;
   }
@@ -360,8 +470,8 @@ export class GpuBodyLight {
    * Lights the body `v` of sheet `maps` as the CPU fill did (`r` its raster before the covers, `ready` its lights from readyLights, `luts` the lights' colour tables, `base` the
    * knee's night light) and compares with the CPU's texels `cpu` (`stride` a row). Only lights that are not a body's own (no window, no post) are supported.
    */
-  check(v: CasterView, maps: SheetMaps, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], lutMax: number, base: readonly number[], passes: number, art: number, landOx: number, landOy: number, cpu: Uint32Array, stride: number, grade?: { row: GradeRow; top: GradeTop }): SpikeResult | undefined {
-    const why = ready.length > MAX_LIGHTS ? 'lights' : ready.some((l) => l.own) ? 'own' : maps.glow ? 'glow' : maps.glass ? 'glass' : maps.full ? 'full' : '';
+  check(v: CasterView, maps: SheetMaps, r: CasterRaster, ready: readonly ReadyLight[], luts: readonly Uint8Array[], lutMax: number, base: readonly number[], passes: number, art: number, landOx: number, landOy: number, cpu: Uint32Array, stride: number, grade: { row: GradeRow; top: GradeTop } | undefined, more: BodyMore): SpikeResult | undefined {
+    const why = ready.length > MAX_LIGHTS ? 'lights' : '';
     if (why) {
       this.why[why] = (this.why[why] ?? 0) + 1;
       return undefined;
@@ -388,10 +498,16 @@ export class GpuBodyLight {
     const sheet = this.sheetOf(maps);
     const tCol = this.tex(3, gl.R32I, gl.RED_INTEGER, gl.INT, w, 3, col);
     const tRow = this.tex(4, gl.R32I, gl.RED_INTEGER, gl.INT, h, 3, row);
-    const tl = Math.max(...ready.map((l) => l.table.length));
-    const table = new Float32Array(tl * ready.length);
-    ready.forEach((l, k) => table.set(l.table, k * tl));
-    const tTable = this.tex(5, gl.R32F, gl.RED, gl.FLOAT, tl, ready.length, table);
+    // each light's smooth table in row l, a window's ground pool under its house (`base`) in row n + l
+    const tl = Math.max(1, ...ready.map((l) => Math.max(l.table.length, l.base?.length ?? 0)));
+    const table = new Float32Array(tl * ready.length * 2);
+    ready.forEach((l, k) => {
+      table.set(l.table, k * tl);
+      if (l.base) table.set(l.base, (ready.length + k) * tl);
+    });
+    const tTable = this.tex(5, gl.R32F, gl.RED, gl.FLOAT, tl, ready.length * 2, table);
+    const n = ready.length;
+    const tKeep = more.keep ? this.tex(10, gl.R32F, gl.RED, gl.FLOAT, w * n, h, more.keep.subarray(0, w * h * n)) : null;
     const ln = luts[0]!.length / 3;
     const lut = new Uint8Array(ln * 3 * ready.length);
     luts.forEach((l, k) => lut.set(l, k * ln * 3));
@@ -436,12 +552,38 @@ export class GpuBodyLight {
     i1('uLights', ready.length);
     const L = new Float32Array(MAX_LIGHTS * 4);
     const L2 = new Float32Array(MAX_LIGHTS * 4);
+    const L3 = new Float32Array(MAX_LIGHTS * 4);
+    const L4 = new Float32Array(MAX_LIGHTS * 4);
+    const L5 = new Float32Array(MAX_LIGHTS * 4);
     ready.forEach((l, k) => {
       L.set([l.x, l.y, l.gx, l.gy], k * 4);
       L2.set([l.gh, l.dc, l.mean, l.table.length], k * 4);
+      L3.set([l.own ? (l.base ? 2 : 1) : 0, l.fy ?? 0, l.base?.length ?? 0, l.top ?? 0], k * 4);
+      L4.set([l.half?.[0] ?? 0, l.half?.[1] ?? 0, l.mid ?? 0, l.midx ?? 0], k * 4);
+      L5[k * 4] = l.sx ?? 1;
     });
     gl.uniform4fv(this.loc(m, 'uL'), L);
     gl.uniform4fv(this.loc(m, 'uL2'), L2);
+    gl.uniform4fv(this.loc(m, 'uL3'), L3);
+    gl.uniform4fv(this.loc(m, 'uL4'), L4);
+    gl.uniform4fv(this.loc(m, 'uL5'), L5);
+    i1('uRim', more.rim ? 1 : 0);
+    i1('uFlags', 11);
+    i1('uHasFlags', sheet.flags ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE11);
+    gl.bindTexture(gl.TEXTURE_2D, sheet.flags ?? sheet.alpha);
+    i1('uGlassOn', more.glass ? 1 : 0);
+    gl.uniform3f(this.loc(m, 'uTint'), more.glass?.tint[0] ?? 0, more.glass?.tint[1] ?? 0, more.glass?.tint[2] ?? 0);
+    gl.uniform1f(this.loc(m, 'uBurn'), more.glass?.burn ?? 0);
+    gl.uniform3f(this.loc(m, 'uBaseNight'), more.poolBase[0]!, more.poolBase[1]!, more.poolBase[2]!);
+    const gt = glowTexel(more.poolBase, passes);
+    gl.uniform3f(this.loc(m, 'uGlow'), gt & 0xff, (gt >>> 8) & 0xff, (gt >>> 16) & 0xff);
+    i1('uKeep', 10);
+    i1('uHasKeep', tKeep ? 1 : 0);
+    if (!tKeep) {
+      gl.activeTexture(gl.TEXTURE10);
+      gl.bindTexture(gl.TEXTURE_2D, tTable);
+    }
     gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
     gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
     gl.uniform1f(this.loc(m, 'uPasses'), passes);
@@ -501,7 +643,7 @@ export class GpuBodyLight {
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(fb);
-    for (const t of [tCol, tRow, tTable, tLut, tPart, tRows, tSum, tOut]) gl.deleteTexture(t);
+    for (const t of [tCol, tRow, tTable, tLut, tPart, tRows, tSum, tOut, ...(tKeep ? [tKeep] : [])]) gl.deleteTexture(t);
     this.harvest();
     // compare: the CPU's texel (0xAABBGGRR) against the GPU's bytes
     let compared = 0;
