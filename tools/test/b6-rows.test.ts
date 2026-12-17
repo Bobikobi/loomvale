@@ -20,7 +20,7 @@ describe('the budgets are the charter\'s', () => {
 });
 
 /** The page's clocks run in a script context on a fake game whose methods burn a known time. */
-function runClocks(burn: Record<string, number>, frames: number): { rows: Record<string, number[]>; missing: string[] } {
+function runClocks(burn: Record<string, number>, frames: number, gl?: object): { rows: Record<string, number[]>; missing: string[] } {
   let clock = 0;
   const call = (key: string) => () => { clock += burn[key] ?? 0; };
   const W: Record<string, unknown> = {
@@ -50,7 +50,8 @@ function runClocks(burn: Record<string, number>, frames: number): { rows: Record
     (P as { stepWind: () => void }).stepWind();
     clock += burn.rest ?? 0;
   };
-  const G = { loop: { callback: step } };
+  const G: Record<string, unknown> = { loop: { callback: step } };
+  if (gl) G.renderer = { gl };
   const ctx: Record<string, unknown> = { performance: { now: () => clock }, __game: { world: W, game: G, painted: P } };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -69,6 +70,30 @@ describe('the page\'s clocks', () => {
     expect(rows['B6.4']).toEqual([0.25, 0.25, 0.25]);
     expect(rows['B6.5']).toEqual([0.5, 0.5, 0.5]);
     expect(rows.total![0]).toBeCloseTo(0.75 + 1 + 0.75 + 0.25 + 0.5 + 2, 6);
+  });
+
+  test('the GPU time of a frame comes from a timer query when the GPU gives one, and is empty (no timer) when it does not', () => {
+    // a WebGL2 context with the timer extension: a query's result is ready one frame after it ends
+    let n = 0;
+    const done = new Set<number>();
+    let ending = 0;
+    const gl = {
+      QUERY_RESULT_AVAILABLE: 'avail',
+      QUERY_RESULT: 'result',
+      getExtension: (name: string) => (name === 'EXT_disjoint_timer_query_webgl2' ? { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 } : null),
+      createQuery: () => ++n,
+      beginQuery: () => undefined,
+      endQuery: () => {
+        ending++;
+        if (ending > 1) done.add(ending - 1);
+      },
+      getQueryParameter: (q: number, what: string) => (what === 'avail' ? done.has(q) : q * 1e6),
+      getParameter: () => false,
+      deleteQuery: () => undefined,
+    };
+    const { rows } = runClocks({}, 4, gl);
+    expect((rows as unknown as { gpu: number[] }).gpu).toEqual([1, 2, 3]);
+    expect((runClocks({}, 4).rows as unknown as { gpu: number[] }).gpu).toEqual([]);
   });
 
   test('a method this build lacks is listed, not skipped silently', () => {

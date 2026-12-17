@@ -162,6 +162,8 @@ export class Browser {
       // WebGL without a GPU, so the real renderer is what gets tested; E2E_GPU=1 asks for this laptop's real GPU instead (the only flags that
       // give one in headless Chrome here; others break WebGL without an error): a rig that sets it must read the renderer's name and refuse a software one
       ...(process.env.E2E_GPU === '1' ? ['--use-gl=angle', '--use-angle=vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
+      // E2E_UNCAPPED=1: no vsync and no frame-rate limit, so a frame's interval is its own work and not a step of the 60 Hz clock (a rig that sets it reads intervals below 16.7 ms)
+      ...(process.env.E2E_UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
       'about:blank',
     ];
     if (process.env.CI || process.platform === 'linux') args.unshift('--no-sandbox', '--disable-setuid-sandbox');

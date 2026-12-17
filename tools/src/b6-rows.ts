@@ -66,9 +66,37 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS): string => `(() => {
   const emitter = W.children.list.find((o) => o && Array.isArray(o.alive));
   if (emitter) wrap(Object.getPrototypeOf(emitter), 'preUpdate', 'B6.5'); else S.missing.push('B6.5 particles');
   // the game step closes the record (Phaser's loop holds the step it was started with, so the loop's own reference is the one to replace)
+  // the GPU's time for the frame from a timer query, when the GPU gives one (no timer: the list stays empty and the column reads "no timer"); a result comes a frame or two late, so the
+  // list is a distribution of the frames' GPU times, not aligned to the frames; a disjoint frame (the GPU's clock reset) is dropped
+  const gl = G.renderer && G.renderer.gl;
+  const e2 = gl && gl.getExtension ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  const e1 = gl && !e2 && gl.getExtension ? gl.getExtension('EXT_disjoint_timer_query') : null;
+  S.gpu = [];
+  const pend = [];
+  const gBegin = () => { if (!S.stop && e2) { const q = gl.createQuery(); gl.beginQuery(e2.TIME_ELAPSED_EXT, q); return q; } if (!S.stop && e1) { const q = e1.createQueryEXT(); e1.beginQueryEXT(e1.TIME_ELAPSED_EXT, q); return q; } return null; };
+  const gEnd = (q) => { if (!q) return; if (e2) gl.endQuery(e2.TIME_ELAPSED_EXT); else e1.endQueryEXT(e1.TIME_ELAPSED_EXT); pend.push(q); };
+  const gPoll = () => {
+    while (pend.length > 0) {
+      const q = pend[0];
+      const ready = e2 ? gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) : e1.getQueryObjectEXT(q, e1.QUERY_RESULT_AVAILABLE_EXT);
+      if (!ready) break;
+      pend.shift();
+      const disjoint = gl.getParameter((e2 || e1).GPU_DISJOINT_EXT);
+      const ns = e2 ? gl.getQueryParameter(q, gl.QUERY_RESULT) : e1.getQueryObjectEXT(q, e1.QUERY_RESULT_EXT);
+      if (!disjoint && !S.stop) S.gpu.push(ns / 1e6);
+      if (e2) gl.deleteQuery(q); else e1.deleteQueryEXT(q);
+    }
+  };
   const closing = (step) => function (...a) {
     const t = performance.now();
-    try { return step.apply(this, a); } finally { cur.total = performance.now() - t; if (!S.stop) S.frames.push(cur); cur = {}; }
+    let q = null;
+    try { q = gBegin(); } catch (e) { q = null; }
+    try { return step.apply(this, a); } finally {
+      cur.total = performance.now() - t;
+      try { gEnd(q); gPoll(); } catch (e) { /* a timer that throws is no timer */ }
+      if (!S.stop) S.frames.push(cur);
+      cur = {};
+    }
   };
   if (G.loop && typeof G.loop.callback === 'function') G.loop.callback = closing(G.loop.callback);
   else if (typeof G.step === 'function') G.step = closing(G.step);
@@ -77,7 +105,7 @@ export const B6_CLOCKS = (rows: readonly Row[] = B6_ROWS): string => `(() => {
 })()`;
 
 /** In the page, after the leg: each row's ms a frame, and the whole step's. */
-export const B6_READ = `(() => { const S = window.__b6; S.stop = true; const out = { missing: S.missing }; for (const k of ['B6.1', 'B6.2', 'B6.3', 'B6.4', 'B6.5', 'total']) out[k] = S.frames.map((f) => f[k] || 0); return out; })()`;
+export const B6_READ = `(() => { const S = window.__b6; S.stop = true; const out = { missing: S.missing }; for (const k of ['B6.1', 'B6.2', 'B6.3', 'B6.4', 'B6.5', 'total']) out[k] = S.frames.map((f) => f[k] || 0); out.gpu = S.gpu || []; return out; })()`;
 
 export interface RowStat {
   id: string;
