@@ -20,7 +20,7 @@
  * Each finished job gets `result.txt` (one verdict line, then the frame-gate's lines) and `result.json` (every run's numbers), and its copied folders are deleted.
  * A summary line closes the run. Exit codes: 0 all queued jobs measured (or none queued), 1 a measured job failed its gate, 2 bad use, 3 a job stayed queued or has no verdict.
  *
- * The timer that calls `run` is outside the repo; the line is: `cd <checkout of develop> && ~/.claude/tools/heavy.sh pnpm measure:queue run` (E2E_GPU is set to 1 by the queue: a software renderer is no measure).
+ * The timer that calls `run` is outside the repo; it runs `pnpm measure:queue run` in a checkout of develop, through the machine's own job runner (E2E_GPU is set to 1 by the queue: a software renderer is no measure).
  *
  * `list` prints what waits, what ran and each job's verdict line.
  */
@@ -88,7 +88,7 @@ export interface Job {
   nights?: number;
 }
 
-/** True while a battery of `dir` (default the kernel's power supplies) reports Discharging, as heavy.sh reads it. */
+/** True while a battery of `dir` (default the kernel's power supplies) reports Discharging, as the machine's job runner reads it. */
 export function discharging(dir = '/sys/class/power_supply'): boolean {
   if (!existsSync(dir)) return false;
   for (const d of readdirSync(dir)) {
