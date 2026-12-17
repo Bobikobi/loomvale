@@ -140,7 +140,7 @@ describe('the frozen clock', () => {
     const seen: number[] = [];
     (c.win.requestAnimationFrame as (cb: (t: number) => void) => number)((t) => seen.push(t));
     (c.win.__step as (d: number) => number)(16);
-    expect(seen).toEqual([2016]);
+    expect(seen).toEqual([1e7 + 16]);
   });
 });
 

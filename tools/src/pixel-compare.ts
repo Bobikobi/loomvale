@@ -50,6 +50,8 @@ export const SCENES: readonly SceneDef[] = [
 export const FPS = 60;
 /** steps of the clock before the first picture: the streams and the first light settle */
 export const WARMUP_STEPS = 180;
+/** the same, under the frozen clock: the grass's ring and her idle settle in virtual time (10 s) */
+export const FROZEN_WARMUP_STEPS = 600;
 export const DEFAULT_FRAMES = 30;
 /** the seed of the page's Math.random (stepwalk.ts's own generator) */
 export const RANDOM_SEED = 123456789;
@@ -65,12 +67,12 @@ export const STEPPED_CLOCK = `(() => { let q = []; let v = performance.now(); wi
  * The frozen frame clock (`--freeze`): the stepped clock above, and with it `performance.now` and `Date.now`, which the game reads for work it budgets in
  * milliseconds (the grass chunks grown ahead, the cloud shade's rows, the build slices, an animal's idle frame) and so does a different amount of by the load.
  * Virtual time is the step's time plus 0.0005 ms for every call, so a loop that waits for a budget still ends, after the same count of calls whatever the
- * laptop does. `Math.random` is seeded again at every step from the step's number, so a draw that comes one call early or late in one frame cannot move every
+ * laptop does. The clock starts at a fixed time (not the page's own), so everything that goes by the time of day (her breath, a loop's phase) starts at the same point on every run. `Math.random` is seeded again at every step from the step's number, so a draw that comes one call early or late in one frame cannot move every
  * later one.
  */
-export const FROZEN_CLOCK = `(() => { let q = []; const p0 = performance.now(); const d0 = Date.now(); let v = p0; let calls = 0; let f = 0;
-  performance.now = () => v + (calls++) * 0.0005;
-  Date.now = () => Math.floor(d0 + (v - p0) + (calls++) * 0.0005);
+export const FROZEN_CLOCK = `(() => { let q = []; const p0 = 1e7; const d0 = 1.78e12; let v = p0; let calls = 0; let f = 0;
+  performance.now = () => v + (calls++) * (window.__tick ?? 0.0005);
+  Date.now = () => Math.floor(d0 + (v - p0) + (calls++) * (window.__tick ?? 0.0005));
   window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
   window.__step = (d) => { v += d; calls = 0; if (window.__reseed) window.__reseed(f++); const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`;
 
@@ -215,14 +217,22 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     await closeBoxes(page);
     // the UI is DOM over the canvas: a clock, a bar, a box would differ for reasons that are not the picture
     await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return 1; })()`);
+    if (freeze?.clock) {
+      // her idle clip, her blink, the birds, the eyes and the whispers are rolled on the page's own random after seconds of the real wait below: none of them plays in a frozen run, so it is set before the wait
+      await page.eval(`(() => { const w = window.__game.world; for (const k of ['nextIdleClip', 'nextBlink', 'nextBird', 'nextEyes', 'nextWhisper']) w[k] = 1e15; return 1; })()`);
+    }
     // the queues drain in real time (workers and uploads), then the clock is ours
     for (let k = 0; k < 60; k++) {
       await sleep(500);
       if ((await page.eval<number>(BUSY)) === 0 && k > 6) break;
     }
+    if (freeze?.clock && process.env.PC_TICK) await page.eval(`(window.__tick = ${Number(process.env.PC_TICK)}, 1)`);
     await page.eval(freeze?.clock ? FROZEN_CLOCK : STEPPED_CLOCK);
     const dt = 1000 / FPS;
-    for (let i = 0; i < WARMUP_STEPS; i++) await page.eval(`window.__step(${dt})`);
+    // a frozen run grows the ahead-ring of the grass in virtual time too, so it warms up longer
+    for (let i = 0; i < (freeze?.clock ? FROZEN_WARMUP_STEPS : WARMUP_STEPS); i++) await page.eval(`window.__step(${dt})`);
+    // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
+    if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
     const out: Buffer[] = [];
     for (let i = 0; i < frames; i++) {
@@ -311,6 +321,11 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (first >= 0) {
         writeFileSync(join(out, `${id}-${String(first).padStart(3, '0')}-A.png`), a[first]!);
         writeFileSync(join(out, `${id}-${String(first).padStart(3, '0')}-B.png`), b[first]!);
+        const last = result.ab.findLastIndex((n) => n > 0);
+        if (last > first) {
+          writeFileSync(join(out, `${id}-${String(last).padStart(3, '0')}-A.png`), a[last]!);
+          writeFileSync(join(out, `${id}-${String(last).padStart(3, '0')}-B.png`), b[last]!);
+        }
       }
     }
     console.log(`[scene ${id}] differing pixels per frame, B against A: ${result.ab.join(' ')}`);
