@@ -26,15 +26,31 @@ export interface Trim {
   runs: number;
   setupSkipped: number;
   applySkipped: number;
+  /** `finalizeTextureCount` calls skipped (the program's additions already hold this texture count) */
+  finalizeSkipped: number;
+  /** `getCurrentProgramSuite` calls answered from the last answer (the program's configuration did not change since) */
+  suiteSkipped: number;
 }
 
 /** The parts of Phaser's `BatchHandlerQuad` this reads. */
 interface QuadNode {
-  renderOptions: { texRes?: boolean };
-  programManager: { applyUniforms(program: unknown): void };
+  renderOptions: { texRes?: boolean; lighting?: boolean };
+  programManager: ProgramManager;
   onRunBegin(drawingContext: unknown): void;
   setupUniforms(drawingContext: unknown): void;
+  finalizeTextureCount(count: number): void;
+  updateShaderConfig(): void;
 }
+
+/** The parts of Phaser's `ProgramManager` this reads: the calls that change the configuration a program is chosen by, and the one that chooses it. */
+interface ProgramManager {
+  applyUniforms(program: unknown): void;
+  getCurrentProgramSuite(): unknown;
+  [mutator: string]: unknown;
+}
+
+/** The calls that change which program the manager's configuration names (`ProgramManager.js`); `updateShaderConfig` of the node changes it too (it flips `disable` on additions). */
+export const CONFIG_CHANGES = ['setBaseShader', 'addAddition', 'removeAddition', 'replaceAddition', 'addFeature', 'removeFeature', 'clearFeatures', 'resetCurrentConfig'] as const;
 
 interface NodeManager {
   getNode(name: string): QuadNode | undefined;
@@ -44,8 +60,83 @@ export const NODES = ['BatchHandlerQuad'] as const;
 
 const isQuad = (n: unknown): n is QuadNode => {
   const q = n as Partial<QuadNode> | undefined;
-  return !!q && typeof q.onRunBegin === 'function' && typeof q.setupUniforms === 'function' && typeof q.renderOptions === 'object' && typeof q.programManager?.applyUniforms === 'function';
+  const m = q?.programManager;
+  return (
+    !!q &&
+    typeof q.onRunBegin === 'function' &&
+    typeof q.setupUniforms === 'function' &&
+    typeof q.finalizeTextureCount === 'function' &&
+    typeof q.updateShaderConfig === 'function' &&
+    typeof q.renderOptions === 'object' &&
+    typeof m?.applyUniforms === 'function' &&
+    typeof m.getCurrentProgramSuite === 'function' &&
+    CONFIG_CHANGES.every((c) => typeof m[c] === 'function')
+  );
 };
+
+/**
+ * The program work every draw of a run repeats: `run` calls `finalizeTextureCount` (it rebuilds two shader additions) and `getCurrentProgramSuite` (it builds the program's key
+ * from every addition's name) for each sub-batch, though the lit valley's draws all ask for the same program (a lit sprite counts one texture). The configuration those two read
+ * changes only through the manager's own mutators and the node's `updateShaderConfig` (all counted here, in `version`), so while the version and the texture count are the ones of
+ * the last call the answer is the last answer. The GL calls are the same ones.
+ */
+export function trimProgram(node: QuadNode, trim: Trim): void {
+  const manager = node.programManager;
+  let version = 0;
+  // inside Phaser's own `finalizeTextureCount` the additions it replaces are the same ones again: they do not count as a change
+  let inside = false;
+  const bump = (): void => {
+    if (!inside) version += 1;
+  };
+  for (const name of CONFIG_CHANGES) {
+    const original = manager[name] as (...a: unknown[]) => unknown;
+    manager[name] = function (this: ProgramManager, ...a: unknown[]): unknown {
+      bump();
+      return original.apply(this, a);
+    };
+  }
+  const config = node.updateShaderConfig;
+  node.updateShaderConfig = function (this: QuadNode): void {
+    version += 1;
+    config.call(this);
+  };
+  // the last program suite and the version it answered for (a program still compiling answers null and is never kept); a real `finalizeTextureCount` drops it
+  let suite: unknown = null;
+  let suiteAt = -1;
+  // the texture count the additions hold now, and the version they were set at
+  let counted = -1;
+  let countedAt = -1;
+  const finalize = node.finalizeTextureCount;
+  node.finalizeTextureCount = function (this: QuadNode, count: number): void {
+    const effective = this.renderOptions.lighting ? 1 : count;
+    if (trim.on && counted === effective && countedAt === version) {
+      trim.finalizeSkipped += 1;
+      return;
+    }
+    inside = true;
+    try {
+      finalize.call(this, count);
+    } finally {
+      inside = false;
+    }
+    counted = effective;
+    countedAt = version;
+    // the program is chosen by the count too: whatever was kept for the last one is not this one's
+    suite = null;
+    suiteAt = -1;
+  };
+  const current = manager.getCurrentProgramSuite;
+  manager.getCurrentProgramSuite = function (this: ProgramManager): unknown {
+    if (trim.on && suite && suiteAt === version) {
+      trim.suiteSkipped += 1;
+      return suite;
+    }
+    const found = current.call(this);
+    suite = found;
+    suiteAt = found ? version : -1;
+    return found;
+  };
+}
 
 /** Wraps one node's `onRunBegin`, `setupUniforms` and its program manager's `applyUniforms`. */
 export function trimQuad(node: QuadNode, trim: Trim): void {
@@ -86,7 +177,7 @@ export function trimQuad(node: QuadNode, trim: Trim): void {
  * WebGL renderer's node manager (absent on the canvas renderer, where there is nothing to patch).
  */
 export function trimRenderer(version: string, renderNodes: NodeManager | undefined, off = false): Trim {
-  const trim: Trim = { on: !off, nodes: [], why: '', runs: 0, setupSkipped: 0, applySkipped: 0 };
+  const trim: Trim = { on: !off, nodes: [], why: '', runs: 0, setupSkipped: 0, applySkipped: 0, finalizeSkipped: 0, suiteSkipped: 0 };
   if (version !== TRIMMED_FOR) {
     trim.why = `Phaser ${version} is not ${TRIMMED_FOR}`;
     return trim;
@@ -106,6 +197,7 @@ export function trimRenderer(version: string, renderNodes: NodeManager | undefin
   }
   for (const [name, node] of found) {
     trimQuad(node, trim);
+    trimProgram(node, trim);
     trim.nodes.push(name);
   }
   return trim;
