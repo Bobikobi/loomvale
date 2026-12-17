@@ -117,6 +117,8 @@ type MaskCtl = { _dynamicTexture: Phaser.Textures.DynamicTexture | null; autoUpd
 const SEE_TEX_MAX = 16;
 const SEE_TEX_SIZE_BYTES = 1024 * 1024;
 const SEE_TEX_BYTES = 24 * 1024 * 1024;
+/** Each crown size is warmed to this many textures at least (or its cap, when smaller): a first walk through a thicket needs more masks of a small size than the valley has crowns of it. */
+const SEE_TEX_WARM_MIN = 8;
 const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
 type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
@@ -5732,7 +5734,7 @@ export class PaintedMount {
     if (!next) return false;
     const have = this.seeTexPool.get(`${next[0]}x${next[1]}`)?.length ?? 0;
     const bytes = next[0] * next[1] * 4;
-    if (have >= Math.min(next[2], seeTexCap(bytes)) || this.seeTexBytes + bytes > SEE_TEX_BYTES) {
+    if (have >= Math.min(Math.max(next[2], SEE_TEX_WARM_MIN), seeTexCap(bytes)) || this.seeTexBytes + bytes > SEE_TEX_BYTES) {
       this.seeTexQ.shift();
       return true;
     }
