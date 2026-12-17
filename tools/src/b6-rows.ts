@@ -94,6 +94,8 @@ export function b6Of(log: Pick<FeelLog, 'b6_ms'>): RowStat[] | undefined {
   for (const r of B6_ROWS) {
     const xs = c[r.id];
     if (!xs || xs.length === 0) continue;
+    // a clock that wrapped a method which never ran reads 0 on every frame: that is a dead clock, not a row under its budget
+    if (xs.every((x) => x === 0)) continue;
     const p90 = pct(xs, 0.9);
     out.push({ id: r.id, name: r.name, budget_ms: r.budget_ms, p50_ms: pct(xs, 0.5), p90_ms: p90, over: p90 > r.budget_ms });
   }
@@ -129,7 +131,7 @@ export function b6Lines(rows: readonly RowStat[], scene: string, loadAvg: number
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const r of B6_ROWS) {
     const s = byId.get(r.id);
-    lines.push(s ? `${s.over ? 'FAIL' : 'PASS'} ${s.id} ${r.name}: p90 ${s.p90_ms.toFixed(2)} ms of ${s.budget_ms.toFixed(1)} (p50 ${s.p50_ms.toFixed(2)})${B6_ROW_FAILS[s.id as RowId] ? '' : ' (not switched on)'}` : `NOT MEASURED ${r.id} ${r.name}: no clock reached the page`);
+    lines.push(s ? `${s.over ? 'FAIL' : 'PASS'} ${s.id} ${r.name}: p90 ${s.p90_ms.toFixed(2)} ms of ${s.budget_ms.toFixed(1)} (p50 ${s.p50_ms.toFixed(2)})${B6_ROW_FAILS[s.id as RowId] ? '' : ' (not switched on)'}` : `NOT MEASURED ${r.id} ${r.name}: no clock reached the page, or every clock of it read 0 ms on every frame (the methods never ran)`);
   }
   for (const u of B6_UNMEASURED) lines.push(`NOT MEASURED ${u.id} ${u.name} (${u.budget_ms.toFixed(1)} ms): ${u.why}`);
   const t = byId.get('B6.8');

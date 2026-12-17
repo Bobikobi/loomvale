@@ -121,7 +121,7 @@ export const SCENES: Record<SceneName, Scene> = {
   },
   'camp-night': {
     name: 'camp-night',
-    about: 'the camp at night, the fire\'s pool and the shadows it casts: the place the night frame was measured slowest in (36.5 ms of script a frame walking there on 17.12)',
+    about: 'the camp\'s ground at night: the slot where a player\'s fire is built, her at its edge in the dark (the fire itself is not seeded yet: it is the player\'s own state, a night with the fire burning is the next step of this scene)',
     minute: 1350,
     query: SKY_QUERY,
     place: { kind: 'art', ax: 800, ay: 860 },

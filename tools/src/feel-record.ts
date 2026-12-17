@@ -508,7 +508,16 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (!mayRecord(loadavg()[0]!, o)) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over ${limit}, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
-    if (o.b6) console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS())}`);
+    // the clocks are an INFO table: a page that will not take them (a build with other names) loses the table, never the run
+    let clocked = false;
+    if (o.b6) {
+      try {
+        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS())}`);
+        clocked = true;
+      } catch (err) {
+        console.log(`[${label}] B6 clocks not installed (the table is left out): ${(err as Error).message}`);
+      }
+    }
     await page.eval(RECORDER);
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
@@ -545,10 +554,14 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (rest > 0) await sleep(rest);
     const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
-    if (o.b6) {
-      cap.b6 = await page.eval<Record<string, number[] | string[]>>(B6_READ);
-      const gone = cap.b6.missing as string[] | undefined;
-      if (gone && gone.length > 0) console.log(`[${label}] B6 clocks this build lacks: ${gone.join(', ')}`);
+    if (clocked) {
+      try {
+        cap.b6 = await page.eval<Record<string, number[] | string[]>>(B6_READ);
+        const gone = cap.b6.missing as string[] | undefined;
+        if (gone && gone.length > 0) console.log(`[${label}] B6 clocks this build lacks: ${gone.join(', ')}`);
+      } catch (err) {
+        console.log(`[${label}] B6 clocks could not be read (the table is left out): ${(err as Error).message}`);
+      }
     }
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
     const noStand = standFault(cap);

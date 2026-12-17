@@ -109,6 +109,14 @@ describe('the table: PASS or FAIL per row, NOT MEASURED where the clocks do not 
     expect(b6Lines(b6Of(log({ 'B6.1': 1, total: 5 }))!, 's', 1).find((l) => l.includes('B6.2'))).toMatch(/^NOT MEASURED B6\.2/);
   });
 
+  test('a clock that never fired reads 0 on every frame: that row is NOT MEASURED, never a PASS at 0.00 ms', () => {
+    const dead = b6Lines(b6Of(log({ ...ok, 'B6.2': 0 }))!, 's', 1);
+    expect(dead.find((l) => l.includes('B6.2'))).toMatch(/^NOT MEASURED B6\.2/);
+    expect(dead.some((l) => l.startsWith('PASS B6.2'))).toBe(false);
+    // the live rows beside it still read
+    expect(dead.some((l) => l.startsWith('PASS B6.1'))).toBe(true);
+  });
+
   test('above the proof load the table prints no milliseconds, and a log with no clocks says so', () => {
     expect(b6Lines(b6Of(log(ok, 5))!, 's', 5)).toHaveLength(1);
     expect(b6Lines(b6Of(log(ok, 5))!, 's', 5)[0]).toContain('withheld');
