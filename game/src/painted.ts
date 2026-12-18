@@ -834,10 +834,21 @@ function timed<R>(name: string, fn: () => R): R {
   return r;
 }
 
-/** the time one frame may spend on a landing unit's work, in ms (PaintedMount.update) */
-const FRAME_BUDGET_MS = 25;
-/** the same while the camera moves (the walk): 8 ms, as the long frames of a seam were the last item that fitted under 25; the figure's own frame needs the rest */
-const WALK_BUDGET_MS = 8;
+/**
+ * The time one frame may spend on a landing unit's work, in ms (PaintedMount.update), while the camera stands. A frame is 16.7 ms (60 fps, DECISIONS 2026-12-16): the draw takes
+ * 8 to 9 ms of it at noon and the rest of the frame's own work about as much, so what is left for a unit's background items is a few ms, not the 25 ms of the first design (a slice
+ * that long was a dropped frame by itself). The items are slices (3 below), so a smaller budget makes them take more frames, not fail. `hold=oldbudget` restores 25 and 8.
+ */
+const FRAME_BUDGET_MS = 4;
+/** the same while the camera moves: the walk's frames also carry the figure's own work, so the floor of 2 ms */
+const WALK_BUDGET_MS = 2;
+/** the first design's budgets (hold=oldbudget): 25 ms standing, 8 ms walking */
+const OLD_FRAME_BUDGET_MS = 25;
+const OLD_WALK_BUDGET_MS = 8;
+/** the frames the budget cut short (an item left for the next frame), read by the rigs as window.__budget */
+/** when a unit's wind starts and ends and when its wall shade lands (ms, what, unit), read by the rigs as window.__unitlog: how late a fresh unit's wind and shade show */
+const UNIT_LOG: [number, string, string][] = ((globalThis as unknown as { __unitlog?: unknown }).__unitlog = []) as never;
+const BUDGET: { frames: number; cut: number; cutWalk: number } = ((globalThis as unknown as { __budget?: object }).__budget = { frames: 0, cut: 0, cutWalk: 0 }) as never;
 
 /**
  * B4b (private #44): a sprite with a filter draws it into a framebuffer of its own frame's size, and the context pool is keyed by that size, so every crown of a new size made a framebuffer (or resized an old one:
@@ -1137,6 +1148,8 @@ export class PaintedMount {
   private fogNoiseJob?: { gen: Generator<void, void, void>; done: () => void };
   /** a streamed land's units whose wind is baked (stepUnitWind), by `ux,uy` */
   private windDone = new Set<string>();
+  /** the unit whose wind is being baked (UNIT_LOG) */
+  private windKey = '';
   /** the wall shade's offset (scene px) and tint at the hour laid last (applyLight) */
   private shadeLook?: { dx: number; dy: number; tint: number };
   /** per streamed layer key whose texture is being laid by bands: the bitmap, its texture's storage, the bands' rows and their cut bitmaps once made, and the next band */
@@ -3112,6 +3125,7 @@ export class PaintedMount {
       this.lightShade(im);
     }
     this.waterShadeAt = -1;
+    if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'shade-done', `${unit.ux},${unit.uy}`]);
     // a unit that came in redoes its resident neighbours' shade (their blur now reads its walls across the seam)
     if (job.first) for (const u of this.tiles!.units) {
       if (u === unit || Math.abs(u.ux - unit.ux) > 1 || Math.abs(u.uy - unit.uy) > 1) continue;
@@ -3216,7 +3230,10 @@ export class PaintedMount {
     const st = this.stream;
     if (!tiles || !st || !this.settled()) return false;
     if (this.windJob) {
-      if (this.windJob.next().done) this.windJob = undefined;
+      if (this.windJob.next().done) {
+        this.windJob = undefined;
+        if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'wind-done', this.windKey]);
+      }
       return true;
     }
     const textures = this.world.textures;
@@ -3227,8 +3244,13 @@ export class PaintedMount {
       const nk = layerKey(u, 'objects-n');
       if (!textures.exists(ck) || !textures.exists(nk)) continue;
       this.windDone.add(k);
+      this.windKey = k;
+      if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'wind-start', k]);
       this.windJob = this.bakeUnitWind(u, ui, ck, nk);
-      if (this.windJob.next().done) this.windJob = undefined;
+      if (this.windJob.next().done) {
+        this.windJob = undefined;
+        if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'wind-done', k]);
+      }
       return true;
     }
     return false;
@@ -4473,7 +4495,7 @@ export class PaintedMount {
   /**
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
-   *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the frame.
+   *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 4 ms, while the camera stands; WALK_BUDGET_MS, 2 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
    *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
    *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
@@ -4483,7 +4505,11 @@ export class PaintedMount {
   private budgeted(): void {
     const t0 = performance.now();
     timed('stream', () => this.stepStream());
-    const limit = this.walking() ? WALK_BUDGET_MS : FRAME_BUDGET_MS;
+    const walking = this.walking();
+    const old = this.hold.has('oldbudget');
+    const limit = walking ? (old ? OLD_WALK_BUDGET_MS : WALK_BUDGET_MS) : old ? OLD_FRAME_BUDGET_MS : FRAME_BUDGET_MS;
+    BUDGET.frames++;
+    let cut = false;
     const items: [string, () => unknown][] = [
       ['later', () => this.runLater()],
       ['alpha', () => this.readUnitAlpha()],
@@ -4500,8 +4526,16 @@ export class PaintedMount {
       ['seetex', () => this.stepSeeTexWarm()],
     ];
     for (const [name, fn] of items) {
-      if (performance.now() - t0 >= limit) break;
+      // the light is the frame's own picture (it runs on this frame's data, design item 5): it is never left for the next frame, the other items are
+      if (name !== 'light' && performance.now() - t0 >= limit) {
+        cut = true;
+        continue;
+      }
       timed(name, fn);
+    }
+    if (cut) {
+      BUDGET.cut++;
+      if (walking) BUDGET.cutWalk++;
     }
   }
 
@@ -4608,7 +4642,7 @@ export class PaintedMount {
   update(time: number, delta: number): void {
     // the valley's own mist and slot fog lie at their places on the valley's map: on the picture the veil stays off
     this.world.veil?.setVisible(false);
-    this.budgeted();
+    timed('budgeted', () => this.budgeted());
     // `nowater`: the standing and river water layer is not drawn, so the picture's own water shows (the reference of the look measures)
     this.water?.setVisible(!this.hold.has('nowater') && !this.still);
     this.still?.setVisible(!this.hold.has('nowater'));
