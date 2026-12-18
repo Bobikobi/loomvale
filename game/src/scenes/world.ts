@@ -817,11 +817,12 @@ export class WorldScene extends Phaser.Scene {
     app.ui.root.prepend(this.labels);
     const layer = document.createElement('div');
     layer.className = 'label-layer';
-    this.labels.append(layer);
     this.labelLayer = new LabelLayer<HTMLElement>(layer);
     this.fightWords = new FightWordLayer(this.labels, (outcome, point) => this.fightWordHead(outcome, point));
     this.foeBars = new FoeBarLayer(this.labels, (id, point) => this.foeBarFeet(id, point));
     this.peek = new MazePeek(this, DEPTH.mist - 1, this.labels);
+    // last, as the signatures and whispers always were: they draw over the fight words, the foe bars and the peek
+    this.labels.append(layer);
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
