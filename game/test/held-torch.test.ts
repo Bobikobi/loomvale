@@ -7,6 +7,7 @@ import { dropLoose, inkRubbed, torchCopy, torchFlameAt, torchOffset, torchSheetO
 import { bodyOf } from '../src/kitart';
 import { castFactor } from '../src/painted-scale';
 import type { NormalMaps } from '../src/normal-maps';
+import type { TorchAsk, TorchMade } from '../src/torch-worker';
 
 const KIT = 'core/base-kit:chars/';
 
@@ -106,6 +107,43 @@ describe('the torch in her hand', () => {
       const { textures, sprites, added } = texturesWith([W * 7, H]);
       expect(torchCopy(textures, sprites, normals, key)).toBe(`torch:${key}`);
       expect([...added.keys()]).toEqual([`torch:${key}`]);
+    });
+
+    it('asks the worker for the copy, lays the bytes it sends back a row of frames a step, and gives the map it made', async () => {
+      stubBrowser();
+      const posted: TorchAsk[] = [];
+      let fake: { onmessage?: (e: { data: TorchMade }) => void } = {};
+      vi.stubGlobal('Worker', class {
+        constructor() {
+          fake = this as typeof fake;
+        }
+        postMessage(a: TorchAsk) {
+          posted.push(a);
+        }
+        terminate() {}
+      });
+      vi.stubGlobal('OffscreenCanvas', class {});
+      vi.stubGlobal('createImageBitmap', () => undefined);
+      vi.stubGlobal('location', { search: '', href: 'http://game/' });
+      vi.stubGlobal('ImageData', class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} });
+      // the worker is made once a page: a fresh module, so the tests above (no worker in node) leave it unmade
+      vi.resetModules();
+      const torch = await import('../src/held-torch');
+      const { textures, sprites, added } = texturesWith([W * 7, H]);
+      const given: string[] = [];
+      const maps = { claim: () => undefined, giveMade: (k: string) => given.push(k) } as unknown as NormalMaps;
+      torch.torchAhead(textures, sprites, maps, 'skeleton');
+      const ask = posted.find((a) => a.key === key)!;
+      expect(ask.urls).toEqual([key, `${KIT}skeleton_hit_front`, `${KIT}skeleton_torch_front`].map((k) => `http://game/${k}.png`));
+      expect(ask.maps[0]).toBe(`http://game/${key}_n.png`);
+      // nothing is laid on the main thread before the bytes come back
+      torch.torchPump(1000);
+      expect(added.size).toBe(0);
+      const n = W * 7 * H;
+      fake.onmessage!({ data: { id: ask.id, key, copy: new Uint8ClampedArray(n * 4), cw: W * 7, ch: H, count: 7, alpha: new Uint8Array(n), map: new Uint8ClampedArray(n), nw: (W * 7) / 2, nh: H / 2 } });
+      for (let i = 0; i < 5; i++) torch.torchPump(1000);
+      expect([...added.keys()]).toEqual([`torch:${key}`]);
+      expect(given).toEqual([`torch:${key}`]);
     });
   });
 });
