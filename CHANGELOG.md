@@ -2,6 +2,27 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
+## v0.1.21 - 2026-12-18
+
+What players notice
+- A grey ground circle lies under every person on the painted valley: hers and each of the town's people, the elder, the traders and the other races. It is a plain, soft grey ellipse centred on the feet, lit by the hour (the ground's grey by day, warm at dusk, a dim blue at night), and it says nothing about race, health or a fight (#1453). The animals do not have one yet.
+- Walking along a stone face holds less. A held walk along a face used to freeze in a few places: she stepped one way, met the end of the pocket and stepped back. She now keeps the way she last stepped along a face, and a row of stone-face points leaves in one push instead of shoving her sideways (#1444, #1439). On the same 1,200 test walks the freezes went from 14 to 9.
+- Buttons are easier to hit on a phone. Taps are 48 pixels (from 44) and the action buttons in landscape are 64 pixels or more (#1436).
+- The valley runs smoother. Less work is spent on each frame: the grass no longer asks the engine for the bounds of every placed thing (#1440), the meadow that leans in the wind is drawn inside the ground's own draw and no longer by a separate filter (#1455), the shade under the canopies is baked off the main thread (#1458), the see-through and grass-cut pictures are kept and reused so a walk through town no longer stalls for 8 to 38 milliseconds each time one appears (#1461), the night skips what lies outside the view (#1438), and the drawing path keeps its work while nothing about it changes (#1466). The picture is the same; the drawing path alone saves about a millisecond and a half a frame while walking at noon in town (#1466).
+- The torch and the new body light are not something a player sees. The torch in her hand works only on a developer's page (`?held=torch`) and the lantern stays the shipped light (#1383). The night's body light as a graphics-card shader lands switched off (#1464): it is slower than the way the game does it today, so nothing changes at night.
+
+What creators notice
+- `pnpm frame:gate` and `pnpm feel:record` judge five places, not one: the town at noon and at night, the woods lit by a torch at night, the meadow in wind and a minute's walk across the valley. They print the frames over 33 and 50 milliseconds a minute, read her size off the build under test, and print draw calls and the memory a frame (#1460, #1427).
+- `pnpm pixel:compare` shows that a speed change draws the same picture: two builds on three scenes at a stepped clock, with the pixels that differ per frame (#1435). `pnpm measure:queue add|run|list` holds the frame-time gate's jobs for the quiet hours of the night (#1448).
+- `pnpm check` refuses a new DECISIONS.md entry of more than 6 body lines or 150 words. Older entries are never measured (#1456). The performance rules, where work belongs, the budgets and proof by counters, are written down with the owner's order to build the speed studies' recommendations (#1454).
+- A new test, `game/test/walk-snags.test.ts`, keeps a held direction from being caught at one round foot or in a gap her foot fits (#1439). STYLE 1b's ratio table is re-based to the 50 pixel figure, and the ladder's first minutes agree with chapter 1 (#1436).
+- The drafts store and its index keep growing: her down-left diagonal, the Flow motion takes and the profile draws, the nightly uploads and the face-shove clip sheets (#1462, #1459, #1451, #1449).
+
+What changed underneath
+- kernel 0.1.21 changes no rule of play and no source of the kernel: `KERNEL_VERSION` stays 0.50.0.
+- Her walk's face code and the speed work live in `game/src/walking.ts` and the painted layers: a lit meadow node, a worker-baked cover, pooled mask textures and a trimmed render path, each with counters in its pull request. The torch's sheets, its light at the drawn flame and the night pool's speed mends came with #1383, and the pool's body light written as a shader with a texel-for-texel parity test with #1464.
+- Tests and scripts: the stealth walk's route leaves a pinch between two feet by the walker's own slide, which cleared a red that had stood since v0.1.19 (#1457), and a study of her side walk's planted foot went in as proof (#1413).
+
 ## v0.1.20 - 2026-12-16
 
 What players notice
