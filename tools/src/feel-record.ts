@@ -342,6 +342,8 @@ async function settleOn(walk: FreeWalk, feet: readonly [number, number]): Promis
 export interface UnitRead {
   budget: { frames: number; cut: number; cutWalk: number } | null;
   log: [number, string, string][] | null;
+  /** window.__cost: the time each part of the per-frame work took (n, max and sum in ms) */
+  cost?: Record<string, { n: number; max: number; sum: number }> | null;
 }
 
 /** One line: frames the budget cut short, and how long each unit's wind took from its start to its end (ms, median and slowest) and how many shades landed. */
@@ -358,7 +360,10 @@ export function unitLine(u: UnitRead): string {
   took.sort((a, b) => a - b);
   const med = took.length ? took[Math.floor(took.length / 2)]!.toFixed(0) : '-';
   const max = took.length ? took[took.length - 1]!.toFixed(0) : '-';
-  return `unit budget: frames ${u.budget.frames}, cut ${u.budget.cut} (walking ${u.budget.cutWalk}); wind ${took.length} units, start to end median ${med} ms, slowest ${max} ms; shades landed ${shades}`;
+  const parts = ['stream', 'later', 'alpha', 'standing', 'shade', 'wind', 'budgeted']
+    .filter((k) => u.cost?.[k])
+    .map((k) => `${k} ${u.cost![k]!.n}x mean ${(u.cost![k]!.sum / u.cost![k]!.n).toFixed(2)} max ${u.cost![k]!.max.toFixed(1)}`);
+  return `unit budget: frames ${u.budget.frames}, cut ${u.budget.cut} (walking ${u.budget.cutWalk}); wind ${took.length} units, start to end median ${med} ms, slowest ${max} ms; shades landed ${shades}${parts.length ? `; cost ms: ${parts.join(', ')}` : ''}`;
 }
 
 /** Thrown for everything that makes a run void (exit 3). */
@@ -535,7 +540,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (rest > 0) await sleep(rest);
     const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
-    const unit = await page.eval<UnitRead>('({ budget: window.__budget || null, log: window.__unitlog || null })');
+    const unit = await page.eval<UnitRead>('({ budget: window.__budget || null, log: window.__unitlog || null, cost: window.__cost || null })');
     console.log(`[${label}] ${unitLine(unit)}`);
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
     const noStand = standFault(cap);

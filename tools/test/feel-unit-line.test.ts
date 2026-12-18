@@ -21,6 +21,11 @@ describe('the unit budget line of a feel run', () => {
     expect(line).toBe('unit budget: frames 3600, cut 40 (walking 31); wind 2 units, start to end median 90 ms, slowest 90 ms; shades landed 1');
   });
 
+  it('adds the cost of the budget items when the build has them', () => {
+    const line = unitLine({ budget: { frames: 10, cut: 0, cutWalk: 0 }, log: [], cost: { shade: { n: 4, max: 6.04, sum: 16 }, wind: { n: 2, max: 3, sum: 5 } } });
+    expect(line).toContain('cost ms: shade 4x mean 4.00 max 6.0, wind 2x mean 2.50 max 3.0');
+  });
+
   it('reads an empty log without a number', () => {
     expect(unitLine({ budget: { frames: 10, cut: 0, cutWalk: 0 }, log: [] })).toContain('wind 0 units, start to end median - ms');
   });
