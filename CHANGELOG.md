@@ -23,7 +23,7 @@ What changed underneath
 - The kernel's `KERNEL_VERSION` moves from 0.50.0 to 0.51.0: an action (gather, dig, craft, feed, kindle and the others) is now checked by the same standing rule as a position report, so a tile she may stand on is a tile she may act from (#1478). No other rule of play changes.
 - Her walk's face code and the speed work live in `game/src/walking.ts` and the painted layers: a lit meadow node, a worker-baked cover, pooled mask textures and a trimmed render path, each with counters in its pull request. The torch's sheets, its light at the drawn flame and the night pool's speed mends came with #1383, and the pool's body light written as a shader with a texel-for-texel parity test with #1464.
 - Tests and scripts: the stealth walk's route leaves a pinch between two feet by the walker's own slide, which cleared a red that had stood since v0.1.19 (#1457), and a study of her side walk's planted foot went in as proof (#1413).
-- The release pull request's content check no longer counts every DECISIONS.md entry since the last tag as new: CI skips the base checks on develop into main only (#PR).
+- The release pull request's content check no longer counts every DECISIONS.md entry since the last tag as new: CI skips the base checks on develop into main only (#1482).
 
 ## v0.1.20 - 2026-12-16
 
