@@ -71,4 +71,16 @@ describe('the kit\'s sampling follows the frame (figures smooth by default, the 
     smoothKit(game, false, false);
     expect(smooth(tex.get(`body:${FIG}:left`)!)).toBe(false);
   });
+
+  test('the torch copy of a figure (held-torch.ts) is sampled as the figure it was made from, at the switch and when made after it', () => {
+    const { game, tex, add } = fakeGame();
+    add(FIG);
+    add(`torch:${FIG}`);
+    smoothKit(game, false, true);
+    expect(smooth(tex.get(`torch:${FIG}`)!)).toBe(true);
+    add(`torch:${ELDER}`);
+    expect(smooth(tex.get(`torch:${ELDER}`)!)).toBe(true);
+    smoothKit(game, false, false);
+    expect(smooth(tex.get(`torch:${FIG}`)!)).toBe(false);
+  });
 });
