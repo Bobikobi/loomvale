@@ -834,18 +834,16 @@ function timed<R>(name: string, fn: () => R): R {
   return r;
 }
 
+/** the time one frame may spend on a landing unit's work, in ms (PaintedMount.update) */
+const FRAME_BUDGET_MS = 25;
+/** the same while the camera moves (the walk): 8 ms, as the long frames of a seam were the last item that fitted under 25; the figure's own frame needs the rest */
+const WALK_BUDGET_MS = 8;
 /**
- * The time one frame may spend on a landing unit's work, in ms (PaintedMount.update), while the camera stands. A frame is 16.7 ms (60 fps, DECISIONS 2026-12-16): the draw takes
- * 8 to 9 ms of it at noon and the rest of the frame's own work about as much, so what is left for a unit's background items is a few ms, not the 25 ms of the first design (a slice
- * that long was a dropped frame by itself). The items are slices (3 below), so a smaller budget makes them take more frames, not fail. `hold=oldbudget` restores 25 and 8.
+ * The small budgets of `hold=smallbudget` (standing 4 ms, walking 2 ms: what is left of a 16.7 ms frame after the draw), for an A/B. Measured on a cross-valley walk (18.12):
+ * no p99 gain, and a fresh unit's wind took 0.2 to 1.0 s longer from start to end, so it is not the default; the work has to leave the main thread before the budget can drop.
  */
-const FRAME_BUDGET_MS = 4;
-/** the same while the camera moves: the walk's frames also carry the figure's own work, so the floor of 2 ms */
-const WALK_BUDGET_MS = 2;
-/** the first design's budgets (hold=oldbudget): 25 ms standing, 8 ms walking */
-const OLD_FRAME_BUDGET_MS = 25;
-const OLD_WALK_BUDGET_MS = 8;
-/** the frames the budget cut short (an item left for the next frame), read by the rigs as window.__budget */
+const SMALL_FRAME_BUDGET_MS = 4;
+const SMALL_WALK_BUDGET_MS = 2;
 /** when a unit's wind starts and ends and when its wall shade lands (ms, what, unit), read by the rigs as window.__unitlog: how late a fresh unit's wind and shade show */
 const UNIT_LOG: [number, string, string][] = ((globalThis as unknown as { __unitlog?: unknown }).__unitlog = []) as never;
 const BUDGET: { frames: number; cut: number; cutWalk: number } = ((globalThis as unknown as { __budget?: object }).__budget = { frames: 0, cut: 0, cutWalk: 0 }) as never;
@@ -4495,7 +4493,7 @@ export class PaintedMount {
   /**
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
-   *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 4 ms, while the camera stands; WALK_BUDGET_MS, 2 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
+   *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
    *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
    *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
@@ -4506,8 +4504,8 @@ export class PaintedMount {
     const t0 = performance.now();
     timed('stream', () => this.stepStream());
     const walking = this.walking();
-    const old = this.hold.has('oldbudget');
-    const limit = walking ? (old ? OLD_WALK_BUDGET_MS : WALK_BUDGET_MS) : old ? OLD_FRAME_BUDGET_MS : FRAME_BUDGET_MS;
+    const small = this.hold.has('smallbudget');
+    const limit = walking ? (small ? SMALL_WALK_BUDGET_MS : WALK_BUDGET_MS) : small ? SMALL_FRAME_BUDGET_MS : FRAME_BUDGET_MS;
     BUDGET.frames++;
     let cut = false;
     const items: [string, () => unknown][] = [
