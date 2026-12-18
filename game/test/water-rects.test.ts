@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { type PxRect, reachOf, unitRects } from '../src/water-rects';
+
+/** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
+const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
+const alpha = new Uint8Array(fix.w * fix.h);
+fix.rows.forEach((runs, y) => {
+  let x = 0;
+  runs.forEach((n, i) => {
+    if (i % 2 === 1) alpha.fill(255, y * fix.w + x, y * fix.w + x + n);
+    x += n;
+  });
+});
+const SCENE = { width: 2483, height: 1792, water: { smooth: [544, 520, 736, 1640] } } as never;
+const CELL = 4;
+const UNITS: PxRect[] = [
+  { x: 0, y: 0, w: 1280, h: 896 },
+  { x: 1280, y: 0, w: 1203, h: 896 },
+  { x: 0, y: 896, w: 1280, h: 896 },
+  { x: 1280, y: 896, w: 1203, h: 896 },
+];
+const reach = reachOf(SCENE, alpha, fix.w, fix.h, CELL);
+
+/**
+ * STILL_FS's own early returns, written out literally (waterstill.ts main): the cell of the pixel from the quad's texture coordinate, the field read at the cell's centre,
+ * and, inside the smooth box, the 4 x 4 B-spline's coverage. A pixel the shader can write is one that gets past them.
+ */
+function shaderWrites(px: number, py: number, u: PxRect): boolean {
+  const [W, H] = [2483, 1792];
+  const share = [u.x / W, (H - u.y - u.h) / H, u.w / W, u.h / H];
+  const tc = [(px - u.x + 0.5) / u.w, (u.y + u.h - py - 0.5) / u.h]; // the quad's texture coordinate, up from its bottom
+  const a = [Math.floor((share[0]! + tc[0]! * share[2]!) * W / CELL * CELL), Math.floor((share[1]! + tc[1]! * share[3]!) * H)];
+  const centre = [a[0]! + 0.5, a[1]! + 0.5];
+  const grid = (tx: number, ty: number): number => alpha[(fix.h - 1 - Math.min(fix.h - 1, Math.max(0, ty))) * fix.w + Math.min(fix.w - 1, Math.max(0, tx))]! / 255;
+  const [x0, y0, x1, y1] = [544, 1792 - 1640, 736, 1792 - 520];
+  if (centre[0]! >= x0 && centre[0]! < x1 && centre[1]! >= y0 && centre[1]! < y1) {
+    const pf = [centre[0]! / CELL - 0.5, centre[1]! / CELL - 0.5];
+    const pi = [Math.floor(pf[0]!), Math.floor(pf[1]!)];
+    const ff = [pf[0]! - pi[0]!, pf[1]! - pi[1]!];
+    const bs = (o: number, t: number): number => (o < -0.5 ? (1 - t) ** 3 / 6 : o < 0.5 ? (3 * t ** 3 - 6 * t * t + 4) / 6 : o < 1.5 ? (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6 : t ** 3 / 6);
+    let cov = 0;
+    for (let k = 0; k < 16; k++) {
+      const kx = (k % 4) - 1;
+      const ky = Math.floor(k / 4) - 1;
+      if (grid(pi[0]! + kx, pi[1]! + ky) >= 0.5) cov += bs(kx, ff[0]!) * bs(ky, ff[1]!);
+    }
+    return cov >= 0.5;
+  }
+  return grid(Math.floor(centre[0]! / CELL), Math.floor(centre[1]! / CELL)) >= 0.5;
+}
+
+const inside = (r: PxRect, x: number, y: number): boolean => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+
+describe('the still water draws only where the shader can write', () => {
+  const all = UNITS.map((u) => unitRects(reach, u));
+
+  it('holds every pixel the shader can write, on the real valley, in rectangles of its own unit that do not overlap', () => {
+    let writes = 0;
+    UNITS.forEach((u, n) => {
+      const rects = all[n]!;
+      for (const r of rects) {
+        expect(r.x).toBeGreaterThanOrEqual(u.x);
+        expect(r.y).toBeGreaterThanOrEqual(u.y);
+        expect(r.x + r.w).toBeLessThanOrEqual(u.x + u.w);
+        expect(r.y + r.h).toBeLessThanOrEqual(u.y + u.h);
+      }
+      for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(Math.min(rects[i]!.x + rects[i]!.w, rects[j]!.x + rects[j]!.w) <= Math.max(rects[i]!.x, rects[j]!.x) || Math.min(rects[i]!.y + rects[i]!.h, rects[j]!.y + rects[j]!.h) <= Math.max(rects[i]!.y, rects[j]!.y)).toBe(true);
+      let miss = 0;
+      for (let py = u.y; py < u.y + u.h; py++) {
+        for (let px = u.x; px < u.x + u.w; px++) {
+          if (!shaderWrites(px, py, u)) continue;
+          writes++;
+          if (!rects.some((r) => inside(r, px, py))) miss++;
+        }
+      }
+      expect(miss).toBe(0);
+    });
+    expect(writes).toBeGreaterThan(100000);
+  });
+
+  it('gives a unit with no water no rectangle', () => {
+    const dry = reachOf(SCENE, new Uint8Array(fix.w * fix.h), fix.w, fix.h, CELL);
+    for (const u of UNITS) expect(unitRects(dry, u)).toEqual([]);
+  });
+
+  it('prints what the rectangles cover against the whole units', () => {
+    const area = (rs: PxRect[]): number => rs.reduce((s, r) => s + r.w * r.h, 0);
+    const lines = UNITS.map((u, n) => `unit ${n}: ${all[n]!.length} rects, ${area(all[n]!)} of ${u.w * u.h} px (${((100 * area(all[n]!)) / (u.w * u.h)).toFixed(1)}%)`);
+    // the views of the three measured scenes: a window of the camera's size (1920 x 1080 screen px at 67 art px for her, 2.28 screen px a scene px) round the scene's spot
+    const win = { w: Math.round(1920 / 2.28), h: Math.round(1080 / 2.28) };
+    const spots: [string, number, number][] = [['town (tile 18,3)', 1120, 160], ['camp', 800, 860], ['meadow', 925, 724]];
+    for (const [name, cx, cy] of spots) {
+      const v: PxRect = { x: cx - win.w / 2, y: cy - win.h / 2, w: win.w, h: win.h };
+      const clip = (r: PxRect): number => Math.max(0, Math.min(r.x + r.w, v.x + v.w) - Math.max(r.x, v.x)) * Math.max(0, Math.min(r.y + r.h, v.y + v.h) - Math.max(r.y, v.y));
+      const today = UNITS.reduce((s, u) => s + clip(u), 0);
+      const now = all.reduce((s, rs) => s + rs.reduce((t, r) => t + clip(r), 0), 0);
+      lines.push(`view ${name}: ${now.toFixed(0)} of ${today.toFixed(0)} px (${((100 * now) / today).toFixed(1)}%)`);
+    }
+    console.log(lines.join('\n'));
+    expect(lines.length).toBe(7);
+  });
+});
