@@ -35,15 +35,11 @@ export interface LooseStats {
 
 export const LOOSE_STATS: LooseStats = ((globalThis as unknown as { __registry?: LooseStats }).__registry = { loose: 0, total: 0, resyncs: 0, checks: 0, mismatch: 0, bad: [] });
 
-/** how many calls of `items` between two prunings of the set (two a frame: about every 16 frames) */
-const PRUNE_EVERY = 32;
-
 const keyOf = (o: unknown): string => (o as { texture?: { key?: string } } | null)?.texture?.key ?? '';
 
 export class LooseList {
   private readonly set = new Set<object>();
   private total = 0;
-  private calls = 0;
   private readonly onAdd = (o: unknown): void => {
     this.total++;
     if (o && !this.isPiece(keyOf(o))) this.set.add(o as object);
@@ -88,18 +84,11 @@ export class LooseList {
     this.total = list.length;
   }
 
-  /**
-   * The loose objects now. A count that disagrees with the display list means an add or a remove went unheard: the set is made again, and counted. A piece of the painting is
-   * often added under a placeholder key (the unit's own texture comes with its stream) and so is listed at first: every `PRUNE_EVERY` calls the ones whose key is now a piece's are
-   * dropped (a piece does not turn into an actor again; `check` would see it if one did).
-   */
+  /** The loose objects now. A count that disagrees with the display list means an add or a remove went unheard: the set is made again, and counted. */
   items(): Iterable<object> {
     if (this.total !== this.world.children.list.length) {
       this.fill();
       LOOSE_STATS.resyncs++;
-    }
-    if (++this.calls % PRUNE_EVERY === 0) {
-      for (const o of this.set) if (this.isPiece(keyOf(o))) this.set.delete(o);
     }
     LOOSE_STATS.loose = this.set.size;
     LOOSE_STATS.total = this.total;
