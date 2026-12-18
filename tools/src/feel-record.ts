@@ -338,7 +338,6 @@ async function settleOn(walk: FreeWalk, feet: readonly [number, number]): Promis
   await sleep(600);
 }
 
-/** Thrown for everything that makes a run void (exit 3). */
 /** What a build's unit budget did on the walk (window.__budget, window.__unitlog of painted.ts); absent in a build from before them. */
 export interface UnitRead {
   budget: { frames: number; cut: number; cutWalk: number } | null;
@@ -362,6 +361,7 @@ export function unitLine(u: UnitRead): string {
   return `unit budget: frames ${u.budget.frames}, cut ${u.budget.cut} (walking ${u.budget.cutWalk}); wind ${took.length} units, start to end median ${med} ms, slowest ${max} ms; shades landed ${shades}`;
 }
 
+/** Thrown for everything that makes a run void (exit 3). */
 export class FeelRunError extends Error {}
 
 /** The laptop's load stayed over its cores (before the run, or rose during the setup): nothing was measured and the build is not at fault, so a queue keeps its job for another night. */
@@ -547,7 +547,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { renderer, software, dist: resolve(o.dist), scene: scene.name, seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit } };
+    return { ...log, meta: { renderer, software, dist: resolve(o.dist), scene: scene.name, seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);

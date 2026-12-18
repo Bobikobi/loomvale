@@ -844,7 +844,7 @@ const WALK_BUDGET_MS = 8;
  */
 const SMALL_FRAME_BUDGET_MS = 4;
 const SMALL_WALK_BUDGET_MS = 2;
-/** when a unit's wind starts and ends and when its wall shade lands (ms, what, unit), read by the rigs as window.__unitlog: how late a fresh unit's wind and shade show */
+/** when a unit's wind starts and ends and when its wall shade lands (ms, what, unit), read by the rigs as window.__unitlog (at most 400 entries; a rig clears it with `length = 0` before its walk): how late a fresh unit's wind and shade show */
 const UNIT_LOG: [number, string, string][] = ((globalThis as unknown as { __unitlog?: unknown }).__unitlog = []) as never;
 const BUDGET: { frames: number; cut: number; cutWalk: number } = ((globalThis as unknown as { __budget?: object }).__budget = { frames: 0, cut: 0, cutWalk: 0 }) as never;
 
