@@ -28,6 +28,7 @@ import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } fro
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
+import { LooseList } from './loose-list';
 import { PaintedAir, type AirNow } from './painted-air';
 import { chimneyAir, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -1503,6 +1504,9 @@ export class PaintedMount {
     this.world = world as WorldShape;
     const w = this.world;
     this.air = undefined;   // its images were the last scene's
+    // the loose objects (not the painting's pieces), kept by the scene's add and remove events for hideAir and stepStrips (loose-list.ts)
+    this.loose?.detach();
+    this.loose = new LooseList(w, (key) => PIECE_KEY.test(key));
     this.chimneyRising = undefined;
     // an emitter the scene adds later (a burst's) is idle from the moment it is added: it would otherwise draw one frame before hideAir
     // (the scene's event fires after the object's own, which put it on the update list, so the removal takes)
@@ -1526,7 +1530,8 @@ export class PaintedMount {
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
       this.stepFront();
-      this.stepStrips();
+      timed('strips', () => this.stepStrips());
+      if (this.hold.has('registrycheck')) this.loose?.check();
       this.stepFooting();
       this.blades?.step(time, delta);
       this.stepGrassCut();
@@ -1954,7 +1959,7 @@ export class PaintedMount {
     const [ox, oy] = this.origin;
     const want = this.stripWant;
     want.clear();
-    if (occ) for (const o of w.children.list as Phaser.GameObjects.Sprite[]) {
+    if (occ) for (const o of this.looseObjects() as Iterable<Phaser.GameObjects.Sprite>) {
       const key = o.texture?.key;
       if (!key) continue;
       let actor = this.actorKeys.get(key);
@@ -4627,7 +4632,7 @@ export class PaintedMount {
     this.lastDelta = delta;
     this.stepAnimal(delta);
     // the air's 16 px particles are squares at this camera, so they stay off here; what the air shows is drawn smooth (painted-air.ts)
-    this.hideAir();
+    timed('hideAir', () => this.hideAir());
     this.stepAir(time);
   }
 
@@ -5879,8 +5884,14 @@ export class PaintedMount {
     }
   }
 
+  /** the loose list (loose-list.ts), or the whole display list under `hold=noregistry`, the way it was walked before */
+  private loose?: LooseList;
+  private looseObjects(): Iterable<object> {
+    return this.loose && !this.hold.has('noregistry') ? this.loose.items() : this.world.children.list;
+  }
+
   private hideAir(): void {
-    for (const obj of this.world.children.list) {
+    for (const obj of this.looseObjects()) {
       const key = (obj as { texture?: { key?: string } }).texture?.key ?? '';
       if (keptInPainted.has(obj)) continue;
       if (cutFromPainted(key)) {
