@@ -33,6 +33,11 @@ export function reachOf(scene: Pick<StillScene, 'width' | 'height' | 'water'>, a
   return { alpha, gw, gh, cell, width: scene.width, height: scene.height, smooth: smoothBoxOf(scene) };
 }
 
+/** A rectangle's part of its unit's own pictures (plate, tone, shadows) in their texture coordinate, which runs up from the unit's bottom: (x, y, w, h) shares, (0, 0, 1, 1) for the whole unit. */
+export function partOf(u: PxRect, r: PxRect): [number, number, number, number] {
+  return [(r.x - u.x) / u.w, (u.y + u.h - r.y - r.h) / u.h, r.w / u.w, r.h / u.h];
+}
+
 /** How far, in texels, the shader's 4 x 4 B-spline reaches from the texel that holds the pixel: the pixel's cell centre is in texel t, the 4 x 4 start is at t - 1 or t, so t - 2 .. t + 2. */
 const SMOOTH_REACH = 2;
 

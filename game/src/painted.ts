@@ -67,6 +67,7 @@ import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
+import { type WaterReach, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
@@ -1120,6 +1121,8 @@ export class PaintedMount {
   private litSince?: number;
   /** a streamed land's still water: 'off' until settled, 'loading' while its baked textures come, then 'on' (the StillWater with a quad pair per resident unit) */
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
+  /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
+  private waterReach?: WaterReach;
   /** per unit (`ux,uy`): its shadow copy for the water (canvas texture) and whether its tone is in */
   private waterUnits = new Map<string, { unit: StreamUnitMeta; shade: Phaser.Textures.CanvasTexture; tone: 'loading' | 'in' }>();
   private waterShadeAt = -1;
@@ -3120,6 +3123,25 @@ export class PaintedMount {
     return true;
   }
 
+  /** The baked field's alpha read once, as the reach of the shader (water-rects.ts); undefined where the read fails, which leaves every unit its whole rectangle. */
+  private readWaterReach(field: ImageBitmap, grid: { w: number; h: number }): WaterReach | undefined {
+    try {
+      const c = document.createElement('canvas');
+      c.width = grid.w;
+      c.height = grid.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx || field.width !== grid.w || field.height !== grid.h) return undefined;
+      ctx.drawImage(field, 0, 0);
+      const rgba = ctx.getImageData(0, 0, grid.w, grid.h).data;
+      const alpha = new Uint8Array(grid.w * grid.h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3]!;
+      return reachOf(this.scene, alpha, grid.w, grid.h, ART);
+    } catch (e) {
+      console.warn(`painted: the still water's reach was not read (${String(e)})`);
+      return undefined;
+    }
+  }
+
   /**
    * A streamed land's still water, after first light settles: the exporter's baked field, base and ramp (three small pictures, 0.4 MB on the valley block) load once, and
    * then each unit whose ground is resident gets its tone, its own copy of the shadows on the water and its pair of quads (StillWater.addUnit); an evicted unit's go with it.
@@ -3139,6 +3161,7 @@ export class PaintedMount {
       Promise.all(files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b))))
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
+          if (!this.hold.has('fullwater')) this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
           [keys.fieldKey, keys.baseKey, keys.rampKey].forEach((k, i) => this.bitmapTex(k, imgs[i]!));
           const baked: StillBaked = { grid: still.grid, seam: still.seam, ...keys };
           const [x, y] = this.origin;
@@ -3174,12 +3197,18 @@ export class PaintedMount {
       const wu = { unit: u, shade, tone: 'loading' as 'loading' | 'in' };
       this.waterUnits.set(k, wu);
       this.waterShadeAt = -1;
+      // the parts of the unit the shader can write: none = a dry unit (it keeps its shadows' copy, which the blades and the covers read, but gets no quad and no tone), absent = the whole unit
+      const rects = this.waterReach ? unitRects(this.waterReach, { x: u.x, y: u.y, w: u.w, h: u.h }, this.hold.has('waterquads1') ? 1 : 6) : undefined;
+      if (rects && !rects.length) {
+        wu.tone = 'in';
+        return;
+      }
       const toneFile = still.tone?.[ui];
       const toneKey = toneFile ? `painted:still-tone@${k}` : 'painted:still-white';
       const lay = (): void => {
         if (this.waterUnits.get(k) !== wu) return;
         wu.tone = 'in';
-        this.still?.addUnit(k, { x: u.x, y: u.y, w: u.w, h: u.h, plateKey: layerKey(u, 'ground'), toneKey, shadeKey: shade.key });
+        this.still?.addUnit(k, { x: u.x, y: u.y, w: u.w, h: u.h, plateKey: layerKey(u, 'ground'), toneKey, shadeKey: shade.key, rects });
       };
       if (!toneFile) {
         if (!textures.exists(toneKey)) {

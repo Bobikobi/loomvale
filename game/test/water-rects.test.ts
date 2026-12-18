@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, reachOf, unitRects } from '../src/water-rects';
+import { type PxRect, partOf, reachOf, unitRects } from '../src/water-rects';
+import { STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
 const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
@@ -99,5 +100,20 @@ describe('the still water draws only where the shader can write', () => {
     }
     console.log(lines.join('\n'));
     expect(lines.length).toBe(7);
+  });
+
+  it('maps a rectangle onto the pictures of its unit: the whole unit is (0, 0, 1, 1) exactly, a part counts its rows up from the unit bottom', () => {
+    const u = { x: 1280, y: 896, w: 1203, h: 896 };
+    expect(partOf(u, u)).toEqual([0, 0, 1, 1]);
+    // the top quarter of the unit: its texture coordinate starts three quarters up
+    expect(partOf(u, { x: u.x, y: u.y, w: u.w, h: 224 })).toEqual([0, 0.75, 1, 0.25]);
+    expect(partOf(u, { x: u.x + 301, y: u.y + 672, w: 100, h: 224 })).toEqual([301 / 1203, 0, 100 / 1203, 0.25]);
+  });
+
+  it('reads the pictures of the unit only through the part: the one texture coordinate of the shader is `utc`', () => {
+    const code = STILL_FS.replace(/\/\/[^\n]*/g, '');
+    // the varying's declaration and the line that makes `utc` from it; every sample, and the cell, take `utc`
+    expect(code.match(/outTexCoord/g)).toHaveLength(2);
+    expect(code).toContain('vec2 utc = uRect.xy + outTexCoord * uRect.zw;');
   });
 });

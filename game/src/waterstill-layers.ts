@@ -5,6 +5,7 @@
 import * as Phaser from 'phaser';
 import { SWEEP, sweepAxisOf } from './painted-shine-core';
 import { type WaterField } from './waterfield';
+import { type PxRect, partOf } from './water-rects';
 import { DEFAULT_WIND } from './wind';
 import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
@@ -33,6 +34,8 @@ export interface StillUnit {
   plateKey: string;
   toneKey: string;
   shadeKey: string;
+  /** the parts of the unit the shader can write (water-rects.ts), in scene px inside the unit and disjoint; none = the whole unit (the land laid whole, or the `fullwater` hold) */
+  rects?: readonly PxRect[];
 }
 
 export class StillWater {
@@ -127,13 +130,22 @@ export class StillWater {
     this.layers.push(...this.quads({ x: 0, y: 0, w: scene.width, h: scene.height, plateKey: 'painted:ground', toneKey: TONE_KEY, shadeKey }));
   }
 
-  /** The two passes over one rectangle of the scene: the darks by MULTIPLY, the lights by ADD. */
+  /** The two passes over the unit's rectangles (the whole unit when it names none): the darks by MULTIPLY, the lights by ADD. */
   private quads(u: StillUnit): Phaser.GameObjects.Shader[] {
+    const out: Phaser.GameObjects.Shader[] = [];
+    for (const r of u.rects ?? [{ x: u.x, y: u.y, w: u.w, h: u.h }]) out.push(...this.pair(u, r));
+    return out;
+  }
+
+  /** The two passes over one rectangle of a unit: the darks by MULTIPLY, the lights by ADD. */
+  private pair(u: StillUnit, r: PxRect): Phaser.GameObjects.Shader[] {
     const { scene, scenePxPerWorld, grid: f } = this;
     const [x, y] = this.at;
     const smooth = smoothBoxOf(scene);
     // the quad's texture coordinate runs up from its bottom edge (as the textures, uploaded flipped), so a unit's share is counted from the scene's bottom: (0, 0, 1, 1) for the whole land
     const unit = [u.x / scene.width, (scene.height - u.y - u.h) / scene.height, u.w / scene.width, u.h / scene.height];
+    // the rectangle's part of the unit's own pictures (plate, tone, shadows), in their texture coordinate, y up from the unit's bottom: (0, 0, 1, 1) when it is the whole unit
+    const part = partOf(u, r);
     const make = (pass: number, blend: number, z: number): Phaser.GameObjects.Shader =>
       this.world.add
         .shader(
@@ -170,12 +182,13 @@ export class StillWater {
               set('uMarks', this.dark() && !this.speck() ? 1 : 0);
               set('uFade', this.fade);
               set('uUnit', unit);
+              set('uRect', part);
             },
           } as unknown as Phaser.Types.GameObjects.Shader.ShaderQuadConfig,
-          x + u.x / scenePxPerWorld,
-          y + u.y / scenePxPerWorld,
-          u.w / scenePxPerWorld,
-          u.h / scenePxPerWorld,
+          x + r.x / scenePxPerWorld,
+          y + r.y / scenePxPerWorld,
+          r.w / scenePxPerWorld,
+          r.h / scenePxPerWorld,
           [this.keys.field, u.shadeKey, this.keys.base, this.keys.ramp, u.plateKey, u.toneKey],
         )
         .setOrigin(0)
