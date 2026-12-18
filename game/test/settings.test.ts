@@ -29,6 +29,10 @@ describe('resolve, Auto', () => {
       expect(resolve(AUTO_SETTINGS, dev(tier, 60, 20, false, false))).toEqual({ quality: 'high', frameCap: 0 });
     }
   });
+  it('a computer on a fast 120 Hz screen is uncapped, not 120', () => {
+    expect(resolve(AUTO_SETTINGS, dev('high', 120, 4, false, false))).toEqual({ quality: 'high', frameCap: 0 });
+    expect(resolve(AUTO_SETTINGS, dev('low', 60, 40, true, false))).toEqual({ quality: 'high', frameCap: 0 });
+  });
   it('a chosen 30 stays 30 on a computer', () => {
     expect(resolve({ ...AUTO_SETTINGS, frameCap: 30 }, dev('mid', 60, 20, false, false)).frameCap).toBe(30);
   });
