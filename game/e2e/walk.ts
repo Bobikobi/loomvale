@@ -346,7 +346,7 @@ export class FreeWalk {
         }
         if (ax !== 0 || ay !== 0) await this.steer(ax, ay);
         if (Date.now() > end) {
-          throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)}`);
+          throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)} (still ${Date.now() - stillSince} ms, stuck ${stuck}, turning ${now.turning}, detours ${detours}, steering ${ax},${ay})`);
         }
         await sleep(POLL);
       }
