@@ -4,7 +4,7 @@
  * coverage; so the two quads of a unit need cover only the pixels that can leave that rule. This file is the pure reading of that: from the baked field's alpha it makes,
  * once when the field loads, the few tight rectangles of each unit, and nothing else (no engine, no texture).
  */
-import { type StillScene, smoothBoxOf } from './waterstill';
+import { STILL, STILL_CELL, type StillScene, smoothBoxOf } from './waterstill';
 
 /** A rectangle in scene px, the rows counted from the top as the pictures are. */
 export interface PxRect {
@@ -24,13 +24,16 @@ export interface WaterReach {
   cell: number;
   width: number;
   height: number;
+  /** scene pixels per effect cell (uArt) and where the cells start against the plate's pixels (STILL.grid): the shader takes a pixel's cell, and the field at that cell's centre */
+  art: number;
+  offset: readonly [number, number];
   /** scene.json water.smooth as the shader reads it (smoothBoxOf: x0, y0, x1, y1 in scene px, the rows counted from the bottom); all zero is nowhere */
   smooth: readonly [number, number, number, number];
 }
 
 /** The reach of a land from its scene data and the field's alpha. */
 export function reachOf(scene: Pick<StillScene, 'width' | 'height' | 'water'>, alpha: ArrayLike<number>, gw: number, gh: number, cell: number): WaterReach {
-  return { alpha, gw, gh, cell, width: scene.width, height: scene.height, smooth: smoothBoxOf(scene) };
+  return { alpha, gw, gh, cell, art: STILL_CELL, offset: [STILL.grid.x, STILL.grid.y], width: scene.width, height: scene.height, smooth: smoothBoxOf(scene) };
 }
 
 /** A rectangle's part of its unit's own pictures (plate, tone, shadows) in their texture coordinate, which runs up from the unit's bottom: (x, y, w, h) shares, (0, 0, 1, 1) for the whole unit. */
@@ -41,25 +44,28 @@ export function partOf(u: PxRect, r: PxRect): [number, number, number, number] {
 /** How far, in texels, the shader's 4 x 4 B-spline reaches from the texel that holds the pixel: the pixel's cell centre is in texel t, the 4 x 4 start is at t - 1 or t, so t - 2 .. t + 2. */
 const SMOOTH_REACH = 2;
 
-/**
- * The texel column a pixel's cell reads, as the shader reads it: `a = floor(x)` for the pixel's own centre, `floor(centre / cell)`, the sampler clamping to the field's edge
- * (a scene a few pixels wider than the grid reads its last texel).
- */
-export function texelColOf(r: WaterReach, px: number): number {
-  return Math.min(r.gw - 1, Math.max(0, Math.floor((px + 0.5) / r.cell)));
+/** The centre of the effect cell a scene pixel lies in, as the shader makes it (`a = floor((pos + offset) / uArt)`, `centre = (a + 0.5) * uArt`; the rows counted from the bottom). */
+function cellCentre(r: WaterReach, px: number, py: number): [number, number] {
+  const ax = Math.floor((px + 0.5 + r.offset[0]) / r.art);
+  const ay = Math.floor((r.height - py - 0.5 + r.offset[1]) / r.art);
+  return [(ax + 0.5) * r.art, (ay + 0.5) * r.art];
 }
 
-/** The texel row (counted from the top, as the field's picture is) a scene pixel row reads: the shader counts from the bottom, `floor((height - py - 0.5) / cell)`. */
+/** The texel column the pixel's cell reads: `floor(centre / cell)`, the sampler clamping to the field's edge (a scene a few pixels wider than the grid reads its last texel). */
+export function texelColOf(r: WaterReach, px: number): number {
+  return Math.min(r.gw - 1, Math.max(0, Math.floor(cellCentre(r, px, 0)[0] / r.cell)));
+}
+
+/** The texel row (counted from the top, as the field's picture is) a scene pixel row reads: the shader counts from the bottom. */
 export function texelRowOf(r: WaterReach, py: number): number {
-  const up = Math.min(r.gh - 1, Math.max(0, Math.floor((r.height - py - 0.5) / r.cell)));
+  const up = Math.min(r.gh - 1, Math.max(0, Math.floor(cellCentre(r, 0, py)[1] / r.cell)));
   return r.gh - 1 - up;
 }
 
 /** Whether the shader's smooth box holds the cell centre of this pixel (scene px, rows from the bottom). */
 export function inSmoothBox(r: WaterReach, px: number, py: number): boolean {
   const [x0, y0, x1, y1] = r.smooth;
-  const cx = Math.floor(px) + 0.5;
-  const cy = Math.floor(r.height - py - 0.5) + 0.5;
+  const [cx, cy] = cellCentre(r, px, py);
   return cx >= x0 && cx < x1 && cy >= y0 && cy < y1;
 }
 
@@ -130,10 +136,11 @@ export function unitRects(r: WaterReach, unit: PxRect, maxRects = 6, drawCost = 
         const tx = cols[i]!;
         const ty = rows[j]!;
         // a texel whose pixels may lie in the box (the box's edges are kept whole texels or not, so the test is by the texel's own pixel span, widened by a pixel)
-        const x0 = tx * r.cell - 1;
-        const x1 = (tx + 1) * r.cell + 1;
-        const yUp1 = (r.gh - ty) * r.cell + 1;
-        const yUp0 = (r.gh - 1 - ty) * r.cell - 1;
+        const slack = r.cell + r.art + Math.abs(r.offset[0]) + Math.abs(r.offset[1]);
+        const x0 = tx * r.cell - slack;
+        const x1 = (tx + 1) * r.cell + slack;
+        const yUp1 = (r.gh - ty) * r.cell + slack;
+        const yUp0 = (r.gh - 1 - ty) * r.cell - slack;
         if (x1 <= bx0 || x0 >= bx1 || yUp1 <= by0 || yUp0 >= by1) continue;
         let near = false;
         for (let dy = -SMOOTH_REACH; dy <= SMOOTH_REACH && !near; dy++) for (let dx = -SMOOTH_REACH; dx <= SMOOTH_REACH && !near; dx++) near = wet(r, tx + dx, ty + dy);

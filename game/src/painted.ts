@@ -3172,6 +3172,7 @@ export class PaintedMount {
         .catch((e: unknown) => {
           console.warn(`painted: the still water did not load (${String(e)})`);
           this.stillState = 'none';
+          this.waterReach = undefined;
         });
       return;
     }

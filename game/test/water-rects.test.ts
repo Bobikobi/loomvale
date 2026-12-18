@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, partOf, reachOf, unitRects } from '../src/water-rects';
-import { STILL_FS } from '../src/waterstill';
+import { type PxRect, canWrite, partOf, reachOf, unitRects } from '../src/water-rects';
+import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
 const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
@@ -31,8 +31,9 @@ function shaderWrites(px: number, py: number, u: PxRect): boolean {
   const [W, H] = [2483, 1792];
   const share = [u.x / W, (H - u.y - u.h) / H, u.w / W, u.h / H];
   const tc = [(px - u.x + 0.5) / u.w, (u.y + u.h - py - 0.5) / u.h]; // the quad's texture coordinate, up from its bottom
-  const a = [Math.floor((share[0]! + tc[0]! * share[2]!) * W / CELL * CELL), Math.floor((share[1]! + tc[1]! * share[3]!) * H)];
-  const centre = [a[0]! + 0.5, a[1]! + 0.5];
+  // vec2 a = floor(((uUnit.xy + utc * uUnit.zw) * uSize + offset) / uArt); vec2 centre = (a + 0.5) * uArt;
+  const a = [Math.floor(((share[0]! + tc[0]! * share[2]!) * W + STILL.grid.x) / STILL_CELL), Math.floor(((share[1]! + tc[1]! * share[3]!) * H + STILL.grid.y) / STILL_CELL)];
+  const centre = [(a[0]! + 0.5) * STILL_CELL, (a[1]! + 0.5) * STILL_CELL];
   const grid = (tx: number, ty: number): number => alpha[(fix.h - 1 - Math.min(fix.h - 1, Math.max(0, ty))) * fix.w + Math.min(fix.w - 1, Math.max(0, tx))]! / 255;
   const [x0, y0, x1, y1] = [544, 1792 - 1640, 736, 1792 - 520];
   if (centre[0]! >= x0 && centre[0]! < x1 && centre[1]! >= y0 && centre[1]! < y1) {
@@ -85,21 +86,47 @@ describe('the still water draws only where the shader can write', () => {
     for (const u of UNITS) expect(unitRects(dry, u)).toEqual([]);
   });
 
-  it('prints what the rectangles cover against the whole units', () => {
+  it('covers a small share of the valley: the rectangles against the whole units, per unit and per view of the measured scenes (printed)', () => {
     const area = (rs: PxRect[]): number => rs.reduce((s, r) => s + r.w * r.h, 0);
     const lines = UNITS.map((u, n) => `unit ${n}: ${all[n]!.length} rects, ${area(all[n]!)} of ${u.w * u.h} px (${((100 * area(all[n]!)) / (u.w * u.h)).toFixed(1)}%)`);
     // the views of the three measured scenes: a window of the camera's size (1920 x 1080 screen px at 67 art px for her, 2.28 screen px a scene px) round the scene's spot
     const win = { w: Math.round(1920 / 2.28), h: Math.round(1080 / 2.28) };
     const spots: [string, number, number][] = [['town (tile 18,3)', 1120, 160], ['camp', 800, 860], ['meadow', 925, 724]];
+    const share: Record<string, number> = {};
     for (const [name, cx, cy] of spots) {
       const v: PxRect = { x: cx - win.w / 2, y: cy - win.h / 2, w: win.w, h: win.h };
       const clip = (r: PxRect): number => Math.max(0, Math.min(r.x + r.w, v.x + v.w) - Math.max(r.x, v.x)) * Math.max(0, Math.min(r.y + r.h, v.y + v.h) - Math.max(r.y, v.y));
       const today = UNITS.reduce((s, u) => s + clip(u), 0);
       const now = all.reduce((s, rs) => s + rs.reduce((t, r) => t + clip(r), 0), 0);
+      share[name] = now / today;
       lines.push(`view ${name}: ${now.toFixed(0)} of ${today.toFixed(0)} px (${((100 * now) / today).toFixed(1)}%)`);
     }
     console.log(lines.join('\n'));
-    expect(lines.length).toBe(7);
+    const whole = UNITS.reduce((s, u) => s + u.w * u.h, 0);
+    expect(all.reduce((s, rs) => s + area(rs), 0) / whole).toBeLessThan(0.14);
+    expect(all[3]).toEqual([]);
+    expect(share['camp']!).toBeLessThan(0.3);
+    expect(share['meadow']!).toBeLessThan(0.2);
+    expect(share['town (tile 18,3)']!).toBeLessThan(0.05);
+  });
+
+  it('holds every pixel the module itself says can be written, also on a scene whose height is no multiple of the cell and a smooth box through a shore', () => {
+    const gw = 60;
+    const gh = 40;
+    const field = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if ((x - 30) ** 2 / 400 + (y - 18) ** 2 / 100 < 1 || (x > 5 && x < 12 && y > 28 && y < 36)) field[y * gw + x] = 255;
+    const odd = reachOf({ width: 237, height: 158, water: { smooth: [40, 20, 110, 90] } } as never, field, gw, gh, 4);
+    const unit = { x: 0, y: 0, w: 237, h: 158 };
+    const rects = unitRects(odd, unit);
+    let wrote = 0;
+    for (let py = 0; py < 158; py++) {
+      for (let px = 0; px < 237; px++) {
+        if (!canWrite(odd, px, py)) continue;
+        wrote++;
+        expect(rects.some((r) => inside(r, px, py))).toBe(true);
+      }
+    }
+    expect(wrote).toBeGreaterThan(1000);
   });
 
   it('maps a rectangle onto the pictures of its unit: the whole unit is (0, 0, 1, 1) exactly, a part counts its rows up from the unit bottom', () => {
@@ -110,10 +137,12 @@ describe('the still water draws only where the shader can write', () => {
     expect(partOf(u, { x: u.x + 301, y: u.y + 672, w: 100, h: 224 })).toEqual([301 / 1203, 0, 100 / 1203, 0.25]);
   });
 
-  it('reads the pictures of the unit only through the part: the one texture coordinate of the shader is `utc`', () => {
+  it('reads the pictures of the unit only through the part: every sample of the plate, tone and shadows takes `utc` or the cell, never the quad coordinate', () => {
     const code = STILL_FS.replace(/\/\/[^\n]*/g, '');
-    // the varying's declaration and the line that makes `utc` from it; every sample, and the cell, take `utc`
-    expect(code.match(/outTexCoord/g)).toHaveLength(2);
+    const args = [...code.matchAll(/texture2D\((uPlate|uTone|uShade),\s*([^,)]+)/g)].map((m) => m[2]!.trim());
+    expect(args.length).toBeGreaterThan(10);
+    for (const a of args) expect(a === 'uvCell' || a.startsWith('utc')).toBe(true);
     expect(code).toContain('vec2 utc = uRect.xy + outTexCoord * uRect.zw;');
+    expect(code.match(/outTexCoord/g)).toHaveLength(2);
   });
 });
