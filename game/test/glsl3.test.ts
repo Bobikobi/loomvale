@@ -43,6 +43,15 @@ describe('toGlsl3', () => {
     expect(needsGlsl3('#version 300 es\nvoid main() { float d = dFdx(1.0); }')).toBe(false);
   });
 
+  test('an outside name that 3.00 reserves is refused, and every other outside name is kept', () => {
+    expect(() => toGlsl3('uniform vec4 active;\nvoid main() { gl_FragColor = active; }', false)).toThrow(/active/);
+    expect(() => toGlsl3('uniform sampler2D texture;\nvoid main() { gl_FragColor = texture2D(texture, vec2(0.0)); }', false)).toThrow(/texture/);
+    const out = toGlsl3('uniform mediump vec4 uTint;\nvarying vec2 outTexCoord;\nvoid main() { vec4 smooth = uTint; gl_FragColor = smooth; }', false);
+    expect(out).toContain('uniform mediump vec4 uTint;');
+    expect(out).toContain('in vec2 outTexCoord;');
+    expect(out).toContain('vec4 smooth_ = uTint;');
+  });
+
   test('a 3.00 shader is left as it is', () => {
     const src = '#version 300 es\nprecision highp float;\nout vec4 o;\nvoid main() { o = vec4(1.0); }';
     expect(toGlsl3(src, false)).toBe(src);
@@ -58,6 +67,9 @@ describe('toGlsl3', () => {
       said++;
       const out = toGlsl3(src, f.endsWith('-vert.js'));
       expect(out, f).not.toMatch(/texture2D|textureCube|gl_FragColor|gl_FragData|\battribute\b|\bvarying\b|GL_OES_standard_derivatives/);
+      // the outside names come out as they went in (Phaser looks its uniforms and attributes up by them)
+      const names = (t: string) => [...t.matchAll(/\b(?:uniform|attribute|varying|in|out)\s+(?:(?:lowp|mediump|highp)\s+)?\w+\s+(\w+)\s*;/g)].map((m) => m[1]).filter((n) => n !== 'glsl3_FragColor');
+      expect(names(out), f).toEqual(names(src));
     }
     expect(said).toBeGreaterThan(40);
   });

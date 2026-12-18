@@ -7,7 +7,12 @@
  */
 
 /** Words free in GLSL ES 1.00 but reserved in 3.00, renamed where a shader uses them as names (Phaser's `vec4 sample`, `vec4 texture`). */
-const RESERVED_3 = ['sample', 'patch', 'subroutine', 'coherent', 'resource', 'atomic_uint', 'noperspective', 'readonly', 'writeonly', 'restrict', 'partition', 'active', 'common'];
+const RESERVED_3 = ['sample', 'patch', 'subroutine', 'coherent', 'resource', 'atomic_uint', 'noperspective', 'readonly', 'writeonly', 'restrict', 'partition', 'active', 'common', 'smooth', 'flat', 'centroid', 'layout', 'filter', 'uint', 'uvec2', 'uvec3', 'uvec4'];
+
+/** A uniform, attribute or varying is looked up by its name from the outside (Phaser's program wrapper): one named by a renamed word is refused, not silently renamed. */
+function interfaceNames(src: string): string[] {
+  return [...src.matchAll(/\b(?:uniform|attribute|varying)\s+(?:(?:lowp|mediump|highp)\s+)?\w+\s+(\w+)/g)].map((m) => m[1]!);
+}
 
 /** The fragment shader's colour output in 3.00, standing in for gl_FragColor. */
 export const FRAG_OUT = 'glsl3_FragColor';
@@ -16,6 +21,8 @@ export const FRAG_OUT = 'glsl3_FragColor';
 export function toGlsl3(src: string, vertex: boolean): string {
   if (/^\s*#version\s+300\s+es/.test(src)) return src;
   // the version line must be the first: an old one goes, the derivatives' extension line goes (core in 3.00)
+  const bad = interfaceNames(src).filter((n) => n === 'texture' || RESERVED_3.includes(n));
+  if (bad.length) throw new Error(`glsl3: a shader's outside name is a word GLSL ES 3.00 reserves (${bad.join(', ')}): renaming it would hide it from the program's lookups`);
   let s = src.replace(/^[ \t]*#version[^\n]*\n?/m, '').replace(/^[ \t]*#extension\s+GL_OES_standard_derivatives[^\n]*\n?/gm, '');
   for (const w of RESERVED_3) s = s.replace(new RegExp(`\\b${w}\\b`, 'g'), `${w}_`);
   // `texture` used as a name (not called) would hide 3.00's texture(): renamed before the 1.00 calls take that name
