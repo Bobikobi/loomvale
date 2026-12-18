@@ -8,7 +8,7 @@
  */
 import type * as Phaser from 'phaser';
 
-import { type SheetMaps, coloursOf } from './pool-casters';
+import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -43,6 +43,39 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
 }
 
 /**
+ * The same, in steps: the picture is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for the whole sheet's read (held-torch.ts spreads
+ * it over frames). The generator returns the pixels as `pixelsOf` does.
+ */
+const SLICE_PX = 8192;
+
+/** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
+export const workStage = { at: '' };
+
+function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }): Generator<void, ImageData | undefined> {
+  const w = src.width;
+  const h = src.height;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx || !w || !h) return undefined;
+  const data = new Uint8ClampedArray(w * h * 4);
+  const rows = Math.max(1, Math.floor(SLICE_PX / w));
+  try {
+    for (let y = 0; y < h; y += rows) {
+      const bh = Math.min(rows, h - y);
+      workStage.at = `read ${w}x${h} band ${y}`;
+      ctx.drawImage(src, 0, y, w, bh, 0, y, w, bh);
+      data.set(ctx.getImageData(0, y, w, bh).data, y * w * 4);
+      yield;
+    }
+  } catch {
+    return undefined;
+  }
+  return new ImageData(data, w, h);
+}
+
+/**
  * The bundle's key of a sheet a texture was copied from: a kit piece on the painted land may show a recoloured copy (its bark in the painting's colours, `bark0:`; its
  * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it.
  */
@@ -65,7 +98,7 @@ export class NormalMaps {
 
   /** the copies of a sheet shown under keys of their own (`sheetKeyOf`), each given the map as its normal data too when it comes */
   private readonly copies = new Map<string, Set<string>>();
-  private readonly img = new Map<string, HTMLImageElement>();
+  private readonly img = new Map<string, HTMLImageElement | HTMLCanvasElement>();
 
   /** Whether the sheet under `key` has a normal map at all. */
   has(key: string): boolean {
@@ -111,25 +144,63 @@ export class NormalMaps {
     return undefined;
   }
 
-  private adopt(key: string, img: HTMLImageElement, mask?: HTMLImageElement): void {
+  /** A sheet composed in the page (held-torch.ts) is never fetched: its map comes by `give`. */
+  claim(key: string): void {
+    this.asked.add(key);
+  }
+
+  /** The map of a composed sheet, made in the page. */
+  give(key: string, map: HTMLCanvasElement): void {
+    this.counts.asked++;
+    this.adopt(key, map);
+  }
+
+  /** The same, in steps (a sheet's pictures read, its alpha, its colours, each in slices) for a caller that spreads it over frames (held-torch.ts). */
+  *giveSteps(key: string, map: HTMLCanvasElement): Generator<void> {
+    this.counts.asked++;
+    yield* this.adoptSteps(key, map);
+  }
+
+  private adopt(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): void {
+    const steps = this.adoptSteps(key, img, mask);
+    while (!steps.next().done);
+  }
+
+  private *adoptSteps(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): Generator<void> {
     if (!this.textures.exists(key)) {
       this.counts.failed++;
       return;
     }
     const tex = this.textures.get(key);
     const sheet = tex.getSourceImage() as unknown as CanvasImageSource & { width: number; height: number };
-    const n = pixelsOf(img);
-    const a = pixelsOf(sheet);
+    const n = yield* pixelsSteps(img);
+    const a = yield* pixelsSteps(sheet);
     const e = mask ? pixelsOf(mask) : undefined;
     if (!n || !a || (mask && (e?.width !== a.width || e.height !== a.height))) {
       this.counts.failed++;
       return;
     }
+    workStage.at = 'alpha';
     const alpha = new Uint8Array(a.width * a.height);
-    for (let i = 0; i < alpha.length; i++) alpha[i] = a.data[i * 4 + 3]!;
+    for (let i = 0; i < alpha.length; i++) {
+      alpha[i] = a.data[i * 4 + 3]!;
+      if ((i + 1) % 262144 === 0) yield;
+    }
     // a sheet that is a light itself (a camp fire, a lamp): the pixels its mask marks show as drawn under the night's pool
     const glow = e ? maskBits(e.data, alpha.length) : undefined;
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours: coloursOf(a.data, alpha.length), glow });
+    workStage.at = 'colours';
+    const paint = coloursSteps(a.data, alpha.length);
+    let colours: SheetColours | undefined;
+    for (;;) {
+      const r = paint.next();
+      if (r.done) {
+        colours = r.value;
+        break;
+      }
+      yield;
+    }
+    workStage.at = 'ready';
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
     // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
     tex.setDataSource(img);
     this.img.set(key, img);

@@ -30,14 +30,15 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { median } from '../../game/e2e/frame-pace';
 import type { FeelLog } from './clip-gate-feel';
-import { FeelRunError, LOAD_WAIT_MS, recordFeel } from './feel-record';
+import { FeelRunError, LOAD_WAIT_MS, LoadRefused, recordFeel } from './feel-record';
+import { SCENE_NAMES } from './feel-scenes';
 import { judge, statsOf, type Outcome, type Route } from './frame-gate';
 
 export const DEFAULT_ROOT = '/mnt/data/measure-queue';
 export const DEFAULT_CAP_MB = 2048;
 export const DEFAULT_SCENES = ['town-noon'];
-/** The scenes the recorder knows; the scenes pull request widens this list. */
-export const KNOWN_SCENES: readonly string[] = ['town-noon'];
+/** The scenes the recorder knows (tools/src/feel-scenes.ts). */
+export const KNOWN_SCENES: readonly string[] = SCENE_NAMES;
 /** A frame this long is the browser stopped, not the game slow, ms. */
 export const STOPPED_FRAME_MS = 1000;
 /** A recording whose leg or wall time runs over its expected length by more than this share is thrown away. */
@@ -57,6 +58,11 @@ export interface RecordRequest {
   scene: string;
   label: string;
 }
+/** What the queue's own recorder is asked for a request: the scene rides along (a woods job that recorded the town would report the town under the woods' name), the load wait is the queue's own. */
+export function recordOptionsOf(r: RecordRequest): Parameters<typeof recordFeel>[0] {
+  return { dist: r.dist, label: r.label, scene: r.scene, loadWaitMs: 0 };
+}
+
 export interface Deps {
   record: (r: RecordRequest) => Promise<Recorded>;
   /** the 1-minute load average */
@@ -238,7 +244,7 @@ async function measureScene(deps: Deps, job: Job, root: string, scene: string, w
         } catch (err) {
           if (!(err instanceof FeelRunError)) throw err;
           // a refused load is not a failed build: the job stays queued
-          if (/loaded laptop|rose to/.test(err.message)) throw new Deferred(err.message);
+          if (err instanceof LoadRefused) throw new Deferred(err.message);
           outcome = { error: err.message };
           deps.log(`[${label}] FAILED: ${err.message}`);
           break;
@@ -449,11 +455,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   // a software renderer is no measure of a player's frames
   process.env.E2E_GPU ??= '1';
   const deps: Deps = {
-    // this recorder walks the town-noon route and no other: a scene it was not told of is refused, never recorded under another scene's name
-    record: (r) => {
-      if (r.scene !== 'town-noon') throw new Error(`the recorder has no scene "${r.scene}" yet`);
-      return recordFeel({ dist: r.dist, label: r.label, loadWaitMs: 0 });
-    },
+    record: (r) => recordFeel(recordOptionsOf(r)),
     load: () => loadavg()[0]!,
     cores: cpus().length,
     onBattery: () => discharging(),
