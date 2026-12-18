@@ -5,6 +5,7 @@ One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 ## v0.1.21 - 2026-12-18
 
 What players notice
+- The first oak can be felled from every side you can stand on. On the painted valley a tree whose foot lets her stand beside it used to answer "You cannot stand there" and stay up; it now falls (#1478).
 - A grey ground circle lies under every person on the painted valley: hers and each of the town's people, the elder, the traders and the other races. It is a plain, soft grey ellipse centred on the feet, lit by the hour (the ground's grey by day, warm at dusk, a dim blue at night), and it says nothing about race, health or a fight (#1453). The animals do not have one yet.
 - Walking along a stone face holds less. A held walk along a face used to freeze in a few places: she stepped one way, met the end of the pocket and stepped back. She now keeps the way she last stepped along a face, and a row of stone-face points leaves in one push instead of shoving her sideways (#1444, #1439). On the same 1,200 test walks the freezes went from 14 to 9.
 - Buttons are easier to hit on a phone. Taps are 48 pixels (from 44) and the action buttons in landscape are 64 pixels or more (#1436).
@@ -19,7 +20,7 @@ What creators notice
 - The drafts store and its index keep growing: her down-left diagonal, the Flow motion takes and the profile draws, the nightly uploads and the face-shove clip sheets (#1462, #1459, #1451, #1449).
 
 What changed underneath
-- kernel 0.1.21 changes no rule of play and no source of the kernel: `KERNEL_VERSION` stays 0.50.0.
+- The kernel's `KERNEL_VERSION` moves from 0.50.0 to 0.51.0: an action (gather, dig, craft, feed, kindle and the others) is now checked by the same standing rule as a position report, so a tile she may stand on is a tile she may act from (#1478). No other rule of play changes.
 - Her walk's face code and the speed work live in `game/src/walking.ts` and the painted layers: a lit meadow node, a worker-baked cover, pooled mask textures and a trimmed render path, each with counters in its pull request. The torch's sheets, its light at the drawn flame and the night pool's speed mends came with #1383, and the pool's body light written as a shader with a texel-for-texel parity test with #1464.
 - Tests and scripts: the stealth walk's route leaves a pinch between two feet by the walker's own slide, which cleared a red that had stood since v0.1.19 (#1457), and a study of her side walk's planted foot went in as proof (#1413).
 
