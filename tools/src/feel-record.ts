@@ -178,6 +178,43 @@ export interface Capture {
   t0: number;
 }
 
+/**
+ * The recorder's reader of a pose frame's first and last opaque row (her head, her sole), in sheet px, with the page's `R` and `g` in scope. Each frame key is read ONCE: the frame is drawn
+ * onto a scratch canvas kept in memory and read with one getImageData (textures.getPixelAlpha reads a pixel a call, and on a canvas texture, which a torch copy of her sheet is, each call is
+ * a readback: a scan of one frame cost 650 ms). The rows are the ones the per-pixel scan found, every second column from 0. The old per-pixel scan stays as the fallback when the batch
+ * read throws, and the throw is kept in `R.rowFault`, so the heights are today's heights and a failure shows in the log, never a silent null.
+ */
+export const ROWS_OF = `let scratch = null;
+  const scanOld = (p) => {
+    const f = p.frame, tx = g.world.textures;
+    let top = f.realHeight, bot = -1;
+    for (let y = 0; y < f.realHeight && top === f.realHeight; y++) for (let x = 0; x < f.realWidth; x += 2) if ((tx.getPixelAlpha(x, y, p.texture.key, f.name) || 0) > 0) { top = y; break; }
+    for (let y = f.realHeight - 1; y >= 0 && bot < 0; y--) for (let x = 0; x < f.realWidth; x += 2) if ((tx.getPixelAlpha(x, y, p.texture.key, f.name) || 0) > 0) { bot = y; break; }
+    return [top, bot];
+  };
+  const scanOne = (p) => {
+    const f = p.frame, w = f.realWidth, h = f.realHeight, img = f.source.image;
+    if (!scratch) scratch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    scratch.canvas.width = w; scratch.canvas.height = h;
+    scratch.clearRect(0, 0, w, h);
+    // the cut of the sheet goes where getPixelAlpha reads it: at the frame's trim offset
+    scratch.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+    const d = scratch.getImageData(0, 0, w, h).data;
+    const row = (y) => { for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 0) return true; return false; };
+    let top = h, bot = -1;
+    for (let y = 0; y < h; y++) if (row(y)) { top = y; break; }
+    for (let y = h - 1; y >= 0; y--) if (row(y)) { bot = y; break; }
+    return [top, bot];
+  };
+  const rowsOf = (p, key) => {
+    if (R.rows[key] !== undefined) return;
+    let r;
+    try { r = scanOne(p); } catch (e) { (R.rowFault = R.rowFault || []).push(key + ': ' + e); r = scanOld(p); }
+    R.rows[key] = r[0]; R.bots[key] = r[1];
+  };
+  const rowOf = (p, key) => { rowsOf(p, key); return R.rows[key]; };
+  const botOf = (p, key) => { rowsOf(p, key); return R.bots[key]; };`;
+
 /** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
 export const RECORDER = `(() => {
   const g = window.__game;
@@ -190,20 +227,7 @@ export const RECORDER = `(() => {
     if (typeof orig === 'function') gl[name] = function () { calls++; return orig.apply(this, arguments); };
   } }
   let last = 0;
-  // the first opaque row of a frame, in sheet px, read once per frame
-  const rowOf = (p, key) => {
-    if (R.rows[key] !== undefined) return R.rows[key];
-    let top = p.frame.realHeight;
-    for (let y = 0; y < p.frame.realHeight && top === p.frame.realHeight; y++) for (let x = 0; x < p.frame.realWidth; x += 2) if ((g.world.textures.getPixelAlpha(x, y, p.texture.key, p.frame.name) || 0) > 0) { top = y; break; }
-    return (R.rows[key] = top);
-  };
-  // the last opaque row of a frame, in sheet px: her sole
-  const botOf = (p, key) => {
-    if (R.bots[key] !== undefined) return R.bots[key];
-    let bot = -1;
-    for (let y = p.frame.realHeight - 1; y >= 0 && bot < 0; y--) for (let x = 0; x < p.frame.realWidth; x += 2) if ((g.world.textures.getPixelAlpha(x, y, p.texture.key, p.frame.name) || 0) > 0) { bot = y; break; }
-    return (R.bots[key] = bot);
-  };
+  ${ROWS_OF}
   const frame = (now) => {
     if (R.stop) return;
     const b = g.world.body, p = g.world.player;
