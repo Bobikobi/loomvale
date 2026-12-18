@@ -5295,7 +5295,7 @@ export class WorldScene extends Phaser.Scene {
   private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
     this.coverCounts.calls++;
     const out: (CasterCover & { key: string })[] = [];
-    const alphas = (this.frameAlpha ??= new FrameAlpha());
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
