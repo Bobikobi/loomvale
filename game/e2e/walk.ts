@@ -107,8 +107,6 @@ const IN_PAGE = `window.__walk = (() => {
         return px && py;
       });
     },
-    /** Let go once the player faces a direction. */
-    turn(dir, touch) { watch(touch, () => facing() === dir); },
     /**
      * Let go the frame the turn toward a direction has begun (the drawn facing is pending toward it, or has arrived): the tap of a keyboard player.
      * The game finishes a press after release (TurnPace), so the facing arrives with no input held. A hold until the facing has arrived is
@@ -445,7 +443,7 @@ export class FreeWalk {
     const behind = [tile[0]! - dx, tile[1]! - dy];
     if (!(await this.open(ahead))) {
       if (await this.pixelGround()) await this.faceByPage(dir);
-      else await this.holdTurn(dir, what);
+      else await this.tapTurn(dir, what);
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
       await this.holdTo(tile, `the tile facing ${what}`);
@@ -506,18 +504,6 @@ export class FreeWalk {
     await this.page.eval(
       `(() => { const r = window.__game.world.room; const o = r && r.ready && !r.leaving ? r : window.__game.session; o.facing = ${JSON.stringify(dir)}; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))); })()`,
     );
-  }
-
-  /** Hold a direction until the player faces it, the page letting go on that frame; a wall stops the body there. */
-  private async holdTurn(dir: Dir, what: string): Promise<void> {
-    await this.page.eval(`window.__walk.turn(${JSON.stringify(dir)}, ${this.touch})`);
-    const [x, y] = VEC[dir];
-    await this.steer(x, y);
-    try {
-      await this.page.waitFor('window.__walk.done()', `the turn toward ${what}`, 3000, false);
-    } finally {
-      await this.release();
-    }
   }
 
   /** Whether the walk may enter a tile, by the world's own rule. */
