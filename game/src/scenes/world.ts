@@ -5115,6 +5115,8 @@ export class WorldScene extends Phaser.Scene {
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');
       this.pool.noGlass = app.painted.hold.has('noglass');
+      this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
+      this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
       this.pool.artMap = app.painted.hold.has('poolart');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);

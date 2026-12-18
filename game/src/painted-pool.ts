@@ -20,11 +20,12 @@
 import * as Phaser from 'phaser';
 
 import { sunKey } from './cast';
+import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, casterTexel, contactFeet, glassTexel, warmerTexel, contactGrid, coverCaster, glowTexel, type HerShade, herShade, kneeTexel, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -41,6 +42,8 @@ const HER_KEY = 'fx-pool-her';
 /** One light: its pool's centre on the ground, world units (whole art pixels), and its kind (a row of PAINTED_LIGHTS). */
 /** The light a body drawn at its own colours shows them by (PoolCaster.drawn). */
 const WHITE: readonly number[] = [1, 1, 1];
+/** the first GPU body fills of a run compared with the CPU's (drawn) before the GPU's are taken as they come; the first fill of each kind is compared too (gpuKinds) */
+const GPU_CHECKS = 3;
 
 export interface PoolLight {
   x: number;
@@ -291,7 +294,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0 };
+  readonly counters = { redraw: 0, crop: 0, tint: 0, resize: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -320,6 +323,23 @@ export class PaintedPool {
   noRim = false;
   /** hold=noglass: a lamp's lit glass shows as any surface by night, the before of the glass pairs (a measure's lever) */
   noGlass = false;
+  /**
+   * a measure's lever (`hold=gpubody`): bodies lit by the GPU body light (gpu-body-light.ts) and read back. Off by default: the readback waits for the GPU, about
+   * 4-5 ms a body, so the town at night costs 40.0 ms of caster time a frame against the CPU's 18.3 (DECISIONS 2026-12-18). Kept for the in-context draw that follows.
+   */
+  gpuBodyOn = false;
+  /** a measure's lever (`hold=gpucheck`): every GPU fill compared with the CPU's (drawn), the tally in `gpuParity` */
+  gpuCheckAll = false;
+  /** the GPU body light, once asked for; why the pool went back to the CPU for good, once it has */
+  private gpuBody?: GpuBodyLight;
+  gpuBodyOff = '';
+  /** the GPU fills compared with the CPU's so far, and the tally of those compares */
+  private gpuChecked = 0;
+  /** the kinds of fill (gpuKindOf: rim, flame, glass, shade kept, grade, own light, window) already checked: the first fill of each new kind is checked too */
+  private readonly gpuKinds = new Set<string>();
+  readonly gpuParity = { fills: 0, compared: 0, maxDiff: 0, over2: 0, cpuOnly: 0, gpuOnly: 0, covered: 0 };
+  /** the evening's grade the bodies' knee reads this frame (its row: the GPU body light reads the row, the CPU its `top`) */
+  private gradeRow?: GradeRow;
   /** the light map at art resolution, as it was drawn before night-pool-smooth (each art px a square block of screen px): a measure's lever only, `hold=poolart`, for the cost of the smooth draw */
   artMap = false;
   /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
@@ -604,6 +624,7 @@ export class PaintedPool {
       const luts = this.lutsFor(this.lutHeld, gains);
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
+      this.gradeRow = top ? world.grade : undefined;
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
       const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
@@ -1053,46 +1074,39 @@ export class PaintedPool {
     }
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
     const ready = readyLights(r, lights, cs.post === true, cs.piece);
+    // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
+    const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);
+    if (gpu && !gpu.check) {
+      this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
+      // what stands in front keeps the ground's light: the GPU lit the whole body, the mask after the covers takes those texels out
+      const out = ct.u32;
+      // the canvas may be larger than this raster (it is kept for a larger one): nothing of an earlier fill stays outside it
+      out.fill(0);
+      const src = new Uint32Array(gpu.px.buffer, gpu.px.byteOffset, r.w * r.h);
+      for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) out[j * ct.w + i] = r.mask[j * r.w + i] ? src[j * r.w + i]! : 0;
+      ct.tex.getContext().putImageData(ct.img, 0, 0);
+      ct.tex.refresh();
+      return ct;
+    }
     const body = (this.bodyLight = lightBody(r, ready, this.bodyLight));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
     // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
     const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
-    if (cs.covers?.length) this.counters.covered += coverCaster(r, cs.covers, ART, landOx, landOy);
-    ct.coveredAt = place;
-    if (baseKey !== undefined) {
-      const n = r.w * r.h;
-      if (!ct.covered || ct.covered.length < n) ct.covered = new Uint8Array(Math.max(n, r.mask.length));
-      ct.covered.set(r.mask.subarray(0, n));
-      ct.coveredBase = `${baseKey};${lightsKey}`;
-    } else ct.coveredBase = undefined;
+    // a check counts the texels the covers take off a piece's rim: the CPU leaves the rim clear, so the GPU's own texels are the covers' less those
+    const pre = gpu && rim && cs.covers?.length ? r.mask.slice(0, r.w * r.h) : undefined;
+    let gone = this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
+    if (pre) for (let k = 0; k < pre.length; k++) if (pre[k] && !r.mask[k] && rim![k]) gone--;
     const out = ct.u32;
     out.fill(0);
     const n = lights.length;
     // her shadow on a body standing in it: the share each light keeps per texel (pool-casters.ts bodyKeep)
     const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
-    let glow: number | undefined;
-    for (let j = 0; j < r.h; j++) {
-      for (let i = 0; i < r.w; i++) {
-        const k = j * r.w + i;
-        if (!r.mask[k] || rim?.[k]) continue;
-        // a flame's pixel shows as drawn, held under white as the rest
-        let t: number;
-        if (r.glow?.[k]) t = glow ??= glowTexel(base, PAINTED_POOL.passes);
-        else {
-          t = casterTexel(body.share[k]!, body.levels, n, luts, LUT_MAX, k * n, keep);
-          // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
-          if (lit && r.glass![k]) {
-            const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, PAINTED_POOL.passes, r.glass![k] === 2);
-            t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, LIFT);
-          }
-        }
-        out[j * ct.w + i] = r.c ? kneeTexel(t, r.c, k * 3, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top) : t;
-      }
-    }
+    bodyTexels(r, body, luts, LUT_MAX, base, cs.drawn ? WHITE : base, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, ct.w);
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
+    if (gpu) this.gpuBodyCheck(gpu.px, r, out, ct.w, gone);
     return ct;
   }
 
@@ -1125,7 +1139,91 @@ export class PaintedPool {
     return out;
   }
 
+  /**
+   * What stands in front of a body taken out of its mask (coverCaster: it keeps the ground's light), and the covered mask kept for a steady piece (`baseKey`), so a
+   * later frame whose covers and lights are the same can be read without laying it again. How many texels the covers took.
+   */
+  private coverBody(ct: CasterTex, r: CasterRaster, cs: PoolCaster, place: string, lightsKey: string, landOx: number, landOy: number, baseKey: string | undefined): number {
+    const gone = cs.covers?.length ? coverCaster(r, cs.covers, ART, landOx, landOy) : 0;
+    this.counters.covered += gone;
+    ct.coveredAt = place;
+    if (baseKey !== undefined) {
+      const n = r.w * r.h;
+      if (!ct.covered || ct.covered.length < n) ct.covered = new Uint8Array(Math.max(n, r.mask.length));
+      ct.covered.set(r.mask.subarray(0, n));
+      ct.coveredBase = `${baseKey};${lightsKey}`;
+    } else ct.coveredBase = undefined;
+    return gone;
+  }
+
+  /**
+   * The body's texels from the GPU body light (gpu-body-light.ts), or undefined where the CPU fills it: the lever off (no `hold=gpubody`), no WebGL2 or float targets, a lost
+   * context, a failed check, a throw or more lights than the shader takes. `check` is set while the GPU's texels are only compared with the CPU's (GPU_CHECKS first fills,
+   * every fill under `hold=gpucheck`).
+   */
+  private gpuBodyFill(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], n: number, luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[]): { px: Uint8Array; check: boolean } | undefined {
+    if (!this.gpuBodyOn || this.gpuBodyOff) return undefined;
+    try {
+      this.gpuBody ??= new GpuBodyLight();
+      if (this.gpuBody.lost) throw new Error('gpu body light: context lost');
+      // a lamp's lit glass and her shade's keep as the CPU fill reads them (the keep before the covers: the texels the covers take keep nothing the mask shows)
+      const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
+      const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
+      const grade = top && this.gradeRow ? { row: this.gradeRow, top } : undefined;
+      const t0 = performance.now();
+      const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : base, PAINTED_POOL.passes, ART, landOx, landOy, grade, {
+        rim: cs.maps.full === true && !this.noRim,
+        glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
+        poolBase: base,
+        keep,
+      });
+      if (!px) return undefined;
+      this.counters.gpuFill++;
+      this.counters.gpuMs += performance.now() - t0;
+      const kind = [
+        cs.maps.full && !this.noRim ? 'rim' : '',
+        cs.maps.glow ? 'flame' : '',
+        ownAt >= 0 ? 'glass' : '',
+        keep ? 'keep' : '',
+        grade ? 'grade' : '',
+        ready.some((l) => l.own && !l.base) ? 'own' : '',
+        ready.some((l) => l.own && l.base) ? 'window' : '',
+      ].join(',');
+      const check = this.gpuCheckAll || this.gpuChecked < GPU_CHECKS || !this.gpuKinds.has(kind);
+      if (check) this.gpuKinds.add(kind);
+      return { px, check };
+    } catch (e) {
+      this.gpuBodyOff = String(e);
+      this.gpuBody?.dispose();
+      this.gpuBody = undefined;
+      console.warn('the night pool lights bodies on the CPU:', this.gpuBodyOff);
+      return undefined;
+    }
+  }
+
+  /** A GPU fill checked against the CPU's texels (drawn): the texels both lit within 2 levels, none the CPU lit and the GPU left clear, the GPU's own the covers' (less the rim's), else the GPU is left for good. */
+  private gpuBodyCheck(px: Uint8Array, r: CasterRaster, out: Uint32Array, stride: number, gone: number): void {
+    const c = compareTexels(px, r.w, r.h, out, stride);
+    const g = this.gpuParity;
+    g.fills++;
+    g.compared += c.compared;
+    g.maxDiff = Math.max(g.maxDiff, c.maxDiff);
+    g.over2 += c.over2;
+    g.cpuOnly += c.cpuOnly;
+    g.gpuOnly += c.gpuOnly;
+    g.covered += gone;
+    this.gpuChecked++;
+    if (c.over2 > 0 || c.cpuOnly > 0 || c.gpuOnly !== gone) {
+      this.gpuBodyOff = `a check failed: max diff ${c.maxDiff}, ${c.over2} over 2, ${c.cpuOnly} CPU only, ${c.gpuOnly} GPU only for ${gone} covered`;
+      console.warn('the night pool lights bodies on the CPU:', this.gpuBodyOff);
+      this.gpuBody?.dispose();
+      this.gpuBody = undefined;
+    }
+  }
+
   destroy(): void {
+    this.gpuBody?.dispose();
+    this.gpuBody = undefined;
     for (const img of this.images) img.destroy();
     this.images = [];
     this.map?.destroy();
