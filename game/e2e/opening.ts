@@ -361,6 +361,38 @@ class Player {
     return this.page.eval<number>(`__e2e.player().bag[${JSON.stringify(item)}] ?? 0`);
   }
 
+  /** The bag's free places as the HUD's chip shows them ("used / places"). */
+  async bagRoom(): Promise<{ free: number; text: string }> {
+    const text = await this.page.eval<string>(`document.querySelector('[data-load] .load-count')?.textContent ?? ''`);
+    const [used, places] = text.split('/').map((n) => Number(n.trim()));
+    if (!Number.isFinite(used) || !Number.isFinite(places)) throw new Error(`the bag's count could not be read from the HUD: "${text}"`);
+    return { free: places! - used!, text };
+  }
+
+  /**
+   * Makes room the way a player does, through the bag window: puts pottery shards down, one press each, until `need` places are
+   * free (a dig for a whole bowl can leave seven of them, and the grove's mushrooms then have no place: the phone run on a GPU, 19.12).
+   * No state is edited; with nothing to put down the run says so.
+   */
+  async makeRoom(need: number, what: string): Promise<void> {
+    const junk = 'core/pottery-shard';
+    if ((await this.bagRoom()).free >= need) return;
+    if (this.touch) await this.page.tap('.tbtn.bag');
+    else await this.page.press('KeyI');
+    try {
+      for (let drops = 0; (await this.bagRoom()).free < need; drops++) {
+        const have = await this.bag(junk);
+        if (have < 1 || drops > 40) throw new Error(`no room for ${what} (bag ${(await this.bagRoom()).text}) and no pottery shard to put down: ${JSON.stringify(await this.page.eval('__e2e.player().bag'))}`);
+        await this.page.tap(`.kit-cell[data-item="${junk}"]`);
+        await this.page.tapWhere(`document.querySelector('[data-drop="${junk}"]')`, 'Put down');
+        await this.page.waitFor(`(__e2e.player().bag[${JSON.stringify(junk)}] ?? 0) < ${have}`, 'a shard put down', 5000);
+      }
+    } finally {
+      await this.page.press('Escape');
+    }
+    console.log(`[${this.name}] made room for ${what}: bag ${(await this.bagRoom()).text}`);
+  }
+
   private levelUpSeen = false;
 
   async snap(label: string): Promise<void> {
@@ -742,6 +774,17 @@ class Player {
   }
 
   /** Gathers from a resource's nodes until the bag holds `want` of its item. */
+  /**
+   * The game's own answer to the press about to be made: the check the HUD makes before it sends a gather (ui.ts `gather`) is asked
+   * first, and a refusal is the failure, in the game's words with the bag beside it, not a work that "never started" three seconds later.
+   */
+  async expectAccepted(node: string): Promise<void> {
+    const why = await this.page.eval<string | null>(`(() => { const s = __game.session; return s.check({ t: 'gather', node: ${JSON.stringify(node)}, at: s.pos }) ?? null; })()`);
+    if (!why) return;
+    const bag = await this.page.eval<unknown>('__e2e.player().bag');
+    throw new Error(`${node} refused the press: "${why}" (bag ${(await this.bagRoom()).text}, ${JSON.stringify(bag)})`);
+  }
+
   async gather(source: string, item: string, want: number): Promise<void> {
     // a node another unit emptied needs its respawn: wait it out (up to 90 s of game time) on a slow machine
     const deadline = Date.now() + 150_000;
@@ -757,6 +800,7 @@ class Player {
         await this.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
         // a tree is felled, anything else gathered: the prompt must say which
         await this.expectPrompt(source === 'core/oak-trees' ? /^Fell tree/ : /^Gather /, n.id);
+        await this.expectAccepted(n.id);
         await this.a();
         await this.watchWork(n.id);
         await this.idle(`gathering ${n.id}`);
@@ -1353,6 +1397,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await me.gather('core/wild-herbs', 'core/herb', 2);
         if ((await me.bag('core/mushroom')) < 2) {
           // the grove opens its mushrooms at 17:00: the player waits beside it, and the wait counts
+          await me.makeRoom(1, 'the grove\'s mushrooms');
           await me.walkPastDusk(await page.eval<Rect>(`__e2e.slot('core/forest-mushrooms')`), 'the grove');
           await page.waitFor('__e2e.hour() >= 17 || __e2e.hour() < 5', 'the grove to cool at 17:00', 300_000);
           await me.gather('core/forest-mushrooms', 'core/mushroom', 2);
