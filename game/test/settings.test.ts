@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Device } from '../src/device';
 import { AUTO_SETTINGS, SETTINGS_KEY, readSettings, resolve, richOf, writeSettings, type Settings } from '../src/settings';
 
-const dev = (tier: Device['tier'], refreshHz = 60, p95 = 0, headless = false): Device => ({ tier, headless, refreshHz, p50: p95 / 2, p95 });
+const dev = (tier: Device['tier'], refreshHz = 60, p95 = 0, headless = false, phone = true): Device => ({ tier, headless, phone, refreshHz, p50: p95 / 2, p95 });
 const mem = (): { store: Record<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void } => {
   const store: Record<string, string> = {};
   return { store, getItem: (k) => store[k] ?? null, setItem: (k, v) => void (store[k] = v) };
@@ -20,10 +20,17 @@ describe('resolve, Auto', () => {
   it('mid tier gives medium and 60', () => {
     expect(resolve(AUTO_SETTINGS, dev('mid', 120, 3))).toEqual({ quality: 'medium', frameCap: 60 });
   });
-  it('low tier gives low and 30 only when p95 passes 16 ms', () => {
-    expect(resolve(AUTO_SETTINGS, dev('low', 60, 20))).toEqual({ quality: 'low', frameCap: 30 });
-    expect(resolve(AUTO_SETTINGS, dev('low', 60, 12))).toEqual({ quality: 'low', frameCap: 60 });
+  it('a low phone gets low and 60, never 30, even with a slow p95', () => {
+    expect(resolve(AUTO_SETTINGS, dev('low', 60, 20))).toEqual({ quality: 'low', frameCap: 60 });
     expect(resolve(AUTO_SETTINGS, dev('low', 60, 0)).frameCap).toBe(60);
+  });
+  it('a computer gets high and no cap on every tier', () => {
+    for (const tier of ['high', 'mid', 'low'] as const) {
+      expect(resolve(AUTO_SETTINGS, dev(tier, 60, 20, false, false))).toEqual({ quality: 'high', frameCap: 0 });
+    }
+  });
+  it('a chosen 30 stays 30 on a computer', () => {
+    expect(resolve({ ...AUTO_SETTINGS, frameCap: 30 }, dev('mid', 60, 20, false, false)).frameCap).toBe(30);
   });
 });
 

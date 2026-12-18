@@ -7048,3 +7048,8 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Result:** parity holds: town 22:30, 749 fills, 1.97 M texels, max diff 1, 0 over 2; camp 22:30 max diff 0; GPU-only texels equal the covers less their rim (174,375). Speed fails: caster time per frame, town 18.3 ms CPU against 40.0 GPU, camp 5.3 against 36.7.
 - **Why (proven):** `readPixels` waits for the GPU, about 4-5 ms a body. The spike's earlier "13.1 / 17.7 ms" was timed before the readback.
 - **Retry when:** the light is drawn in the game's own WebGL2 context with no readback (the manager's ruling: B1 the context, B2 the draw). A light read a frame late is a look change, not taken. Opus 5.5.
+
+## 2026-12-18 ✅ Auto gives a computer full quality and no frame cap; the automatic 30 is gone (owner, 18.12)
+- **Owner 18.12:** "מאשר המלצה": on any computer or laptop Auto gives full quality and no cap; automatic lowering stays only on phones. **Owner 16.12:** "I do not approve a move to a steady 30. 60 is the minimum; weak devices are not considered for now."
+- **Built:** `Device.phone` (primary pointer coarse, as the title and touch UI already read it). A computer resolves to high and cap 0; a phone keeps its tier preset and 60 (120 on a fast high tier). Auto never resolves to 30; `LOW_P95_MS` is removed. A chosen 30 stays 30.
+- **Retry when:** a weak computer is measured to fall under 60 and the owner asks for a floor. Model: Sonnet 5.5 (fix desk).
