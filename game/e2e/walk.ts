@@ -38,7 +38,7 @@ const STUCK_FRAMES = 3;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
 /**
- * How long (ms) the feet stand still, the nudge already tried, before the walk steers round what holds them, as a player does: by the route the game's own
+ * How long (ms) the feet gain no ground toward the tile (the facing may be turning meanwhile), before the walk steers round what holds them, as a player does: by the route the game's own
  * `boxRoute` finds from the feet to the tile over the round blockers near them (two props closer than her foot are a wall, so a straight column through
  * them is not a way: the stealth run's column 13 above the herb, DECISIONS 2026-12-16 on the trunk slide).
  */
@@ -293,10 +293,20 @@ export class FreeWalk {
     let stillSince = Date.now();
     let stillFrom = 0;
     let detours = 0;
+    // the nearest the feet have come to the tile's middle, and since when: a walk that gains no ground for DETOUR_MS is steered round, whatever the facing is doing
+    let nearest = Infinity;
+    let gainedAt = Date.now();
+    let gainedFrame = 0;
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         const [fx, fy] = now.feet;
+        const gap = Math.hypot(tx - fx, ty - fy);
+        if (gap < nearest - 0.5) {
+          nearest = gap;
+          gainedAt = Date.now();
+          gainedFrame = now.drawn;
+        }
         const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
         if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
@@ -336,11 +346,14 @@ export class FreeWalk {
           if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
         }
         // the nudge was not enough: steer round what holds the feet, at most twice a walk, and take the way the walk's own steering then goes on from
-        if (stuck && !now.turning && detours < 2 && Date.now() - stillSince > DETOUR_MS) {
+        if (detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
           detours++;
+          gainedAt = Date.now();
           if (await this.detour(tile, end)) {
             last = undefined;
             stillSince = Date.now();
+            nearest = Infinity;
+            gainedFrame = now.drawn;
             continue;
           }
         }
