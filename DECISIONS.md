@@ -7053,3 +7053,8 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Chosen:** one worker fetches the six pictures and draws copy and map by the same steps (`torch-compose.ts`); the page lays the bytes a row a step. A cover's alpha is cut from the sheet's alpha already read. Without a worker, today's steps (`hold=notorchworker`).
 - **Tried and dropped:** a canvas kept on the card: each texture upload then waited 5-23 ms.
 - **Left:** the texture upload (`addCanvas`) is 6-16 ms for the largest sheets, before the measured leg. **Retry when:** an ImageBitmap upload is measured pixel-equal. Model: Opus 5.5.
+
+## 2026-12-18 ✅ An action is checked by the standing rule of a position report: a place she may stand is a place she may act from (kernel 0.51.0, fix desk)
+
+The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
+`checkAt` now takes `walkableFor(b, true)` for all its callers (gather, dig, craft, feed, kindle, board, shops, quests, camps, visit, packs, dress, hunt checks): none stands on the tile it acts on, and the fire's own tile, landing, throws and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
