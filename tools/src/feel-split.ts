@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FeelLog } from './clip-gate-feel';
-import { FeelRunError, recordFeel } from './feel-record';
+import { FeelRunError, LoadRefused, recordFeel } from './feel-record';
 
 export interface Variant {
   id: string;
@@ -149,7 +149,7 @@ export function layersOf(rows: readonly Sum[], scene: string): LayerScene | unde
   const out: LayerRow[] = [];
   for (const v of new Set(rows.filter((r) => r.scene === scene && r.variant.startsWith('hold=')).map((r) => r.variant))) {
     const r = of(v), c = med(r.map(mcycles)), mhz = med(r.map((x) => x.gpu_mhz_p50));
-    out.push({ variant: v, runs: r.length, ms: bG - med(r.map((x) => x.gpu_p50)), mcycles: bC - c, share: (bC - c) / bC, mhz, clockWithin5: Math.abs(mhz - bMhz) / bMhz <= 0.05, main_ms: bM - med(r.map((x) => x.main_p50)), draws: bD - med(r.map((x) => x.draws_p50)), real: bC - c > spread });
+    out.push({ variant: v, runs: r.length, ms: bG - med(r.map((x) => x.gpu_p50)), mcycles: bC - c, share: (bC - c) / bC, mhz, clockWithin5: Math.abs(mhz - bMhz) / bMhz <= 0.05, main_ms: bM - med(r.map((x) => x.main_p50)), draws: bD - med(r.map((x) => x.draws_p50)), real: base.length >= 3 && bC - c > spread });
   }
   out.sort((a, b) => b.mcycles - a.mcycles);
   const covered = out.filter((x) => x.real).reduce((a, x) => a + x.mcycles, 0);
@@ -160,7 +160,7 @@ export function layerLines(l: LayerScene): string[] {
   const b = l.base;
   const lines = [`### ${l.scene}: base GPU p50 ${b.gpu_ms.toFixed(1)} ms at ${b.mhz.toFixed(0)} MHz = ${b.mcycles.toFixed(1)} Mcycles a frame (${b.runs} runs, +-${b.spread.toFixed(1)}), main p50 ${b.main_ms.toFixed(1)} ms, ${b.draws.toFixed(0)} draws`,
     '| rank | lever | runs | GPU ms saved | Mcycles saved | share | clock MHz | main ms saved | draws saved | verdict |', '|---|---|---|---|---|---|---|---|---|---|'];
-  l.rows.forEach((x, i) => lines.push(`| ${i + 1} | ${x.variant} | ${x.runs} | ${x.ms.toFixed(2)} | ${x.mcycles.toFixed(2)} | ${(x.share * 100).toFixed(0)}% | ${x.mhz.toFixed(0)} (${x.clockWithin5 ? 'within 5% of base' : `${x.mhz < b.mhz ? 'below' : 'above'} base: the ms understate or overstate`}) | ${x.main_ms.toFixed(2)} | ${x.draws.toFixed(0)} | ${x.real ? 'measured' : `inside the base spread (+-${b.spread.toFixed(1)}): not shown to cost`} |`));
+  l.rows.forEach((x, i) => lines.push(`| ${i + 1} | ${x.variant} | ${x.runs} | ${x.ms.toFixed(2)} | ${x.mcycles.toFixed(2)} | ${(x.share * 100).toFixed(0)}% | ${x.mhz.toFixed(0)} (${x.clockWithin5 ? 'within 5% of base' : `${x.mhz < b.mhz ? 'below' : 'above'} base: the ms understate or overstate`}) | ${x.main_ms.toFixed(2)} | ${x.draws.toFixed(0)} | ${x.real ? 'measured' : (b.runs < 3 ? 'fewer than 3 base runs: an indication, not summed' : `inside the base spread (+-${b.spread.toFixed(1)}): not shown to cost`)} |`));
   lines.push(`Sum of the levers above the spread ${l.covered.toFixed(1)} of ${b.mcycles.toFixed(1)} Mcycles (${((l.covered / b.mcycles) * 100).toFixed(0)}%). NOT COVERED BY A LEVER (ground, dark frame, night gain, the rest): ${l.leftover.toFixed(1)} Mcycles (${((l.leftover / b.mcycles) * 100).toFixed(0)}%), about ${(l.leftover / (b.mhz / 1000)).toFixed(1)} ms at the base clock. Levers can overlap, so the sum is an upper bound of what they cover and the leftover a lower bound (a negative leftover means they overlap).`);
   return lines;
 }
@@ -220,7 +220,12 @@ async function main(argv: readonly string[]): Promise<number> {
   for (const j of jobs) {
     const tag = `${j.scene}__${j.variant.id.replace(/[^a-z0-9.=-]/gi, '_')}__r${j.run}`;
     const file = join(out, `${tag}.json`);
-    if (existsSync(file)) continue;
+    if (existsSync(file)) {
+      // a run of another build must not stand in for this one: its json names the dist it was taken on
+      const was = (JSON.parse(readFileSync(file, 'utf8')) as { log?: { meta?: { dist?: string } } }).log?.meta?.dist;
+      if (was && was !== resolve(a.dist)) { console.error(`bad use: ${tag} was taken on ${was}, not on ${resolve(a.dist)}: use a new --out`); return 2; }
+      continue;
+    }
     if (a.until && Date.now() / 1000 > a.until) { console.log(`not started, past --until: ${tag}`); continue; }
     delete process.env.E2E_UNCAPPED;
     if (j.variant.uncapped) process.env.E2E_UNCAPPED = '1';
@@ -233,7 +238,7 @@ async function main(argv: readonly string[]): Promise<number> {
     } catch (err) {
       if (!(err instanceof FeelRunError)) throw err;
       console.log(`VOID ${tag}: ${err.message.split('\n')[0]}`);
-      code = code || 0;
+      if (!(err instanceof LoadRefused)) code = 3; // a refusal for load is retaken by running again; a browser or route fault is not
     }
   }
   return code;

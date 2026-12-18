@@ -74,6 +74,11 @@ describe('feel:split figures', () => {
     expect(l.covered).toBeCloseTo(13, 5);
     expect(l.leftover).toBeCloseTo(7, 5);
   });
+  it('layersOf calls nothing measured on fewer than 3 base runs', () => {
+    const l = layersOf([sum('a', 'base', 1, 20, 1000), sum('a', 'hold=nofog', 1, 10, 1000)], 'a')!;
+    expect(l.rows[0]!.real).toBe(false);
+    expect(l.covered).toBe(0);
+  });
   it('layersOf says nothing for a scene without a base, and the table lists every scene and variant', () => {
     expect(layersOf([sum('a', 'hold=nofog', 1, 10, 1000)], 'a')).toBeUndefined();
     const t = tableOf([sum('a', 'base', 1, 10, 1000), sum('a', 'base', 2, 12, 1000), sum('b', 'base', 1, 10, 1000)]);

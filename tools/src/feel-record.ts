@@ -521,7 +521,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     await sleep(WARMUP_MS);
     await clearWindows(page, walk);
     // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
-    if (!mayRecord(loadavg()[0]!, o)) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over ${limit}, during the setup: not measured`);
+    const loadAtStart = loadavg()[0]!;
+    if (!mayRecord(loadAtStart, o)) throw new LoadRefused(`the 1-minute load rose to ${loadAtStart.toFixed(2)}, over ${limit}, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
     // the clocks are an INFO table: a page that will not take them (a build with other names) loses the table, never the run
@@ -536,7 +537,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     await page.eval(RECORDER);
     // the clocks hold the steps since they were put on: the recorder's frames start here, so the clocks' do too
-    if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0), 1)');
+    if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0, window.__b6.gpu && (window.__b6.gpu.length = 0)), 1)');
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
     const crossLegs: string[] = [];
@@ -587,7 +588,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
     // what the page resolved: the quality and cap in force, the screen's rate, the canvas's size and Phaser's own frame limit (a stored setting that the page overrode shows here)
     const effective = await page.eval<Record<string, unknown>>(`(() => { const a = window.__game, p = a.perf, c = document.querySelector('canvas'); return { effective: p && p.effective, refresh_hz: p && p.device && p.device.refreshHz, tier: p && p.device && p.device.tier, device_ratio: window.devicePixelRatio, canvas: c ? [c.width, c.height] : null, loop_fps_limit: a.game && a.game.loop && a.game.loop.fpsLimit }; })()`);
-    const load = Math.max(load1, loadavg()[0]!);
+    // the load that counts is the one the leg started in: the 1-minute average at the leg's end holds the run's own browser, which a quiet laptop would also show
+    const load = Math.max(load1, loadAtStart);
     const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name, power: powerSource() });
     const fault = scene.route === 'cross' ? crossFault(log, scene.leg_ms, log.pace_art_px_per_s, crossLegs) : routeFault(log, pick.route, scene.leg_ms);
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
