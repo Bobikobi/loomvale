@@ -51,6 +51,9 @@ async function until(page: Pick<Page, 'eval'>, js: string, what: string): Promis
   throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: ${what}`);
 }
 
+/** What the scene holds now: its display objects (all, shown), each queue of the painted page's busy sum and whether each standing job is out. */
+export const CENSUS = `(() => { const w = window.__game.world, P = window.__painted, l = w.children.list; return JSON.stringify({ kids: l.length, shown: l.filter((c) => c.visible).length, alpha: P.alphaQueue.length, shade: P.shadeQueue.length, later: P.laterQ.length, band: P.bandJobs.size, jobs: ['alphaJob', 'standingJob', 'standingStale', 'windJob', 'coverJob', 'fogNoiseJob'].map((k) => (P[k] ? 1 : 0)).join('') }); })()`;
+
 /** The page's queues (workers, uploads, the lazy pictures) drained: a beat of real time and one step at a time, up to `DRAIN_STEPS`, returning the steps taken. A queue that does not empty does not fail the run: its work goes on in the frames. */
 export const DRAIN_STEPS = 60;
 /** a queue that has not gone down for this many steps in a row is a standing one (a job the page keeps for its life), not a backlog: waiting longer only costs minutes */
@@ -129,6 +132,8 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       lap('drain', await drain(page));
       await step(page, o.warmSteps ?? WARM_STEPS);
       lap('warm', o.warmSteps ?? WARM_STEPS);
+      // what stands in the page after the warm-up, printed so two runs whose counts differ can be told apart by what they hold
+      phases.push(`census ${await page.eval<string>(CENSUS)}`);
       await page.eval(RECORDER);
       await step(page, o.frames + 2);
       const cap = await page.eval<Capture>(READ);
