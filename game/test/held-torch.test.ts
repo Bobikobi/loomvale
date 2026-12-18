@@ -141,7 +141,13 @@ describe('the torch in her hand', () => {
       expect(added.size).toBe(0);
       const n = W * 7 * H;
       fake.onmessage!({ data: { id: ask.id, key, copy: new Uint8ClampedArray(n * 4), cw: W * 7, ch: H, count: 7, alpha: new Uint8Array(n), map: new Uint8ClampedArray(n), nw: (W * 7) / 2, nh: H / 2 } });
+      // while its bytes are being laid the sheet is not asked of the worker again, and a sheet shown meanwhile is laid at once, not drawn here
+      const asked = posted.length;
+      torch.torchAhead(textures, sprites, maps, 'skeleton');
+      expect(posted.length).toBe(asked);
+      expect(torch.torchCopy(textures, sprites, maps, key)).toBe(`torch:${key}`);
       for (let i = 0; i < 5; i++) torch.torchPump(1000);
+      expect(posted.length).toBe(asked);
       expect([...added.keys()]).toEqual([`torch:${key}`]);
       expect(given).toEqual([`torch:${key}`]);
     });

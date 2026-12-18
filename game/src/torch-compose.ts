@@ -18,7 +18,6 @@ interface Piece {
   flame: number[];
 }
 
-
 export const PIECES = data.pieces as Readonly<Record<string, Piece>>;
 const SHEETS = data.sheets as unknown as Readonly<Record<string, readonly (readonly number[])[] | null>>;
 /** by sheet and frame: the old swinging hand a walking frame still shows under the cut, rubbed out (left, top, right, bottom, inclusive) */

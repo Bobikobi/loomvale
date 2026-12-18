@@ -109,22 +109,36 @@ function copyOf(where: Where, key: string, mapHere: boolean): Steps | undefined 
     const count = yield* paint(ctx, sheet, picture(keys[1]), picture(keys[2]), s, info.w, info.h, 1);
     yield* stagedSteps(cleanCells(ctx, s, info.w, info.h, count));
     if (!adoptCopy(where, key, out, canvas, count)) return undefined;
-    if (!mapHere) return out;
-    // the map is composed the same way, at the maps' half size; until it is here the copy is lit as a flat card
-    const normal = (k: string) => load(where.sprites[k]!.url.replace(/\.png$/, '_n.png'));
-    void Promise.all(keys.map(normal)).then(([a, b, c]) => {
-      // the same guard at the maps' half size: a map that is not whole leaves the copy lit as a flat card
-      if (![a, b, c].every((m) => whole(m!, info.w / 2, info.h / 2))) return;
-      jobs.set(`${out}:map`, (function* (): Steps {
-        const half = canvasOf(a!.width, a!.height);
-        if (!half) return undefined;
-        yield* paint(half[1], a!, b!, c!, s, info.w, info.h, 0.5);
-        yield* where.normals.giveSteps(out, half[0]);
-        return out;
-      })());
-    });
+    if (mapHere) mapOf(where, key);
     return out;
   })();
+}
+
+/** The copy's map made on the main thread: composed the same way at the maps' half size and queued for the pump; until it is here the copy is lit as a flat card. */
+function mapOf(where: Where, key: string): void {
+  const parts = partsOf(where, key);
+  if (!parts) return;
+  const { s, info, out, keys } = parts;
+  const normal = (k: string) => load(where.sprites[k]!.url.replace(/\.png$/, '_n.png'));
+  void Promise.all(keys.map(normal)).then(([a, b, c]) => {
+    // the same guard at the maps' half size: a map that is not whole leaves the copy lit as a flat card
+    if (![a, b, c].every((m) => whole(m!, info.w / 2, info.h / 2))) return;
+    jobs.set(`${out}:map`, (function* (): Steps {
+      const half = canvasOf(a!.width, a!.height);
+      if (!half) return undefined;
+      yield* paint(half[1], a!, b!, c!, s, info.w, info.h, 0.5);
+      yield* where.normals.giveSteps(out, half[0]);
+      return out;
+    })());
+  });
+}
+
+/** A sheet the worker could not make, made here: the whole copy, or only its map where the copy was made here already (a sheet shown before the worker's answer). */
+function makeHere(where: Where, key: string): void {
+  if (!where.textures.exists(`${TORCH_PREFIX}${key}`)) {
+    const job = copyOf(where, key, true);
+    if (job) jobs.set(key, job);
+  } else mapOf(where, key);
 }
 
 /** Runs a compose generator, carrying its label to the pump's (`workStage`) at each step. */
@@ -154,6 +168,7 @@ function workerOf(): Worker | undefined {
     const w = new Worker(new URL('./torch-worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (e: MessageEvent<TorchMade>) => arrived(e.data);
     w.onerror = () => lost();
+    w.onmessageerror = () => lost();
     worker = w;
   } catch (e) {
     console.warn(`held-torch: no worker for the torch copies, they are made here (${String(e)})`);
@@ -166,10 +181,8 @@ function workerOf(): Worker | undefined {
 function lost(): void {
   worker?.terminate();
   worker = null;
-  for (const [key, where] of sent) {
-    const job = where.textures.exists(`${TORCH_PREFIX}${key}`) ? undefined : copyOf(where, key, true);
-    if (job) jobs.set(key, job);
-  }
+  // a sheet whose bytes came back is laid by its own job, worker or none
+  for (const [key, where] of sent) if (!jobs.has(`${TORCH_PREFIX}${key}:made`)) makeHere(where, key);
   sent.clear();
 }
 
@@ -192,19 +205,27 @@ const ROWS_A_STEP = 1;
 
 /** A copy is back from the worker: laid on a canvas a row of cells a step, then its map given to the normal maps in one step (their bytes are made already). */
 function arrived(made: TorchMade): void {
-  const where = sent.get(made.key);
-  sent.delete(made.key);
-  if (!where) return;
+  const out = sent.get(made.key);
+  if (!out) return;
+  const where: Where = out;
   const key = made.key;
   const name = `${TORCH_PREFIX}${key}`;
   if (!made.copy) {
     // the worker could not have its pictures whole: the sheet is made here, as without a worker
-    const job = where.textures.exists(name) ? undefined : copyOf(where, key, true);
-    if (job) jobs.set(key, job);
+    sent.delete(key);
+    makeHere(where, key);
     return;
   }
   const { copy, cw, ch, count } = made;
+  // the sheet stays out (`sent`) until its bytes are laid, so it is not asked again meanwhile
   jobs.set(`${name}:made`, (function* (): Steps {
+    try {
+      return yield* lay();
+    } finally {
+      sent.delete(key);
+    }
+  })());
+  function* lay(): Steps {
     if (!where.textures.exists(name)) {
       const c = canvasOf(cw, ch);
       if (!c) return undefined;
@@ -228,7 +249,7 @@ function arrived(made: TorchMade): void {
       where.normals.giveMade(name, half[0], { normal: made.map, nw: made.nw, nh: made.nh, alpha: made.alpha, aw: cw, ah: ch, colours: made.colours });
     }
     return name;
-  })());
+  }
 }
 
 /**
@@ -241,6 +262,13 @@ export function torchCopy(textures: Phaser.Textures.TextureManager, sprites: Spr
   if (!torchSheetOf(key)) return undefined;
   const name = `${TORCH_PREFIX}${key}`;
   if (textures.exists(name)) return name;
+  // bytes back from the worker and being laid: laid now, in this frame
+  const laying = jobs.get(`${name}:made`);
+  if (laying) {
+    jobs.delete(`${name}:made`);
+    for (let r = laying.next(); !r.done; r = laying.next());
+    if (textures.exists(name)) return name;
+  }
   const where = { textures, sprites, normals };
   // the worker still makes its map; a sheet never asked for is asked now, for its map
   const withWorker = sent.has(key) || askWorker(where, key);
@@ -277,7 +305,7 @@ export function torchPump(budgetMs: number): boolean {
     if (torchWork.ms.length < 20000) torchWork.ms.push(now - a);
     const n = (torchWork.at[key] = (torchWork.at[key] ?? 0) + 1);
     if (now - a > torchWork.maxMs) torchWork.worst = `${key}#${n}`;
-    if (now - a > 4 && torchWork.slow.length < 40) torchWork.slow.push(`${key}#${n} ${(now - a).toFixed(0)}ms ${workStage.at}`);
+    if (now - a > 8 && torchWork.slow.length < 40) torchWork.slow.push(`${key}#${n} ${(now - a).toFixed(0)}ms ${workStage.at}`);
     torchWork.maxMs = Math.max(torchWork.maxMs, now - a);
     if (r.done) jobs.delete(key);
     if (now - t0 >= budgetMs) break;
