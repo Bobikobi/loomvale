@@ -261,9 +261,14 @@ jobs:
   # It needs the painted ground ON, which the e2e jobs above build OFF (the painted page runs at about a frame a second in software GL, too slow to play
   # but fine to count): so it builds its own. A fixed number of frames a scene, no time leg, and only counts that do not depend on the frame rate
   # (draw calls, texture binds, framebuffers made, uploads). The baseline (tools/counter-baseline.json) is taken from this job's own log.
+  # One job a scene (a matrix): a scene is about 6 minutes of software GL and the page load another 100 s, and the pull request waits for the slowest job, not the sum.
   counter-gate:
     name: The counter gate (frame work)
     needs: e2e-groups
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [town-noon, town-night]
     # nothing the game draws changed in a docs-only pull request: skipped, and the gate below says so
     if: needs.e2e-groups.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
@@ -292,12 +297,12 @@ jobs:
       - name: Count a frame's work
         run: |
           set -o pipefail
-          pnpm counter:gate --dist game/dist --json counter-rows.json | tee counter-gate.log
+          pnpm counter:gate --dist game/dist --scenes ${{ matrix.scene }} --json counter-rows.json | tee counter-gate.log
       - name: Put the numbers in the run summary
         if: always()
         run: |
           {
-            echo '### The counter gate'
+            echo '### The counter gate: ${{ matrix.scene }}'
             echo '```'
             tail -n 80 counter-gate.log 2>/dev/null || echo 'no log'
             echo '```'
@@ -306,7 +311,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: counter-gate-rows
+          name: counter-gate-rows-${{ matrix.scene }}
           path: |
             counter-rows.json
             counter-gate.log
