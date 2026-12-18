@@ -13,16 +13,18 @@
  * Round 11 to 15 water switches, DEFAULT ON since the owner's yes (16.11): the lit fog (`oldfog` brings the first fog program back), the still water's depth ramp (`flatwater` turns it off) and the dark-water marks and ripples (`plainmarks` turns them off); `snow` brings the old water specks back (a switch for a snow or light-mote atmosphere later). Proof switch `noburn` turns the high sun's burning-off of the thin fog off (fogform.ts FOG_BURN). Proof switches, off by default: `fogland` (a land whose
  * hours say no fog gets the bone moor's noon numbers, for a measure), `nobands` (a streamed land's textures go up whole, as before B3, for the stills that compare the two), `copyrelief` (bands on, the relief copied into its colour's normal map instead of shared), and for the lit fog's inputs drawn as grey with `fogmap`: `fogwall`, `fogground`, `foglow` (the low ground), `fogy` (the row), `fogrow` (the land's own density by row).
  */
+import { untorched } from './held-torch';
 import { boxReaches, pointBox } from './see-box';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
+import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
-import type { ShadeAsk, ShadeRead } from './shade-worker';
+import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
@@ -36,7 +38,7 @@ import { silhouettePoints } from './painted-silhouette';
 import type { Bundle, MapDef } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, leanNow, leanSignal, leanSignalAt, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
-import { GrassPass, installGrass } from './painted-grass';
+import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
 import { CloudShade } from './painted-cloud-shade';
 import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
@@ -74,7 +76,7 @@ export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
-import { CANOPY, COVER, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks } from './painted-cover';
+import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
 import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
@@ -109,6 +111,17 @@ type BandGL = {
   glWrapper?: { updateTexturing(o: unknown): void };
   createTextureFromSource?(source: null, w: number, h: number, scaleMode: number, forceClamp?: boolean, flipY?: boolean): BandTex;
 };
+/** The part of the engine's mask filter the see-through masks reach: the picture it draws the mask into (a texture and a framebuffer it makes on its first draw), and whether it draws it again. */
+type MaskCtl = { _dynamicTexture: Phaser.Textures.DynamicTexture | null; autoUpdate: boolean; needsUpdate: boolean };
+/** The see-through masks' textures kept for the next mask of the size: of one size at most what fits SEE_TEX_SIZE_BYTES (and SEE_TEX_MAX, and at least 2), and SEE_TEX_BYTES in all (a crown's bucket is 128 px steps: a 256 x 384 texture is 0.4 MB). A walk drops and takes a dozen small masks in a window, so the cap of a small size is high. */
+const SEE_TEX_MAX = 16;
+const SEE_TEX_SIZE_BYTES = 1024 * 1024;
+const SEE_TEX_BYTES = 24 * 1024 * 1024;
+/** Each crown size is warmed to this many textures at least (or its cap, when smaller): a first walk through a thicket needs more masks of a small size than the valley has crowns of it. */
+const SEE_TEX_WARM_MIN = 8;
+/** One warm texture is made in this many standing frames (its framebuffer is 8 to 16 ms of the frame). */
+const SEE_TEX_WARM_EVERY = 3;
+const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
 /** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
 type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
@@ -235,6 +248,8 @@ interface WorldShape extends Phaser.Scene {
   player: Phaser.GameObjects.Sprite;
   body: { x: number; y: number; moving: boolean; place(t: readonly [number, number]): void };
   noCast: Set<Phaser.GameObjects.GameObject>;
+  /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
+  torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
   readonly herPoolContact?: boolean;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
@@ -926,6 +941,8 @@ export class PaintedMount {
   private coverTmp?: HTMLCanvasElement;
   private coverData?: Uint8ClampedArray;
   private coverSun = '';
+  /** the cover's bake in the shade worker: which job is out and which ask waits behind it (CoverLink) */
+  private coverLink = new CoverLink<CoverMasks>();
   private water?: Phaser.GameObjects.Shader;
   /** the still water of v10 (waterstill.ts): over the picture's own water, for a scene without a river course; the old layer is kept for a river's course */
   private still?: StillWater;
@@ -1053,12 +1070,24 @@ export class PaintedMount {
   private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; on: Map<Phaser.GameObjects.Sprite, unknown> };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number }>();
+  /** The see-through masks' own textures, parked by size when a mask drops and made ahead at idle: no texture or framebuffer is made, or destroyed, in the walk's frame (a framebuffer made on first use stalled the frame 8 to 38 ms). */
+  private seeTexPool = new Map<string, Phaser.Textures.DynamicTexture[]>();
+  private seeTexBytes = 0;
+  private seeTexMade = 0;
+  /** the standing frames seen by the warm, to pace it */
+  private seeTexTick = 0;
+  private seeTexQ: [number, number, number][] | undefined;
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
+  /** The ground circle under the figure (ground-circle.ts, #1446), on unless the query says `circle=0`; its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
+  readonly circleLook: GroundCircleLook;
+  private circle?: Phaser.GameObjects.Image;
+  /** the town people's circles, one image each (stepFolkCircles) */
+  private folkCircle = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
   /** Objects in front of the figure fade while they cover it; on in the game's default query (trial.ts) and the preview, off when the query says `seethrough=0` or names no option (it meets W2 and the depth cues: the owner rules) */
   seeThrough: boolean;
   private contact?: Phaser.GameObjects.Image;
@@ -1143,8 +1172,8 @@ export class PaintedMount {
   private stripWant = new Set<number>();
   private stripAsk = new Set<number>();
   /** per unit (`ux,uy`), a CPU copy of its ground for the figure's edge and contact, made when first read */
-  /** the meadow's pass on each streamed ground unit (painted-grass.ts), by the unit's ground key, with the mask's texture key; `ctl` is set when the mask has arrived */
-  private grassUnits = new Map<string, { im: Phaser.GameObjects.Image; mk: string; ctl?: GrassPass }>();
+  /** the meadow of each streamed ground unit (painted-meadow.ts), by the unit's ground key, with the mask's texture key and the plate's texture; `mu` is set when the mask has arrived */
+  private grassUnits = new Map<string, { im: Phaser.GameObjects.Image; mk: string; plate?: unknown; mu?: MeadowUnit }>();
   /** how far over the meadow round her feet is bent, 0 to 1 (the ground cover's BEND times) */
   private grassBend = 0;
   /** the meadow's clock in seconds when something other than the game's own time must drive it (the clip rig steps it frame by frame); undefined: the game's time */
@@ -1256,7 +1285,11 @@ export class PaintedMount {
     if (this.shadeReader || this.shadeReaderFailed || this.hold.has('noshadeworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const reader = new Worker(new URL('./shade-worker.ts', import.meta.url), { type: 'module' });
-      reader.onmessage = (e: MessageEvent<ShadeRead>): void => {
+      reader.onmessage = (e: MessageEvent<ShadeRead | CoverBaked>): void => {
+        if ('t' in e.data) {
+          this.coverBaked(e.data);
+          return;
+        }
         const { unit, drawn, w, alpha } = e.data;
         this.bladeShade.put(unit, { d: alpha, w, s: 1, a: 0 }, drawn);
         this.shadeNew = true;
@@ -1272,6 +1305,10 @@ export class PaintedMount {
     this.shadeReaderFailed = true;
     this.shadeReader?.terminate();
     this.shadeReader = undefined;
+    // a bake that was out is lost with the worker: the next light asks again, and the main thread bakes it in slices
+    this.coverLink.lost();
+    this.coverSun = '';
+    this.litMinute = -1;
   }
 
   /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
@@ -1351,7 +1388,7 @@ export class PaintedMount {
   private animalFacing: 'down' | 'up' | 'left' | 'right' = 'down';
 
   constructor(raw: Bundle, scene: PaintedScene, base: string, lynx: Record<string, LynxStrip>, hold: Set<string>, tileMeans: [number, number, number], stage: number,
-    presence: { edge: boolean; contact: boolean; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
+    presence: { edge: boolean; contact: boolean; circle?: GroundCircleLook; seeThrough: boolean; figZoom?: number; link?: boolean; deviceClock?: boolean; base?: boolean } = { edge: true, contact: true, seeThrough: false }, tiles?: PaintedTiles) {
     this.tiles = tiles;
     this.figZoom = presence.figZoom ?? 0;
     this.link = presence.link ?? false;
@@ -1359,6 +1396,7 @@ export class PaintedMount {
     this.deviceClock = presence.deviceClock ?? false;
     this.edgeOn = presence.edge;
     this.contactOn = presence.contact;
+    this.circleLook = presence.circle ?? circleOf('');
     this.seeThrough = presence.seeThrough;
     this.scene = scene;
     this.tileMeans = tileMeans;
@@ -1483,6 +1521,7 @@ export class PaintedMount {
       this.stepEdge();
       this.stepSeats();
       this.stepContact(this.lastDelta);
+      this.stepCircle();
       this.standStep();
       this.stepSeeThrough(this.lastDelta);
       this.stepLow();
@@ -2181,6 +2220,7 @@ export class PaintedMount {
       s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
     }
     this.contact?.setVisible(false);
+    this.circle?.setVisible(false);
     this.footed = true;
   }
 
@@ -2302,7 +2342,7 @@ export class PaintedMount {
     const mask = this.tiles?.grass?.mask;
     if (!mask) return;
     try {
-      if (!installGrass(this.world.game)) return;
+      if (!installMeadow(this.world.game)) return;
     } catch {
       return; // a renderer without custom filters still plays; the meadow holds still
     }
@@ -2310,7 +2350,7 @@ export class PaintedMount {
     const file = mask[ui];
     if (!file) return;
     const mk = `painted:grass@${unit.ux},${unit.uy}`;
-    const entry: { im: Phaser.GameObjects.Image; mk: string; ctl?: GrassPass } = { im, mk };
+    const entry: { im: Phaser.GameObjects.Image; mk: string; plate?: unknown; mu?: MeadowUnit } = { im, mk };
     this.grassUnits.set(key, entry);
     BROWSER_EARLY.fetch(`${this.base}/${file}`)
       .then((b) => this.decodeBoth(b))
@@ -2322,9 +2362,22 @@ export class PaintedMount {
         }
         this.readMeadow(unit, img[1]);
         const tex = this.bitmapTex(mk, img); // nearest from its making (a mask is read pixel for pixel, never blended)
-        im.enableFilters();
-        entry.ctl = new GrassPass(this.world.cameras.main, tex, [unit.w, unit.h], [unit.x, unit.y], [this.wind.x, this.wind.y, this.wind.speed * TILE_PX]);
-        im.filters?.internal.add(entry.ctl);
+        const plate = im.frame.source.glTexture;
+        entry.plate = plate;
+        entry.mu = {
+          mask: tex,
+          size: [unit.w, unit.h],
+          at: [unit.x, unit.y],
+          time: 0,
+          amp: 0,
+          wind: [this.wind.x, this.wind.y, this.wind.speed * TILE_PX],
+          fig: [0, 0, 0],
+          bend: 0,
+          on: true,
+          flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
+        };
+        meadowUnits.set(plate, entry.mu);
+        im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
       }))
       .catch((e: unknown) => console.warn(`painted: ${file} did not load (${String(e)})`));
   }
@@ -2342,7 +2395,7 @@ export class PaintedMount {
     this.blades.refresh();
   }
 
-  /** The meadow's clock, the walker and the hold, each frame: `hold=grass` takes the pass off (every pixel the plate's own; `hold=wind` stops the leaning pieces and leaves the meadow to `grass`). */
+  /** The meadow's clock, the walker and the hold, each frame: `hold=grass` takes the meadow off (every pixel the plate's own; `hold=wind` stops the leaning pieces and leaves the meadow to `grass`). */
   private stepGrass(time: number, delta: number): void {
     if (!this.grassUnits.size) return;
     const held = this.hold.has('grass');
@@ -2354,15 +2407,18 @@ export class PaintedMount {
     if (target === 0 && this.grassBend < 0.02) this.grassBend = 0;
     const fx = w.body.x - this.x0 * 64;
     const fy = w.body.y - this.y0 * 64;
-    for (const { ctl } of this.grassUnits.values()) {
-      if (!ctl) continue;
-      ctl.time = this.grassClock ?? time / 1000;
-      ctl.amp = held || this.hold.has('grassamp0') ? 0 : this.wind.k;
-      ctl.wind = [this.wind.x, this.wind.y, this.wind.speed * TILE_PX];
-      ctl.fig = [fx, fy, near ? 1 : 0];
-      ctl.bend = this.grassBend;
-      ctl.show = this.hold.has('grassmap') ? 1 : 0;
-      ctl.active = !held && !this.hold.has('nomeadow'); // held: the pass is off, the plate goes the old way, so the rest frame is the old picture itself (`grassamp0` keeps it running at amp 0, to measure what the filter's own path costs)
+    for (const { mu } of this.grassUnits.values()) {
+      if (!mu) continue;
+      mu.time = this.grassClock ?? time / 1000;
+      mu.amp = held || this.hold.has('grassamp0') ? 0 : this.wind.k;
+      mu.wind[0] = this.wind.x;
+      mu.wind[1] = this.wind.y;
+      mu.wind[2] = this.wind.speed * TILE_PX;
+      mu.fig[0] = fx;
+      mu.fig[1] = fy;
+      mu.fig[2] = near ? 1 : 0;
+      mu.bend = this.grassBend;
+      mu.on = !held && !this.hold.has('nomeadow'); // held: the pass is off, the plate goes the old way, so the rest frame is the old picture itself (`grassamp0` keeps it running at amp 0, to measure what the pass's own path costs)
     }
   }
 
@@ -2396,6 +2452,7 @@ export class PaintedMount {
     if (layer.name === 'ground') {
       const g = this.grassUnits.get(key);
       this.grassUnits.delete(key);
+      if (g?.plate) meadowUnits.delete(g.plate);
       if (g && textures.exists(g.mk)) textures.remove(g.mk);
     }
     if (layer.name === 'walls') this.shadeQueue.push({ unit, on: false });
@@ -2649,7 +2706,8 @@ export class PaintedMount {
     if (k === this.coverSun) return;
     this.coverSun = k;
     if (this.stream) {
-      // a streamed land bakes it in slices inside the frame's budget (stepCoverBake); the shade shown stays the last one until the new one is whole
+      // a streamed land bakes it in the shade worker, or without one in slices inside the frame's budget (stepCoverBake); the shade shown stays the last one until the new one is whole
+      if (this.askCoverBake(m, d.sx, d.sy)) return;
       const out = new Uint8ClampedArray(m.w * m.h * 4);
       this.coverJob = { gen: coverBakeSteps(m, d.sx, d.sy, out), out, m, tex, tmp };
       return;
@@ -2662,6 +2720,40 @@ export class PaintedMount {
     ctx.clearRect(0, 0, m.w, m.h);
     ctx.drawImage(tmp, 0, 0);
     tex.refresh();
+  }
+
+  /** Hands the shade worker a sun to bake the cover at; one job is out at a time and the newest ask waits behind it (a bake that was waiting is dropped). False where there is no worker. */
+  private askCoverBake(m: CoverMasks, sx: number, sy: number): boolean {
+    this.startShadeReader();
+    const reader = this.shadeReader;
+    if (!reader) return false;
+    this.coverJob = undefined;
+    this.postCover(reader, this.coverLink.ask(m, sx, sy));
+    return true;
+  }
+
+  private postCover(reader: Worker, post: CoverPost<CoverMasks> | undefined): void {
+    if (!post) return;
+    // the masks go once per land (a copy: the main thread's figure reads its own)
+    if (post.masks) reader.postMessage({ t: 'cover-masks', w: post.masks.w, h: post.masks.h, cfg: post.masks.cfg, wood: post.masks.wood, ray: post.masks.ray } satisfies CoverMasksAsk);
+    reader.postMessage({ t: 'cover-bake', id: post.bake.id, sx: post.bake.sx, sy: post.bake.sy } satisfies CoverBakeAsk);
+  }
+
+  /** The worker's bake is back: laid in one step (the old shade shows until now), then the newest ask behind it goes out. */
+  private coverBaked(r: CoverBaked): void {
+    timed('cover.lay', () => {
+      const m = this.coverM;
+      const tex = this.coverTex;
+      const { lay, post } = this.coverLink.answer(r.id, m);
+      if (lay && r.bitmap && m && tex) {
+        const ctx = tex.getContext();
+        ctx.clearRect(0, 0, m.w, m.h);
+        ctx.drawImage(r.bitmap, 0, 0);
+        tex.refresh();
+      }
+      r.bitmap?.close();
+      if (this.shadeReader) this.postCover(this.shadeReader, post);
+    });
   }
 
   /** How much of the cover's shade lies on an art pixel of the picture now (0 to 1): the figure's and the low pieces' share of the light the cover takes. */
@@ -3348,7 +3440,7 @@ export class PaintedMount {
   deferredDone(): boolean {
     const st = this.stream;
     if (!st) return true;
-    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.fogNoiseJob || this.laterQ.length) return false;
+    if (!st.standingLit() || !this.settled() || this.alphaQueue.length || this.shadeQueue.length || this.alphaJob || this.standingJob || this.standingStale || this.windJob || this.coverJob || this.coverLink.busy() || this.fogNoiseJob || this.laterQ.length) return false;
     if (this.stillState === 'off' || this.stillState === 'loading' || this.coverState === 'off' || this.coverState === 'loading' || this.fogState === 'off' || this.fogState === 'loading') return false;
     if (this.fogState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && !this.fogUnits.get(`${u.ux},${u.uy}`)?.quad) return false;
     if (this.stillState === 'on') for (const u of this.tiles!.units) if (st.isLit(u) && this.waterUnits.get(`${u.ux},${u.uy}`)?.tone !== 'in') return false;
@@ -4405,6 +4497,7 @@ export class PaintedMount {
       ['fognoise', () => this.stepFogNoise()],
       ['light', () => this.applyLight()],
       ['warm', () => this.stepPoolWarm()],
+      ['seetex', () => this.stepSeeTexWarm()],
     ];
     for (const [name, fn] of items) {
       if (performance.now() - t0 >= limit) break;
@@ -4813,9 +4906,10 @@ export class PaintedMount {
     const key = `${FIGURE.idle}_${face}`;
     if (!w.textures.exists(key)) return;
     const frame = Math.floor(time / IDLE_MS) % IDLE_POSES;
-    if (w.player.texture.key !== key) w.player.setTexture(key, frame);
+    if (untorched(w.player.texture.key) !== key) w.player.setTexture(key, frame);
     else if (w.player.frame.name !== String(frame)) w.player.setFrame(frame);
     w.player.setFlipX(s.facing === 'right');
+    w.torchDress?.();
   }
 
   /**
@@ -5117,6 +5211,71 @@ export class PaintedMount {
     this.contact.setPosition(ax / ART, (ay + cfg.dy!) / ART).setDepth(p.depth - 0.6).setVisible(this.contactOn && p.visible && this.contactA > 0.004 && !w.herPoolContact);
   }
 
+  /** The picture of the ground circle for this look, made once per size (a canvas of art pixels, one texel one art pixel); returns its key. */
+  private circleTexture(): string {
+    const w = this.world;
+    const look = this.circleLook;
+    const key = circleKey(look.rx, look.ry);
+    if (!w.textures.exists(key)) {
+      const tex = w.textures.createCanvas(key, 2 * look.rx + 1, 2 * look.ry + 1) as Phaser.Textures.CanvasTexture;
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      const ctx = tex.getContext();
+      ctx.fillStyle = '#ffffff';
+      for (let y = -look.ry; y <= look.ry; y++) for (let x = -look.rx; x <= look.rx; x++) if (insideCircle(x, y, look.rx, look.ry)) ctx.fillRect(x + look.rx, y + look.ry, 1, 1);
+      tex.refresh();
+    }
+    return key;
+  }
+
+  /** Lays one ground circle (an image from circleTexture) centred on a figure's drawn sole (world units), at its own north edge in the order of who covers whom; `foot` is the row the figure itself sorts by. */
+  private layCircle(img: Phaser.GameObjects.Image, key: string, x: number, sole: number, foot: number, visible: boolean): void {
+    const look = this.circleLook;
+    if (img.texture.key !== key) img.setTexture(key);
+    const grey = (look.grey << 16) | (look.grey << 8) | look.grey;
+    const ax = Math.round(x * ART), ay = Math.round(sole * ART);
+    img.setTint(grey).setAlpha(look.alpha).setLighting(look.lit);
+    img.setPosition(ax / ART, ay / ART).setDepth(circleDepth(Math.min(ay / ART, foot), look.ry, ART)).setVisible(look.on && visible);
+  }
+
+  /**
+   * The ground circle (ground-circle.ts, #1446): one flat grey ellipse of art pixels centred on each person figure's drawn feet, on the art grid, with one alpha. A marker beside the cast shadow and the night pool, not
+   * instead of them. It lies on the ground: its depth is its own north edge (circleDepth), so the figure is drawn over it and whatever stands in front of it, a tree included, is drawn over it too. Drawn with the
+   * normal blend, so the day and the night's light read it as they read the ground under it. Not cast on (noCast). Hers (the figure's own drawn feet, drawnSole) and the town people's (stepFolkCircles) are one module.
+   * Creatures are not named in the owner's word and have none.
+   */
+  private stepCircle(): void {
+    const w = this.world;
+    const p = w.player;
+    const key = this.circleTexture();
+    if (!this.circle) {
+      this.circle = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
+      w.noCast.add(this.circle);
+    }
+    const [fx, sy] = this.drawnSole(p);
+    this.layCircle(this.circle, key, fx, sy, p.depth, p.visible);
+    this.stepFolkCircles(key);
+  }
+
+  /** The town people's circles: one under each person the scene holds (`people`, as their edge), at the drawn sole under their ground point; one a person the scene no longer holds leaves nothing behind. */
+  private stepFolkCircles(key: string): void {
+    const w = this.world;
+    const people = w.people ?? [];
+    for (const [person, img] of this.folkCircle) {
+      if (people.includes(person) && person.scene) continue;
+      img.destroy();
+      this.folkCircle.delete(person);
+    }
+    for (const person of people) {
+      let img = this.folkCircle.get(person);
+      if (!img) {
+        img = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
+        w.noCast.add(img);
+        this.folkCircle.set(person, img);
+      }
+      this.layCircle(img, key, person.x, person.y + feetBelow(person), person.depth, person.visible);
+    }
+  }
+
   /**
    * The halo: one soft round glow about the figure, a little wider than the see-through window, its colour, blend and strength the race's (painted-halo.json),
    * its strength rising as the table's light falls (one smoothstep of how dark the table is). It is drawn above the lantern's layers with the
@@ -5268,7 +5427,7 @@ export class PaintedMount {
       const ly = (my - top) * ART;
       // scene sprites are never mirrored in this file (flipX is the figure's and the animal's), so this line has not been exercised
       if (s.flipX) lx = s.displayWidth * ART - lx;
-      m.img.setPosition(lx + m.padX, ly + m.padY).setAlpha(this.seeFade * m.k);
+      this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
     }
     this.stepSeeStand(step, pts, mx, my);
   }
@@ -5303,7 +5462,7 @@ export class PaintedMount {
         m ??= this.addSeeMask(im);
         if (!m) continue;
         m.k = k;
-        m.img.setPosition((mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY).setAlpha(this.seeFade * k);
+        this.seeMaskAt(m, (mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY, this.seeFade * k);
       }
     }
   }
@@ -5357,7 +5516,7 @@ export class PaintedMount {
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
     if (!this.seeTexture()) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it
@@ -5369,7 +5528,10 @@ export class PaintedMount {
     this.seeCam ??= new Phaser.Cameras.Scene2D.Camera(0, 0, 8192, 8192).setScene(w, false);
     const ctrl = list.addMask(img, true, this.seeCam, 'local');
     const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
-    const m = { img, ctrl, k: 0, padX, padY };
+    // the mask's picture is drawn again when the mask moved or faded (seeMaskAt), not every frame; its texture is one parked for this size when there is one
+    (ctrl as unknown as MaskCtl).autoUpdate = this.hold.has('seemaskauto');
+    this.seeCtlFit(ctrl, s);
+    const m = { img, ctrl, k: 0, padX, padY, x: Number.NaN, y: Number.NaN, a: Number.NaN };
     this.seeMasks.set(s, m);
     return m;
   }
@@ -5441,7 +5603,11 @@ export class PaintedMount {
       const m = this.creatureCuts.get(s);
       if (!m) return;
       const list = s.filters?.internal;
-      if (list && s.active) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
+      if (list && s.active) {
+        const tex = this.seeCtlRelease(m.ctrl);
+        list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
+        if (tex) this.seeTexPark(tex);
+      }
       m.img.destroy();
       if (w.textures.exists(m.tex.key)) w.textures.remove(m.tex.key);
       this.creatureCuts.delete(s);
@@ -5473,6 +5639,7 @@ export class PaintedMount {
         mirrorSafe(s);
         const ctrl = list.addMask(img, true, this.seeCam, 'local');
         const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
+        this.seeCtlFit(ctrl, s);
         img.setPosition(fw / 2 + padX, fh / 2 + padY);
         m = { img, tex, ctrl, w: fw, h: fh, rows: new Int32Array(fw).fill(-1) };
         this.creatureCuts.set(s, m);
@@ -5508,7 +5675,10 @@ export class PaintedMount {
       if (!m) return;
       for (const [s, ctrl] of m.on) {
         const list = s.filters?.internal;
-        if (list) list.remove(ctrl as Parameters<typeof list.remove>[0]);
+        if (!list) continue;
+        const tex = this.seeCtlRelease(ctrl);
+        list.remove(ctrl as Parameters<typeof list.remove>[0]);
+        if (tex) this.seeTexPark(tex);
       }
       m.img.destroy();
       this.grassMask = undefined;
@@ -5538,8 +5708,10 @@ export class PaintedMount {
       const list = s.filters?.internal;
       if (!list) continue;
       mirrorSafe(s);
-      m.on.set(s, list.addMask(m.img, true, this.seeCam, 'local'));
+      const ctrl = list.addMask(m.img, true, this.seeCam, 'local');
+      m.on.set(s, ctrl);
       const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
+      this.seeCtlFit(ctrl, s);
       if (s === p) {
         m.padX = padX;
         m.padY = padY;
@@ -5557,9 +5729,99 @@ export class PaintedMount {
     const m = this.seeMasks.get(s);
     if (!m) return;
     const list = s.filters?.internal;
+    // its texture goes back to the pool before the filter's destroy would take it with it
+    const tex = this.seeCtlRelease(m.ctrl);
     if (list) list.remove(m.ctrl as Parameters<typeof list.remove>[0]);
     m.img.destroy();
     this.seeMasks.delete(s);
+    if (tex) this.seeTexPark(tex);
+  }
+
+  /** Gives a mask filter a parked texture of the size its sprite's filter will ask for, so its first draw makes none. */
+  private seeCtlFit(ctrl: unknown, s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): void {
+    if (this.hold.has('noseetex')) return;
+    const pooled = this.seeTexTake(bucketUp(s.width), bucketUp(s.height));
+    if (pooled) (ctrl as MaskCtl)._dynamicTexture = pooled;
+  }
+
+  /** Takes the texture off a mask filter that is about to be removed (the removal would destroy it), to be parked or destroyed by the caller. */
+  private seeCtlRelease(ctrl: unknown): Phaser.Textures.DynamicTexture | null {
+    const c = ctrl as MaskCtl;
+    const tex = c._dynamicTexture;
+    c._dynamicTexture = null;
+    return tex;
+  }
+
+  /** A parked texture of the size, or nothing. */
+  private seeTexTake(w: number, h: number): Phaser.Textures.DynamicTexture | undefined {
+    const t = this.seeTexPool.get(`${w}x${h}`)?.pop();
+    if (t) this.seeTexBytes -= t.width * t.height * 4;
+    return t;
+  }
+
+  /** Keep a mask's texture for the next mask of its size, up to seeTexCap of a size and SEE_TEX_BYTES in all; the rest are destroyed at once. */
+  private seeTexPark(t: Phaser.Textures.DynamicTexture): boolean {
+    const key = `${t.width}x${t.height}`;
+    const list = this.seeTexPool.get(key) ?? [];
+    const bytes = t.width * t.height * 4;
+    if (this.hold.has('noseetex') || list.length >= seeTexCap(bytes) || this.seeTexBytes + bytes > SEE_TEX_BYTES) {
+      t.destroy();
+      return false;
+    }
+    list.push(t);
+    this.seeTexPool.set(key, list);
+    this.seeTexBytes += bytes;
+    return true;
+  }
+
+  /** Moves or fades a mask: its picture is drawn again only when what the engine would draw changed. */
+  private seeMaskAt(m: { img: Phaser.GameObjects.Image; ctrl: unknown; x: number; y: number; a: number; t?: unknown; tw?: number; th?: number }, x: number, y: number, a: number): void {
+    // the engine makes, or sizes again, the mask's texture at its first draw and on a new frame size: a texture it changed is drawn into again whatever the mask did
+    const c = m.ctrl as MaskCtl;
+    const t = c._dynamicTexture;
+    const same = t === m.t && t?.width === m.tw && t?.height === m.th;
+    if (same && m.x === x && m.y === y && m.a === a) return;
+    m.x = x;
+    m.y = y;
+    m.a = a;
+    m.t = t;
+    m.tw = t?.width;
+    m.th = t?.height;
+    m.img.setPosition(x, y).setAlpha(a);
+    c.needsUpdate = true;
+  }
+
+  /**
+   * The see-through masks' textures made ahead, one a frame at idle: for the crown sizes the valley has (the most common first), the same sizes B4c warms the pool for. Held off by
+   * `noseetex`. Returns true while it has work.
+   */
+  private stepSeeTexWarm(): boolean {
+    if (this.hold.has('noseetex') || !(this.settled() || performance.now() - this.born > WARM_AFTER_MS)) return false;
+    // a texture's framebuffer costs 8 to 16 ms to make (checkFramebufferStatus): never while the camera moves (the gate's walk showed +58 frames over 50 ms a run when ~140 were made on the walk), and one in SEE_TEX_WARM_EVERY frames while it stands
+    if (this.walking() || (this.seeTexTick++ % SEE_TEX_WARM_EVERY) !== 0) return false;
+    if (!this.seeTexQ) {
+      const crowns = new Map<string, [number, number, number]>();
+      for (const o of this.scene.objects) {
+        const w = bucketUp(o.w);
+        const h = bucketUp(o.h);
+        const c = crowns.get(`${w}x${h}`);
+        if (c) c[2]++;
+        else crowns.set(`${w}x${h}`, [w, h, 1]);
+      }
+      this.seeTexQ = [...crowns.values()].sort((a, b) => b[2] - a[2]).map(([w, h, n]) => [w, h, n] as [number, number, number]);
+    }
+    const next = this.seeTexQ[0];
+    if (!next) return false;
+    const have = this.seeTexPool.get(`${next[0]}x${next[1]}`)?.length ?? 0;
+    const bytes = next[0] * next[1] * 4;
+    if (have >= Math.min(Math.max(next[2], SEE_TEX_WARM_MIN), seeTexCap(bytes)) || this.seeTexBytes + bytes > SEE_TEX_BYTES) {
+      this.seeTexQ.shift();
+      return true;
+    }
+    const t = this.world.textures.addDynamicTexture(`painted:seetex:${this.seeTexMade++}:${next[0]}x${next[1]}`, next[0], next[1], false);
+    if (t) this.seeTexPark(t);
+    else this.seeTexQ.shift();
+    return true;
   }
 
   /** The mean colour of the ground plate in a small window round the feet, in art pixels. */

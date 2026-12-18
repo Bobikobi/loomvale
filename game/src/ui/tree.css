@@ -170,7 +170,7 @@
   cursor: pointer;
 }
 
-/* on a phone the tap reaches past a small node to 44 px, never into the next one (tree.ts sets --tap) */
+/* on a phone the tap reaches past a small node to 48 px, never into the next one (tree.ts sets --tap) */
 .tree-node::before {
   content: '';
   position: absolute;

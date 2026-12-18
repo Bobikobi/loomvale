@@ -11,7 +11,7 @@ import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
-import { CASTER_LIGHT, FLAME_LEVELS, GLASS, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -40,8 +40,11 @@ export interface SheetColours {
   pal: Uint8Array;
 }
 
-/** The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. */
-export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | undefined {
+/**
+ * The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. A generator that yields after each `chunk` pixels, so a
+ * caller can spread a big sheet over frames (held-torch.ts); `coloursOf` runs it whole.
+ */
+export function* coloursSteps(rgba: ArrayLike<number>, n: number, chunk = 65536): Generator<void, SheetColours | undefined> {
   const at = new Map<number, number>();
   const list: number[] = [];
   const wide = new Uint16Array(n);
@@ -55,10 +58,20 @@ export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | un
       list.push(c);
     }
     wide[i] = k;
+    if ((i + 1) % chunk === 0) yield;
   }
   const pal = new Uint8Array(list.length * 3);
   list.forEach((c, k) => pal.set([c >>> 16, (c >>> 8) & 0xff, c & 0xff], k * 3));
   return { idx: list.length <= 256 ? Uint8Array.from(wide) : wide, pal };
+}
+
+/** The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. */
+export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | undefined {
+  const steps = coloursSteps(rgba, n, Math.max(1, n));
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
 }
 
 /** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
@@ -144,7 +157,14 @@ export const LYING_PIECES = /(?:props\/campfire_[a-z0-9_]+|tiles\/bridge(?:_brok
  * (painted-pool.ts `fillCaster`): a standing body is filled again only when a flame steps, a moving one each art pixel it goes.
  */
 export function casterKey(frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number): string {
-  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${Math.floor((v.groundX - landOx) * art)}`}${(covers ?? []).map((o) => `+${o.key}`).join('')}`;
+  return `${frame},${Math.floor((v.bx - landOx) * art)},${Math.floor((v.by - landOy) * art)},${Math.ceil(v.bw * art)},${Math.ceil(v.bh * art)},${Math.round((v.footY - landOy) * art)}${v.groundX === undefined ? '' : `,g${Math.floor((v.groundX - landOx) * art)}`}${coverKeys(covers)}`;
+}
+
+/** The covers' keys, each after a plus, laid one on the other (no array of strings made and joined for each caster each frame). */
+function coverKeys(covers: readonly { key: string }[] | undefined): string {
+  let s = '';
+  if (covers) for (let i = 0; i < covers.length; i++) s += `+${covers[i]!.key}`;
+  return s;
 }
 
 /** The height the her-shade of a caster is cast from, world px: a flying body's rectangle is its picture lifted off its ground row, so its own height and not the lift with it (`groundX` is set for it). */
@@ -181,6 +201,8 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
+  /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the lantern's (CASTER_LIGHT) when left out */
+  hand?: Pick<Hand, 'high' | 'ahead'>;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
   high?: number;
   /** the scene piece whose own light it is (a lit window's house, light.ts houseWindowLights): only that piece takes it as its own (readyLights) */
@@ -459,9 +481,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
   const T = CASTER_LIGHT;
   return lights.map((Lt) => {
     const gx = Lt.x;
-    // a held light's pool lies at her sole (heldPoolAt): the light stands `heldAhead` in front of it
-    const gy = Lt.held ? Lt.y + T.heldAhead : Lt.y;
-    const gh = Lt.held ? T.heldHigh : (Lt.high ?? T.groundHigh);
+    // a held light's pool lies on the ground under it (heldPoolAt): the lantern stands `heldAhead` in front of it, the torch over it (light.ts heldLight)
+    const gy = Lt.held ? Lt.y + (Lt.hand?.ahead ?? T.heldAhead) : Lt.y;
+    const gh = Lt.held ? (Lt.hand?.high ?? T.heldHigh) : (Lt.high ?? T.groundHigh);
     const ex = gx - r.cx;
     const ey = r.lying ? r.cy - gy : gh - (r.foot - r.cy);
     const ez = r.lying ? gh : gy - r.foot;
@@ -609,6 +631,11 @@ export function liftTable(passes: number): Float32Array {
   return t;
 }
 
+/** The graded brightness of a texel's channels (unlifted q, lifts l) lit by the factor s on the light, never under no lift: kneeTexel's `at`, a function of its own so no closure is made a texel. */
+function kneeAt(top: GradeTop, q0: number, q1: number, q2: number, l0: number, l1: number, l2: number, s: number): number {
+  return top(q0 * Math.max(1, l0 * s), q1 * Math.max(1, l1 * s), q2 * Math.max(1, l2 * s));
+}
+
 /**
  * A lit pixel's texel held back so the pixel never passes white: the pixel shows its drawn colour `c` (0..1, three from `ci`) times the night's light `base` times the lift
  * (`lift`, liftTable), and then the frame's grade when one is on (`top`, grade-shader.ts gradeTopOf: the evening's grade runs into the first night hours and lifts the light end). Where the brightest
@@ -639,9 +666,8 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
     const q0 = p0 / l0;
     const q1 = p1 / l1;
     const q2 = p2 / l2;
-    const at = (s: number) => top(q0 * Math.max(1, l0 * s), q1 * Math.max(1, l1 * s), q2 * Math.max(1, l2 * s));
     let a = 1 / Math.max(l0, l1, l2);
-    let fa = at(a) - want;
+    let fa = kneeAt(top, q0, q1, q2, l0, l1, l2, a) - want;
     k = a;
     if (fa < 0) {
       let b = 1;
@@ -649,7 +675,7 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
       let side = 0;
       for (let it = 0; it < 8; it++) {
         const s = (a * fb - b * fa) / (fb - fa);
-        const fs = at(s) - want;
+        const fs = kneeAt(top, q0, q1, q2, l0, l1, l2, s) - want;
         if (fs <= 0) {
           a = s;
           fa = fs;
@@ -667,6 +693,35 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
     }
   }
   return (0xff000000 | (backLift(l2, k, passes) << 16) | (backLift(l1, k, passes) << 8) | backLift(l0, k, passes)) >>> 0;
+}
+
+/**
+ * A lit body's texels into `out` (0xAABBGGRR, `stride` a row; the texels off the mask and on the rim left as they are): a flame's pixel as drawn (glowTexel), else every
+ * light's colour at the body's share (casterTexel, her shade's `keep`), a lamp's lit glass (`lit`: glassTexel, warmerTexel), then held under white (kneeTexel over `kneeBase`,
+ * the evening's grade `top`) where the sheet's colours are known. `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
+ */
+export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array }, out: Uint32Array, stride: number): void {
+  const { rim, lit, keep } = more;
+  const n = body.n;
+  let glow: number | undefined;
+  for (let j = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++) {
+      const k = j * r.w + i;
+      if (!r.mask[k] || rim?.[k]) continue;
+      // a flame's pixel shows as drawn, held under white as the rest
+      let t: number;
+      if (r.glow?.[k]) t = glow ??= glowTexel(base, passes);
+      else {
+        t = casterTexel(body.share[k]!, body.levels, n, luts, lutMax, k * n, keep);
+        // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
+        if (lit && r.glass![k]) {
+          const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, passes, r.glass![k] === 2);
+          t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, lift);
+        }
+      }
+      out[j * stride + i] = r.c ? kneeTexel(t, r.c, k * 3, kneeBase, lift, passes, top) : t;
+    }
+  }
 }
 
 /** How close under the roll-off's value the graded search stops (a quarter of one 8-bit step). */
@@ -794,6 +849,8 @@ export interface SteadyLightIn {
   x: number;
   y: number;
   held?: boolean;
+  /** as CasterLight.hand */
+  hand?: CasterLight['hand'];
   share?: number;
   /** art px, as CasterLight.high */
   high?: number;
@@ -808,19 +865,48 @@ export interface SteadyLightIn {
  * again; the flicker stays on the ground's pool (#1204 step 4c, the manager's ruling of 12.12). `key` changes only when a light comes or goes, moves an art pixel, its burn stage
  * (share) or the hour's light (`base`, `night`) moves the gain a step of 255, or the tail (the grade, the body's top) changes.
  */
-export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string } {
+export function steadyLights(lights: readonly SteadyLightIn[], base: readonly number[], night: number, tail: string): { all: CasterLight[]; gains: [number, number, number][]; key: string; parts: string[]; tail: string } {
   const all: CasterLight[] = [];
   const gains: [number, number, number][] = [];
   const parts: string[] = [];
   for (const l of lights) {
     const row = PAINTED_LIGHTS[l.kind];
     const now = lightNow(row, 0);
-    const g = poolGain(base, night * now.strength * (l.share ?? 1), row.lamp);
-    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
+    const g = poolGain(base, night * now.strength * (l.share ?? 1), lampOf(l.kind, l.held));
+    all.push({ x: l.x, y: l.y, R: now.radius, held: l.held === true, ...(l.hand === undefined ? {} : { hand: l.hand }), ...(l.high === undefined ? {} : { high: l.high }), ...(l.of === undefined ? {} : { of: l.of }), ...(l.glass === undefined ? {} : { glass: l.glass }) });
     gains.push(g);
-    parts.push(`${l.kind}${l.held ? '!' : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
+    parts.push(`${l.kind}${l.held ? '!' : ''}${l.hand ? `h${l.hand.high}.${l.hand.ahead}` : ''},${l.x},${l.y}${l.high === undefined ? '' : `^${l.high}`}${l.of === undefined ? '' : `@${l.of}`}${l.glass === undefined ? '' : `[${l.glass.join('x')}]`},${now.radius},${g.map((v) => Math.round(v * 255)).join('.')}`);
   }
-  return { all, gains, key: `${parts.join(';')}|${tail}` };
+  return { all, gains, key: `${parts.join(';')}|${tail}`, parts, tail };
+}
+
+/** A steady piece's art-px bounds on the land's grid (as rasterCaster lays it) and its foot row, for the reach test of `steadyKeyFor`. */
+export interface SteadyBounds {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  foot: number;
+}
+
+/**
+ * The key a steady piece is lit under: the parts of the lights whose pool can reach it, in the order of `s.all`, and the tail. A light whose pool does not reach the piece gives none of its
+ * texels a level (lightCaster: `lev` is 0 past the table, `R` art px out from the light, its ground distance counting 1 / SQUASH), so where it stands, comes or goes cannot change the piece's
+ * lit texture: the key leaves it out, and a torch walking through a wood no longer lights every piece of it again each step, only those in its reach (#1204, F). Stays conservative: a window's own
+ * light (`of`) is always in, and the reach is the pool's radius plus OWN_POST (a held light's pool lies `ahead` in front of it, counted twice down the ground), so a lamp's own light on its post is in whenever the post is within a quarter tile of the lamp.
+ */
+export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly string[]; tail: string }, b: SteadyBounds, lying = false): string {
+  const out: string[] = [];
+  for (let i = 0; i < s.all.length; i++) {
+    const L = s.all[i]!;
+    // the nearest a texel of the piece can lie to the light: sideways to the bounds, down by the ground distance (standing: the foot's ground plus the texel's rows from the foot; lying: all ground)
+    const dx = Math.max(0, b.x0 - 1 - L.x, L.x - (b.x1 + 1));
+    const g0 = lying ? (b.y0 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y0 - b.foot);
+    const g1 = lying ? (b.y1 + 1 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y1 + 1 - b.foot);
+    const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
+    if (L.of !== undefined || Math.hypot(dx, Math.max(0, dy)) < L.R + OWN_POST + (L.held ? 2 * (L.hand?.ahead ?? CASTER_LIGHT.heldAhead) : 0)) out.push(s.parts[i]!);
+  }
+  return `${out.join(';')}|${s.tail}`;
 }
 
 /**
@@ -866,7 +952,13 @@ export interface ContactFeet {
   turn: number;
 }
 
-export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask): ContactFeet | undefined {
+/** The lowest solid pixel of each column of a body's mask, and the lowest of all: what contactFeet reads of the mask, kept while the mask is as it was (no light is read). */
+export interface ContactFoot {
+  foot: Int16Array;
+  low: number;
+}
+
+export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count'>, mask: Uint8Array): ContactFoot | undefined {
   if (r.lying || !r.count) return undefined;
   const foot = new Int16Array(r.w);
   let low = -1;
@@ -876,7 +968,14 @@ export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mas
     foot[i] = j;
     if (j > low) low = j;
   }
-  if (low < 0) return undefined;
+  return low < 0 ? undefined : { foot, low };
+}
+
+/** `pre`: the body's feet as contactFoot read them from this very mask (kept by the caller while the mask stands; null when it has none), else they are read here. */
+export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask, pre?: ContactFoot | null): ContactFeet | undefined {
+  const own = pre === undefined ? contactFoot(r, mask) : pre;
+  if (!own) return undefined;
+  const { foot, low } = own;
   // the nearest light whose pool holds the feet (the body's foot centre, art px of the land)
   const fx = r.cx;
   const fy = r.y + low;
@@ -987,45 +1086,72 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
 }
 
-/** Normalised Gaussian weights of a sigma, out to three sigmas (made once per sigma). */
-const KERNELS = new Map<number, { r: number; k: Float32Array }>();
-function kernelOf(sigma: number): { r: number; k: Float32Array } {
+/**
+ * The 1-D Gaussian weights of a sigma, out to three sigmas and normalised (made once per sigma). The 2-D Gaussian kernel is exactly their outer product (the Gaussian is separable and its
+ * sum is the 1-D sum squared), so a spread done as a row pass and a column pass gives the same shares as the scatter over the 2-D kernel.
+ */
+const KERNELS_1D = new Map<number, { r: number; k: Float32Array }>();
+function kernel1Of(sigma: number): { r: number; k: Float32Array } {
   const key = Math.round(sigma * 100);
-  let t = KERNELS.get(key);
+  let t = KERNELS_1D.get(key);
   if (!t) {
     const r = Math.ceil(3 * sigma);
-    const k = new Float32Array((2 * r + 1) ** 2);
+    const k = new Float32Array(2 * r + 1);
     let sum = 0;
-    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) sum += k[(j + r) * (2 * r + 1) + i + r] = Math.exp(-(i * i + j * j) / (2 * sigma * sigma));
+    for (let i = -r; i <= r; i++) sum += k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
     for (let i = 0; i < k.length; i++) k[i]! /= sum;
     t = { r, k };
-    KERNELS.set(key, t);
+    KERNELS_1D.set(key, t);
   }
   return t;
 }
 
-/** Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. */
-function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
+/**
+ * Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. One row pass and one column pass per band
+ * (the Gaussian is separable: the same shares as spreading each pixel over the 2-D kernel, `(2r+1)` times fewer steps a pixel), the pixels of a band alone in its pass; what falls outside the grid is dropped.
+ */
+export function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
   const out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const v = a[y * w + x]!;
-      if (v <= 0) continue;
-      const sigma = FALLOFF.bands[band[y * w + x]!]!.blur * blur;
-      if (sigma < 0.1) {
-        out[y * w + x]! += v;
-        continue;
-      }
-      const { r, k } = kernelOf(sigma);
-      const n = 2 * r + 1;
-      for (let j = -r; j <= r; j++) {
-        const yy = y + j;
-        if (yy < 0 || yy >= h) continue;
-        for (let i = -r; i <= r; i++) {
-          const xx = x + i;
-          if (xx < 0 || xx >= w) continue;
-          out[yy * w + xx]! += v * k[(j + r) * n + i + r]!;
+  for (let b = 0; b < FALLOFF.bands.length; b++) {
+    const sigma = FALLOFF.bands[b]!.blur * blur;
+    if (sigma < 0.1) {
+      for (let q = 0; q < out.length; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
+      continue;
+    }
+    const { r, k } = kernel1Of(sigma);
+    // the band's own pixels; the rows that hold none are skipped in both passes
+    const src = new Float32Array(w * h);
+    const rowHas = new Uint8Array(h);
+    let any = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const q = y * w + x;
+        if (band[q] === b && a[q]! > 0) {
+          src[q] = a[q]!;
+          rowHas[y] = 1;
+          any = true;
         }
+      }
+    }
+    if (!any) continue;
+    const mid = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      if (!rowHas[y]) continue;
+      for (let x = 0; x < w; x++) {
+        const v = src[y * w + x]!;
+        if (v <= 0) continue;
+        const i0 = Math.max(-r, -x);
+        const i1 = Math.min(r, w - 1 - x);
+        for (let i = i0; i <= i1; i++) mid[y * w + x + i]! += v * k[i + r]!;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = mid[y * w + x]!;
+        if (v <= 0) continue;
+        const j0 = Math.max(-r, -y);
+        const j1 = Math.min(r, h - 1 - y);
+        for (let j = j0; j <= j1; j++) out[(y + j) * w + x]! += v * k[j + r]!;
       }
     }
   }
@@ -1175,6 +1301,19 @@ export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 
     }
   }
   return keep;
+}
+
+/** A key for the share each light keeps per texel (`bodyKeep`): none where no shade touches the body, else a hash of every share (two shares that differ never key alike by chance in practice: two 32-bit hashes over the whole array, and a body is filled again at the next change). */
+export function keepKeyOf(keep: Float32Array | undefined): string {
+  if (!keep) return '';
+  const w = new Uint32Array(keep.buffer, keep.byteOffset, keep.length);
+  let a = 2166136261;
+  let b = 5381;
+  for (let i = 0; i < w.length; i++) {
+    a = Math.imul(a ^ w[i]!, 16777619);
+    b = Math.imul(b, 33) ^ w[i]!;
+  }
+  return `;k${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}.${keep.length}`;
 }
 
 /** Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. */

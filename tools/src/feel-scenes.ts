@@ -1,0 +1,219 @@
+/**
+ * The scenes of the frame-time gate (queue frame-time-gate, step 3): the places and hours a recording is made in, each a fixed route with its hour and light set through the
+ * dev hooks the recorder already uses. A frame budget that is only held at noon in the town square is not held (the owner, 16.12: 60 fps is the minimum, a missed frame is an
+ * optimisation task), so the gate walks the dearest scenes too.
+ *
+ *   town-noon          the town square at noon, clear sky: today's route, unchanged (the default)
+ *   town-night         the same ground and route at night, the lamps lit
+ *   woods-torch-night  the woods at night, her torch held among the trunks
+ *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
+ *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
+ *
+ * The places and hours come from the two measuring rigs of the lanes that own those costs (the depth-light lane's `walkcost2.ts` scenes `woods:1350:..:14.5,10.9` and
+ * `town:1350:..:12.6,4.6`; the plants lane's `proto3.ts` spots `meadow` (925, 724 art px of the painted land) and `camp` (800, 860) at minute 720): read there, not changed.
+ *
+ * This file is data and the checks that a scene took; the recorder (feel-record.ts) walks it. A scene that did not take (no torch, no night, the wrong place) is a failed
+ * run (`SceneFault`), never a silent recording of another scene under this one's name.
+ */
+import type { Page } from '../../game/e2e/cdp';
+
+export const SCENE_NAMES = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley'] as const;
+export type SceneName = (typeof SCENE_NAMES)[number];
+export const DEFAULT_SCENE: SceneName = 'town-noon';
+
+/** The seed's sky and cloud every scene is held at: two builds are measured in the same weather. */
+export const SKY_QUERY = '&sky=clear&cloud=0';
+/** Art pixels a tile holds (walking.ts ART_PX): the painted land's pictures are in them. */
+const ART_PER_TILE = 64;
+
+/** Where a scene is walked: the town square (where the setup's walk ends), an absolute map tile, or a spot in art px of the painted land's picture (its origin is the land's top left). */
+export type Place = { kind: 'square' } | { kind: 'tile'; tx: number; ty: number } | { kind: 'art'; ax: number; ay: number };
+
+export interface Scene {
+  name: SceneName;
+  about: string;
+  /** the minute of the day the light is held at when the leg starts (the clock then runs on) */
+  minute: number;
+  /** the page's whole query after `?debug` and the seed: the sky, and the dev switch that puts a torch in her hand */
+  query: string;
+  place: Place;
+  /** `band`: the fixed keys of feel-record.ts `ROUTE` from a start found near the place; `cross`: the planner walks the valley's own stops for the whole leg */
+  route: 'band' | 'cross';
+  /** the leg's length, ms */
+  leg_ms: number;
+  /** the start tiles of a band, as offsets from the place's tile, tried in order (the least blocked wins; the first one at or under `max_blocked` ends the search) */
+  starts: readonly [number, number][];
+  /** the most of the leg's samples that may stand on blocked ground in the chosen turning of the band */
+  max_blocked: number;
+  /** whether her light is lit before the leg (a night scene): the dev door `lightLantern`, as the depth-light lane's rig lights it */
+  lantern: boolean;
+  /** what must hold in the page before the leg, each named for the refusal */
+  expects: readonly Expect[];
+}
+
+export interface Expect {
+  /** what the refusal says did not take */
+  what: string;
+  /** a page expression that is true once it has */
+  js: string;
+}
+
+/** Today's start tiles: the walk's own tile, then eastward along the town square's open band. */
+export const SQUARE_STARTS: readonly [number, number][] = [[0, 0], [2, 0], [3, 0], [2, 1], [4, 0], [1, 1]];
+
+/** Start tiles round a place the route has no band of known open ground at (the woods, the meadow): the tile itself, then the rings out to four tiles, nearest first, in a fixed order. */
+export function startsAround(radius = 4): [number, number][] {
+  const out: [number, number][] = [];
+  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) out.push([dx, dy]);
+  return out.sort((a, b) => Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1])) || a[1] - b[1] || a[0] - b[0]);
+}
+
+/** The hour is night: the world's own darkness over 0.15, the level the night's flames and pool wake at. */
+const NIGHT: Expect[] = [{ what: 'the night (the world is not dark: the hour did not take)', js: `window.__game.world.night > 0.15` }];
+/** The town's lamp posts stand: the painted land's lamps, which burn in the night's hours (in town no lantern is lit, the game keeps it out where she is safe). */
+const LAMPS: Expect[] = [{ what: 'the lamps (the land has no lamp posts)', js: `window.__game.world.lamps.length > 0` }];
+/** Her own light is lit: she stands out in the night, where the lantern burns (the town and the camps are safe and keep it out). */
+const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where no night light burns)', js: `window.__game.world.lanternFor !== undefined` }];
+/** A torch in her hand: the page took held=torch (the pool at her feet is the torch's while her light is lit; her sprite stays the same one). */
+const TORCH: Expect[] = [{ what: 'the torch in her hand (the page did not take held=torch)', js: `new URLSearchParams(location.search).get('held') === 'torch'` }];
+/** The hour's wind is blowing: the painted land's wind strength over 0, which the meadow's grass and the leaning pieces read. */
+const WIND: Expect[] = [{ what: 'the wind (the hour\'s wind is calm: the grass would stand still)', js: `!!window.__painted.wind && window.__painted.wind.k > 0` }];
+
+export const SCENES: Record<SceneName, Scene> = {
+  'town-noon': {
+    name: 'town-noon',
+    about: 'the town square at noon, clear sky: the route the gate has always walked',
+    minute: 780,
+    query: SKY_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: [],
+  },
+  'town-night': {
+    name: 'town-night',
+    about: 'the town square at night, the lamps lit: the pool of light and the lamp heads\' glow',
+    minute: 1350,
+    query: SKY_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: [...NIGHT, ...LAMPS],
+  },
+  'woods-torch-night': {
+    name: 'woods-torch-night',
+    about: 'the woods at night with her torch among the trunks: the held light\'s pool and every trunk\'s shadow',
+    minute: 1350,
+    query: `${SKY_QUERY}&held=torch`,
+    place: { kind: 'tile', tx: 14, ty: 10 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: true,
+    expects: [...NIGHT, ...HER_LIGHT, ...TORCH],
+  },
+  'meadow-wind': {
+    name: 'meadow-wind',
+    about: 'the meadow at noon, the tall grass and the leaning pieces in the hour\'s wind',
+    minute: 720,
+    query: SKY_QUERY,
+    place: { kind: 'art', ax: 925, ay: 724 },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: startsAround(),
+    max_blocked: 0.35,
+    lantern: false,
+    expects: WIND,
+  },
+  'cross-valley': {
+    name: 'cross-valley',
+    about: 'a minute across the valley, from the town square to the town\'s edge, the night ruins\' gate, the old bridge and the camp: units drawn for the first time',
+    minute: 720,
+    query: SKY_QUERY,
+    place: { kind: 'square' },
+    route: 'cross',
+    leg_ms: 60_000,
+    starts: [[0, 0]],
+    max_blocked: 1,
+    lantern: false,
+    expects: [],
+  },
+};
+
+/** The stops of the cross-valley walk, in order, as the opening e2e's own slots (game/e2e/valley-walk.ts walks the same ones): the far ones first, so the units not yet drawn come early. */
+export const CROSS_STOPS = ['core/town-edge', 'core/ruins-gate', 'core/old-bridge', 'core/camp', 'core/town-square'] as const;
+
+/** Thrown when a scene did not take; the recorder turns it into a failed run (exit 3). */
+export class SceneFault extends Error {}
+
+/** The scene a name asks for, or a fault naming the known ones. */
+export function sceneOf(name: string): Scene {
+  const s = (SCENES as Record<string, Scene | undefined>)[name];
+  if (!s) throw new SceneFault(`unknown scene "${name}" (known: ${SCENE_NAMES.join(', ')})`);
+  return s;
+}
+
+/** `--scenes a,b` as scenes, or why it is not: unknown names and repeats are refused (a repeat would double a scene's runs under one name). */
+export function parseScenes(list: string): Scene[] | string {
+  const names = list.split(',').map((s) => s.trim());
+  if (names.some((n) => n === '')) return `an empty scene name in "${list}"`;
+  const bad = names.filter((n) => !(SCENE_NAMES as readonly string[]).includes(n));
+  if (bad.length > 0) return `unknown scene ${bad.map((b) => `"${b}"`).join(', ')} (known: ${SCENE_NAMES.join(', ')})`;
+  const again = names.find((n, i) => names.indexOf(n) !== i);
+  if (again) return `the scene "${again}" is named twice`;
+  return names.map((n) => SCENES[n as SceneName]);
+}
+
+/** The tile a spot in art px of the painted land's picture stands on, from the land's top-left tile (the plants rig's own conversion: x0 + ax / 64 - 0.5, y0 + ay / 64 - 1, floored). */
+export function tileOfArt(x0: number, y0: number, ax: number, ay: number): [number, number] {
+  return [Math.floor(x0 + ax / ART_PER_TILE - 0.5), Math.floor(y0 + ay / ART_PER_TILE - 1)];
+}
+
+/** The tile a scene's place is on, read from the page where the place needs it (a spot in art px needs the land's origin). */
+export async function placeTile(page: Pick<Page, 'eval'>, place: Place): Promise<[number, number] | undefined> {
+  if (place.kind === 'square') return undefined;
+  if (place.kind === 'tile') return [place.tx, place.ty];
+  const origin = await page.eval<{ x0: number; y0: number } | null>(`(() => { const p = window.__painted; return p && Number.isFinite(p.x0) && Number.isFinite(p.y0) ? { x0: p.x0, y0: p.y0 } : null; })()`);
+  if (!origin) throw new SceneFault('the painted land has no origin to place the spot on (window.__painted.x0 / y0)');
+  return tileOfArt(origin.x0, origin.y0, place.ax, place.ay);
+}
+
+/**
+ * After the hour is set and she stands at the place: the light she holds is lit (a night scene), then every `expects` of the scene must be true within `waitMs`. A scene that did not
+ * take is a `SceneFault` naming what did not. The calls are in this order and no other, so a test with a page that records them sees it.
+ */
+export async function settleScene(page: Pick<Page, 'eval' | 'waitFor'>, scene: Scene, waitMs = 15_000): Promise<void> {
+  if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
+  for (const e of scene.expects) {
+    try {
+      await page.waitFor(e.js, `${scene.name}: ${e.what}`, waitMs);
+    } catch {
+      throw new SceneFault(`the scene ${scene.name} did not take: ${e.what}`);
+    }
+  }
+}
+
+/**
+ * Why a cross-valley log is no walk across the valley, or undefined: too few frames, a short leg, too few of the planner's stops reached (`legs` as 'stop:state', the way the recorder prints
+ * them), or, with no legs given, too little ground covered. The stops lie closer than the minute's full pace would cover, so the reaching of them is the proof of the crossing and the ground only
+ * a floor: a standing valley hitches nowhere.
+ */
+export function crossFault(log: { frames: { t_ms: number; x_art: number; y_art: number }[] }, legMs: number, paceArtPxPerS: number, legs?: readonly string[], minShare = 0.1, minStops = 3): string | undefined {
+  const f = log.frames;
+  if (f.length < 100) return `only ${f.length} frames in the leg`;
+  if (f.at(-1)!.t_ms < legMs * 0.9) return `the leg ran ${Math.round(f.at(-1)!.t_ms)} ms of ${legMs}`;
+  let moved = 0;
+  for (let i = 1; i < f.length; i++) moved += Math.hypot(f[i]!.x_art - f[i - 1]!.x_art, f[i]!.y_art - f[i - 1]!.y_art);
+  const full = (paceArtPxPerS * legMs) / 1000;
+  if (moved < minShare * full) return `the walk across the valley moved her ${moved.toFixed(0)} art px of the ${full.toFixed(0)} the full pace covers in ${legMs / 1000} s: she did not cross it`;
+  const reached = legs?.filter((l) => l.endsWith(':ok')).length;
+  if (reached !== undefined && reached < minStops) return `the walk across the valley reached ${reached} of its stops, fewer than ${minStops} (${legs!.join(' ')}): she did not cross it`;
+  return undefined;
+}
