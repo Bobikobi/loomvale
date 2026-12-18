@@ -151,5 +151,61 @@ describe('the torch in her hand', () => {
       expect([...added.keys()]).toEqual([`torch:${key}`]);
       expect(given).toEqual([`torch:${key}`]);
     });
+
+    it('where the renderer lays bands, asks for them and lays one a step into a storage the manager gets only whole, with no second upload', async () => {
+      stubBrowser();
+      const posted: TorchAsk[] = [];
+      let fake: { onmessage?: (e: { data: TorchMade }) => void } = {};
+      vi.stubGlobal('Worker', class {
+        constructor() {
+          fake = this as typeof fake;
+        }
+        postMessage(a: TorchAsk) {
+          posted.push(a);
+        }
+        terminate() {}
+      });
+      vi.stubGlobal('OffscreenCanvas', class {});
+      vi.stubGlobal('createImageBitmap', () => undefined);
+      vi.stubGlobal('location', { search: '', href: 'http://game/' });
+      vi.resetModules();
+      const torch = await import('../src/held-torch');
+      const { textures, sprites } = texturesWith([W * 7, H * 2]);
+      const laid: number[] = [];
+      const uploads: string[] = [];
+      const store = { flipY: true, pma: true, width: W * 7, height: H * 2, pixels: null as unknown, update: () => uploads.push('whole'), generateMipmap: () => undefined, destroy: () => undefined };
+      const gl = { TEXTURE_2D: 1, RGBA: 2, UNSIGNED_BYTE: 3, texSubImage2D: (_t: number, _l: number, _x: number, y: number) => laid.push(y) };
+      const renderer = { gl, glTextureUnits: { bind: () => undefined }, glWrapper: { updateTexturing: () => undefined }, createTextureFromSource: () => store };
+      const glAdded = new Map<string, { source: { image?: unknown }[] }>();
+      Object.assign(textures, {
+        game: { renderer },
+        addGLTexture: (k: string, st: typeof store) => {
+          st.update(); // the filter call a new source makes in a pixel-art game
+          const t = { add: () => undefined, source: [{} as { image?: unknown }] };
+          glAdded.set(k, t);
+          return t;
+        },
+      });
+      const maps = { claim: () => undefined, giveMade: () => undefined } as unknown as NormalMaps;
+      torch.torchAhead(textures, sprites, maps, 'skeleton');
+      const ask = posted.find((a) => a.key === key)!;
+      expect(ask.bands).toBe(true);
+      const closed: number[] = [];
+      const bitmap = (i: number) => ({ height: H, close: () => closed.push(i) }) as unknown as ImageBitmap;
+      const image = bitmap(9);
+      fake.onmessage!({ data: { id: ask.id, key, bands: [{ y: H, bitmap: bitmap(0) }, { y: 0, bitmap: bitmap(1) }], image, cw: W * 7, ch: H * 2, count: 14, nw: 0, nh: 0 } });
+      torch.torchPump(0);
+      expect(laid).toEqual([H]);
+      expect(glAdded.size).toBe(0);
+      torch.torchPump(0);
+      expect(laid).toEqual([H, 0]);
+      expect(glAdded.get(`torch:${key}`)?.source[0]!.image).toBe(image);
+      expect(uploads).toEqual([]);
+      expect(closed.sort()).toEqual([0, 0, 1, 1]);
+      expect(store.pixels).toBeDefined();
+      const asked = posted.length;
+      expect(torch.torchCopy(textures, sprites, maps, key)).toBe(`torch:${key}`);
+      expect(posted.length).toBe(asked);
+    });
   });
 });

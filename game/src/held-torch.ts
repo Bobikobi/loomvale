@@ -10,6 +10,7 @@
 import type * as Phaser from 'phaser';
 
 import { type NormalMaps, workStage } from './normal-maps';
+import { type Band, adoptStorage, bandRenderer, bandStorage, layBand } from './tex-bands';
 import { PIECES, type Picture, cleanCells, composeStage, paint, torchOffset, torchSheetOf, whole } from './torch-compose';
 import type { TorchAsk, TorchMade } from './torch-worker';
 
@@ -85,11 +86,12 @@ function partsOf({ textures, sprites }: Where, key: string) {
 }
 
 /** Lays a made copy under its key: its texture, its frames, its row in the sprite table, and its normal map claimed (it comes by `give`, never fetched). */
-function adoptCopy({ textures, sprites, normals }: Where, key: string, out: string, canvas: HTMLCanvasElement, count: number): boolean {
+/** The copy's texture made (`make`: from a canvas, or a storage laid by bands) and given its frames, its place in the sprite table and its claim on a normal map. */
+function adoptCopy({ sprites, normals }: Where, key: string, out: string, width: number, count: number, make: () => Phaser.Textures.Texture | null): boolean {
   const info = sprites[key]!;
-  const tex = textures.addCanvas(out, canvas);
+  const tex = make();
   if (!tex) return false;
-  const cols = Math.max(1, Math.round(canvas.width / info.w));
+  const cols = Math.max(1, Math.round(width / info.w));
   for (let i = 0; i < count; i++) tex.add(i, 0, (i % cols) * info.w, Math.floor(i / cols) * info.h, info.w, info.h);
   Object.defineProperty(sprites, out, { value: info, enumerable: false, configurable: true });
   normals.claim(out);
@@ -108,7 +110,7 @@ function copyOf(where: Where, key: string, mapHere: boolean): Steps | undefined 
     const [canvas, ctx] = made;
     const count = yield* paint(ctx, sheet, picture(keys[1]), picture(keys[2]), s, info.w, info.h, 1);
     yield* stagedSteps(cleanCells(ctx, s, info.w, info.h, count));
-    if (!adoptCopy(where, key, out, canvas, count)) return undefined;
+    if (!adoptCopy(where, key, out, canvas.width, count, () => where.textures.addCanvas(out, canvas))) return undefined;
     if (mapHere) mapOf(where, key);
     return out;
   })();
@@ -157,10 +159,12 @@ let asks = 0;
 /** the sheets out with the worker, by key: what they are made against */
 const sent = new Map<string, Where>();
 
+/** Whether the page's `?hold=` names `what` (the A/B switches of the proof rigs). */
+const held = (what: string): boolean => typeof location !== 'undefined' && (new URLSearchParams(location.search).get('hold') ?? '').split(',').includes(what);
+
 function workerOf(): Worker | undefined {
   if (worker !== undefined) return worker ?? undefined;
-  const off = typeof location !== 'undefined' && (new URLSearchParams(location.search).get('hold') ?? '').split(',').includes('notorchworker');
-  if (off || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+  if (held('notorchworker') || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
     worker = null;
     return undefined;
   }
@@ -194,7 +198,17 @@ function askWorker(where: Where, key: string): boolean {
   if (!w || !parts || !parts.keys.every((k) => where.sprites[k]?.url)) return false;
   const url = (k: string) => new URL(where.sprites[k]!.url, location.href).href;
   const urls = parts.keys.map(url) as unknown as TorchAsk['urls'];
-  const ask: TorchAsk = { id: ++asks, key, s: parts.s, w: parts.info.w, h: parts.info.h, urls, maps: urls.map((u) => u.replace(/\.png$/, '_n.png')) as unknown as TorchAsk['maps'] };
+  const ask: TorchAsk = {
+    id: ++asks,
+    key,
+    s: parts.s,
+    w: parts.info.w,
+    h: parts.info.h,
+    urls,
+    maps: urls.map((u) => u.replace(/\.png$/, '_n.png')) as unknown as TorchAsk['maps'],
+    // as bands where the renderer lays them (`?hold=notorchbands`: as bytes laid on a canvas, the A/B of the on-screen check)
+    bands: !held('notorchbands') && !!bandRenderer(where.textures),
+  };
   sent.set(key, where);
   w.postMessage(ask);
   return true;
@@ -203,20 +217,23 @@ function askWorker(where: Where, key: string): boolean {
 /** rows of cells laid on the copy's canvas a step: a 2048 px wide sheet's row of cells is half a megabyte */
 const ROWS_A_STEP = 1;
 
-/** A copy is back from the worker: laid on a canvas a row of cells a step, then its map given to the normal maps in one step (their bytes are made already). */
+/**
+ * A copy is back from the worker: its bands laid into the texture's storage one a step (a row of frames each), or its bytes laid on a canvas a row of cells a step and
+ * the canvas added (its upload one step); then its map given to the normal maps in one step (their bytes are made already).
+ */
 function arrived(made: TorchMade): void {
   const out = sent.get(made.key);
   if (!out) return;
   const where: Where = out;
   const key = made.key;
   const name = `${TORCH_PREFIX}${key}`;
-  if (!made.copy) {
+  if (!made.copy && !made.bands) {
     // the worker could not have its pictures whole: the sheet is made here, as without a worker
     sent.delete(key);
     makeHere(where, key);
     return;
   }
-  const { copy, cw, ch, count } = made;
+  const { cw, ch, count } = made;
   // the sheet stays out (`sent`) until its bytes are laid, so it is not asked again meanwhile
   jobs.set(`${name}:made`, (function* (): Steps {
     try {
@@ -226,18 +243,21 @@ function arrived(made: TorchMade): void {
     }
   })());
   function* lay(): Steps {
-    if (!where.textures.exists(name)) {
+    if (where.textures.exists(name)) closeBands(made);
+    else if (made.bands) {
+      if (!(yield* layBands(made.bands, made.image!))) return undefined;
+    } else {
       const c = canvasOf(cw, ch);
       if (!c) return undefined;
       const info = where.sprites[key]!;
-      const px = new ImageData(copy as Uint8ClampedArray<ArrayBuffer>, cw, ch);
+      const px = new ImageData(made.copy! as Uint8ClampedArray<ArrayBuffer>, cw, ch);
       for (let y = 0; y < ch; y += info.h * ROWS_A_STEP) {
         workStage.at = `lay ${cw}x${Math.min(ch - y, info.h * ROWS_A_STEP)} at ${y}`;
         c[1].putImageData(px, 0, 0, 0, y, cw, Math.min(ch - y, info.h * ROWS_A_STEP));
         yield;
       }
       const t0 = performance.now();
-      if (!adoptCopy(where, key, name, c[0], count)) return undefined;
+      if (!adoptCopy(where, key, name, cw, count, () => where.textures.addCanvas(name, c[0]))) return undefined;
       workStage.at = `adopt ${cw}x${ch} ${(performance.now() - t0).toFixed(1)}`;
       yield;
     }
@@ -250,6 +270,40 @@ function arrived(made: TorchMade): void {
     }
     return name;
   }
+  /** The bands laid one a step into a storage the manager does not hold yet (no sprite shows a half-laid copy), then the storage added whole; false where it is refused. */
+  function* layBands(bands: Band[], image: ImageBitmap): Generator<void, boolean> {
+    const r = bandRenderer(where.textures);
+    if (!r) {
+      closeBands(made);
+      return false;
+    }
+    const store = bandStorage(r, cw, ch);
+    try {
+      for (let i = 0; i < bands.length; i++) {
+        if (i > 0) yield;
+        workStage.at = `band ${cw}x${bands[i]!.bitmap.height} at ${bands[i]!.y}`;
+        layBand(r, store, bands[i]!);
+      }
+    } finally {
+      // a step dropped half way (the page left) closes what it did not lay
+      for (const b of bands) b.bitmap.close();
+    }
+    const t0 = performance.now();
+    if (!adoptCopy(where, key, name, cw, count, () => adoptStorage(where.textures, name, store, image, bands[0]!.bitmap))) {
+      store.destroy();
+      image.close();
+      return false;
+    }
+    workStage.at = `adopt ${cw}x${ch} ${(performance.now() - t0).toFixed(1)}`;
+    yield;
+    return true;
+  }
+}
+
+/** Closes the bitmaps of a copy that is not laid (made already, or refused). */
+function closeBands(made: TorchMade): void {
+  for (const b of made.bands ?? []) b.bitmap.close();
+  made.image?.close();
 }
 
 /**
