@@ -172,6 +172,8 @@ export interface Capture {
   figH?: (number | null)[];
   /** her standing height in art px as the build under test draws her (the recorder reads it off the sprite's own rows and scale), null when it could not be read; absent from a capture that lacks it */
   stand?: number | null;
+  /** the frame keys whose batch read of the head and sole rows threw (the per-pixel scan answered); absent or empty when none did */
+  rowFault?: string[];
   /** [time, 'down' | 'up'] of every arrow key event */
   inputs: [number, 'down' | 'up'][];
   /** when the leg started on the page's clock */
@@ -534,8 +536,10 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     const rest = begin + scene.leg_ms - Date.now();
     if (rest > 0) await sleep(rest);
-    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, heap: f.heap, t0: f.t0 }; })()');
+    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, rowFault: f.rowFault, inputs: f.inputs, draws: f.draws, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
+    // the batch read of her rows threw and the slow per-pixel scan answered: the heights are right, the frames of that scan are not (it stalls the page)
+    if (cap.rowFault?.length) console.log(`[${label}] WARNING the rows read fell back to the per-pixel scan (its frames stall): ${cap.rowFault.slice(0, 2).join('; ')}`);
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
     const noStand = standFault(cap);
     if (noStand) throw new FeelRunError(noStand);
