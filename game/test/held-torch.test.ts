@@ -227,7 +227,6 @@ describe('the torch in her hand', () => {
       vi.resetModules();
       const torch = await import('../src/held-torch');
       const { textures, sprites } = texturesWith([W * 7, H * 2]);
-      const laid: number[] = [];
       const destroyed: number[] = [];
       const uploads: string[] = [];
       const store = { flipY: true, pma: true, width: W * 7, height: H * 2, pixels: null as unknown, update: () => uploads.push('whole'), generateMipmap: () => undefined, destroy: () => void destroyed.push(1) };
