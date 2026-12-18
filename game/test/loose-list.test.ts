@@ -62,6 +62,18 @@ describe('LooseList', () => {
     expect(items(l)).toEqual([a]);
   });
 
+  test('an object added under a placeholder key is dropped once its key is a piece\'s', () => {
+    const { world, add } = fakeWorld();
+    const l = new LooseList(world, (k) => PIECE.test(k));
+    const p = add(spr('__DEFAULT')) as { texture: { key: string } };
+    const a = add(spr('props/rock'));
+    expect(items(l)).toEqual([p, a]);
+    p.texture.key = 'painted:objects@1,2';
+    for (let i = 0; i < 40; i++) items(l);
+    expect(items(l)).toEqual([a]);
+    expect(l.check()).toBe(0);
+  });
+
   test('a write the events missed is found by the count and the set is made again', () => {
     const { world, list, add } = fakeWorld();
     const l = new LooseList(world, (k) => PIECE.test(k));
