@@ -118,6 +118,8 @@ const SEE_TEX_SIZE_BYTES = 1024 * 1024;
 const SEE_TEX_BYTES = 24 * 1024 * 1024;
 /** Each crown size is warmed to this many textures at least (or its cap, when smaller): a first walk through a thicket needs more masks of a small size than the valley has crowns of it. */
 const SEE_TEX_WARM_MIN = 8;
+/** One warm texture is made in this many standing frames (its framebuffer is 8 to 16 ms of the frame). */
+const SEE_TEX_WARM_EVERY = 3;
 const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
 /** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
 type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
@@ -1067,6 +1069,8 @@ export class PaintedMount {
   private seeTexPool = new Map<string, Phaser.Textures.DynamicTexture[]>();
   private seeTexBytes = 0;
   private seeTexMade = 0;
+  /** the standing frames seen by the warm, to pace it */
+  private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
   private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
@@ -5744,6 +5748,8 @@ export class PaintedMount {
    */
   private stepSeeTexWarm(): boolean {
     if (this.hold.has('noseetex') || !(this.settled() || performance.now() - this.born > WARM_AFTER_MS)) return false;
+    // a texture's framebuffer costs 8 to 16 ms to make (checkFramebufferStatus): never while the camera moves (the gate's walk showed +58 frames over 50 ms a run when ~140 were made on the walk), and one in SEE_TEX_WARM_EVERY frames while it stands
+    if (this.walking() || (this.seeTexTick++ % SEE_TEX_WARM_EVERY) !== 0) return false;
     if (!this.seeTexQ) {
       const crowns = new Map<string, [number, number, number]>();
       for (const o of this.scene.objects) {

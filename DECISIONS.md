@@ -6999,8 +6999,8 @@ Why: proven for the identity and the heap counts; the timing is a hypothesis unt
 - **Retry when:** the GPU night light lands and the render walk becomes the top cost. **Model:** Claude Sonnet 5.5. **Link:** the speed sweep's cull study (track #1397).
 ## 2026-12-17 ✅ The see-through, grass-cut and creature-cut mask textures are pooled by size and made ahead at idle; a see-through mask is redrawn only when it moved or faded (speed-sweep item 1, public #1461)
 - **Why:** every mask made its texture and framebuffer at its first draw: 55-70 creates and 800-900 ms of `checkFramebufferStatus` in a 10 s town walk window, stalls of 8-38 ms in the frame. The figure's grass cut alone rebuilt about ten masks each time the grass edge came and went.
-- **Built:** `seeTexPool` in `painted.ts` (at most 16 a size, 1 MB a size, 24 MB in all; each crown size warmed to 8 at idle). Levers `hold=noseetex`, `hold=seemaskauto` restore the old way. Counter: created in the walk window 62/70/55 against 0/0/0.
-- **Not proven:** frame time (a quiet night run); pixels where a mask is live (scene a stands in the open).
+- **Built:** `seeTexPool` in `painted.ts` (24 MB in all; crown sizes warmed at idle, one texture per 3 standing frames, never while she walks: the first warm made frame:gate p99 83 to 150 ms). Levers `hold=noseetex`, `hold=seemaskauto`. Creates in the walk 62/70/55 to 0/0/0.
+- **Proof:** frame:gate, load 2.5, 3 runs: p90 16.7/16.8, p99 33.4/33.4 (base/head); standing frames over 16.7 ms 94/90/171 base, 66/60/83 head. Scene e: only the flicker both builds have.
 - **Retry when:** a creature's or crown's mask size is not in the scene's crown sizes and still creates in the walk (the counter shows it). **Model:** Claude Sonnet 5.5.
 
 ## 2026-12-17 ✅ The valley's meadow is drawn inside its ground unit, not as an engine filter (track #1310)
