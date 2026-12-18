@@ -15,7 +15,8 @@ import { app } from '../src/app';
 import { lampPoint, lampsOf, selfLit } from '../src/kitart';
 import { maskBits } from '../src/normal-maps';
 
-const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/lantern_post'];
+/** The camp fire's three frames, the lamp post, and the three races' torch flames (human 14, elf 13, skeleton 18: the flame a held torch shows, its own mask beside it; track #1204). */
+const LIT = ['props/campfire_lit', 'props/campfire_lit_b', 'props/campfire_lit_c', 'props/lantern_post', 'props/torch_flame_13', 'props/torch_flame_14', 'props/torch_flame_18'];
 const ref = (name: string) => `core/base-kit:${name}`;
 /** The core kit's own: a creator's kit may add lamps and masks of its own, which `pnpm check` holds to the same rules. */
 const core = (r: string) => r.startsWith('core/base-kit:');
@@ -33,7 +34,7 @@ beforeAll(() => {
 });
 
 describe('the emissive masks', () => {
-  test('the camp fire\'s three frames and the lamp post have one', () => {
+  test('the camp fire\'s three frames, the lamp post and the three torch flames have one', () => {
     expect(masked.filter((m) => m.kit === 'core/base-kit').map((m) => m.name).sort()).toEqual(LIT);
   });
 
@@ -80,7 +81,7 @@ describe('pnpm check holds a creator\'s light to the same rules', () => {
 });
 
 describe('the game reads the data', () => {
-  test('the bundle marks those four emissive and no other sprite', () => {
+  test('the bundle marks those seven emissive and no other sprite', () => {
     expect(Object.keys(app.bundle!.sprites).filter((r) => core(r) && selfLit(r)).sort()).toEqual(LIT.map(ref));
     expect(selfLit(`${ref('props/lantern_post')}~mask`)).toBe(true);
   });

@@ -300,25 +300,36 @@ export class LightLayer {
    * feet (the painted pool's step there, her-shadow.ts herSuns' same sum), which a painted land's shadow takes away.
    */
   nightSun(x: number, y: number, minute: number, alpha: number): Sun | undefined {
-    let best: Sun | undefined;
+    // the nearest light whose pool holds the feet is found first, and its sun made once: the lights are many and a caster stands in the reach of few
+    let from: Light | undefined;
     let near = Infinity;
+    let gateOf = 0;
+    let reach = 0;
     for (const l of this.lights) {
       const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
       if (gate <= 0) continue;
       const r = POOL_RADIUS[l.kind][0] * TILE;
       // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): the feet's distance down counts 1 / SQUASH
-      const d = Math.hypot(x - l.x, (y - l.y) / SQUASH);
+      const dx = x - l.x;
+      const dy = (y - l.y) / SQUASH;
+      // a distance is never under either of its legs: a light whose box (by more than a millionth) the feet lie outside is out of reach without the root
+      const wide = r * 1.000001;
+      if (Math.abs(dx) > wide || Math.abs(dy) > wide) continue;
+      const d = Math.hypot(dx, dy);
       if (d < TILE / 4 || d > r || d >= near) continue;
       near = d;
-      const sun = poolSun(x - l.x, y - l.y, r, alpha, gate, d);
-      // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
-      const c = Math.round(r * ART);
-      const level = paintedPoolTexel(Math.round(c + (x - l.x) * ART - 0.5), Math.round(c + (y - l.y) * ART - 0.5), c, r * ART);
-      // every kind of the layer is a row of the night pool's table: a lit window's colour is its glass's (track #1204)
-      const lamp = PAINTED_LIGHTS[l.kind].lamp;
-      best = sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gate * level, lamp[1]! * gate * level, lamp[2]! * gate * level] };
+      from = l;
+      gateOf = gate;
+      reach = r;
     }
-    return best;
+    if (!from) return undefined;
+    const sun = poolSun(x - from.x, y - from.y, reach, alpha, gateOf, near);
+    // the pool's step at the feet, in art px about its centre (the pool's radius in art px is ART per world px)
+    const c = Math.round(reach * ART);
+    const level = paintedPoolTexel(Math.round(c + (x - from.x) * ART - 0.5), Math.round(c + (y - from.y) * ART - 0.5), c, reach * ART);
+    // every kind of the layer is a row of the night pool's table: a lit window's colour is its glass's (track #1204)
+    const lamp = PAINTED_LIGHTS[from.kind].lamp;
+    return sun && { ...sun, thick: NIGHT_THICK, soft: true, add: [lamp[0]! * gateOf * level, lamp[1]! * gateOf * level, lamp[2]! * gateOf * level] };
   }
 
   /** Hides both layers, for the plain valley or a scene that is leaving. */
