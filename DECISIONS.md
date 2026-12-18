@@ -7048,3 +7048,8 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Result:** parity holds: town 22:30, 749 fills, 1.97 M texels, max diff 1, 0 over 2; camp 22:30 max diff 0; GPU-only texels equal the covers less their rim (174,375). Speed fails: caster time per frame, town 18.3 ms CPU against 40.0 GPU, camp 5.3 against 36.7.
 - **Why (proven):** `readPixels` waits for the GPU, about 4-5 ms a body. The spike's earlier "13.1 / 17.7 ms" was timed before the readback.
 - **Retry when:** the light is drawn in the game's own WebGL2 context with no readback (the manager's ruling: B1 the context, B2 the draw). A light read a frame late is a look change, not taken. Opus 5.5.
+
+## 2026-12-18 ✅ An action is checked by the standing rule of a position report: a place she may stand is a place she may act from (kernel 0.51.0, fix desk)
+
+The first oak ([19,13]) was never felled on the painted ground: the walker stops on [19,12], inside the solid rubble `core/knight`. `moveTo` accepts it by the kit-feet rule (0.46.0, #1013), but `checkAt` judged the same tile by the whole-tile rule and refused 'You cannot stand there.' (a toast, no work); the e2e dump showed only layers, so v0.1.19 to v0.1.21 held on it.
+`checkAt` now takes `walkableFor(b, true)`. Landing, throws, fire, hunt and `standBy` keep the whole-tile rule. Evidence: `kernel/test/gather-standing.test.ts` red before (the oak, and the sweep beside every resource), green after. **Retry when:** a building or placing action needs the whole tile. Model: Sonnet 5.5.
