@@ -112,7 +112,7 @@ const IN_PAGE = `window.__walk = (() => {
      * The game finishes a press after release (TurnPace), so the facing arrives with no input held. A hold until the facing has arrived is
      * what walks a body in through a door that is the tile ahead (world.ts, "pushing up into a shop's door").
      */
-    tap(dir, touch) { watch(touch, () => { const w = g().world, p = w.turnPace && w.turnPace.pending; return p === dir || (p === undefined && facing() === dir); }); },
+    tap(dir, touch) { watch(touch, () => { const w = g().world, p = w.turnPace && w.turnPace.pending; return p === dir || (p == null && facing() === dir); }); },
     /** The way the facing is still turning to, if it is. */
     pending() { const w = g().world; return (w.turnPace && w.turnPace.pending) ?? null; },
     /** True once the page has let go. */
@@ -346,7 +346,7 @@ export class FreeWalk {
           if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
         }
         // the nudge was not enough: steer round what holds the feet, at most twice a walk, and take the way the walk's own steering then goes on from
-        if (detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
+        if (!there && detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
           detours++;
           gainedAt = Date.now();
           if (await this.detour(tile, end)) {

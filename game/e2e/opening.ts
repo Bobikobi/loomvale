@@ -549,7 +549,9 @@ class Player {
         try {
           await this.expectPrompt(/^Enter /, 'the shop door');
         } catch (err) {
-          const now = await this.page.eval<unknown>(`(() => { const s = __e2e.state(); return { pos: s.pos, facing: s.facing, inside: s.inside, entering: !!__game.world.entering, room: !!__game.world.room, moving: s.moving }; })()`);
+          const now = await this.page
+            .eval<unknown>(`(() => { const s = __e2e.state(); return { pos: s.pos, facing: s.facing, inside: s.inside, entering: !!__game.world.entering, room: !!__game.world.room, moving: s.moving }; })()`)
+            .catch(() => 'nothing (the page could not be read)');
           throw new Error(`${(err as Error).message}; the page held ${JSON.stringify(now)}`, { cause: err });
         }
         await this.a();
