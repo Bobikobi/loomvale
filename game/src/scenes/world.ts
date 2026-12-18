@@ -5115,6 +5115,8 @@ export class WorldScene extends Phaser.Scene {
       this.pool.noPieceShade = app.painted.hold.has('nopiecepool');
       this.pool.noRim = app.painted.hold.has('norim');
       this.pool.noGlass = app.painted.hold.has('noglass');
+      this.pool.gpuBodyOn = app.painted.hold.has('gpubody');
+      this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
       this.pool.artMap = app.painted.hold.has('poolart');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
@@ -5293,7 +5295,7 @@ export class WorldScene extends Phaser.Scene {
   private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
     this.coverCounts.calls++;
     const out: (CasterCover & { key: string })[] = [];
-    const alphas = (this.frameAlpha ??= new FrameAlpha());
+    const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
