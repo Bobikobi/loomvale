@@ -109,6 +109,14 @@ const IN_PAGE = `window.__walk = (() => {
     },
     /** Let go once the player faces a direction. */
     turn(dir, touch) { watch(touch, () => facing() === dir); },
+    /**
+     * Let go the frame the turn toward a direction has begun (the drawn facing is pending toward it, or has arrived): the tap of a keyboard player.
+     * The game finishes a press after release (TurnPace), so the facing arrives with no input held. A hold until the facing has arrived is
+     * what walks a body in through a door that is the tile ahead (world.ts, "pushing up into a shop's door").
+     */
+    tap(dir, touch) { watch(touch, () => { const w = g().world, p = w.turnPace && w.turnPace.pending; return p === dir || (p === undefined && facing() === dir); }); },
+    /** The way the facing is still turning to, if it is. */
+    pending() { const w = g().world; return (w.turnPace && w.turnPace.pending) ?? null; },
     /** True once the page has let go. */
     done() { return window.__walkDone === true; },
     feet() { const b = bodyOf(); return [b.x, b.y]; },
@@ -444,6 +452,23 @@ export class FreeWalk {
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
     }
+  }
+
+  /**
+   * Turn toward `dir` the way a player taps: push, and let go on the frame the page shows the turn has begun, then wait until the facing has
+   * arrived with no input held and the body at rest. For a door that is the tile ahead: a push held until the facing arrives walks her in.
+   */
+  async tapTurn(dir: Dir, what: string): Promise<void> {
+    await this.install();
+    await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
+    const [x, y] = VEC[dir];
+    await this.steer(x, y);
+    try {
+      await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
+    } finally {
+      await this.release();
+    }
+    await this.page.waitFor(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null && !window.__game.world.body.moving`, `the facing to arrive for ${what}`, 3000, false);
   }
 
   /**

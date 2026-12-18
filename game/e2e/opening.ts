@@ -538,16 +538,12 @@ class Player {
     // already inside (a dusk warning read on the way ran this step again): only the counter is left
     if (!(await this.state()).inside) {
       if (how === 'a') {
-        // the A button's way: arrive on the step walking up from the tile below, so that she stands facing the door with no input held.
-        // A turn toward the door at the step holds the stick up into it, and the game then walks her in (world.ts, "pushing up into a
-        // shop's door"): the old route did that on the painted town, where the phone's walk comes to the step from the side
-        const below: [number, number] = [door[0], door[1] + 2];
-        if (!(await this.page.eval<boolean>(`__e2e.open(${below[0]}, ${below[1]}, [${step[0]}, ${step[1]}])`))) throw new Error(`the tile ${below.join(',')} below the shop step is shut`);
+        // the A button's way: onto the step, then a tap toward the door, so that she stands facing it with no input held. The step in a town
+        // wall can be reached only from the side, and a turn held until the facing arrives walks her in (world.ts, "pushing up into a shop's
+        // door"): the old route held it, on the painted town, where the phone's walk comes to the step from the side
         await this.walkTo({ x: step[0], y: step[1], w: 1, h: 1 }, 'the step in front of the shop door');
-        if ((await this.state()).pos.join(',') !== below.join(',')) await this.walk.holdTo(below, 'the tile below the shop step');
-        await this.walk.holdTo(step, 'the shop step, walking up');
-        await this.walk.release();
-        await this.page.waitFor('!window.__game.world.body.moving', 'her to stand on the shop step', 3000, false);
+        if ((await this.state()).pos.join(',') !== step.join(',')) await this.walk.holdTo(step, 'the shop step');
+        await this.walk.tapTurn('up', 'the shop door');
         const at = (await this.state()).pos;
         if (at.join(',') !== step.join(',')) throw new Error(`the shop step is ${step.join(',')}, but the walk ended at ${at.join(',')}`);
         try {
