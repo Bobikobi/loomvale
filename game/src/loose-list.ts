@@ -29,6 +29,8 @@ export interface LooseStats {
   /** objects a full walk found loose that the set lacked, or the set held that the scene no longer lists (cumulative) */
   mismatch: number;
   bad: string[];
+  /** the set's keys by count, most first (digits as #): what the loose objects are, for a rig to read */
+  look?: () => [string, number][];
 }
 
 export const LOOSE_STATS: LooseStats = ((globalThis as unknown as { __registry?: LooseStats }).__registry = { loose: 0, total: 0, resyncs: 0, checks: 0, mismatch: 0, bad: [] });
@@ -53,6 +55,14 @@ export class LooseList {
     private readonly isPiece: (key: string) => boolean,
   ) {
     this.fill();
+    LOOSE_STATS.look = () => {
+      const h = new Map<string, number>();
+      for (const o of this.set) {
+        const k = (keyOf(o) || `<${(o as { type?: string }).type ?? '?'}>`).replace(/[0-9]+/g, '#').slice(0, 48);
+        h.set(k, (h.get(k) ?? 0) + 1);
+      }
+      return [...h].sort((a, b) => b[1] - a[1]).slice(0, 20);
+    };
     world.events.on('addedtoscene', this.onAdd);
     world.events.on('removedfromscene', this.onRemove);
   }
