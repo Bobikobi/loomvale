@@ -144,6 +144,11 @@ export class NormalMaps {
     return undefined;
   }
 
+  /** The alpha already read of the sheet under exactly `key` (not of a copy shown under another key), one byte a pixel at the sheet's size: what `FrameAlpha` cuts a frame from instead of reading the picture again. */
+  alphaOf(key: string): { alpha: Uint8Array; aw: number; ah: number } | undefined {
+    return this.ready.get(key);
+  }
+
   /** A sheet composed in the page (held-torch.ts) is never fetched: its map comes by `give`. */
   claim(key: string): void {
     this.asked.add(key);
@@ -159,6 +164,25 @@ export class NormalMaps {
   *giveSteps(key: string, map: HTMLCanvasElement): Generator<void> {
     this.counts.asked++;
     yield* this.adoptSteps(key, map);
+  }
+
+  /** The map of a composed sheet whose reads were made elsewhere (the torch's worker, held-torch.ts): `map` is the picture the day's sun reads, `maps` its pixels and the sheet's, in one step. */
+  giveMade(key: string, map: HTMLCanvasElement, maps: SheetMaps): void {
+    this.counts.asked++;
+    if (!this.textures.exists(key)) {
+      this.counts.failed++;
+      return;
+    }
+    this.ready.set(key, maps);
+    this.lend(key, this.textures.get(key), map);
+  }
+
+  /** The day's sun reads the map as the texture's normal data, on the sheet and on every copy of it shown so far. */
+  private lend(key: string, tex: Phaser.Textures.Texture, img: HTMLImageElement | HTMLCanvasElement): void {
+    tex.setDataSource(img);
+    this.img.set(key, img);
+    for (const c of this.copies.get(key) ?? []) if (this.textures.exists(c)) this.textures.get(c).setDataSource(img);
+    this.counts.ready++;
   }
 
   private adopt(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): void {
@@ -201,11 +225,7 @@ export class NormalMaps {
     }
     workStage.at = 'ready';
     this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
-    // the day's sun reads the same map as the texture's normal data, on the sheet and on every copy of it shown so far
-    tex.setDataSource(img);
-    this.img.set(key, img);
-    for (const c of this.copies.get(key) ?? []) if (this.textures.exists(c)) this.textures.get(c).setDataSource(img);
-    this.counts.ready++;
+    this.lend(key, tex, img);
   }
 }
 
@@ -215,15 +235,26 @@ export class NormalMaps {
  */
 export class FrameAlpha {
   private readonly seen = new Map<string, { alpha: Uint8Array; w: number; h: number } | undefined>();
+  /** the whole sheet's alpha where it is read already (NormalMaps.alphaOf): a frame is then cut from it, not read through a canvas again (a read of a sheet on the graphics card waits for the card) */
+  private readonly sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined;
+
+  constructor(sheets?: (key: string) => { alpha: Uint8Array; aw: number; ah: number } | undefined) {
+    this.sheets = sheets;
+  }
 
   of(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
     const key = `${frame.texture.key}#${frame.name}`;
     if (this.seen.has(key)) return this.seen.get(key);
     let got: { alpha: Uint8Array; w: number; h: number } | undefined;
-    const src = frame.source.image as unknown;
+    const src = frame.source.image as unknown as { width: number; height: number };
     const w = frame.cutWidth;
     const h = frame.cutHeight;
-    if (w > 0 && h > 0 && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) {
+    const sheet = this.sheets?.(frame.texture.key);
+    if (sheet && w > 0 && h > 0 && frame.source === frame.texture.source[0] && sheet.aw === src.width && sheet.ah === src.height && frame.cutX >= 0 && frame.cutY >= 0 && frame.cutX + w <= sheet.aw && frame.cutY + h <= sheet.ah) {
+      const alpha = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) alpha.set(sheet.alpha.subarray((frame.cutY + y) * sheet.aw + frame.cutX, (frame.cutY + y) * sheet.aw + frame.cutX + w), y * w);
+      got = { alpha, w, h };
+    } else if (w > 0 && h > 0 && (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) {
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
