@@ -5,13 +5,13 @@ import { describe, expect, test } from 'vitest';
 import { gradeAt, gradeTop, gradeTopOf } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 
-import { FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
+import { CASTER_LIGHT, FLAME_LEVELS, PAINTED_LIGHTS, PAINTED_POOL, flameLevel, lightNow, paintedPoolTexel, poolRadiusArt, poolSmoothLevel, poolTexelValue } from '../src/light';
 import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyLights, LYING_PIECES } from '../src/pool-casters';
-import { CONTACT, type CasterRaster, type ContactShade, contactShade } from '../src/pool-casters';
+import { type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
 const RATIO_BAR = 40;
@@ -349,6 +349,13 @@ describe('a lit body keeps its texture while nothing it hangs on moves', () => {
   const view = { bx: 10.1, by: 20.1, bw: 12, bh: 8, cutX: 0, cutY: 0, cutW: 48, cutH: 32, flipX: false, footY: 28 };
   const key = (v = view, frame = 'wolf#0#0', covers: { key: string }[] = []) => casterKey(frame, v, covers, 4, 0, 0);
 
+  test('the covers\' keys follow the place, each after a plus, in their order, and none adds nothing', () => {
+    const bare = key();
+    expect(key(view, 'wolf#0#0', [{ key: 'bush#0#0@1,2,3,4' }, { key: 'grass' }])).toBe(`${bare}+bush#0#0@1,2,3,4+grass`);
+    expect(key(view, 'wolf#0#0', [])).toBe(bare);
+    expect(bare.endsWith('+')).toBe(false);
+  });
+
   test('the same frame in the same art pixel gives the same key, a step under an art pixel too', () => {
     expect(key()).toBe(key({ ...view }));
     expect(key({ ...view, bx: 10.2, footY: 28.05 })).toBe(key());
@@ -575,6 +582,27 @@ describe("a painted land's pieces as casters (#1204 step 4c)", () => {
     expect(r.n[(3 * r.w + 4) * 3]!).toBeGreaterThan(0.5);
   });
 
+  test('the colours read in slices are the colours read whole, and the slices are bounded (the held torch spreads a sheet over frames)', () => {
+    const n = 300000;
+    const rgba = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) rgba.set([(i * 7) & 255, (i >> 4) & 63, (i >> 9) & 31, 255], i * 4);
+    const whole = coloursOf(rgba, n)!;
+    const steps = coloursSteps(rgba, n, 65536);
+    let slices = 0;
+    let got;
+    for (;;) {
+      const r = steps.next();
+      if (r.done) {
+        got = r.value!;
+        break;
+      }
+      slices++;
+    }
+    expect(slices).toBe(4);
+    expect(Array.from(got.idx)).toEqual(Array.from(whole.idx));
+    expect(Array.from(got.pal)).toEqual(Array.from(whole.pal));
+  });
+
   test('a painted picture with more colours than a palette holds keeps each one within 4 levels', () => {
     const n = 70000;
     const rgba = new Uint8Array(n * 4);
@@ -614,6 +642,45 @@ describe('a steady piece reads its lights at their steady level (#1204 step 4c, 
     expect(k([{ ...fire, share: 0.5 }])).not.toBe(at);
     expect(k([fire], 0.5)).not.toBe(at);
     expect(k([fire], 0.9999)).toBe(at);
+  });
+});
+
+describe('a steady piece is keyed by the lights that can reach it (#1204, F: the torch walking through a wood)', () => {
+  const base = [0.18, 0.2, 0.3];
+  const lamp = { kind: 'lamp' as const, x: 400, y: 300 };
+  /** a piece 20 art px wide and 60 high standing at x 100..120, its feet on row 200 */
+  const near = { x0: 100, x1: 120, y0: 140, y1: 201, foot: 200 };
+  const keyOf = (torchX: number, torchY = 200) => {
+    const s = steadyLights([lamp, { kind: 'torch', x: torchX, y: torchY, held: true }], base, 1, 'g');
+    return steadyKeyFor(s, near);
+  };
+  test('a torch far from the piece, at any place, gives it the one key; the whole-list key moves with the torch', () => {
+    expect(keyOf(900)).toBe(keyOf(901));
+    expect(keyOf(900)).toBe(keyOf(1200, 500));
+    const whole = (x: number) => steadyLights([lamp, { kind: 'torch', x, y: 200, held: true }], base, 1, 'g').key;
+    expect(whole(900)).not.toBe(whole(901));
+  });
+  test('a torch within its reach moves the key at each art pixel, and one that comes into reach changes it', () => {
+    const r = PAINTED_LIGHTS.torch ? lightNow(PAINTED_LIGHTS.torch, 0).radius : 0;
+    expect(keyOf(130)).not.toBe(keyOf(131));
+    expect(keyOf(110 + Math.floor(r) + 30 + 2 * CASTER_LIGHT.heldAhead)).toBe(keyOf(900));
+    expect(keyOf(110 + Math.floor(r) - 40)).not.toBe(keyOf(900));
+  });
+  test('a held light is read from where its pool lies, ahead of it: a lying piece just past the plain reach is in its key, and out of a standing lamp\'s', () => {
+    // the pool of a held light lies `ahead` art px down from the flame, so on the ground it comes 2 x ahead nearer a piece below it
+    const at = (held: boolean) => {
+      const L = { kind: 'lantern', R: 100, x: 110, y: 0, high: 20, ...(held ? { held: true, hand: { high: 20, ahead: CASTER_LIGHT.heldAhead } } : {}) } as unknown as CasterLight;
+      // a piece lying half way (ahead past R + 16) down the ground is reached by the pool that lies ahead, not by the flame's own place
+      const y0 = (117 + CASTER_LIGHT.heldAhead) * SQUASH;
+      return steadyKeyFor({ all: [L], parts: ['P'], tail: 'g' }, { x0: 100, x1: 120, y0, y1: y0 + 10, foot: y0 + 10 }, true);
+    };
+    expect(at(true)).toBe('P|g');
+    expect(at(false)).toBe('|g');
+  });
+  test('a window\'s own light is always in the key of its house, and the tail stays', () => {
+    const s = (x: number) => steadyLights([{ kind: 'window', x, y: 900, of: 7 }], base, 1, 'g');
+    expect(steadyKeyFor(s(5000), near)).not.toBe(steadyKeyFor(s(5001), near));
+    expect(steadyKeyFor(s(5000), near).endsWith('|g')).toBe(true);
   });
 });
 
@@ -784,6 +851,20 @@ describe('the night contact under a standing body (track #1204 contact step 1)',
   };
   const lamp = (x: number, y: number, R = 120): CasterLight => ({ x, y, R, held: false });
   const keepAt = (s: ContactShade, gx: number, gy: number) => s.keep[(gy - s.y) * s.w + (gx - s.x)]!;
+
+  test('the feet kept from the mask read the same as the feet read in the call (a cover moving over the body changes neither)', () => {
+    const b = body();
+    // a mask with a notch in its lowest row, so the columns' lowest pixels differ
+    b.mask[9 * b.w + 2] = 0;
+    const pre = contactFoot(b, b.mask)!;
+    expect(pre).toBeDefined();
+    for (const lights of [[lamp(103, 160)], [lamp(140, 109)], [{ ...lamp(103, 125), held: true }], [lamp(103, 400)], []]) {
+      expect(contactFeet(b, lights, b.mask, pre)).toEqual(contactFeet(b, lights, b.mask));
+    }
+    // none kept (null) is none: a lying body, an empty mask
+    expect(contactFoot(body(true), body(true).mask)).toBeUndefined();
+    expect(contactFeet(body(true), [lamp(103, 160)], undefined, null)).toBeUndefined();
+  });
 
   test('a lying body casts none, nor a body no light reaches', () => {
     expect(contactShade(body(true), [lamp(103, 140)])).toBeUndefined();

@@ -68,6 +68,7 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
 import { CastLayer, type Caster } from '../cast-layer';
 import { restoreArtShown, slotCovered } from '../restore-art';
+import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver } from '../flame-over';
@@ -76,7 +77,7 @@ import { frontCutOf } from '../painted-front';
 import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
-import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldPoolAt, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
+import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
@@ -168,6 +169,8 @@ const WHEEL_GLIDE_MS = 160;
 /** How long after a throw begins the stone leaves the hand when the clip names no hand (the arm winds back first; a two-hand push lets go early), ms. With a hand it is the clip's last hand point (`clip.hand`). */
 /** How long the figure lies on the ground after its death clip, before the screen fades (the clip's last frame held). */
 const DIE_HOLD_MS = 700;
+/** how long a frame spends on the torch sheets drawn ahead, ms: each step is one cell of a sheet (held-torch.ts torchPump) */
+const TORCH_PUMP_MS = 4;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
 /** Signatures show over signs this close to the player, in tiles. */
@@ -2899,10 +2902,12 @@ export class WorldScene extends Phaser.Scene {
     if (!c || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
     const travel = c.travel_mpx;
     if (!travel) return 0;
-    let rows = this.headRows.get(k);
+    // a torch copy's first opaque row is the torch's tip, so the head is read from the sheet it was made from
+    const head = untorched(k);
+    let rows = this.headRows.get(head);
     if (!rows) {
-      rows = this.readHeadRows(k, info);
-      this.headRows.set(k, rows);
+      rows = this.readHeadRows(head, info);
+      this.headRows.set(head, rows);
     }
     const art = (Math.abs(this.player.scaleY) * ART_PX) / T;
     const shown = this.poseNow;
@@ -2966,6 +2971,38 @@ export class WorldScene extends Phaser.Scene {
     this.player.setFlipX(flip);
     this.standOnFeet();
     this.sortPlayer();
+    this.torchDress();
+  }
+
+  /** dev: `?held=torch` puts the torch in her hand, its light and its picture (#1204) */
+  private readonly torchHeld = new URLSearchParams(window.location.search).get('held') === 'torch';
+  /** The longest step the torch copies' pump ran and how many ran (held-torch.ts torchWork): read by the proof rig, `__game.world.torchWork`, for the <= 8 ms bar of a step. */
+  readonly torchWork = torchWork;
+  private torchFlame: Phaser.GameObjects.Sprite | undefined;
+
+  /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one. */
+  torchDress(): void {
+    if (!this.torchHeld) return;
+    const normals = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const copy = torchCopy(this.textures, this.b.sprites, normals, this.player.texture.key);
+    if (copy) this.player.setTexture(copy, this.player.frame.name);
+  }
+
+  /** The flame on the torch's head, a sprite of its own that keeps its drawn colours; none while she shows a sheet with no torch. */
+  private placeFlame(time: number): void {
+    const p = this.player;
+    const at = p.texture.key.startsWith(TORCH_PREFIX) && p.visible ? torchFlameAt(p.texture.key, Number(p.frame.name)) : undefined;
+    if (!at || !this.textures.exists(at.flame)) {
+      this.torchFlame?.setVisible(false);
+      return;
+    }
+    if (!this.torchFlame?.active) this.torchFlame = this.add.sprite(0, 0, at.flame, 0).setOrigin(0.5, 1);
+    const w = p.frame.cutWidth;
+    const across = (p.flipX ? w - at.x : at.x) - p.originX * w;
+    const down = at.y - p.originY * p.frame.cutHeight;
+    this.torchFlame.setTexture(at.flame, Math.floor(time / TORCH_FLAME_MS) % TORCH_FLAME_FRAMES);
+    this.torchFlame.setPosition(p.x + across * p.scaleX, p.y + down * p.scaleY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX);
+    this.torchFlame.setDepth(p.depth + 0.001).setAlpha(p.alpha).setVisible(true);
   }
 
   /**
@@ -3007,7 +3044,7 @@ export class WorldScene extends Phaser.Scene {
     } else {
       this.restLoop = undefined;
     }
-    if (rest && (this.player.texture.key !== rest.key || this.player.flipX !== rest.flip || String(this.player.frame.name) !== String(frame))) {
+    if (rest && (untorched(this.player.texture.key) !== rest.key || this.player.flipX !== rest.flip || String(this.player.frame.name) !== String(frame))) {
       this.showPlayer(rest.key, frame, rest.flip);
     }
   }
@@ -3017,7 +3054,7 @@ export class WorldScene extends Phaser.Scene {
     const rest = this.restStand(s);
     if (!rest) return false;
     if (RICH.motion && this.restLoop?.key === rest.key && this.restLoop.flip === rest.flip
-      && this.player.texture.key === rest.key && this.player.flipX === rest.flip) return true;
+      && untorched(this.player.texture.key) === rest.key && this.player.flipX === rest.flip) return true;
     this.restLoop = undefined;
     this.showPlayer(rest.key, BASE_FRAME, rest.flip);
     return true;
@@ -3112,7 +3149,12 @@ export class WorldScene extends Phaser.Scene {
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
       queued++;
     }
-    if (queued > 0 && !this.load.isLoading()) this.load.start();
+    if (queued === 0) return;
+    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+    });
+    if (!this.load.isLoading()) this.load.start();
   }
 
   /**
@@ -3475,6 +3517,8 @@ export class WorldScene extends Phaser.Scene {
     this.drawClip(time);
     this.drawStreak(time);
     this.gripFrame(this.time.now);
+    this.placeFlame(time);
+    if (this.torchHeld) torchPump(TORCH_PUMP_MS);
     this.updatePrompt(s);
     this.haunt(s, time);
   }
@@ -5062,6 +5106,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
+    // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
+    if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
     if (app.painted) {
       this.pool ??= new PaintedPool(this, DEPTH.glow);
       this.pool.noContact = app.painted.hold.has('nocontact');
@@ -5180,7 +5226,7 @@ export class WorldScene extends Phaser.Scene {
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.coversOf(p, b).map((c) => ({ ...c, key: steadyCoverKey(c.key) })) : this.coversOf(p, b), depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
@@ -5202,7 +5248,7 @@ export class WorldScene extends Phaser.Scene {
       if (!maps) continue;
       const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
-      const covers = this.coversOf(p.spr, b, p.coverFrom).map((c) => ({ ...c, key: steadyCoverKey(c.key) }));
+      const covers = this.steadyCovers(this.coversOf(p.spr, b, p.coverFrom));
       // a painted lamp (a piece its emitters file gives a light) is its own post: its light, in its glass over its foot, lights it bounded (pool-casters.ts readyLights `post`,
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
@@ -5212,11 +5258,40 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
+  /** A cover as a steady piece reads it (its key without a blade's lean): made once for a cover record that stays, not for each piece each frame. */
+  private readonly steadyOf = new WeakMap<object, CasterCover & { key: string }>();
+
+  private steadyCovers(covers: NonNullable<PoolCaster['covers']>): NonNullable<PoolCaster['covers']> {
+    const out: (CasterCover & { key: string })[] = [];
+    for (const c of covers) {
+      let s = this.steadyOf.get(c);
+      if (!s) this.steadyOf.set(c, (s = { ...c, key: steadyCoverKey(c.key) }));
+      out.push(s);
+    }
+    return out;
+  }
+
+  /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
+  private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
+  /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
+  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0 };
+  verifyCovers = false;
+
+  private checkCover(cover: CasterCover & { key: string }, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha): void {
+    const a = alphas.of(o.frame);
+    const c = this.coverCounts;
+    c.checked++;
+    const v = cover.view;
+    const key = `${o.texture.key}#${o.frame.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`;
+    if (!a || key !== cover.key || cover.alpha !== a.alpha || cover.aw !== a.w || cover.ah !== a.h || v.bx !== bx || v.by !== by || v.bw !== bw || v.bh !== bh || v.cutW !== a.w || v.cutH !== a.h || v.flipX !== o.flipX) c.wrong++;
+  }
+
   /**
    * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
    * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
    */
   private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
+    this.coverCounts.calls++;
     const out: (CasterCover & { key: string })[] = [];
     const alphas = (this.frameAlpha ??= new FrameAlpha());
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
@@ -5251,24 +5326,35 @@ export class WorldScene extends Phaser.Scene {
       const bx = o.x - o.originX * bw;
       const by = o.y - o.originY * bh;
       if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
-      const ob = { x: bx, y: by, width: bw, height: bh };
       const fr = o.frame;
       // a window of the painting drawn again over her: its pixels as they are now (its canvas is not where they go)
       const cut = frontCutOf(o);
       if (cut) {
         const px = cut.pixels();
-        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(ob.x * 4)},${Math.round(ob.y * 4)}`, view: { bx: ob.x, by: ob.y, bw: ob.width, bh: ob.height, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
+        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(bx * 4)},${Math.round(by * 4)}`, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
+        continue;
+      }
+      // a cover that has not moved, turned or changed its frame is the same cover as last time: its key and its record are kept, not made again for each body it stands before
+      const held = this.coverMade.get(o);
+      const key = o.texture.key;
+      if (held && held.fr === fr && held.key === key && held.flip === o.flipX && held.bx === bx && held.by === by && held.bw === bw && held.bh === bh) {
+        this.coverCounts.kept++;
+        if (this.verifyCovers) this.checkCover(held.cover, o, bx, by, bw, bh, alphas);
+        out.push(held.cover);
         continue;
       }
       const a = alphas.of(fr);
       if (!a) continue;
-      out.push({
-        key: `${o.texture.key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(ob.x * 4)},${Math.round(ob.y * 4)},${Math.round(ob.width * 4)},${Math.round(ob.height * 4)}`,
-        view: { bx: ob.x, by: ob.y, bw: ob.width, bh: ob.height, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
+      this.coverCounts.made++;
+      const cover = {
+        key: `${key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`,
+        view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
         alpha: a.alpha,
         aw: a.w,
         ah: a.h,
-      });
+      };
+      this.coverMade.set(o, { fr, key, flip: o.flipX, bx, by, bw, bh, cover });
+      out.push(cover);
     }
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
@@ -5318,8 +5404,8 @@ export class WorldScene extends Phaser.Scene {
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
-        // its pool lies on the ground under it, at her feet as the sheet stands them, held while she walks (heldPoolAt)
-        if (held !== 'none') lights.push({ ...heldPoolAt(...painted.standingSole(this.player), gr), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0, held: true });
+        // its pool lies on the ground under it, from her feet as the sheet stands them, held while she walks: the torch out in her right hand (heldLight)
+        if (held !== 'none') lights.push({ ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
         const t = q.get('testlight');
         if (t) {
