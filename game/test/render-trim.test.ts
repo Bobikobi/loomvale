@@ -64,6 +64,15 @@ function fakeNode(texRes = false) {
   return { node, calls };
 }
 
+/** The text between two markers of a Phaser source file; a marker a patch release reworded fails here instead of slicing the wrong region. */
+function between(src: string, from: string, to: string): string {
+  const a = src.indexOf(from);
+  const b = src.indexOf(to);
+  expect(a, `marker "${from}"`).toBeGreaterThanOrEqual(0);
+  expect(b, `marker "${to}"`).toBeGreaterThan(a);
+  return src.slice(a, b);
+}
+
 describe('the uniform trim', () => {
   it('sets the uniforms once per run and applies them once per program', () => {
     const { node, calls } = fakeNode();
@@ -236,7 +245,7 @@ describe('the pins on Phaser itself', () => {
 
   it('run still sets the uniforms and applies them inside its loop over the batch entries, and calls the hooks this wraps', () => {
     const src = readFileSync(join(root, 'src/renderer/webgl/renderNodes/BatchHandlerQuad.js'), 'utf8');
-    const run = src.slice(src.indexOf('run: function (drawingContext)'), src.indexOf('Add a quad to the batch'));
+    const run = between(src, 'run: function (drawingContext)', 'Add a quad to the batch');
     expect(run).toContain('this.onRunBegin(drawingContext)');
     const loop = run.slice(run.indexOf('for (var i = 0; i < subBatches; i++)'));
     expect(loop).toContain('this.setupUniforms(drawingContext)');
@@ -245,14 +254,14 @@ describe('the pins on Phaser itself', () => {
 
   it('run asks for the count, then the program, at each sub-batch; the count only touches the additions; and the program is chosen by them, so only the calls trimProgram counts change it', () => {
     const src = readFileSync(join(root, 'src/renderer/webgl/renderNodes/BatchHandlerQuad.js'), 'utf8');
-    const run = src.slice(src.indexOf('run: function (drawingContext)'), src.indexOf('Add a quad to the batch'));
+    const run = between(src, 'run: function (drawingContext)', 'Add a quad to the batch');
     expect(run.indexOf('this.finalizeTextureCount(entry.unit)')).toBeGreaterThan(0);
     expect(run.indexOf('programManager.getCurrentProgramSuite()')).toBeGreaterThan(run.indexOf('this.finalizeTextureCount(entry.unit)'));
-    const finalize = src.slice(src.indexOf('finalizeTextureCount: function'), src.indexOf('Compare the incoming render options'));
+    const finalize = between(src, 'finalizeTextureCount: function', 'Compare the incoming render options');
     expect(finalize.match(/programManager\.[a-zA-Z]+\(/g)?.sort()).toEqual(['programManager.getAdditionsByTag(', 'programManager.getAdditionsByTag(', 'programManager.replaceAddition(', 'programManager.replaceAddition(']);
     expect(finalize).toContain('this.renderOptions.lighting');
     // an addition's `disable` flag decides the program's key: the node writes it only inside updateShaderConfig
-    const outside = src.replace(src.slice(src.indexOf('updateShaderConfig: function ()'), src.indexOf('Draw then empty the current batch')), '');
+    const outside = src.replace(between(src, 'updateShaderConfig: function ()', 'Draw then empty the current batch'), '');
     expect(outside).not.toMatch(/\.disable\s*=/);
   });
 
@@ -260,7 +269,7 @@ describe('the pins on Phaser itself', () => {
     const src = readFileSync(join(root, 'src/renderer/webgl/ProgramManager.js'), 'utf8');
     for (const c of CONFIG_CHANGES) expect(src, c).toContain(`${c}: function`);
     const factory = readFileSync(join(root, 'src/renderer/webgl/ShaderProgramFactory.js'), 'utf8');
-    const getKey = factory.slice(factory.indexOf('getKey: function'), factory.indexOf('Creates a shader program based on'));
+    const getKey = between(factory, 'getKey: function', 'Creates a shader program based on');
     expect(getKey).toContain('addition.name');
     expect(getKey).toContain('addition.disable');
   });
