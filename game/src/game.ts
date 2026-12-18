@@ -33,8 +33,8 @@ export const GL_ATTRS: WebGLContextAttributes = {
 };
 
 /**
- * The game's GL context as WebGL2 (track #1204, the manager's ruling 18.12, B1): Phaser 4 takes a WebGL2 context it is given, its GLSL ES 1.00 shaders said
- * in 3.00 (glsl3.ts: the smooth pixel art's derivatives are core only there), and a WebGL2 context lets the night pool's body light draw in the game's own context with no read back. Undefined where the browser has
+ * The game's GL context as WebGL2 (track #1204, the manager's ruling 18.12, B1): Phaser 4 takes a WebGL2 context it is given, its GLSL ES 1.00 shaders that take
+ * derivatives said in 3.00 (glsl3.ts: the smooth pixel art's derivatives are core only there), and a WebGL2 context lets the night pool's body light draw in the game's own context with no read back. Undefined where the browser has
  * no WebGL2, or under `?gl=1` (WebGL 1 kept, for an A/B in one build): Phaser then makes its own WebGL 1 context, as before.
  */
 function webgl2(query: string): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext } | undefined {
@@ -42,7 +42,7 @@ function webgl2(query: string): { canvas: HTMLCanvasElement; context: WebGL2Rend
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', GL_ATTRS);
   if (!context) return undefined;
-  // Phaser's and the game's GLSL ES 1.00 shaders said in 3.00, where derivatives are core (glsl3.ts)
+  // a GLSL ES 1.00 shader that takes derivatives said in 3.00, where they are core (glsl3.ts)
   speakGlsl3(context);
   return { canvas, context };
 }

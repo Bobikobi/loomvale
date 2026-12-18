@@ -6,7 +6,7 @@ import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { FRAG_OUT, toGlsl3 } from '../src/glsl3';
+import { FRAG_OUT, needsGlsl3, toGlsl3 } from '../src/glsl3';
 
 const require = createRequire(import.meta.url);
 const SHADERS = join(dirname(require.resolve('phaser/package.json')), 'src', 'renderer', 'webgl', 'shaders');
@@ -34,6 +34,13 @@ describe('toGlsl3', () => {
   test('a vertex shader: attribute in, varying out', () => {
     const out = toGlsl3('attribute vec2 p;\nvarying vec2 vUv;\nvoid main() { vUv = p; gl_Position = vec4(p, 0.0, 1.0); }', true);
     expect(out).toBe('#version 300 es\nin vec2 p;\nout vec2 vUv;\nvoid main() { vUv = p; gl_Position = vec4(p, 0.0, 1.0); }');
+  });
+
+  test('only a shader that takes derivatives is said in 3.00: every other one compiles as written', () => {
+    expect(needsGlsl3('#extension GL_OES_standard_derivatives : enable\nvoid main() {}')).toBe(true);
+    expect(needsGlsl3('void main() { float d = fwidth(1.0); }')).toBe(true);
+    expect(needsGlsl3('void main() { gl_FragColor = vec4(1.0); }')).toBe(false);
+    expect(needsGlsl3('#version 300 es\nvoid main() { float d = dFdx(1.0); }')).toBe(false);
   });
 
   test('a 3.00 shader is left as it is', () => {
