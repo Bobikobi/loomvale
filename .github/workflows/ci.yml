@@ -29,9 +29,11 @@ jobs:
     # cancelled the same way at 15:03. The test run alone is 550-760 s. About 1.7x the slowest green time: a slow evening must not read as red
     timeout-minutes: 25
     # the base the checks against develop compare with (tools/src/decisions/base.ts): on a pull request
-    # the checkout is the merge commit, so HEAD^1 is the tip of the base branch; a push has no base
+    # the checkout is the merge commit, so HEAD^1 is the tip of the base branch; a push has no base.
+    # A release pull request (develop into main, not from a fork) has no base: HEAD^1 is main, so every entry since the
+    # last tag would count as new, and each was judged on its way into develop. A hotfix into main keeps HEAD^1.
     env:
-      DECISIONS_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'skip' }}
+      DECISIONS_BASE: ${{ github.event_name == 'pull_request' && !(github.base_ref == 'main' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) && 'HEAD^1' || 'skip' }}
     # the game's database as it will run on the owner's box: postgres 16, its own user and database.
     # No production database exists yet (NEXT 18 b); this one is created for the run and thrown away.
     services:
