@@ -23,6 +23,8 @@ import { sunKey } from './cast';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
+import { NIGHT, bump } from './night-counts';
+import { CasterKeys } from './pool-casters';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
 import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
@@ -368,6 +370,8 @@ export class PaintedPool {
   /** a proof rig's switch: on each redraw, count which part of the draw key moved (rd* counters) */
   why = false;
   private drawnParts: string[] = [];
+  /** the keys of body keys (pool-casters.ts CasterKeys): a body as it was gives the same string object back, so its key is built when it changes */
+  private readonly keyOf = new CasterKeys();
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.scene = scene;
@@ -469,6 +473,7 @@ export class PaintedPool {
    */
   update(view: Phaser.Geom.Rectangle, lights: readonly PoolLight[], world: PoolWorld): void {
     this.counters.frames++;
+    bump('poolFrames');
     const map = this.map;
     if (!map || !this.blends) return;
     const on = lights.length > 0 && world.night > 0;
@@ -519,13 +524,23 @@ export class PaintedPool {
     const landOx = world.standing?.ox ?? 0;
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
-    const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
+    const casterKeys: string[] = [];
+    for (const c of casters) {
+      const k = this.keyOf.of(c.by, c.key, c.view, c.covers, ART, landOx, landOy);
+      casterKeys.push(k);
+      // a measure's shadow check (only while the page counts): the kept string must be the one a direct build gives
+      if (NIGHT.on && casterKey(c.key, c.view, c.covers, ART, landOx, landOy) !== k) bump('keyWrong');
+    }
+    bump('keyStrings', 2);
     const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, world.night) : [];
     const key = `${casterKeys.join('|')};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
-    if (key === this.drawn) return;
+    if (key === this.drawn) {
+      bump('poolExitKey');
+      return;
+    }
     this.drawn = key;
     if (this.why) {
       // a proof rig's tally of what moved in the key since the last drawing (a part can move together with another)

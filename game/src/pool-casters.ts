@@ -7,6 +7,7 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
+import { bump } from './night-counts';
 import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
@@ -165,6 +166,35 @@ function coverKeys(covers: readonly { key: string }[] | undefined): string {
   let s = '';
   if (covers) for (let i = 0; i < covers.length; i++) s += `+${covers[i]!.key}`;
   return s;
+}
+
+/**
+ * `casterKey`, kept for a body whose inputs are as they were: the string is built when its frame, its rectangle, its feet, its covers' keys or the land's origin changed, and the
+ * same string object comes back otherwise (so the pool compares a standing body by pointer and builds nothing). `owner` is the world's thing it stands for; none builds each time.
+ */
+export class CasterKeys {
+  private readonly memo = new WeakMap<object, { frame: string; bx: number; by: number; bw: number; bh: number; footY: number; groundX: number | undefined; art: number; ox: number; oy: number; covers: string[]; out: string }>();
+
+  of(owner: object | undefined, frame: string, v: CasterView, covers: readonly { key: string }[] | undefined, art: number, landOx: number, landOy: number): string {
+    const m = owner ? this.memo.get(owner) : undefined;
+    const n = covers?.length ?? 0;
+    if (m && m.frame === frame && m.bx === v.bx && m.by === v.by && m.bw === v.bw && m.bh === v.bh && m.footY === v.footY && m.groundX === v.groundX && m.art === art && m.ox === landOx && m.oy === landOy && m.covers.length === n) {
+      let same = true;
+      for (let i = 0; i < n; i++) {
+        if (m.covers[i] !== covers![i]!.key) {
+          same = false;
+          break;
+        }
+      }
+      if (same) {
+        return m.out;
+      }
+    }
+    bump('keyStrings');
+    const out = casterKey(frame, v, covers, art, landOx, landOy);
+    if (owner) this.memo.set(owner, { frame, bx: v.bx, by: v.by, bw: v.bw, bh: v.bh, footY: v.footY, groundX: v.groundX, art, ox: landOx, oy: landOy, covers: (covers ?? []).map((c) => c.key), out });
+    return out;
+  }
 }
 
 /** The height the her-shade of a caster is cast from, world px: a flying body's rectangle is its picture lifted off its ground row, so its own height and not the lift with it (`groundX` is set for it). */
@@ -914,6 +944,7 @@ export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly s
  * piece again each lean. The cut is the blade's frame at the piece's last fill; a lean moves a blade's edge by an art pixel at most (painted-blades-core.ts).
  */
 export function steadyCoverKey(key: string): string {
+  bump('keyStrings');
   return key.replace(/^painted:blades:(\d+):-?\d+(?::c[TS]\d+:\d+)?/, 'painted:blades:$1:~').replace(/^(painted:wind@[^#]*#\d+):-?\d+/, '$1:~');
 }
 

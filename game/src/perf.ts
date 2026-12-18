@@ -8,6 +8,7 @@
 import type * as Phaser from 'phaser';
 import { RICH } from './config';
 import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './counters';
+import { NIGHT, resetNight } from './night-counts';
 import { FrameTimer, measureRefresh, readDevice, type Device } from './device';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
@@ -34,7 +35,7 @@ export function startPerf(query: string, storage: Storage | null): Perf {
  * The frame counters (counters.ts, B14 to B16) as the debug door shows them: `counts` is live, `countsDetail()` names each source and layer,
  * `countsReset()` starts the running totals over and `countsSummary()` reads them as mean and max (what the walks print).
  */
-export const COUNTS_DOOR = { counts: COUNTS, countsDetail, countsReset: () => resetCounts(), countsSummary: () => summaryOf() } as const;
+export const COUNTS_DOOR = { counts: COUNTS, countsDetail, countsReset: () => resetCounts(), countsSummary: () => summaryOf(), nightCounts: NIGHT, nightReset: resetNight } as const;
 
 /** Hands the cap to Phaser's loop; 0 removes the limit. */
 export function applyCap(game: { loop: Pick<Phaser.Game['loop'], 'fpsLimit' | 'setFPSLimit'> }, perf: Perf): void {

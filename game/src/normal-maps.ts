@@ -8,6 +8,7 @@
  */
 import type * as Phaser from 'phaser';
 
+import { bump } from './night-counts';
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
@@ -80,8 +81,17 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
  * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it.
  */
 export function sheetKeyOf(key: string): string {
-  return key.replace(/^(?:stone:|bark\d+:)+/, '');
+  // a pure function of a texture's key, asked of every lit body each frame of the night: kept (the keys are the scene's own textures, a few hundred)
+  let got = SHEET_KEYS.get(key);
+  if (got === undefined) {
+    got = key.replace(/^(?:stone:|bark\d+:)+/, '');
+    if (SHEET_KEYS.size > 4096) SHEET_KEYS.clear();
+    SHEET_KEYS.set(key, got);
+  }
+  return got;
 }
+
+const SHEET_KEYS = new Map<string, string>();
 
 export class NormalMaps {
   private readonly asked = new Set<string>();
@@ -216,7 +226,19 @@ export class NormalMaps {
 export class FrameAlpha {
   private readonly seen = new Map<string, { alpha: Uint8Array; w: number; h: number } | undefined>();
 
+  /** the answer the string key gave for a frame object, so a frame asked every frame builds no string (the first ask of a frame object goes the key's way, so a texture made again under a key still reads what the key held) */
+  private readonly byFrame = new WeakMap<Phaser.Textures.Frame, { v: { alpha: Uint8Array; w: number; h: number } | undefined }>();
+
   of(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
+    const fast = this.byFrame.get(frame);
+    if (fast) return fast.v;
+    const v = this.read(frame);
+    this.byFrame.set(frame, { v });
+    return v;
+  }
+
+  private read(frame: Phaser.Textures.Frame): { alpha: Uint8Array; w: number; h: number } | undefined {
+    bump('keyStrings');
     const key = `${frame.texture.key}#${frame.name}`;
     if (this.seen.has(key)) return this.seen.get(key);
     let got: { alpha: Uint8Array; w: number; h: number } | undefined;

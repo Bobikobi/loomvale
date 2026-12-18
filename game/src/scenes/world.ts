@@ -72,7 +72,7 @@ import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver } from '../flame-over';
-import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
+import { type CasterBody, LYING_PIECES, type SheetMaps, bodiesInReach, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
@@ -108,6 +108,8 @@ import type { WeatherName } from '@game/schema';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
+import { NIGHT, bump } from '../night-counts';
+import { CoverRows, type Cover } from '../cover-rows';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, WOLF_EYES, bangAt, denMarks, flareAt, glowPixels, huntGround, huntSong, songFade, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
@@ -734,6 +736,27 @@ export class WorldScene extends Phaser.Scene {
   /** the kit's standing pieces in view that carry a normal map, listed again twice a second (kitCasters) */
   private kitInView: { at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] } | undefined;
   /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
+  /** what stands in front of a body, read once a listing pass and not once a body (cover-rows.ts); `coverPass` is the pass's number, raised when a listing starts */
+  private readonly coverRows = new CoverRows<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>({
+    normalBlend: Phaser.BlendModes.NORMAL,
+    airPrefix: AIR_PREFIX,
+    flameKey: EFFECTS.campfire.texture,
+    rectOf: (o) => app.painted?.stand?.spriteOf(o),
+    cutOf: (o) => frontCutOf(o),
+    alphaOf: (fr) => (this.frameAlpha ??= new FrameAlpha()).of(fr),
+  });
+  private coverPass = 0;
+  private plateRect: Phaser.Geom.Rectangle | undefined;
+  /** the page's query, parsed once and again only when the address changed (the night's frame asks it for the held light, the dev lights and the casters switch) */
+  private queryMemo: { search: string; q: URLSearchParams } | undefined;
+  /** the bounds a listing reads a body's rectangle into, one for each body of the frame, so a frame makes no Rectangle */
+  private readonly boundsOf: Phaser.Geom.Rectangle[] = [];
+  /** per texture key: what a lit body's sheet says of it (a lamp's post, a light itself, a piece lying on the ground): a pure function of the key */
+  private readonly sheetFacts = new Map<string, { post: boolean; selfLit: boolean; lying: boolean }>();
+  /** per body: the key string of its texture, frame and flip, made again only when one of them changed */
+  private readonly bodyKeys = new WeakMap<object, { tex: string; frame: unknown; flip: boolean; key: string }>();
+  /** the set of the woods' trees, made again when the woods' list is another or has grown */
+  private treesMemo: { list: readonly Phaser.GameObjects.GameObject[] | undefined; n: number; set: Set<Phaser.GameObjects.GameObject> } | undefined;
   private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] }>();
   private lanternFor: number | undefined;
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
@@ -806,7 +829,10 @@ export class WorldScene extends Phaser.Scene {
   private *build(): Generator<void> {
     performance.mark('boot:world');
     this.b = app.bundle;
-    if (countersWanted(window.location.search)) this.counters = this.makeCounters();
+    if (countersWanted(window.location.search)) {
+      this.counters = this.makeCounters();
+      NIGHT.on = true;
+    }
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
@@ -5210,61 +5236,111 @@ export class WorldScene extends Phaser.Scene {
   private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
+    this.coverPass++;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
     const woods = app.painted?.woodsCasters();
-    const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    let memo = this.treesMemo;
+    if (!memo || memo.list !== woods?.sprites || memo.n !== (woods?.sprites.length ?? 0)) this.treesMemo = memo = { list: woods?.sprites, n: woods?.sprites.length ?? 0, set: new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []) };
+    const trees = memo.set;
+    // the bodies of the frame, each from its own source: no array is made of the sources joined
+    const take = (spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void => {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
-      if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
+      if (!spr.active || !spr.visible || spr.alpha <= 0) return;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
-      if (!maps) continue;
-      const b = spr.getBounds();
-      if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
+      if (!maps) return;
+      const rect = (this.boundsOf[bodies.length] ??= new Phaser.Geom.Rectangle());
+      const b = spr.getBounds(rect);
+      bump('bounds');
+      if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) return;
       bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b });
-    }
+    };
+    take(this.player);
+    for (const spr of this.wild?.sprites() ?? []) take(spr);
+    for (const spr of this.townCasters()) take(spr);
+    for (const spr of this.kitCasters()) take(spr);
+    for (const spr of woods?.sprites ?? []) take(spr);
     const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
       const fr = p.frame;
-      // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
-      const lying = LYING_PIECES.test(p.texture.key);
+      const steady = trees.has(p);
+      const facts = this.factsOf(p.texture.key);
       const ground = this.wild?.flightGround(p);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers: trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b), depth: p.depth };
+      const covers = this.coversOf(p, b);
+      const caster: PoolCaster = {
+        key: this.bodyKeyOf(p),
+        her: p === this.player,
+        at: p === this.player ? ([p.x, p.y] as const) : undefined,
+        post: facts.post,
+        ...(steady ? { steady: true } : {}),
+        drawn: facts.selfLit && !p.lighting,
+        by: p,
+        view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying: facts.lying },
+        maps,
+        covers: steady ? this.steadyCovers(covers) : covers,
+      };
+      return { depth: p.depth, c: caster };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
-    return [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
+    const all = [...kit, ...this.plateCasters(lights)].sort((a, b) => a.depth - b.depth);
+    return all.map(({ c }) => {
+      c.rest = c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined;
+      return c;
+    });
+  }
+
+  /** What the sheet under a texture key says of a lit body: whether it is a lamp's post, a light itself, a piece lying on the ground. A pure function of the key (the bundle's table does not change), kept. */
+  private factsOf(key: string): { post: boolean; selfLit: boolean; lying: boolean } {
+    let f = this.sheetFacts.get(key);
+    if (!f) {
+      const sheet = sheetKeyOf(key);
+      this.sheetFacts.set(key, (f = { post: lampsOf(sheet).length > 0, selfLit: selfLit(sheet), lying: LYING_PIECES.test(key) }));
+    }
+    return f;
+  }
+
+  /** The key a lit body is drawn under: its texture, frame and flip. Built again only when one changed. */
+  private bodyKeyOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): string {
+    const fr = p.frame;
+    const m = this.bodyKeys.get(p);
+    if (m && m.tex === p.texture.key && m.frame === fr && m.flip === p.flipX) return m.key;
+    bump('keyStrings');
+    const key = `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`;
+    this.bodyKeys.set(p, { tex: p.texture.key, frame: fr, flip: p.flipX, key });
+    return key;
   }
 
   /**
    * The painted land's own standing pieces a light reaches (a house, a ruin, a tree of the plate: painted.ts `pieceCasters`), lit by their relief like the kit's pieces (#1204
    * step 4c). A piece's maps are read once, two pieces a frame at most; `?hold=noplatecast` leaves them to the ground's light, as before.
    */
-  private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
+  private plateCasters(lights: readonly PoolLight[]): { depth: number; c: PoolCaster }[] {
     const painted = app.painted;
     if (!painted) return [];
     const pieces = painted.pieceCasters(this.cameras.main.worldView);
     const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
-    const out: (PoolCaster & { depth: number })[] = [];
+    const out: { depth: number; c: PoolCaster }[] = [];
+    const b = (this.plateRect ??= new Phaser.Geom.Rectangle());
     for (const { p } of reached) {
       const maps = painted.pieceMaps(p.i, budget);
       if (!maps) continue;
-      const b = new Phaser.Geom.Rectangle(p.view.bx, p.view.by, p.view.bw, p.view.bh);
+      b.setTo(p.view.bx, p.view.by, p.view.bw, p.view.bh);
       // a steady piece: a blade's lean in front of it does not light it again (steadyCoverKey)
       const covers = this.steadyCovers(this.coversOf(p.spr, b, p.coverFrom));
       // a painted lamp (a piece its emitters file gives a light) is its own post: its light, in its glass over its foot, lights it bounded (pool-casters.ts readyLights `post`,
       // light.ts OWN_LIGHT), as the kit's lanterns. No other piece is a post: a house's window light stands at its foot too. `hold=noplatepost` is a measure's lever: the before of the lamp line's pairs
       // a house that draws lit windows takes their light as its own, bounded, from the glass (`piece`, queue 413); `hold=nowinpost` is a measure's lever, the before of its pairs
       const owns = painted.pieceHasWindows(p.i) && !painted.hold.has('nowinpost');
-      out.push({ key: `painted#${p.i}`, view: p.view, maps, covers, depth: p.spr.depth, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) });
+      out.push({ depth: p.spr.depth, c: { key: `painted#${p.i}`, view: p.view, maps, covers, steady: true, by: p.spr, post: painted.pieceIsLamp(p.i) && !painted.hold.has('noplatepost'), ...(owns ? { piece: p.i } : {}) } });
     }
     return out;
   }
 
   /** A cover as a steady piece reads it (its key without a blade's lean): made once for a cover record that stays, not for each piece each frame. */
-  private readonly steadyOf = new WeakMap<object, CasterCover & { key: string }>();
+  private readonly steadyOf = new WeakMap<object, Cover>();
 
   private steadyCovers(covers: NonNullable<PoolCaster['covers']>): NonNullable<PoolCaster['covers']> {
-    const out: (CasterCover & { key: string })[] = [];
+    const out: (Cover)[] = [];
     for (const c of covers) {
       let s = this.steadyOf.get(c);
       if (!s) this.steadyOf.set(c, (s = { ...c, key: steadyCoverKey(c.key) }));
@@ -5273,29 +5349,13 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
-  private readonly coverMade = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { fr: Phaser.Textures.Frame; key: string; flip: boolean; bx: number; by: number; bw: number; bh: number; cover: CasterCover & { key: string } }>();
-  /** What coversOf did, for a measure: asks, covers made new, covers kept; and the proof switch's checks of the kept ones (each made again the long way and compared). */
-  readonly coverCounts = { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0 };
-  verifyCovers = false;
-
-  private checkCover(cover: CasterCover & { key: string }, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, bx: number, by: number, bw: number, bh: number, alphas: FrameAlpha): void {
-    const a = alphas.of(o.frame);
-    const c = this.coverCounts;
-    c.checked++;
-    const v = cover.view;
-    const key = `${o.texture.key}#${o.frame.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`;
-    if (!a || key !== cover.key || cover.alpha !== a.alpha || cover.aw !== a.w || cover.ah !== a.h || v.bx !== bx || v.by !== by || v.bw !== bw || v.bh !== bh || v.cutW !== a.w || v.cutH !== a.h || v.flipX !== o.flipX) c.wrong++;
-  }
-
   /**
    * The sprites drawn in front of `p` over its bounds `pb` (a bush, the grass over her feet, a log): above her in the y order and under the night's veils, drawn plainly
    * (not added light, not turned), most of them opaque. They keep the ground's light and do not take hers (#1204).
    */
   private coversOf(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, pb: Phaser.Geom.Rectangle, from = p.depth): NonNullable<PoolCaster['covers']> {
-    this.coverCounts.calls++;
-    const out: (CasterCover & { key: string })[] = [];
-    const alphas = (this.frameAlpha ??= new FrameAlpha());
+    const out: Cover[] = [];
+    bump('coversOf');
     // `from`: a painted piece drawn row by row stands low by its sprite and counts as its foot's depth; its own rectangles are its body, not a cover
     const lo = from;
     const hi = Math.min(DEPTH.mist, from + 8 * T);
@@ -5303,6 +5363,7 @@ export class WorldScene extends Phaser.Scene {
     let near = this.coverNear.get(p);
     if (!near || Math.abs(near.x - p.x) > 2 * T || Math.abs(near.y - p.y) > 2 * T || this.time.now - near.at > 500) {
       const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
+      bump('coverScans');
       for (const g of this.children.list) {
         if (g === p || !(g instanceof Phaser.GameObjects.Image || g instanceof Phaser.GameObjects.Sprite)) continue;
         // what can stand over her: its feet in front of hers (a few tiles at most, nothing the land draws is taller), not far to the side (with two tiles for her to go)
@@ -5313,51 +5374,13 @@ export class WorldScene extends Phaser.Scene {
       near = { x: p.x, y: p.y, at: this.time.now, list };
       this.coverNear.set(p, near);
     }
-    for (const o of near.list) {
-      const d = o.depth;
-      // what is laid on a piece's own picture (a lit pane, a glint: 'laidOn') is over it whatever depth it takes among the piece's rectangles
-      if ((d <= lo && o.data?.get('laidOn') !== p) || d >= hi || !o.visible || !o.active || app.painted?.stand?.spriteOf(o) === p) continue;
-      // a speck in the air is no cover to take her light from her
-      if (o.alpha < 0.5 || o.blendMode !== Phaser.BlendModes.NORMAL || o.rotation !== 0 || o.texture.key.startsWith(AIR_PREFIX)) continue;
-      // a fire's flame is no cover either: by a painted night it stands over the pool (flamesOverPool). As a cover, its changing frames lit the lamp behind it again and
-      // again, past the steady pieces' budget of a frame, and the lamp blinked
-      if (o.texture.key === EFFECTS.campfire.texture) continue;
-      // its bounds as getBounds gives them for a thing not turned and in no container, with nothing made
-      const bw = Math.abs(o.displayWidth);
-      const bh = Math.abs(o.displayHeight);
-      const bx = o.x - o.originX * bw;
-      const by = o.y - o.originY * bh;
-      if (bx + bw <= pb.x || bx >= pb.right || by + bh <= pb.y || by >= pb.bottom) continue;
-      const fr = o.frame;
-      // a window of the painting drawn again over her: its pixels as they are now (its canvas is not where they go)
-      const cut = frontCutOf(o);
-      if (cut) {
-        const px = cut.pixels();
-        out.push({ key: `${o.texture.key}#${px.made}@${Math.round(bx * 4)},${Math.round(by * 4)}`, view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: px.w, cutH: px.h, flipX: false }, alpha: px.data, aw: px.w, ah: px.h, step: 4 });
-        continue;
-      }
-      // a cover that has not moved, turned or changed its frame is the same cover as last time: its key and its record are kept, not made again for each body it stands before
-      const held = this.coverMade.get(o);
-      const key = o.texture.key;
-      if (held && held.fr === fr && held.key === key && held.flip === o.flipX && held.bx === bx && held.by === by && held.bw === bw && held.bh === bh) {
-        this.coverCounts.kept++;
-        if (this.verifyCovers) this.checkCover(held.cover, o, bx, by, bw, bh, alphas);
-        out.push(held.cover);
-        continue;
-      }
-      const a = alphas.of(fr);
-      if (!a) continue;
-      this.coverCounts.made++;
-      const cover = {
-        key: `${key}#${fr.name}#${o.flipX ? 1 : 0}@${Math.round(bx * 4)},${Math.round(by * 4)},${Math.round(bw * 4)},${Math.round(bh * 4)}`,
-        view: { bx, by, bw, bh, cutX: 0, cutY: 0, cutW: a.w, cutH: a.h, flipX: o.flipX },
-        alpha: a.alpha,
-        aw: a.w,
-        ah: a.h,
-      };
-      this.coverMade.set(o, { fr, key, flip: o.flipX, bx, by, bw, bh, cover });
-      out.push(cover);
-    }
+    // what stands over it, read once a listing pass for every body (cover-rows.ts)
+    const read0 = this.coverRows.stat.read;
+    const built0 = this.coverRows.stat.built;
+    this.coverRows.over(p, pb, near.list, lo, hi, this.coverPass, out);
+    bump('coverPairs', near.list.length);
+    bump('coverVisits', this.coverRows.stat.read - read0);
+    bump('keyStrings', this.coverRows.stat.built - built0);
     // the thread grass is drawn by layers, not sprites: what it hides of this body, or stands of it in front of this piece, keeps the ground's light too
     const grass = app.painted?.grassCover(p, pb, from);
     if (grass) out.push(grass);
@@ -5369,6 +5392,7 @@ export class WorldScene extends Phaser.Scene {
    * frame of its loop drew the whole pool again (#1307). Under the night's fog, over the pool's passes and the lamps' heads.
    */
   private flamesOverPool(): void {
+    this.coverPass++;
     for (const f of this.fires.values()) {
       let over = this.flamesOver.get(f);
       if (!app.painted?.baseMode || !this.pool || this.night <= 0.15 || !f.pv?.visible) {
@@ -5376,12 +5400,23 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       if (!over) this.flamesOver.set(f, (over = new FlameOver(this, `flame-over-${++this.flameCount}`, NIGHT_LAYERS.pool + 0.4)));
+      bump('bounds');
       over.show(f.pv, this.coversOf(f.pv, f.pv.getBounds()), POOL_ART);
     }
   }
 
   private readonly flamesOver = new WeakMap<Fire, FlameOver>();
   private flameCount = 0;
+
+  /** The page's query, parsed once and again only when the address is another. */
+  private pageQuery(): URLSearchParams {
+    const search = window.location.search;
+    if (this.queryMemo?.search !== search) {
+      this.queryMemo = { search, q: new URLSearchParams(search) };
+      bump('queryParses');
+    }
+    return this.queryMemo.q;
+  }
 
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
@@ -5402,7 +5437,7 @@ export class WorldScene extends Phaser.Scene {
       // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now
       const gr = 4;
       const lights: PoolLight[] = [];
-      const q = new URLSearchParams(window.location.search);
+      const q = this.pageQuery();
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
