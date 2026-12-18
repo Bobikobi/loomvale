@@ -19,6 +19,8 @@ export const TRIMMED_FOR = '4.2.1';
 export interface Trim {
   /** off: every wrapped call goes straight to Phaser's own */
   on: boolean;
+  /** off: the per-flush program work (`trimProgram`) is not skipped while the rest of the trim stays on, for an A/B of that step alone (`window.__game.trim.program = false`) */
+  program: boolean;
   /** which nodes were patched, by name; empty when the guard said no */
   nodes: string[];
   /** why nothing was patched, or '' */
@@ -109,7 +111,7 @@ export function trimProgram(node: QuadNode, trim: Trim): void {
   const finalize = node.finalizeTextureCount;
   node.finalizeTextureCount = function (this: QuadNode, count: number): void {
     const effective = this.renderOptions.lighting ? 1 : count;
-    if (trim.on && counted === effective && countedAt === version) {
+    if (trim.on && trim.program && counted === effective && countedAt === version) {
       trim.finalizeSkipped += 1;
       return;
     }
@@ -127,7 +129,7 @@ export function trimProgram(node: QuadNode, trim: Trim): void {
   };
   const current = manager.getCurrentProgramSuite;
   manager.getCurrentProgramSuite = function (this: ProgramManager): unknown {
-    if (trim.on && suite && suiteAt === version) {
+    if (trim.on && trim.program && suite && suiteAt === version) {
       trim.suiteSkipped += 1;
       return suite;
     }
@@ -177,7 +179,7 @@ export function trimQuad(node: QuadNode, trim: Trim): void {
  * WebGL renderer's node manager (absent on the canvas renderer, where there is nothing to patch).
  */
 export function trimRenderer(version: string, renderNodes: NodeManager | undefined, off = false): Trim {
-  const trim: Trim = { on: !off, nodes: [], why: '', runs: 0, setupSkipped: 0, applySkipped: 0, finalizeSkipped: 0, suiteSkipped: 0 };
+  const trim: Trim = { on: !off, program: true, nodes: [], why: '', runs: 0, setupSkipped: 0, applySkipped: 0, finalizeSkipped: 0, suiteSkipped: 0 };
   if (version !== TRIMMED_FOR) {
     trim.why = `Phaser ${version} is not ${TRIMMED_FOR}`;
     return trim;

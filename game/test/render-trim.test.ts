@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONFIG_CHANGES, TRIMMED_FOR, trimProgram, trimQuad, trimRenderer, type Trim } from '../src/render-trim';
 
-const fresh = (): Trim => ({ on: true, nodes: [], why: '', runs: 0, setupSkipped: 0, applySkipped: 0, finalizeSkipped: 0, suiteSkipped: 0 });
+const fresh = (): Trim => ({ on: true, program: true, nodes: [], why: '', runs: 0, setupSkipped: 0, applySkipped: 0, finalizeSkipped: 0, suiteSkipped: 0 });
 
 /** A node shaped like Phaser's `BatchHandlerQuad`: `run` calls the hooks in the order Phaser's does, for the programs of its entries. */
 function fakeNode(texRes = false) {
