@@ -53,6 +53,10 @@ export const SCENES: readonly SceneDef[] = [
   { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
 ];
 
+/** Scenes a change names by id (`--scenes w`) that the defaults leave out: w = the valley's lake from its east shore at noon, the open water about two fifths of the frame (the still water's proof, #1484). */
+export const EXTRA_SCENES: readonly SceneDef[] = [{ id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false }];
+const ALL_SCENES: readonly SceneDef[] = [...SCENES, ...EXTRA_SCENES];
+
 export const FPS = 60;
 /** steps of the clock before the first picture: the streams and the first light settle */
 export const WARMUP_STEPS = 180;
@@ -251,8 +255,8 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
   if (a.bisect && !a.b) a.b = a.a;
   if (!a.a || !a.b) return `bad use: --a and --b are needed\n${USAGE}`;
   if (!Number.isInteger(a.frames) || a.frames! < 1) return `bad use: --frames is a whole number from 1\n${USAGE}`;
-  const unknown = a.scenes!.filter((s) => !SCENES.some((d) => d.id === s));
-  if (unknown.length || !a.scenes!.length) return `bad use: scenes are ${SCENES.map((s) => s.id).join(', ')}\n${USAGE}`;
+  const unknown = a.scenes!.filter((s) => !ALL_SCENES.some((d) => d.id === s));
+  if (unknown.length || !a.scenes!.length) return `bad use: scenes are ${ALL_SCENES.map((s) => s.id).join(', ')}\n${USAGE}`;
   if (a.maxLoad !== undefined && !(a.maxLoad > 0)) return `bad use: --max-load is a number above 0\n${USAGE}`;
   return a as Args;
 }
@@ -376,7 +380,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   };
   let lastBisect = 0;
   for (const id of args.scenes) {
-    const scene = SCENES.find((s) => s.id === id)!;
+    const scene = ALL_SCENES.find((s) => s.id === id)!;
     console.log(`[scene ${id}] load ${load()} on ${cores} cores`);
     if (args.bisect) {
       // the control alone, level by level: the first level that reads 0 shows what the level before it left moving

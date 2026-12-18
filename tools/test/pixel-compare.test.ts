@@ -96,6 +96,10 @@ describe('the command line', () => {
     expect(parseArgs(['--a', 'x', '--b', 'y'])).toEqual({ a: 'x', b: 'y', frames: 30, scenes: ['a', 'b', 'c'], control: false, controls: DEFAULT_CONTROLS, bisect: false });
     expect(parseArgs(['--a', 'x', '--b', 'y', '--control', '--max-load', '3', '--scenes', 'b'])).toMatchObject({ control: true, maxLoad: 3, scenes: ['b'] });
   });
+  test('the lake scene is taken by its id and is not a default', () => {
+    expect(parseArgs(['--a', 'x', '--b', 'y', '--scenes', 'w'])).toMatchObject({ scenes: ['w'] });
+    expect(parseArgs(['--a', 'x', '--b', 'y']) as { scenes: string[] }).toMatchObject({ scenes: ['a', 'b', 'c'] });
+  });
   test('a hold= lever the page does not know is refused, a known one is taken', () => {
     const known = new Set(['wind', 'clock']);
     expect(parseArgs(['--a', 'x', '--b', 'y', '--hold', 'wnd'], known)).toMatch(/no such hold= lever: wnd/);
