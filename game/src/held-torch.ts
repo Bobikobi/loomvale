@@ -85,7 +85,6 @@ function partsOf({ textures, sprites }: Where, key: string) {
   return { s, info, out: `${TORCH_PREFIX}${key}`, keys: [key, standKey, patchKey] as const, picture };
 }
 
-/** Lays a made copy under its key: its texture, its frames, its row in the sprite table, and its normal map claimed (it comes by `give`, never fetched). */
 /** The copy's texture made (`make`: from a canvas, or a storage laid by bands) and given its frames, its place in the sprite table and its claim on a normal map. */
 function adoptCopy({ sprites, normals }: Where, key: string, out: string, width: number, count: number, make: () => Phaser.Textures.Texture | null): boolean {
   const info = sprites[key]!;
@@ -274,29 +273,33 @@ function arrived(made: TorchMade): void {
   function* layBands(bands: Band[], image: ImageBitmap): Generator<void, boolean> {
     const r = bandRenderer(where.textures);
     if (!r) {
+      // the renderer is gone or has no bands (a context lost, a renderer switched): the worker sent no bytes, so the sheet is made here, as without a worker
       closeBands(made);
+      makeHere(where, key);
       return false;
     }
     const store = bandStorage(r, cw, ch);
+    let adopted = false;
     try {
       for (let i = 0; i < bands.length; i++) {
         if (i > 0) yield;
         workStage.at = `band ${cw}x${bands[i]!.bitmap.height} at ${bands[i]!.y}`;
         layBand(r, store, bands[i]!);
       }
+      const t0 = performance.now();
+      adopted = adoptCopy(where, key, name, cw, count, () => adoptStorage(where.textures, name, store, image, bands[0]!.bitmap));
+      if (!adopted) return false;
+      workStage.at = `adopt ${cw}x${ch} ${(performance.now() - t0).toFixed(1)}`;
+      yield;
+      return true;
     } finally {
-      // a step dropped half way (the page left) closes what it did not lay
+      // a step dropped half way (the page left), a band that threw, or a refused key closes what it did not lay and frees the storage it made
       for (const b of bands) b.bitmap.close();
+      if (!adopted) {
+        store.destroy();
+        image.close();
+      }
     }
-    const t0 = performance.now();
-    if (!adoptCopy(where, key, name, cw, count, () => adoptStorage(where.textures, name, store, image, bands[0]!.bitmap))) {
-      store.destroy();
-      image.close();
-      return false;
-    }
-    workStage.at = `adopt ${cw}x${ch} ${(performance.now() - t0).toFixed(1)}`;
-    yield;
-    return true;
   }
 }
 
