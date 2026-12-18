@@ -6,6 +6,8 @@
  * night readable. Pure, so a test can pin every number the valley shows and the 3D door can read the
  * same ones instead of writing its own.
  */
+import heldTorchData from './held-torch.data.json';
+import type { Dir } from './input';
 import { BODY_ART_PX } from './contact';
 import { SQUASH } from './ring';
 import { BANK_NIGHT_LIFT } from './sky';
@@ -136,6 +138,62 @@ export function heldPoolAt(x: number, soleY: number, gr: number): { x: number; y
 }
 
 /**
+ * The torch she holds (track #1204; DECISIONS 2026-12-14): its light stands where the drawn flame stands (held-torch.data.json, the patches in content/kit/core/chars/*_torch_*), one place a race and view,
+ * never a frame (the pool's cache key). Measured from the stand pose of each view: the flame's centre (its foot, FLAME_SEAT under the anchor, less half its height) against her standing sole,
+ * sheet px x the sheet's fit (kit.json) = art px (tools/art/held_torch.py). One view shows two of the three ways: front and back show the way out to her side (`out`) and the height, left and right the
+ * way ahead of her (`out`) and the height; the third, the depth the picture cannot show, is `HELD_TORCH.forward` (front and back) or `.side` (left and right), which also gives the ground point's height on
+ * screen and with it `high`. `shadow` is how long her own shadow from it lies, in her heights. The ground's pool, the lit bodies and the night shadows read it from here. The lantern stays on her centre line (CASTER_LIGHT).
+ */
+export const HELD_TORCH = { side: 10, forward: 8, shadow: 1.1 } as const;
+
+/**
+ * The drawn flame's place from her standing sole by race and view: `out` art px across the screen (negative to the left), `up` art px over the sole. Made with the patches by
+ * tools/art/held_torch.py (held-torch.data.json `light`), so the light moves with the drawing. A race with no patch for a view takes its front's.
+ */
+export const HELD_FLAME: Readonly<Record<string, Readonly<Record<'front' | 'left' | 'back', { out: number; up: number }>>>> = (() => {
+  const lights = heldTorchData.light as Readonly<Record<string, { out: number; up: number }>>;
+  const out: Record<string, Record<'front' | 'left' | 'back', { out: number; up: number }>> = {};
+  for (const race of ['human', 'elf', 'skeleton']) {
+    const front = lights[`${race}_front`]!;
+    out[race] = { front, left: lights[`${race}_left`] ?? front, back: lights[`${race}_back`] ?? front };
+  }
+  return out;
+})();
+
+/** Where the torch's foot lies on the ground from her standing sole, art px on screen (down the screen at the camera's slant), by the way she faces, and the flame's height over it. */
+export function heldTorchAt(facing: Dir, race = 'human'): { out: readonly [number, number]; high: number } {
+  const view = facing === 'down' ? 'front' : facing === 'up' ? 'back' : 'left';
+  // the race arrives as the world holds it (`core/elf`) or as the bare name
+  const f = (HELD_FLAME[race.split('/').pop()!] ?? HELD_FLAME['human']!)[view];
+  const { side, forward } = HELD_TORCH;
+  // the ground's depth under the flame is the one the picture cannot show: forward (front, back) or side (left, right)
+  const gy = facing === 'down' ? forward * SQUASH : facing === 'up' ? 0 - forward * SQUASH : side * SQUASH;
+  // the left view is drawn facing left and shown mirrored for right
+  const gx = facing === 'right' ? 0 - f.out : f.out;
+  return { out: [gx, gy], high: Math.round((f.up + gy) * 10) / 10 };
+}
+
+export const heldTorchOut = (facing: Dir, race = 'human'): readonly [number, number] => heldTorchAt(facing, race).out;
+
+/** A light she holds as its readers take it: its flame's height over the ground and how far in front of its pool's centre the lit bodies read it (art px), and her standing sole as it was laid (world px). */
+export interface Hand {
+  high: number;
+  ahead: number;
+  sole: readonly [number, number];
+}
+
+/** The light she holds, the lantern or the torch, from her standing sole (`x`, `soleY`, world px) on the pool's grid of `gr` steps a world px, which are art px: the pool lies on the ground under it (heldPoolAt). */
+export function heldLight(torch: boolean, facing: Dir, x: number, soleY: number, gr: number, race = 'human'): { x: number; y: number; held: true; hand: Hand } {
+  const at = torch ? heldTorchAt(facing, race) : undefined;
+  const [dx, dy] = at ? at.out : [0, 0];
+  const pool = heldPoolAt(x + dx / gr, soleY + dy / gr, gr);
+  // her sole as the light was laid: the pool's own place less the flame's offset, so it stands on the pool's art-px grid with the light. Her place is free at the device pixel (fix/free-motion); the raw sole
+  // would swing under the grid's rounding, and the turn of her shadow from the torch (her-shadow.ts herSuns, a sixteenth of a turn) would flicker between two bins when she walks up or down.
+  const hand = { high: at ? at.high : CASTER_LIGHT.heldHigh, ahead: torch ? 0 : CASTER_LIGHT.heldAhead, sole: [pool.x - dx / gr, pool.y - dy / gr] as const };
+  return { ...pool, held: true, hand };
+}
+
+/**
  * How a sprite with a normal map takes the pool's light (the depth track, #1204; the trial's pick C, DECISIONS 2026-12-07). Each light stands somewhere in three dimensions:
  * the held one `heldHigh` art px up and `heldAhead` in front of her feet (its pool is centred on her sole, heldPoolAt), one on the ground `groundHigh` up. A texel's
  * shade under a light is a half Lambert (its normal's slope times `relief`, so the shade runs smoothly from the far side to the near one and never cuts to nothing on a seam)
@@ -210,6 +268,13 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
 };
+/**
+ * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).
+ * Only the held torch takes it: a painted torch emitter keeps the row's colour as it shipped, whether those should take it too is for the owner.
+ */
+export const HELD_TORCH_LAMP: readonly [number, number, number] = [0.95, 0.46, 0.04];
+/** The colour a light's pool adds: its row's lamp, and for the torch she holds `HELD_TORCH_LAMP`. */
+export const lampOf = (kind: PaintedLightKind, held?: boolean): readonly number[] => (held === true && kind === 'torch' ? HELD_TORCH_LAMP : PAINTED_LIGHTS[kind].lamp);
 /** Every kind of the night pool's table, for the dev hooks that read a kind by name. */
 export const PAINTED_LIGHT_KINDS = Object.keys(PAINTED_LIGHTS) as PaintedLightKind[];
 

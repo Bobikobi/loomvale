@@ -6,17 +6,17 @@
  */
 import * as Phaser from 'phaser';
 import { isFigurePath } from './contact';
+import { TORCH_PREFIX, untorched } from './held-torch';
 import { castFactor } from './painted-scale';
 
 const bound = new WeakSet<Phaser.Game>();
 /** `all`: every kit picture (`?kitsmooth=1`); `figures`: only the figures (contact.ts isFigurePath), by default at a straight frame (view.ts figureSmoothWanted) */
 const state = new WeakMap<Phaser.Game, { all: boolean; figures: boolean }>();
 
-/** The kit key a derived texture follows: a body-light overlay `body:<kit key>:<side>` (cast-layer.ts bodyTexture) is sampled as the figure it is laid over, or it would be a hard edge on a smooth base */
+/** The kit key a derived texture follows: a body-light overlay `body:<kit key>:<side>` (cast-layer.ts bodyTexture) is sampled as the figure it is laid over, or it would be a hard edge on a smooth base; a torch copy `torch:<kit key>` (held-torch.ts) as the sheet it was made from */
 function baseKey(key: string): string {
-  if (!key.startsWith('body:')) return key;
   const at = key.lastIndexOf(':');
-  return at > 5 ? key.slice(5, at) : key;
+  return untorched(key.startsWith('body:') && at > 5 ? key.slice(5, at) : key);
 }
 
 function apply(textures: Phaser.Textures.TextureManager, key: string, on: { all: boolean; figures: boolean }): void {
@@ -44,8 +44,8 @@ export function smoothKit(game: Phaser.Game, all: boolean, figures = false): voi
   if (was.all === all && was.figures === figures) return;
   state.set(game, next);
   for (const key of castFactor.keys()) apply(textures, key, next);
-  // the body-light overlays already made follow their figure
-  for (const key of textures.getTextureKeys()) if (key.startsWith('body:')) apply(textures, key, next);
+  // the body-light overlays and torch copies already made follow their figure
+  for (const key of textures.getTextureKeys()) if (key.startsWith('body:') || key.startsWith(TORCH_PREFIX)) apply(textures, key, next);
 }
 
 /** The sampling a derived texture takes now (cast-layer.ts: the body-light overlay is made after the switch, and its own ADD event comes before its filter is set). */
