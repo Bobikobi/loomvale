@@ -275,7 +275,7 @@ async function main(): Promise<void> {
           await page.tapAt(edge.x, edge.y);
           await sleep(300);
           const lifted = await page.eval<number>(`document.querySelectorAll('.bw-item.lifted[data-item="core/log"]').length`);
-          expect(!hit || lifted === 1, `${view}: a tap 10 px beside the log, on an empty cell, takes the log (on a cell: ${hit}, lifted: ${lifted})`);
+          expect(hit && lifted === 1, `${view}: a tap 10 px beside the log, on an empty cell, takes the log (on a cell: ${hit}, lifted: ${lifted})`);
           if (lifted) await page.tap(`.bw-item[data-item="core/log"]`);
         }
 
