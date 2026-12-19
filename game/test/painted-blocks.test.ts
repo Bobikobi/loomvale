@@ -322,7 +322,7 @@ describe('what she uses beside a line she can still use', () => {
     expect(judged, 'the nearness test still finds things beside the lines').toBeGreaterThan(0);
   });
 
-  test('the table is decoration: no map prop, stone or slot tile stands on its feet', () => {
+  test('the table is decoration: no map prop or stone stands on its feet (a slot is a whole place and may hold the table)', () => {
     const table = blocks.lines.find((l) => l.id === 'hut-table')!;
     const feet = chainOf(table);
     expect(feet.length).toBeGreaterThan(0);
@@ -332,7 +332,7 @@ describe('what she uses beside a line she can still use', () => {
     for (const sl of map.slots) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) tiles.push({ what: `slot ${sl.id}`, x, y });
     for (const t of tiles) {
       const [cx, cy] = [(t.x - O) * ART_PX, (t.y - O) * ART_PX];
-      for (const [fx, fy] of feet) expect(Math.abs(fx - cx - 32) < 32 && Math.abs(fy - cy - 32) < 32 && t.what.startsWith('prop'), `${t.what} ${t.x},${t.y} on a foot`).toBe(false);
+      for (const [fx, fy] of feet) expect(Math.abs(fx - cx - 32) < 32 && Math.abs(fy - cy - 32) < 32 && (t.what.startsWith('prop') || t.what.startsWith('stone')), `${t.what} ${t.x},${t.y} on a foot`).toBe(false);
     }
   });
 });
