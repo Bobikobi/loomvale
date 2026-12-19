@@ -131,12 +131,14 @@ export function roomCell(room: RoomPicture, x: number, y: number, w: number, h: 
 }
 
 /** The share of daylight the room keeps off the sun's strip: the back wall and its skirting, and the floor outside the strip. */
-const DAY_WALL = 0.42;
-const DAY_SHADE = 0.5;
+const DAY_WALL = 0.55;
+const DAY_SHADE = 0.62;
 
 /** a pixel's weight in the room's lamp light: its luma against the middle of the picture's colours, never over 1 (the lit window's glass is the lamp's colour at full strength) and never under LAMP_MIN */
-const LAMP_MIN = 0.35;
-const LAMP_REF = 170;
+const LAMP_MIN = 0.3;
+const LAMP_REF = 150;
+/** the weight is the luma share to this power, so a darker tile or a joint stands further from a pale wall */
+const LAMP_GAMMA = 1.5;
 
 /**
  * How much of the sill's light lies on the floor row `r` (0 at the sill, up to FLOOR_DEPTH - 1) at column `x` of a box `w` wide: 0 outside the strip, which is widest at the sill and
@@ -188,14 +190,14 @@ export function insideAt(inside: readonly [number, number, number], x: number, y
  * the room is never brighter than the lit window beside the door.
  */
 export const GLOW_FLOOR = 217;
-export const ROOM_BASE = 118;
+export const ROOM_BASE = 104;
 export const ROOM_PEAK = 200;
 export const ROOM_JAMB = 0.6;
 export const SPILL_UPPER = 78;
 export const SPILL_LOWER = 40;
 /** where the middle of the light lies: across and down the opening, as shares of its width and height */
 const ROOM_CX = 0.55;
-const ROOM_CY = 0.4;
+const ROOM_CY = 0.3;
 
 /** Older plain-depth glow numbers, kept for a box with no room picture. */
 export const GLOW_TOP = 14;
@@ -228,7 +230,7 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
           const bump = Math.max(0, 1 - (dx * dx + dy * dy));
           a = ROOM_BASE + (ROOM_PEAK - ROOM_BASE) * bump;
           if (far < REVEAL_COLS) a *= ROOM_JAMB;
-          lu = Math.min(1, Math.max(LAMP_MIN, (0.3 * cell.px[0] + 0.59 * cell.px[1] + 0.11 * cell.px[2]) / LAMP_REF));
+          lu = Math.min(1, Math.max(LAMP_MIN, Math.pow((0.3 * cell.px[0] + 0.59 * cell.px[1] + 0.11 * cell.px[2]) / LAMP_REF, LAMP_GAMMA)));
         }
         out[o] = Math.round(lamp[0] * lu);
         out[o + 1] = Math.round(lamp[1] * lu);
