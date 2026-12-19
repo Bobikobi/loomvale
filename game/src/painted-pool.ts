@@ -251,6 +251,11 @@ function sameMask(a: Uint8Array, b: Uint8Array, n: number): boolean {
 
 /** how many shadows the pool keeps made (herShadesOf): every standing piece of a view, from two lights each, with room */
 const SHADES_KEPT = 512;
+/**
+ * How many bytes of made shadows the pool keeps by their shape (`herShapes`: the body's mask and the shade it casts), the oldest let go first. Bytes and not a count, for a tall tree's is over ten
+ * times a bush's: a camp walk's 512 were let go before the lantern came round to the same length and turn again, and 15% of its casts made a shape it had made before.
+ */
+const SHAPE_BYTES = 12 * 1024 * 1024;
 
 /** The grade's part of the pool's key: a lit body's texels are held under white after it, so they are filled again when it moves (it moves with the game minute in the evening). */
 function gradeKey(g: GradeRow | undefined): string {
@@ -354,6 +359,8 @@ export class PaintedPool {
   private herShades = new Map<string, HerShade | undefined>();
   /** the shadows made, by what makes them (the body's mask, the sun, the blur) and not by where the body stands: a shadow moves with its body unchanged (herShade), so a walk's recurring poses and suns cast once */
   private readonly herShapes = new Map<string, { mask: Uint8Array; lying: boolean; sh: HerShade | undefined; by?: CasterTex; head?: string }>();
+  /** the bytes `herShapes` holds: its masks and shades */
+  private shapeBytes = 0;
   /** the pieces' lights at their steady level, as the shadows read them (pieceLights): a flame's step moves no piece's shadow, it only scales the light the shadow takes away (the manager, 13.12) */
   private steadySuns: HerLight[] = [];
   private bodyLight: BodyLight | undefined;
@@ -851,6 +858,23 @@ export class PaintedPool {
     return ct;
   }
 
+  /** Keeps a made shadow by its shape, the oldest let go until all of them fit in SHAPE_BYTES (a Map keeps its order). */
+  private keepShape(shape: string, made: { mask: Uint8Array; lying: boolean; sh: HerShade | undefined; by?: CasterTex; head?: string }): void {
+    const bytes = (e: { mask: Uint8Array; sh: HerShade | undefined }) => e.mask.length + (e.sh?.s.length ?? 0);
+    const old = this.herShapes.get(shape);
+    if (old) {
+      this.shapeBytes -= bytes(old);
+      this.herShapes.delete(shape);
+    }
+    this.shapeBytes += bytes(made);
+    for (const [k, e] of this.herShapes) {
+      if (this.shapeBytes <= SHAPE_BYTES) break;
+      this.herShapes.delete(k);
+      this.shapeBytes -= bytes(e);
+    }
+    this.herShapes.set(shape, made);
+  }
+
   /** The lights as a piece's shadows read them: each at its steady reach and strength (no flicker) and its height (PoolLight.high, world px), in the order of `lights`. */
   private pieceLights(lights: readonly PoolLight[]): readonly HerLight[] {
     const out = this.steadySuns;
@@ -904,8 +928,7 @@ export class PaintedPool {
           sh = herShade(r, sun, mask, blur, groundFoot);
           this.counters.herCast++;
           if (mine) this.counters.herCastHer++;
-          if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);
-          this.herShapes.set(shape, { mask: mask.slice(0, n), lying: !!r.lying, sh: sh && { ...sh, x: sh.x - r.x, y: sh.y - r.y }, by: ct, head });
+          this.keepShape(shape, { mask: mask.slice(0, n), lying: !!r.lying, sh: sh && { ...sh, x: sh.x - r.x, y: sh.y - r.y }, by: ct, head });
         }
         // a land's standing pieces in view each keep theirs, and her walk's last few
         // the oldest goes first (a Map keeps its order), so a drawing never loses the shades of the pieces still to come
@@ -1264,6 +1287,7 @@ export class PaintedPool {
     for (const t of this.herTex) if (t) this.scene.textures.remove(t.key);
     this.herShades.clear();
     this.herShapes.clear();
+    this.shapeBytes = 0;
     this.herTex = [];
     this.casterSlot = [];
   }

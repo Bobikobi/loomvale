@@ -7130,3 +7130,9 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
 - **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
+
+## 2026-12-19 ✅ A night shadow is cast for less work, and the made ones are kept by bytes, 12 MB, not by count (speed sweep)
+- **Tried:** on the camp walk 97% of the shadows cast anew (4.5 of 4.7 a frame, 3.65 of 3.77 ms) come from her lantern moving with her step, and 78% of their pixels truly change, so casting less often is out. The cast itself: her footprint lays each row ten times, and every pixel was worked out each time. Now the lowest rows, the strongest, go first and a row is passed over where it cannot win; the shares are read off the grid; a band is spread from its own box.
+- **Result:** 3,840 casts over bodies, suns and blurs: 0 differ from the old code. Offline 0.42 to 0.25 ms a cast, so about 1.5 ms a frame there (an estimate until a timed night run).
+- **Kept shapes:** 512 were too few for that walk: 15% of the casts made a shape let go before. Shades run from 0.6 to 14.9 KB (the mask comes on top), so the bound is in bytes.
+- **Retry when:** the GPU light plan draws these shadows. Model: Opus 5.5.
