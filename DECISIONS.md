@@ -7124,3 +7124,9 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 Every fill was given all the scene's lights; in town 9 of a body's 10 are out of its reach and gave level 0 everywhere, yet each cost ~0.36 ms on the tree (a mean shade, then a level per texel).
 `readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, no lamp margin; the body's own lamp or window never): no mean, level 0. Equal texels: 400 scenes in `pool-casters.test.ts`; 754 town and 617 camp live fills compared in the browser, 0 differing.
 Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last in a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp and saved nothing. **Retry when:** n/a. Model: Sonnet 5.5. #1503.
+
+## 2026-12-19 ✅ The painted valley's stairs get depth from the relief, not a pass (public #1502)
+- **Tried:** the stairs are painted into the ground plate with a flat relief. `tools/art/stair_relief.py` writes a relief for the stair pixels only: a 4 px strip past each riser tilted away from the sun side, each lower tread turned a little more.
+- **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
+- **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
+- **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
