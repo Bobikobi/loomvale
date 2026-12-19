@@ -5,12 +5,25 @@
  */
 import type { ItemDef, SchoolNodeDef } from '@game/schema';
 import type { BodyEffectName, Bundle, SchoolDef, Verb } from './bundle';
-import { cellsUsed, reconcile, unplacedCount, type GridInput, type GridResult, type LayoutEntry, type Size } from './grid';
+import { DEFAULT_ITEM_SIZE, cellsUsed, reconcile, stacks, unplacedCount, type GridInput, type GridResult, type LayoutEntry, type Size } from './grid';
 import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.52.0';
+export const KERNEL_VERSION = '0.53.0';
+
+/** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
+export function kernelBefore(saved: string | undefined, than: string): boolean {
+  const parts = (v: string | undefined): number[] => (v ?? '').split('.').map(Number);
+  const [a, b] = [parts(saved), parts(than)];
+  if (b.length !== 3 || !b.every(Number.isSafeInteger)) throw new Error(`not a version: ${than}`);
+  if (a.length !== 3 || !a.every(Number.isSafeInteger)) return true;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+  return false;
+}
+
+/** The first kernel whose bag has small cells (DECISIONS.md, 2026-12-19): a save from before it holds its layout in the old, coarser cells (`adaptState`). */
+export const SMALL_CELLS_KERNEL = '0.53.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -602,7 +615,7 @@ export function hpCap(bundle: Bundle, state: PublicState): number {
 }
 
 /**
- * The cells the bag's things take (DECISIONS.md, 2026-12-09; the stack of ten of 2026-10-23 now fills one cell).
+ * The small cells the bag's things take (DECISIONS.md, 2026-12-09, 2026-12-19; a stack of ten fills one footprint).
  * What is on the body takes none: the units worn on either layer, the tool in the hand and ONE tool at the belt
  * (`looseCounts`). Weight still counts every unit (`loadWeight`).
  */
@@ -610,9 +623,9 @@ export function bagUsed(bundle: Bundle, state: PublicState): number {
   return usedWith(bundle, state, {});
 }
 
-/** The footprint of an item, `[columns, rows]`: 1 x 1 when its content names none. */
+/** The footprint of an item in small cells, `[columns, rows]`: `DEFAULT_ITEM_SIZE` (2 x 2) when its content names none. */
 export function itemSize(bundle: Bundle, itemId: string): Size {
-  return bundle.items[itemId]?.size ?? [1, 1];
+  return bundle.items[itemId]?.size ?? DEFAULT_ITEM_SIZE;
 }
 
 /**
@@ -667,7 +680,7 @@ export function usedWith(bundle: Bundle, state: PublicState, delta: Record<strin
   let n = cellsUsed(r.layout, sizeOf);
   for (const id of Object.keys(r.unplaced)) {
     const size = sizeOf(id);
-    n += size[0] === 1 && size[1] === 1 ? idivUp(r.unplaced[id]!, Math.max(1, bundle.params.place_stack)) : size[0] * size[1] * r.unplaced[id]!;
+    n += size[0] * size[1] * (stacks(size) ? idivUp(r.unplaced[id]!, Math.max(1, bundle.params.place_stack)) : r.unplaced[id]!);
   }
   return n;
 }
@@ -680,7 +693,7 @@ export function placeRoom(bundle: Bundle, state: PublicState, itemId: string): n
   const base = unplacedWith(bundle, state, {});
   const [cols, rows] = bagGrid(bundle, state);
   const size = itemSize(bundle, itemId);
-  const stack = size[0] === 1 && size[1] === 1 ? Math.max(1, bundle.params.place_stack) : 1;
+  const stack = stacks(size) ? Math.max(1, bundle.params.place_stack) : 1;
   let lo = 0;
   let hi = (cols * rows + 2) * stack;
   while (lo < hi) {
