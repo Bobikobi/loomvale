@@ -2,6 +2,10 @@
 
 Design choices, and approaches that were tried and abandoned. Read this before proposing an approach. Status: ✅ chosen · ❌ failed · ⏸ superseded or postponed · 🔁 worth retrying.
 
+## 2026-12-19 ✅ One shared `bone` ramp for the new skeleton, measured from its approved still
+
+The new skeleton's bone gets its own shared ramp, `bone` (six steps, #353030 to #b8b286, grey-green), taken as the median colour of six equal bands of lightness over the bone pixels of the approved idle stills (the purple flame and the outline left out). Mapped by lightness, bark read as wood and bark with linen as gold; the raw bone is the only thing that matched the still. It passes the ramp rule with no step moved (hue drift 0.067). Every skeleton sheet of the new figure (idle, walk, jog) uses this one ramp. Ivory and white tints of "Appearance menu" (2026-10-22) come later by recolouring it. Source: the owner, 19.12, in chat, new figures only. Model: claude-sonnet-5-5.
+
 ## 2026-12-05 ✅ The windows' layout: one narrow right window (outfit over bag, trader over bag), the skill tree full screen over the painted landscape, the menu only with a window open
 
 On hub card `ui-layout-0512` (05.12.2026 18:39), the owner kept the frame and asked for the earlier painted landscape behind the tree. On `ui-layout-0512-r2` (05.12.2026 19:12), the owner liked R1, R2 and R4, and asked for outfit and bag together in a narrower window running to the bottom edge, with trader reaching the same edge. On `ui-layout-0512-r3` (05.12.2026 19:39), the owner approved G1, G2 and G1-phone.
@@ -7141,11 +7145,11 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Phone:** filters, Sort and tool boxes are 48 px (DECISIONS 2026-12-16); the worn stage's short slots keep their approved 44: five slots and the figure must fit 346 px.
 - **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
 ## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
-- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Was:** on the painted land each night frame drew three whole-view pictures: the light layer's empty `pools`, its `heads` (the glows) and the pool's black fill.
 - **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
-- **Limit:** it is one box, so lamps spread over the view save little.
-- **Same picture:** 0 px against `wholelights` at town night, town 18:30 and the camp with its fire. **Open:** the saving, timed at night.
-- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
+- **Limit:** one box: spread lamps save little.
+- **Same picture:** 0 px against `wholelights` at town night and town 18:30. **Corrected (#1525):** the camp's 0 px was taken at the bridge; retaken, it differs only as one build's runs do. **Open:** the saving.
+- **Retry when:** a light off the painted ground shares the view (`pools` returns). Model: Opus 5.5.
 ## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
 - **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
