@@ -2,9 +2,10 @@
  * Where the frame's time goes, on this machine's GPU (the speed work's measuring seat, 18-19.12): the recorder (feel-record.ts) run over a plan of variants of the same scene and place,
  * three runs each, and the tables read from the logs.
  *
- *   E2E_GPU=1 pnpm feel:split --plan split|auto [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S]
+ *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S]
  *   pnpm feel:split --report DIR
  *
+ * `--plan layers`: the layers that cover the view (town-noon, camp-night): the base and each of `noground`, `nowalls`, `noframe`, `nopoolpasses`, `nohourshade` taken off alone (a build with game/src/hold-levers.ts).
  * `--plan split`: the GPU split. Each scene is recorded as it is (`base`), with the canvas at half size (`half-canvas`: the whole canvas, same world area, the fill falls to a quarter and
  * what does not shrink is not bound by fill), and with one layer held off by a `hold=` lever that REMOVES it (`LEVERS`: the levers that only freeze a layer, wind or a clock, are not
  * used). `--plan auto`: what Auto gives a browser (quality medium, cap 60, vsync) against high with no cap and vsync on (`high-vsync`: what a player gets from a lifted cap) and against
@@ -47,6 +48,12 @@ export const LEVERS: readonly { id: string; removes: string }[] = [
   { id: 'cloud', removes: 'the cloud shade (by day)' },
   { id: 'nocover', removes: 'the cover layer' },
   { id: 'grass', removes: 'the meadow pass' },
+  // the layers that cover the view (game/src/hold-levers.ts, the pull request that adds them; a build without it ignores these words, so its rows read as the base)
+  { id: 'noground', removes: 'the painted ground image (with its lit pass and the meadow filter on it)' },
+  { id: 'nowalls', removes: 'the painted walls image' },
+  { id: 'noframe', removes: 'the dark frame' },
+  { id: 'nopoolpasses', removes: 'the night pool\'s full-view passes (by night)' },
+  { id: 'nohourshade', removes: 'the hour\'s shade (by night; at noon it changes nothing)' },
 ];
 // `nothreads` is left out on purpose: on a walk it blocks the route in camp and meadow and at noon it changes the drawing mode (+1,471 draws), so it removes nothing cleanly.
 
@@ -61,6 +68,12 @@ export const SPLIT: Readonly<Record<string, readonly Variant[]>> = {
   'town-noon': [BASE, ...['nowater', 'air', 'nofog', 'grade', 'shadow', 'cloud', 'nocover'].map(lever), HALF],
 };
 
+/** The plan of the layers that cover the view: noon and the camp's night, each layer taken off alone (needs a build with game/src/hold-levers.ts). */
+export const LAYERS: Readonly<Record<string, readonly Variant[]>> = {
+  'town-noon': [BASE, ...['noground', 'nowalls', 'noframe', 'nopoolpasses', 'nohourshade'].map(lever)],
+  'camp-night': [BASE, ...['noground', 'nowalls', 'noframe', 'nopoolpasses', 'nohourshade'].map(lever)],
+};
+
 const STORED = { reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' };
 export const AUTO: readonly Variant[] = [
   { id: 'medium-cap60', settings: { quality: 'medium', frameCap: 60, ...STORED }, note: 'what Auto gives a mid device: quality medium, cap 60, vsync' },
@@ -69,12 +82,13 @@ export const AUTO: readonly Variant[] = [
 ];
 export const AUTO_SCENES: readonly string[] = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley', 'camp-night'];
 
+export type Plan = 'split' | 'auto' | 'layers';
 export interface Job { scene: string; variant: Variant; run: number }
 
 /** The runs of a plan, round by round; `scenes` and `variants` narrow it (an empty list is all). */
-export function jobsOf(plan: 'split' | 'auto', runs: number, scenes: readonly string[] = [], variants: readonly string[] = []): Job[] {
+export function jobsOf(plan: Plan, runs: number, scenes: readonly string[] = [], variants: readonly string[] = []): Job[] {
   const out: Job[] = [];
-  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : AUTO_SCENES.map((s) => [s, AUTO]);
+  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers' ? Object.entries(LAYERS) : AUTO_SCENES.map((s) => [s, AUTO]);
   for (let run = 1; run <= runs; run++) for (const [scene, vs] of table) for (const v of vs) {
     if (scenes.length && !scenes.includes(scene)) continue;
     if (variants.length && !variants.includes(v.id)) continue;
@@ -182,15 +196,15 @@ export function reportLines(dir: string): string[] {
 
 const GPU_CLOCK = ['/sys/class/drm/card1/gt_cur_freq_mhz', '/sys/class/drm/card0/gt_cur_freq_mhz'];
 
-interface Args { plan: 'split' | 'auto'; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
-const USAGE = 'usage: pnpm feel:split --plan split|auto [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] | --report DIR';
+interface Args { plan: Plan; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
+const USAGE = 'usage: pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] | --report DIR';
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const a: Args = { plan: 'split', dist: 'game/dist', out: '.scratch/feel-split', runs: 3, scenes: [], variants: [], until: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = (): string => argv[++i] ?? '';
-    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto') return `bad use: --plan is split or auto\n${USAGE}`; a.plan = p; }
+    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers') return `bad use: --plan is split, auto or layers\n${USAGE}`; a.plan = p; }
     else if (k === '--dist') a.dist = v();
     else if (k === '--out') a.out = v();
     else if (k === '--runs') a.runs = Number(v());

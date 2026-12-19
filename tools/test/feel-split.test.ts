@@ -25,6 +25,14 @@ describe('feel:split plans', () => {
     expect(LEVERS.map((l) => l.id)).not.toContain('nothreads');
     expect(LEVERS.map((l) => l.id)).not.toContain('wind');
   });
+  it('the layers plan takes each covering layer off alone at noon and at the camp, with a base each round', () => {
+    const jobs = jobsOf('layers', 1);
+    expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual([
+      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade'].map((v) => `town-noon/${v}`),
+      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade'].map((v) => `camp-night/${v}`),
+    ]);
+    expect(jobs.find((j) => j.variant.id === 'hold=noframe')?.variant.query).toBe('&hold=noframe');
+  });
   it('--scenes and --variants narrow a plan; a variant limited to scenes keeps to them', () => {
     expect(jobsOf('split', 3, ['camp-night'], ['base']).map((j) => `${j.scene}/${j.variant.id}/${j.run}`)).toEqual(['camp-night/base/1', 'camp-night/base/2', 'camp-night/base/3']);
     const vsync = jobsOf('auto', 1, [], ['high-vsync']).map((j) => j.scene);
@@ -37,6 +45,7 @@ describe('feel:split plans', () => {
   it('parseArgs refuses unknown words and a bad run count', () => {
     expect(typeof parseArgs(['--nope'])).toBe('string');
     expect(typeof parseArgs(['--plan', 'x'])).toBe('string');
+    expect(parseArgs(['--plan', 'layers'])).toMatchObject({ plan: 'layers' });
     expect(typeof parseArgs(['--runs', '0'])).toBe('string');
     expect(parseArgs(['--plan', 'auto', '--runs', '2', '--scenes', 'a,b'])).toMatchObject({ plan: 'auto', runs: 2, scenes: ['a', 'b'] });
   });
