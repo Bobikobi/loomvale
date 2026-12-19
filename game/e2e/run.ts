@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const E2E_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** Every script, in the order `pnpm e2e` plays them. A new script goes here and into one group below. */
-const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'stones', 'effects', 'wildlife', 'pack', 'handskill', 'gpu-parity'];
+const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'stones', 'effects', 'wildlife', 'pack', 'bagwin', 'handskill', 'gpu-parity'];
 
 /**
  * The 3D door is out of CI (the owner, 29.11.2026 08:16: "take out the door and take out the 3D until further notice"): while this is
@@ -67,7 +67,7 @@ const GROUPS: Record<string, Group> = {
   'stones-phone': { entries: ['stones', 'handskill'].map(plain), minutes: 20 },
   // the first effects on a phone on its side: a spark, a starburst, dust on a landing, the camp fire's loop; and the GPU body light lit as the CPU fill (gpu-parity, under a minute)
   'effects-phone': { entries: ['effects', 'gpu-parity'].map(plain), minutes: 9 },
-  'map-and-shop': { entries: ['map', 'shop', 'fishing'].map(plain), minutes: 10 },
+  'map-and-shop': { entries: ['map', 'shop', 'fishing', 'bagwin'].map(plain), minutes: 12 },
   'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 10 },
 };
 

@@ -17,7 +17,7 @@ import { REPO_ROOT } from '../src/load';
 const SRC = join(REPO_ROOT, 'game', 'src');
 const WINDOW_ART = join(REPO_ROOT, 'game', 'public', 'ui', 'window');
 const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
-const FILES = ['ui/theme.css', 'ui/kit.css', 'ui/tree.css', 'ui/settings.css', 'style.css'] as const;
+const FILES = ['ui/theme.css', 'ui/kit.css', 'ui/bagwin.css', 'ui/tree.css', 'ui/settings.css', 'style.css'] as const;
 const PHONE = 844;
 /** Rules no code uses (grep game/src: no hit outside the stylesheet); they would fail 4.5:1 and draw nowhere. */
 const WINDOW_ROOT = /(^|[\s(,])\.(panel|dialog|title-box|title-screen|levelup|signup|ui-window)\b/;
@@ -151,6 +151,7 @@ const GROUNDS = [vars['--ui-black']!, vars['--ui-well']!, ...lightestWearGrounds
 const GROUP_OF: Record<string, string> = {
   'ui/theme.css': 'shared frame, buttons, tabs, dialogue, title',
   'ui/kit.css': 'bag, shop, stall, journal, map, outfit',
+  'ui/bagwin.css': 'the gear window: outfit and bag grid',
   'ui/tree.css': 'skill tree',
   'ui/settings.css': 'settings and controls',
   'style.css': 'panels, dialogue, title, sign-up, level-up',
@@ -189,6 +190,7 @@ describe('the window theme, measured from the stylesheets', () => {
     ],
     'window menu': [['.window-entry', 'hw']],
     'bag and outfit': [['.kit-slot:not(.worn-stage .kit-slot)', 'hw'], ['.kit-toggle button', 'hw'], ['.kit-filter', 'hw'], ['.kit-cell', 'h']],
+    'gear bag (bagwin.css)': [['.bw-filter', 'hw'], ['.bw-sort', 'hw'], ['.bw-hunged', 'hw']],
     'shop and stall': [['.shop-slot', 'h'], ['.shop-price input', 'hw']],
     'skill tree': [['.panel.skills .tree-tools .btn', 'hw'], ['.tree-slot', 'h'], ['.tree-keys summary', 'h'], ['.tree-key', 'h'], ['.panel.skills .tree-key .tree-plus', 'w']],
     map: [['.map-row', 'h']],
@@ -290,7 +292,7 @@ describe('the picked window layout', () => {
   });
 
   it('docks Gear from the menu to the right and bottom edges', () => {
-    expect(panels).toContain("panel(ui, 'Gear', 'bag dock-window split-window'");
+    expect(panels).toContain("panel(ui, 'Gear', 'bag dock-window split-window bagwin'");
     const dock = ALL.find((r) => !r.media && r.selectors.includes('.panel.dock-window'));
     expect(dock?.decl).toMatchObject({
       position: 'fixed', top: 'var(--window-bar)', right: '0', bottom: '0', width: '26vw',
