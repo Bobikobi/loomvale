@@ -8,6 +8,7 @@
  * and the water drawn by its own shader. Nothing is lit in advance. Moving things are never painted: wind leans the pieces, the
  * figure and the animal walk on the walk map.
  *
+ * `hold=halffog` works the lit fog out once per art pixel (fog-half.ts), a trial.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
@@ -22,6 +23,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
+import { HALF_FOG_LEVER, HalfFog } from './fog-half';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, flatFog } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
@@ -1537,6 +1539,15 @@ export class PaintedMount {
       w.events.on(Phaser.Scenes.Events.PRE_RENDER, step);
       // one walk of the list a frame, however often the scene is started again: the lever is there to be measured
       w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => w.events.off(Phaser.Scenes.Events.PRE_RENDER, step));
+    }
+    if (this.hold.has(HALF_FOG_LEVER) && !this.hold.has('fogmap') && !this.hold.has('oldfog')) {
+      const half = new HalfFog(w as unknown as Phaser.Scene, ART, paintedFogDepth());
+      const step = (): void => half.step((each) => this.fogQuads(each));
+      w.events.on(Phaser.Scenes.Events.PRE_RENDER, step);
+      w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        w.events.off(Phaser.Scenes.Events.PRE_RENDER, step);
+        half.destroy();
+      });
     }
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
