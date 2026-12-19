@@ -2747,6 +2747,8 @@ export class WorldScene extends Phaser.Scene {
     }
     const zoom = this.cameras.main.zoom;
     this.hurtEdge ??= this.add.image(0, 0, 'fx-hurt-edge').setScrollFactor(0).setDepth(DEPTH.fx + 10);
+    // a screen-sized gradient at the screen's own resolution, not 16 px air: the painted page's cut (`fx-` keys, painted.ts `hideAir`) keeps its hands off it
+    keptInPainted.add(this.hurtEdge);
     this.hurtEdge.setPosition(this.scale.width / 2, this.scale.height / 2).setDisplaySize(this.scale.width / zoom, this.scale.height / zoom).setAlpha(1).setVisible(true);
     this.tweens.killTweensOf(this.hurtEdge);
     this.tweens.add({ targets: this.hurtEdge, alpha: 0, duration: ms, onComplete: () => this.hurtEdge?.setVisible(false) });

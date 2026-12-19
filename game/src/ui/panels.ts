@@ -97,6 +97,8 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
         },
       }, name),
     ));
+    // a window with no header of its own (Gear, Skills, Trader, Shop) has no cross there: the strip carries it, last, so a phone can close what it opened
+    if (!header) layer.menu.append(button('Close', () => ui.pop(layer), 'close small'));
     el.prepend(layer.menu);
   }
   ui.push(layer);
