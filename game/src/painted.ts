@@ -52,6 +52,7 @@ import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitte
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
+import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
@@ -993,6 +994,9 @@ export class PaintedMount {
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
   private rows: LightRow[] = [];
+  /** which pieces' feet lie in another piece's shadow (shadeObjects), and the cast sun of the minute asked for last (castSun) */
+  private footShade?: FootShade;
+  private readonly sunKept = new Kept<Sun>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -4058,7 +4062,9 @@ export class PaintedMount {
 
   /** The sun everything casts from at a minute: the table's, longer by day. */
   private castSun(minute: number): Sun {
-    return daySun(sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute));
+    const table = this.bundle.params.light?.sun;
+    // every low piece and every moving caster asks for it: the table is read and sorted once a minute, and again when a lever or the land's rows change
+    return this.sunKept.get([minute, table, this.rows, this.hold.has('noday'), this.hold.has('twohours')], () => daySun(sunAt(sunTableOf(table as never), minute), this.dayAt(minute)));
   }
 
   /**
@@ -4418,30 +4424,11 @@ export class PaintedMount {
   private shadeObjects(l: Lit): void {
     const objs = this.scene.objects;
     if (!this.hasAlpha()) return;
-    const off = this.hold.has('shadow');
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
     const mass = objs.map((o) => this.massOf(o));
-    const boxes = objs.map((o) => {
-      const sh = Math.max(1, Math.trunc(o.h * l.sq));
-      const run = Math.trunc(sh * l.sl * 1.9);
-      return { sh, run, px: o.x0, py: o.fy - sh + 1 + Math.trunc(o.h * 0.03) };
-    });
+    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128);
     objs.forEach((o, i) => {
-      let s = 0;
-      if (!off) {
-        for (let j = 0; j < objs.length && s < 1; j++) {
-          if (j === i || mass[j] || mass[i]) continue;
-          const b = boxes[j]!;
-          const q = objs[j]!;
-          const yy = o.fy - b.py;
-          const xx = o.fx - b.px;
-          if (yy < 0 || yy >= b.sh || xx < 0 || xx >= q.w + b.run + 2) continue;
-          const sx = Math.floor(xx + (b.run * yy) / b.sh - b.run);
-          const sy = Math.floor((yy * q.h) / b.sh);
-          if (sx < 0 || sx >= q.w || sy < 0 || sy >= q.h) continue;
-          if (this.alphaAt(q, sy, sx) >= 128) s = 1;
-        }
-      }
+      const s = shaded?.[i] ?? 0;
       let v = 1 - s * l.al * this.sunWeather * 0.85;
       // low growth and low pieces stand in the floor's light: where the cover shades the floor they take the same share the floor does
       if (!mass[i] && (GROUND_COVER.has(o.kind) || o.h < 48)) {
