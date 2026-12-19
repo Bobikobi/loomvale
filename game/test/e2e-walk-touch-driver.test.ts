@@ -25,6 +25,13 @@ function touchPage() {
 }
 
 describe('the walk finger when another tap has already ended every finger', () => {
+  it('still fails on any other refusal of the browser', async () => {
+    const page = { async send() { throw new Error('Target closed'); } } as unknown as Page;
+    const walk = new FreeWalk(page, true);
+    (walk as unknown as { fingerDown: boolean }).fingerDown = true;
+    await expect(walk.lift()).rejects.toThrow('Target closed');
+  });
+
   it('lifts without the browser refusing a second end', async () => {
     const { page, tap } = touchPage();
     const walk = new FreeWalk(page, true);

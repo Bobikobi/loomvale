@@ -177,6 +177,12 @@ interface Sample {
 }
 
 /** The walk a test holds: one direction at a time, or two for a diagonal, until the feet stand where wanted. */
+/** The one refusal a finger already ended by another tap earns (CDP: "Must send a TouchStart first to start a new touch."): logged once a line, anything else is thrown on. */
+function fingerGone(error: unknown): void {
+  if (!/Must send a TouchStart first/.test(error instanceof Error ? error.message : String(error))) throw error;
+  console.log('walk: the stick finger was already up (another tap ended every finger)');
+}
+
 export class FreeWalk {
   /** the directions whose keys are down now */
   private held = new Set<Dir>();
@@ -243,7 +249,7 @@ export class FreeWalk {
     this.fingerDown = false;
     this.pushed = null;
     // a tap by anything else (the page's tapAt) already ended every finger: the browser refuses a second end with "Must send a TouchStart first", and the finger is up as asked
-    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(() => undefined);
+    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(fingerGone);
   }
 
   /** Let go of everything: no key down, no finger on the pad. */
@@ -560,7 +566,8 @@ export class FreeWalk {
       if (this.fingerDown && this.anchor) {
         try {
           await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
-        } catch {
+        } catch (error) {
+          fingerGone(error);
           this.fingerDown = false; // a tap by anything else ended every finger: none to bring back to the middle
         }
       }
