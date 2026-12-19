@@ -7103,5 +7103,5 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 ## 2026-12-19 ✅ The lit fog works out its noise only where it can show (speed sweep)
 - **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0, and at every other foggy hour the clearing round her is 22% of the view (computed on the recorded walks).
 - **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way in the same build.
-- **Same picture:** by the shader's own sums (`fog-skip.test.ts`). **Open:** the pixel compare and the saving (`fogflat` at meadow-wind, at night); the camp gains little.
+- **Same picture:** by the shader's own sums (`fog-skip.test.ts`) and by `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk at 18:30; camp at night 63 px on one frame, which three controls show by themselves. **Open:** the saving, timed at night; the camp gains little.
 - **Retry when:** the fog gets a density at noon: then only the clearing is saved. Model: Opus 5.5.
