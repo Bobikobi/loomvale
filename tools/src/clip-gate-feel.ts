@@ -53,6 +53,15 @@ export interface FeelLog {
   /** per frame, from the recorder (feel-record.ts): WebGL draw calls since the frame before, and the JS heap in bytes (0 where the browser gives none). Read by frame:gate, not a bar of the feel check. */
   draw_calls?: number[];
   heap_bytes?: number[];
+  /** per frame, from the recorder: texture binds, framebuffers made, canvas and texture uploads and their bytes since the frame before (feel-counters.ts) */
+  tex_binds?: number[];
+  fbo_made?: number[];
+  uploads?: number[];
+  upload_bytes?: number[];
+  /** the page's own clocks of the charter's B6 rows, ms a frame by row id (b6-rows.ts); absent from a recording made without them */
+  b6_ms?: Record<string, number[]>;
+  /** the power the laptop ran on while recording: written into the record, a figure on battery is not one on mains (PERFORMANCE.md section 3) */
+  power?: 'mains' | 'battery' | 'unknown';
   inputs: FeelInput[];
   pace_art_px_per_s: number;
   headings?: { t_ms: number; heading_deg: number; facing_deg: number }[];

@@ -17,9 +17,11 @@
  * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; without it the run is
  * SwiftShader, says so, and its frame time is no measure of a player's.
  *
- * A route that did not move (a blocked tile, a box that opened) is a failed run, never a silent log of a standing valley (`routeFault`). A laptop whose
- * 1-minute load is over its core count is refused: a measure on a loaded laptop lies.
- * Exit codes: 0 written, 2 bad use, 3 the browser, the load or the route failed.
+ * A route that did not move (a blocked tile, a box that opened) is a failed run, never a silent log of a standing valley (`routeFault`). A millisecond figure counts only at a
+ * 1-minute load under 3 (feel-counters.ts `MS_PROOF_LOAD`, PERFORMANCE.md section 3): a recording above it still counts draw calls, texture binds, framebuffers made, uploads
+ * and the bytes allocated a frame (true at any load) and prints them, and withholds its milliseconds. A caller that needs a quiet run (the night queue) asks for it with
+ * `maxLoad` and gets a `LoadRefused` instead.
+ * Exit codes: 0 written, 2 bad use, 3 the browser or the route failed.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -33,6 +35,8 @@ import { T } from '../../game/src/config';
 import { LIGHT_STEP_MS } from '../../game/src/route-run';
 import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
+import { B6_CLOCKS, B6_READ } from './b6-rows';
+import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
 import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, placeTile, sceneOf, settleScene, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
@@ -43,7 +47,7 @@ export interface RouteEvent {
   phase: 'down' | 'up';
 }
 
-/** How long a recording waits for the laptop's load to fall under its core count before it refuses, ms. */
+/** How long a recording that needs a quiet laptop waits for the load to fall under the proof load before it refuses, ms. */
 export const LOAD_WAIT_MS = 10 * 60_000;
 
 /** The leg's length, ms. */
@@ -163,6 +167,10 @@ export interface Capture {
   draws?: number[];
   /** the JS heap in use at the frame, bytes (0 where the browser gives none) */
   heap?: number[];
+  /** the page's clocks by B6 row, ms a frame (absent without `b6`); `missing` names a clock the build lacks */
+  b6?: Record<string, number[] | string[]>;
+  /** per frame since the frame before: texture binds, framebuffers made, uploads and their bytes (absent when the page's context could not be read) */
+  counts?: { binds: number[]; fbos: number[]; ups: number[]; upb: number[] } | null;
   x: number[];
   y: number[];
   pose: string[];
@@ -220,15 +228,29 @@ export const ROWS_OF = `let scratch = null;
 /** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
 export const RECORDER = `(() => {
   const g = window.__game;
-  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, bots: {}, stand: undefined, inputs: [], draws: null, heap: [], t0: performance.now(), stop: false };
-  // draw calls: counted on the game's own GL context (nothing in the game changes), read as the count since the frame before
-  let calls = 0;
+  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, bots: {}, stand: undefined, inputs: [], draws: null, counts: null, heap: [], t0: performance.now(), stop: false };
+  // what a frame counts, read on the game's own GL context (nothing in the game changes), as the count since the frame before: draw calls, texture binds, framebuffers made,
+  // uploads and their bytes (an upload's bytes from its width, its height and four a pixel)
+  // the totals live on the page, not in this run: the GL wrappers are put on once, and a second recording in the same page goes on from them
+  const TOT = window.__feelTotals = window.__feelTotals || { calls: 0, binds: 0, fbos: 0, ups: 0, upb: 0 };
+  const n = TOT;
+  const lastN = { binds: TOT.binds, fbos: TOT.fbos, ups: TOT.ups, upb: TOT.upb };
   const gl = g.game && g.game.renderer && g.game.renderer.gl;
-  if (gl && !gl.__feelCounted) { gl.__feelCounted = true; R.draws = []; for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
-    const orig = gl[name];
-    if (typeof orig === 'function') gl[name] = function () { calls++; return orig.apply(this, arguments); };
-  } }
-  let last = 0;
+  if (gl) {
+    R.draws = [];
+    R.counts = { binds: [], fbos: [], ups: [], upb: [] };
+  }
+  if (gl && !gl.__feelCounted) {
+    gl.__feelCounted = true;
+    const wrap = (name, fn) => { const orig = gl[name]; if (typeof orig === 'function') gl[name] = function () { fn(arguments); return orig.apply(this, arguments); }; };
+    const area = (s) => (s && (s.width || s.videoWidth) ? (s.width || s.videoWidth) * (s.height || s.videoHeight) * 4 : 0);
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) wrap(name, () => { TOT.calls++; });
+    wrap('bindTexture', () => { n.binds++; });
+    wrap('createFramebuffer', () => { n.fbos++; });
+    wrap('texImage2D', (a) => { n.ups++; n.upb += a.length >= 9 ? a[3] * a[4] * 4 : area(a[a.length - 1]); });
+    wrap('texSubImage2D', (a) => { n.ups++; n.upb += a.length >= 9 ? a[4] * a[5] * 4 : area(a[a.length - 1]); });
+  }
+  let last = TOT.calls;
   ${ROWS_OF}
   const frame = (now) => {
     if (R.stop) return;
@@ -236,7 +258,8 @@ export const RECORDER = `(() => {
     R.t.push(now); R.x.push(b.x); R.y.push(b.y);
     R.pose.push(p && p.texture ? p.texture.key + '#' + (p.frame ? p.frame.name : '') : '');
     R.view.push(g.session.facing);
-    if (R.draws) { R.draws.push(calls - last); last = calls; }
+    if (R.draws) { R.draws.push(TOT.calls - last); last = TOT.calls; }
+    if (R.counts) for (const k of ['binds', 'fbos', 'ups', 'upb']) { R.counts[k].push(n[k] - lastN[k]); lastN[k] = n[k]; }
     R.heap.push(performance.memory ? performance.memory.usedJSHeapSize : 0);
     const cam = g.world.cameras.main, z = cam.zoom, sy = Math.abs(p.scaleY);
     const key = p.texture.key + '#' + p.frame.name, top = rowOf(p, key);
@@ -267,15 +290,17 @@ export function standFault(c: Pick<Capture, 'stand'>): string | undefined {
 }
 
 /** The feel log of one capture: times from the start of the leg, her place in art px, the load, the pace and her height. */
-export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: number; pace_art_px_per_s?: number; standing_h_art_px?: number; scene?: string }): FeelLog & { meta?: Record<string, unknown> } {
+export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: number; pace_art_px_per_s?: number; standing_h_art_px?: number; scene?: string; power?: 'mains' | 'battery' | 'unknown' }): FeelLog & { meta?: Record<string, unknown> } {
   const frames: FeelFrame[] = [];
   const draw_calls: number[] = [];
   const heap_bytes: number[] = [];
+  const counts = { binds: [] as number[], fbos: [] as number[], ups: [] as number[], upb: [] as number[] };
   for (let i = 0; i < c.t.length; i++) {
     const t = c.t[i]! - c.t0;
     if (t < 0) continue;
     if (c.draws) draw_calls.push(c.draws[i] ?? 0);
     if (c.heap) heap_bytes.push(c.heap[i] ?? 0);
+    if (c.counts) for (const k of ['binds', 'fbos', 'ups', 'upb'] as const) counts[k].push(c.counts[k][i] ?? 0);
     frames.push({ t_ms: t, x_art: c.x[i]!, y_art: c.y[i]!, pose: c.pose[i] ?? '', view: viewOf(c.pose[i] ?? '', c.view[i] ?? ''), ...(typeof c.head?.[i] === 'number' ? { head_top_px: c.head[i]! } : {}), ...(typeof c.figH?.[i] === 'number' ? { fig_h_px: c.figH[i]! as number } : {}) });
   }
   const inputs: FeelInput[] = c.inputs.filter(([t]) => t >= c.t0).map(([t, phase]) => ({ t_ms: t - c.t0, kind: 'key', phase }));
@@ -290,6 +315,9 @@ export function buildLog(c: Capture, meta: { load_avg: number; screen_h_px: numb
     frames,
     ...(c.draws ? { draw_calls } : {}),
     ...(c.heap ? { heap_bytes } : {}),
+    ...(c.counts ? { tex_binds: counts.binds, fbo_made: counts.fbos, uploads: counts.ups, upload_bytes: counts.upb } : {}),
+    ...(meta.power === undefined ? {} : { power: meta.power }),
+    ...(c.b6 ? { b6_ms: Object.fromEntries(Object.entries(c.b6).filter(([k]) => k !== 'missing')) as Record<string, number[]> } : {}),
     inputs,
     pace_art_px_per_s: meta.pace_art_px_per_s ?? PACE_ART_PX_PER_S,
   };
@@ -400,14 +428,24 @@ export class LoadRefused extends FeelRunError {}
 
 export interface RecordOptions {
   dist: string;
-  /** refuse when the 1-minute load average is over this (default: the core count) */
+  /** refuse (`LoadRefused`) when the 1-minute load average stays over this (default `MS_PROOF_LOAD`, 3: a millisecond figure counts only below it) */
   maxLoad?: number;
+  /** record at any load: no waiting and no refusing; the log carries the load, its counters hold, and its milliseconds are withheld above `MS_PROOF_LOAD` by whoever prints them */
+  anyLoad?: boolean;
+  /** wrap the page's systems with clocks for the charter's B6 rows (b6-rows.ts): a few `performance.now()` calls a frame; the log then carries `b6_ms` */
+  b6?: boolean;
   /** how long to wait for the load to fall under the limit before refusing, ms (default `LOAD_WAIT_MS`) */
   loadWaitMs?: number;
   /** a label for the output lines */
   label?: string;
   /** the scene walked (feel-scenes.ts), default `town-noon`: today's route in the town square at noon */
   scene?: string;
+  /** more page query, appended to the scene's own (a measuring lever such as `&hold=grade`: tools/src/feel-split.ts) */
+  query?: string;
+  /** the canvas's device pixels per CSS pixel (default 1; 0.5 draws the same 1920 x 1080 frame onto a 960 x 540 canvas: the fill cost falls to a quarter, the submit cost does not) */
+  scale?: number;
+  /** the game's stored settings (settings.ts, key `openfold.settings.1`), written before the page loads: a quality and a cap other than the headless rig's Auto */
+  settings?: Record<string, unknown>;
 }
 
 const RENDERER = `(() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); if (!gl) return 'no webgl'; const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`;
@@ -427,10 +465,13 @@ const MAP_READ = `(() => {
   return { rows, discs: all.map((d) => ({ x: d.x, y: d.y, r: d.r })), size: [m.width, m.height] };
 })()`;
 
+/** Whether a recording may start (or go on) at this 1-minute load: `anyLoad` always, else only at or under the limit (default `MS_PROOF_LOAD`). */
+export const mayRecord = (load1: number, o: Pick<RecordOptions, 'maxLoad' | 'anyLoad'>): boolean => o.anyLoad === true || load1 <= (o.maxLoad ?? MS_PROOF_LOAD);
+
 /** One recording: a cold browser, the setup off the clock, the warm-up, the leg. Closes what it opened. */
 export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Record<string, unknown> }> {
   const cores = cpus().length;
-  const limit = o.maxLoad ?? cores;
+  const limit = o.maxLoad ?? MS_PROOF_LOAD;
   const label = o.label ?? 'feel';
   let scene: Scene;
   try {
@@ -438,16 +479,16 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
-  // a laptop busy with other jobs is waited out (up to LOAD_WAIT_MS) and then refused: a measure on a loaded laptop lies
-  const waitEnd = Date.now() + (o.loadWaitMs ?? LOAD_WAIT_MS);
+  // a laptop busy with other jobs is waited out (up to LOAD_WAIT_MS) and then refused: a measure on a loaded laptop lies; `anyLoad` records anyway (counters hold at any load)
+  const waitEnd = Date.now() + (o.anyLoad ? 0 : (o.loadWaitMs ?? LOAD_WAIT_MS));
   let load1 = loadavg()[0]!;
-  while (load1 > limit && Date.now() < waitEnd) {
-    console.log(`[${label}] load ${load1.toFixed(2)} is over the ${limit} cores: waiting`);
+  while (!mayRecord(load1, o) && Date.now() < waitEnd) {
+    console.log(`[${label}] load ${load1.toFixed(2)} is over ${limit}: waiting`);
     await sleep(15_000);
     load1 = loadavg()[0]!;
   }
-  console.log(`[${label}] load ${loadavg().map((v) => v.toFixed(2)).join(' ')} on ${cores} cores`);
-  if (load1 > limit) throw new LoadRefused(`the 1-minute load ${load1.toFixed(2)} stayed over the ${limit} cores: a measure on a loaded laptop lies`);
+  console.log(`[${label}] load ${loadavg().map((v) => v.toFixed(2)).join(' ')} on ${cores} cores, power ${powerSource()}`);
+  if (!mayRecord(load1, o)) throw new LoadRefused(`the 1-minute load ${load1.toFixed(2)} stayed over ${limit}: a millisecond figure taken there is not proof`);
   // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
@@ -457,8 +498,9 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   let page: Page | undefined;
   try {
     browser = await Browser.launch();
-    page = await browser.newPage(DESKTOP_1080);
-    await wake(page, local.url, 'core/west-bank', scene.query);
+    page = await browser.newPage(o.scale === undefined ? DESKTOP_1080 : { ...DESKTOP_1080, scale: o.scale });
+    if (o.settings) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('openfold.settings.1', ${JSON.stringify(JSON.stringify(o.settings))}); } catch (e) {}` });
+    await wake(page, local.url, 'core/west-bank', scene.query + (o.query ?? ''));
     const renderer = await page.eval<string>(RENDERER);
     const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
     if (process.env.E2E_GPU === '1' && software) throw new FeelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
@@ -489,48 +531,67 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     await page.waitFor(`Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`, 60_000);
     await settleScene(page, scene);
     await closeBoxes(page);
-    const map = await page.eval<MapRead>(MAP_READ);
-    const open = (tx: number, ty: number): boolean => map.rows[ty]?.[tx] === '1';
-    // the leg starts on the first of a few tiles from where the town square's walk ended (the walk's own tile first, then eastward along the open band) whose middle leaves
-    // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
-    // the same start and the same turning; she then walks there and settles on the tile's middle.
-    const first = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
-    // the cross-valley scene has no band: the planner walks its stops for the whole leg, from where she stands (a fixed start and no turning, so two builds compare)
-    let pick: ReturnType<typeof chooseRoute> | undefined = scene.route === 'cross' ? { x: false, y: false, route: [], blocked: 0 } : undefined;
-    let start: [number, number] = first;
-    let tried = '';
-    for (const [dx, dy] of scene.route === 'cross' ? [] : scene.starts) {
-      const tile: [number, number] = [first[0] + dx, first[1] + dy];
-      if (!open(tile[0], tile[1])) continue;
-      const c = chooseRoute([(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX], open, map.discs);
-      tried += ` ${tile.join(',')}:${(c.blocked * 100).toFixed(0)}%`;
-      if (!pick || c.blocked < pick.blocked - 1e-9) {
-        pick = c;
-        start = tile;
+    // the route's start and turning
+    let pick: ReturnType<typeof chooseRoute> | undefined;
+    let start: [number, number] = [0, 0];
+    {
+      const map = await page.eval<MapRead>(MAP_READ);
+      const open = (tx: number, ty: number): boolean => map.rows[ty]?.[tx] === '1';
+      // the leg starts on the first of a few tiles from where the town square's walk ended (the walk's own tile first, then eastward along the open band) whose middle leaves
+      // the leg on free ground, in the turning of the route with the least blocked ground. It is read from the map alone (the tile middles), so every build and every run picks
+      // the same start and the same turning; she then walks there and settles on the tile's middle.
+      const first = (await page.eval<[number, number]>('__e2e.state().pos')).slice() as [number, number];
+      // the cross-valley scene has no band: the planner walks its stops for the whole leg, from where she stands (a fixed start and no turning, so two builds compare)
+      pick = scene.route === 'cross' ? { x: false, y: false, route: [], blocked: 0 } : undefined;
+      start = first;
+      let tried = '';
+      for (const [dx, dy] of scene.route === 'cross' ? [] : scene.starts) {
+        const tile: [number, number] = [first[0] + dx, first[1] + dy];
+        if (!open(tile[0], tile[1])) continue;
+        const c = chooseRoute([(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX], open, map.discs);
+        tried += ` ${tile.join(',')}:${(c.blocked * 100).toFixed(0)}%`;
+        if (!pick || c.blocked < pick.blocked - 1e-9) {
+          pick = c;
+          start = tile;
+        }
+        if (c.blocked <= scene.max_blocked) break;
       }
-      if (c.blocked <= scene.max_blocked) break;
-    }
-    if (!pick || pick.blocked > scene.max_blocked) throw new FeelRunError(`no free ground for the route near the ${scene.name} place (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
-    // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
-    for (let attempt = 0; scene.route === 'band'; attempt++) {
+      if (!pick || pick.blocked > scene.max_blocked) throw new FeelRunError(`no free ground for the route near the ${scene.name} place (blocked share of the leg, by start tile:${tried})\n${groundAround(await walk.feet(), open, map.discs)}`);
+      // a box or a panel that opened under the walk (the word in town) ends it where it stands: closed, and the walk goes on
+      for (let attempt = 0; scene.route === 'band'; attempt++) {
+        await clearWindows(page, walk);
+        await walk.holdTo(start, 'the route start', 8_000);
+        await walk.release();
+        const at = await page.eval<[number, number]>('__e2e.state().pos');
+        if (at[0] === start[0] && at[1] === start[1]) break;
+        if (attempt >= 3) throw new FeelRunError(`the walk to the route start ${start.join(',')} ended on ${at.join(',')}`);
+      }
       await clearWindows(page, walk);
-      await walk.holdTo(start, 'the route start', 8_000);
-      await walk.release();
-      const at = await page.eval<[number, number]>('__e2e.state().pos');
-      if (at[0] === start[0] && at[1] === start[1]) break;
-      if (attempt >= 3) throw new FeelRunError(`the walk to the route start ${start.join(',')} ended on ${at.join(',')}`);
+      if (scene.route === 'band') await settleOn(walk, await walk.feet());
+      await clearWindows(page, walk);
     }
-    await clearWindows(page, walk);
-    if (scene.route === 'band') await settleOn(walk, await walk.feet());
-    await clearWindows(page, walk);
+    if (!pick) throw new FeelRunError('no route was picked');
     console.log(`[${label}] scene ${scene.name}: ${scene.route === 'cross' ? `a walk across the valley from tile ${start.join(',')}` : `route from tile ${start.join(',')}${pick.x ? ' mirrored in x' : ''}${pick.y ? ' mirrored in y' : ''} (${(pick.blocked * 100).toFixed(0)}% blocked)`}, ${renderer}, warm-up ${WARMUP_MS / 1000} s`);
     await sleep(WARMUP_MS);
     await clearWindows(page, walk);
     // the setup and the warm-up can have raised the load: measured on a loaded laptop it lies
-    if (loadavg()[0]! > limit) throw new LoadRefused(`the 1-minute load rose to ${loadavg()[0]!.toFixed(2)}, over the ${limit} cores, during the setup: not measured`);
+    const loadAtStart = loadavg()[0]!;
+    if (!mayRecord(loadAtStart, o)) throw new LoadRefused(`the 1-minute load rose to ${loadAtStart.toFixed(2)}, over ${limit}, during the setup: not measured`);
     // the leg: the recorder in the page, the keys from here at their fixed times
     const minuteAtStart = await page.eval<number>('window.__painted.litMinute');
+    // the clocks are an INFO table: a page that will not take them (a build with other names) loses the table, never the run
+    let clocked = false;
+    if (o.b6) {
+      try {
+        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS())}`);
+        clocked = true;
+      } catch (err) {
+        console.log(`[${label}] B6 clocks not installed (the table is left out): ${(err as Error).message}`);
+      }
+    }
     await page.eval(RECORDER);
+    // the clocks hold the steps since they were put on: the recorder's frames start here, so the clocks' do too
+    if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0, window.__b6.gpu && (window.__b6.gpu.length = 0)), 1)');
     const t0 = await page.eval<number>('window.__feel.t0');
     const begin = Date.now();
     const crossLegs: string[] = [];
@@ -564,8 +625,17 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     }
     const rest = begin + scene.leg_ms - Date.now();
     if (rest > 0) await sleep(rest);
-    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, rowFault: f.rowFault, inputs: f.inputs, draws: f.draws, heap: f.heap, t0: f.t0 }; })()');
+    const cap = await page.eval<Capture>('(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, rowFault: f.rowFault, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()');
     cap.t0 = t0;
+    if (clocked) {
+      try {
+        cap.b6 = await page.eval<Record<string, number[] | string[]>>(B6_READ);
+        const gone = cap.b6.missing as string[] | undefined;
+        if (gone && gone.length > 0) console.log(`[${label}] B6 clocks this build lacks: ${gone.join(', ')}`);
+      } catch (err) {
+        console.log(`[${label}] B6 clocks could not be read (the table is left out): ${(err as Error).message}`);
+      }
+    }
     // the batch read of her rows threw and the slow per-pixel scan answered: the heights are right, the frames of that scan are not (it stalls the page)
     if (cap.rowFault?.length) console.log(`[${label}] WARNING the rows read fell back to the per-pixel scan (its frames stall): ${cap.rowFault.slice(0, 2).join('; ')}`);
     const unit = await page.eval<UnitRead>('({ budget: window.__budget || null, log: window.__unitlog || null, cost: window.__cost || null })');
@@ -574,13 +644,16 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     const noStand = standFault(cap);
     if (noStand) throw new FeelRunError(noStand);
     const minuteAtEnd = await page.eval<number>('window.__painted.litMinute');
-    const load = Math.max(load1, loadavg()[0]!);
-    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name });
+    // what the page resolved: the quality and cap in force, the screen's rate, the canvas's size and Phaser's own frame limit (a stored setting that the page overrode shows here)
+    const effective = await page.eval<Record<string, unknown>>(`(() => { const a = window.__game, p = a.perf, c = document.querySelector('canvas'); return { effective: p && p.effective, refresh_hz: p && p.device && p.device.refreshHz, tier: p && p.device && p.device.tier, device_ratio: window.devicePixelRatio, canvas: c ? [c.width, c.height] : null, loop_fps_limit: a.game && a.game.loop && a.game.loop.fpsLimit }; })()`);
+    // the load that counts is the one the leg started in: the 1-minute average at the leg's end holds the run's own browser, which a quiet laptop would also show
+    const load = Math.max(load1, loadAtStart);
+    const log = buildLog(cap, { load_avg: Number(load.toFixed(2)), screen_h_px: DESKTOP_1080.height, scene: scene.name, power: powerSource() });
     const fault = scene.route === 'cross' ? crossFault(log, scene.leg_ms, log.pace_art_px_per_s, crossLegs) : routeFault(log, pick.route, scene.leg_ms);
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { renderer, software, dist: resolve(o.dist), scene: scene.name, seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
+    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: scene.name, seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);
@@ -592,11 +665,15 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   }
 }
 
-/** One line for a log: the frame time as clip-gate-feel reads it. */
+/** One line for a log: the frame time as clip-gate-feel reads it, and its counters. Above the proof load the milliseconds are withheld and the counters stay. */
 export function frameLine(log: FeelLog): string {
   const raw = checkFeel(JSON.stringify(log)).feel['feel-frame-time'] as Record<string, number> | undefined;
+  const counters = countersOf(log);
+  const cost = counters ? ` counters: ${counterText(counters)}` : '';
   if (!raw) return 'frame time: unreadable log';
-  return `frames=${log.frames.length} p50=${raw.p50_ms!.toFixed(1)} p90=${raw.p90_ms!.toFixed(1)} p99=${raw.p99_ms!.toFixed(1)} max=${raw.max_ms!.toFixed(1)} over50=${raw.over_50ms} load=${log.load_avg}`;
+  const power = log.power ? ` power=${log.power}` : '';
+  if (!msProof(log.load_avg)) return `frames=${log.frames.length} ${withheld(log.load_avg)} load=${log.load_avg}${power}${cost}`;
+  return `frames=${log.frames.length} p50=${raw.p50_ms!.toFixed(1)} p90=${raw.p90_ms!.toFixed(1)} p99=${raw.p99_ms!.toFixed(1)} max=${raw.max_ms!.toFixed(1)} over50=${raw.over_50ms} load=${log.load_avg}${power}${cost}`;
 }
 
 interface Args {
@@ -630,7 +707,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   mkdirSync(dirname(a.out), { recursive: true });
   for (let n = 1; n <= a.runs; n++) {
     try {
-      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene });
+      const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true });
       const file = a.runs === 1 ? a.out : a.out.replace(/(\.json)?$/, `-${n}.json`);
       writeFileSync(file, JSON.stringify(log));
       console.log(`[feel #${n}] ${frameLine(log)} -> ${file}`);
