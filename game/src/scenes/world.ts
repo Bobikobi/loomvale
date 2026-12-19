@@ -6373,7 +6373,6 @@ export class WorldScene extends Phaser.Scene {
       const dy = w.y - this.body.y;
       const step = Math.min(Math.abs(dy), reach);
       this.body.y += Math.sign(dy) * step;
-      reach = 0;
       s.facing = 'up';
       this.look = 'up';
     }
