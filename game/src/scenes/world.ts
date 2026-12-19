@@ -588,6 +588,8 @@ export class WorldScene extends Phaser.Scene {
   room: RoomScene | undefined;
   /** a door was pushed and the room is opening: nothing walks meanwhile */
   entering = false;
+  /** the room door that is open now (painted-doors.ts): from the push into it until she has come out and stepped off the doorstep */
+  private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -3547,8 +3549,23 @@ export class WorldScene extends Phaser.Scene {
     return app.painted?.windNow;
   }
 
+  /** the tiles of this land's doors into a room (door-leaf.ts roomDoors reads them to find the door drawn there) */
+  roomDoorTiles(): [number, number][] {
+    return [...this.doors.keys()].map((k) => k.split(',').map(Number) as [number, number]);
+  }
+
+  /** A room door's leaf follows her: open while she pushes in and is inside, and after she comes out until she steps off the doorstep; every other door is closed. */
+  private tendDoors(): void {
+    const doors = app.painted?.doors;
+    if (!doors) return;
+    const s = this.session;
+    if (this.doorOpen && s && !this.entering && !this.room && (s.pos[0] !== this.doorOpen.step[0] || s.pos[1] !== this.doorOpen.step[1])) this.doorOpen = undefined;
+    doors.wantOnly(this.doorOpen?.door);
+  }
+
   private animate(time: number, delta: number): void {
     this.driftAir(time, delta);
+    this.tendDoors();
     app.painted?.update(time, delta);
     this.stepGrade();
     this.effects.update(time);
@@ -6240,6 +6257,8 @@ export class WorldScene extends Phaser.Scene {
     this.rings.hide();
     sound.sfx('step');
     this.entering = true;
+    const at = npcTile(this.b, npcId);
+    if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };
     const launch = () => {
       this.entering = false;
       this.cameras.main.setVisible(false);
