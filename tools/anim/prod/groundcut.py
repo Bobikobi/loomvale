@@ -81,7 +81,7 @@ def body_mask(rgb, blobs=None, report=None):
 
 def fill_enclosed(cell, src, plate):
     """After the reduction: a transparent pixel the body encloses, whose source pixel is paint (not the plate's ground or flat shadow), is body:
-    it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, how many)."""
+    it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, pixels set)."""
     import gates
     h = gates.unexplained_holes(cell, src, plate)   # the enclosed paint only; the head is fill_head's
     out = cell.copy()
@@ -91,7 +91,7 @@ def fill_enclosed(cell, src, plate):
 
 def fill_head(cell):
     """Close the head's pockets and notches (gates.head_pockets): the key eats grey or white hair that is the plate's own colour. A pocket pixel becomes body and takes
-    the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it. Returns (cell, how many)."""
+    the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it. Returns (cell, pixels set)."""
     import gates
     out = cell.copy()
     n = 0
@@ -99,8 +99,8 @@ def fill_head(cell):
         pk = gates.head_pockets(out)
         if not pk.any():
             break
-        n += int(pk.sum())
         todo = pk.copy()
+        before = int((out[..., 3] >= 128).sum())
         for _ in range(8):
             if not todo.any():
                 break
@@ -115,4 +115,5 @@ def fill_head(cell):
                     nxt[y, x] = False
             # a layer fills from the pixels opaque BEFORE it: the new ones count only on the next round
             todo = nxt
+        n += int((out[..., 3] >= 128).sum()) - before
     return out, n
