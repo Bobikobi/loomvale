@@ -2,6 +2,10 @@
 
 Design choices, and approaches that were tried and abandoned. Read this before proposing an approach. Status: ✅ chosen · ❌ failed · ⏸ superseded or postponed · 🔁 worth retrying.
 
+## 2026-12-19 ✅ One shared `bone` ramp for the new skeleton, measured from its approved still
+
+The new skeleton's bone gets its own shared ramp, `bone` (six steps, #353030 to #b8b286, grey-green), taken as the median colour of six equal bands of lightness over the bone pixels of the approved idle stills (the purple flame and the outline left out). Mapped by lightness, bark read as wood and bark with linen as gold; the raw bone is the only thing that matched the still. It passes the ramp rule with no step moved (hue drift 0.067). Every skeleton sheet of the new figure (idle, walk, jog) uses this one ramp. Ivory and white tints of "Appearance menu" (2026-10-22) come later by recolouring it. Source: the owner, 19.12, in chat, new figures only. Model: claude-sonnet-5-5.
+
 ## 2026-12-05 ✅ The windows' layout: one narrow right window (outfit over bag, trader over bag), the skill tree full screen over the painted landscape, the menu only with a window open
 
 On hub card `ui-layout-0512` (05.12.2026 18:39), the owner kept the frame and asked for the earlier painted landscape behind the tree. On `ui-layout-0512-r2` (05.12.2026 19:12), the owner liked R1, R2 and R4, and asked for outfit and bag together in a narrower window running to the bottom edge, with trader reaching the same edge. On `ui-layout-0512-r3` (05.12.2026 19:39), the owner approved G1, G2 and G1-phone.
@@ -7141,16 +7145,24 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Phone:** filters, Sort and tool boxes are 48 px (DECISIONS 2026-12-16); the worn stage's short slots keep their approved 44: five slots and the figure must fit 346 px.
 - **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
 ## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
-- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Was:** on the painted land each night frame drew three whole-view pictures: the light layer's empty `pools`, its `heads` (the glows) and the pool's black fill.
 - **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
-- **Limit:** it is one box, so lamps spread over the view save little.
-- **Same picture:** 0 px against `wholelights` at town night, town 18:30 and the camp with its fire. **Open:** the saving, timed at night.
-- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
+- **Limit:** one box: spread lamps save little.
+- **Same picture:** 0 px against `wholelights` at town night and town 18:30. **Corrected (#1525):** the camp's 0 px was taken at the bridge; retaken, it differs only as one build's runs do. **Open:** the saving.
+- **Retry when:** a light off the painted ground shares the view (`pools` returns). Model: Opus 5.5.
 ## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
 - **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+## 2026-12-19 ✅ Item pictures wave 1: eight new pictures, one picture serves several items only where it shows each (public #1532)
+- **Chosen:** herb stew, old coin, pottery shard, trowel redrawn on the Codex route; log and mushroom mended (grey slab and orphan ink removed, drawing pixels untouched); new raw meat (hare, roe, wolf meat) and hare hide (hide, fur of the three animals).
+- **Kept:** `stew-scrap` stays for the two paper fragments and the garments waiting for wave 3; `mushroom-skewer` stays for the skewer and the grilled fish until wave 2. The key, amulet, picks and whole bowl keep sharing a coin, trowel and shard until wave 4 draws their own.
+- **Found:** "64 pixels wide" was taken literally once (a 64 x 64 file, object 9 x 11 px); `canvas` in a kit-gen entry names a 1024 square instead. Model: Sonnet 5.5.
+## 2026-12-19 ✅ The grey ground circle is off by default and her contact shade is aimed 17 L* under the ground (supersedes 2026-12-17 "The ground circle is built"; track #1446)
+- **Owner, 19.12, rain clip:** she lacks the dark round shade the others have; the grey ring was only an option. `circleOf` is now off unless the query asks (`circle=1` or a width); code and tests stay.
+- **Measured** (ground under the feet over its ring, figures hidden, noon / rain / 22:00): her patch was drawn (alpha 0.36) and the disc did not hide it; it was too weak: hers 0.61 / 0.60 / 0.60, the elder's 0.54 / 0.53 / 0.50. `CONTACT_AIM_L` 10.5 to 17: 0.53 / 0.52 / 0.54.
+- **Later option:** a thin ring like the target ring, gentler. **Retry when:** the owner wants a marker under figures again. Model: Claude Sonnet 5.5.
 
 ## 2026-12-19 ✅ Gate (c) has a rule for a fall: `process.py --ends-low` (the manager, from the woman's die x3, track #62)
 - **Found:** the woman's die back, left and front pass a and b and fail c by construction: c holds the first and last frame to the stance (68), and a death ends lying (35, 37 high) or kneeling (53). `--bend` never frees the last frame.
@@ -7167,3 +7179,8 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Tried:** three looks on the halved cells at 1920x1080 and 844x390: A a brown leather lining (dark under the top and left edge, a thin light on the bottom and right, a lighter middle, a faint stitch); B = A plus a tint by kind; C = A plus a shadow under each thing.
 - **Chosen:** B first, then the owner set the tint by rarity (19.12, in chat): plain lining for common and empty cells, green, blue and amber for uncommon, rare and legendary, the hue of the frame, strength 0.42. The css reads the existing `r-*` class; a test says every rarity has a tint. Pictures keep 0.81 or more of today's contrast; frames over each tint 4.6:1 or more (computed from the css colours).
 - **Frames:** drafts store Bobikobi/GAME-art-drafts, release run-undated-unknown-11: rarity tint desk b7e48f64aa557463.png, sheet de6515a633c86f96.png; tint by kind f51e2f1e0212f429.png. The content has no legendary item today. Model: Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
+## 2026-12-19 ✅ The fences the plate draws block along their drawn foot line: a hand-written sidecar `painted/valley-v1.blocks.json` (fix desk, PR 1 of 2)
+- **Found:** a plate-drawn fence has no piece, disc or shut cell, so she walked through it: 25 of 61 held-key walks round the scarecrow ring ended inside it (the game's own Walker).
+- **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
+- **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
+- **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.

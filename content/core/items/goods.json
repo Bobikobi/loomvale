@@ -47,7 +47,7 @@
       "rarity": "common",
       "class": "core/meat",
       "tier": 1,
-      "sprite": "core/base-kit:items/mushroom-skewer",
+      "sprite": "core/base-kit:items/raw-meat",
       "weight": 1,
       "food": {
         "satiety": 5
@@ -62,7 +62,7 @@
       "class": "core/hide",
       "family": "hare",
       "tier": 1,
-      "sprite": "core/base-kit:items/stew-scrap",
+      "sprite": "core/base-kit:items/hare-hide",
       "weight": 1
     },
     {
@@ -85,7 +85,7 @@
       "rarity": "common",
       "class": "core/meat",
       "tier": 1,
-      "sprite": "core/base-kit:items/mushroom-skewer",
+      "sprite": "core/base-kit:items/raw-meat",
       "weight": 1,
       "food": {
         "satiety": 5
@@ -100,7 +100,7 @@
       "class": "core/hide",
       "family": "roe",
       "tier": 1,
-      "sprite": "core/base-kit:items/stew-scrap",
+      "sprite": "core/base-kit:items/hare-hide",
       "weight": 1
     },
     {
@@ -135,7 +135,7 @@
       "class": "core/hide",
       "family": "wolf",
       "tier": 3,
-      "sprite": "core/base-kit:items/stew-scrap",
+      "sprite": "core/base-kit:items/hare-hide",
       "weight": 1
     },
     {
@@ -158,7 +158,7 @@
       "rarity": "common",
       "class": "core/meat",
       "tier": 3,
-      "sprite": "core/base-kit:items/mushroom-skewer",
+      "sprite": "core/base-kit:items/raw-meat",
       "weight": 1,
       "food": {
         "satiety": 5

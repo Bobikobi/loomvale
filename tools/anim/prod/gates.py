@@ -213,23 +213,98 @@ def plate_like(src, plate, shadow_rows=None):
     return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
 
 
-def unexplained_holes(frame, src, plate):
+HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 6
+
+
+def _grow(m, r):
+    """Square dilation by r (separable)."""
+    h, w = m.shape
+    p = np.pad(m, ((0, 0), (r, r)))
+    x = np.zeros_like(m)
+    for d in range(2 * r + 1):
+        x |= p[:, d:d + w]
+    p = np.pad(x, ((r, r), (0, 0)))
+    y = np.zeros_like(m)
+    for d in range(2 * r + 1):
+        y |= p[d:d + h]
+    return y
+
+
+def head_window(frame):
+    """The head window (y0, y1, x0, x1) of head_pockets, or None for a frame with no figure."""
+    op = frame[..., 3] >= 128
+    rows = np.flatnonzero(op.any(1))
+    if len(rows) < 8:
+        return None
+    top, bot = rows[0], rows[-1]
+    mid = (top + bot) // 2
+    ys, xs = np.nonzero(op[mid:])
+    cx = int(np.median(xs))
+    hh = bot - top + 1
+    w = max(2, int(0.12 * hh))
+    srows = np.flatnonzero(op[:, max(0, cx - w):cx + w + 1].any(1))
+    if not len(srows):
+        return None
+    sy = srows[0]
+    bh = bot - sy + 1
+    y0, y1 = sy, sy + int(HEAD_BAND * bh)
+    x0, x1 = max(0, cx - int(HEAD_STRIP * bh)), cx + int(HEAD_STRIP * bh) + 1
+    # the head's own width: in each row of the window the leftmost and rightmost opaque pixel within HEAD_STRIP of the centre; their medians are the hair's edges, so
+    # a staff close beside the head (a gap of 6 px or less would be closed too) falls outside the window
+    ls, rs = [], []
+    for y in range(y0, min(y1, op.shape[0])):
+        xs_ = np.flatnonzero(op[y, x0:x1])
+        if len(xs_):
+            ls.append(x0 + xs_[0]); rs.append(x0 + xs_[-1])
+    if ls:
+        x0, x1 = max(x0, int(np.median(ls)) - 1), min(x1, int(np.median(rs)) + 2)
+    return y0, y1, x0, x1
+
+
+def head_pockets(frame, r=HEAD_CLOSE):
+    """Transparent pixels in the HEAD that a closing by r px fills: a pocket or a notch up to 2r px wide cut into the hair, joined or not joined to the outside
+    by a thin gap (the flood key eats grey or white hair that is the plate's own colour, from the outer edge in, and leaves no enclosed hole for gate h to see).
+    The head window: from the first opaque row of the strip round the body's centre (a staff or a raised hand beside it does not set the top) down HEAD_BAND (the hair and the upper head, above the neck) of the
+    figure's height, and HEAD_STRIP of the height either side of that centre. A gap wider than 2r (between head and staff) is not touched."""
+    op = frame[..., 3] >= 128
+    out = np.zeros(op.shape, bool)
+    w_ = head_window(frame)
+    if w_ is None:
+        return out
+    y0, y1, x0, x1 = w_
+    # closing: dilate then erode (an erosion is a dilation of the complement); the frame's edge counts as opaque for the erosion so it does not eat the border
+    g = _grow(op, r)
+    closed = ~_grow(~np.pad(g, r, constant_values=True), r)[r:-r, r:-r]
+    out[y0:y1, x0:x1] = (closed & ~op)[y0:y1, x0:x1]
+    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (6) px or more is a pocket
+        import groundcut
+        lab, found = groundcut.label(out)
+        keep = [f["ids"][0] for f in found if f["area"] >= HEAD_MIN]
+        out = np.isin(lab, keep)
+    win = np.zeros(op.shape, bool)
+    win[y0:y1, x0:x1] = True
+    # a transparent pixel the head's hair encloses is never ground, whatever the source's colour says (a 1-3 px dot of grey hair taken for ground in the middle of the hair)
+    return out | (enclosed_clear(frame) & win)
+
+
+def unexplained_holes(frame, src, plate, head=False):
     """The transparent pixels the body of `frame` encloses whose source pixel is paint (a boolean mask); the cast shadow is accepted only in the figure's lower half."""
     rows = np.flatnonzero((frame[..., 3] >= 128).any(1))
     shadow = np.zeros(frame.shape[0], bool)
     if len(rows):
         shadow[(rows[0] + rows[-1]) // 2:] = True
-    return enclosed_clear(frame) & ~plate_like(src, plate, shadow)
+    mask = enclosed_clear(frame) & ~plate_like(src, plate, shadow)
+    return mask | head_pockets(frame) if head else mask
 
 
-def holes(frames, srcs, plate):
+def holes(frames, srcs, plate, head=False):
     """Gate (h): the keyed cell must not be see-through where the source cell has paint. Per frame: the transparent pixels the body encloses whose
     source pixel is not the plate's own ground or shadow. More than 0 in any frame is a FAIL (a near-white beard or bone lost to a light-ground key)."""
     assert len(frames) == len(srcs), f"{len(srcs)} source cells for {len(frames)} frames"
-    return [int(unexplained_holes(f, s, plate).sum()) for f, s in zip(frames, srcs)]
+    return [int(unexplained_holes(f, s, plate, head).sum()) for f, s in zip(frames, srcs)]
 
 
-def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, ends_low=False, src=None):
+def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, ends_low=False, src=None, head_check=False):
     """frames: list of RGBA arrays. Returns (delivered frames, measures dict).
 
     `ends_low` is for a clip that ends on the ground or low (a death): gate (c) then does not hold the first and last frame to the stance. It asks instead that the last frame is the
@@ -309,7 +384,7 @@ def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=Fals
     m["e_close"] = round(mad(lp[-1], lp[0]), 3)
     m["gate_e"] = ("PASS" if m["e_close"] <= m["e_step_max"] else "FAIL") if loop else "n/a"
     if src:   # (h) holes: src = (source cells aligned to frames, the plate colour); n/a without a source cut
-        per = holes(frames, src[0], src[1])
+        per = holes(frames, src[0], src[1], head_check)
         m["h_holes"], m["h_holes_max"] = per, max(per) if per else 0
         m["gate_h"] = "PASS" if m["h_holes_max"] == 0 else "FAIL"
     else:

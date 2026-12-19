@@ -73,6 +73,7 @@ def main(argv=None):
     ap.add_argument("--pingpong", type=int, default=-1, help="hold build: from this frame on, play forward then back (frames N..last, then last-1..N+1), so the hold loops; sets --loop-from"); ap.add_argument("--anchor-x", action="store_true", help="pin the feet band midpoint to frame 0 by whole pixels (kept key frames translate the whole figure)"); ap.add_argument("--no-resnap", action="store_true"); ap.add_argument("--keys", default="", help="kept motion folder (e.g. chop-left) whose height range replaces the stance height in gate c")
     ap.add_argument("--gait", choices=("walk", "run", "sneak", "slow_walk"), default=None, help="gate (g): hold the side-view clip to the game's pace for this gait (footspeed.py)"); ap.add_argument("--fit", type=float, default=None, help="the clip's fit_permille / 1000 for gate (g); default 0.719")
     ap.add_argument("--src-cells", dest="src_cells", default="", help="gate (h) holes: a folder of the SOURCE cells (the picture's own pixels, aligned to the frames, f*.png, with plate.json = {\"plate\": [r, g, b]}); the keyed frames may not be see-through where the source has paint")
+    ap.add_argument("--head-check", action="store_true", help="gate (h) also counts the pockets of 6 px or more and any dot the hair encloses cut into the head (the key eats hair that is the plate's own colour): for a standing, idle, walking figure, where the head is the top and nothing is lifted or carried by it")
     ap.add_argument("--meta", default="{}", help="json: job ids, seeds, generations, effects, notes"); ap.add_argument("--tile", default="")
     a = ap.parse_args(argv)
     std = load_standard()
@@ -81,6 +82,8 @@ def main(argv=None):
     files = [f for i, f in enumerate(files) if i not in drop]
     frames = [gates.load(f) for f in files]
     sfiles = None
+    if a.head_check and not a.src_cells:
+        sys.exit("--head-check needs --src-cells: gate (h) reads n/a without the source cells")
     if a.src_cells:
         sfiles = [f for i, f in enumerate(expand([a.src_cells])) if i not in drop]
         assert len(sfiles) == len(frames), f"--src-cells holds {len(sfiles)} cells for {len(frames)} frames"
@@ -93,7 +96,7 @@ def main(argv=None):
     src = None
     if sfiles:
         src = ([gates.load(f) for f in sfiles], json.loads((Path(a.src_cells) / "plate.json").read_text())["plate"])
-    fr, m = gates.run(frames, ref, air=ints(a.air), bend=ints(a.bend), effect=ints(a.effect), loop=a.loop, loop_from=a.loop_from, no_resnap=a.no_resnap, anchor_x=a.anchor_x, key_range=kr, gait=a.gait, fit=a.fit, ends_low=a.ends_low, src=src)
+    fr, m = gates.run(frames, ref, air=ints(a.air), bend=ints(a.bend), effect=ints(a.effect), loop=a.loop, loop_from=a.loop_from, no_resnap=a.no_resnap, anchor_x=a.anchor_x, key_range=kr, gait=a.gait, fit=a.fit, ends_low=a.ends_low, src=src, head_check=a.head_check)
     name = f"{a.motion}-{a.view}" + (f"-{a.variant}" if a.variant else "")
     d = Path(a.out) / a.race / name
     d.mkdir(parents=True, exist_ok=True)

@@ -81,9 +81,53 @@ def body_mask(rgb, blobs=None, report=None):
 
 def fill_enclosed(cell, src, plate):
     """After the reduction: a transparent pixel the body encloses, whose source pixel is paint (not the plate's ground or flat shadow), is body:
-    it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, how many)."""
+    it takes the source pixel's colour. A box-filtered sliver between hair and hood is one such pixel. Returns (cell, pixels set)."""
     import gates
-    h = gates.unexplained_holes(cell, src, plate)
+    h = gates.unexplained_holes(cell, src, plate)   # the enclosed paint only; the head is fill_head's
     out = cell.copy()
     out[h, :3] = src[h, :3]; out[h, 3] = 255
     return out, int(h.sum())
+
+
+def fill_head(cell, src=None, plate=None, paint=True):
+    """Close the head's pockets and notches (gates.head_pockets): the key eats grey or white hair that is the plate's own colour. A pocket pixel becomes body and takes
+    the median colour of its opaque neighbours, layer by layer from the edge, so the hair's own tones go on across it; with the source cell and its plate a pixel whose
+    source is paint (an eye white the key took, skin) takes the source's colour instead (`paint=False`: not from behind, where a pocket is hair and has no eyes). The key's matte
+    leaves pixels round a taken-out hole, and lone ones in the hair, far brighter than the source (255 against 182): in the head window an opaque pixel more than 30
+    lighter than its source goes back to the source's colour. Returns (cell, pixels set)."""
+    import gates
+    out = cell.copy()
+    n = 0
+    filled = np.zeros(cell.shape[:2], bool)
+    for _ in range(3):   # the window follows the hair's edge, which a fill moves: look again until nothing is left
+        pk = gates.head_pockets(out)
+        if not pk.any():
+            break
+        todo = pk.copy()
+        filled |= pk
+        pt = pk & ~gates.plate_like(src, plate, np.zeros(pk.shape[0], bool)) if src is not None and paint else np.zeros_like(pk)
+        if pt.any():
+            out[pt, :3] = src[pt, :3]; out[pt, 3] = 255; todo &= ~pt
+        before = int((out[..., 3] >= 128).sum())
+        for _ in range(8):
+            if not todo.any():
+                break
+            op = out[..., 3] >= 128
+            nxt = todo.copy()
+            for y, x in zip(*np.nonzero(todo)):
+                ys, xs = slice(max(0, y - 1), y + 2), slice(max(0, x - 1), x + 2)
+                m = op[ys, xs]
+                if m.sum() >= 2:
+                    out[y, x, :3] = np.median(out[ys, xs, :3][m], axis=0).astype(np.uint8)
+                    out[y, x, 3] = 255
+                    nxt[y, x] = False
+            # a layer fills from the pixels opaque BEFORE it: the new ones count only on the next round
+            todo = nxt
+        n += int((out[..., 3] >= 128).sum()) - before + int(pt.sum())
+    w_ = gates.head_window(out) if src is not None else None
+    if w_ is not None:
+        win = np.zeros(out.shape[:2], bool)
+        win[w_[0]:w_[1] + 2, w_[2]:w_[3]] = True
+        bright = win & (out[..., 3] >= 128) & (out[..., :3].astype(int).mean(2) > src[..., :3].astype(int).mean(2) + 30)
+        out[bright, :3] = src[bright, :3]
+    return out, n
