@@ -7109,3 +7109,9 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Found:** the unbuilt shelf's ghost drew over an oak's trunk. Of the four camp spots only storage [12,12] and workshop [16,12] lie on a solid of the plate (a trunk disc each, oaks 232 and 239); fire and shelf are clear.
 - **Chosen:** `CAMP_SPOTS` storage [0,1], workshop [2,0]: free tiles (workshop [4,1] stood two tiles from the shelf, and `tools.test.ts` needs the two apart), each with a free tile beside it, the fire still the centre. A save holds only the ids of what is built, so a saved camp follows its spot (`kernel/test/camp-spots.test.ts`); `game/test/camp-spots-painted.test.ts` fails when a spot lies on a wall cell or a trunk of the plate.
 - **Left:** a small rock (19x15 art px) lies at the shelf's tile corner, on a walkable cell: no clash by the walk's rule. How the camp reads is the owner's to judge on the still. Model: Sonnet 5.5.
+
+## 2026-12-19 ✅ A body's fill reads only the lights whose pool reaches a pixel of it (track #1204, the fill's own cost)
+
+Every fill was given all the scene's lights; in town 9 of a body's 10 are out of its reach and gave level 0 everywhere, yet each cost ~0.36 ms on the tree (a mean shade, then a level per texel).
+`readyLights` flags a light `out` when `outOfReach` holds (the nearest-texel test of `steadyKeyFor`, no lamp margin; the body's own lamp or window never): no mean, level 0. Equal texels: 400 scenes in `pool-casters.test.ts`; 754 town and 617 camp live fills compared in the browser, 0 differing.
+Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last in a load spike); a tree fill 3.14/4.19 -> 1.46/1.60 ms. A first version skipped no lamp and saved nothing. **Retry when:** n/a. Model: Sonnet 5.5. #1503.
