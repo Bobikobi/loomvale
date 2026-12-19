@@ -12,6 +12,9 @@ import type { GradeTop } from './grade-shader';
 import { SHARE_STEPS, composeShadows } from './her-shadow';
 import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import { type SheetColours, coloursOf } from './sheet-colours';
+
+export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
 
 /** A sheet's pixels as the casters read them: its normal map (RGBA, half the sheet's size) and the sheet's own alpha (one byte a pixel, the sheet's size). */
 export interface SheetMaps {
@@ -29,49 +32,6 @@ export interface SheetMaps {
   glass?: Uint8Array;
   /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
   full?: boolean;
-}
-
-/**
- * A sheet's colours as one index a pixel and the table they point into (three bytes a colour). The kit is drawn in its palette, so a sheet holds a few dozen colours:
- * a byte a pixel up to 256 of them, two past that, against the four of the sheet's RGBA (a figure's clip sheet is 4.2 MB of RGBA; the code review of #1259).
- */
-export interface SheetColours {
-  idx: Uint8Array | Uint16Array;
-  pal: Uint8Array;
-}
-
-/**
- * The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. A generator that yields after each `chunk` pixels, so a
- * caller can spread a big sheet over frames (held-torch.ts); `coloursOf` runs it whole.
- */
-export function* coloursSteps(rgba: ArrayLike<number>, n: number, chunk = 65536): Generator<void, SheetColours | undefined> {
-  const at = new Map<number, number>();
-  const list: number[] = [];
-  const wide = new Uint16Array(n);
-  for (let i = 0; i < n; i++) {
-    const c = (rgba[i * 4]! << 16) | (rgba[i * 4 + 1]! << 8) | rgba[i * 4 + 2]!;
-    let k = at.get(c);
-    if (k === undefined) {
-      if (list.length === 65536) return undefined;
-      k = list.length;
-      at.set(c, k);
-      list.push(c);
-    }
-    wide[i] = k;
-    if ((i + 1) % chunk === 0) yield;
-  }
-  const pal = new Uint8Array(list.length * 3);
-  list.forEach((c, k) => pal.set([c >>> 16, (c >>> 8) & 0xff, c & 0xff], k * 3));
-  return { idx: list.length <= 256 ? Uint8Array.from(wide) : wide, pal };
-}
-
-/** The colours of the first `n` pixels of an RGBA sheet (SheetColours); none past 65536 colours, and then no pixel is held back. */
-export function coloursOf(rgba: ArrayLike<number>, n: number): SheetColours | undefined {
-  const steps = coloursSteps(rgba, n, Math.max(1, n));
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
 }
 
 /** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
@@ -693,6 +653,35 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
     }
   }
   return (0xff000000 | (backLift(l2, k, passes) << 16) | (backLift(l1, k, passes) << 8) | backLift(l0, k, passes)) >>> 0;
+}
+
+/**
+ * A lit body's texels into `out` (0xAABBGGRR, `stride` a row; the texels off the mask and on the rim left as they are): a flame's pixel as drawn (glowTexel), else every
+ * light's colour at the body's share (casterTexel, her shade's `keep`), a lamp's lit glass (`lit`: glassTexel, warmerTexel), then held under white (kneeTexel over `kneeBase`,
+ * the evening's grade `top`) where the sheet's colours are known. `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
+ */
+export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array }, out: Uint32Array, stride: number): void {
+  const { rim, lit, keep } = more;
+  const n = body.n;
+  let glow: number | undefined;
+  for (let j = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++) {
+      const k = j * r.w + i;
+      if (!r.mask[k] || rim?.[k]) continue;
+      // a flame's pixel shows as drawn, held under white as the rest
+      let t: number;
+      if (r.glow?.[k]) t = glow ??= glowTexel(base, passes);
+      else {
+        t = casterTexel(body.share[k]!, body.levels, n, luts, lutMax, k * n, keep);
+        // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
+        if (lit && r.glass![k]) {
+          const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, passes, r.glass![k] === 2);
+          t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, lift);
+        }
+      }
+      out[j * stride + i] = r.c ? kneeTexel(t, r.c, k * 3, kneeBase, lift, passes, top) : t;
+    }
+  }
 }
 
 /** How close under the roll-off's value the graded search stops (a quarter of one 8-bit step). */
