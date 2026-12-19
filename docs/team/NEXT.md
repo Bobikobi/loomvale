@@ -873,7 +873,7 @@ For the owner: the 25 questions of CLOTHING 18 (5), WEAPONS 17 (12), QUARRYING 1
 
 ## bag-grid-by-size. The bag as a grid: each thing takes cells by its size
 
-Status: open
+Status: built - the kernel (grid, `arrange`, `sort`) and the window (the owner's pick of 19.12, DECISIONS 2026-12-19: cells fill the panel; drag on a desktop, tap to lift and tap to put down on a phone, a Sort button)
 
 The owner, 08.12 (in the manager's chat): "ours puts each item in its own cell; instead a grid like squared notebook paper, and the items on it each by its size, taking more or fewer squares". He kept the weight bar ("כן", 08.12): weight still sets the pace, and the grid sets the room. The decision is in DECISIONS.md, 2026-12-09.
 

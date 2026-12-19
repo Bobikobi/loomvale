@@ -7135,12 +7135,17 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** R1's shade is 46 / 54 / 64 levels darker at 9:00 / 13:00 / 17:00; 18951 relief px changed, 0 outside the flights.
 - **Why:** the first bar (tread minus riser 12 to 45) was already exceeded 2-3 times by the paint; the suns stand south and west, so no cast shade exists.
 - **Retry when:** a flight is redrawn. Model: Sonnet 5.5. Link: #1511.
+## 2026-12-19 ✅ The Gear window's bag is squared paper whose cells fill the panel (track #1255)
+- **Chosen:** the owner, 19.12 in chat on card `gear-window-dead-area-1219`: option 2 (V1). Frame: `docs/design/frames/gear-window-2026-12-19/` (1 today, 2 chosen, 3 refused), 1920 x 1080, 1:1. Refused: V4 (locked cells of the largest pack, a lower stage) and a fixed cell size: cells are sized from the room, every row shown, no scroll.
+- **Result:** cells' share of the window, desk bare 11.8% to 29.6%, satchel 17.8% to 25.9%; phone 844 x 390 bare 26.5% to 42.6%, satchel 37.5%. The cell count is unchanged (the owner's later question).
+- **Phone:** filters, Sort and tool boxes are 48 px (DECISIONS 2026-12-16); the worn stage's short slots keep their approved 44: five slots and the figure must fit 346 px.
+- **Retry when:** the owner asks for another cell count. Model: Claude Sonnet 5.5. Tree: none: the window draws what the kernel already lays out.
 ## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
-- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Was:** on the painted land each night frame drew three whole-view pictures: the light layer's empty `pools`, its `heads` (the glows) and the pool's black fill.
 - **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
-- **Limit:** it is one box, so lamps spread over the view save little.
-- **Same picture:** 0 px against `wholelights` at town night, town 18:30 and the camp with its fire. **Open:** the saving, timed at night.
-- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
+- **Limit:** one box: spread lamps save little.
+- **Same picture:** 0 px against `wholelights` at town night and town 18:30. **Corrected (#1525):** the camp's 0 px was taken at the bridge; retaken, it differs only as one build's runs do. **Open:** the saving.
+- **Retry when:** a light off the painted ground shares the view (`pools` returns). Model: Opus 5.5.
 ## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
 - **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.

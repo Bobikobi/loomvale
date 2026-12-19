@@ -80,6 +80,19 @@ def main():
         clean = [figure(), figure(arm=8), figure(arm=14), figure()]
         fr, m = gates.run(clean, ref)
         check("clean clip: a, b, c pass", (m["gate_a"], m["gate_b"], m["gate_c"]) == ("PASS", "PASS", "PASS"))
+        # (h) holes: a see-through pixel inside the body where the source cell has paint fails; where the source is the plate's own ground it passes; no source cut reads n/a
+        PL = (182, 181, 177)
+        hole = [f.copy() for f in clean]; ys, xs = np.nonzero(hole[0][..., 3]); cy, cx = int(np.median(ys)), int(np.median(xs))
+        for f in hole: f[cy, cx, 3] = 0
+        painted = [f.copy() for f in clean]
+        flat = [f.copy() for f in clean]
+        for f in flat: f[cy, cx, :3] = PL
+        _, m = gates.run(hole, ref, src=(painted, PL))
+        check("h: a 1 px hole where the source has paint fails", (m["gate_h"], m["h_holes_max"]) == ("FAIL", 1))
+        _, m = gates.run(hole, ref, src=(flat, PL))
+        check("h: the same hole where the source is the plate's colour passes", (m["gate_h"], m["h_holes_max"]) == ("PASS", 0))
+        _, m = gates.run(clean, ref)
+        check("h: without a source cut the gate reads n/a", m["gate_h"] == "n/a")
         _, m = gates.run([figure(), figure(feet=GROUND - 2, top=GROUND - STAND - 1), figure()], ref)
         check("a: a 2 px lift is re-snapped (spread 0, bob 2)", m["a_raw_spread"] == 2 and m["a_spread_after"] == 0 and m["a_bob_px"] == 2 and m["gate_a"] == "PASS")
         _, m = gates.run([figure(), figure(feet=GROUND - 5, top=GROUND - STAND - 4), figure()], ref)
