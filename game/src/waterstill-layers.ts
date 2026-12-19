@@ -31,8 +31,8 @@ void main () {
 }
 `;
 
-/** whether a dynamic texture reads upside down at the texture coordinate a quad gives (Phaser 4 draws a frame of one upright, so no): the one place to turn it if a run shows the water flipped */
-const TARGET_FLIPPED = false;
+/** whether a dynamic texture reads upside down at the texture coordinate a quad gives (found by the first browser run: a target is stored mirrored, so yes): the one place to turn it if a run shows the water flipped */
+const TARGET_FLIPPED = true;
 
 /** One rectangle of a unit on the cell route: the shaders that work its visible part out into the targets (off the display list), and the quads that draw it from them. */
 interface CellPart {
@@ -287,9 +287,13 @@ export class StillWater {
   private listen(): void {
     if (this.listening) return;
     this.listening = true;
-    this.world.events.on(Phaser.Scenes.Events.PRE_RENDER, this.drawCells, this);
+    // a camera that follows moves its scroll in its own pre-render, after the scene's: the view is read there (its follow event) while it follows, before the scene draws otherwise
+    const cam = this.world.cameras.main;
+    cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.drawFollowed, this);
+    this.world.events.on(Phaser.Scenes.Events.PRE_RENDER, this.drawFixed, this);
     this.world.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.world.events.off(Phaser.Scenes.Events.PRE_RENDER, this.drawCells, this);
+      cam.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.drawFollowed, this);
+      this.world.events.off(Phaser.Scenes.Events.PRE_RENDER, this.drawFixed, this);
       this.listening = false;
       for (const t of this.target?.tex ?? []) t.destroy();
       this.target = undefined;
@@ -310,13 +314,21 @@ export class StillWater {
     return this.target;
   }
 
+  private drawFollowed(): void {
+    this.drawCells();
+  }
+
+  private drawFixed(): void {
+    if (!(this.world.cameras.main as unknown as { _follow?: unknown })._follow) this.drawCells();
+  }
+
   /** Before the camera draws: the visible part of every rectangle is worked out into the targets, one texel a cell, and the quads that show it are set to it. */
   private drawCells(): void {
     if (!this.cell || !this.cells.size) return;
     const cam = this.world.cameras.main;
     const k = this.scenePxPerWorld;
     const [ax, ay] = this.at;
-    // the camera's view as it will be drawn (worldView is the last frame's until the camera's own pre-render), a scene px of margin each side for the pixel rounding of the scroll
+    // the camera's view as it will be drawn, from its scroll, size and zoom (worldView is the last frame's until the camera's own pre-render), a scene px of margin each side for the pixel rounding of the scroll
     const vw = cam.width / cam.zoom;
     const vh = cam.height / cam.zoom;
     const wx = cam.scrollX + cam.width * 0.5 - vw * 0.5;
