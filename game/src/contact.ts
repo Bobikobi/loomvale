@@ -111,9 +111,9 @@ export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   'chars/elder_blink': townPerson(46),
   'chars/trader': townPerson(50),
   'chars/trader_blink': townPerson(50),
-  // the painted hanging sign, cut from the plate at its own size (1 painted px = 1 art px)
-  'props/sign_hanging': 73,
-  'props/sign_hanging_r': 73,
+  // the painted hanging sign, cut from the plate at its own size (73) and shown at 58 since 19.12 (the owner: too big beside the lamp post of 78 and the figure of 50)
+  'props/sign_hanging': 58,
+  'props/sign_hanging_r': 58,
 };
 
 /**
