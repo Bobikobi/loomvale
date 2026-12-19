@@ -134,25 +134,41 @@ export function fadeAlong(t: number, left: number): number {
   return line * Math.min(1, Math.max(0, (left + 0.5) / HER_SHADOW.taper));
 }
 
+/** Shadows laid as one on a grid of their own (`shadeGrid`): its corner, its size, the share each pixel is laid at (0: not in the shadow) and the lowest height that throws it. */
+export interface ShadeGrid {
+  x0: number;
+  y0: number;
+  w: number;
+  h: number;
+  on: Float32Array;
+  zAt: Float32Array;
+}
+
 /**
- * The shadows laid as one: a pixel is in it when it lies in a shadow, laid solid at its share in steps of 1 / SHARE_STEPS (`Shadow.a`; the stronger where two meet), never as a dot grid. `shadows` and
- * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other. When the suns that cast them are given (`suns`, in the same order), each shadow's
- * share falls along its length (`fadeAlong`): how far along it lies is the height that throws the pixel over the tallest (so her feet keep the whole share), and the end is tapered along the sun's shear.
+ * The shares and heights `composeShadows` lays, per pixel. A pixel keeps the strongest share that reaches it, and of equal ones the lowest height, so the order the rows are taken in does not
+ * matter: the lowest rows, the strongest, go first, and a row is passed over wherever what is laid already is as strong as the row can be. A footprint lays each row several times (cast.ts
+ * `Sun.thick`), so most of them are.
  */
-export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy' | 'soft'>[]): Shadow {
-  const first = shadows[0];
-  if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0, z: [] };
-  const boxes = shadows.map(shadowBox);
-  const x0 = Math.min(...boxes.map((b) => b.x));
-  const y0 = Math.min(...boxes.map((b) => b.y));
-  const x1 = Math.max(...boxes.map((b) => b.x + b.w));
-  const y1 = Math.max(...boxes.map((b) => b.y + b.h));
+export function shadeGrid(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy' | 'soft'>[]): ShadeGrid {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const s of shadows) {
+    const b = shadowBox(s);
+    x0 = Math.min(x0, b.x);
+    y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.w);
+    y1 = Math.max(y1, b.y + b.h);
+  }
   const w = x1 - x0;
   const h = y1 - y0;
   // the share each pixel is laid at, in steps of 1 / SHARE_STEPS (0: not in the shadow)
   const on = new Float32Array(w * h);
   // the lowest height that throws each pixel (FALLOFF): a run breaks where its height changes, so each keeps its band
   const zAt = new Float32Array(w * h).fill(Number.POSITIVE_INFINITY);
+  // laid at its share, in steps, solid: no dot grid (the manager, 12.12; the lit pool's own rule, DECISIONS 2026-12-12); where two shadows meet the stronger holds
+  const stepOf = (share: number) => Math.round(Math.min(1, share) * SHARE_STEPS) / SHARE_STEPS;
   shadows.forEach((s, i) => {
     const a = alphas[i] ?? 1;
     const sun = suns?.[i];
@@ -164,36 +180,58 @@ export function composeShadows(shadows: readonly Shadow[], alphas: readonly numb
     let hi = -Infinity;
     if (norm > 0) {
       for (const span of s.spans) {
-        for (const x of [span.x, span.x + span.w - 1]) {
-          const u = x * ux + span.y * uy;
-          lo = Math.min(lo, u);
-          hi = Math.max(hi, u);
-        }
+        const u0 = span.x * ux + span.y * uy;
+        const u1 = (span.x + span.w - 1) * ux + span.y * uy;
+        lo = Math.min(lo, u0, u1);
+        hi = Math.max(hi, u0, u1);
       }
     }
     const run = hi - lo;
     // the height that throws a pixel is how far along the shadow it lies (the shear is per art px of height): the feet are the whole share, the head's end HER_SHADOW.tip of it.
     // A soft sun's rows carry their height a band up (cast.ts shadowOf); the fade reads the height over the ground, so it runs the same with the contact band left to the pool
     const zLow = sun?.soft ? FALLOFF.bands[1].to : 0;
-    const zTop = Math.max(0, ...(s.z ?? []).filter(Number.isFinite)) - zLow;
-    s.spans.forEach((span, j) => {
+    let zMost = 0;
+    if (s.z) for (const z of s.z) if (Number.isFinite(z) && z > zMost) zMost = z;
+    const zTop = zMost - zLow;
+    const fades = norm > 0 && run >= 1 && zTop > 0;
+    for (let j = s.spans.length - 1; j >= 0; j--) {
+      const span = s.spans[j]!;
       const z = s.z?.[j] ?? 0;
+      const t = fades ? (z - zLow) / zTop : 0;
+      // the most this row lays anywhere: its share before the taper at the shadow's end
+      const most = stepOf(fades ? a * fadeAlong(t, HER_SHADOW.taper) : a);
+      if (most <= 0) continue;
+      const from = (span.y - y0) * w - x0;
+      const uRow = span.y * uy;
       for (let x = span.x; x < span.x + span.w; x++) {
-        const at = (span.y - y0) * w + (x - x0);
-        const u = x * ux + span.y * uy;
-        const share = norm > 0 && run >= 1 && zTop > 0 ? a * fadeAlong((z - zLow) / zTop, hi - u) : a;
-        // laid at its share, in steps, solid: no dot grid (the manager, 12.12; the lit pool's own rule, DECISIONS 2026-12-12); where two shadows meet the stronger holds
-        const step = Math.round(Math.min(1, share) * SHARE_STEPS) / SHARE_STEPS;
-        if (step > 0) {
-          // the pixel's band is the stronger shadow's, so its softness is the one its share comes from
-          if (step > on[at]! || (step === on[at]! && z < zAt[at]!)) {
-            on[at] = step;
-            zAt[at] = z;
-          }
+        const at = from + x;
+        const had = on[at]!;
+        if (had > most || (had === most && zAt[at]! <= z)) continue;
+        let step = most;
+        if (fades) {
+          const left = hi - (x * ux + uRow);
+          if (left + 0.5 < HER_SHADOW.taper) step = stepOf(a * fadeAlong(t, left));
+        }
+        // the pixel's band is the stronger shadow's, so its softness is the one its share comes from
+        if (step > 0 && (step > had || (step === had && z < zAt[at]!))) {
+          on[at] = step;
+          zAt[at] = z;
         }
       }
-    });
+    }
   });
+  return { x0, y0, w, h, on, zAt };
+}
+
+/**
+ * The shadows laid as one: a pixel is in it when it lies in a shadow, laid solid at its share in steps of 1 / SHARE_STEPS (`Shadow.a`; the stronger where two meet), never as a dot grid. `shadows` and
+ * `alphas` go in the same order; the result has the first shadow's feet and contact line and is a `Shadow` like any other. When the suns that cast them are given (`suns`, in the same order), each shadow's
+ * share falls along its length (`fadeAlong`): how far along it lies is the height that throws the pixel over the tallest (so her feet keep the whole share), and the end is tapered along the sun's shear.
+ */
+export function composeShadows(shadows: readonly Shadow[], alphas: readonly number[], suns?: readonly Pick<Sun, 'sx' | 'sy' | 'soft'>[]): Shadow {
+  const first = shadows[0];
+  if (!first) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: 0, z: [] };
+  const { x0, y0, w, h, on, zAt } = shadeGrid(shadows, alphas, suns);
   const spans: ShadowSpan[] = [];
   const zs: number[] = [];
   const as: number[] = [];

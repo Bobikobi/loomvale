@@ -9,7 +9,7 @@
  */
 import { FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
 import type { GradeTop } from './grade-shader';
-import { SHARE_STEPS, composeShadows } from './her-shadow';
+import { SHARE_STEPS, shadeGrid } from './her-shadow';
 import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightNow, poolGain, poolSmoothLevel, poolTexelValue } from './light';
 import { type SheetColours, coloursOf } from './sheet-colours';
@@ -1035,40 +1035,47 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   const hard: Sun = { ...sun, up: true, soft: false };
   const one = shadowOf(m, hard, 'standing');
   if (!one.spans.length) return undefined;
-  const sh = composeShadows([one], [sun.alpha], [hard]);
-  if (!sh.spans.length) return undefined;
+  const g = shadeGrid([one], [sun.alpha], [hard]);
+  // the pixels that hold a share, and no more of the grid
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (const sp of sh.spans) {
-    x0 = Math.min(x0, sp.x);
-    x1 = Math.max(x1, sp.x + sp.w);
-    y0 = Math.min(y0, sp.y);
-    y1 = Math.max(y1, sp.y + 1);
+  for (let y = 0; y < g.h; y++) {
+    const row = y * g.w;
+    let lo = 0;
+    while (lo < g.w && !g.on[row + lo]) lo++;
+    if (lo === g.w) continue;
+    let hi = g.w - 1;
+    while (!g.on[row + hi]) hi--;
+    if (lo < x0) x0 = lo;
+    if (hi >= x1) x1 = hi + 1;
+    if (y < y0) y0 = y;
+    y1 = y + 1;
   }
+  if (x1 < 0) return undefined;
   // room round the shadow for the softest band's spread
   const pad = blur > 0 ? Math.ceil(3 * FALLOFF.bands[FALLOFF.bands.length - 1]!.blur * blur) : 0;
-  x0 -= pad;
-  y0 -= pad;
-  const w = x1 + pad - x0;
-  const h = y1 + pad - y0;
-  // each pixel's share, and the band of the lowest height that throws it (composeShadows keeps one run per share and height)
+  const w = x1 - x0 + 2 * pad;
+  const h = y1 - y0 + 2 * pad;
+  // each pixel's share, and the band of the lowest height that throws it
   const a = new Float32Array(w * h);
   const band = new Int8Array(w * h);
-  sh.spans.forEach((sp, i) => {
-    const v = sh.a?.[i] ?? 1;
-    const b = Math.max(sun.soft ? 1 : 0, bandOf(sh.z?.[i] ?? 0));
-    const row = (sp.y - y0) * w - x0;
-    for (let x = sp.x; x < sp.x + sp.w; x++) {
-      if (v > a[row + x]!) a[row + x] = v;
-      band[row + x] = b;
+  const least = sun.soft ? 1 : 0;
+  for (let y = y0; y < y1; y++) {
+    const from = y * g.w;
+    const to = (y - y0 + pad) * w + pad - x0;
+    for (let x = x0; x < x1; x++) {
+      const v = g.on[from + x]!;
+      if (!v) continue;
+      a[to + x] = v;
+      band[to + x] = Math.max(least, bandOf(g.zAt[from + x]!));
     }
-  });
+  }
   const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
   const s = new Uint8Array(w * h);
   for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
-  return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
+  return { x: r.x + g.x0 + x0 - pad, y: (groundFoot ?? r.y + m.feet) + g.y0 + y0 - pad, w, h, s };
 }
 
 /**
@@ -1097,46 +1104,58 @@ function kernel1Of(sigma: number): { r: number; k: Float32Array } {
  */
 export function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
   const out = new Float32Array(w * h);
-  for (let b = 0; b < FALLOFF.bands.length; b++) {
+  const n = FALLOFF.bands.length;
+  // the box each band's own pixels lie in, found in one look: a band is spread from its box alone
+  const box = new Int32Array(n * 4);
+  for (let b = 0; b < n; b++) box.set([w, h, -1, -1], b * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const q = y * w + x;
+      if (!(a[q]! > 0)) continue;
+      const o = band[q]! * 4;
+      if (x < box[o]!) box[o] = x;
+      if (y < box[o + 1]!) box[o + 1] = y;
+      if (x > box[o + 2]!) box[o + 2] = x;
+      if (y > box[o + 3]!) box[o + 3] = y;
+    }
+  }
+  let mid: Float32Array | undefined;
+  for (let b = 0; b < n; b++) {
+    const bx0 = box[b * 4]!;
+    const by0 = box[b * 4 + 1]!;
+    const bx1 = box[b * 4 + 2]!;
+    const by1 = box[b * 4 + 3]!;
+    if (bx1 < 0) continue;
     const sigma = FALLOFF.bands[b]!.blur * blur;
     if (sigma < 0.1) {
-      for (let q = 0; q < out.length; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
+      for (let y = by0; y <= by1; y++) for (let q = y * w + bx0; q <= y * w + bx1; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
       continue;
     }
     const { r, k } = kernel1Of(sigma);
-    // the band's own pixels; the rows that hold none are skipped in both passes
-    const src = new Float32Array(w * h);
-    const rowHas = new Uint8Array(h);
-    let any = false;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const q = y * w + x;
-        if (band[q] === b && a[q]! > 0) {
-          src[q] = a[q]!;
-          rowHas[y] = 1;
-          any = true;
-        }
-      }
-    }
-    if (!any) continue;
-    const mid = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) {
-      if (!rowHas[y]) continue;
-      for (let x = 0; x < w; x++) {
-        const v = src[y * w + x]!;
-        if (v <= 0) continue;
-        const i0 = Math.max(-r, -x);
+    // the rows spread along x, in the rows the band holds and as far as they reach: the one buffer, cleared there for each band
+    const mx0 = Math.max(0, bx0 - r);
+    const mx1 = Math.min(w - 1, bx1 + r);
+    if (!mid) mid = new Float32Array(w * h);
+    else for (let y = by0; y <= by1; y++) mid.fill(0, y * w + mx0, y * w + mx1 + 1);
+    for (let y = by0; y <= by1; y++) {
+      const row = y * w;
+      for (let x = bx0; x <= bx1; x++) {
+        const q = row + x;
+        if (band[q] !== b) continue;
+        const v = a[q]!;
+        if (!(v > 0)) continue;
         const i1 = Math.min(r, w - 1 - x);
-        for (let i = i0; i <= i1; i++) mid[y * w + x + i]! += v * k[i + r]!;
+        for (let i = Math.max(-r, -x); i <= i1; i++) mid[q + i]! += v * k[i + r]!;
       }
     }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const v = mid[y * w + x]!;
-        if (v <= 0) continue;
-        const j0 = Math.max(-r, -y);
-        const j1 = Math.min(r, h - 1 - y);
-        for (let j = j0; j <= j1; j++) out[(y + j) * w + x]! += v * k[j + r]!;
+    // then down y, a whole row at a time: each pixel takes the rows over it in the same order as before, so the sums are the same to the bit
+    for (let y = by0; y <= by1; y++) {
+      const row = y * w;
+      const j1 = Math.min(r, h - 1 - y);
+      for (let j = Math.max(-r, -y); j <= j1; j++) {
+        const f = k[j + r]!;
+        const to = j * w;
+        for (let q = row + mx0; q <= row + mx1; q++) out[q + to]! += mid[q]! * f;
       }
     }
   }
