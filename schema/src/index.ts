@@ -2159,7 +2159,7 @@ export const KitBody = Type.Object(
     ),
     ramps: Type.Optional(
       Type.Array(RampBody, {
-        maxItems: 24,
+        maxItems: 96,
         description:
           'The ramps this kit draws with (ART_SYSTEM section 3). A sprite that names none uses the core palette only, so every kit written before this field stays valid.',
       }),
@@ -2184,7 +2184,7 @@ export const KitBody = Type.Object(
           ramps: Type.Optional(
             Type.Array(Type.String({ pattern: '^[a-z0-9][a-z0-9-]*$', maxLength: 32 }), {
               minItems: 1,
-              maxItems: 4,
+              maxItems: 6,
               description:
                 'The ramps of this kit the sprite draws in, in order. The outline is the one-pixel ink line #1b1a2e on every sprite, whatever the ramps. A sprite that names none uses the core palette only.',
             }),

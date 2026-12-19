@@ -13,14 +13,16 @@ const pieces = parsePieces(piecesFile, 'valley-v1')!;
 const lampPieces = Object.entries(emitters.emitters).filter(([, list]) => list.some((e) => e.row === 'lamp')).map(([id]) => id).sort();
 
 describe('the valley\'s emitters (objlib step 2)', () => {
-  test('the file is the land\'s: 9 lamps, each of a piece the pieces file names, the light\'s point inside its lit box', () => {
+  test('the file is the land\'s: one emitter per lit lamp piece, the light\'s point inside its lit box', () => {
     expect(emitters).toBeDefined();
     const lamps = Object.entries(emitters.emitters).filter(([, list]) => list.some((e) => e.row === 'lamp'));
-    expect(lamps).toHaveLength(9);
+    expect(lamps.map(([id]) => id).sort()).toEqual(PLACED.map(({ id }) => id).sort());
     const named = new Set(Object.values(pieces.pieces));
     for (const [id, list] of Object.entries(emitters.emitters)) {
       expect(named.has(id), id).toBe(true);
-      for (const e of list.filter((r) => r.row === 'lamp')) {
+      const lampRows = list.filter((r) => r.row === 'lamp');
+      if (lampRows.length) expect(lampRows, id).toHaveLength(1);
+      for (const e of lampRows) {
         expect(e).toMatchObject({ row: 'lamp', drawn: 'lit' });
         const [bx, by, bw, bh] = e.box;
         expect(e.at[0] >= bx && e.at[0] < bx + bw && e.at[1] >= by && e.at[1] < by + bh, `${id} at ${e.at} in box ${e.box}`).toBe(true);
@@ -29,14 +31,14 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     }
   });
 
-  test('the lamp list the engine derives equals the 9 typed triples exactly, byte for byte and in their order', () => {
+  test('the lamp list the engine derives equals the recorded triples in order', () => {
     expect(lampHeads(emitters, pieces, PLACED)).toEqual(TYPED);
     // each lamp's pool row is the typed one, not the piece's own lowest row (foot_piece differs by 0 to 5 px: a finding for its own change, with a picture)
-    expect(Object.values(emitters.emitters).filter((l) => l[0]!.row === 'lamp').map((l) => l[0]!.foot_piece - l[0]!.foot).sort()).toEqual([0, 1, 1, 2, 2, 3, 4, 5, 5]);
+    expect(Object.values(emitters.emitters).filter((l) => l[0]!.row === 'lamp').map((l) => l[0]!.foot_piece - l[0]!.foot).sort()).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 5, 5]);
   });
 
-  test('the file carries the order: the 9 ids once each, and the order bites (scene-number order lists another sequence)', () => {
-    expect(emitters.order).toHaveLength(9);
+  test('the file carries each lamp id once in sheen order, which differs from scene-number order', () => {
+    expect(emitters.order).toHaveLength(PLACED.length);
     expect([...emitters.order!].sort()).toEqual(lampPieces);
     const withoutOrder = lampHeads({ ...emitters, order: undefined }, pieces, PLACED);
     expect(withoutOrder).not.toEqual(TYPED);
@@ -47,7 +49,7 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     expect(lampHeads(emitters, pieces, [...PLACED].reverse())).toEqual(lampHeads(emitters, pieces, PLACED));
     expect(lampHeads(undefined, pieces, PLACED)).toEqual([]);
     expect(lampHeads(emitters, undefined, PLACED)).toEqual([]);
-    expect(lampHeads(emitters, pieces, PLACED.filter((o) => o.i !== 60))).toHaveLength(8);
+    expect(lampHeads(emitters, pieces, PLACED.filter((o) => o.i !== 60))).toHaveLength(PLACED.length - 1);
   });
 
   test('painted-shine.json is gone: the lamps are the emitters\' and the panes the openings\'', () => {
@@ -75,8 +77,8 @@ describe('the valley\'s emitters (objlib step 2)', () => {
     // a piece whose rows are all unknown is not listed, and nothing else moves
     const without = parseEmitters({ ...emittersFile, emitters: { ...emittersFile.emitters, [second]: [{ ...e, row: 'sun' }] } }, 'valley-v1')!;
     expect(without.emitters[second]).toBeUndefined();
-    expect(lampHeads(without, pieces, PLACED)).toHaveLength(8);
-    expect(without.order).toHaveLength(8);
+    expect(lampHeads(without, pieces, PLACED)).toHaveLength(PLACED.length - 1);
+    expect(without.order).toHaveLength(PLACED.length - 1);
   });
 
   test('a stale or malformed order never costs the lights: it is trimmed to the file\'s own pieces, once each', () => {
@@ -90,9 +92,9 @@ describe('the valley\'s emitters (objlib step 2)', () => {
 });
 
 describe('the pieces that are a lamp\'s post (#1204, the lamp line)', () => {
-  test('exactly the 9 lamp pieces draw a light of their own; a house (its window light stands at its foot too), any other piece or a land with no file draws none', () => {
+  test('the lit lamp pieces draw a light of their own; houses and a land with no file draw none', () => {
     const lit = Object.keys(pieces.pieces).map(Number).filter((i) => drawsLight(emitters, pieces, i));
-    expect(lit).toHaveLength(9);
+    expect(lit).toHaveLength(PLACED.length);
     expect(lit.map((i) => pieces.pieces[String(i)]).sort()).toEqual(lampPieces);
     // the town's houses at scene 18 and 24 carry lit windows, not emitters
     expect(drawsLight(emitters, pieces, 18)).toBe(false);

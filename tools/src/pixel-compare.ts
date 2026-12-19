@@ -402,6 +402,27 @@ const RENDERER = `(() => { const g = document.createElement('canvas').getContext
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
 export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
 
+/** In the page: null when the camera follows her and the view holds her, else what is wrong. */
+export const VIEW_AWAY = `(() => {
+  const w = window.__game.world, v = w.cameras.main.worldView, p = w.player;
+  if (w.stoneHeld) return 'the camera is held on a stone, not on her';
+  return p.x > v.x && p.x < v.right && p.y > v.y && p.y < v.bottom ? null : 'she is not in the view (' + [p.x, p.y, v.x, v.y, v.right, v.bottom].map(Math.round) + ')';
+})()`;
+
+/**
+ * Closes the boxes a first fire's reward opens one after another, and waits until three seconds pass with none open and the camera back on her: one of them glides the camera to the stone by
+ * the bridge and holds it there, and a clock frozen in that hold takes every picture of the bridge.
+ */
+async function boxesOver(page: Page): Promise<void> {
+  let calm = 0;
+  for (let k = 0; k < 120 && calm < 6; k++) {
+    await closeBoxes(page);
+    await sleep(500);
+    calm = (await page.eval<boolean>(`!document.querySelector('.dialog') && !window.__game.world.stoneHeld`)) ? calm + 1 : 0;
+  }
+  if (calm < 6) throw new PixelRunError('the boxes after the build did not end in a minute');
+}
+
 /** One scene in one cold browser: `frames` pictures at the stepped clock. */
 export async function captureScene(dist: string, scene: SceneDef, frames: number, label: string, freeze?: Freeze): Promise<Buffer[]> {
   const local = await serve(resolve(dist));
@@ -425,7 +446,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       const built = await page.eval<boolean>(`(() => { const r = window.__game.session.act({ t: 'build', camp: 'core/campfire', at: window.__game.session.pos }); return !!r && r.ok !== false; })()`);
       if (!built) throw new PixelRunError(`scene ${scene.id}: the fire was not built`);
       await page.waitFor('!window.__game.session.busy', 'the build to finish', 30_000);
-      await closeBoxes(page);
+      await boxesOver(page);
     }
     // the day's clock is held before the hour is set, so the held tick is the hour's own: a fire scene loaded without the hold (it needs the clock to build) takes it here.
     // Held after the waits below, its tick was the hour plus what the waits took on this laptop, up to a game minute or two (833 ms each) of other light over the whole frame.
@@ -463,6 +484,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
     const out: Buffer[] = [];
     const body = (): Promise<[number, number]> => page.eval<[number, number]>(`[window.__game.world.body.x / ${ART_PX}, window.__game.world.body.y / ${ART_PX}]`);
+    // two pictures of the wrong place are equal too: the view must hold her before the first one and after the last (a late box can still take the camera)
+    const holdsHer = async (when: string): Promise<void> => {
+      const away = await page.eval<string | null>(VIEW_AWAY);
+      if (away) throw new PixelRunError(`scene ${scene.id}, ${when}: ${away}`);
+    };
+    await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
@@ -470,6 +497,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
     }
+    await holdsHer('after the last picture');
     if (from) {
       const to = await body();
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
