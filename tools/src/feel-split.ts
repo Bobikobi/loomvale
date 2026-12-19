@@ -257,7 +257,7 @@ async function main(argv: readonly string[]): Promise<number> {
     if (j.variant.uncapped) process.env.E2E_UNCAPPED = '1';
     try {
       const log = await recordFeel({ dist: a.dist, scene: j.scene, label: tag, loadWaitMs: 10 * 60_000, b6: true, ...(j.variant.query ? { query: j.variant.query } : {}), ...(j.variant.scale ? { scale: j.variant.scale } : {}), ...(j.variant.settings ? { settings: j.variant.settings } : {}) });
-      const mhz = samples.filter((s) => s.t > Date.now() - 22_000).map((s) => s.mhz);
+      const mhz = samples.filter((s) => s.t > Date.now() - 22_000 && s.mhz > 0).map((s) => s.mhz); // gt_cur_freq_mhz is the requested clock (gt_act_freq_mhz falls to 0 while the chip sleeps between frames and is not read); a 0 is no reading
       const sum = sumOf(j, log, mhz);
       const off = clockFault(sum, a.clock);
       if (off) { console.log(`VOID ${tag}: ${off}`); continue; }
