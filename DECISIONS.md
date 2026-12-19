@@ -7169,6 +7169,10 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Done:** `--ends-low`: the last frame must be the lowest within 2 px, lower than the stance by more than the bar, on the sole line; no frame taller than the stance plus the bar. Five selftest cases, a standing clip fails.
 - **Result:** die back, left and front pass c; the front only kneels (53), which the rule cannot tell from lying: redraw owed. Down stays on `--bend`. Model: Claude Sonnet 5.5 · Tree: none.
 
+## 2026-12-19 ✅ The butterfly is 9 art px and the leaf 7; day motes are specks; fireflies begin at darkness 0.77 (track #1307)
+- **Tried:** the owner: "a giant butterfly" (24 x 17, 48% of her height) and "fireflies by day" (`MOTE`, a gold glow added as light). 1:1 composites: butterfly 11, 9, 7, leaf 7, 5.
+- **Result:** the manager's pick: butterfly 9 (18% of her 50), leaf 7; `BODY_MAX_SHARE` 0.2 holds every body to her height. Motes are specks, no light by day. `FIREFLY_DARKNESS` 0.77 (20:33; 0.65 at 20:18 still read as day). A butterfly is born no more from darkness 0.3.
+- **Retry when:** the owner finds the butterfly large or dull at 9. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ The fences the plate draws block along their drawn foot line: a hand-written sidecar `painted/valley-v1.blocks.json` (fix desk, PR 1 of 2)
 - **Found:** a plate-drawn fence has no piece, disc or shut cell, so she walked through it: 25 of 61 held-key walks round the scarecrow ring ended inside it (the game's own Walker).
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
