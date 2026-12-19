@@ -249,11 +249,11 @@ function sameMask(a: Uint8Array, b: Uint8Array, n: number): boolean {
   return true;
 }
 
-/** how many shadows the pool keeps made (herShadesOf): every standing piece of a view, from two lights each, with room */
+/** how many shadows the pool keeps by the place they lie in (`herShades`): every standing piece of a view, from two lights each, with room. The shapes they are laid from have their own bound, below */
 const SHADES_KEPT = 512;
 /**
  * How many bytes of made shadows the pool keeps by their shape (`herShapes`: the body's mask and the shade it casts), the oldest let go first. Bytes and not a count, for a tall tree's is over ten
- * times a bush's: a camp walk's 512 were let go before the lantern came round to the same length and turn again, and 15% of its casts made a shape it had made before.
+ * times a bush's: a camp walk's 512 were let go before the lantern came round to the same length and turn again, and 15% of its casts made a shape it had made before. The masks' and shades' own bytes are counted, not the keys and objects round them (a few hundred bytes a shape).
  */
 const SHAPE_BYTES = 12 * 1024 * 1024;
 
