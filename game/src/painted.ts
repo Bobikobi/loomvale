@@ -8,6 +8,7 @@
  * and the water drawn by its own shader. Nothing is lit in advance. Moving things are never painted: wind leans the pieces, the
  * figure and the animal walk on the walk map.
  *
+ * `hold=groundblend` draws the painted ground with the blending on again (painted-meadow.ts solidRun), for a measure of both in one build.
  * `hold=fullwalls` draws a streamed land's walls and their shade a whole unit at a time again, as before wall-rects.ts, for a measure of both in one build.
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
@@ -2422,6 +2423,7 @@ export class PaintedMount {
           bend: 0,
           on: true,
           flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
+          solid: !this.hold.has('groundblend'),
         };
         meadowUnits.set(plate, entry.mu);
         im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
