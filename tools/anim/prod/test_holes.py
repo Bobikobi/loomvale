@@ -123,6 +123,17 @@ class Holes(unittest.TestCase):
         self.assertEqual(k, 3)
         self.assertEqual(gates.holes([out], [src], PLATE, head=True), [0])
 
+    def test_head_fill_takes_paint_from_the_source(self):
+        """An eye white the key took (the source there is paint, not plate) comes back in its own colour; plate-like hair takes its neighbours'."""
+        a = self.head_frame(notch=False)
+        a[44, 60, 3] = 0; a[44, 68, 3] = 0
+        src = np.zeros((128, 128, 4), np.uint8); src[..., :3] = PLATE; src[..., 3] = 255
+        src[44, 60, :3] = (250, 250, 250)                           # white of an eye: paint
+        out, k = groundcut.fill_head(a, src, PLATE)
+        self.assertEqual(k, 2)
+        self.assertEqual(tuple(out[44, 60]), (250, 250, 250, 255))
+        self.assertEqual(tuple(out[44, 68]), (190, 188, 184, 255))   # grey hair: the neighbours' colour
+
     def test_no_holes_when_gap_reaches_the_border(self):
         rgb = sheet(); a = on128(rgb); a[24:104, 34:94, 3] = 255; a[24 + 40:24 + 60, 34 + 15:34 + 19, 3] = 0
         self.assertEqual(gates.holes([a], [on128(rgb)], PLATE), [0])
