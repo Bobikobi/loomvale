@@ -388,7 +388,10 @@ class Player {
         await this.page.waitFor(`(__e2e.player().bag[${JSON.stringify(junk)}] ?? 0) < ${have}`, 'a shard put down', 5000);
       }
     } finally {
-      await this.page.press('Escape');
+      // B closes the window (ui.handle): the phone's B button, the keyboard's Escape; the walk must not start under an open window
+      if (this.touch) await this.page.tap('.tbtn.b');
+      else await this.page.press('Escape');
+      await this.page.waitFor(`!document.querySelector('#ui > .layer')`, 'the bag window to close', 5000);
     }
     console.log(`[${this.name}] made room for ${what}: bag ${(await this.bagRoom()).text}`);
   }
