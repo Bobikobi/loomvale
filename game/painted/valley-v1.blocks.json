@@ -531,6 +531,30 @@
       "r": 7,
       "why": "The small walled yard by the stone pile (scene x2417-2482, y722-762).",
       "pts": [[2421, 726], [2420, 742], [2428, 750], [2450, 750], [2482, 750]]
+    },
+    {
+      "id": "ruin-col-1810",
+      "kind": "pillar",
+      "height": 30,
+      "r": 8,
+      "why": "Standing column on its plinth by the shore (scene x1798-1822, y765-805).",
+      "pts": [[1806, 801], [1814, 801]]
+    },
+    {
+      "id": "ruin-col-lying",
+      "kind": "pillar",
+      "height": 10,
+      "r": 5,
+      "why": "The fallen column beside it (scene x1763-1792, y765-805): a line along its underside.",
+      "pts": [[1768, 780], [1778, 791], [1788, 801]]
+    },
+    {
+      "id": "ruin-ring-north",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 5,
+      "why": "The high stones of the ring round the column: the north arc and both sides. The south, the front, is left open as the way in to the lantern bowl and out for the night wolf.",
+      "pts": [[1318, 713], [1327, 692], [1345, 678], [1363, 673], [1382, 675], [1397, 682], [1405, 693], [1408, 707]]
     }
   ]
 }
