@@ -177,6 +177,12 @@ interface Sample {
 }
 
 /** The walk a test holds: one direction at a time, or two for a diagonal, until the feet stand where wanted. */
+/** The one refusal a finger already ended by another tap earns (CDP: "Must send a TouchStart first to start a new touch."): logged once a line, anything else is thrown on. */
+function fingerGone(error: unknown): void {
+  if (!/Must send a TouchStart first/.test(error instanceof Error ? error.message : String(error))) throw error;
+  console.log('walk: the stick finger was already up (another tap ended every finger)');
+}
+
 export class FreeWalk {
   /** the directions whose keys are down now */
   private held = new Set<Dir>();
@@ -242,7 +248,8 @@ export class FreeWalk {
     if (!this.touch || !this.fingerDown) return;
     this.fingerDown = false;
     this.pushed = null;
-    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // a tap by anything else (the page's tapAt) already ended every finger: the browser refuses a second end with "Must send a TouchStart first", and the finger is up as asked
+    await this.page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).catch(fingerGone);
   }
 
   /** Let go of everything: no key down, no finger on the pad. */
@@ -459,6 +466,10 @@ export class FreeWalk {
       else await this.tapTurn(dir, what);
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
+      // she stands before the way back is asked: from a walk, a 180-degree reversal is the game's own arc (the body follows the drawn facing round
+      // while it turns), and the arc ended on the tile facing the way it left (bridge-whole phone runs, 19.12: 5,8 "facing right" and 5,9 "facing
+      // left" three tries in a row, each try the same arc); from rest the facing arrives first and the walk back is straight
+      await this.page.waitFor('!window.__game.world.body.moving', `her to stand on the tile behind for ${what}`, 3000, false).catch(() => undefined);
       await this.holdTo(tile, `the tile facing ${what}`);
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
@@ -556,7 +567,14 @@ export class FreeWalk {
       // the finger goes back to the middle, also where the page let go on the tile: a finger left out where the push was is read
       // again by the next touch (a press, a tap) and walks the body on the last way (CI on the pixel ground: one step past a herb,
       // a dig and a ruin, and a push up into a shop's door from the step under it)
-      if (this.fingerDown && this.anchor) await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+      if (this.fingerDown && this.anchor) {
+        try {
+          await this.page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...this.anchor, id: 1 }] });
+        } catch (error) {
+          fingerGone(error);
+          this.fingerDown = false; // a tap by anything else ended every finger: none to bring back to the middle
+        }
+      }
       return;
     }
     const length = Math.hypot(ax, ay);

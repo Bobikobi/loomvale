@@ -8,8 +8,7 @@
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
  *
  * One cold browser per run (a fresh profile), 1920 x 1080 at device ratio 1 (DESKTOP_1080, one art pixel to one device pixel as the game sets it).
- * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `mendBridge` and `leg`): wake on the west bank (seed 6), mend the
- * bridge, walk to the town square, hold the day at noon with a clear sky and no cloud (`&sky=clear&cloud=0`, `setMinute`), so two builds are measured in
+ * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with a clear sky and no cloud (`&sky=clear&cloud=0`, `setMinute`), so two builds are measured in
  * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
@@ -495,7 +494,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   // the opening e2e's page-side planner and the frame walk's setup: imported, with their own main() held back
   process.env.E2E_NO_MAIN = '1';
   const openingInPage = (await import('../../game/e2e/opening')).IN_PAGE;
-  const { leg, mendBridge } = await import('../../game/e2e/valley-walk');
+  const { leg } = await import('../../game/e2e/valley-walk');
   const local = await serve(resolve(o.dist));
   let browser: Browser | undefined;
   let page: Page | undefined;
@@ -510,8 +509,6 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (software) console.log(`[${label}] software renderer (${renderer}): the frame time is no measure of a player's`);
     await page.eval(openingInPage);
     const walk = new FreeWalk(page, false);
-    const wakeTile = await page.eval<[number, number]>('__e2e.state().pos');
-    await mendBridge(page, walk, wakeTile);
     const square = await page.eval<object>(`__e2e.slot('core/town-square')`);
     let state = await leg(page, walk, square, Date.now() + 60_000, false);
     // a box that opened under the walk, or a trunk that slid her: planned again from where she stands, as the frame walk's own legs do (twice more)
