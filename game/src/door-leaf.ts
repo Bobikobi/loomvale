@@ -82,13 +82,23 @@ export interface Pix {
 
 /**
  * The pieces a room is seen from through an open door (the owner, 19.12: "a square of light instead of having elements of a house, perhaps a tiled floor"): cuts of pictures the kit
- * already has, cut to the opening, never drawn. `floor` is the opening's width by FLOOR_DEPTH (boards or flagstones, the joints running inward), `wall` the opening's whole box of
- * the back wall's boards, and `object` one thing standing by the wall at its far side (`x`, `y` in the box, its alpha the cut-out).
+ * already has, cut to the opening, never drawn. The game looks down at 30 degrees, so a floor behind a doorway fills most of the opening and the wall only a strip under the lintel
+ * (the manager, 19.12): `floor` is the opening's width by `floorRows(h)` rows (boards or flagstones, the joints running inward) and `wall` the opening's whole box of the back wall's boards.
  */
 export interface RoomKit {
   floor: Pix;
   wall: Pix;
-  object?: Pix & { x: number; y: number };
+}
+
+/** Rows of wall under the lintel, and of skirting where the wall meets the floor; the floor is every row below, down to the threshold. */
+export const WALL_ROWS = 3;
+export const SKIRT_ROWS = 1;
+/** how many columns a row's floor loses from the far side for each row it lies inward, as a share of a column (the room narrows toward the back) */
+const ROW_NARROW = 0.1;
+
+/** The rows of floor in a box `h` rows high. */
+export function floorRows(h: number): number {
+  return Math.max(1, h - SILL_ROWS - REVEAL_ROWS - WALL_ROWS - SKIRT_ROWS);
 }
 
 /** The back wall's boards are pulled this share toward one flat brown, so the room's dark does not wear the board's grain at full strength (permille). */
@@ -99,6 +109,23 @@ const WALL_FLAT: readonly [number, number, number] = [96, 66, 44];
 export function warm(p: Pix, by: readonly [number, number, number]): Pix {
   const data = new Uint8ClampedArray(p.data);
   for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((p.data[i + c]! * by[c]!) / 1000);
+  return { ...p, data };
+}
+
+/** `p` with every colour channel the median of its 3 x 3 neighbours: a lone speckled pixel goes, a joint a few px wide stays. Edges use the neighbours that exist. */
+export function calm(p: Pix): Pix {
+  const data = new Uint8ClampedArray(p.data);
+  const v: number[] = [];
+  for (let y = 0; y < p.h; y++) {
+    for (let x = 0; x < p.w; x++) {
+      for (let c = 0; c < 3; c++) {
+        v.length = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < p.w && y + dy < p.h) v.push(p.data[((y + dy) * p.w + x + dx) * 4 + c]!);
+        v.sort((m, n) => m - n);
+        data[(y * p.w + x) * 4 + c] = v[v.length >> 1]!;
+      }
+    }
+  }
   return { ...p, data };
 }
 
@@ -118,17 +145,17 @@ function pixAt(p: Pix, x: number, y: number): [number, number, number] | undefin
 
 /**
  * Where the cuts come from: the kit's own pictures (`core/base-kit:` + ref), the corner of each cut in its picture, in its px (one kit px is one px of the painted piece: density 4).
- * Two floors are shown to the owner to pick (boards, flagstones); the wall and the thing by it are the same for both.
+ * Two floors are shown to the owner to pick: the boards of the shop room's own floor (the joint of the plank tile runs inward at columns 20-23, `calm` takes its speckle off), and the
+ * flagstones taken a little warmer, their joints as they are. The wall is the shop room's plank wall.
  */
 export const KIT_BASE = 'core/base-kit:';
 export const ROOM_CUTS = {
-  boards: { ref: 'tiles/planks', x: 12, y: 36, warm: [1000, 1000, 1000] },
-  stone: { ref: 'tiles/ruin_floor', x: 24, y: 38, warm: [1120, 980, 820] },
+  boards: { ref: 'tiles/planks', x: 14, y: 36, warm: [1000, 1000, 1000], calm: true },
+  stone: { ref: 'tiles/ruin_floor', x: 10, y: 38, warm: [1380, 1000, 700], calm: false },
   wall: { ref: 'props/room_wall_left', x: 20, y: 60 },
-  object: { ref: 'props/mushroom_crate', x: 0, y: 40, w: 13, h: 24 },
 } as const;
 
-export type RoomPart = 'lintel' | 'reveal' | 'floor' | 'object' | 'wall';
+export type RoomPart = 'lintel' | 'reveal' | 'wall' | 'skirt' | 'side' | 'floor';
 
 /** The part of the room column `x`, row `y` of the box shows, and its own colour from the kit (the unlit picture): undefined for the threshold rows, which are the stone's. */
 export function roomCell(kit: RoomKit, x: number, y: number, w: number, h: number, hinge: 'l' | 'r'): { part: RoomPart; px: [number, number, number]; r: number } | undefined {
@@ -139,17 +166,16 @@ export function roomCell(kit: RoomKit, x: number, y: number, w: number, h: numbe
   const at = (p: Pix, px: number, py: number): [number, number, number] => pixAt(p, px, py) ?? [WALL_FLAT[0], WALL_FLAT[1], WALL_FLAT[2]];
   if (y < REVEAL_ROWS) return { part: 'lintel', px: at(kit.wall, hx, y), r };
   if (far < REVEAL_COLS) return { part: 'reveal', px: at(kit.wall, hx, y), r };
-  if (r < FLOOR_DEPTH) return { part: 'floor', px: at(kit.floor, hx, FLOOR_DEPTH - 1 - r), r };
-  const o = kit.object;
-  if (o) {
-    const p = pixAt(o, hx - o.x, y - o.y);
-    if (p) return { part: 'object', px: p, r };
-  }
-  return { part: 'wall', px: at(kit.wall, hx, y), r };
+  const wallEnd = REVEAL_ROWS + WALL_ROWS;
+  if (y < wallEnd) return { part: 'wall', px: at(kit.wall, hx, y), r };
+  if (y < wallEnd + SKIRT_ROWS) return { part: 'skirt', px: at(kit.wall, hx, y), r };
+  // the room narrows toward the back: the wall's thickness runs down the far side, a little wider on each row inward
+  if (far < REVEAL_COLS + Math.floor(r * ROW_NARROW)) return { part: 'side', px: at(kit.wall, hx, y), r };
+  return { part: 'floor', px: at(kit.floor, hx, y - wallEnd - SKIRT_ROWS), r };
 }
 
-/** The share of daylight a part keeps off the sun's strip: the back wall and what stands by it, the wall's thickness, the underside of the lintel, and the floor outside the strip. */
-const DAY_KEEP = { lintel: 0.3, reveal: 0.8, object: 0.5, wall: 0.4, shade: 0.35 } as const;
+/** The share of daylight a part keeps off the sun's strip: the back wall and its skirting, the wall's thickness, the underside of the lintel, and the floor outside the strip. */
+const DAY_KEEP = { lintel: 0.3, reveal: 0.8, wall: 0.4, skirt: 0.25, side: 0.3, shade: 0.5 } as const;
 
 /** a pixel's weight in the room's lamp light: its luma against the middle of the kit's floors, never over 1 (the lit window's glass is the lamp's colour at full strength) and never under LAMP_MIN */
 const LAMP_MIN = 0.35;

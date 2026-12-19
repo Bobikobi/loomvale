@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomKit, closedDoors, flattenWall, floorLight, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, REVEAL_ROWS, SILL_ROWS, roomCell, type RoomKit, closedDoors, calm, flattenWall, floorLight, floorRows, SKIRT_ROWS, WALL_ROWS, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
 
 const W = 20;
 const H = 31;
@@ -168,42 +168,64 @@ describe('the room cut from the kit', () => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(f(x, y), (y * w + x) * 4);
     return { w, h, data };
   };
-  // a floor of boards: a joint (dark) every sixth column running inward; a wall of one grey; a crate by the far wall
+  const FR = floorRows(H);
+  // a floor of boards: a joint (dark) every sixth column running inward; a wall of one grey
   const kit: RoomKit = {
-    floor: pix(W, FLOOR_DEPTH, (x) => (x % 6 === 0 ? [40, 30, 20, 255] : [170, 120, 70, 255])),
+    floor: pix(W, FR, (x) => (x % 6 === 0 ? [40, 30, 20, 255] : [170, 120, 70, 255])),
     wall: flattenWall(pix(W, H, () => [90, 90, 90, 255])),
-    object: { ...pix(6, 10, () => [120, 80, 40, 255]), x: W - REVEAL_COLS - 6, y: H - SILL_ROWS - FLOOR_DEPTH - 8 },
   };
   const lamp: [number, number, number] = [216, 176, 101];
   const luma = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+  const sill = H - SILL_ROWS - 1;
 
-  it('lays the floor, the wall, the wall`s thickness and the thing by the wall in their places; the threshold is no part of it', () => {
-    const sill = H - SILL_ROWS - 1;
+  it('fills three quarters of the opening with floor, then the skirting, a strip of wall under the lintel and the wall`s thickness; the threshold is no part of it', () => {
+    expect(FR).toBe(H - SILL_ROWS - REVEAL_ROWS - WALL_ROWS - SKIRT_ROWS);
+    expect(FR / H).toBeGreaterThanOrEqual(0.7);
     expect(roomCell(kit, 8, sill, W, H, 'l')!.part).toBe('floor');
-    expect(roomCell(kit, 8, sill - FLOOR_DEPTH, W, H, 'l')!.part).toBe('wall');
+    expect(roomCell(kit, 8, REVEAL_ROWS + WALL_ROWS + SKIRT_ROWS, W, H, 'l')!.part).toBe('floor');
+    expect(roomCell(kit, 8, REVEAL_ROWS + WALL_ROWS, W, H, 'l')!.part).toBe('skirt');
+    expect(roomCell(kit, 8, REVEAL_ROWS, W, H, 'l')!.part).toBe('wall');
     expect(roomCell(kit, 8, 0, W, H, 'l')!.part).toBe('lintel');
     expect(roomCell(kit, W - 1, 14, W, H, 'l')!.part).toBe('reveal');
-    expect(roomCell(kit, W - REVEAL_COLS - 2, sill - FLOOR_DEPTH - 2, W, H, 'l')!.part).toBe('object');
     expect(roomCell(kit, 8, H - 1, W, H, 'l')).toBeUndefined();
     // the joints of the floor run inward: the same column is a joint on every floor row
-    for (let r = 0; r < FLOOR_DEPTH; r++) expect(roomCell(kit, 12, sill - r, W, H, 'l')!.px).toEqual(roomCell(kit, 12, sill, W, H, 'l')!.px);
+    for (let y = REVEAL_ROWS + WALL_ROWS + SKIRT_ROWS; y <= sill; y++) expect(roomCell(kit, 12, y, W, H, 'l')!.px).toEqual(roomCell(kit, 12, sill, W, H, 'l')!.px);
     expect(luma(roomCell(kit, 12, sill, W, H, 'l')!.px)).toBeLessThan(luma(roomCell(kit, 13, sill, W, H, 'l')!.px) / 2);
   });
 
-  it('shows the floor by day lit at the sill and in shade behind, with its joints still seen, and the wall dim', () => {
-    const sill = H - SILL_ROWS - 1;
-    const at = (x: number, y: number) => insideAt([20, 20, 22], x, y, W, H, 'l', kit);
-    expect(luma(at(13, sill))).toBeGreaterThan(luma(at(13, sill - FLOOR_DEPTH + 1)) * 2);
-    expect(luma(at(12, sill))).toBeLessThan(luma(at(13, sill)) / 2);
-    expect(luma(at(13, sill - FLOOR_DEPTH + 1))).toBeGreaterThan(luma(at(6, sill - FLOOR_DEPTH - 3)));
+  it('the floor grows a little narrower inward, the wall`s thickness taking the far side', () => {
+    const width = (y: number) => Array.from({ length: W }, (_, x) => roomCell(kit, x, y, W, H, 'l')).filter((c) => c?.part === 'floor').length;
+    const first = REVEAL_ROWS + WALL_ROWS + SKIRT_ROWS;
+    for (let y = first + 1; y <= sill; y++) expect(width(y)).toBeGreaterThanOrEqual(width(y - 1));
+    expect(width(first)).toBeLessThan(width(sill));
+    expect(roomCell(kit, W - 3, first, W, H, 'l')!.part).toBe('side');
+    // a door hinged on the right mirrors it
+    for (let y = 0; y < H - SILL_ROWS; y++) for (let x = 0; x < W; x++) expect(roomCell(kit, W - 1 - x, y, W, H, 'r')).toEqual(roomCell(kit, x, y, W, H, 'l'));
   });
 
-  it('by night the lamp colours the floor and does not replace it: a joint stays dark, and no pixel passes the lamp`s own colour', () => {
+  it('shows the floor by day lit at the sill and in shade farther in, with its joints still seen, and the wall dim', () => {
+    const at = (x: number, y: number) => insideAt([20, 20, 22], x, y, W, H, 'l', kit);
+    const far = REVEAL_ROWS + WALL_ROWS + SKIRT_ROWS + 1;
+    expect(luma(at(13, sill))).toBeGreaterThan(luma(at(13, far)) * 1.5);
+    expect(luma(at(12, sill))).toBeLessThan(luma(at(13, sill)) / 2);
+    expect(luma(at(13, far))).toBeGreaterThan(luma(at(8, REVEAL_ROWS)));
+  });
+
+  it('by night the lamp colours the floor and does not replace it: a joint stays dark, the far floor is darker than the near, and no pixel passes the lamp`s own colour', () => {
     const g = glowFrame(W, H, LEAF_FRAMES, lamp, 'l', kit);
-    const sill = H - SILL_ROWS - 1;
-    const px = (x: number, y: number) => [g[(y * W + x) * 4]!, g[(y * W + x) * 4 + 1]!, g[(y * W + x) * 4 + 2]!];
+    const px = (x: number, y: number) => [g[(y * W + x) * 4]!, g[(y * W + x) * 4 + 1]!, g[(y * W + x) * 4 + 2]!, g[(y * W + x) * 4 + 3]!];
     expect(luma(px(12, sill))).toBeLessThan(luma(px(13, sill)) * 0.7);
+    expect(px(13, sill)[3]).toBeGreaterThan(px(13, REVEAL_ROWS + WALL_ROWS + SKIRT_ROWS + 1)[3]!);
     for (let i = 0; i < g.length; i += 4) for (let c = 0; c < 3; c++) expect(g[i + c]).toBeLessThanOrEqual(lamp[c]!);
+  });
+
+  it('calm takes a lone speckled pixel off and keeps a joint of four columns', () => {
+    const p = pix(12, 12, (x, y) => (x >= 4 && x < 8 ? [30, 20, 10, 255] : x === 10 && y === 5 ? [250, 250, 250, 255] : [170, 120, 70, 255]));
+    const c = calm(p);
+    const at = (x: number, y: number) => c.data[(y * 12 + x) * 4]!;
+    expect(at(10, 5)).toBe(170);
+    expect(at(5, 5)).toBe(30);
+    expect(at(2, 5)).toBe(170);
   });
 });
 

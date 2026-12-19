@@ -4,7 +4,7 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { FALLBACK_INSIDE, FLOOR_DEPTH, KIT_BASE, LEAF_FRAMES, REVEAL_COLS, ROOM_CUTS, flattenWall, warm, frameOf, glowFrame, insideOf, leafFrame, swing, type Pix, type RoomDoor, type RoomKit } from './door-leaf';
+import { FALLBACK_INSIDE, KIT_BASE, LEAF_FRAMES, ROOM_CUTS, calm, flattenWall, floorRows, warm, frameOf, glowFrame, insideOf, leafFrame, swing, type Pix, type RoomDoor, type RoomKit } from './door-leaf';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -160,15 +160,12 @@ export class PaintedDoors {
   /** The room seen through a door of a box `w` x `h`, cut from the kit (boards or flagstones by `?doorfloor=`), or undefined when the kit has none of it, then the plain depth stands. */
   private roomKit(w: number, h: number): RoomKit | undefined {
     const which = new URLSearchParams(window.location.search).get('doorfloor') === 'stone' ? ROOM_CUTS.stone : ROOM_CUTS.boards;
-    const cutFloor = this.cut(which.ref, which.x, which.y, w, FLOOR_DEPTH);
-    const floor = cutFloor && warm(cutFloor, which.warm);
-    const wall = this.cut(ROOM_CUTS.wall.ref, ROOM_CUTS.wall.x, ROOM_CUTS.wall.y, w, h);
-    if (!floor || !wall) return undefined;
-    const o = ROOM_CUTS.object;
-    const obj = this.cut(o.ref, o.x, o.y, o.w, o.h);
-    // the thing stands by the back wall at the far side, its foot on the floor's back edge
-    const object = obj && { ...obj, x: w - REVEAL_COLS - o.w, y: h - 2 - FLOOR_DEPTH - o.h + 2 };
-    return { floor, wall: flattenWall(wall), object };
+    const cutFloor = this.cut(which.ref, which.x, which.y, w, floorRows(h));
+    const warmed = cutFloor && warm(cutFloor, which.warm);
+    const floor = warmed && (which.calm ? calm(warmed) : warmed);
+    const cutWall = this.cut(ROOM_CUTS.wall.ref, ROOM_CUTS.wall.x, ROOM_CUTS.wall.y, w, h);
+    if (!floor || !cutWall) return undefined;
+    return { floor, wall: calm(flattenWall(cutWall)) };
   }
 
   /** a box of a piece's colour (or its normal map) as RGBA, or undefined while the piece has no picture */
