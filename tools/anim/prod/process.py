@@ -82,6 +82,8 @@ def main(argv=None):
     files = [f for i, f in enumerate(files) if i not in drop]
     frames = [gates.load(f) for f in files]
     sfiles = None
+    if a.head_check and not a.src_cells:
+        sys.exit("--head-check needs --src-cells: gate (h) reads n/a without the source cells")
     if a.src_cells:
         sfiles = [f for i, f in enumerate(expand([a.src_cells])) if i not in drop]
         assert len(sfiles) == len(frames), f"--src-cells holds {len(sfiles)} cells for {len(frames)} frames"
