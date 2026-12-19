@@ -4124,7 +4124,7 @@ export class PaintedMount {
    */
   castDensity(key: string): number | undefined {
     if (key.startsWith('painted:objects@') || key.startsWith('painted:wind-low@') || key.startsWith('painted:lip@') || key === WOODS_KEY) return 4;
-    return (key === 'painted:wind' || key.startsWith('painted:wind@')) && !this.hold.has('nocover') ? 4 : undefined;
+    return (key === 'painted:wind' || key.startsWith('painted:wind@') || key.startsWith('painted:clump@')) && !this.hold.has('nocover') ? 4 : undefined;
   }
 
   /** The shadow's keys for the cast pass: one per row whose sun is up (the table's own rows, no second list); `twohours` keeps the standard's four keys (a measure's lever). */
