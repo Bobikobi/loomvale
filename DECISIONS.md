@@ -7155,6 +7155,10 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
 - **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
 - **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
+## 2026-12-19 ✅ The grey ground circle is off by default and her contact shade is aimed 17 L* under the ground (supersedes 2026-12-17 "The ground circle is built"; track #1446)
+- **Owner, 19.12, rain clip:** she lacks the dark round shade the others have; the grey ring was only an option. `circleOf` is now off unless the query asks (`circle=1` or a width); code and tests stay.
+- **Measured** (ground under the feet over its ring, figures hidden, noon / rain / 22:00): her patch was drawn (alpha 0.36) and the disc did not hide it; it was too weak: hers 0.61 / 0.60 / 0.60, the elder's 0.54 / 0.53 / 0.50. `CONTACT_AIM_L` 10.5 to 17: 0.53 / 0.52 / 0.54.
+- **Later option:** a thin ring like the target ring, gentler. **Retry when:** the owner wants a marker under figures again. Model: Claude Sonnet 5.5.
 
 ## 2026-12-19 ✅ Gate (c) has a rule for a fall: `process.py --ends-low` (the manager, from the woman's die x3, track #62)
 - **Found:** the woman's die back, left and front pass a and b and fail c by construction: c holds the first and last frame to the stance (68), and a death ends lying (35, 37 high) or kneeling (53). `--bend` never frees the last frame.
