@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, VIEW_AWAY } from '../src/pixel-compare';
 import { loadBundle } from './helpers/world';
 
 /** a w x h picture of one colour, as a PNG */
@@ -368,5 +368,22 @@ describe('the tweens of a frozen run', () => {
     expect(Math.min(...first.swing)).toBeLessThan(0.32);
     expect(Math.max(...first.swing)).toBeGreaterThan(0.58);
     expect(first.fade).toBe(0);
+  });
+});
+
+describe('the view holds her before the first picture', () => {
+  const away = (player: { x: number; y: number }, stoneHeld = false): string | null => {
+    const world = { stoneHeld, player, cameras: { main: { worldView: { x: 100, y: 50, right: 340, bottom: 185 } } } };
+    return new Function('window', `return ${VIEW_AWAY}`)({ __game: { world } }) as string | null;
+  };
+
+  test('passes when the camera is on her', () => {
+    expect(away({ x: 220, y: 118 })).toBeNull();
+  });
+
+  test('refuses a camera held on a stone, and a view she is not in', () => {
+    expect(away({ x: 220, y: 118 }, true)).toContain('held on a stone');
+    expect(away({ x: 90, y: 118 })).toContain('not in the view');
+    expect(away({ x: 220, y: 200 })).toContain('not in the view');
   });
 });
