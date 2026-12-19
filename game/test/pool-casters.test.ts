@@ -728,6 +728,23 @@ describe('a light the key of a piece leaves out changes no texel of its fill (#1
       expect(kept).toBeGreaterThan(20);
     });
   }
+  test('a lamp with a head on a post (own light, post = true) the key leaves out changes no texel either', () => {
+    const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
+    const fire = light(150, 250);
+    let left = 0;
+    for (let dist = 0; dist <= R + 60; dist += 4) {
+      for (const ang of [0, 1.1, 2.3, 3.14, 4.2, 5.5]) {
+        const lamp = light(Math.round(r.cx + Math.cos(ang) * dist), Math.round(r.foot + Math.sin(ang) * dist), { high: 20 });
+        const key = steadyKeyFor({ all: [fire, lamp], parts: ['F', 'L'], tail: 'g' }, bounds(r));
+        if (key.split('|')[0]!.split(';').includes('L')) continue;
+        left++;
+        const withIt = lightBody(r, readyLights(r, [fire, lamp], true)).share;
+        const without = lightBody(r, readyLights(r, [fire], true)).share;
+        for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) expect(withIt[k]).toBe(without[k]);
+      }
+    }
+    expect(left).toBeGreaterThan(10);
+  });
   test('a lamp with a head keeps its own light on its post: in the key within a quarter tile past its radius', () => {
     const r = rasterCaster(view(W, H, 200, 200), sheet(W, H, dome, inside), 4, 0, 0);
     const lamp = light(r.x + r.w + 1 + R + 8, r.foot, { high: 20 });
