@@ -259,7 +259,7 @@ export function cutClumps(rgba: Uint8ClampedArray, w: number, h: number, n: numb
     let moved = 0;
     let left = 0;
     for (let r = 0; r < h; r++)
-      for (let x = 0; x < sw; x++) if (sub[r * sw + x]) (x >= path[r]! ? moved++ : left++);
+      for (let x = 0; x < sw; x++) if (sub[r * sw + x]) { if (x >= path[r]!) moved++; else left++; }
     // a seam that leaves a clump empty or a speck is no cut: the piece keeps the clumps it has
     if (moved < CLUMP_MIN_PIXELS || left < CLUMP_MIN_PIXELS) break;
     for (let r = 0; r < h; r++)
