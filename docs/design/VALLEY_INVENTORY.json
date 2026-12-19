@@ -1,13 +1,13 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "776 rows (716 with art, 60 n/a): 1 16px, 310 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "773 rows (714 with art, 59 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 310,
+    "rich": 308,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
-    "n/a": 60
+    "n/a": 59
   },
   "by_kind": {
     "camp": {
@@ -68,7 +68,7 @@
     },
     "item": {
       "16px": 0,
-      "rich": 73,
+      "rich": 72,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -76,7 +76,7 @@
     },
     "node": {
       "16px": 0,
-      "rich": 60,
+      "rich": 59,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -128,7 +128,7 @@
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
-      "n/a": 15
+      "n/a": 14
     },
     "restore": {
       "16px": 0,
@@ -5340,16 +5340,6 @@
       "sheet": "content/kit/core/items/herb-tea.png"
     },
     {
-      "id": "core/keystone",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "gathered; core/base-kit:items/stone",
-      "source": "content/core/resources/keystone.json",
-      "sheet": "content/kit/core/items/stone.png"
-    },
-    {
       "id": "core/knapped-pick",
       "kind": "item",
       "where": "carried",
@@ -6038,16 +6028,6 @@
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",
       "source": "content/core/resources/forest-mushrooms.json",
       "sheet": "content/kit/core/props/mushroom_patch.png"
-    },
-    {
-      "id": "core/keystone#0",
-      "kind": "node",
-      "where": "7,7",
-      "state": "rich",
-      "frames": null,
-      "note": "gives core/keystone; core/base-kit:props/rock_small",
-      "source": "content/core/resources/keystone.json",
-      "sheet": "content/kit/core/props/rock_small.png"
     },
     {
       "id": "core/moon-reeds#0",
@@ -7165,18 +7145,8 @@
       "where": "6,7",
       "state": "n/a",
       "frames": null,
-      "note": "investigation, wake pocket core/west-bank",
+      "note": "skill, wake pocket core/west-bank",
       "source": "content/core/quests/first-pickings.json",
-      "sheet": null
-    },
-    {
-      "id": "core/fix-the-bridge",
-      "kind": "quest",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "skill, no giver",
-      "source": "content/core/quests/fix-the-bridge.json",
       "sheet": null
     },
     {
@@ -7305,9 +7275,9 @@
       "where": "8,6 2x2",
       "state": "rich",
       "frames": null,
-      "note": "core/base-kit:tiles/bridge_broken",
+      "note": "core/base-kit:tiles/bridge",
       "source": "content/core/restores/old-bridge.json",
-      "sheet": "content/kit/core/tiles/bridge_broken.png"
+      "sheet": "content/kit/core/tiles/bridge.png"
     },
     {
       "id": "ambience:day",

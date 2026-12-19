@@ -1403,7 +1403,8 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
   const reward = q.reward;
   if (q.giver && reward.rep > 0) s.player.rep[q.giver] = (s.player.rep[q.giver] ?? 0) + reward.rep;
   // the purse hangs under the stone of the place the reward opens: a save that already opened every such place (the bridge was mended before the fire was the way in) took it then
-  const opened = (reward.opens ?? []).length > 0 && (reward.opens ?? []).every((place) => s.player.restored.includes(place));
+  const stones = (reward.opens ?? []).filter((place) => b.restores[place]?.stone?.purse !== undefined);
+  const opened = stones.length > 0 && stones.every((place) => s.player.restored.includes(place));
   if (reward.gold_mg && !opened) {
     s.player.gold += reward.gold_mg;
     s.ledger.minted += reward.gold_mg;

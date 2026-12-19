@@ -125,11 +125,11 @@ describe('D1: the tally of a day', () => {
     expect(s.player.day).toEqual({
       n: 1,
       found: ['core/herb'],
-      built: ['core/old-bridge', 'core/campfire'],
+      built: ['core/campfire'],
       learned: ['core/herb-stew'],
     });
     const { found, built, learned } = s.player.day!;
-    expect([found.length, built.length, learned.length]).toEqual([1, 2, 1]);
+    expect([found.length, built.length, learned.length]).toEqual([1, 1, 1]);
   });
 
   test('counts nothing the wake gave, and nothing twice: the same ids on a later step add no more', () => {
@@ -188,7 +188,7 @@ describe('D1: the tally of a day', () => {
       found: [],
       built: [],
       learned: [],
-      prev: { n: 1, found: ['core/herb'], built: ['core/old-bridge', 'core/campfire'], learned: ['core/herb-stew'] },
+      prev: { n: 1, found: ['core/herb'], built: ['core/campfire'], learned: ['core/herb-stew'] },
     });
   });
 });

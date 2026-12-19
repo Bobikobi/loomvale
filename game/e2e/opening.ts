@@ -1110,8 +1110,6 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.a();
     await me.talkThrough('Build it');
     await me.done('building the fire');
-    await me.idle('the fire');
-    if ((await me.quest('core/first-fire')) !== 'done') throw new Error('first-fire is not done');
     // the fire opens the old bridge's story: the purse lines, then the stone's box with its empty line (the name is cut here, for every start)
     const purseLines = await me.talkThrough();
     await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
@@ -1123,6 +1121,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const cut = await me.talkThrough();
     const mended = [...purseLines, ...cut];
     await me.idle('the bridge story');
+    if ((await me.quest('core/first-fire')) !== 'done') throw new Error('first-fire is not done');
     if (!mended.some((l) => l.includes('You cut Tess into the last line'))) throw new Error(`no cut name "Tess" after the fire: ${mended.join(' / ')}`);
     if (!(await page.eval<boolean>(`__e2e.player().restored.includes('core/old-bridge')`))) throw new Error('the first fire did not open the old bridge');
     const journal = await page.eval<number>('__e2e.player().journal.length');
