@@ -4849,6 +4849,8 @@ export class PaintedMount {
     const view = this.world.cameras.main.worldView;
     const work = this.windWork;
     work.frames++;
+    // the camera's view is refreshed when it renders, so here it is the last frame's: a walk moves it far less than the margin; after a far jump (waking at camp, entering a place)
+    // one old frame of a piece's lean may show before it is set the next, which is accepted
     for (const l of this.leaners) {
       if (l.cover) continue;
       work.listed++;

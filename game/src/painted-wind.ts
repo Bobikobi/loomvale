@@ -127,7 +127,7 @@ export function flatNormals(n: number): Uint8ClampedArray {
 /** A leaning piece's box in world px: left, top, right, bottom (its frames are at most `lean` px wider on each side). */
 export type LeanBox = readonly [number, number, number, number];
 
-/** the margin, world px (4 tiles' worth of walking is far less), a piece keeps swaying beyond the camera's view: a walk or a snap of the camera never shows a frame that was not set */
+/** the margin, world px (2 tiles of 16), a piece keeps swaying beyond the camera's view: a walk moves the camera far less than this; after a far jump of it (waking at camp, entering a place) the view the step reads is still the last frame's, so one old frame of a lean may show, which is accepted */
 export const REACH_MARGIN = 32;
 
 /** The sprite's box from its foot (x centre, y bottom) and its size in sheet px, `art` of them to a world px. */
