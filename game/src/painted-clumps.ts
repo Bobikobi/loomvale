@@ -341,3 +341,63 @@ export function clumpLeanNow(i: number, j: number, fx: number, fy: number, t: nu
 }
 
 export { frontArrival };
+
+/** One bush as the sheet builder takes it: its piece's colour and relief (w x h, rgba) and its cut. */
+export interface ClumpBush {
+  i: number;
+  w: number;
+  h: number;
+  /** the cast pad of its rest frame (painted-wind.ts castPad) */
+  pad: number;
+  colour: Uint8ClampedArray;
+  normal: Uint8ClampedArray;
+  masks: Uint8Array[];
+}
+
+/** A frame of the clump sheet: its name in the texture and its rectangle. */
+export interface ClumpFrame {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Lays the frames of every bush in rows of `wide` px with a px between: a frame `${i}:c${index}` for each combination, `${i}:0` (the same rectangle as the all-rest combination, the
+ * name the rest of painted.ts resets a piece to) and `${i}:r` (the rest frame with the cast pad, which is where the shadow reads the bush). `at[b]` is bush b's first combination's place.
+ */
+export function layoutClumps(bushes: readonly ClumpBush[], wide: number): { frames: ClumpFrame[]; high: number; at: { x: number; y: number }[][] } {
+  const frames: ClumpFrame[] = [];
+  const at: { x: number; y: number }[][] = [];
+  let px = 0;
+  let py = 0;
+  let row = 0;
+  for (const b of bushes) {
+    const fw = b.w + 2 * CLUMP_LEAN;
+    const mine: { x: number; y: number }[] = [];
+    const n = b.masks.length;
+    for (let c = 0; c < comboCount(n); c++) {
+      if (px + fw + 1 > wide) {
+        px = 0;
+        py += row + 1;
+        row = 0;
+      }
+      mine.push({ x: px, y: py });
+      frames.push({ name: `${b.i}:c${c}`, x: px, y: py, w: fw, h: b.h });
+      px += fw + 1;
+      row = Math.max(row, b.h);
+    }
+    const rest = mine[comboIndex(new Array<number>(n).fill(0))]!;
+    frames.push({ name: `${b.i}:0`, x: rest.x, y: rest.y, w: fw, h: b.h });
+    frames.push({ name: `${b.i}:r`, x: rest.x + CLUMP_LEAN - b.pad, y: rest.y, w: b.w + 2 * b.pad, h: b.h });
+    at.push(mine);
+  }
+  return { frames, high: py + row + 1, at };
+}
+
+/** Draws every frame of one bush (the combinations at the places layoutClumps gave it) into the colour and relief sheets. */
+export function paintClumps(b: ClumpBush, places: readonly { x: number; y: number }[], outC: Uint8ClampedArray, outN: Uint8ClampedArray, outW: number): void {
+  const n = b.masks.length;
+  for (let c = 0; c < places.length; c++) clumpCopy(b.colour, b.normal, b.w, 0, 0, b.w, b.h, b.masks, comboLeans(c, n), outC, outN, outW, places[c]!.x, places[c]!.y);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CLUMP_BLEED, CLUMP_LEAN, clumpCopy, clumpCountOf, clumpLag, clumpLeanNow, clumpMasks, comboCount, comboIndex, comboLeans, cutClumps, isLeafy, shiftOf, CLUMP_LAG } from '../src/painted-clumps.js';
+import { CLUMP_BLEED, CLUMP_LEAN, clumpCopy, clumpCountOf, clumpLag, clumpLeanNow, clumpMasks, comboCount, comboIndex, comboLeans, cutClumps, isLeafy, layoutClumps, paintClumps, shiftOf, CLUMP_LAG } from '../src/painted-clumps.js';
 import { leanCopy } from '../src/painted-wind.js';
 import { DEFAULT_WIND } from '../src/wind.js';
 
@@ -159,5 +159,47 @@ describe('the sway', () => {
   });
   test('in a calm every clump stands at rest', () => {
     for (let t = 0; t < 60; t += 0.37) expect(clumpLeanNow(5, 1, 900, 400, t, { ...DEFAULT_WIND, k: 0 })).toBe(0);
+  });
+});
+
+describe('the sheet', () => {
+  const W = 44;
+  const H = 30;
+  const { c, n } = bush(W, H);
+  const cut = cutClumps(c, W, H, 2);
+  const b = { i: 9, w: W, h: H, pad: 1, colour: c, normal: n, masks: clumpMasks(cut, W, H) };
+  const wide = 512;
+  const lay = layoutClumps([b], wide);
+  const outC = new Uint8ClampedArray(wide * lay.high * 4);
+  const outN = new Uint8ClampedArray(wide * lay.high * 4);
+  paintClumps(b, lay.at[0]!, outC, outN, wide);
+  const frame = (name: string) => lay.frames.find((f) => f.name === name)!;
+  test('has a frame for each combination, the rest name and the shadow frame', () => {
+    expect(lay.frames.filter((f) => /^9:c\d+$/.test(f.name)).length).toBe(comboCount(cut.n));
+    expect(frame('9:0')).toEqual({ ...frame(`9:c${comboIndex([0, 0])}`), name: '9:0' });
+    const r = frame('9:r');
+    expect(r.w).toBe(W + 2);
+    expect(r.h).toBe(H);
+  });
+  test('no two frames overlap and all lie in the sheet', () => {
+    const f = lay.frames.filter((x) => /:c\d+$/.test(x.name));
+    for (const a of f) {
+      expect(a.x + a.w).toBeLessThanOrEqual(wide);
+      expect(a.y + a.h).toBeLessThanOrEqual(lay.high);
+    }
+    for (let i = 0; i < f.length; i++)
+      for (let j = i + 1; j < f.length; j++) {
+        const p = f[i]!;
+        const q = f[j]!;
+        expect(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y).toBe(true);
+      }
+  });
+  test('the rest frame is the source pixel for pixel', () => {
+    const f = frame('9:0');
+    for (let r = 0; r < H; r++)
+      for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) {
+        expect(outC[((f.y + r) * wide + f.x + 1 + x) * 4 + k]).toBe(c[(r * W + x) * 4 + k]);
+        expect(outN[((f.y + r) * wide + f.x + 1 + x) * 4 + k]).toBe(n[(r * W + x) * 4 + k]);
+      }
   });
 });
