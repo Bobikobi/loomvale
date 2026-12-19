@@ -79,7 +79,7 @@ import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind } from '../light';
 import { HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, houseWindowLights, lampLights, windowLights, type Lamp, SHAFT, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, shaftAt, tableOf } from '../light';
 import { LightLayer, litWindow, type Light } from '../light-layer';
-import { frameShown, removed } from '../hold-levers';
+import { frameShown, removed, turnSetting } from '../hold-levers';
 import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
@@ -611,7 +611,7 @@ export class WorldScene extends Phaser.Scene {
   /** the standard walk's speed ramp (walkfeel.ts) */
   private readonly ramp = new SpeedRamp();
   /** the pace of the drawn facing's turn (walking.ts `TurnPace`) */
-  private readonly turnPace = new TurnPace();
+  private readonly turnPace = new TurnPace(turnSetting(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'turn-clip'));
   /** the speed a stop began at, art px a second, while the body is letting go of the stick; 0 otherwise (the pose of the stop, `walkFrame`) */
   private stopV0 = 0;
   /** the last frame's time, ms: a stop plans its distance over the frames it has left */

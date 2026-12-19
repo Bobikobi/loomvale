@@ -984,9 +984,26 @@ export function lookGap(a: Facing8, b: Facing8): number {
   return Math.min(d, 8 - d) * 45;
 }
 
-/** Ground speed during a turn that began beyond 90 degrees. `gap` is the remaining angle to the held direction. */
-export function turnSpeedShare(gap: number): number {
-  return gap === 0 ? 1 : 0.2 * (45 / gap); // a fifth of the pace at the last 45-degree step
+export type TurnSetting = 'today' | 'sharp' | 'eased';
+
+const TURN_BRAKE_MS = 80;
+const TURN_RISE_MS = 88;
+const TURN_RISE_LEAD_MS = 40;
+const TURN_MIN_SHARE = 0.05;
+
+function smoothShare(progress: number): number {
+  const t = Math.max(0, Math.min(1, progress));
+  return t * t * (3 - 2 * t);
+}
+
+/** Ground speed for a wide turn. `sinceArrival` is negative while the facing still has time to go. */
+export function turnSpeedShare(setting: TurnSetting, gap: number, sincePress: number, sinceArrival: number, entryShare = 1): number {
+  if (setting === 'today') return 1;
+  if (setting === 'sharp') return gap === 0 ? 1 : 0.2 * (45 / gap);
+  const brake = smoothShare(sincePress / TURN_BRAKE_MS);
+  const low = TURN_MIN_SHARE + (entryShare - TURN_MIN_SHARE) * (1 - brake);
+  const rise = smoothShare((sinceArrival + TURN_RISE_LEAD_MS) / TURN_RISE_MS);
+  return low + (1 - low) * rise;
 }
 
 /** One 45-degree step from `look` toward `target` the short way round; a half turn goes clockwise on the screen. */
@@ -1011,15 +1028,28 @@ export class TurnPace {
   private target: Facing8 | undefined;
   /** the facing this returned last: a different one coming in was set from outside */
   private last: Facing8 | undefined;
-  /** The turn started more than a quarter turn away while walking. Keep the brake through its last step. */
+  /** Keep a moving wide turn active until the ground speed has recovered. */
   private wide = false;
+  private sincePress = 0;
+  private sinceArrival = 0;
+  private entryShare = 1;
   private share = 1;
+
+  constructor(private readonly setting: TurnSetting = 'eased') {}
 
   /** One frame of `ms`: the facing after it. `want` is the way the hands push (undefined when they push nothing), `rest` whether the body stands still. */
   step(look: Facing8, want: Facing8 | undefined, ms: number, rest = false): Facing8 {
     if (this.last !== undefined && look !== this.last) this.reset();
+    if (rest) {
+      this.wide = false;
+      this.share = 1;
+    }
     if (want !== undefined) {
-      if (want !== this.target) this.wide = !rest && want !== look && lookGap(look, want) > 90;
+      if (want !== this.target && (want !== look || this.target !== undefined)) {
+        this.wide = !rest && lookGap(look, want) > 90;
+        this.sincePress = 0;
+        this.entryShare = this.share;
+      }
       this.target = want;
     }
     let next = look;
@@ -1028,17 +1058,24 @@ export class TurnPace {
       const step = rest ? TURN_STEP_REST_MS : TURN_STEP_MS;
       if (this.waited >= step) {
         this.waited -= step;
-        // a long frame does not bank steps: the next one waits its own time
-        if (this.waited >= step) this.waited = 0;
         next = turnToward(look, this.target);
+        // A long frame cannot bank a facing step. On arrival its surplus time can go into the speed recovery.
+        if (next !== this.target && this.waited >= step) this.waited = 0;
       }
     }
-    if (want !== undefined) this.share = this.wide ? turnSpeedShare(lookGap(next, want)) : 1;
-    else if (rest) this.share = 1;
+    if (want !== undefined) {
+      if (this.wide) {
+        const gap = lookGap(next, want);
+        this.sincePress += ms;
+        this.sinceArrival = look === want ? this.sinceArrival + ms : this.waited - (gap / 45) * TURN_STEP_MS;
+        this.share = turnSpeedShare(this.setting, gap, this.sincePress, this.sinceArrival, this.entryShare);
+        if (gap === 0 && this.share === 1) this.wide = false;
+      } else this.share = 1;
+    }
     if (this.target === undefined || next === this.target) {
+      if (want === undefined) this.wide = false;
       this.target = undefined;
       this.waited = 0;
-      this.wide = false;
     }
     return (this.last = next);
   }
@@ -1058,6 +1095,9 @@ export class TurnPace {
     this.target = undefined;
     this.last = undefined;
     this.wide = false;
+    this.sincePress = 0;
+    this.sinceArrival = 0;
+    this.entryShare = 1;
     this.share = 1;
   }
 }

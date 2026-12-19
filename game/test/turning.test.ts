@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'vitest';
 
 import { contactCells, feetDown, soleRows, stopCorrection, stopRemaining } from '../src/foot-track';
-import { ART_PX, EIGHT, type Facing8, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, Walker, driveFor, facing8For, facingFor, lookGap, lookVector, turnToward, turningFacing, turningTo, walkMs } from '../src/walking';
+import { turnSetting } from '../src/hold-levers';
+import { ART_PX, BODY_BOX, EIGHT, FOOT_RADIUS, type Facing8, type TurnSetting, TURN_STEP_MS, TURN_STEP_REST_MS, SECTOR_LEAD_DEG, TurnPace, Walker, driveFor, facing8For, facingFor, lookGap, lookVector, turnSpeedShare, turnToward, turningFacing, turningTo, walkMs } from '../src/walking';
 import { SpeedRamp } from '../src/walkfeel';
 
 /** Runs a held direction for `ms` at `frame` ms a frame, returning the facing after every frame. */
@@ -257,29 +258,35 @@ describe('a slow frame does not stretch the arc of a turn', () => {
   const fullSpeed = (ART_PX * 1000) / stepMs;
 
   /** Measure the maximum distance from the line through the press in the new direction, on open ground. */
-  function arc(from: Facing8, to: Facing8, frame: number, before = false) {
-    const pace = new TurnPace();
+  function arc(from: Facing8, to: Facing8, frame: number, setting?: TurnSetting) {
+    const pace = new TurnPace(setting);
     const body = new Walker();
     const [x0, y0] = [body.x, body.y];
     const input = lookVector(to);
     let look = from;
     let drift = 0;
+    let lastSpeed = fullSpeed;
+    let maxSpeedChange = 0;
     const path: { look: Facing8; x: number; y: number; walked: number }[] = [];
     for (let t = frame; t <= 1200; t += frame) {
       const want = facing8For(input, look);
       const previous = look;
       look = pace.step(look, want, frame);
       expect(lookGap(previous, look)).toBeLessThanOrEqual(45);
-      const share = before ? 1 : pace.groundShare;
+      const share = pace.groundShare;
       const drive = driveFor(look, want, pace.pending, input);
       const ms = walkMs(frame, turningTo(look, want, pace.pending));
       const walked = body.walked;
       body.frame(drive, ms, stepMs / share, () => true);
       // The frame adds actual ground distance to the leg clip's phase.
-      expect(body.walked - walked).toBeCloseTo((fullSpeed * share * ms) / 1000, 7);
+      const distance = body.walked - walked;
+      expect(distance).toBeCloseTo((fullSpeed * share * ms) / 1000, 7);
+      const speed = (distance * 1000) / ms;
+      maxSpeedChange = Math.max(maxSpeedChange, Math.abs(speed - lastSpeed));
+      lastSpeed = speed;
       drift = Math.max(drift, Math.abs((body.x - x0) * input[1] - (body.y - y0) * input[0]));
       path.push({ look, x: body.x, y: body.y, walked: body.walked });
-      if (look === to && share === 1) return { drift, time: t, path };
+      if (look === to && share === 1) return { drift, time: t, path, maxSpeedChange };
     }
     throw new Error(`the turn from ${from} to ${to} never reached full speed`);
   }
@@ -290,8 +297,8 @@ describe('a slow frame does not stretch the arc of a turn', () => {
         const to = EIGHT[(i + direction * steps + EIGHT.length) % EIGHT.length]!;
         const drifts: number[] = [];
         for (const frame of frames) {
-          const before = arc(from, to, frame, true);
-          const after = arc(from, to, frame);
+          const before = arc(from, to, frame, 'today');
+          const after = arc(from, to, frame, 'sharp');
           expect(after.drift).toBeLessThanOrEqual(8);
           expect(after.drift).toBeLessThan(before.drift);
           expect(after.time).toBe(before.time);
@@ -303,6 +310,53 @@ describe('a slow frame does not stretch the arc of a turn', () => {
     }
   });
 
+  test.each([3, 4])('an eased %i-step turn meets the drift and recovery limits from every facing', (steps) => {
+    for (const [i, from] of EIGHT.entries()) {
+      for (const direction of [-1, 1]) {
+        const to = EIGHT[(i + direction * steps + EIGHT.length) % EIGHT.length]!;
+        for (const frame of frames) {
+          const today = arc(from, to, frame, 'today');
+          const sharp = arc(from, to, frame, 'sharp');
+          const eased = arc(from, to, frame);
+          expect(eased.path.slice(0, today.path.length).map(({ look }) => look)).toEqual(today.path.map(({ look }) => look));
+          expect(eased.drift).toBeLessThanOrEqual(8);
+          expect(eased.time - today.time).toBeGreaterThanOrEqual(0);
+          expect(eased.time - today.time).toBeLessThanOrEqual(60);
+          if (frame === 16) expect(eased.maxSpeedChange).toBeLessThan(sharp.maxSpeedChange / 3);
+        }
+      }
+    }
+  });
+
+  test('eased ground speed uses the same curve at equal elapsed times across frame sequences', () => {
+    const sample = (steps: readonly number[]) => {
+      const pace = new TurnPace();
+      let look: Facing8 = 'right';
+      for (const dt of steps) look = pace.step(look, 'left', dt);
+      return pace.groundShare;
+    };
+    const schedules = [
+      [[16, 16, 16], [33, 15]],
+      [[16, 16, 16, 16, 16], [60, 20]],
+      [[60, 60, 60, 60], [33, 33, 33, 33, 33, 33, 33, 9]],
+      [[60, 60, 60, 60, 24], [33, 33, 33, 33, 33, 33, 33, 33]],
+    ] as const;
+    for (const [a, b] of schedules) expect(sample(a)).toBeCloseTo(sample(b), 12);
+    expect(sample([60, 20])).toBe(0.05);
+    expect(sample([60, 60, 60, 60])).toBeGreaterThan(0.05);
+    expect(sample([60, 60, 60, 60, 24])).toBeLessThan(1);
+    expect(sample([60, 60, 60, 60, 48])).toBe(1);
+  });
+
+  test('the clip lever selects the three walks and the player setting is always eased', () => {
+    for (const setting of ['today', 'sharp', 'eased'] as const) {
+      const search = `?hold=noground,turn-${setting}`;
+      expect(turnSetting(search, true)).toBe(setting);
+      expect(turnSetting(search, false)).toBe('eased');
+    }
+    expect(turnSetting('?hold=noground', true)).toBe('eased');
+  });
+
   // Maximum offset sampled on the original turn clock, in the order of `frames` above.
   test.each([
     { steps: 1, originalDrifts: [5.968, 4.103, 0, 0] },
@@ -312,9 +366,10 @@ describe('a slow frame does not stretch the arc of a turn', () => {
       for (const [i, from] of EIGHT.entries()) {
         for (const direction of [-1, 1]) {
           const to = EIGHT[(i + direction * steps + EIGHT.length) % EIGHT.length]!;
-          const before = arc(from, to, frame, true);
+          const before = arc(from, to, frame, 'today');
           const after = arc(from, to, frame);
           expect(after).toEqual(before);
+          expect(arc(from, to, frame, 'sharp')).toEqual(before);
           expect(after.drift).toBeCloseTo(originalDrifts[n]!, 3);
           expect(after.time).toBe(Math.ceil((steps * TURN_STEP_MS) / Math.min(frame, TURN_STEP_MS)) * frame);
         }
@@ -323,7 +378,7 @@ describe('a slow frame does not stretch the arc of a turn', () => {
   });
 
   test('release keeps the brake while the body slows, and a new press picks its own turn', () => {
-    const pace = new TurnPace();
+    const pace = new TurnPace('sharp');
     const ramp = new SpeedRamp();
     ramp.step(lookVector('right'), fullSpeed, 100, fullSpeed);
     let look: Facing8 = 'right';
@@ -350,6 +405,71 @@ describe('a slow frame does not stretch the arc of a turn', () => {
     expect(frame(undefined, 104)).toBeLessThan(stopping);
     expect(frame(undefined, 30)).toBe(0);
     expect(pace.groundShare).toBe(1);
+  });
+
+  test('eased release holds the brake and a new wide press eases from the current share', () => {
+    const pace = new TurnPace();
+    let look = pace.step('right', 'left', 60);
+    look = pace.step(look, 'left', 20);
+    expect(look).toBe('down_right');
+    expect(pace.groundShare).toBe(0.05);
+    look = pace.step(look, undefined, 16);
+    expect(pace.pending).toBe('left');
+    expect(pace.groundShare).toBe(0.05);
+    look = pace.step(look, 'up_left', 16);
+    expect(pace.pending).toBe('up_left');
+    expect(pace.groundShare).toBe(0.05);
+    expect(pace.step(look, undefined, 60, true)).toBe('down');
+    expect(pace.groundShare).toBe(1);
+  });
+
+  test('a lone round foot still gives a way around at the low point of the brake', () => {
+    const body = new Walker();
+    const foot = { x: body.x + 9 + FOOT_RADIUS, y: body.y, r: 9 };
+    const floor = turnSpeedShare('eased', 90, 100, -140);
+    for (let i = 0; i < 5; i++) {
+      body.frame([1, 0], 16, stepMs / floor, () => true, [foot]);
+      expect(body.moving).toBe(true);
+    }
+    for (let i = 0; i < 20; i++) body.frame([1, 0], 16, stepMs, () => true, [foot]);
+    expect(body.x).toBeGreaterThan(foot.x + foot.r);
+  });
+
+  test('the tremble guard leaves a way through a trunk and wall during a brief crawl', () => {
+    const body = new Walker();
+    [body.x, body.y] = [817, 870];
+    const angle = (260 * Math.PI) / 180;
+    const drive = [Math.cos(angle), Math.sin(angle)] as const;
+    const discs = [{ x: 793, y: 803, r: 9 }];
+    const floor = turnSpeedShare('eased', 90, 100, -140);
+    const freeCrawl = (fullSpeed * floor * 16) / 1000;
+    let metTrunk = false;
+    for (let i = 0; i < 60; i++) {
+      const crawling = i >= 24 && i < 32;
+      const walked = body.walked;
+      body.frame(drive, 16, crawling ? stepMs / floor : stepMs, (tx) => tx < 13, discs);
+      if (crawling) {
+        expect(body.moving).toBe(true);
+        metTrunk ||= body.walked - walked < freeCrawl - 0.001;
+      }
+    }
+    expect(metTrunk).toBe(true);
+    expect(body.y).toBeLessThan(750);
+  });
+
+  test('the held-reversal guard releases on unimpeded motion even at a twentieth of pace', () => {
+    const body = new Walker();
+    // Start at the left edge of a closed tile, with the round-contact guard already latched.
+    body.x = ART_PX - BODY_BOX.w / 2;
+    const start = body.x;
+    const drive = [1, 0] as const;
+    const discs = [{ x: -ART_PX, y: body.y, r: 9 }];
+    Object.assign(body, { held: { steer: drive, move: [1, 0], turns: [], spots: [[body.x, body.y]], stalled: true } });
+    const floor = turnSpeedShare('eased', 90, 100, -140);
+    body.frame(drive, 16, stepMs / floor, (tx) => tx === 0, discs);
+    expect(body.x).toBe(start);
+    for (let i = 0; i < 5; i++) body.frame(drive, 16, stepMs / floor, () => true, discs);
+    expect(body.x - start).toBeCloseTo((5 * fullSpeed * floor * 16) / 1000, 8);
   });
 });
 

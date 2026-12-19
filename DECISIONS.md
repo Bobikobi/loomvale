@@ -7201,7 +7201,7 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
 
 ## 2026-12-20 ⏸ She nearly turns on the spot when the press is more than a quarter turn away (reversal-arc)
-- A moving turn begun 135 or 180 degrees away walks at a fifth of pace at the final 45-degree gap and proportionally less at wider gaps. The first frame facing the press walks at full pace if she was already at that gait's speed.
-- The facing keeps its 60 ms steps and one step per frame. Turns begun at 45 or 90 degrees and turns from rest keep the December 13 rule. The legs follow distance walked, and a release eases out from the reduced pace.
-- On open ground the reversal drifts at most 3.35 art px across 16, 33, 60 and 250 ms frames, with full pace returning on the same frame as before. The owner judges the motion on a clip.
+- A moving turn begun 135 or 180 degrees away eases to 5% over 80 ms and back over 88 ms, starting the rise 40 ms before facing arrives. The facing keeps its 60 ms steps, one per frame. Short turns and turns from rest keep the December 13 rule.
+- Legs follow ground distance. Release eases from the current share. The clip build compares develop, sharp and eased.
+- At the light-walk pace, 180-degree drift stays within 2.83 art px across the four tested frame lengths. Full speed returns within 60 ms of the develop walk. At 16 ms, the largest speed change falls from 167.03 to 49.44 art px/s against the sharp brake.
 - **Retry when:** the owner has judged the clip. Model: gpt-6.2-sol (Codex).
