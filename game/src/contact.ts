@@ -138,6 +138,12 @@ export function lstar(r: number, g: number, b: number): number {
   return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
 }
 
+/**
+ * How far under the ring's median L* the band under her feet is aimed (the contact patch, painted.ts CONTACT.aim). 10.5 until 19.12: with the grey ground circle gone it left her patch
+ * at 0.60 of the ground beside it where the elder's shade reads 0.50-0.54 (measured at noon, in rain and at 22:00, DECISIONS 2026-12-19); 17 puts her in his range in all three.
+ */
+export const CONTACT_AIM_L = 17;
+
 export interface ContactAim {
   /** L* the band under the feet should sit below the surrounding ring's median */
   aim: number;

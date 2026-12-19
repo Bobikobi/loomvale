@@ -70,7 +70,7 @@ describe('which colours a sprite may use', () => {
 
 describe('the shared ramps of palette v2 (DECISIONS 2026-10-21)', () => {
   test('every shared ramp is a ramp by the rule: six steps, rising light, moving hue', () => {
-    expect(CORE_RAMPS.length).toBe(14);
+    expect(CORE_RAMPS.length).toBe(15);
     for (const ramp of CORE_RAMPS) {
       expect(ramp.steps, ramp.id).toHaveLength(6);
       expect(rampProblems(ramp), ramp.id).toEqual([]);
@@ -88,13 +88,21 @@ describe('the shared ramps of palette v2 (DECISIONS 2026-10-21)', () => {
     expect(steps('grey')).toEqual(CORE_PALETTE.slice(0, 6));
   });
 
+  test('the bone ramp is the new skeleton\'s bone, grey-green, six steps of its own', () => {
+    const bone = CORE_RAMPS.find((r) => r.id === 'bone');
+    expect(bone?.steps).toEqual(['#353030', '#4e4942', '#696353', '#837c63', '#9c9673', '#b8b286']);
+    expect(rampProblems(bone!)).toEqual([]);
+    expect(warmthOf(bone!.steps[5]!) - warmthOf(bone!.steps[0]!)).toBeGreaterThan(0.03);
+    expect(lightOf(bone!.steps[5]!)).toBeLessThan(lightOf('#fae3c8'));
+  });
+
   test('the 32 stay the 32; naming ramps only adds their new steps', () => {
     expect(CORE_PALETTE).toHaveLength(32);
     expect(paletteWithRamps([])).toEqual(CORE_PALETTE);
     expect(paletteWithRamps(['plum'])).toHaveLength(32 + 4);
     expect(paletteWithRamps(['grey'])).toEqual(CORE_PALETTE);
-    expect(DEEP_PALETTE).toHaveLength(84);
-    expect(new Set(DEEP_PALETTE).size).toBe(84);
+    expect(DEEP_PALETTE).toHaveLength(90);
+    expect(new Set(DEEP_PALETTE).size).toBe(90);
     expect(() => paletteWithRamps(['neon'])).toThrow(/not a shared ramp/);
   });
 });
