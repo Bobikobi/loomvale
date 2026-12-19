@@ -243,11 +243,15 @@ describe('the mends of the 1:1 read (19.12)', () => {
     expect(rows.join('')).toMatch(/^[.sm]+$/);
   });
 
-  test('the day\'s streak is tinted to a mid blue and the tint is gone at night', () => {
+  test('the day\'s streak keeps the night\'s pale tone with a slight cool lean, and the tint is gone at night', () => {
     expect(tintOf(0)).not.toBe(0xffffff);
     expect(tintOf(1)).toBe(0xffffff);
     const lum = (c: number) => 0.299 * (c >> 16) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
     expect(lum(tintOf(0))).toBeLessThan(lum(tintOf(0.5)));
+    // pale, not a saturated blue: every channel of the day's tint is high, the blue the highest
+    const t = tintOf(0);
+    expect(Math.min(t >> 16, (t >> 8) & 255)).toBeGreaterThan(0xd0);
+    expect(t & 255).toBeGreaterThanOrEqual(t >> 16);
     const day = scene();
     play(new PaintedRain(day.s as never, kindAt, () => false), 0, 4000, 1, 0);
     expect(day.images.filter((i) => i.key === STREAK_KEY && i.visible).every((i) => i.tintTopLeft === tintOf(0))).toBe(true);

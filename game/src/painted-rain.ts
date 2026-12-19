@@ -31,10 +31,10 @@ const HEAD_RGB = RAMPS[3]![4]!;
 const NIGHT_ALPHA = 0.67;
 
 /**
- * By day the streak is tinted down to a mid blue, so it keeps its contrast over bright stone, earth and grass (the manager, 19.12: over bright ground the frame nearly read as dry while
- * over dark water it read well); the pale baked colour shows through over dark ground, and at night the tint is gone. Eight steps from the day's tint to white.
+ * By day the streak takes the pale tone of the night's, with a slight cool lean and no saturated blue (the manager, 19.12, after the 1:1 read: a mid blue had almost the cobbles' own
+ * brightness, so only its colour differed). Eight steps from the day's tint to white at night.
  */
-const DAY_TINT = [0x73, 0xb8, 0xe6] as const;
+const DAY_TINT = [0xe4, 0xf1, 0xff] as const;
 const TINT_STEPS = 8;
 export function tintOf(night: number): number {
   const k = Math.round(night * TINT_STEPS) / TINT_STEPS;
