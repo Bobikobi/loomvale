@@ -7083,6 +7083,7 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Chosen:** the plate's bridge is patched whole (the 07.12 pixels moved onto today's plate, the right foot and ring mirrored from the left), `core/old-bridge` tiles are open from the wake, `fix-the-bridge` and the keystone are gone, and the first work is the first tree (level 1 and a skill point in the first minute).
 - **Trigger:** `core/first-fire` has `opens: ["core/old-bridge"]` and the purse; the restore has no inputs, so nothing mends by hand. Saves holding the old quest, the keystone or the restore load (`kernel/test/adapt.test.ts`).
 - **Found:** the bridge's right-end seam was a stub piece in the objects sheet and in `alpha-0-0.bin`, not the ground.
+- **Look:** the owner picked the painted bridge's look on 19.12 (the plate files went to the public store the same day).
 - **Retry when:** the stone should return to a mended bridge. Model: Sonnet 5.5.
 ## 2026-12-19 ✅ A standing caster keeps its draw while its numbers stand; the cast planes' key is no longer built every frame (speed sweep)
 - **Was:** `CastLayer.update` built a text key for every caster in reach each frame, to learn that nothing had moved.
