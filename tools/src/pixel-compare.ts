@@ -22,12 +22,14 @@
  * keeps the two sides of the worst such frame, of the first and of the last differing one.
  * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
+ * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
+ * stays away as a whole from run to run, so one control can miss it: take three on a walk.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
  *
  * Measured floor of `--freeze` (develop ca37f3005 against itself, real GPU, 6 frames): scene a 1 px (its own control reads 3), scene b 0, scene c about 35k px
  * (209k over 6 frames). With the animals pinned and the hour held before the waits (19.12, one build, 6 frames): w and n 0, c about 24.4k px a frame (at most 6 of 255, but
  * for 36 px on her body in one frame). c's rest was the camp's unbuilt parts, left by stopped tweens where the laptop's time had them (TWEEN_PIN says why). Pinned since, c
- * differs from itself on one frame of 6, by 9 to 81 px, and on none of the others (three runs): use `--control` there. Scene b's own control once read 43 px.
+ * differs from itself on one or two frames of 6, by 9 to 171 px, and on none of the others (five runs): use `--control` there. Scene b's own control once read 43 px.
  * Known leftover: in scene w, after the camera is thrown a screen aside for one frame (a patched run, not a scene of this tool), a wood's shade edge differs by 66 to 102 px
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
