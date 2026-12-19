@@ -466,6 +466,10 @@ export class FreeWalk {
       else await this.tapTurn(dir, what);
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
+      // she stands before the way back is asked: from a walk, a 180-degree reversal is the game's own arc (the body follows the drawn facing round
+      // while it turns), and the arc ended on the tile facing the way it left (bridge-whole phone runs, 19.12: 5,8 "facing right" and 5,9 "facing
+      // left" three tries in a row, each try the same arc); from rest the facing arrives first and the walk back is straight
+      await this.page.waitFor('!window.__game.world.body.moving', `her to stand on the tile behind for ${what}`, 3000, false).catch(() => undefined);
       await this.holdTo(tile, `the tile facing ${what}`);
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
