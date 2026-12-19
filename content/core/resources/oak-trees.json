@@ -16,7 +16,7 @@
       "tier": 1,
       "sprite": "core/base-kit:items/log",
       "weight": 3,
-      "size": [1, 2]
+      "size": [2, 4]
     }
   ],
   "node": {
