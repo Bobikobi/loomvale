@@ -25,15 +25,17 @@ describe('feel:split plans', () => {
     expect(LEVERS.map((l) => l.id)).not.toContain('nothreads');
     expect(LEVERS.map((l) => l.id)).not.toContain('wind');
   });
-  it('the layers plan takes each covering layer off alone at noon and at the camp, with a base each round', () => {
-    const jobs = jobsOf('layers', 1);
-    expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual([
-      ...['base', 'hold=noground', 'hold=nowalls', 'hold=nopoolpasses', 'hold=nofootrow', 'hold=nopools', 'hold=nowater', 'hold=nofog', 'hold=fogflat'].map((v) => `town-noon/${v}`),
-      ...['base', 'hold=noground', 'hold=nowalls', 'hold=nopoolpasses', 'hold=nofootrow', 'hold=nopools', 'hold=nowater', 'hold=nofog', 'hold=fogflat'].map((v) => `camp-night/${v}`),
-    ]);
+  it('layers part 1 takes the deciding levers off alone at the camp, the meadow and the town, a base in every round', () => {
+    const one = ['base', 'hold=nowalls', 'hold=nofootrow', 'hold=nopools', 'hold=noground'];
+    const jobs = jobsOf('layers1', 1);
+    expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual(['camp-night', 'meadow-wind', 'town-noon'].flatMap((s) => one.map((v) => `${s}/${v}`)));
+    expect(jobsOf('layers1', 3)).toHaveLength(45);
     expect(jobs.find((j) => j.variant.id === 'hold=nopools')?.variant.query).toBe('&hold=nopools');
-    expect(jobs).toHaveLength(18);
-    expect(jobsOf('layers', 3)).toHaveLength(54);
+  });
+  it('layers part 2 carries fogflat first, then the pool passes, the water and the fog, at the camp and in town', () => {
+    const jobs = jobsOf('layers2', 1);
+    expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual(['camp-night', 'town-noon'].flatMap((s) => ['base', 'hold=fogflat', 'hold=nopoolpasses', 'hold=nowater', 'hold=nofog'].map((v) => `${s}/${v}`)));
+    expect(jobsOf('layers2', 3)).toHaveLength(30);
     expect(jobsOf('checks', 1).map((j) => j.variant.id)).toEqual(['base', 'hold=noframe', 'hold=nohourshade']);
   });
   it('--scenes and --variants narrow a plan; a variant limited to scenes keeps to them', () => {
@@ -55,7 +57,8 @@ describe('feel:split plans', () => {
   it('parseArgs refuses unknown words and a bad run count', () => {
     expect(typeof parseArgs(['--nope'])).toBe('string');
     expect(typeof parseArgs(['--plan', 'x'])).toBe('string');
-    expect(parseArgs(['--plan', 'layers'])).toMatchObject({ plan: 'layers' });
+    expect(parseArgs(['--plan', 'layers1'])).toMatchObject({ plan: 'layers1' });
+    expect(typeof parseArgs(['--plan', 'layers'])).toBe('string');
     expect(typeof parseArgs(['--runs', '0'])).toBe('string');
     expect(typeof parseArgs(['--clock', 'x'])).toBe('string');
     expect(parseArgs(['--clock', '1000'])).toMatchObject({ clock: 1000 });

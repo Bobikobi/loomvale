@@ -48,7 +48,7 @@ function started(bag: Record<string, number>, bundle = b): State {
   r.state.player.attrs.might = 100;
   r.state.player.restored = ['core/old-bridge'];
   // the bridge's quest pays on its own once the bridge stands; done here so a sale pays only the sale
-  r.state.player.quests['core/fix-the-bridge'] = 'done';
+  r.state.player.quests['core/first-fire'] = 'done';
   Object.assign(r.state.player.bag, bag);
   return r.state;
 }

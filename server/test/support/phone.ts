@@ -21,7 +21,7 @@ import {
   type State,
   type Tile,
   applyStatePatch,
-  findSlot,
+  campTile,
   newState,
   npcTile,
   salePrice,
@@ -260,8 +260,8 @@ function required<T>(value: T | undefined, message: string): T {
 }
 
 /**
- * Play one start's opening through the wire: the start, its own task, the keystone, the bridge's
- * reward, one felled oak, and at the stall one payment and one sale. Every request is a phone's, in a
+ * Play one start's opening through the wire: the start, its own task, one felled oak, the first fire
+ * (the bridge's mist and purse come with it), and at the stall one payment and one sale. Every request is a phone's, in a
  * phone's order, so the log it leaves is a log the server accepted.
  *
  * The last action is a look into a hollow log: the draws under its rows decide what the day shows. It comes
@@ -278,16 +278,15 @@ export async function playOpening(wire: Player, start: Start): Promise<PlayedRun
   else await wire.dig(own);
   if (wire.state.player.quests[start.own] !== 'done') throw new Error(`${start.own} is not done after its own task.`);
 
-  const [keystone] = required(instancesOf(bundle, 'core/keystone')[0], 'The map has no keystone.');
-  await wire.gather(keystone);
-  const bridge = required(findSlot(bundle.map, 'core/old-bridge'), 'The bridge slot is missing.');
-  await wire.walkNear(bridge);
-  await wire.act({ t: 'restore', restore: 'core/old-bridge', at: wire.state.player.at });
-
   const oaks = instancesOf(bundle, 'core/oak-trees');
   const [oak] = required(oaks[0], 'The map has no oak.');
   await wire.gather(oak);
   if ((wire.state.player.bag['core/log'] ?? 0) < 1) throw new Error('The oak gave no log.');
+
+  const fire = required(campTile(bundle, 'fire'), 'The map has no fire spot.');
+  await wire.walkNear({ x: fire[0], y: fire[1], w: 1, h: 1 });
+  await wire.act({ t: 'build', camp: 'core/campfire', at: wire.state.player.at });
+  if (wire.state.player.quests['core/first-fire'] !== 'done') throw new Error('The first fire did not close its task.');
 
   const trader = required(npcTile(bundle, 'core/trader'), 'The trader is missing.');
   await wire.walkNear({ x: trader[0], y: trader[1], w: 1, h: 1 });

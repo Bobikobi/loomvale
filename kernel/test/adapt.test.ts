@@ -37,6 +37,28 @@ describe('adaptState', () => {
     expect(played.ok ? '' : played.error).not.toBe('This save belongs to different game content.');
   });
 
+  test.each([
+    ['mended with the keystone', { 'core/fix-the-bridge': 'done' }, ['core/old-bridge']],
+    ['still holding the keystone task', { 'core/fix-the-bridge': 'active' }, []],
+  ])('a save from before the whole bridge, %s, loads and the opening goes on', (_label, quests, restored) => {
+    const saved = olderWorld();
+    Object.assign(saved.player.quests, quests);
+    saved.player.bag['core/keystone'] = 1;
+    saved.player.restored = restored;
+    const adapted = adaptState(b, saved)!;
+    expect(adapted).toBeDefined();
+    // the quest and the stone left the content: nothing of them is kept, and nothing asks for them
+    expect(adapted.player.quests['core/fix-the-bridge']).toBeUndefined();
+    expect(adapted.player.bag['core/keystone']).toBeUndefined();
+    expect(b.quests['core/fix-the-bridge']).toBeUndefined();
+    expect(b.resources['core/keystone']).toBeUndefined();
+    // a mended bridge stays mended; an unmended one is opened by the first fire's reward, as for a new character
+    expect(adapted.player.restored).toEqual(restored);
+    expect(b.quests['core/first-fire']!.reward.opens).toContain('core/old-bridge');
+    const played = step(b, adapted, { t: 'eat', item: 'core/berry' }, adapted.tick + 1);
+    expect(played.ok ? '' : played.error).not.toBe('This save belongs to different game content.');
+  });
+
   test('is pure: the saved state is left as it was', () => {
     const saved = olderWorld();
     const before = serialize(saved);
