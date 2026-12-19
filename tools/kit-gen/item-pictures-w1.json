@@ -1,0 +1,136 @@
+{
+ "note": "Item pictures wave 1 (public #1532): the six an owner holds in the first hour, redrawn so each shows the item it names. Codex route, one item a call.",
+ "entries": [
+  {
+   "name": "hare_hide",
+   "ref": "items/woven-reed-coat",
+   "what": "raw hare hide, one flat skinned pelt of an animal lying on the ground",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood",
+    "linen"
+   ],
+   "detail": "an irregular oval pelt, wider than tall, fur side up in brown and tan with a lighter belly, ragged cut edges, four short stubby leg flaps at the corners and a small head flap, NOT a coat, NOT a garment, no sleeves, no collar, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/reed-sandals.png",
+    "content/kit/core/items/frame-pack.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "hare-hide"
+  },
+  {
+   "name": "raw_meat",
+   "ref": "items/berry",
+   "what": "raw cut of deer meat on the bone",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "red",
+    "skin",
+    "linen"
+   ],
+   "detail": "a rounded red-pink haunch with a pale bone end, a strip of white fat, a wet highlight, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/stone-idol.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "raw-meat"
+  },
+  {
+   "name": "old_coin",
+   "ref": "items/stone-idol",
+   "what": "one old thick coin seen a little from the side",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "fire",
+    "wood"
+   ],
+   "detail": "worn dull gold, a raised rim, the face a rubbed relief nobody can read: no letters, no sun, no symbol, just worn bumps, a bright edge highlight",
+   "style_refs": [
+    "content/kit/core/items/stone-idol.png",
+    "content/kit/core/items/satchel.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "old-coin"
+  },
+  {
+   "name": "pottery_shard",
+   "ref": "items/stone",
+   "what": "broken curved piece of a clay pot",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "bark",
+    "wood"
+   ],
+   "detail": "terracotta clay, a curved wall with its thickness visible at a rough broken edge, a dark painted band along the outside, a chipped corner, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/stone-idol.png",
+    "content/kit/core/items/reed-hat.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "pottery-shard"
+  },
+  {
+   "name": "trowel",
+   "ref": "items/walking-staff",
+   "what": "small hand digging trowel, handmade",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "wood",
+    "rust"
+   ],
+   "detail": "a pointed dark iron blade with a little rust and a worn edge, a short wooden handle bound with cord, lying diagonally, no plastic and no mirror shine",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/stone-idol.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "trowel"
+  },
+  {
+   "name": "herb_stew",
+   "ref": "items/reed-hat",
+   "what": "clay bowl full of green stew",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "bark",
+    "green"
+   ],
+   "detail": "a round hand-made clay bowl, thick green stew with leaf bits filling it, a little steam, a wooden spoon resting on the rim",
+   "style_refs": [
+    "content/kit/core/items/satchel.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "herb-stew"
+  }
+ ]
+}
