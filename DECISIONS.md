@@ -7048,6 +7048,12 @@ On the 1200-leg sweep (face shove as base) the mend that picks the way round a t
 - **Result:** parity holds: town 22:30, 749 fills, 1.97 M texels, max diff 1, 0 over 2; camp 22:30 max diff 0; GPU-only texels equal the covers less their rim (174,375). Speed fails: caster time per frame, town 18.3 ms CPU against 40.0 GPU, camp 5.3 against 36.7.
 - **Why (proven):** `readPixels` waits for the GPU, about 4-5 ms a body. The spike's earlier "13.1 / 17.7 ms" was timed before the readback.
 - **Retry when:** the light is drawn in the game's own WebGL2 context with no readback (the manager's ruling: B1 the context, B2 the draw). A light read a frame late is a look change, not taken. Opus 5.5.
+
+## 2026-12-18 ❌ The night listing kept for change (query, covers, body keys) gains under 0.5 ms at camp and is dropped (public #1397)
+- **Tried:** parse the page query once, read each cover sprite once a pass, reuse body key strings; counters camp standing per frame: key strings 61 to 8, cover sprite reads 14,654 to 908, query parses 1 to 0 (getBounds and coversOf calls do not fall).
+- **Result:** camp standing `placeLantern` p50 5.3 to 5.1 ms (median of 3, before-runs 2.9-6.6), under the 0.5 ms bar; walking unchanged. The torch lane's cover memo (#1383) had already taken most of it; the pool's pixel fill (about 3 of 5.6 ms) redraws on about 90% of night frames and is the cost.
+- **Dropped too:** the pool early exit (the key changes by animation). Grass cover keys in `painted*.ts` stay uncounted.
+- **Retry when:** the pool redraws on far fewer frames. Tag `attempt/2026-12-night-on-change`. Model: Sonnet 5.5.
 ## 2026-12-18 ✅ The torch's sheet copies and their normal maps are made in a worker; the torch may not become the player's default before this lands (track #1204)
 - **Measured:** the copies' map reads held the main thread 10-32 ms a step, 7.8 s over 23 sheets; the woods-torch-night frame:gate against d47657256 (no torch) gave p90 33.4 -> 49.9 ms. With the worker: p90 33.4 -> 33.4, p99 50.0 -> 50.1 (allowed +2.0), copies equal to the main thread's byte for byte (15 human sheets).
 - **Chosen:** one worker fetches the six pictures and draws copy and map by the same steps (`torch-compose.ts`); the page lays the bytes a row a step. A cover's alpha is cut from the sheet's alpha already read. Without a worker, today's steps (`hold=notorchworker`).
