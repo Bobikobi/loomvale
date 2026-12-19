@@ -22,6 +22,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
+import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, flatFog } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
@@ -712,6 +713,9 @@ void main () {
   gl_FragColor = vec4(col * a, 1.0);
 }`;
 
+/** The lit fog's noise: its three layers summed into `f`, twelve reads of the noise tile a pixel (the line `hold=fogflat` takes out). */
+const FOG_LIT_NOISE = FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ');
+
 /**
  * The lit fog (round 12; order v11, 19.11: the sky's light, not the ground's). A program of its own, so the shipped fog above keeps its source and its pixels. It brightens a pixel toward the sky of the hour
  * (uSky, fogform.ts fogSkyOf: bright, most of the chroma taken out), the same over water and over land, by the land's own density (thick far, thin near), the banks' noise, and the land's form: it lies over water
@@ -765,7 +769,7 @@ void main () {
   vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
   vec2 X = vec2(${DEFAULT_WIND.y}, ${DEFAULT_WIND.x});
   float f = 0.0;
-  ${FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ')}
+  ${FOG_LIT_NOISE}
   float banks = smoothstep(uBank.x, uBank.y, f);
   float open = smoothstep(uClear, uClear + uRing, length(p - uWalker) / 64.0);
   // the mask is a canvas texture like the wall field, read the same way (a flip here stood every tall piece's mask upside down about the quad's middle, private #44)
@@ -1523,6 +1527,13 @@ export class PaintedMount {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
       if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
     });
+    if (this.hold.has(ROWS_LEVER)) {
+      const rows = new FootRows(STRIP_DEPTH_MIN, STRIP_DEPTH_MAX);
+      const step = (): void => rows.step(w.children.list as unknown as Parameters<FootRows['step']>[0], w.cameras.main.id);
+      w.events.on(Phaser.Scenes.Events.PRE_RENDER, step);
+      // one walk of the list a frame, however often the scene is started again: the lever is there to be measured
+      w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => w.events.off(Phaser.Scenes.Events.PRE_RENDER, step));
+    }
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
@@ -2617,10 +2628,11 @@ export class PaintedMount {
     const [fx, fy] = this.fogAt!;
     const unit = [r.x / width, (height - r.y - r.h) / height, r.w / width, r.h / height];
     const form = FOG_FORM;
+    const flat = this.hold.has(FOG_FLAT_LEVER);
     return (w.add.shader(
       {
-        name: 'painted-fog-lit',
-        fragmentSource: FOG_LIT_FS,
+        name: flat ? 'painted-fog-lit-flat' : 'painted-fog-lit',
+        fragmentSource: flat ? flatFog(FOG_LIT_FS, FOG_LIT_NOISE) : FOG_LIT_FS,
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           ['uNoise', 'uMask', 'uWall', 'uPlate'].forEach((u, i) => set(u, i));
           set('uSize', [width, height]);
