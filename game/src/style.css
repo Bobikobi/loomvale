@@ -1447,7 +1447,8 @@ body {
   opacity: 1;
 }
 
-.panel header .btn.close {
+.panel header .btn.close,
+.window-menu .btn.close {
   position: absolute;
   z-index: 4;
   right: 8px;
@@ -1464,14 +1465,24 @@ body {
   box-shadow: var(--ui-metal-bevel);
 }
 
+/* in the window strip the cross is a flex item at the right end, not placed over a header */
+.window-menu .btn.close {
+  position: static;
+  margin-left: auto;
+  flex: none;
+}
+
 /* the word stays "Close" for a screen reader and a test; the eye reads the cross */
-.panel header .btn.close::before {
+.panel header .btn.close::before,
+.window-menu .btn.close::before {
   content: '\00d7';
   font: 400 var(--ui-big) / 1 var(--font);
 }
 
 .panel header .btn.close:hover,
-.panel header .btn.close:focus-visible {
+.panel header .btn.close:focus-visible,
+.window-menu .btn.close:hover,
+.window-menu .btn.close:focus-visible {
   background: var(--ui-gold-5);
   color: var(--ui-well);
   text-shadow: var(--ui-cast-lettering);
@@ -2909,6 +2920,7 @@ body {
 .touch-on .ui-btn,
 .touch-on .btn.tab,
 .touch-on .panel header .btn.close,
+.touch-on .window-menu .btn.close,
 .touch-on .btn.plus,
 .touch-on :is(.panel, .dialog, .title-box) .btn:not(.tab, .option),
 .touch-on .window-entry,
@@ -2923,7 +2935,8 @@ body {
   min-width: 48px;
 }
 
-.touch-on .panel header .btn.close {
+.touch-on .panel header .btn.close,
+.touch-on .window-menu .btn.close {
   width: 48px;
   height: 48px;
 }

@@ -6,7 +6,7 @@
  *   pnpm e2e:group --list                          (the groups as JSON: CI's matrix is read from here)
  *
  * CI plays each group in its own job, side by side (.github/workflows/ci.yml), so the run takes as long as
- * its longest group, the phone opening, and not the sum. A group that serves the 3D door says so (build3d), and
+ * its longest group. A group that serves the 3D door says so (build3d), and
  * only its job builds game/dist-3d. With --retry a script that fails is played once
  * more on its own, and the screenshots of its first attempt move to <out-dir>-attempt1/<entry>, so a flake
  * costs one script and stays countable; a script that fails twice fails the group, after the rest of it ran.
@@ -54,21 +54,31 @@ const plain = (script: string): Entry => ({ name: script, script });
 // balanced by the times of run 41084544483 (30.10): the phone opening alone is 550 s, the desktop and slid-bank
 // openings 150 s, and each of the other groups 120-200 s. A group is a job, and the jobs run side by side.
 const GROUPS: Record<string, Group> = {
-  'opening-phone': { entries: [{ name: 'opening-phone', script: 'opening', env: { E2E_ONLY: 'phone' } }], minutes: 30 },
+  // run 50468333644 (19.12): phone opening job 105 s with setup, plus shop-stock (90 s) and shop-interior (79 s): about 274 s
+  'opening-phone-and-shop-rooms': {
+    entries: [{ name: 'opening-phone', script: 'opening', env: { E2E_ONLY: 'phone' } }, plain('shop-stock'), plain('shop-interior')],
+    minutes: 14,
+  },
   // every other opening run, so a run added to opening.ts is played here without a change to this file
-  'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 11 },
-  // landscape plays the 2D game on a phone turned sideways, so it rides with the HUD's scripts, not the 3D door's
-  'night-and-hud': { entries: ['stealth', 'tending', 'hud', 'tree', 'landscape', 'controls', 'sea', 'clips'].map(plain), minutes: 19 },
+  // green 4.6-5.2 min on three runs of 19.12 (job time, setup included): 16 is about three times, room for one retry
+  'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 16 },
+  // run 50468333644 (19.12): 418 s with setup, less tree (225 s): about 193 s
+  'stealth-hud-landscape': { entries: ['stealth', 'hud', 'landscape'].map(plain), minutes: 10 },
+  // 511 s with tending and controls (128 s of it), so about 383 s alone: 19 minutes is about three times
+  'sea-and-clips': { entries: ['sea', 'clips'].map(plain), minutes: 19 },
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
-  '3d-and-load': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
+  // 132 s with load and camera, plus tending (97 s) and controls (31 s): about 260 s, so 14 minutes is about three times
+  'load-camera-tending-controls': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera', 'tending', 'controls'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
   // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), and the pack a fall leaves (#922): three short scripts
   'jump-phone': { entries: ['jump', 'wildlife', 'pack'].map(plain), minutes: 14 },
   // the loose stones on a phone on its side: lift, throw, bounce, pile, carry
   'stones-phone': { entries: ['stones', 'handskill'].map(plain), minutes: 20 },
-  // the first effects on a phone on its side: a spark, a starburst, dust on a landing, the camp fire's loop; and the GPU body light lit as the CPU fill (gpu-parity, under a minute)
-  'effects-phone': { entries: ['effects', 'gpu-parity'].map(plain), minutes: 9 },
-  'map-and-shop': { entries: ['map', 'shop', 'fishing', 'bagwin'].map(plain), minutes: 12 },
-  'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 10 },
+  // run 50468333644 (19.12): phone effects and GPU parity job 60 s with setup, plus tree (225 s): about 285 s
+  'effects-phone-gpu-parity-tree': { entries: ['effects', 'gpu-parity', 'tree'].map(plain), minutes: 15 },
+  // green 3 min 50 s to 6 min 3 s on eight pull requests (19.12), so one retry did not fit in 10 (cut on #1479); 18 is about three times the slowest
+  'map-and-shop': { entries: ['map', 'shop', 'fishing', 'bagwin'].map(plain), minutes: 22 },
+  // run 50468333644 (19.12): sign-in 261 s, plus about 52 s of setup (482 s less 90 s, 79 s and 261 s): about 313 s
+  signin: { entries: [plain('signin')], minutes: 16 },
 };
 
 /**
@@ -77,14 +87,23 @@ const GROUPS: Record<string, Group> = {
  */
 const WARP: Record<string, number> = { opening: 4, sea: 4, jump: 4, pack: 4 };
 
-/** Throws when a script is in no group or a plain script is in two: CI would skip it or play it twice. */
+/** Checks the CI partition, including the two complementary opening runs. */
 function checkGroups(): void {
-  const plays = Object.values(GROUPS).flatMap((g) => g.entries.filter((e) => e.script !== 'opening').map((e) => e.script));
+  const entries = Object.values(GROUPS).flatMap((g) => g.entries);
+  const opening = entries.filter((e) => e.script === 'opening');
+  if (opening.length !== 2
+    || !opening.some((e) => e.env?.E2E_ONLY === 'phone' && !e.env.E2E_SKIP)
+    || !opening.some((e) => e.env?.E2E_SKIP === 'phone' && !e.env.E2E_ONLY)) {
+    throw new Error('e2e groups: opening needs one phone run and one run that skips phone');
+  }
+
+  const plays = entries.filter((e) => e.script !== 'opening').map((e) => e.script);
+  const expected = ALL.filter((s) => s !== 'opening' && (DOOR_3D_IN_CI || s !== 'play3d'));
   const twice = plays.filter((s, i) => plays.indexOf(s) !== i);
-  const missing = ALL.filter((s) => s !== 'opening' && !plays.includes(s) && (DOOR_3D_IN_CI || s !== 'play3d'));
-  const unknown = plays.filter((s) => !ALL.includes(s));
+  const missing = expected.filter((s) => !plays.includes(s));
+  const unknown = plays.filter((s) => !expected.includes(s));
   if (twice.length + missing.length + unknown.length > 0) {
-    throw new Error(`e2e groups: in two groups [${twice.join(', ')}], in none [${missing.join(', ')}], not in ALL [${unknown.join(', ')}]`);
+    throw new Error(`e2e groups: in two groups [${twice.join(', ')}], in none [${missing.join(', ')}], unexpected [${unknown.join(', ')}]`);
   }
 }
 
@@ -186,13 +205,18 @@ function playGroup(name: string, entries: Entry[], out: string | undefined, retr
   return failed.length === 0;
 }
 
-function main(): void {
+export function listGroups(): { group: string; minutes: number; build3d: boolean }[] {
   checkGroups();
+  return Object.entries(GROUPS).map(([group, g]) => ({ group, minutes: g.minutes, build3d: g.build3d === true }));
+}
+
+function main(): void {
   const args = process.argv.slice(2);
   if (args.includes('--list')) {
-    console.log(JSON.stringify(Object.entries(GROUPS).map(([group, g]) => ({ group, minutes: g.minutes, build3d: g.build3d === true }))));
+    console.log(JSON.stringify(listGroups()));
     return;
   }
+  checkGroups();
   const retry = args.includes('--retry');
   const [name, outArg] = args.filter((a) => !a.startsWith('--'));
   // a retry needs a folder of its own per script, to move aside when it fails
