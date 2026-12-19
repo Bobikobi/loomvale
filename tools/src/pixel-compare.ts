@@ -470,9 +470,6 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     }
     if (freeze?.clock && process.env.PC_TICK) await page.eval(`(window.__tick = ${Number(process.env.PC_TICK)}, 1)`);
     await page.eval(freeze?.clock ? FROZEN_CLOCK : STEPPED_CLOCK);
-    // two pictures of the wrong place are equal too: the view must hold her before the first one is taken
-    const away = await page.eval<string | null>(VIEW_AWAY);
-    if (away) throw new PixelRunError(`scene ${scene.id}: ${away}`);
     const dt = 1000 / FPS;
     // a frozen run grows the ahead-ring of the grass in virtual time too, so it warms up longer
     for (let i = 0; i < (freeze?.clock ? FROZEN_WARMUP_STEPS : WARMUP_STEPS); i++) {
@@ -487,6 +484,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
     const out: Buffer[] = [];
     const body = (): Promise<[number, number]> => page.eval<[number, number]>(`[window.__game.world.body.x / ${ART_PX}, window.__game.world.body.y / ${ART_PX}]`);
+    // two pictures of the wrong place are equal too: the view must hold her before the first one and after the last (a late box can still take the camera)
+    const holdsHer = async (when: string): Promise<void> => {
+      const away = await page.eval<string | null>(VIEW_AWAY);
+      if (away) throw new PixelRunError(`scene ${scene.id}, ${when}: ${away}`);
+    };
+    await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
@@ -494,6 +497,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
     }
+    await holdsHer('after the last picture');
     if (from) {
       const to = await body();
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
