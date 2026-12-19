@@ -160,8 +160,11 @@ export async function playOpening(bundle: Bundle, player: Player, start: Start):
  * This is the first expedition `develop` has content for: `bundle.expeditions` is empty, since the night
  * ruins of NEXT 14b are not built. The outing is its own step so the real one joins here.
  */
-/** The places the outing wants free before it sets out: one per dig it means to make. */
-const OUTING_ROOM = 4;
+/**
+ * The cells the outing wants free before it sets out: one old cell per dig it means to make, four small cells each (the cells were halved,
+ * DECISIONS.md 2026-12-19, so the same room is 16 of them; the finds are small, a coin takes one).
+ */
+const OUTING_ROOM = 16;
 
 export async function playFirstOuting(bundle: Bundle, player: Player): Promise<{ digs: number }> {
   const elder = at(one(npcTile(bundle, 'core/elder'), 'The elder has no tile.'));
