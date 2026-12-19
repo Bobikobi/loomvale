@@ -7117,8 +7117,8 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Retry when:** `hold=nofog` less `hold=fogflat` (the fog without its noise) reads 1.5 Mcycles or more at camp-night. Model: Opus 5.5.
 ## 2026-12-19 ✅ The lit fog works out its noise only where it can show (speed sweep)
 - **Was:** 12 of the fog shader's 15 texture reads a pixel, over the whole view, also where the result is multiplied by 0: from 10:30 to 13:00 the valley's fog density is 0 and at other foggy hours the clearing round her is 22% of the view.
-- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way in the same build.
-- **Same picture:** `fog-skip.test.ts`, and `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk; camp at night 63 px on one frame, as its controls. **Saves**, timed 19.12 at noon: 0.81 Mcycles a frame in town, about 6%; nothing shown in the meadow.
+- **Now:** the noise stands under `if (grad * open > 0.0)`; `hold=fullnoise` is the old way.
+- **Same picture:** `fog-skip.test.ts`, and `pixel:compare` against `fullnoise`: 0 px on five stills and a 75-frame walk; camp at night 63 px on one frame, as its controls. **Saves**, timed 19.12 at noon: 0.81 Mcycles a frame in town, about 6%; none shown in the meadow.
 - **Retry when:** the fog gets a density at noon: then only the clearing is saved. Model: Opus 5.5.
 ## 2026-12-19 ✅ A quad that draws nothing still darkens under ADD: Phaser 4.2.1 blends ADD as (ONE, DST_ALPHA) (still water, #1484)
 - **Found:** town night, the still water cut to its wet rectangles against the whole-unit quads: 43 px (at most 5 levels) at the frame's last columns. The old whole quad of a dry cell, `vec4(0)`, gives `0 + dst * dstAlpha`; where the framebuffer alpha is under 1 it darkens. With `hold=nowater` in both, 0 px; hiding only that unit's lights quad, 0 px.
