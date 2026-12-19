@@ -371,6 +371,8 @@ interface Switch {
   destroy(): unknown;
 }
 
+const NO_LIGHTS: readonly { x: number; y: number; radius: number; strength: number }[] = [];
+
 interface Local {
   emitter: Switch;
   rect: Phaser.Geom.Rectangle;
@@ -3345,6 +3347,26 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * The rain the painted page draws smooth (painted-rain.ts): the day's share of the decided look, 0 on a dry day, in a room and with motion off (as the classic
+   * door's emitters, `buildRain`, which stay cut on that page).
+   */
+  rainAir(): number {
+    return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
+  }
+
+  /** The night pool's lights as it laid them last frame, none by day: a streak of rain that falls near one is lit by it (painted-rain.ts). */
+  rainLights(): readonly { x: number; y: number; radius: number; strength: number }[] {
+    return this.pool?.lastLights ?? NO_LIGHTS;
+  }
+
+  /** What a drop leaves where it lands at a world point: the mark of the ground's tag (`LANDING`), none where the ground takes none or off the map. */
+  rainKindAt(x: number, y: number): Landing | undefined {
+    const m = this.b.map;
+    const tag = m.legend[m.ground[Math.floor(y / T)]?.[Math.floor(x / T)] ?? '']?.tag;
+    return tag === undefined ? undefined : LANDING[tag];
+  }
+
+  /**
    * What the painted page's smooth air rises from now (painted-air.ts), at the points the classic door's emitters stand: the tended fires' smoke,
    * embers and pops, the built camp fire's, and the quest targets' glints (the quest marker). Nothing with motion off, as there.
    */
@@ -3484,7 +3506,10 @@ export class WorldScene extends Phaser.Scene {
     if (app.painted) this.drawPaintedRest(s, time);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
-    if (this.light) this.light.noShade = removed(app.painted?.hold, 'hourShade');
+    if (this.light) {
+      this.light.noShade = removed(app.painted?.hold, 'hourShade');
+      this.light.whole = app.painted?.hold.has('wholelights') === true;
+    }
     this.light?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.player.visible ? { x: this.player.x, y: this.player.y - 8 } : undefined, time, RICH.motion);
     this.placeShaft(minuteOfDay(this.b, s.tick));
     const playerCaster = this.cast?.of(this.player);
@@ -3730,7 +3755,8 @@ export class WorldScene extends Phaser.Scene {
     // the zones follow the camera for the painted page's bodies too (airZones), with or without the classic emitters
     if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
-      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0);
+      // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && !(this.rainNow >= 0.5));
     }
     if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);
@@ -5105,6 +5131,7 @@ export class WorldScene extends Phaser.Scene {
       this.pool.gpuCheckAll = app.painted.hold.has('gpucheck');
       this.pool.artMap = app.painted.hold.has('poolart');
       this.pool.noPasses = removed(app.painted.hold, 'poolPasses');
+      this.pool.wholeMap = app.painted.hold.has('wholelights');
     }
     else this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }

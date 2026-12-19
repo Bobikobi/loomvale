@@ -7102,6 +7102,11 @@ The first oak ([19,13]) was never felled on the painted ground: the walker stops
 - **Tried:** a CI job that counts draws and texture binds a frame under a stepped clock in software GL and fails a rise over 10-12% (PR #1463). **Result:** red, 30 min a run, no baseline that holds (CI spread 4-9%, one page load in about 6 in a +3% draws mode); in about 80 loads on the GPU the draws stayed within 1%.
 - **Why parked (measured):** the GPU is bound by pixels (half canvas: about 97% of GPU work scales with pixels), so a draw count guards only the main thread's submit cost.
 - **Retry when:** the one-batch step has brought the draws to 200-300 a frame, where a 10% band means something. Code kept in #1463 (draft). Model: Sonnet 5.5.
+## 2026-12-19 ✅ The painted valley's rain is two pooled image layers at fixed depths, not particles (track #1307, valley-rain)
+- **Chosen:** `rain-core.ts` (pure: drops and marks in reused slots) and `painted-rain.ts` (a streak texture over the night, a mark atlas over the ground, both `fx-air-`); marks only where the ground kind takes one and nothing stands over the point; none in a room, with motion off or on a dry day.
+- **Result:** marks on the right kind at 20 of 20 points in every still; a rain frame is 2 batches; no allocation per drop; a dry day differs from develop by 0 px (scenes a and b, 30 frames).
+- **Why:** pooled images keep the cost countable; the manager judged the look on stills at 1:1 (the mid blue was lost on cobbles, so the day streak takes the night's pale tone).
+- **Retry when:** `frame:gate` on `town-rain` shows a dear rain frame: the far band moves into one tiled scrolling quad. Sonnet 5.5, PR #1522.
 ## 2026-12-19 ❌ One composite pass for the grade, dark frame, cloud shade, night gain and fog is not built (speed sweep, by reading)
 - **Why not, 1:** little is left to join. The dark frame is not drawn on the painted land; the cloud shade lies under walls and people, and lamp light and flames are added over the night gain, so neither can move to the end with the same picture.
 - **Why not, 2:** the fog inside the grade saves only the fog's own blend over the view, 1.2-1.5 Mcycles at most (estimate; the bar is 1.5), and the card's 8-bit rounding between the two would have to be copied, so an equal picture cannot be promised.
@@ -7136,3 +7141,14 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Why:** the owner, 19.12.2026: a sign marks only something small, never one at every building; a sign said who made a place and never what it is. Makers stay in Menu > Credits and on the card.
 - **Not built:** "Awaiting restoration", "Mended by" and the maker's signature over a place. The 3D door only keeps loading.
 - **Retry when:** the owner reopens makers' place in the game. Model: Sonnet 5.5. Link: #1517.
+## 2026-12-19 ✅ At night the empty part of the light pictures is neither filled nor drawn (speed sweep)
+- **Was:** on the painted land three whole-view pictures were drawn each night frame: the light layer's `pools` (always empty there), its `heads` (the glows) and the pool's black first fill.
+- **Now:** `pools` is skipped while no light uses it, `heads` is cropped to one box round all glows, and the black fill covers one box round the lit places. `hold=wholelights` is the old way in the same build.
+- **Limit:** it is one box, so lamps spread over the view save little.
+- **Same picture:** 0 px against `wholelights` at town night, town 18:30 and the camp with its fire. **Open:** the saving, timed at night.
+- **Retry when:** a light off the painted ground shares the view: then `pools` is drawn again. Model: Opus 5.5.
+## 2026-12-19 ❌ A skeleton's cast shadow with holes between the bones is not built: at 1:1 no holes read (track #1204)
+- **Tried:** the torch and pool shadow keeps the skeleton's gaps (`hold=skelb`, `hold=skelc`: the figure's shade plus a bone mask); stills at 1:1 beside a ground fire and a lamp.
+- **Result:** lit share inside the shadow's outline (flicker +-5 points), below a fire: off 0 / b 38 / c 51 %; at its left: 0 / 13 / 6 %. Neither reads as holes.
+- **Why:** the night shadow is a small patch taken out of the pool, about 1/3 tile even beside a ground fire, not a long cast shadow.
+- **Retry when:** a long cast shadow from a near flame exists. Tag `attempt/2026-12-skeleton-shadow-holes`. Model: Sonnet 5.5.
