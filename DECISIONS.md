@@ -7188,3 +7188,10 @@ Measured, town, order A B B A: fill ms a frame 4.64, 2.61, 3.08, 7.05 (the last 
 - **Chosen:** a post-base line per fence with its `height`, turned into overlapping round feet read where the trunks are read; three fences (scarecrow ring, well L, hut rail), a save inside steps to the nearest clear tile. Test: `game/test/painted-blocks.test.ts`.
 - **Not changed:** the kernel and server read tiles only and ignore every disc, trunks too; the 3D door has no plate to attach lines to.
 - **Retry when:** a plate is re-exported (retrace). Model: Claude Sonnet 5.5 · Tree: none.
+
+## 2026-12-19 ✅ The room behind an open house door is one drawn picture per floor kind, lit by the house's own window (public #1521)
+- **Tried (❌):** the inside cut from kit tiles and the shop wall: at 1:1 it read as two wedges; a 21 px joint cannot show in a 15 px opening.
+- **Chosen:** one picture per floor kind, drawn with `kit:gen --drawer codex` and brought to 15 x 29 (`game/src/door-room.ts`, tiles take 4 `490dc92af350e9b7`, boards take 3 `0d7a7a291becfc24`), one plaster tone, no lamp. Night: the unlit glow shows only while the door is open and the house's window is lit.
+- **Floor pick (owner, 19.12):** tiles for Pell's house (frame: sheets13, tiles left); boards kept as an option for other houses, in the drafts store.
+- **Why:** a drawn room reads at 1:1; the wall lands at 0.7 of the house's plaster after the day light.
+- **Retry when:** the room reads wrong at 1:1. Villagers do not use doors yet. Model: Sonnet 5.5 · Tree: none.
