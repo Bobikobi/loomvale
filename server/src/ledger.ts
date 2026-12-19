@@ -32,7 +32,7 @@
  * Only the server writes the row (no request can name an `adapt`), from the state it already holds. Everything
  * after the row is played and compared as before, token for token.
  */
-import { GAITS, adaptState, isSeed, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { GAITS, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -199,6 +199,27 @@ function openingOf(action: unknown): { seed: Seed | number; steps: { action: Act
 }
 
 /**
+ * The kernels a replay cannot cross: under each of them a step played before it does not play the same way after it (kernel 0.53.0: the bag's
+ * cells were halved, so a bag full in the old cells took less than it takes now). A state saved before one of them, brought to a kernel that has
+ * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
+ * replay again adds one entry here, in the release that makes the break.
+ */
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL];
+
+/** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
+export function readsAsKernel(version: unknown): version is string {
+  return typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version) && version.split('.').every((part) => Number.isSafeInteger(Number(part)));
+}
+
+/**
+ * Whether going from kernel `saved` to kernel `running` crosses an entry of `REPLAY_BREAKS`: `saved` is before it and `running` has reached it.
+ * A saved version that does not read counts as before (an old save has none, and `adaptState` treats it so); a running one is always read.
+ */
+export function crossesReplayBreak(saved: string | undefined, running: string, breaks: readonly string[] = REPLAY_BREAKS): boolean {
+  return breaks.some((entry) => kernelBefore(saved, entry) && !kernelBefore(running, entry));
+}
+
+/**
  * The name the log's own first action gave the character, read as the kernel sets it: `start` sets it (possibly to nothing), and `carve`
  * sets it once while it is nothing. The crossing row holds no name (a copy of it would stay when an account is erased and its log does not),
  * so the replay takes it from the rows before the row, an opening's steps included.
@@ -252,9 +273,13 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     const held = checkpointOf(row.action, seed, row.tick, log.slice(0, index));
     if (typeof held === 'string') return { ok: false, problem: `seq ${row.seq}: ${held}` };
     if (!held) continue;
-    state = held;
+    // the row holds the state under the content of its own day; the rows after it play under the bundle in hand, which `step` insists the state
+    // belongs to, so the held state is brought to it as every stored state is (a content release after the crossing must not fail an honest account)
+    const brought = adaptState(bundle, held);
+    if (!brought) return { ok: false, problem: `seq ${row.seq}: the crossing row's state cannot be brought to this content` };
+    state = brought;
     from = index;
-    provedFrom = { seq: row.seq, tick: row.tick, skipped: index, state: held };
+    provedFrom = { seq: row.seq, tick: row.tick, skipped: index, state: brought };
   }
   for (const [index, row] of log.entries()) {
     if (index < from) continue;
@@ -359,11 +384,15 @@ export function proveAccount(bundle: Bundle, books: AccountBooks): Proof {
   const before = provedFrom ? extra.filter((row) => row.tick <= provedFrom.tick) : [];
   for (const row of extra) if (!before.includes(row)) problems.push(grantProblem(row));
   problems.push(...missing);
+  // whether the grants from before the restart sum to the gold the row holds; the note below says so only when they do
+  let beforeSums = true;
   if (provedFrom) {
     if (ledgerSumMg(before) !== provedFrom.state.player.gold) {
+      beforeSums = false;
       problems.push(`the grants before seq ${provedFrom.seq} sum to ${ledgerSumMg(before)} mg and the state it holds has ${provedFrom.state.player.gold} mg in the purse`);
     }
     if (boundSumMg(before) !== provedFrom.state.player.boundGold) {
+      beforeSums = false;
       problems.push(`the bound grants before seq ${provedFrom.seq} sum to ${boundSumMg(before)} mg and the state it holds has ${provedFrom.state.player.boundGold} mg bound`);
     }
   }
@@ -388,7 +417,9 @@ export function proveAccount(bundle: Bundle, books: AccountBooks): Proof {
           provedFrom: {
             seq: provedFrom.seq,
             skipped: provedFrom.skipped,
-            note: `proved from seq ${provedFrom.seq}, the crossing of a kernel; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again, and the gold they paid sums to the gold the row holds`,
+            note:
+              `proved from seq ${provedFrom.seq}, the crossing of a kernel, and not from the start of the log; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again` +
+              (beforeSums ? ', and the gold they paid sums to the gold the row holds' : ', and the gold they paid does NOT sum to the gold the row holds (see the problems)'),
           },
         }
       : {}),

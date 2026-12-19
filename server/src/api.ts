@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, SMALL_CELLS_KERNEL, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, kernelBefore, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
-import { goldRowsOf, isGait, moveOf, type BookedStep, type LedgerRow } from './ledger';
+import { crossesReplayBreak, goldRowsOf, isGait, moveOf, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
@@ -423,7 +423,7 @@ export function newerKernel(stored: string | undefined, running: string): boolea
  * A state stored under content this server no longer runs, brought to today's content as the phone brings a
  * save (`adaptState`), and written back before anything reads it: `step` refuses a state whose content is not
  * the bundle's, so without this every new version of the world would lock every account out. The write is a
- * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of kernel 0.53.0 adds
+ * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of a kernel a replay cannot cross, `REPLAY_BREAKS`, adds
  * `fromKernel`, `toKernel` and the state it made, the point a proof restarts from), so the log has no gap and the replay plays it as it happened
  * (`replayAccount`); it moves no gold. A request that named the version before
  * it is stale and reads the state again, as after any other write.
@@ -437,11 +437,11 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   const state = adaptState(options.bundle, record.state);
   if (!state) refused('The race of this character is no longer in the game.');
   const next: PlayerRecord = { ...record, state, version: record.version + 1 };
-  // the crossing of kernel 0.53.0 (the bag's cells were halved, DECISIONS 2026-12-19) is the row the proof restarts from: a replay under today's
+  // the crossing of a kernel a replay cannot cross (`REPLAY_BREAKS`: kernel 0.53.0 halved the bag's cells, DECISIONS 2026-12-19) is the row the proof restarts from: a replay under today's
   // rules cannot walk the rows before it (a bag full in the old cells took less than it takes now, and every step stored a layout laid out in
   // them), so the row carries the state the server holds at that moment, without its secret seed (the seed has a column of its own, and the
   // replay brings it); every other adapt keeps its two-field row. Only the server writes this row: no request can name an `adapt`.
-  const crossed = kernelBefore(record.state.kernel, SMALL_CELLS_KERNEL);
+  const crossed = crossesReplayBreak(record.state.kernel, state.kernel);
   // without the character's name either: the name is carried by the log's own start or carve, which a replay reads, and a copy of it in a row
   // the erasure of an account leaves in place would be a second copy of what that first action already is (PRIVACY_FINDINGS F3)
   const { seed: _seed, ...rest } = state;

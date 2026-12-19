@@ -31,7 +31,8 @@ import {
   step,
 } from '@game/kernel';
 
-import { checkAccount, createGameApi, listen, proveAccount, takeOpening, type AccountBooks } from '../src';
+import { REPLAY_BREAKS, checkAccount, createGameApi, crossesReplayBreak, listen, proveAccount, readsAsKernel, seedColumn, takeOpening, type AccountBooks } from '../src';
+import { postScores } from '../src/boards.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { MemoryStore, PLAYER, SEED, STARTS, Wire, LocalPhone, playOpening } from './support/phone.js';
 
@@ -142,6 +143,8 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     expect(proof.problems).toEqual([]);
     expect(proof.provedFrom).toMatchObject({ seq: account.store.actionLog[account.before]!.seq, skipped: account.before });
     expect(proof.provedFrom!.note).toContain(`proved from seq ${proof.provedFrom!.seq}`);
+    expect(proof.provedFrom!.note).toContain('not from the start of the log');
+    expect(proof.provedFrom!.note).toContain(', and the gold they paid sums to the gold the row holds');
     expect(checkAccount(bundle, booksOf(account.store))).toEqual([]);
   });
 
@@ -199,6 +202,9 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     expect(late.problems.some((p) => p.includes('no action behind it'))).toBe(true);
     const early = proveAccount(bundle, booksOf(account.store, { ledger: [...account.store.goldLedger, { deltaMg: 5_000, action: sale, tick: tick - 10 }] }));
     expect(early.problems.some((p) => p.includes('sum to') || p.includes('the ledger sums to'))).toBe(true);
+    // the note never says the sums agree beside a problem that says they do not
+    expect(early.provedFrom!.note).toContain('does NOT sum');
+    expect(early.provedFrom!.note).not.toContain(', and the gold they paid sums to');
   });
 
   test('one forged item fails: the replay does not land on the stored state', async () => {
@@ -266,6 +272,133 @@ describe('an account that crossed the halving of the cells (kernel 0.53.0)', () 
     const upload = phone.upload();
     const smuggled = { ...upload, log: [...upload.log, { a: { kind: 'adapt', state: held } as unknown as Action, tick: upload.log[upload.log.length - 1]!.tick + 1 }] };
     expect(takeOpening(bundle, smuggled, SEED, 0).kept).toBe(false);
+  });
+});
+
+describe('a content release after the crossing', () => {
+  /** The same game under another content tag: the next release, which makes the server bring every stored state to it on the next read. */
+  async function nextRelease(account: OldAccount): Promise<{ base: string; later: Bundle }> {
+    await new Promise<void>((resolve, reject) => server!.close((error) => (error ? reject(error) : resolve())));
+    const later: Bundle = { ...bundle, tag: `${bundle.tag}-and-a-later-release` };
+    server = createGameApi({
+      bundle: later,
+      store: account.store,
+      now: () => account.clock.now,
+      resolvePlayerId: async (request: IncomingMessage) => (request.headers.authorization === 'Bearer test' ? PLAYER : undefined),
+    });
+    const address = await listen(server, 0);
+    return { base: `http://127.0.0.1:${address.port}`, later };
+  }
+
+  test('an honest account that crossed, walked, and met the next release still proves: the held state is brought to the bundle in hand', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const { store, base, clock } = account;
+    const [x, y] = store.record.state.player.at;
+    const wire = new Wire(bundle, base, publicState(store.record.state), clock);
+    wire.version = store.record.version;
+    let walked = false;
+    for (const [dx, dy] of [[5, 0], [-5, 0], [0, 5], [0, -5], [3, 3], [-3, -3]] as const) {
+      try {
+        await wire.walkNear({ x: x + dx, y: y + dy, w: 1, h: 1 });
+        walked = true;
+        break;
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.startsWith('No walking path')) throw error;
+      }
+    }
+    expect(walked, 'a spot some tiles away has a path').toBe(true);
+    expect(proveAccount(bundle, booksOf(store)).problems, 'proved before the release').toEqual([]);
+
+    // the next release: another content tag; the first read after it is an ordinary adapt row (the kernel did not change, so no state in it)
+    const rows = store.actionLog.length;
+    const { base: later, later: laterBundle } = await nextRelease(account);
+    const read = await fetch(`${later}/state`, { headers: { authorization: 'Bearer test' } });
+    expect(read.status).toBe(200);
+    expect(store.record.state.content).toBe(laterBundle.tag);
+    expect(store.actionLog).toHaveLength(rows + 1);
+    expect(Object.keys(store.actionLog[rows]!.action as object).sort()).toEqual(['from', 'kind', 'to']);
+
+    const proof = proveAccount(laterBundle, booksOf(store));
+    expect(proof.problems).toEqual([]);
+    // still proved from the crossing, the one row that holds a state
+    expect(proof.provedFrom!.seq).toBe(store.actionLog[account.before]!.seq);
+  });
+
+  test('a crossing row whose state cannot be brought to the content in hand (its race left the game) is a plain problem, not a throw', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    const log = structuredClone(account.store.actionLog);
+    const row = log[account.before]!.action as { state: State };
+    row.state.player.race = 'a-race-that-left-the-game';
+    const proof = proveAccount(bundle, booksOf(account.store, { log }));
+    expect(proof.problems.join(' ')).toContain('cannot be brought to this content');
+  });
+});
+
+describe('the list of kernels a replay cannot cross', () => {
+  test('today it holds one entry, 0.53.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
+    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL]);
+    expect(crossesReplayBreak('0.52.0', KERNEL_VERSION)).toBe(true);
+    expect(crossesReplayBreak('0.40.3', KERNEL_VERSION)).toBe(true);
+    expect(crossesReplayBreak(undefined, KERNEL_VERSION)).toBe(true);
+    expect(crossesReplayBreak(KERNEL_VERSION, KERNEL_VERSION)).toBe(false);
+    // a server that has not reached the entry yet writes nothing
+    expect(crossesReplayBreak('0.52.0', '0.52.4')).toBe(false);
+  });
+
+  test('a later entry adds a crossing of its own: 0.53.0 to 0.54.0 is one once 0.54.0 is listed, and 0.52.0 straight to 0.54.0 is one either way', () => {
+    expect(crossesReplayBreak('0.53.0', '0.54.0')).toBe(false);
+    const listed = [SMALL_CELLS_KERNEL, '0.54.0'];
+    expect(crossesReplayBreak('0.53.0', '0.54.0', listed)).toBe(true);
+    expect(crossesReplayBreak('0.52.0', '0.54.0', listed)).toBe(true);
+    expect(crossesReplayBreak('0.54.0', '0.54.0', listed)).toBe(false);
+    // an entry the running kernel has not reached is not a crossing yet
+    expect(crossesReplayBreak('0.53.0', '0.53.2', listed)).toBe(false);
+  });
+
+  test('only three whole numbers read as a kernel version', () => {
+    for (const good of ['0.52.0', '0.53.0', '1.0.12']) expect(readsAsKernel(good), good).toBe(true);
+    for (const bad of ['', '0.52', '0.52.x', 'garbage', '0.52.0.1', '-1.0.0', '0.5 2.0', ' 0.52.0', '0.52.0\n']) expect(readsAsKernel(bad), JSON.stringify(bad)).toBe(false);
+    for (const bad of [undefined, null, 52, {}, ['0.52.0']]) expect(readsAsKernel(bad)).toBe(false);
+  });
+});
+
+describe('the board, for an account proved from its crossing', () => {
+  /** A pool as far as `postScores` reads it: the state row, the log and the ledger of one account, and no connection to rank on (the proof is handed over before that). */
+  function poolOf(store: MemoryStore): { query: (sql: string) => Promise<{ rows: unknown[] }>; connect: () => Promise<never> } {
+    return {
+      query: async (sql: string) => {
+        if (sql.includes('from player_state')) return { rows: [{ state: publicState(store.record.state), seed: seedColumn(SEED) }] };
+        if (sql.includes('from action_log')) return { rows: store.actionLog.map((row) => ({ seq: String(row.seq), action: row.action, tick: String(row.tick) })) };
+        if (sql.includes('from gold_ledger')) {
+          return { rows: store.goldLedger.map((row) => ({ delta_mg: String(row.deltaMg), fund: row.fund ?? 'purse', action: row.action, tick: String(row.tick) })) };
+        }
+        throw new Error(`unexpected query: ${sql}`);
+      },
+      connect: async () => {
+        throw new Error('ranking reached');
+      },
+    };
+  }
+
+  test('the score is accepted, and the proof it was accepted on says it began at the crossing', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    let seen: { provedFrom?: { seq: number; skipped: number; note: string } } | undefined;
+    // ranking needs a database (boards.test.ts); here the pool refuses to connect, and the proof was handed on before it did
+    await expect(postScores(poolOf(account.store) as never, bundle, 'an-account', '2026-12-14', (proof) => (seen = proof))).rejects.toThrow('ranking reached');
+    expect(seen?.provedFrom?.skipped).toBe(account.before);
+    expect(seen?.provedFrom?.note).toContain('not from the start of the log');
+  });
+
+  test('a forged state is still refused, and the proof is not handed on', async () => {
+    const account = await oldAccount();
+    await crossAndPlayOn(account);
+    account.store.record = { ...account.store.record, state: { ...account.store.record.state, player: { ...account.store.record.state.player, gold: account.store.record.state.player.gold + 100_000 } } };
+    let seen = false;
+    await expect(postScores(poolOf(account.store) as never, bundle, 'an-account', '2026-12-14', () => (seen = true))).rejects.toThrow(/stored state|ledger sums/);
+    expect(seen).toBe(false);
   });
 });
 
@@ -356,6 +489,18 @@ describe('a phone opening from before the crossing', () => {
     // a step that the rules refuse, claimed under the old version
     const impossible = [...upload.log, { a: { t: 'move', at: [9999, 9999] } as Action, tick: upload.log[upload.log.length - 1]!.tick + 1 }];
     expect(takeOpening(bundle, { ...upload, log: impossible }, SEED, 0).kept).toBe(false);
+  });
+
+  test('a copy whose kernel does not read as a version claims no age: it is compared whole, and a changed layout is not kept', async () => {
+    const upload = await oldPhoneUpload();
+    expect(takeOpening(bundle, upload, SEED, 0).kept).toBe(true);
+    for (const kernel of ['', 'garbage', '0.52', '0.52.x', '0.52.0.1', ' 0.52.0', 52, null, undefined]) {
+      const written = JSON.parse(upload.state) as Record<string, unknown>;
+      if (kernel === undefined) delete written.kernel;
+      else written.kernel = kernel;
+      const taken = takeOpening(bundle, { ...upload, state: JSON.stringify(written) }, SEED, 0);
+      expect(taken.kept, `kernel ${JSON.stringify(kernel)}`).toBe(false);
+    }
   });
 
   test('an opening of today\'s kernel is compared whole: a changed layout is not kept', async () => {
