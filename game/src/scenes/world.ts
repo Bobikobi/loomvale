@@ -368,14 +368,14 @@ interface Switch {
   destroy(): unknown;
 }
 
+const NO_LIGHTS: readonly { x: number; y: number; radius: number; strength: number }[] = [];
+
 interface Local {
   emitter: Switch;
   rect: Phaser.Geom.Rectangle;
 }
 
 /** Random points over the tiles of one kind that the camera sees now. */
-const NO_LIGHTS: readonly { x: number; y: number; radius: number; strength: number }[] = [];
-
 class TileZone {
   private inView: number[] = [];
 

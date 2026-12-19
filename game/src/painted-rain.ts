@@ -201,8 +201,8 @@ export class PaintedRain {
       img
         // a stone ring shows its small first frame, then opens
         .setFrame(m.kind === RING && u < FIRST_SHARE ? FIRST_FRAME : m.kind)
-        // a mark is a thing drawn in art px, set on the art grid
-        .setPosition(Math.round(m.x * ART) / ART, Math.round(m.y * ART) / ART)
+        // a mark is a thing drawn in art px, set on the art grid: a frame of odd width or height is centred on a half art px, so its position takes that half back
+        .setPosition(Math.round(m.x * ART) / ART + ((img.frame.realWidth & 1) * 0.5) / ART, Math.round(m.y * ART) / ART + ((img.frame.realHeight & 1) * 0.5) / ART)
         // the classic's fade, from full to a fifth
         // the streaks' night factor and the pool's light, so a splash is not the brightest thing on a dark square
         .setAlpha((1 - 0.8 * u) * (dim + (1 - dim) * lit))

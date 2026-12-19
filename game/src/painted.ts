@@ -4712,7 +4712,8 @@ export class PaintedMount {
       shaft: w.airShaft,
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
-      wet: this.rain?.wet ?? 0,
+      // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
+      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.wet ?? 0),
     });
   }
 

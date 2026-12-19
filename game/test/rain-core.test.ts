@@ -153,7 +153,7 @@ describe('how many drops, and how they are told apart by depth', () => {
   });
 
   test('a drop falls along the lean to its landing point, faint at birth and whole at the end', () => {
-    const d: Drop = { live: true, born: 0, life: 300, x: 80, y: 60, band: 2, mark: false, gain: 1 };
+    const d: Drop = { live: true, born: 0, life: 300, x: 80, y: 60, band: 2, roll: 1, gain: 1 };
     const out = newDropNow();
     expect(dropInto(out, d, 300, ZOOM, 1 / 3)).toBe(false);
     expect(dropInto(out, d, -1, ZOOM, 1 / 3)).toBe(false);
