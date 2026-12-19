@@ -56,6 +56,13 @@ cutter first. Then `sidejog.py finish CELLS OUT --kit KITDIR --palette tools/src
    top is the upper of the cell's two cloth blobs (the command stops if there are not two); the kit step runs without the top's colour in the palette, then the top's lighter 65 % take it
    (`--top-rgb`, the kit blue) and its darker 35 % keep the kit shade. The hair's shade colour is held to `--hair-share` of the hair pixels (the idle's), most-surrounded pixels first, so it
    stays strands and does not become a cap. `--no-kit` places and scales only (a race whose kit colours are not decided: the elf, the skeleton), `--top-rgb none --ramps A,B,C` names the race's own ramps.
+**Part masks, recolour, placing bound** (19.12, the owner: the top's colour is free and a player may choose it later, so every finished sheet keeps its mask). `finish` writes `OUT/masks/fNN.png` and
+`OUT/mask-sheet.png` (mode L, one index a pixel: 0 clear, 1 top, 2 shorts, 3 hair, 4 skin, 5 ink, 6 other). Told by colour when `--top-refs --shorts-refs --hair-refs --skin-refs` (r,g,b;r,g,b read off the
+race's approved drawing) are given (the elf: olive top, brown shorts, blond hair), cleaned so each garment is one piece with no cloth in the head rows; without top and shorts references (the woman, whose raw top and shorts
+are one grey-olive) by the two cloth blobs. `sidejog.py recolor CELLS OUT --masks DIR --map top=moss,shorts=wood,hair=linen,skin=skin --palette palette.ts` gives every part a core ramp (its pixels ranked by luminance and
+spread over steps 1-5) or one colour (`top=93,97,119`: how a player's choice of top lands). `--cell-scale 2=0.957` gives a cell redrawn in another picture its own head fit (read crown to eye in both source pictures).
+`--minimax --reach N` places by the larger of the head and hip travel and reports it against `--travel-max` (0.045, the manager's bound); the planted-foot steps sit within about 1 art px of gate (g)'s bar, so
+placing alone cannot close a drift the drawn poses carry: the poses are redrawn.
 `sidejog.py gate-g DIR [OUT.json]` reads gate (g) on the planted poses only and leaves out each run's wrap step (the last pose back to the first, about three strides; footspeed follows the
 cycle round) by code, so the number in the clip's meta is the real steps. `sidejog.py audit CHARS_DIR [GLOB] --idle NAME` prints, for every sheet, the top colour's pixels a frame, the shorts'
 main ramp and the hair's shade share beside the idle's, with FLAGs, among them NOT-HERS (hair-colour pixels over `--hair-max`, or no top colour: another body; the second yes of "valley-ready") (a proxy to read, not to obey). Judge colour from now on per part, not by a whole-figure number: the whole-figure

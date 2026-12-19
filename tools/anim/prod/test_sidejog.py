@@ -32,6 +32,54 @@ class PartMasks(unittest.TestCase):
         with self.assertRaises(SystemExit):
             sidejog.top_mask(cell(False))
 
+def elf_cell():
+    a = np.zeros((128, 128, 4), np.uint8)
+    a[40:50, 50:70] = (235, 204, 132, 255)                    # hair in the head rows
+    a[50:62, 50:70] = (105, 99, 64, 255)                      # the olive top
+    a[62:64, 50:70] = (237, 200, 175, 255)                    # skin
+    a[64:76, 50:70] = (75, 60, 48, 255)                       # the brown shorts
+    a[76:100, 52:62] = (237, 200, 175, 255)                   # a leg
+    a[52:54, 50:52] = (235, 204, 132, 255)                    # a hair strand over the top
+    return a
+
+
+class PartMaskByColour(unittest.TestCase):
+    refs = dict(hair_refs='235,204,132', skin_refs='237,200,175', top_refs='105,99,64', shorts_refs='75,60,48')
+
+    def test_every_part_has_its_index(self):
+        m = sidejog.part_mask(elf_cell(), **self.refs)
+        P = sidejog.PARTS
+        self.assertTrue((m[41:48, 55:65] == P['hair']).all())
+        self.assertTrue((m[55:60, 55:65] == P['top']).all())
+        self.assertTrue((m[66:74, 55:65] == P['shorts']).all())
+        self.assertTrue((m[80:98, 54:60] == P['skin']).all())
+        self.assertTrue((m[0:30] == P['clear']).all())
+
+    def test_a_stray_strand_over_the_top_is_not_top(self):
+        m = sidejog.part_mask(elf_cell(), **self.refs)
+        self.assertEqual(m[52, 50], sidejog.PARTS['hair'])
+
+    def test_woman_route_still_tells_two_cloth_blobs(self):
+        m = sidejog.part_mask(cell(), '184,102,31', '223,176,149')
+        self.assertEqual(m[65, 60], sidejog.PARTS['top']); self.assertEqual(m[85, 60], sidejog.PARTS['shorts'])
+
+    def test_one_cloth_blob_is_cut_in_two_for_the_mask(self):
+        m = sidejog.part_mask(cell(False), '184,102,31', '223,176,149')
+        self.assertEqual(m[62, 60], sidejog.PARTS['top']); self.assertEqual(m[92, 60], sidejog.PARTS['shorts'])
+
+
+class Recolor(unittest.TestCase):
+    def test_part_takes_one_colour_by_mask(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'c').mkdir(); Path(d, 'm').mkdir()
+            a = elf_cell(); Image.fromarray(a).save(f'{d}/c/f00.png')
+            Image.fromarray(sidejog.part_mask(a, **PartMaskByColour.refs), 'L').save(f'{d}/m/f00.png')
+            class A: cells = f'{d}/c'; out = f'{d}/o'; masks = f'{d}/m'; map = 'top=93,97,119'; palette = ''
+            sidejog.recolor(A)
+            o = np.array(Image.open(f'{d}/o/f00.png'))
+            self.assertTrue((o[55:60, 55:65, :3] == (93, 97, 119)).all())
+            self.assertTrue((o[66:74, 55:65, :3] == (75, 60, 48)).all())       # the shorts are untouched
+
 
 class GateG(unittest.TestCase):
     def test_wrap_step_is_left_out(self):
