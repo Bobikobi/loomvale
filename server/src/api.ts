@@ -500,7 +500,8 @@ async function route(request: IncomingMessage, response: ServerResponse, options
 
   const playerId = await playerIdFor(request, options.resolvePlayerId);
   let record = requirePlayer(await options.store.load(playerId));
-  if (record.state.content !== options.bundle.tag) record = await adaptRecord(options, playerId, record);
+  // a new content tag, or a kernel across a break a replay cannot cross (`REPLAY_BREAKS`) with the same tag: an ordinary kernel bump with the same content writes nothing
+  if (record.state.content !== options.bundle.tag || crossesReplayBreak(record.state.kernel, KERNEL_VERSION)) record = await adaptRecord(options, playerId, record);
 
   if (url.pathname === '/state' || url.pathname === '/session') {
     if (url.pathname === '/session') {

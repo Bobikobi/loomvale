@@ -91,14 +91,14 @@ interface OldAccount {
  * An account that played under the old cells: today's rules play the opening, and the stored record is the
  * 0.52.0 one with its bag laid out in old cells. The crossing is the next request.
  */
-async function oldAccount(): Promise<OldAccount> {
+async function oldAccount(content = 'an-older-world'): Promise<OldAccount> {
   const { store, wire, base, clock } = await api();
   await playOpening(wire, STARTS[2]);
   const log = store.actionLog;
   const before = log.length;
   const state = structuredClone(store.record.state);
   state.kernel = '0.52.0';
-  state.content = 'an-older-world';
+  state.content = content;
   state.player.layout = oldArrangement(state);
   store.record = { ...store.record, state };
   return { store, base, clock, before };
@@ -323,6 +323,41 @@ describe('a content release after the crossing', () => {
     expect(proof.problems).toEqual([]);
     // still proved from the crossing, the one row that holds a state
     expect(proof.provedFrom!.seq).toBe(store.actionLog[account.before]!.seq);
+  });
+
+  test('the same content tag with a kernel across a break writes one row that holds the state, once, and the proof passes', async () => {
+    const account = await oldAccount(bundle.tag);
+    await crossAndPlayOn(account);
+    const row = account.store.actionLog[account.before]!.action as Record<string, unknown>;
+    expect(row).toMatchObject({ kind: 'adapt', from: bundle.tag, to: bundle.tag, fromKernel: '0.52.0', toKernel: KERNEL_VERSION });
+    expect(row.state).toBeDefined();
+    const version = account.store.record.version;
+    // a second request finds the kernel stamped: no second row
+    const again = await fetch(`${account.base}/state`, { headers: { authorization: 'Bearer test' } });
+    expect(again.status).toBe(200);
+    expect(account.store.actionLog).toHaveLength(account.before + 1);
+    expect(account.store.record.version).toBe(version);
+    // `from` and `to` are the same tag: the replay and the checkpoint reader take it
+    const proof = proveAccount(bundle, booksOf(account.store));
+    expect(proof.problems).toEqual([]);
+    expect(proof.provedFrom).toMatchObject({ seq: account.store.actionLog[account.before]!.seq, skipped: account.before });
+  });
+
+  test('the same content tag with an ordinary kernel (none across a break) writes no row for the account', async () => {
+    const account = await oldAccount(bundle.tag);
+    const state = structuredClone(account.store.record.state);
+    state.kernel = SMALL_CELLS_KERNEL;
+    account.store.record = { ...account.store.record, state };
+    const version = account.store.record.version;
+    const read = await fetch(`${account.base}/state`, { headers: { authorization: 'Bearer test' } });
+    expect(read.status).toBe(200);
+    expect(account.store.actionLog).toHaveLength(account.before);
+    expect(account.store.record.version).toBe(version);
+  });
+
+  test('a stored kernel that is missing or does not read counts as before the break, for the writer: it is written as a crossing', () => {
+    // the phone's copy is the other way (an unreadable claim is no claim): a stored state is the server's own, and `adaptState` doubles a layout for it too
+    for (const saved of [undefined, '', 'garbage']) expect(crossesReplayBreak(saved, KERNEL_VERSION), String(saved)).toBe(true);
   });
 
   test('a crossing row whose state cannot be brought to the content in hand (its race left the game) is a plain problem, not a throw', async () => {
