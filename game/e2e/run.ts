@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const E2E_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** Every script, in the order `pnpm e2e` plays them. A new script goes here and into one group below. */
-const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'stones', 'effects', 'wildlife', 'pack', 'handskill', 'gpu-parity'];
+const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'stones', 'effects', 'wildlife', 'pack', 'bagwin', 'handskill', 'gpu-parity'];
 
 /**
  * The 3D door is out of CI (the owner, 29.11.2026 08:16: "take out the door and take out the 3D until further notice"): while this is
@@ -76,7 +76,7 @@ const GROUPS: Record<string, Group> = {
   // run 50468333644 (19.12): phone effects and GPU parity job 60 s with setup, plus tree (225 s): about 285 s
   'effects-phone-gpu-parity-tree': { entries: ['effects', 'gpu-parity', 'tree'].map(plain), minutes: 15 },
   // green 3 min 50 s to 6 min 3 s on eight pull requests (19.12), so one retry did not fit in 10 (cut on #1479); 18 is about three times the slowest
-  'map-and-shop': { entries: ['map', 'shop', 'fishing'].map(plain), minutes: 18 },
+  'map-and-shop': { entries: ['map', 'shop', 'fishing', 'bagwin'].map(plain), minutes: 22 },
   // run 50468333644 (19.12): sign-in 261 s, plus about 52 s of setup (482 s less 90 s, 79 s and 261 s): about 313 s
   signin: { entries: [plain('signin')], minutes: 16 },
 };

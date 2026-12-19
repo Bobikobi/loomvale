@@ -58,6 +58,7 @@ import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
+import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
 interface Panel {
@@ -225,8 +226,6 @@ function skillsBody(ui: UI, after: () => void): HTMLElement {
   );
 }
 
-const BAG_ITEM = 'application/x-loomvale-item';
-const WORN_SLOT = 'application/x-loomvale-worn-slot';
 
 type ItemPick = (event: MouseEvent, id: string) => void;
 
@@ -380,24 +379,17 @@ const OUTFIT_COLUMNS: readonly (readonly WearSlot[])[] = [
   ['back', 'hands', 'hand', 'jewelry1', 'jewelry2'],
 ];
 
+/** The resize listener of the Gear window that is open (or was last): the next one takes it off. */
+let gearResize: (() => void) | undefined;
+
 export function openBag(ui: UI): void {
   const s = app.session;
   if (!s || s.waiting) return;
   const b = app.bundle;
-  const p = panel(ui, 'Gear', 'bag dock-window split-window', { active: 'Gear', header: false });
+  const p = panel(ui, 'Gear', 'bag dock-window split-window bagwin', { active: 'Gear', header: false });
   let selected: string | undefined;
   let look = false;
   const detail = itemPlaque(ui, p, s, () => render());
-  const bag = bagFor(s, () => render(), {
-    pick: (e, id) => {
-      selected = id;
-      detail.show(e.currentTarget as HTMLElement, id, true);
-    },
-    preview: detail.show,
-    leave: detail.leave,
-    draggable: (id) => !!b.items[id]?.wear,
-    unwear: (slot) => void change({ t: 'unwear', slot, look }),
-  });
   const change = async (action: Parameters<GameSession['act']>[0]) => {
     const r = await s.act(action);
     if (!r.ok) ui.toast(r.error, 'bad');
@@ -408,7 +400,7 @@ export function openBag(ui: UI): void {
     const item = id ? b.items[id] : undefined;
     const label = SLOT_LABEL[slot];
     return h('button', {
-      class: `kit-slot${item ? ` r-${item.rarity}` : ' empty'}`,
+      class: `kit-slot${item ? ` r-${item.rarity}` : ' empty'}${item && phoneView() ? ' worn-fill' : ''}`,
       type: 'button',
       'data-slot': slot,
       'aria-label': `${label}: ${item?.name ?? 'empty'}`,
@@ -442,7 +434,8 @@ export function openBag(ui: UI): void {
           void change({ t: 'wear', item, slot });
         }
       },
-    }, item ? sprite(b, item.sprite, 2) : null, h('span', { class: 'lab' }, label));
+      title: label,
+    }, item ? (phoneView() ? sprite(b, item.sprite, 2, 0, 'slot-fill') : sprite(b, item.sprite, 2)) : ghostFor(b, slot, look), h('span', { class: 'lab' }, label));
   };
   const render = () => {
     detail.clear();
@@ -455,19 +448,60 @@ export function openBag(ui: UI): void {
       class: look === value ? 'on' : '', type: 'button', 'aria-pressed': String(look === value),
       onclick: () => { look = value; render(); },
     }, value ? 'Look' : 'Work')));
-    splitBody(p, h('section', { class: 'kit-worn', 'aria-label': 'Outfit' },
-      h('h2', { class: 'ui-plaque cell-title' }, 'Outfit'),
-      h('div', { class: 'worn-stage' },
-        h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[0]!.map(slotButton)),
-        h('div', { class: 'worn-figure', 'data-figure': me.ref }, sprite(b, me.ref, density, me.frame), toggle),
-        h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[1]!.map(slotButton)),
-      ),
-      h('div', { class: 'worn-side' },
-        h('div', { class: 'kit-effects' }, kitEffects(s).filter((e) => e.value !== 0).map((e) => h('span', null, `${e.label} `, h('b', null, `+${e.value}%`)))),
-        set ? h('div', { class: 'kit-set' }, `${set.name} set ${set.held}/${set.total}${set.full ? ' · full' : ''}`) : null,
-      ),
-    ), bag());
+    const effects = kitEffects(s).filter((e) => e.value !== 0);
+    const bag = bagwinBag({
+      state: s.state,
+      pick: (e, id) => { selected = id; detail.show(e.currentTarget as HTMLElement, id, true); },
+      preview: detail.show,
+      leave: detail.leave,
+      dragstart: (e, id) => { if (e.dataTransfer && b.items[id]?.wear) e.dataTransfer.setData(BAG_ITEM, id); },
+      unwear: (slot) => void change({ t: 'unwear', slot: slot as WearSlot, look }),
+      check: (action) => s.check(action),
+      act: change,
+      refuse: (why) => ui.toast(why, 'bad'),
+    });
+    p.body.replaceChildren(
+      h('div', { class: 'bw-title' }, h('h2', { class: 'ui-plaque' }, 'Gear')),
+      h('section', { class: 'window-cell window-top bw-stage' }, h('section', { class: 'kit-worn', 'aria-label': 'Outfit' },
+        h('div', { class: 'worn-stage' },
+          h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[0]!.map(slotButton)),
+          h('div', { class: 'worn-figure', 'data-figure': me.ref }, sprite(b, me.ref, density, me.frame), toggle),
+          h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[1]!.map(slotButton)),
+          bag.hungInStrip ? null : bag.hung,
+        ),
+        bag.footInStage ? bag.foot : null,
+        effects.length || set ? h('div', { class: 'bw-effects' }, effects.map((e) => h('span', null, `${e.label} `, h('b', null, `+${e.value}%`))), set ? h('span', { class: 'bw-set' }, `${set.name} ${set.held}/${set.total}`) : null) : null,
+      )),
+      h('section', { class: 'window-cell window-bottom bw-bagcell' }, bag.el),
+    );
+    fitBag = () => {
+      bag.fit();
+      // a phone's worn things fill their slots, sized once the slots have their room
+      if (phoneView()) for (const btn of p.body.querySelectorAll<HTMLElement>('.worn-stage .kit-slot.worn-fill')) {
+        const id = (look ? s.state.player.looks : s.state.player.worn)[btn.dataset.slot as WearSlot];
+        const item = id ? b.items[id] : undefined;
+        if (item) fillSlot(btn, item.sprite);
+      }
+    };
+    builtPhone = bag.phone;
+    fitBag();
   };
+  let fitBag: (() => void) | undefined;
+  let builtPhone = false;
+  // the cells are sized from the room the window has: drawn again when the screen turns or resizes, and no more once the window is gone
+  // and built again when the screen crosses the phone's line (900 px), since the tools, Sort and the foot sit elsewhere on a phone
+  const onResize = () => {
+    if (!p.body.isConnected) {
+      window.removeEventListener('resize', onResize);
+      return;
+    }
+    if (phoneView() !== builtPhone) render();
+    else fitBag?.();
+  };
+  // one listener at a time: the window opened before this one is gone, its listener with it
+  if (gearResize) window.removeEventListener('resize', gearResize);
+  gearResize = onResize;
+  window.addEventListener('resize', onResize);
   render();
 }
 

@@ -78,14 +78,14 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
-import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout } from './painted-wind';
+import { GROUND_COVER, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
-import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
+import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
@@ -322,7 +322,7 @@ const FIGURE_SOLE = 94.7;
  * the band under the feet is aimed at the ring's median L* minus `aim`, nothing is drawn where the ground is already `skip` under the ring,
  * `alpha` is the clamp (figure presence, step A, 11.11).
  */
-const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, aim: 10.5, skip: 8, cover: 0.7 };
+const CONTACT = { rx: 6, ry: 1, alpha: 0.75, tint: 0x1b1a2e, dy: 1.5, adapt: 1, aim: CONTACT_AIM_L, skip: 8, cover: 0.7 };
 /** the ring round the figure the patch is measured against, in art pixels (one figure height) */
 const CONTACT_RING = FIGURE_ART_H;
 /** An object drawn in front of the figure counts as covering it when this many of her silhouette's sample points (SEE_SAMPLE) lie on its opaque pixels (see-through) */
@@ -810,6 +810,8 @@ interface Leaner {
   spr: Phaser.GameObjects.Sprite;
   lean: number;
   shown: number;
+  /** where it stands in world px: the wind is worked out only for a piece near the view (stepWind) */
+  box: LeanBox;
   /** ground cover only: 0 where the foot stands on a wall or in water, how much of the sun is on it (1 to 1 - SHADE_SWAY), and its bend from the walker now (frames, signed) */
   cover?: { gate: number; shade: number; push: number };
 }
@@ -938,6 +940,8 @@ export class PaintedMount {
   private session?: SessionShape;
   private sprites: Phaser.GameObjects.Sprite[] = [];
   private leaners: Leaner[] = [];
+  /** what the wind step did (a counter for the rigs, `__painted.windWork`): frames stepped, leaners listed, those near the view, those whose frame was asked of the gust */
+  readonly windWork = { frames: 0, listed: 0, near: 0 };
   private covers: Leaner[] = [];
   private coverShadeAt = 0;
   private coverShadeVersion = -1;
@@ -1115,7 +1119,7 @@ export class PaintedMount {
   edgeOn: boolean;
   /** The contact patch under the figure's feet, on unless the query says `contact=0` */
   contactOn: boolean;
-  /** The ground circle under the figure (ground-circle.ts, #1446), on unless the query says `circle=0`; its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
+  /** The ground circle under the figure (ground-circle.ts, #1446), off unless the query asks (`circle=1`, DECISIONS 2026-12-19); its width, grey and alpha come from the query too (`circle=WIDTH,GREY,ALPHA`) */
   readonly circleLook: GroundCircleLook;
   private circle?: Phaser.GameObjects.Image;
   /** the town people's circles, one image each (stepFolkCircles) */
@@ -1634,7 +1638,7 @@ export class PaintedMount {
       this.sprites.push(spr);
       this.spriteObj.push(o);
       if (lean) {
-        const l: Leaner = { o, spr, lean, shown: 0 };
+        const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };
         if (GROUND_COVER.has(o.kind)) {
           // the foot's cell: a wall's top or the water gives no sway; everything else is ground
           const cell = scene.cells[Math.min(scene.rows - 1, Math.max(0, Math.floor(o.fy / scene.cell)))]?.[Math.min(scene.cols - 1, Math.max(0, Math.floor(o.fx / scene.cell)))];
@@ -3321,7 +3325,7 @@ export class PaintedMount {
       spr.setTexture(key, `${o.i}:0`).setData('rest', `${o.i}:r`);
       const c = cast?.of(spr);
       if (c) c.mode = 'rest';
-      const l: Leaner = { o, spr, lean, shown: 0 };
+      const l: Leaner = { o, spr, lean, shown: 0, box: leanBoxOf(spr.x, spr.y, o.w, o.h, lean, ART) };
       if (GROUND_COVER.has(o.kind)) {
         const cell = scene.cells[Math.min(scene.rows - 1, Math.max(0, Math.floor(o.fy / scene.cell)))]?.[Math.min(scene.cols - 1, Math.max(0, Math.floor(o.fx / scene.cell)))];
         l.cover = { gate: cell === '#' || cell === '~' ? 0 : 1, shade: 1, push: 0 };
@@ -4874,8 +4878,17 @@ export class PaintedMount {
   private stepWind(time: number): void {
     if (this.hold.has('wind')) return;
     const t = time / 1000;
+    const view = this.world.cameras.main.worldView;
+    const work = this.windWork;
+    work.frames++;
+    // the camera's view is refreshed when it renders, so here it is the last frame's: a walk moves it far less than the margin; after a far jump (waking at camp, entering a place)
+    // one old frame of a piece's lean may show before it is set the next, which is accepted
     for (const l of this.leaners) {
       if (l.cover) continue;
+      work.listed++;
+      // nothing is worked out for a piece out of view: it is set again the frame it comes within the margin of it
+      if (!inReach(l.box, view)) continue;
+      work.near++;
       const k = leanNow(l.o, l.lean, t, this.wind);
       if (k === l.shown) continue;
       l.shown = k;

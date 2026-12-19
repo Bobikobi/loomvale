@@ -26,6 +26,7 @@ SIZE = 128
 # their column and stand 64 rows lower (embed_stance).
 SIZES = (128, 192)
 FEET_SPREAD_MAX, BOB_MAX, IDENTITY_MAX, HEIGHT_DEV_MAX = 2, 3, 18.0, 3
+ENDS_LOW_SLACK = 2   # `ends_low`: how far above the clip's lowest height the last frame may stand, px
 
 
 def lab(rgb):
@@ -181,8 +182,121 @@ def mad(a, b):
     return float(np.abs(a.astype(float) - b.astype(float)).mean())
 
 
-def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None):
-    """frames: list of RGBA arrays. Returns (delivered frames, measures dict)."""
+def enclosed_clear(a, thr=128):
+    """Transparent pixels (alpha < thr) the body encloses: not 4-connected to the frame's border through transparent pixels."""
+    t = a[..., 3] < thr
+    h, w = t.shape
+    seen = np.zeros_like(t)
+    st = [(y, x) for y in range(h) for x in (0, w - 1) if t[y, x]] + [(y, x) for x in range(w) for y in (0, h - 1) if t[y, x]]
+    for p in st:
+        seen[p] = True
+    while st:
+        y, x = st.pop()
+        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= ny < h and 0 <= nx < w and t[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                st.append((ny, nx))
+    return t & ~seen
+
+
+HOLE_LIGHT_MAX, HOLE_SHADOW_MAX, HOLE_CHROMA_MAX = 28, 100, 9
+
+
+def plate_like(src, plate, shadow_rows=None):
+    """True where a source pixel is the sheet's own ground: its flat plate colour (little chroma, lightness within HOLE_LIGHT_MAX of the plate either way), or,
+    on the rows `shadow_rows` allows (a boolean per row), its flat cast shadow (neutral, up to HOLE_SHADOW_MAX darker). A cast shadow lies on the ground, so the
+    lower half of the figure only: a grey beard, grey hair or a dark pupil higher up is paint. Anything else on a cell is paint."""
+    dv = src[..., :3].astype(float) - np.asarray(plate, float)
+    lum = dv.mean(2)
+    neutral = np.abs(dv - lum[..., None]).max(2) <= HOLE_CHROMA_MAX
+    shadow = np.ones(lum.shape[0], bool) if shadow_rows is None else np.asarray(shadow_rows, bool)
+    return neutral & (lum <= HOLE_LIGHT_MAX) & ((lum >= -HOLE_LIGHT_MAX) | ((lum >= -HOLE_SHADOW_MAX) & shadow[:, None]))
+
+
+HEAD_BAND, HEAD_STRIP, HEAD_CLOSE, HEAD_MIN = 0.16, 0.12, 3, 4
+
+
+def _grow(m, r):
+    """Square dilation by r (separable)."""
+    h, w = m.shape
+    p = np.pad(m, ((0, 0), (r, r)))
+    x = np.zeros_like(m)
+    for d in range(2 * r + 1):
+        x |= p[:, d:d + w]
+    p = np.pad(x, ((r, r), (0, 0)))
+    y = np.zeros_like(m)
+    for d in range(2 * r + 1):
+        y |= p[d:d + h]
+    return y
+
+
+def head_pockets(frame, r=HEAD_CLOSE):
+    """Transparent pixels in the HEAD that a closing by r px fills: a pocket or a notch up to 2r px wide cut into the hair, joined or not joined to the outside
+    by a thin gap (the flood key eats grey or white hair that is the plate's own colour, from the outer edge in, and leaves no enclosed hole for gate h to see).
+    The head window: from the first opaque row of the strip round the body's centre (a staff or a raised hand beside it does not set the top) down HEAD_BAND (the hair and the upper head, above the neck) of the
+    figure's height, and HEAD_STRIP of the height either side of that centre. A gap wider than 2r (between head and staff) is not touched."""
+    op = frame[..., 3] >= 128
+    rows = np.flatnonzero(op.any(1))
+    out = np.zeros(op.shape, bool)
+    if len(rows) < 8:
+        return out
+    top, bot = rows[0], rows[-1]
+    mid = (top + bot) // 2
+    ys, xs = np.nonzero(op[mid:])
+    cx = int(np.median(xs))
+    hh = bot - top + 1
+    w = max(2, int(0.12 * hh))
+    srows = np.flatnonzero(op[:, max(0, cx - w):cx + w + 1].any(1))
+    if not len(srows):
+        return out
+    sy = srows[0]
+    bh = bot - sy + 1
+    y0, y1 = sy, sy + int(HEAD_BAND * bh)
+    x0, x1 = max(0, cx - int(HEAD_STRIP * bh)), cx + int(HEAD_STRIP * bh) + 1
+    # the head's own width: in each row of the window the leftmost and rightmost opaque pixel within HEAD_STRIP of the centre; their medians are the hair's edges, so
+    # a staff close beside the head (a gap of 6 px or less would be closed too) falls outside the window
+    ls, rs = [], []
+    for y in range(y0, min(y1, op.shape[0])):
+        xs_ = np.flatnonzero(op[y, x0:x1])
+        if len(xs_):
+            ls.append(x0 + xs_[0]); rs.append(x0 + xs_[-1])
+    if ls:
+        x0, x1 = max(x0, int(np.median(ls)) - 1), min(x1, int(np.median(rs)) + 2)
+    # closing: dilate then erode (an erosion is a dilation of the complement); the frame's edge counts as opaque for the erosion so it does not eat the border
+    g = _grow(op, r)
+    closed = ~_grow(~np.pad(g, r, constant_values=True), r)[r:-r, r:-r]
+    out[y0:y1, x0:x1] = (closed & ~op)[y0:y1, x0:x1]
+    if out.any():   # the head's own silhouette has 2-3 px notches (ear, jaw, hood edge): only a pocket of HEAD_MIN (4) px or more is a pocket
+        import groundcut
+        lab, found = groundcut.label(out)
+        keep = [f["ids"][0] for f in found if f["area"] >= HEAD_MIN]
+        out = np.isin(lab, keep)
+    return out
+
+
+def unexplained_holes(frame, src, plate, head=False):
+    """The transparent pixels the body of `frame` encloses whose source pixel is paint (a boolean mask); the cast shadow is accepted only in the figure's lower half."""
+    rows = np.flatnonzero((frame[..., 3] >= 128).any(1))
+    shadow = np.zeros(frame.shape[0], bool)
+    if len(rows):
+        shadow[(rows[0] + rows[-1]) // 2:] = True
+    mask = enclosed_clear(frame) & ~plate_like(src, plate, shadow)
+    return mask | head_pockets(frame) if head else mask
+
+
+def holes(frames, srcs, plate, head=False):
+    """Gate (h): the keyed cell must not be see-through where the source cell has paint. Per frame: the transparent pixels the body encloses whose
+    source pixel is not the plate's own ground or shadow. More than 0 in any frame is a FAIL (a near-white beard or bone lost to a light-ground key)."""
+    assert len(frames) == len(srcs), f"{len(srcs)} source cells for {len(frames)} frames"
+    return [int(unexplained_holes(f, s, plate, head).sum()) for f, s in zip(frames, srcs)]
+
+
+def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=False, key_range=None, effect=(), anchor_x=False, gait=None, fit=None, ends_low=False, src=None, head_check=False):
+    """frames: list of RGBA arrays. Returns (delivered frames, measures dict).
+
+    `ends_low` is for a clip that ends on the ground or low (a death): gate (c) then does not hold the first and last frame to the stance. It asks instead that the last frame is the
+    lowest of the clip within `ENDS_LOW_SLACK` px and lower than the stance by more than the bar (a clip that stays up is no fall), that its lowest row is on the sole line, and that no frame
+    stands taller than the stance plus the bar."""
     air, effect = set(air), set(effect)
     bend = set(bend) - {0, len(frames) - 1}   # the first and last frame are always held to the stance
     sn = [snap(f, ref.race_palette) for f in frames]
@@ -237,12 +351,31 @@ def run(frames, ref, *, air=(), bend=(), loop=False, loop_from=0, no_resnap=Fals
     m["gate_a"] = "PASS" if spread_after <= FEET_SPREAD_MAX and bob <= BOB_MAX else "FAIL"
     m["gate_b"] = "PASS" if m["b_identity_max"] <= IDENTITY_MAX else "FAIL"
     m["gate_c"] = "PASS" if m["c_upright_dev_max"] <= HEIGHT_DEV_MAX else "FAIL"
+    if ends_low:   # a fall: the last frame is the lowest and low, on the sole line, and nothing stands above the stance plus the bar (the first and last frame are not held to the stance)
+        last = len(fr) - 1
+        why = []
+        if heights[last] > min(heights) + ENDS_LOW_SLACK:
+            why.append("last-not-lowest")
+        if ref.stand_h - heights[last] <= HEIGHT_DEV_MAX:
+            why.append("no-fall")
+        if ext[last][1] != ref.ground:
+            why.append("last-off-sole-line")
+        if max(heights) > ref.stand_h + HEIGHT_DEV_MAX:
+            why.append("too-tall")
+        m["c_ends_low"] = {"last_height": heights[last], "lowest_height": min(heights), "tallest": max(heights), "stance": ref.stand_h, "last_row": ext[last][1], "ground": ref.ground, "why": why}
+        m["gate_c"] = "FAIL" if why else "PASS"
     lp = fr[loop_from:]   # a clip whose hold loops (guard) closes its loop on the hold, not on the raise
     steps = [mad(lp[i], lp[i + 1]) for i in range(len(lp) - 1)]
     m["e_loop_from"] = loop_from
     m["e_step_max"] = round(max(steps), 3) if steps else 0.0
     m["e_close"] = round(mad(lp[-1], lp[0]), 3)
     m["gate_e"] = ("PASS" if m["e_close"] <= m["e_step_max"] else "FAIL") if loop else "n/a"
+    if src:   # (h) holes: src = (source cells aligned to frames, the plate colour); n/a without a source cut
+        per = holes(frames, src[0], src[1], head_check)
+        m["h_holes"], m["h_holes_max"] = per, max(per) if per else 0
+        m["gate_h"] = "PASS" if m["h_holes_max"] == 0 else "FAIL"
+    else:
+        m["h_holes_max"], m["gate_h"] = None, "n/a"
     if gait:   # (g) a walking clip's planted foot must travel pace / 30 art px a pose; side view only (footspeed.py)
         import footspeed
         m["gate_g"], m["g_foot"] = footspeed.gate_g(fr, fit or footspeed.FIT, (footspeed.PACES[gait],))
