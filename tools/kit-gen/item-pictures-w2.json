@@ -137,6 +137,29 @@
    ],
    "subject": "river-fish",
    "canvas": 1024
+  },
+  {
+   "name": "grilled_fish2",
+   "ref": "items/satchel",
+   "what": "a grilled whole fish on a short stick",
+   "width": 64,
+   "height": 64,
+   "style": "rich",
+   "ramps": [
+    "wood",
+    "rust",
+    "fire"
+   ],
+   "detail": "just a grilled fish on a short stick, no fire, no stand, no flames: a whole fish with a head and tail, browned skin with dark grill marks, a pale cooked belly, the stick poking out of the mouth and the tail end, NOT a mushroom, light from the upper left",
+   "style_refs": [
+    "content/kit/core/items/frame-pack.png",
+    "content/kit/core/items/reed-sandals.png"
+   ],
+   "notes": [
+    "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
+   ],
+   "subject": "grilled-fish",
+   "canvas": 1024
   }
  ]
 }
