@@ -9,7 +9,7 @@ import { SHADE_REACH, type PxRect, parseWalls, wallCuts } from '../src/wall-rect
 
 const json = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const fix = json('./fixtures/valley-walls-alpha.json') as { width: number; height: number; plates: Record<string, string>; units: PxRect[]; runs: [x: number, y: number, n: number][] };
-const raw = json('../painted/valley-v1.walls.json') as { plates: Record<string, string> };
+const raw = json('../painted/valley-v1.walls.json') as { plates: Record<string, string>; solid: Record<string, string> };
 const manifest = json('../painted/valley-v1.json') as { files: { path: string; sha256: string }[] };
 const data = parseWalls(raw, 'valley-v1')!;
 
@@ -49,6 +49,8 @@ describe('the walls are drawn where there is wall, on the real valley', () => {
     expect(Object.keys(now)).toHaveLength(fix.units.length);
     expect(raw.plates).toEqual(now);
     expect(fix.plates).toEqual(now);
+    // and every ground picture was read as solid, as it is now: those are drawn with the blending off
+    expect(raw.solid).toEqual(Object.fromEntries(manifest.files.filter((f) => /^tiles\/ground-\d/.test(f.path)).map((f) => [f.path, f.sha256])));
   });
 
   it('leaves no wall pixel outside, nor a pixel its shade can reach', () => {

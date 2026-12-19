@@ -29,6 +29,8 @@ export interface WallRects {
   scene: string;
   /** the walls pictures it was worked out from, by path: their sha256 */
   plates: Record<string, string>;
+  /** the ground pictures with no see-through pixel, by path: their sha256. Only these are drawn with the blending off (painted-meadow.ts solidRun). */
+  solid?: Record<string, string>;
   /** [x, y, w, h] in land art px, none over another, each inside one unit */
   rects: [number, number, number, number][];
 }

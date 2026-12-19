@@ -78,7 +78,7 @@ import { GROUND_COVER, castPad, flatNormals, leanCopy, leanOf, fogUp, pieceLean,
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
 import { distanceTo } from './waterfield';
-import { FULL_WALLS, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
+import { FULL_WALLS, SHADE_REACH, type PxRect, type WallRects, parseWalls, wallCuts } from './wall-rects';
 import { linkOf, piecesOf, walkableCell } from './painted-link';
 import { CANOPY, COVER, CoverLink, coverAt, coverBake, coverBakeSteps, coverDeep, coverKey, coverMasks, isMassPiece, type CoverMasks, type CoverPost } from './painted-cover';
 import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_BOTTOM, standSole, aimAlpha, paintedCameraZoom, phoneCameraZoom, bottomRow, easeAlpha, feetOffset, lstar, median } from './contact.js';
@@ -1951,6 +1951,12 @@ export class PaintedMount {
     if (raw && !this.walls) console.warn(`painted: ${this.scene.id}'s walls file was refused, whole units are drawn`);
   }
 
+  /** Whether a unit's ground picture is known to have no see-through pixel (the land's walls file lists those that have none). */
+  private solidGround(unit: StreamUnitMeta): boolean {
+    const file = unit.layers.find((l) => l.name === 'ground')?.file;
+    return file !== undefined && this.walls?.solid?.[file] !== undefined;
+  }
+
   /** The parts of a unit its walls and their shade are drawn in. */
   private wallCuts(unit: StreamUnitMeta): PxRect[] {
     return wallCuts(this.walls, unit, this.hold.has(FULL_WALLS));
@@ -2423,7 +2429,7 @@ export class PaintedMount {
           bend: 0,
           on: true,
           flip: (plate as { flipY?: boolean }).flipY ? 1 : 0,
-          solid: !this.hold.has('groundblend'),
+          solid: !this.hold.has('groundblend') && this.solidGround(unit),
         };
         meadowUnits.set(plate, entry.mu);
         im.setRenderNodeRole('BatchHandler', 'BatchHandlerMeadow');
@@ -3122,7 +3128,7 @@ export class PaintedMount {
     // no wall in the unit or near enough to shade it: no shade to bake, upload or draw, here or in a neighbour on its account
     const cuts = this.wallCuts(unit);
     if (!cuts.length) return true;
-    const M = 8;
+    const M = SHADE_REACH - 1; // the cuts hold what the blur can reach, with one to spare
     const src = document.createElement('canvas');
     src.width = unit.w + 2 * M;
     src.height = unit.h + 2 * M;

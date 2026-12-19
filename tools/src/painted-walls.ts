@@ -1,5 +1,6 @@
 /**
  * Where a painted land's walls are: reads its walls pictures and writes the rectangles the game draws them and their shade in (game/src/wall-rects.ts), `game/painted/<scene>.walls.json`,
+ * the ground pictures that have no see-through pixel (they are drawn without blending),
  * and the walls' alpha as run lengths for the test that holds the two together, `game/test/fixtures/valley-walls-alpha.json`.
  *
  *   pnpm painted:walls
@@ -94,12 +95,24 @@ async function main(): Promise<void> {
   if (!scene.tiles) throw new Error(`${SCENE} is not cut into units`);
   const wall: Mask = { w: scene.width, h: scene.height, px: new Uint8Array(scene.width * scene.height) };
   const plates: Record<string, string> = {};
+  const solid: Record<string, string> = {};
+  const shaOf = (file: string): string => {
+    const sha = manifest.files.find((f) => f.path === file)?.sha256;
+    if (!sha) throw new Error(`${file} is not in the manifest`);
+    return sha;
+  };
   for (const u of scene.tiles.units) {
+    const ground = u.layers.find((l) => l.name === 'ground');
+    if (ground) {
+      const { data } = await readLayer(read, ground);
+      let clear = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) clear++;
+      if (clear) console.log(`${ground.file}: ${clear} see-through pixels, so it is drawn blended`);
+      else solid[ground.file] = shaOf(ground.file);
+    }
     const layer = u.layers.find((l) => l.name === 'walls');
     if (!layer) continue;
-    const sha = manifest.files.find((f) => f.path === layer.file)?.sha256;
-    if (!sha) throw new Error(`${layer.file} is not in the manifest`);
-    plates[layer.file] = sha;
+    plates[layer.file] = shaOf(layer.file);
     const png = await readLayer(read, layer);
     if (png.width !== u.w || png.height !== u.h) throw new Error(`${layer.file}: ${png.width} x ${png.height}, its unit is ${u.w} x ${u.h}`);
     for (let y = 0; y < u.h; y++) for (let x = 0; x < u.w; x++) if (png.data[(y * u.w + x) * 4 + 3]! > 0) wall.px[(u.y + y) * wall.w + u.x + x] = 1;
@@ -107,7 +120,7 @@ async function main(): Promise<void> {
   const near = grow(wall, SHADE_REACH);
   const units = scene.tiles.units.map(({ x, y, w, h }) => ({ x, y, w, h }));
   const rects = units.flatMap((u) => rectsIn(near, u)).map((r): [number, number, number, number] => [r.x, r.y, r.w, r.h]);
-  const data: WallRects = { format: 1, scene: SCENE, plates, rects };
+  const data: WallRects = { format: 1, scene: SCENE, plates, solid, rects };
   const lines = (rows: readonly unknown[], per: number): string => Array.from({ length: Math.ceil(rows.length / per) }, (_, i) => rows.slice(i * per, (i + 1) * per).map((r) => JSON.stringify(r)).join(',')).join(',\n');
   const { rects: _, ...head } = data;
   writeFileSync(join(painted, `${SCENE}.walls.json`), `${JSON.stringify(head).slice(0, -1)},"rects":[\n${lines(rects, 1)}\n]}\n`);
