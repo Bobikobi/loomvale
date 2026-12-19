@@ -47,11 +47,11 @@ describe('the stage-1 endpoints', () => {
   it('a pickup, a stop and a report each write their own key', async () => {
     const store = new FakeStore();
     await handleS1(store, call('pickup', { id: 'core/berry' }));
-    await handleS1(store, call('stop', { step: 'core/fix-the-bridge' }));
+    await handleS1(store, call('stop', { step: 'core/first-fire' }));
     await handleS1(store, call('report', { id: 'core/berry', text: 'looks wrong' }));
     expect(store.counts.get(s1Keys.pickups('2026-W41', 'core/berry'))).toBe(1);
-    expect(store.counts.get(s1Keys.stops('2026-W41', 'core/fix-the-bridge'))).toBe(1);
-    expect([...(store.sets.get(s1Keys.steps('2026-W41')) ?? [])]).toEqual(['core/fix-the-bridge']);
+    expect(store.counts.get(s1Keys.stops('2026-W41', 'core/first-fire'))).toBe(1);
+    expect([...(store.sets.get(s1Keys.steps('2026-W41')) ?? [])]).toEqual(['core/first-fire']);
     expect(store.reports.get('core/berry')?.map(({ text }) => text)).toEqual(['looks wrong']);
   });
 

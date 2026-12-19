@@ -149,7 +149,7 @@ describe('a reward item', () => {
     const s = pickUpGround(started('core/slid-bank'));
     // past the bridge and into town, with the bells picked
     s.player.restored = ['core/old-bridge'];
-    for (const id of ['core/fix-the-bridge', 'core/first-fire', 'core/into-town']) s.player.quests[id] = 'done';
+    for (const id of ['core/first-fire', 'core/into-town']) s.player.quests[id] = 'done';
     s.player.quests['core/three-fruits'] = 'active';
     s.player.bag['core/bellberry'] = 1;
     const [x, y] = npcTile(b, 'core/elder')!;
@@ -158,67 +158,5 @@ describe('a reward item', () => {
     if (!r.ok) throw new Error(r.error);
     expect(r.state.player.bag['core/trowel']).toBe(1);
     expect(r.state.player.bag['core/walking-staff']).toBe(1);
-  });
-});
-
-describe('the keystone waits for one quest per wake pocket (opens_after)', () => {
-  const key = (): string => spotOf('core/keystone');
-  function strike(s: State): StepResult {
-    const inst = b.instances[key()]!;
-    const at: Tile = bfsNear(b, s.player, s.player.at, { x: inst.x, y: inst.y, w: 1, h: 1 })!.at(-1)!;
-    return step(b, s, { t: 'gather', node: key(), grade: 3, at }, Math.max(s.tick, s.player.busyUntil));
-  }
-
-  test('the north meadow is refused with one short line that changes nothing, until the glint is picked up', () => {
-    const s = started('core/north-meadow');
-    const refused = strike(s);
-    expect(refused).toEqual({ ok: false, error: 'Something else catches the light first.' });
-    expect(refused.ok ? 0 : refused.error.length).toBeLessThanOrEqual(80);
-    expect(s.player.busyUntil).toBe(0);
-    expect(s.player.bag['core/keystone']).toBeUndefined();
-
-    const picked = dig(s, spotOf('core/bridge-glint'));
-    if (!picked.ok) throw new Error(picked.error);
-    expect(picked.state.player.quests['core/glint-by-the-bridge']).toBe('done');
-    const after = strike(picked.state);
-    expect(after.ok).toBe(true);
-    expect(after.ok && after.state.player.bag['core/keystone']).toBe(1);
-  });
-
-  test('the slid bank strikes it at once, as before', () => {
-    const r = strike(started('core/slid-bank'));
-    expect(r.ok).toBe(true);
-    expect(r.ok && r.state.player.bag['core/keystone']).toBe(1);
-  });
-
-  test('the west bank is refused with a line that points at the herbs, until the herbs are picked', () => {
-    const s = pickUpGround(started('core/west-bank'));
-    const refused = strike(s);
-    expect(refused).toEqual({ ok: false, error: 'Herbs grow thick around the stone. Clear them first.' });
-    expect(refused.ok ? 0 : refused.error.length).toBeLessThanOrEqual(80);
-    expect(refused.ok).toBe(false);
-    expect(s.player.bag['core/keystone']).toBeUndefined();
-
-    // the herbs lie on the bank by the keystone, and the pick finishes the quest
-    const herbs = spotOf('core/bank-herbs');
-    const inst = b.instances[herbs]!;
-    const keystone = b.instances[key()]!;
-    expect(Math.abs(inst.x - keystone.x) + Math.abs(inst.y - keystone.y)).toBeLessThanOrEqual(4);
-    let state = s;
-    while (state.player.quests['core/first-pickings'] !== 'done') {
-      const at: Tile = bfsNear(b, state.player, state.player.at, { x: inst.x, y: inst.y, w: 1, h: 1 })!.at(-1)!;
-      const r = step(b, state, { t: 'gather', node: herbs, grade: 3, at }, Math.max(state.tick, state.player.busyUntil) + 60_000);
-      if (!r.ok) throw new Error(r.error);
-      state = r.state;
-    }
-    const after = strike(state);
-    expect(after.ok).toBe(true);
-    expect(after.ok && after.state.player.bag['core/keystone']).toBe(1);
-  });
-
-  test('the glint does not hold the west bank, and the herbs do not hold the north meadow', () => {
-    const north = started('core/north-meadow');
-    expect(north.player.quests['core/first-pickings']).toBeUndefined();
-    expect(strike(north)).toEqual({ ok: false, error: 'Something else catches the light first.' });
   });
 });

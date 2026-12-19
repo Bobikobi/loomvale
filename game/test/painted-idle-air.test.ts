@@ -116,3 +116,18 @@ describe('the pixel ground keeps its air', () => {
     expect(painted).toMatch(/private hideAir\(\): void \{[^]*?idleEmitter\(this\.world, obj\);[^]*?this\.idleUnder\(obj as/);
   });
 });
+
+describe('the wound edge on a painted land', () => {
+  // `fx-hurt-edge` is one screen-sized gradient made at the screen's own resolution, not 16 px air; its key starts with `fx-`, so the painted page's
+  // cut (`hideAir`) hid it every frame and a wound never showed its red there. It stays in the cut's own exception, as the landing dust does.
+  test('the key is cut by the predicate, so the image must be kept', () => {
+    expect(cutFromPainted('fx-hurt-edge')).toBe(true);
+  });
+
+  test('edgeTint keeps the edge image out of the painted cut', () => {
+    const world = readFileSync(join(SRC, 'scenes/world.ts'), 'utf8');
+    const edge = world.slice(world.indexOf('private edgeTint('));
+    const body = edge.slice(0, edge.indexOf('// ----'));
+    expect(body).toMatch(/this\.hurtEdge \?\?= [^;]*;[^]*?keptInPainted\.add\(this\.hurtEdge\)/);
+  });
+});

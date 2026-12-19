@@ -95,8 +95,7 @@ export async function playSession(bundle: Bundle, player: Player, start: Start):
 }
 
 /**
- * The opening, to the doorstep of the night ruins: its own first task, the keystone that mends the
- * bridge, the first fire, the town, the two helps, Maru's coin, and the arch that opens at night.
+ * The opening, to the doorstep of the night ruins: its own first task, the first tree, the first fire, the town, the two helps, Maru's coin, and the arch that opens at night.
  */
 export async function playOpening(bundle: Bundle, player: Player, start: Start): Promise<void> {
   const elder = at(one(npcTile(bundle, 'core/elder'), 'The elder has no tile.'));
@@ -111,19 +110,7 @@ export async function playOpening(bundle: Bundle, player: Player, start: Start):
     else await player.dig(spot[0]);
   };
 
-  // the keystone waits for the start's own first task: the explorer's glint, the forager's herbs over the stone
-  if (start.starter !== 'core/digger') await ownTask();
-
-  // the taught strike: one keystone in the shallows mends the bridge
-  const [keystone] = instancesOf(bundle, 'core/keystone');
-  const strike = await player.gather(one(keystone, 'The map places no keystone.')[0]);
-  if (!strike.some((event) => event.e === 'discover' && event.item === 'core/keystone')) {
-    throw new Error('The keystone was gathered but not discovered.');
-  }
-
-  if (start.starter === 'core/digger') await ownTask();
-
-  await player.actNear(player.slot('core/old-bridge'), (tile) => ({ t: 'restore', restore: 'core/old-bridge', at: tile }));
+  await ownTask();
 
   // a fire before dark: one oak gives the logs, and the log that is left splits into two branches at it
   const [oak] = instancesOf(bundle, 'core/oak-trees');

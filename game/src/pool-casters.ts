@@ -359,6 +359,8 @@ export interface ReadyLight {
   table: Float32Array;
   /** the mean over the body's opaque pixels of what each takes from this light (`shadeOf`): the share a pixel's own shade is measured against */
   mean: number;
+  /** no pixel of the body lies inside the light's pool (`outOfReach`): its level is 0 at every pixel, so its mean shade is not made and `lightCaster` does not read it */
+  out?: boolean;
   /** the light is this body's own (a lamp on its post, a lit window on its house): `table` runs from the flame (OWN_LIGHT), whose row is `fy` */
   own?: boolean;
   /** the own light's row, art px: a lamp's flame over the post's foot, a window's glass over its pool */
@@ -435,9 +437,23 @@ const OWN_POST = 16;
 const REACH_EDGE = 1;
 
 /**
+ * True when no pixel of the body lies inside the light's pool: the body's nearest pixel is at least `R` + REACH_EDGE art px from the light (sideways to the raster's bounds, down by the
+ * ground distance counting 1 / SQUASH: the reach `steadyKeyFor` reads for a piece, without its lamp margin), and the pool's table is 0 from `R` out (`smoothOf`), so `lightCaster` gives every
+ * pixel level 0 for it.
+ */
+export function outOfReach(r: CasterRaster, L: CasterLight): boolean {
+  const dx = Math.max(0, r.x - 1 - L.x, L.x - (r.x + r.w + 1));
+  const g0 = r.lying ? (r.y - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (r.y - r.foot);
+  const g1 = r.lying ? (r.y + r.h + 1 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (r.y + r.h + 1 - r.foot);
+  const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
+  return Math.hypot(dx, Math.max(0, dy)) >= L.R + REACH_EDGE;
+}
+
+/**
  * The lights as one caster reads them: the held one an arm's length in front of her feet at the hip, one on the ground a flame's height up (CASTER_LIGHT); and under each,
  * the body's mean shade (every other opaque pixel read). A pixel's light is its own shade against that mean, so the body keeps the pool's light on the whole and only
- * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her.
+ * shares it out by which way each part faces, whether the light stands in front of her, beside her or behind her. A light whose pool reaches no pixel of the body (`outOfReach`; the body's own
+ * lamp or window never) gives every pixel level 0, so its mean is not made and it is flagged `out`: equal texels, and the fill of a town body (nine lights of ten out of reach) pays for the ones that count.
  */
 export function readyLights(r: CasterRaster, lights: readonly CasterLight[], post = false, piece?: number): ReadyLight[] {
   const T = CASTER_LIGHT;
@@ -452,7 +468,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     const L = { gx, gy, gh, dc: Math.sqrt(ex * ex + ey * ey + ez * ez) || 1 };
     let sum = 0;
     let n = 0;
-    for (let k = 0; k < r.w * r.h; k += 2) {
+    const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
+    const away = !own && outOfReach(r, Lt);
+    for (let k = 0; !away && k < r.w * r.h; k += 2) {
       if (!r.mask[k]) continue;
       reliefOf(r, k, NORMAL);
       sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
@@ -462,7 +480,6 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     // the flame over the flame's height, so the foot takes none of it; any other body standing there takes the lamp's light as the pool lights the ground
     // a lit window lights its own house the same way, from its glass (`of`, the house's `piece`; queue 413, the owner 13.12 23:0x): only the house that draws it, never by
     // where it stands, so a lamp by a house's door or a neighbour's window is not the house's own
-    const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
     // a window lights no roof above or beside it: it lights nothing over its glass's top (with its frame's ring, one art px outside the glass's box), fading in down to the
     // glass's middle, and reaches OWN_LIGHT.side x its glass's half width to each side, and the house never takes less than the ground's pool gave it, so a roof slope beside a gable window keeps develop's light; its
     // painted frame keeps the ground's light, so it shows its grain as painted and no even ring rounds the glass (queue 413's second pair)
@@ -474,7 +491,7 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
       return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass };
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0 };
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, ...(away ? { out: true } : {}) };
   });
 }
 
@@ -510,6 +527,10 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
   }
   for (let i = 0; i < lights.length; i++) {
     const L = lights[i]!;
+    if (L.out) {
+      levels[i] = 0;
+      continue;
+    }
     const px = sx + 0.5 - L.x;
     // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts poolGroundDistance); a standing body's own
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground

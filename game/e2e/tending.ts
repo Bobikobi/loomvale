@@ -130,7 +130,7 @@ window.__tend = (() => {
     prepare(logs) {
       const p = g().session.state.player;
       for (const id of Object.keys(p.quests)) if (p.quests[id] === 'active') p.quests[id] = 'done';
-      for (const id of ['core/fix-the-bridge', 'core/first-fire', 'core/into-town', 'core/three-fruits', 'core/a-coin-for-maru', 'core/herbs-for-pell', 'core/a-whole-one', 'core/something-warm']) p.quests[id] = 'done';
+      for (const id of ['core/first-fire', 'core/into-town', 'core/three-fruits', 'core/a-coin-for-maru', 'core/herbs-for-pell', 'core/a-whole-one', 'core/something-warm']) p.quests[id] = 'done';
       if (!p.restored.includes('core/old-bridge')) p.restored.push('core/old-bridge');
       p.hp = 100000;
       p.bag[LOG] = logs;

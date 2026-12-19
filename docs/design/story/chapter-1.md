@@ -21,8 +21,8 @@ Nothing here is built.
    valley the shared world opens, and there the silhouettes turn out to be
    real people, the other players. When the game fills, the scripted
    silhouettes give way to echoes of where real players walked.
-5. The bridge mend stays, as the first work with the hands, not as the
-   story's motif.
+5. The bridge is whole from the start; the first work with the hands is the
+   first tree, not the story's motif.
 6. A first hunt in the valley, a first hand the player chooses before it,
    and a first skill tree met in the world, not in a menu.
 
@@ -82,10 +82,10 @@ Nobody says *who* they are. Each belief has its own answer, and none is right.
 | Min | What the player sees, hears, does | Type | Questions (open / paid) |
 |---|---|---|---|
 | 0-0:15 | Wakes in a clear pocket and does its own first task (built), and its tool lies in the grass ("A walking staff lies in the grass.", the north meadow). Nobody says whose it is. | the pocket's own (`investigation` or `discovery`) | Opens Q1 whose tool |
-| 0:15-1 | A bell, "Follow the sound." The stone by the bridge: six worn names and an empty line; the player chooses a name, and nothing is cut. The first work: the keystone in the shallows (built): level 1, the jingle, the first point. | `skill` (`core/fix-the-bridge`) | Opens Q2 who were the six |
-| 1-4 | The bridge mends. An oak felled with the pocket's axe, the fire built. A hare near the wake: the thrown stone, for whoever tries (built). | `mastery` (`core/first-fire`) | - |
+| 0:15-1 | The first work: the first tree felled with the pocket's axe: level 1, the jingle, the first point. | the pocket's own task | - |
+| 1-4 | The fire built across the river, with the felled tree's logs. A bell, "Follow the sound." The stone by the bridge: six worn names and an empty line; the player chooses a name, and nothing is cut. A hare near the wake: the thrown stone, for whoever tries (built). | `mastery` (`core/first-fire`) | Opens Q2 who were the six |
 | 4-6 | The town. Maru: "The mist comes down off the hills at dusk. Do not look too long into it." Whom to help first (built). | `discovery`, then `investigation` or `fetch_twist` | - |
-| ~6 | Dusk: the mist comes down. On the bridge the player just mended, the first silhouettes cross the other way, toward the valley's edge in their kind's direction, and fade. Dark comes: the torch is lit, with the one warning box (G31). | a glimpse | Opens Q3 who are they. **First felt danger:** the countdown and the dark |
+| ~6 | Dusk: the mist comes down. On the bridge the player crossed, the first silhouettes cross the other way, toward the valley's edge in their kind's direction, and fade. Dark comes: the torch is lit, with the one warning box (G31). | a glimpse | Opens Q3 who are they. **First felt danger:** the countdown and the dark |
 | 7-10 | Night 1. More silhouettes. The coin riddle (built): once the coin is dug at the hill lantern, a silhouette kneels at the same spot and digs too; the riddle keeps its three clues (G7). At the camp's edge three silhouettes of your kind, each showing a way to hunt (the first hand, below). Wolf eyes beyond the fire: some flare in the torch light, some do not. A real one chases: run to the fire (G34). | `riddle` (`core/a-coin-for-maru`) | Q3 deepened. Opens Q4 which shapes are real |
 | 10-13 | After dark the arch shows its way (built). At the threshold: "Far below, a bell rings once." A silhouette goes in ahead of the player and is gone. | `discovery` (`core/the-night-arch`) | Q3 deepened |
 | ~14 | Dawn: the mist lifts. The day summary (G16): "Seen: 4." and the door, "The mist comes back at dusk." Where the three silhouettes stood, three things lie in the grass. The player takes one. | the choice (G12) | Q4 paid in part: the flare, learned by watching |
@@ -136,7 +136,7 @@ The order the first hour opens:
 | # | Min | What opens it | Node | State |
 |---|---|---|---|---|
 | 1 | 0-0:15 | The pocket's first task | `foraging/quick-fingers` (west bank), `digging/steady` (slid bank), `sight/mist-eye` early (north meadow, the walk by the senses) | built; sight proposed |
-| 2 | ~1 | The keystone mend (the first point) | `handcraft/sure-hands` | built node; the pairing proposed |
+| 2 | ~1 | The first tree (the first point) | `handcraft/sure-hands` | built node; the pairing proposed, to be re-decided: it came with the keystone |
 | 3 | ~2 | The felled oak | `woodcutting/sure-swing` | built node; the pairing proposed |
 | 4 | ~3 | The fire and the first cooking | `cooking/practiced` | built node; the pairing proposed |
 | 5 | ~6 | The first silhouette | `sight/mist-eye` | proposed |
@@ -194,7 +194,7 @@ All values are proposals inside the parameters' own ranges.
 ## What is shown and what is read
 
 About 70% is seen or heard: the mist coming down, the silhouettes, the flare,
-the crossing on the mended bridge, the three ways to hunt, the stalk, the view
+the crossing on the old bridge, the three ways to hunt, the stalk, the view
 down the stair, the bells. About 30% is read: Maru (3 new lines), Pell (1 new
 line and her built tellings), the stone, the day summary.
 
@@ -277,7 +277,7 @@ perfectly.") stay unused.
 ## What this page keeps and drops from 2026-10-10
 
 - **Kept:** the bell and the stone; the six worn names; the
-  bridge mend, now the first work and not the story; whom to help first; the
+  the bridge, whole from the start, and the first tree as the first work, not the story; whom to help first; the
   coin and the hill lantern; the night arch and the threshold; Pell's three
   tellings; Maru's "They did not stay"; the three beliefs. The waking lines
   are the plain ones built on 17.10.

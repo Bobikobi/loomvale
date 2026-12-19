@@ -204,7 +204,7 @@ async function eventsWithoutVisibleCue(sounds: EventSounds): Promise<string[]> {
     discover: { e: 'discover', item },
     riddle: { e: 'riddle', quest: 'core/a-coin-for-maru' },
     learn: { e: 'learn', recipe: 'core/herb-tea' },
-    restore: { e: 'restore', restore: 'core/old-bridge' },
+    restore: { e: 'restore', restore: 'core/arch-way' },
     build: { e: 'build', camp: 'core/campfire' },
     eat: { e: 'eat', item, hp: 1 },
     fire: { e: 'fire', id: OWN_FIRE, until: state.tick + 1000 },
