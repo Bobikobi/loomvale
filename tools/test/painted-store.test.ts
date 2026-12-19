@@ -235,6 +235,7 @@ describe('the fetch', () => {
     put(join(manifests, 'test-vale.emitters.json'), '{"format":1,"scene":"test-vale","emitters":{}}');
     put(join(manifests, 'test-vale.openings.json'), '{"format":1,"scene":"test-vale","openings":{}}');
     put(join(manifests, 'test-vale.heights.json'), '{"format":1,"scene":"test-vale","pieces":{}}');
+    put(join(manifests, 'test-vale.walls.json'), '{"format":1}');
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(lines.filter((l) => l.includes('placed'))).toEqual([
       'painted test-vale: occluders.json placed (7 bytes)',
@@ -244,6 +245,7 @@ describe('the fetch', () => {
       'painted test-vale: emitters.json placed (46 bytes)',
       'painted test-vale: openings.json placed (46 bytes)',
       'painted test-vale: heights.json placed (44 bytes)',
+      'painted test-vale: walls.json placed (12 bytes)',
       'painted test-vale: grass.png placed (4 bytes)',
       'painted test-vale: woods.png placed (4 bytes)',
     ]);
@@ -252,6 +254,21 @@ describe('the fetch', () => {
     expect([...readFileSync(join(out, 'test-vale', 'woods.png'))]).toEqual([137, 80, 78, 71]);
     expect([...readFileSync(join(out, 'test-vale', 'grass.png'))]).toEqual([137, 80, 78, 71]);
     expect(existsSync(join(out, 'test-vale', 'footings.json'))).toBe(false);
+  });
+
+  it('a walls file made from other pictures is not placed, and the line names the command', async () => {
+    const { root, m, store, cache, out } = setup();
+    const manifests = join(root, 'manifests');
+    const ground = m.files.find((f) => f.path === 'tiles/ground-0-0.webp')!;
+    put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
+    const placed = join(out, 'test-vale', 'walls.json');
+    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: {}, solid: { [ground.path]: ground.sha256 } }));
+    await fetchAll({ manifestDir: manifests, cache, out });
+    expect(existsSync(placed)).toBe(true);
+    put(join(manifests, 'test-vale.walls.json'), JSON.stringify({ format: 1, plates: {}, solid: { [ground.path]: 'f'.repeat(64) } }));
+    const lines = await fetchAll({ manifestDir: manifests, cache, out });
+    expect(existsSync(placed)).toBe(false);
+    expect(lines.join('\n')).toContain('walls.json NOT placed, tiles/ground-0-0.webp changed since it was made: run pnpm painted:walls');
   });
 
   it('a manifest that names its store fails the run on any picture the store does not give whole, with no PAINTED_REQUIRED', async () => {
