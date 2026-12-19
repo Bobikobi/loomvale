@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { checkFeel, hitchesOf, type FeelLog } from '../src/clip-gate-feel';
 import { buildLog, LEG_MS, MAX_BLOCKED, MINUTE, parseArgs as parseFeelArgs, RECORDER, routeFault, ROUTE, SEED_QUERY, standFault, START_OFFSETS, type Capture } from '../src/feel-record';
-import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
+import { CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, crossFault, logName, parseScenes, placeTile, sceneOf, settleScene, startsAround, tileOfArt, underClouds, type Scene } from '../src/feel-scenes';
 import { hitchLine, parseArgs, type Hitch } from '../src/frame-gate';
 import { KNOWN_SCENES, recordOptionsOf } from '../src/measure-queue';
 
@@ -65,7 +65,9 @@ describe('the scene table', () => {
       expect(query).toBe(SCENES[n].query.replace('cloud=0', 'cloud=2'));
       expect(rest).toEqual((({ query: _q, ...r }) => r)(SCENES[n]));
       expect(SCENES[n].query).toContain('cloud=0');
+      expect([logName(SCENES[n]), logName(underClouds(SCENES[n]))]).toEqual([n, `${n}+clouds`]);
     }
+    expect(() => underClouds({ ...SCENES['town-noon'], query: '&sky=rain' })).toThrow(SceneFault);
   });
 
   test('every page-side expression of every scene is valid script', () => {

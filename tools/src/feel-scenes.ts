@@ -26,9 +26,15 @@ export const SKY_QUERY = '&sky=clear&cloud=0';
 /** The same clear sky with the middling day's clouds drifting over it (bucket 2 of sky.ts `CLOUD_BUCKETS`): what `--clouds` asks for, since under clouds the cast shadows' planes are cut again as they drift. */
 export const CLOUDY_QUERY = '&sky=clear&cloud=2';
 
-/** A scene under drifting clouds: its own place, hour and route. Its log's `seed_query` says so; never compared with a recording under the bare sky. */
+/** A scene under drifting clouds: its own place, hour and route. Its log is named apart (`logName`), so it is not taken for a recording under the bare sky. */
 export function underClouds(scene: Scene): Scene {
+  if (!scene.query.includes(SKY_QUERY)) throw new SceneFault(`the ${scene.name} scene does not hold the bare sky (${SKY_QUERY}), so it cannot be put under clouds`);
   return { ...scene, query: scene.query.replace(SKY_QUERY, CLOUDY_QUERY) };
+}
+
+/** The scene's name in its log: `town-noon+clouds` under clouds, its plain name otherwise. */
+export function logName(scene: Scene): string {
+  return scene.query.includes(CLOUDY_QUERY) ? `${scene.name}+clouds` : scene.name;
 }
 /** Art pixels a tile holds (walking.ts ART_PX): the painted land's pictures are in them. */
 const ART_PER_TILE = 64;
