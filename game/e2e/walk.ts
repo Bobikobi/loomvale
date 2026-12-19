@@ -38,7 +38,7 @@ const STUCK_FRAMES = 3;
 /** How far (art px) off the tile's middle the feet may stand on a spanned axis before a stuck walk edges them in. */
 const NUDGE = 4;
 /**
- * How long (ms) the feet stand still, the nudge already tried, before the walk steers round what holds them, as a player does: by the route the game's own
+ * How long (ms) the feet gain no ground toward the tile (the facing may be turning meanwhile), before the walk steers round what holds them, as a player does: by the route the game's own
  * `boxRoute` finds from the feet to the tile over the round blockers near them (two props closer than her foot are a wall, so a straight column through
  * them is not a way: the stealth run's column 13 above the herb, DECISIONS 2026-12-16 on the trunk slide).
  */
@@ -107,8 +107,14 @@ const IN_PAGE = `window.__walk = (() => {
         return px && py;
       });
     },
-    /** Let go once the player faces a direction. */
-    turn(dir, touch) { watch(touch, () => facing() === dir); },
+    /**
+     * Let go the frame the turn toward a direction has begun (the drawn facing is pending toward it, or has arrived): the tap of a keyboard player.
+     * The game finishes a press after release (TurnPace), so the facing arrives with no input held. A hold until the facing has arrived is
+     * what walks a body in through a door that is the tile ahead (world.ts, "pushing up into a shop's door").
+     */
+    tap(dir, touch) { watch(touch, () => { const w = g().world, p = w.turnPace && w.turnPace.pending; return p === dir || (p == null && facing() === dir); }); },
+    /** The way the facing is still turning to, if it is. */
+    pending() { const w = g().world; return (w.turnPace && w.turnPace.pending) ?? null; },
     /** True once the page has let go. */
     done() { return window.__walkDone === true; },
     feet() { const b = bodyOf(); return [b.x, b.y]; },
@@ -287,10 +293,20 @@ export class FreeWalk {
     let stillSince = Date.now();
     let stillFrom = 0;
     let detours = 0;
+    // the nearest the feet have come to the tile's middle, and since when: a walk that gains no ground for DETOUR_MS is steered round, whatever the facing is doing
+    let nearest = Infinity;
+    let gainedAt = Date.now();
+    let gainedFrame = 0;
     try {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         const [fx, fy] = now.feet;
+        const gap = Math.hypot(tx - fx, ty - fy);
+        if (gap < nearest - 0.5) {
+          nearest = gap;
+          gainedAt = Date.now();
+          gainedFrame = now.drawn;
+        }
         const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
         if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
@@ -330,17 +346,20 @@ export class FreeWalk {
           if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
         }
         // the nudge was not enough: steer round what holds the feet, at most twice a walk, and take the way the walk's own steering then goes on from
-        if (stuck && !now.turning && detours < 2 && Date.now() - stillSince > DETOUR_MS) {
+        if (!there && detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
           detours++;
+          gainedAt = Date.now();
           if (await this.detour(tile, end)) {
             last = undefined;
             stillSince = Date.now();
+            nearest = Infinity;
+            gainedFrame = now.drawn;
             continue;
           }
         }
         if (ax !== 0 || ay !== 0) await this.steer(ax, ay);
         if (Date.now() > end) {
-          throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)}`);
+          throw new Error(`walking to ${what} at ${tile.join(',')} timed out: the feet stand at ${fx.toFixed(1)},${fy.toFixed(1)} (still ${Date.now() - stillSince} ms, stuck ${stuck}, turning ${now.turning}, detours ${detours}, steering ${ax},${ay})`);
         }
         await sleep(POLL);
       }
@@ -437,13 +456,30 @@ export class FreeWalk {
     const behind = [tile[0]! - dx, tile[1]! - dy];
     if (!(await this.open(ahead))) {
       if (await this.pixelGround()) await this.faceByPage(dir);
-      else await this.holdTurn(dir, what);
+      else await this.tapTurn(dir, what);
     } else if (await this.open(behind)) {
       await this.holdTo(behind, `the tile behind for ${what}`);
       await this.holdTo(tile, `the tile facing ${what}`);
     } else {
       throw new Error(`cannot turn toward ${what} at ${tile.join(',')}: both tiles beside it are closed`);
     }
+  }
+
+  /**
+   * Turn toward `dir` the way a player taps: push, and let go on the frame the page shows the turn has begun, then wait until the facing has
+   * arrived with no input held and the body at rest. For a door that is the tile ahead: a push held until the facing arrives walks her in.
+   */
+  async tapTurn(dir: Dir, what: string): Promise<void> {
+    await this.install();
+    await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
+    const [x, y] = VEC[dir];
+    await this.steer(x, y);
+    try {
+      await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
+    } finally {
+      await this.release();
+    }
+    await this.page.waitFor(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null && !window.__game.world.body.moving`, `the facing to arrive for ${what}`, 3000, false);
   }
 
   /**
@@ -481,18 +517,6 @@ export class FreeWalk {
     await this.page.eval(
       `(() => { const r = window.__game.world.room; const o = r && r.ready && !r.leaving ? r : window.__game.session; o.facing = ${JSON.stringify(dir)}; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))); })()`,
     );
-  }
-
-  /** Hold a direction until the player faces it, the page letting go on that frame; a wall stops the body there. */
-  private async holdTurn(dir: Dir, what: string): Promise<void> {
-    await this.page.eval(`window.__walk.turn(${JSON.stringify(dir)}, ${this.touch})`);
-    const [x, y] = VEC[dir];
-    await this.steer(x, y);
-    try {
-      await this.page.waitFor('window.__walk.done()', `the turn toward ${what}`, 3000, false);
-    } finally {
-      await this.release();
-    }
   }
 
   /** Whether the walk may enter a tile, by the world's own rule. */

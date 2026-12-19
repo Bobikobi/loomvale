@@ -22,6 +22,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
+import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, flatFog } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { PaintedThreads } from './painted-threads';
@@ -712,6 +713,9 @@ void main () {
   gl_FragColor = vec4(col * a, 1.0);
 }`;
 
+/** The lit fog's noise: its three layers summed into `f`, twelve reads of the noise tile a pixel (the line `hold=fogflat` takes out). */
+const FOG_LIT_NOISE = FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ');
+
 /**
  * The lit fog (round 12; order v11, 19.11: the sky's light, not the ground's). A program of its own, so the shipped fog above keeps its source and its pixels. It brightens a pixel toward the sky of the hour
  * (uSky, fogform.ts fogSkyOf: bright, most of the chroma taken out), the same over water and over land, by the land's own density (thick far, thin near), the banks' noise, and the land's form: it lies over water
@@ -765,7 +769,7 @@ void main () {
   vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
   vec2 X = vec2(${DEFAULT_WIND.y}, ${DEFAULT_WIND.x});
   float f = 0.0;
-  ${FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ')}
+  ${FOG_LIT_NOISE}
   float banks = smoothstep(uBank.x, uBank.y, f);
   float open = smoothstep(uClear, uClear + uRing, length(p - uWalker) / 64.0);
   // the mask is a canvas texture like the wall field, read the same way (a flip here stood every tall piece's mask upside down about the quad's middle, private #44)
@@ -840,6 +844,15 @@ function timed<R>(name: string, fn: () => R): R {
 const FRAME_BUDGET_MS = 25;
 /** the same while the camera moves (the walk): 8 ms, as the long frames of a seam were the last item that fitted under 25; the figure's own frame needs the rest */
 const WALK_BUDGET_MS = 8;
+/**
+ * The small budgets of `hold=smallbudget` (standing 4 ms, walking 2 ms: what is left of a 16.7 ms frame after the draw), for an A/B. Measured on a cross-valley walk (18.12):
+ * no p99 gain, and a fresh unit's wind took 0.2 to 1.0 s longer from start to end, so it is not the default; the work has to leave the main thread before the budget can drop.
+ */
+const SMALL_FRAME_BUDGET_MS = 4;
+const SMALL_WALK_BUDGET_MS = 2;
+/** when a unit's wind starts and ends and when its wall shade lands (ms, what, unit), read by the rigs as window.__unitlog (at most 400 entries; a rig clears it with `length = 0` before its walk): how late a fresh unit's wind and shade show */
+const UNIT_LOG: [number, string, string][] = ((globalThis as unknown as { __unitlog?: unknown }).__unitlog = []) as never;
+const BUDGET: { frames: number; cut: number; cutWalk: number } = ((globalThis as unknown as { __budget?: object }).__budget = { frames: 0, cut: 0, cutWalk: 0 }) as never;
 
 /**
  * B4b (private #44): a sprite with a filter draws it into a framebuffer of its own frame's size, and the context pool is keyed by that size, so every crown of a new size made a framebuffer (or resized an old one:
@@ -1139,6 +1152,8 @@ export class PaintedMount {
   private fogNoiseJob?: { gen: Generator<void, void, void>; done: () => void };
   /** a streamed land's units whose wind is baked (stepUnitWind), by `ux,uy` */
   private windDone = new Set<string>();
+  /** the unit whose wind is being baked (UNIT_LOG) */
+  private windKey = '';
   /** the wall shade's offset (scene px) and tint at the hour laid last (applyLight) */
   private shadeLook?: { dx: number; dy: number; tint: number };
   /** per streamed layer key whose texture is being laid by bands: the bitmap, its texture's storage, the bands' rows and their cut bitmaps once made, and the next band */
@@ -1512,6 +1527,13 @@ export class PaintedMount {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
       if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
     });
+    if (this.hold.has(ROWS_LEVER)) {
+      const rows = new FootRows(STRIP_DEPTH_MIN, STRIP_DEPTH_MAX);
+      const step = (): void => rows.step(w.children.list as unknown as Parameters<FootRows['step']>[0], w.cameras.main.id);
+      w.events.on(Phaser.Scenes.Events.PRE_RENDER, step);
+      // one walk of the list a frame, however often the scene is started again: the lever is there to be measured
+      w.events.once(Phaser.Scenes.Events.SHUTDOWN, () => w.events.off(Phaser.Scenes.Events.PRE_RENDER, step));
+    }
     // what follows the figure (her rim, her contact shadow, the see-through window, the halo) reads her place and depth after the world has moved her
     // this frame: in update() it read the last frame's, and walking up (her depth falling) the rim copies sat at her depth + 1.5 - in front of her, a flat
     // silhouette over her whole body - and every follower trailed her by a frame (6 art px at a run)
@@ -2606,10 +2628,11 @@ export class PaintedMount {
     const [fx, fy] = this.fogAt!;
     const unit = [r.x / width, (height - r.y - r.h) / height, r.w / width, r.h / height];
     const form = FOG_FORM;
+    const flat = this.hold.has(FOG_FLAT_LEVER);
     return (w.add.shader(
       {
-        name: 'painted-fog-lit',
-        fragmentSource: FOG_LIT_FS,
+        name: flat ? 'painted-fog-lit-flat' : 'painted-fog-lit',
+        fragmentSource: flat ? flatFog(FOG_LIT_FS, FOG_LIT_NOISE) : FOG_LIT_FS,
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           ['uNoise', 'uMask', 'uWall', 'uPlate'].forEach((u, i) => set(u, i));
           set('uSize', [width, height]);
@@ -3115,6 +3138,7 @@ export class PaintedMount {
       this.lightShade(im);
     }
     this.waterShadeAt = -1;
+    if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'shade-done', `${unit.ux},${unit.uy}`]);
     // a unit that came in redoes its resident neighbours' shade (their blur now reads its walls across the seam)
     if (job.first) for (const u of this.tiles!.units) {
       if (u === unit || Math.abs(u.ux - unit.ux) > 1 || Math.abs(u.uy - unit.uy) > 1) continue;
@@ -3219,7 +3243,10 @@ export class PaintedMount {
     const st = this.stream;
     if (!tiles || !st || !this.settled()) return false;
     if (this.windJob) {
-      if (this.windJob.next().done) this.windJob = undefined;
+      if (this.windJob.next().done) {
+        this.windJob = undefined;
+        if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'wind-done', this.windKey]);
+      }
       return true;
     }
     const textures = this.world.textures;
@@ -3230,8 +3257,13 @@ export class PaintedMount {
       const nk = layerKey(u, 'objects-n');
       if (!textures.exists(ck) || !textures.exists(nk)) continue;
       this.windDone.add(k);
+      this.windKey = k;
+      if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'wind-start', k]);
       this.windJob = this.bakeUnitWind(u, ui, ck, nk);
-      if (this.windJob.next().done) this.windJob = undefined;
+      if (this.windJob.next().done) {
+        this.windJob = undefined;
+        if (UNIT_LOG.length < 400) UNIT_LOG.push([performance.now(), 'wind-done', k]);
+      }
       return true;
     }
     return false;
@@ -4476,7 +4508,7 @@ export class PaintedMount {
   /**
    * The per-frame budget over a landing unit's work (private #44, the preview walk's stutter). Design:
    *  1. A streamed unit's ground and walls show the frame their texture lands (stepStream's one upload a tick); everything else a unit brings is added after, in a fixed order.
-   *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the frame.
+   *  2. Each frame starts a clock; the stream goes first, then the items below, each only while less than the budget is spent (FRAME_BUDGET_MS, 25 ms, while the camera stands; WALK_BUDGET_MS, 8 ms, while it moves, so a walk's frames keep room for the figure); an item that did work and went over stops the others for that frame, the light excepted (it runs every frame).
    *  3. The order: work out of a fetch (later: the water's, the fog's and the cover's textures and quads), the pieces' alpha, the wall shade, the wind, the cover's bake, the water, the cover's load, the fog, the light.
    *  4. Every item is a slice that fits the budget (the alpha in bands of rows, the wind in its stages, the cover's bake and the fog's noise as generators), or a single call that took under 20 ms measured.
    *  5. What is deferred waits in its own queue (laterQ, alphaQueue, shadeQueue, the jobs) and goes on next frame, nothing is dropped; the light runs last, on the data of that frame.
@@ -4486,7 +4518,11 @@ export class PaintedMount {
   private budgeted(): void {
     const t0 = performance.now();
     timed('stream', () => this.stepStream());
-    const limit = this.walking() ? WALK_BUDGET_MS : FRAME_BUDGET_MS;
+    const walking = this.walking();
+    const small = this.hold.has('smallbudget');
+    const limit = walking ? (small ? SMALL_WALK_BUDGET_MS : WALK_BUDGET_MS) : small ? SMALL_FRAME_BUDGET_MS : FRAME_BUDGET_MS;
+    BUDGET.frames++;
+    let cut = false;
     const items: [string, () => unknown][] = [
       ['later', () => this.runLater()],
       ['alpha', () => this.readUnitAlpha()],
@@ -4503,8 +4539,16 @@ export class PaintedMount {
       ['seetex', () => this.stepSeeTexWarm()],
     ];
     for (const [name, fn] of items) {
-      if (performance.now() - t0 >= limit) break;
+      // the light is the frame's own picture (it runs on this frame's data, design item 5): it is never left for the next frame, the other items are
+      if (name !== 'light' && performance.now() - t0 >= limit) {
+        cut = true;
+        continue;
+      }
       timed(name, fn);
+    }
+    if (cut) {
+      BUDGET.cut++;
+      if (walking) BUDGET.cutWalk++;
     }
   }
 
@@ -4611,7 +4655,7 @@ export class PaintedMount {
   update(time: number, delta: number): void {
     // the valley's own mist and slot fog lie at their places on the valley's map: on the picture the veil stays off
     this.world.veil?.setVisible(false);
-    this.budgeted();
+    timed('budgeted', () => this.budgeted());
     // `nowater`: the standing and river water layer is not drawn, so the picture's own water shows (the reference of the look measures)
     this.water?.setVisible(!this.hold.has('nowater') && !this.still);
     this.still?.setVisible(!this.hold.has('nowater'));
