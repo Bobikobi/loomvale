@@ -28,10 +28,13 @@ describe('feel:split plans', () => {
   it('the layers plan takes each covering layer off alone at noon and at the camp, with a base each round', () => {
     const jobs = jobsOf('layers', 1);
     expect(jobs.map((j) => `${j.scene}/${j.variant.id}`)).toEqual([
-      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade', 'hold=nowater', 'hold=nofog'].map((v) => `town-noon/${v}`),
-      ...['base', 'hold=noground', 'hold=nowalls', 'hold=noframe', 'hold=nopoolpasses', 'hold=nohourshade', 'hold=nowater', 'hold=nofog'].map((v) => `camp-night/${v}`),
+      ...['base', 'hold=noground', 'hold=nowalls', 'hold=nopoolpasses', 'hold=nofootrow', 'hold=nopools', 'hold=nowater', 'hold=nofog'].map((v) => `town-noon/${v}`),
+      ...['base', 'hold=noground', 'hold=nowalls', 'hold=nopoolpasses', 'hold=nofootrow', 'hold=nopools', 'hold=nowater', 'hold=nofog'].map((v) => `camp-night/${v}`),
     ]);
-    expect(jobs.find((j) => j.variant.id === 'hold=noframe')?.variant.query).toBe('&hold=noframe');
+    expect(jobs.find((j) => j.variant.id === 'hold=nopools')?.variant.query).toBe('&hold=nopools');
+    expect(jobs).toHaveLength(16);
+    expect(jobsOf('layers', 3)).toHaveLength(48);
+    expect(jobsOf('checks', 1).map((j) => j.variant.id)).toEqual(['base', 'hold=noframe', 'hold=nohourshade']);
   });
   it('--scenes and --variants narrow a plan; a variant limited to scenes keeps to them', () => {
     expect(jobsOf('split', 3, ['camp-night'], ['base']).map((j) => `${j.scene}/${j.variant.id}/${j.run}`)).toEqual(['camp-night/base/1', 'camp-night/base/2', 'camp-night/base/3']);

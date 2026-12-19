@@ -2,10 +2,11 @@
  * Where the frame's time goes, on this machine's GPU (the speed work's measuring seat, 18-19.12): the recorder (feel-record.ts) run over a plan of variants of the same scene and place,
  * three runs each, and the tables read from the logs.
  *
- *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
+ *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers|checks [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
  *   pnpm feel:split --report DIR
  *
- * `--plan layers`: the layers that cover the view (town-noon, camp-night): the base and each of `noground`, `nowalls`, `noframe`, `nopoolpasses`, `nohourshade` taken off alone (a build with game/src/hold-levers.ts).
+ * `--plan layers`: the layers that cover the view (town-noon, camp-night): the base and each of `noground`, `nowalls`, `nopoolpasses`, `nofootrow`, `nopools`, `nowater`, `nofog` taken off alone (a build with game/src/hold-levers.ts and the speed sweep's `nofootrow` and `nopools`).
+ * `--plan checks`: camp-night, the base with `noframe` and `nohourshade`: both are off on the painted land already, so each must read as the base (run it with `--runs 1`).
  * `--plan split`: the GPU split. Each scene is recorded as it is (`base`), with the canvas at half size (`half-canvas`: the whole canvas, same world area, the fill falls to a quarter and
  * what does not shrink is not bound by fill), and with one layer held off by a `hold=` lever that REMOVES it (`LEVERS`: the levers that only freeze a layer, wind or a clock, are not
  * used). `--plan auto`: what Auto gives a browser (quality medium, cap 60, vsync) against high with no cap and vsync on (`high-vsync`: what a player gets from a lifted cap) and against
@@ -51,9 +52,12 @@ export const LEVERS: readonly { id: string; removes: string }[] = [
   // the layers that cover the view (game/src/hold-levers.ts, the pull request that adds them; a build without it ignores these words, so its rows read as the base)
   { id: 'noground', removes: 'the painted ground image (with its lit pass and the meadow filter on it)' },
   { id: 'nowalls', removes: 'the painted walls image' },
-  { id: 'noframe', removes: 'the dark frame' },
+  { id: 'noframe', removes: 'the dark frame (already off on the painted land: reads zero there)' },
   { id: 'nopoolpasses', removes: 'the night pool\'s full-view passes (by night)' },
-  { id: 'nohourshade', removes: 'the hour\'s shade (by night; at noon it changes nothing)' },
+  { id: 'nohourshade', removes: 'the hour\'s shade (never drawn on the painted land: reads zero there)' },
+  // from the speed sweep's pull request (not in #1486): the band of pieces, trees, people and her; the night's pools whole
+  { id: 'nofootrow', removes: 'the foot-row band: painted pieces, trees, kit props, people, creatures, her' },
+  { id: 'nopools', removes: 'the night pools whole (map and passes)' },
 ];
 // `nothreads` is left out on purpose: on a walk it blocks the route in camp and meadow and at noon it changes the drawing mode (+1,471 draws), so it removes nothing cleanly.
 
@@ -68,14 +72,17 @@ export const SPLIT: Readonly<Record<string, readonly Variant[]>> = {
   'town-noon': [BASE, ...['nowater', 'air', 'nofog', 'grade', 'shadow', 'cloud', 'nocover'].map(lever), HALF],
 };
 
-/** The levers of the layers plan: the five that cover the view and, to stand the whole table on one build and one clock, the water and the fog again. */
-const COVERING = ['noground', 'nowalls', 'noframe', 'nopoolpasses', 'nohourshade', 'nowater', 'nofog'] as const;
+/** The levers of the layers plan: those that cover the view or a band of it (`noframe` and `nohourshade` read zero on the painted land: the `checks` plan shows that on one run each) and, to stand the whole table on one build and one clock, the water and the fog again. */
+const COVERING = ['noground', 'nowalls', 'nopoolpasses', 'nofootrow', 'nopools', 'nowater', 'nofog'] as const;
 
 /** The plan of the layers that cover the view: noon and the camp's night, each layer taken off alone (needs a build with game/src/hold-levers.ts). */
 export const LAYERS: Readonly<Record<string, readonly Variant[]>> = {
   'town-noon': [BASE, ...COVERING.map(lever)],
   'camp-night': [BASE, ...COVERING.map(lever)],
 };
+
+/** The check of two readings: `noframe` and `nohourshade` are off on the painted land already, so each must read as the base on one run. */
+export const CHECKS: Readonly<Record<string, readonly Variant[]>> = { 'camp-night': [BASE, ...['noframe', 'nohourshade'].map(lever)] };
 
 const STORED = { reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' };
 export const AUTO: readonly Variant[] = [
@@ -85,13 +92,13 @@ export const AUTO: readonly Variant[] = [
 ];
 export const AUTO_SCENES: readonly string[] = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley', 'camp-night'];
 
-export type Plan = 'split' | 'auto' | 'layers';
+export type Plan = 'split' | 'auto' | 'layers' | 'checks';
 export interface Job { scene: string; variant: Variant; run: number }
 
 /** The runs of a plan, round by round; `scenes` and `variants` narrow it (an empty list is all). */
 export function jobsOf(plan: Plan, runs: number, scenes: readonly string[] = [], variants: readonly string[] = []): Job[] {
   const out: Job[] = [];
-  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers' ? Object.entries(LAYERS) : AUTO_SCENES.map((s) => [s, AUTO]);
+  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers' ? Object.entries(LAYERS) : plan === 'checks' ? Object.entries(CHECKS) : AUTO_SCENES.map((s) => [s, AUTO]);
   for (let run = 1; run <= runs; run++) for (const [scene, vs] of table) for (const v of vs) {
     if (scenes.length && !scenes.includes(scene)) continue;
     if (variants.length && !variants.includes(v.id)) continue;
@@ -207,14 +214,14 @@ export function reportLines(dir: string): string[] {
 const GPU_CLOCK = ['/sys/class/drm/card1/gt_cur_freq_mhz', '/sys/class/drm/card0/gt_cur_freq_mhz'];
 
 interface Args { clock: number; plan: Plan; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
-const USAGE = 'usage: pnpm feel:split --plan split|auto|layers [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
+const USAGE = 'usage: pnpm feel:split --plan split|auto|layers|checks [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const a: Args = { clock: 0, plan: 'split', dist: 'game/dist', out: '.scratch/feel-split', runs: 3, scenes: [], variants: [], until: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = (): string => argv[++i] ?? '';
-    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers') return `bad use: --plan is split, auto or layers\n${USAGE}`; a.plan = p; }
+    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers' && p !== 'checks') return `bad use: --plan is split, auto, layers or checks\n${USAGE}`; a.plan = p; }
     else if (k === '--dist') a.dist = v();
     else if (k === '--out') a.out = v();
     else if (k === '--runs') a.runs = Number(v());
