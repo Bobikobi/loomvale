@@ -25,7 +25,7 @@ import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightNow, paintedPoolTexel, poolGain, poolRadiusArt, poolTexelValue } from './light';
-import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, lightChange } from './pool-casters';
+import { type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, lightChange, placeChange, changedLights, nearestLevels } from './pool-casters';
 import { type Standing, FACE_SHARE, bayerAt, facingShare, facingStep } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -373,7 +373,10 @@ export class PaintedPool {
    * other) with how many fills and how many ms the fills took, in all and per body (its sheet, `sheet|cause`). A body that moves reads the lights as they burn now, so a flame's step is a `gain` or a `radius`.
    */
   readonly fillWhy: Record<string, [number, number]> = {};
-  private readonly fillWas = new Map<number, { place: string; light: string; shade: string }>();
+  private readonly fillWas = new Map<number, { place: string; light: string; shade: string; levs?: number[] }>();
+  /** a proof rig's tally per body sheet: fills, their ms, the fills whose whole key came back (seen before in the run), and their ms */
+  readonly fillBack: Record<string, [number, number, number, number]> = {};
+  private readonly fillSeen = new Map<string, Set<string>>();
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.scene = scene;
@@ -740,7 +743,7 @@ export class PaintedPool {
             const tf = performance.now();
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
             this.counters.fillSteadyMs += performance.now() - tf;
-            if (this.why && !fresh) this.tallyFill(slots[c]!, cs.key, casterKeys[c]!, lightKey, shadePart, performance.now() - tf, 'steady:');
+            if (this.why && !fresh) this.tallyFill(slots[c]!, cs.key, casterKeys[c]!, lightKey, shadePart, performance.now() - tf, 'steady:', nearestLevels(steady.all, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying));
           }
         } else {
           const tf = performance.now();
@@ -763,7 +766,7 @@ export class PaintedPool {
           }
           if (ct) ct.lastFull = full;
           this.counters.fillBodyMs += performance.now() - tf;
-          if (this.why && !kept) this.tallyFill(slots[c]!, cs.key, casterKeys[c]!, lk, shadeKey, performance.now() - tf);
+          if (this.why && !kept) this.tallyFill(slots[c]!, cs.key, casterKeys[c]!, lk, shadeKey, performance.now() - tf, '', live ? nearestLevels(live.all, { x0: at.x, x1: at.x + at.w, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: at.foot }, cs.view.lying) : undefined);
           if (this.why) {
             const bw = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
             bw[0]!++;
@@ -1056,16 +1059,41 @@ export class PaintedPool {
    * Fills caster `c`'s texture: each opaque pixel the share of the core's light it takes from all the lights (pool-casters.ts `lightBody`, the body kept at its pool level on the whole), coloured by each light
    * that reaches it at its own level there (`casterTexel`); every other texel clear. undefined when the body shows no pixel.
    */
-  /** The cause of a body's fill (`fillWhy`): compared with what the slot was last lit under. */
-  private tallyFill(slot: number, sheet: string, place: string, light: string, shade: string, ms: number, branch = ''): void {
+  /** The cause of a body's fill (`fillWhy`): compared with what the slot was last lit under. `levs` (live and steady bodies): the pool's level at the piece's nearest texel under each light, now. */
+  private tallyFill(slot: number, sheet: string, place: string, light: string, shade: string, ms: number, branch = '', levs?: number[]): void {
     const was = this.fillWas.get(slot);
-    this.fillWas.set(slot, { place, light, shade });
+    const name = sheet.split('#')[0]!;
+    this.fillWas.set(slot, { place, light, shade, levs });
     const change = was && was.place === place ? lightChange(was.light, light) : 'same';
-    const cause = !was ? 'new' : was.place !== place ? 'place' : change !== 'same' ? change : was.shade !== shade ? 'shade' : 'other';
-    for (const k of [`${branch}${cause}`, `${sheet.split('#')[0]}|${branch}${cause}`]) {
+    const pc = was && was.place !== place ? placeChange(was.place, place) : undefined;
+    const cause = !was ? 'new' : pc ? pc.part : change !== 'same' ? change : was.shade !== shade ? 'shade' : 'other';
+    const add = (k: string): void => {
       const e = (this.fillWhy[k] ??= [0, 0]);
       e[0]++;
       e[1] += ms;
+    };
+    for (const k of [`${branch}${cause}`, `${name}|${branch}${cause}`]) add(k);
+    // the covers that came or went (the sheets), per body
+    if (pc?.part === 'covers') for (const w of new Set(pc.who)) add(`${name}|${branch}covers-by:${w}`);
+    // a move of a light that adds under one level (1/255) or three at the piece's nearest texel, both where it stood and where it stands
+    if (change === 'move' && was?.levs && levs) {
+      const ch = changedLights(was.light, light);
+      const top = Math.max(0, ...ch.map((i) => Math.max(levs[i] ?? 1, was.levs![i] ?? 1)));
+      add(`${branch}move:all`);
+      if (top * 255 < 1) add(`${branch}move:edge<1`);
+      if (top * 255 < 3) add(`${branch}move:edge<3`);
+    }
+    // does the same picture come again: this body's whole key (place, lights, shades) seen before in this run
+    const key = `${place}|${light}|${shade}`;
+    const seen = (this.fillSeen.get(name) ?? this.fillSeen.set(name, new Set()).get(name)!);
+    const back = seen.has(key);
+    seen.add(key);
+    const e = (this.fillBack[name] ??= [0, 0, 0, 0]);
+    e[0]++;
+    e[1] += ms;
+    if (back) {
+      e[2]++;
+      e[3] += ms;
     }
   }
 

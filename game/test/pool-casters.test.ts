@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { lightChange, type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { changedLights, placeChange, lightChange, type CasterLight, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -1005,5 +1005,29 @@ describe('lightChange: what moved between two light keys of a body', () => {
     expect(lightChange(k(a, b), k('lamp,100,50,13,200.180.121', 'torch!h4.6,11,10^7,9,100.100.100'))).toBe('move');
     expect(lightChange(k(a, b), k('lamp,100,50,13,200.180.121', b))).toBe('radius');
     expect(lightChange(k(a, b), k(a, 'torch!h4.6,10,10^7,9,100.100.101'))).toBe('gain');
+  });
+});
+
+describe('placeChange', () => {
+  const k = (frame: string, nums: string, covers = '') => `${frame},${nums}${covers}`;
+  test('names the part of a body\'s place that changed', () => {
+    expect(placeChange(k('a:b', '1,2,3,4,5'), k('a:b', '1,2,3,4,5')).part).toBe('same');
+    expect(placeChange(k('a:b', '1,2,3,4,5'), k('a:c', '1,2,3,4,5')).part).toBe('frame');
+    expect(placeChange(k('a:b', '1,2,3,4,5'), k('a:b', '2,2,3,4,5')).part).toBe('pos');
+    expect(placeChange(k('a:b', '1,2,3,4,5'), k('a:b', '1,2,4,4,5')).part).toBe('size');
+    expect(placeChange(k('a:b', '1,2,3,4,5'), k('a:b', '1,2,3,4,6')).part).toBe('foot');
+    expect(placeChange(k('a:b', '1,2,3,4,5,g7'), k('a:b', '1,2,3,4,5,g8')).part).toBe('ground');
+  });
+  test('names the covers that came or went, by sheet', () => {
+    const r = placeChange(k('a:b', '1,2,3,4,5', '+x:s#1:2'), k('a:b', '1,2,3,4,5', '+x:s#1:3+y:t#2:1'));
+    expect(r.part).toBe('covers');
+    expect(r.who.sort()).toEqual(['x:s', 'x:s', 'y:t']);
+  });
+});
+
+describe('changedLights', () => {
+  test('lists the parts that differ', () => {
+    expect(changedLights('a;b;c|t', 'a;x;c|t')).toEqual([1]);
+    expect(changedLights('a|t', 'a|t')).toEqual([]);
   });
 });

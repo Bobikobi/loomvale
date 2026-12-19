@@ -869,6 +869,59 @@ export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly s
   return `${out.join(';')}|${s.tail}`;
 }
 
+/**
+ * The pool's level (0..1) at the texel of the piece nearest to each light, in the order of `s.all` (a proof rig's count of the refills a light's move causes where it adds almost nothing:
+ * the same nearest distance as `steadyKeyFor`'s reach test, then the pool's smooth level there; a window's own light counts as 1).
+ */
+export function nearestLevels(all: readonly CasterLight[], b: SteadyBounds, lying = false): number[] {
+  return all.map((L) => {
+    if (L.of !== undefined) return 1;
+    const dx = Math.max(0, b.x0 - 1 - L.x, L.x - (b.x1 + 1));
+    const g0 = lying ? (b.y0 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y0 - b.foot);
+    const g1 = lying ? (b.y1 + 1 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y1 + 1 - b.foot);
+    const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
+    return poolSmoothLevel(Math.hypot(dx, Math.max(0, dy)), L.R);
+  });
+}
+
+/** Which of the lights' parts differ between two `steadyKeyFor` keys, by their index among the lights that reached (a proof rig's count; keys of different length name none). */
+export function changedLights(was: string, now: string): number[] {
+  const parts = (k: string): string[] => {
+    const i = k.lastIndexOf('|');
+    const h = k.slice(0, i);
+    return h === '' ? [] : h.split(';');
+  };
+  const a = parts(was);
+  const b = parts(now);
+  const out: number[] = [];
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) out.push(i);
+  return out;
+}
+
+/**
+ * Which part of a body's place key (`casterKey`) changed: `frame` (the sheet's key), `pos` (its corner on the art grid), `size`, `foot` (its feet's row), `ground` (a flying body's ground column) or `covers`
+ * (the things in front of it: `who` the sheets of the covers that came or went, their place and lean left out). A proof rig's split of the `place` cause.
+ */
+export function placeChange(was: string, now: string): { part: 'frame' | 'pos' | 'size' | 'foot' | 'ground' | 'covers' | 'same'; who: string[] } {
+  if (was === now) return { part: 'same', who: [] };
+  const [h0, ...c0] = was.split('+');
+  const [h1, ...c1] = now.split('+');
+  if (h0 !== h1) {
+    const f = (h: string): { frame: string; n: string[]; g: string } => {
+      const p = h.split(',');
+      const g = p.length > 0 && /^g-?\d+$/.test(p[p.length - 1]!) ? p.pop()! : '';
+      const n = p.splice(p.length - 5, 5);
+      return { frame: p.join(','), n, g };
+    };
+    const x = f(h0!);
+    const y = f(h1!);
+    const part = x.frame !== y.frame ? 'frame' : x.n[0] !== y.n[0] || x.n[1] !== y.n[1] ? 'pos' : x.n[2] !== y.n[2] || x.n[3] !== y.n[3] ? 'size' : x.n[4] !== y.n[4] ? 'foot' : 'ground';
+    return { part, who: [] };
+  }
+  const gone = c0.filter((k) => !c1.includes(k)).concat(c1.filter((k) => !c0.includes(k)));
+  return { part: 'covers', who: gone.map((k) => k.split('#')[0]!) };
+}
+
 /** What moved between two light keys of `steadyKeyFor` (a proof rig's tally of why a body is lit again; the finest cause that changed wins over the coarser ones). */
 export type LightChange = 'same' | 'tail' | 'reach' | 'move' | 'radius' | 'gain';
 
