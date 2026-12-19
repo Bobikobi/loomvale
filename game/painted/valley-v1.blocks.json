@@ -1,0 +1,28 @@
+{
+  "format": "loomvale-painted-blocks/1",
+  "scene": "valley-v1",
+  "lines": [
+    {
+      "id": "scarecrow-ring",
+      "kind": "fence",
+      "height": 21,
+      "closed": true,
+      "why": "The scarecrow's closed fence by the sandy bank (scene x1900-2016, y762-842): drawn in the plate, no piece, five open cells. Foot line through the post bases; the right corner has no post, its two rails meet at 2015,798.",
+      "pts": [[1903, 794], [1902.5, 819], [1917.5, 828], [1942.5, 842.5], [1966, 830], [1999, 816], [2015, 798], [2003, 793], [1984, 778], [1972, 772.5], [1926, 780]]
+    },
+    {
+      "id": "well-fence",
+      "kind": "fence",
+      "height": 17,
+      "why": "The L of rail fence round the well's north and east sides (scene x1854-1991, y1199-1291), open on the west and south where the well stands. Post bases A to J; the well itself is a piece.",
+      "pts": [[1854, 1230], [1877, 1215], [1901, 1199], [1921, 1204], [1971, 1239], [1991, 1255], [1968, 1262], [1944, 1278], [1922, 1291]]
+    },
+    {
+      "id": "hut-rail",
+      "kind": "fence",
+      "height": 20,
+      "why": "The short rail by the hut's door (scene x1948-1987, y634-655): three posts and the rail run out to the left past the first.",
+      "pts": [[1948, 634], [1959, 641], [1973.5, 648], [1987, 654.5]]
+    }
+  ]
+}
