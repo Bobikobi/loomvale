@@ -142,6 +142,7 @@ import { ClipPlayer, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatur
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
+import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { contactCells, soleRows, stopCorrection, stopRemaining } from '../foot-track';
 import { GroundChunks } from '../groundchunks';
@@ -591,7 +592,7 @@ export class WorldScene extends Phaser.Scene {
   /** the room door that is open now (painted-doors.ts): from the push into it until she has come out and stepped off the doorstep */
   private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
   /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
-  private doorWalk: { x: number; y: number; done: () => void } | undefined;
+  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number } | undefined;
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -6307,14 +6308,39 @@ export class WorldScene extends Phaser.Scene {
     } else fade();
   }
 
-  /** One frame of her walk into a doorway (`enter`): toward the target at the walk's pace, the walk pose on; at the target she stands, facing in, and the fade begins. */
+  /**
+   * One frame of her walk into a doorway (`enter`): first sideways along the step to the middle of the opening, then straight in to the sill, so her feet cross the sill only at the
+   * opening's middle and never through a jamb. At the walk's pace, but never in less than the leaf's opening time and a beat over (the door is open before her body reaches it); the
+   * walk pose on; at the sill she stands, facing in, and the fade begins.
+   */
   private stepDoorWalk(s: GameSession, delta: number): void {
     const w = this.doorWalk!;
-    const dx = w.x - this.body.x;
-    const dy = w.y - this.body.y;
-    const d = Math.hypot(dx, dy);
-    const reach = (ART_PX * delta) / gaitStepMs(this.b, s.state, 'walk');
-    if (d <= reach) {
+    if (w.total === undefined) {
+      w.total = Math.abs(w.x - this.body.x) + Math.abs(w.y - this.body.y);
+      const walk = (w.total * gaitStepMs(this.b, s.state, 'walk')) / ART_PX;
+      w.rate = w.total / Math.max(walk, OPEN_MS + DOOR_BEAT_MS);
+    }
+    let reach = ((w.rate ?? 0) * delta);
+    const sideways = Math.abs(w.x - this.body.x) > 0.01;
+    if (sideways) {
+      const dx = w.x - this.body.x;
+      const step = Math.min(Math.abs(dx), reach);
+      this.body.x += Math.sign(dx) * step;
+      reach -= step;
+      s.facing = dx > 0 ? 'right' : 'left';
+      this.look = s.facing;
+    }
+    if (!(Math.abs(w.x - this.body.x) > 0.01)) {
+      this.body.x = w.x;
+      const dy = w.y - this.body.y;
+      const step = Math.min(Math.abs(dy), reach);
+      this.body.y += Math.sign(dy) * step;
+      reach = 0;
+      s.facing = 'up';
+      this.look = 'up';
+    }
+    const moved = Math.abs(w.x - this.body.x) > 0.01 || Math.abs(w.y - this.body.y) > 0.01;
+    if (!moved) {
       this.body.x = w.x;
       this.body.y = w.y;
       this.body.moving = false;
@@ -6325,9 +6351,7 @@ export class WorldScene extends Phaser.Scene {
       w.done();
       return;
     }
-    this.body.x += (dx / d) * reach;
-    this.body.y += (dy / d) * reach;
-    this.body.walked += reach;
+    this.body.walked += (w.rate ?? 0) * delta;
     this.body.moving = true;
     this.gaitNow = 'walk';
     this.drawBody();

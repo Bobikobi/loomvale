@@ -16,6 +16,8 @@ export const LEAF_FRAMES = LEAF_STEPS.length;
 /** How long a door takes to open and to close, ms. */
 export const OPEN_MS = 200;
 export const CLOSE_MS = 280;
+/** The beat over OPEN_MS that her walk into a doorway takes at the least: the door is open before her body reaches it. */
+export const DOOR_BEAT_MS = 40;
 
 /** The colour the inside shows when no open door of the land can be read, and the share its top rows keep (the lintel's shade). */
 export const FALLBACK_INSIDE: readonly [number, number, number] = [26, 20, 24];
