@@ -2,13 +2,13 @@
  * The recorder of the frame-time gate (queue frame-time-gate, step 2): the built game in headless Chromium on a fixed valley route, written as the
  * real-time game-feel log that `pnpm clip:gate <clip.mp4> --feel <log>` reads (tools/src/clip-gate-feel.ts has the format and the bars).
  *
- *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|meadow-wind|cross-valley|town-rain] [--clouds]
+ *   [E2E_GPU=1] pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene town-noon|town-night|woods-torch-night|camp-night|meadow-wind|cross-valley|town-rain] [--clouds]
  *
  * `--scene` names the place and hour (tools/src/feel-scenes.ts has them, and what each one measures); the default `town-noon` is the route the gate has always walked, unchanged. The log names its
  * scene, and her standing height in it is read off the build's own sprite, not from the repo's constant, so a build at another size reads its own share.
  *
  * One cold browser per run (a fresh profile), 1920 x 1080 at device ratio 1 (DESKTOP_1080, one art pixel to one device pixel as the game sets it).
- * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with a clear sky and no cloud (`&sky=clear&cloud=0`, `setMinute`), so two builds are measured in
+ * The setup is off the clock and is the frame walk's own (game/e2e/valley-walk.ts `leg`): wake on the west bank (seed 6), walk to the town square, hold the day at noon with the scene's own sky and no cloud (a clear sky, `&sky=clear&cloud=0`, or the rain scene's `&sky=rain&cloud=0`, `setMinute`), so two builds are measured in
  * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
