@@ -58,7 +58,7 @@ import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
-import { bagwinBag, BAG_ITEM, WORN_SLOT, ghostFor, phoneView } from './bagwin';
+import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
 interface Panel {
@@ -400,7 +400,7 @@ export function openBag(ui: UI): void {
     const item = id ? b.items[id] : undefined;
     const label = SLOT_LABEL[slot];
     return h('button', {
-      class: `kit-slot${item ? ` r-${item.rarity}` : ' empty'}`,
+      class: `kit-slot${item ? ` r-${item.rarity}` : ' empty'}${item && phoneView() ? ' worn-fill' : ''}`,
       type: 'button',
       'data-slot': slot,
       'aria-label': `${label}: ${item?.name ?? 'empty'}`,
@@ -435,7 +435,7 @@ export function openBag(ui: UI): void {
         }
       },
       title: label,
-    }, item ? sprite(b, item.sprite, 2) : ghostFor(b, slot, look), h('span', { class: 'lab' }, label));
+    }, item ? (phoneView() ? sprite(b, item.sprite, 2, 0, 'slot-fill') : sprite(b, item.sprite, 2)) : ghostFor(b, slot, look), h('span', { class: 'lab' }, label));
   };
   const render = () => {
     detail.clear();
@@ -474,9 +474,17 @@ export function openBag(ui: UI): void {
       )),
       h('section', { class: 'window-cell window-bottom bw-bagcell' }, bag.el),
     );
-    fitBag = bag.fit;
+    fitBag = () => {
+      bag.fit();
+      // a phone's worn things fill their slots, sized once the slots have their room
+      if (phoneView()) for (const btn of p.body.querySelectorAll<HTMLElement>('.worn-stage .kit-slot.worn-fill')) {
+        const id = (look ? s.state.player.looks : s.state.player.worn)[btn.dataset.slot as WearSlot];
+        const item = id ? b.items[id] : undefined;
+        if (item) fillSlot(btn, item.sprite);
+      }
+    };
     builtPhone = bag.phone;
-    bag.fit();
+    fitBag();
   };
   let fitBag: (() => void) | undefined;
   let builtPhone = false;

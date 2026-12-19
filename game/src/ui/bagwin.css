@@ -416,12 +416,25 @@
     min-height: 44px;
   }
 
+  /* a worn thing's own picture fills its slot; its name leaves the box and shows on a press, in the thing's card */
+  .panel.bagwin .worn-stage .kit-slot.worn-fill .lab {
+    display: none;
+  }
+
+  .panel.bagwin .worn-stage .kit-slot.worn-fill .sprite {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    pointer-events: none;
+  }
+
   .panel.bagwin .worn-stage .kit-slot[data-slot='hand'] {
     height: 44px;
   }
 
   .panel.bagwin .worn-stage .kit-slot:is([data-slot='jewelry1'], [data-slot='jewelry2']) {
-    position: static;
+    position: relative;
   }
 
   /* the bag: filters | grid | tools, the three the whole height */

@@ -311,6 +311,23 @@ async function main(): Promise<void> {
           if (round === 'first') await page.screenshot(join(OUT, `bagwin-${view}-over.png`));
           await closeGear(page, phone);
         }
+
+        // 6. a person wearing things: the worn item's own picture sits in its slot (the empty ones keep a dim picture of their kind)
+        await page.eval(stock({ 'core/log': 1, 'core/herb': 4, 'core/berry': 2 }));
+        const dressed = await page.eval<string[]>(`(() => {
+          const p = __game.session.state.player;
+          const names = [];
+          for (const slot of ['top', 'feet', 'hand', 'jewelry']) {
+            const hit = Object.entries(__game.bundle.items).find(([id, i]) => i.wear && i.wear.slot === slot && !id.includes('/shield'));
+            if (hit) { p.worn[slot === 'jewelry' ? 'jewelry1' : slot] = hit[0]; names.push(hit[0]); }
+          }
+          return names;
+        })()`);
+        await openGear(page, phone);
+        l = await look('dressed');
+        const shown = await page.eval<number>(`document.querySelectorAll('.panel.bagwin .worn-stage .kit-slot:not(.empty) .sprite:not(.ghost)').length`);
+        expect(dressed.length >= 3 && shown === dressed.length, `${view}: ${dressed.length} worn things (${dressed.join(',')}) each show their own picture in their slot (${shown})`);
+        await closeGear(page, phone);
       } finally {
         page.close();
       }

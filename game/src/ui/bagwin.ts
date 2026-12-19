@@ -18,6 +18,23 @@ export function ghostFor(b: Bundle, slot: string, look: boolean): HTMLElement | 
   return id ? sprite(b, b.items[id]!.sprite, 2, 0, 'ghost') : null;
 }
 
+/**
+ * On a phone a worn thing's own picture fills its slot (the slot's name leaves; it shows on a press, in the thing's card): centred by its
+ * opaque box, as large as the slot's room allows. Called once the slots have their size.
+ */
+export function fillSlot(btn: HTMLElement, ref: string): void {
+  const sp = btn.querySelector<HTMLElement>('.sprite.slot-fill');
+  const info = uiOriginals.get(ref) ?? app.bundle.sprites[ref];
+  if (!sp || !info) return;
+  void contentBox(ref).then((box) => {
+    const fw = info.w / info.density, fh = info.h / info.density;
+    const bx = box ?? { x: 0, y: 0, w: fw, h: fh, fw, fh };
+    const p = fitSprite(bx, btn.clientWidth - 8, btn.clientHeight - 8, 2);
+    sp.setAttribute('style', `${spriteStyle(info, p.k)};transform:${placementTransform(p)}`);
+    sp.dataset.k = p.k.toFixed(2);
+  });
+}
+
 /** A thing moved by the keyboard is lifted again, and focused, in the window that is drawn after the move. */
 let keepLift: { item: string; at: Spot } | undefined;
 
