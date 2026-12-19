@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cellOf, clipProblems, dropSpot, fitSprite, heldCell, labelProblems, tapSpot, placementTransform, ghostItemFor, overlapProblems, overlaps, distToRect, nearestSpot, nearestThing, REACH_PX, type ContentBox } from '../src/ui/bagwin-fit';
+import { readFileSync } from 'node:fs';
+import { RARITIES } from '@game/schema';
+import { loadBundle } from '../../tools/test/helpers/world';
 
 /** The content's centre after the placement, against the inner box's centre, in screen pixels (the frame sits on the box's centre). */
 function centreError(box: ContentBox, p: ReturnType<typeof fitSprite>): [number, number] {
@@ -194,5 +197,20 @@ describe('the spot shown for a lifted thing', () => {
   });
   it('breaks a tie toward the first row and column', () => {
     expect(nearestSpot(30, 30, [2, 2], [8, 6], at, 30, open)).toEqual([0, 0]);
+  });
+});
+
+describe('the tint of a cell by rarity (the owner, 19.12)', () => {
+  const css = readFileSync(new URL('../src/ui/bagwin.css', import.meta.url), 'utf8');
+
+  it('gives every rarity a tint (common is the plain lining) and every item of the content a rarity that has one, so a new rarity fails here and not as an untinted cell', () => {
+    for (const rarity of RARITIES) {
+      if (rarity === 'common') continue;
+      const rule = css.match(new RegExp(`\\.panel\\.bagwin \\.bw-item\\.r-${rarity} \\{([^}]*)\\}`));
+      expect(rule?.[1], rarity).toMatch(/--cell-base:/);
+      expect(rule?.[1], rarity).toMatch(/--cell-glow:/);
+    }
+    const known = new Set<string>(RARITIES);
+    for (const [id, item] of Object.entries(loadBundle().items)) expect(known.has(item.rarity), `${id} is ${item.rarity}`).toBe(true);
   });
 });

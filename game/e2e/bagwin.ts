@@ -251,7 +251,10 @@ async function main(): Promise<void> {
         const spotCentre = `(() => { const g = document.querySelector('.bw-grid').getBoundingClientRect(); const cols = Number(getComputedStyle(document.querySelector('.bw-grid')).getPropertyValue('--cols')); const rows = Number(getComputedStyle(document.querySelector('.bw-grid')).getPropertyValue('--rows')); return { x: g.left + (g.width / cols) * (${to[0]} + 0.5), y: g.top + (g.height / rows) * (${to[1]} + 0.5) }; })()`;
         if (phone) {
           await page.tap(`.bw-item[data-item="core/log"]`);
-          await page.tapWhere(`document.querySelector('.bw-cell[data-cell="${to[0]},${to[1]}"]')`, 'the free cell');
+          // the phone puts a lifted thing at the legal spot nearest the finger: the finger on the middle of the footprint it should have
+          const size = await page.eval<[number, number]>(`document.querySelector('.bw-item[data-item="core/log"]').dataset.size.split('x').map(Number)`);
+          const mid = await page.eval<{ x: number; y: number }>(`(() => { const g = document.querySelector('.bw-grid').getBoundingClientRect(); const cols = Number(getComputedStyle(document.querySelector('.bw-grid')).getPropertyValue('--cols')); const rows = Number(getComputedStyle(document.querySelector('.bw-grid')).getPropertyValue('--rows')); return { x: g.left + (g.width / cols) * (${to[0]} + ${size[0]} / 2), y: g.top + (g.height / rows) * (${to[1]} + ${size[1]} / 2) }; })()`);
+          await page.tapAt(mid.x, mid.y);
         } else {
           await page.eval(`(() => {
             const dt = new DataTransfer(); const item = document.querySelector('.bw-item[data-item="core/log"]'); const grid = document.querySelector('.bw-grid');
@@ -264,6 +267,17 @@ async function main(): Promise<void> {
         const moved = await layoutOf(page);
         expect(!!moved?.some((e) => e.item === 'core/log' && e.at[0] === to[0] && e.at[1] === to[1]), `${view}: the kernel's layout has the log at ${to} (was ${logAt})`);
         l = await look('after-arrange');
+
+        // the phone's reach: a tap on an empty cell 10 px beside a thing (inside REACH_PX) takes that thing; the window is told so by its lift
+        if (phone) {
+          const edge = await page.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector('.bw-item[data-item="core/log"]').getBoundingClientRect(); return { x: r.right + 10, y: r.top + r.height / 2 }; })()`);
+          const hit = await page.eval<boolean>(`document.elementFromPoint(${edge.x}, ${edge.y})?.classList.contains('bw-cell') === true`);
+          await page.tapAt(edge.x, edge.y);
+          await sleep(300);
+          const lifted = await page.eval<number>(`document.querySelectorAll('.bw-item.lifted[data-item="core/log"]').length`);
+          expect(!hit || lifted === 1, `${view}: a tap 10 px beside the log, on an empty cell, takes the log (on a cell: ${hit}, lifted: ${lifted})`);
+          if (lifted) await page.tap(`.bw-item[data-item="core/log"]`);
+        }
 
         // a spot another thing covers is refused, and the layout stays
         const herbAt = (await page.eval<string>(`document.querySelector('.bw-grid .bw-item[data-item="core/herb"]').dataset.at`));

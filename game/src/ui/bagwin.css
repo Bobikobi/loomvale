@@ -201,18 +201,24 @@
   z-index: 0;
 }
 
-/* the tint by rarity: the rules are with the rarity's grade below (r-uncommon, r-rare, r-legendary; common is the plain lining) */
+/* the tint by rarity, from the `r-*` class the thing already wears: the hue of its frame at 0.42, the grade bar at the foot as before; common and every empty cell keep the plain lining */
 
 .panel.bagwin .bw-item.r-uncommon {
   --well-grade: var(--ui-rarity-uncommon);
+  --cell-base: #121f0c;
+  --cell-glow: rgba(132, 196, 80, 0.23);
 }
 
 .panel.bagwin .bw-item.r-rare {
   --well-grade: var(--ui-rarity-rare);
+  --cell-base: #101d26;
+  --cell-glow: rgba(124, 196, 236, 0.23);
 }
 
 .panel.bagwin .bw-item.r-legendary {
   --well-grade: var(--ui-rarity-legendary);
+  --cell-base: #21180a;
+  --cell-glow: rgba(237, 168, 58, 0.23);
 }
 
 .panel.bagwin .bw-item:is(:hover, :focus-visible, [aria-expanded='true']) {
