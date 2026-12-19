@@ -56,9 +56,11 @@ const plain = (script: string): Entry => ({ name: script, script });
 const GROUPS: Record<string, Group> = {
   'opening-phone': { entries: [{ name: 'opening-phone', script: 'opening', env: { E2E_ONLY: 'phone' } }], minutes: 30 },
   // every other opening run, so a run added to opening.ts is played here without a change to this file
-  'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 11 },
+  // green 4.6-5.2 min on three runs of 19.12 (job time, setup included): 16 is about three times, room for one retry
+  'opening-desktop': { entries: [{ name: 'opening-desktop', script: 'opening', env: { E2E_SKIP: 'phone' } }], minutes: 16 },
   // landscape plays the 2D game on a phone turned sideways, so it rides with the HUD's scripts, not the 3D door's
-  'night-and-hud': { entries: ['stealth', 'tending', 'hud', 'tree', 'landscape', 'controls', 'sea', 'clips'].map(plain), minutes: 19 },
+  // green 12.2-16.9 min on three runs of 19.12 (job time, setup included): 19 left no room for a slow evening, let alone a retry; 40 is about 2.4 times the slowest
+  'night-and-hud': { entries: ['stealth', 'tending', 'hud', 'tree', 'landscape', 'controls', 'sea', 'clips'].map(plain), minutes: 40 },
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
   '3d-and-load': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
   // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), and the pack a fall leaves (#922): three short scripts
@@ -67,8 +69,10 @@ const GROUPS: Record<string, Group> = {
   'stones-phone': { entries: ['stones', 'handskill'].map(plain), minutes: 20 },
   // the first effects on a phone on its side: a spark, a starburst, dust on a landing, the camp fire's loop; and the GPU body light lit as the CPU fill (gpu-parity, under a minute)
   'effects-phone': { entries: ['effects', 'gpu-parity'].map(plain), minutes: 9 },
-  'map-and-shop': { entries: ['map', 'shop', 'fishing'].map(plain), minutes: 10 },
-  'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 10 },
+  // green 3 min 50 s to 6 min 3 s on eight pull requests (19.12), so one retry did not fit in 10 (cut on #1479); 18 is about three times the slowest
+  'map-and-shop': { entries: ['map', 'shop', 'fishing'].map(plain), minutes: 18 },
+  // run 50419124146 (19.12): 94 + 76 + 238 s = 6.8 min green, so sign-in's second play (238 s) ends at 10.8 min and the old 10 cut it; 20 is the rule's room for one retry
+  'shop-rooms-and-signin': { entries: ['shop-stock', 'shop-interior', 'signin'].map(plain), minutes: 20 },
 };
 
 /**
