@@ -150,7 +150,6 @@ export class RainField {
   lean = BASE_LEAN;
   private last = -1;
   private owed = 0;
-  private cursor = 0;
   private markCursor = 0;
   private leanSet = false;
   private seen: RainFrame['view'] = { x: 0, y: 0, width: 0, height: 0 };
@@ -183,6 +182,8 @@ export class RainField {
     this.level = toward(this.level, Math.max(0, Math.min(1.5, f.target)), dt / EASE_MS);
     for (const d of this.drops) if (d.live && f.now - d.born >= d.life) this.land(d);
     for (const m of this.marks) if (m.live && f.now - m.born >= MARK_LIFE) m.live = false;
+    // a camera with no view yet (the first frame of a scene) holds nothing
+    if (!(f.view.width > 0 && f.view.height > 0 && f.zoom > 0)) return;
     // the landings are spread past the sides and the foot (see `born`), so more are born than the view holds: the count is told for the landings inside it
     const pad = f.view.height * PAD;
     const inside = (f.view.width / (f.view.width + 2 * pad)) * (1 - (BANDS[2].share * pad) / (f.view.height / 3 + pad));
@@ -198,12 +199,11 @@ export class RainField {
   }
 
   private born(f: RainFrame): boolean {
+    // the first free slot, so the pool of images stays as small as the most drops that were ever in the air together
     let slot: Drop | undefined;
     for (let i = 0; i < this.drops.length; i++) {
-      const d = this.drops[(this.cursor + i) % this.drops.length]!;
-      if (!d.live) {
-        slot = d;
-        this.cursor = (this.cursor + i + 1) % this.drops.length;
+      if (!this.drops[i]!.live) {
+        slot = this.drops[i];
         break;
       }
     }
@@ -236,11 +236,11 @@ export class RainField {
     if (!d.mark || !this.inView(d.x, d.y)) return;
     const kind = this.kindAt(d.x, d.y);
     if (!kind || this.covered(d.x, d.y)) return;
+    // the first free slot, or the oldest's when all are taken
     let at = this.markCursor;
     for (let i = 0; i < this.marks.length; i++) {
-      const m = this.marks[(this.markCursor + i) % this.marks.length]!;
-      if (!m.live) {
-        at = (this.markCursor + i) % this.marks.length;
+      if (!this.marks[i]!.live) {
+        at = i;
         break;
       }
     }

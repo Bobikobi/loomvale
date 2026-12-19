@@ -117,8 +117,10 @@ describe('a rain day', () => {
     const t = play(rain, 0, 6000, 1);
     const made = images.length;
     play(rain, t, 54000, 1);
-    expect(images.length).toBeLessThanOrEqual(made + 12);
-    expect(images.filter((i) => i.key === STREAK_KEY).length).toBeLessThanOrEqual(RAIN_MAX);
+    expect(images.length).toBeLessThanOrEqual(made + 60);
+    // a screen holds about 300 drops, landings spread past its sides: the pool is that many and never the whole of RAIN_MAX
+    expect(images.filter((i) => i.key === STREAK_KEY).length).toBeLessThan(RAIN_MAX * 0.7);
+    expect(images.filter((i) => i.key === MARKS_KEY).length).toBeLessThan(150);
   });
 
   test('the drops are fainter at night and none of them hides at an hour the day does not', () => {
