@@ -95,6 +95,8 @@ export interface GenEntry extends ScatterEntry {
   anchor?: 'center' | 'bottom';
   /** The detail to spell out. The model draws as many pixels as it is given things to draw. */
   detail?: string;
+  /** Opt-in: name the drawing canvas in the prompt (a square of this many pixels, each art pixel a clean block of canvas/width) instead of saying "64 pixels wide", which Codex once took literally and saved a 64 x 64 file with a tenth of it drawn on. */
+  canvas?: number;
   /** Outside reference only: what the eye saw in the crop before any name was given (docs/art/PROP_FROM_REF.md, step 0a). */
   seen?: string;
   /** Outside reference only: who confirmed `seen` against the picture. */
@@ -259,6 +261,13 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
   const kindLine = entry.kind === 'tile'
     ? `No outline: it is a ground texture that fills the whole ${grid} square edge to edge, centered on the magenta. Its left edge continues its right edge and its top continues its bottom, so it repeats without a seam.`
     : 'Thick dark navy outline one pixel wide.';
+  const block = entry.canvas === undefined ? 0 : Math.round(entry.canvas / entry.width);
+  const sizeWords = entry.canvas === undefined
+    ? `${entry.width} pixels wide and ${entry.height} pixels tall`
+    : `on a canvas of ${entry.canvas} x ${entry.canvas} pixels, each art pixel a clean block of ${block} x ${block} canvas pixels, the object filling about four fifths of the canvas`;
+  const pixelWords = entry.canvas === undefined
+    ? `each one about 1/${entry.width} of the drawing's width: draw no smaller pixels than that.`
+    : `each one a block of ${block} x ${block} canvas pixels: draw no smaller pixels than that.`;
   const outside = isOutsideReference(entry.ref);
   const palette = entry.palette === 'restyle'
     ? 'its colours restyled into our limited palette ramps, the nearest ramps rather than the original hues'
@@ -268,15 +277,15 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
       ? `Use your image generation tool. The attached image is a reference from outside our game: ${entry.what}, ${reference.width}x${reference.height} pixels, seen as: ${(entry.seen ?? '').trim()}. It is shown enlarged on magenta.`
       : `Use your image generation tool. The attached image is a reference: ${entry.what}, ${reference.width}x${reference.height} pixels, from our top-down pixel-art game, shown enlarged on magenta.`,
     outside
-      ? `Generate a NEW image of a ${entry.what} in the style of our top-down pixel-art game: the same object, shape and proportions, not a copy of the picture, top-down three-quarter view, ${palette}, drawn as pixel art ${entry.width} pixels wide and ${entry.height} pixels tall${detail}.`
-      : `Generate a NEW image of the same ${entry.what} - same design, same colors, same top-down three-quarter view - redrawn as pixel art ${entry.width} pixels wide and ${entry.height} pixels tall, far more pixels than the reference${detail}.`,
-    `Every pixel stays a crisp square of one flat color, no anti-aliasing, each one about 1/${entry.width} of the drawing's width: draw no smaller pixels than that.`,
+      ? `Generate a NEW image of a ${entry.what} in the style of our top-down pixel-art game: the same object, shape and proportions, not a copy of the picture, top-down three-quarter view, ${palette}, drawn as pixel art ${sizeWords}${detail}.`
+      : `Generate a NEW image of the same ${entry.what} - same design, same colors, same top-down three-quarter view - redrawn as pixel art ${sizeWords}, far more pixels than the reference${detail}.`,
+    `Every pixel stays a crisp square of one flat color, no anti-aliasing, ${pixelWords}`,
     kindLine,
     `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with ambient light and colour bounced from neighbouring parts, visible material texture (wood grain, stone pores, cloth weave) drawn in pixels${entry.kind === 'tile' ? '' : ', and an outline whose colour follows the surface it borders rather than one flat dark line'}. Rich colour, as many shades as the object needs. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no extra objects.`,
     (entry.style_refs ?? []).length > 0
       ? `The ${entry.style_refs?.length === 1 ? 'other attached image shows' : 'other attached images show'} the drawing style to match: the same shading depth, hue shifts, texture and outline treatment.`
       : '',
-    `The ${grid} drawing fills most of the image.`,
+    entry.canvas === undefined ? `The ${grid} drawing fills most of the image.` : '',
     `Do not process the image with code afterwards; just generate it and save it as ${file} in the current directory.`,
   ].join(' ');
 }

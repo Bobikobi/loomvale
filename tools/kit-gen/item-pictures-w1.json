@@ -13,7 +13,7 @@
     "wood",
     "linen"
    ],
-   "detail": "an irregular oval pelt, wider than tall, fur side up in brown and tan with a lighter belly, ragged cut edges, four short stubby leg flaps at the corners and a small head flap, NOT a coat, NOT a garment, no sleeves, no collar, light from the upper left",
+   "detail": "an irregular oval pelt, wider than tall, fur side up in brown and tan with a lighter belly, ragged cut edges, four short stubby leg flaps at the corners and a small head flap, NOT a coat, NOT a garment, no sleeves, no collar, light from the upper left, seen flat from above, like a rug",
    "style_refs": [
     "content/kit/core/items/reed-sandals.png",
     "content/kit/core/items/frame-pack.png"
@@ -21,7 +21,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "hare-hide"
+   "subject": "hare-hide",
+   "canvas": 1024
   },
   {
    "name": "raw_meat",

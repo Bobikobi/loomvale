@@ -21,7 +21,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "tanned-leather"
+   "subject": "tanned-leather",
+   "canvas": 1024
   },
   {
    "name": "grilled_fish",
@@ -43,7 +44,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "grilled-fish"
+   "subject": "grilled-fish",
+   "canvas": 1024
   },
   {
    "name": "mushroom_skewer",
@@ -65,7 +67,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "mushroom-skewer"
+   "subject": "mushroom-skewer",
+   "canvas": 1024
   },
   {
    "name": "maru_key",
@@ -87,7 +90,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "maru-key"
+   "subject": "maru-key",
+   "canvas": 1024
   },
   {
    "name": "long_bone",
@@ -108,7 +112,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "long-bone"
+   "subject": "long-bone",
+   "canvas": 1024
   },
   {
    "name": "river_fish",
@@ -130,7 +135,8 @@
    "notes": [
     "the attached first reference gives only the size, the light and the amount of detail: do not draw its object, draw the one named here"
    ],
-   "subject": "river-fish"
+   "subject": "river-fish",
+   "canvas": 1024
   }
  ]
 }
