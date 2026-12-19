@@ -8,7 +8,7 @@
  *   woods-torch-night  the woods at night, her torch held among the trunks
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
- *   town-rain          the town square at noon in the rain: the streaks, the marks on the ground and the wet air (painted-rain.ts)
+ *   town-rain          the town square at noon in the rain: the streaks, the marks on the ground and the wet air
  *
  * The places and hours come from the two measuring rigs of the lanes that own those costs (the depth-light lane's `walkcost2.ts` scenes `woods:1350:..:14.5,10.9` and
  * `town:1350:..:12.6,4.6`; the plants lane's `proto3.ts` spots `meadow` (925, 724 art px of the painted land) and `camp` (800, 860) at minute 720): read there, not changed.
@@ -93,6 +93,7 @@ const HER_LIGHT: Expect[] = [{ what: 'her light (it is not lit: she stands where
 /** A torch in her hand: the page took held=torch (the pool at her feet is the torch's while her light is lit; her sprite stays the same one). */
 const TORCH: Expect[] = [{ what: 'the torch in her hand (the page did not take held=torch)', js: `new URLSearchParams(location.search).get('held') === 'torch'` }];
 /** It rains: the world's rain has eased in over 0.5 (a build with no painted rain holds the same number: only the streaks are the change's). */
+// the field is private in world.ts and read here at run time like the other expects read the page's own state: a rename makes every town-rain run fail with this refusal
 const RAINING: Expect[] = [{ what: 'the rain (the world is dry: the sky did not take)', js: `window.__game.world.rainNow > 0.5` }];
 /** The hour's wind is blowing: the painted land's wind strength over 0, which the meadow's grass and the leaning pieces read. */
 const WIND: Expect[] = [{ what: 'the wind (the hour\'s wind is calm: the grass would stand still)', js: `!!window.__painted.wind && window.__painted.wind.k > 0` }];

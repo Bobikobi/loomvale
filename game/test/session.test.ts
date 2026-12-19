@@ -739,8 +739,8 @@ describe('the stage-1 service hears of play (GRUNT 18)', () => {
     tell({ t: 'visit', slot: slot!.id }, [{ e: 'visit', slot: slot!.id }]);
     tell({ t: 'visit', slot: slot!.id }, [{ e: 'visit', slot: slot!.id }]);
     tell({ t: 'gather', node: node[0] }, []);
-    tell({ t: 'accept', quest: 'core/fix-the-bridge' }, [{ e: 'quest', quest: 'core/fix-the-bridge', state: 'active' }, { e: 'quest', quest: 'core/fix-the-bridge', state: 'done' }]);
+    tell({ t: 'accept', quest: 'core/first-fire' }, [{ e: 'quest', quest: 'core/first-fire', state: 'active' }, { e: 'quest', quest: 'core/first-fire', state: 'done' }]);
     expect(calls.map(([p]) => p)).toEqual(['visit', 'pickup', 'stop']);
-    expect(calls[2]![1]).toEqual({ step: 'core/fix-the-bridge:done' });
+    expect(calls[2]![1]).toEqual({ step: 'core/first-fire:done' });
   });
 });

@@ -9,14 +9,9 @@
     "place": {
       "slot": "core/old-bridge"
     },
-    "before": "core/base-kit:tiles/bridge_broken",
+    "before": "core/base-kit:tiles/bridge",
     "after": "core/base-kit:tiles/bridge",
-    "inputs": [
-      {
-        "item": "core/keystone",
-        "qty": 1
-      }
-    ],
+    "inputs": [],
     "active_ms": 4000,
     "passable": true,
     "sign": "Bridge",
@@ -27,7 +22,7 @@
       "purse": ["Thirty gold hang below the names, a tool's price.", "Take them."]
     },
     "done": [
-      "The bridge holds. A stone stands beside it, cut with six names."
+      "A stone stands beside the bridge, cut with six names."
     ]
   }
 }

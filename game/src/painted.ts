@@ -8,6 +8,7 @@
  * and the water drawn by its own shader. Nothing is lit in advance. Moving things are never painted: wind leans the pieces, the
  * figure and the animal walk on the walk map.
  *
+ * `hold=fullnoise` works the lit fog's noise out over the whole view again, as before fog-skip.ts, for a measure of both in one build.
  * `hold=noground`, `nowalls`, `noframe`, `nopoolpasses` and `nohourshade` take one layer that covers the view away, for a measure (hold-levers.ts says what each removes).
  * `hold=` freezes single moving things for a measurement: wind, water, air (motes, birds, mist, everything that is not the scene),
  * clock, shadow (off), fog (the fog's own clock), grade (the colour pass of grade-shader.ts is taken off: the engine's own colour, for the stills the fit reads); `nofog` hides the fog and `fogmap` draws its density as grey, for the measures. Nothing here runs without the query.
@@ -22,6 +23,7 @@ import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
 import { type Disc, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
+import { whereItShows } from './fog-skip';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, flatFog } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
@@ -723,14 +725,15 @@ void main () {
 }`;
 
 /** The lit fog's noise: its three layers summed into `f`, twelve reads of the noise tile a pixel (the line `hold=fogflat` takes out). */
-const FOG_LIT_NOISE = FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ');
+export const FOG_LIT_NOISE = FOG_LAYERS.map((l, i) => `{ vec2 q = p - (W * ${(l.speed * FOG_PACE[i]!).toFixed(2)} + X * ${(l.speed * FOG_PACE[i]! * l.across).toFixed(2)}) * uTime * uPace.${'xyz'[i]}; f += ${l.share.toFixed(2)} * noiseN(vec3(${i === 0 ? '1.0, 0.0, 0.0' : i === 1 ? '0.0, 1.0, 0.0' : '0.0, 0.0, 1.0'}), q * ${(NOISE_SIZE / (4 * l.size)).toFixed(4)}); }`).join('\n  ');
 
 /**
  * The lit fog (round 12; order v11, 19.11: the sky's light, not the ground's). A program of its own, so the shipped fog above keeps its source and its pixels. It brightens a pixel toward the sky of the hour
  * (uSky, fogform.ts fogSkyOf: bright, most of the chroma taken out), the same over water and over land, by the land's own density (thick far, thin near), the banks' noise, and the land's form: it lies over water
  * and in the low ground (uWall green, fogform.ts lownessOf) and is thin on ridges and near walls. SCREEN gets exactly the excess over the ground, so a pixel is never darker and never more coloured than the sky.
+ * Its noise is worked out only where it can show (fog-skip.ts); `full` works it out over the whole view (`hold=fullnoise`).
  */
-const FOG_LIT_FS = `
+export const fogLitShader = (full: boolean): string => `
 #pragma phaserTemplate(shaderName)
 precision highp float;
 uniform sampler2D uNoise;
@@ -777,18 +780,19 @@ void main () {
   // the quad's y runs up, the gust's runs down the screen: flip it, so the fog goes the way the trees lean
   vec2 W = vec2(${DEFAULT_WIND.x}, ${-DEFAULT_WIND.y});
   vec2 X = vec2(${DEFAULT_WIND.y}, ${DEFAULT_WIND.x});
-  float f = 0.0;
-  ${FOG_LIT_NOISE}
-  float banks = smoothstep(uBank.x, uBank.y, f);
   float open = smoothstep(uClear, uClear + uRing, length(p - uWalker) / 64.0);
+  // the land's own numbers as the land says them: thick at the top of the frame (far), thin at the bottom (near). The quad's y runs up (p.y / uSize.y is 1 at the top row), so the top takes the land's top number
+  float grad = min(mix(uDensity.x, uDensity.y, p.y / uSize.y) * uForm.x, uCap);
+  // the noise only where the land's density and the clearing leave any fog: elsewhere the density is 0 with it or without it
+  float f = 0.0;
+  ${whereItShows(FOG_LIT_NOISE, full)}
+  float banks = smoothstep(uBank.x, uBank.y, f);
   // the mask is a canvas texture like the wall field, read the same way (a flip here stood every tall piece's mask upside down about the quad's middle, private #44)
   float mask = texture2D(uMask, outTexCoord).r;
   vec4 wl = texture2D(uWall, su);
   float dW = wl.r * 255.0 / 8.0;
   // over water the banks' noise is pulled to its mean (order v11c, fogform.ts evenBanks): one even veil, no soft dark gap between two banks
   banks = mix(banks, ${FOG_EVEN.mean.toFixed(2)}, uEven * smoothstep(${FOG_EVEN.lo.toFixed(2)}, ${FOG_EVEN.hi.toFixed(2)}, wl.g));
-  // the land's own numbers as the land says them: thick at the top of the frame (far), thin at the bottom (near). The quad's y runs up (p.y / uSize.y is 1 at the top row), so the top takes the land's top number
-  float grad = min(mix(uDensity.x, uDensity.y, p.y / uSize.y) * uForm.x, uCap);
   // the form from the land: over water and in the low ground the fog keeps all of it, on a ridge (far from any water) uRidge of it; near a wall it thins as before
   float a = grad * (uForm.y + (1.0 - uForm.y) * banks) * open * (1.0 - mask) * (0.35 + 0.65 * smoothstep(2.0, 14.0, dW)) * mix(uRidge, 1.0, wl.g) * (1.0 - (1.0 - uThin) * smoothstep(${FOG_EVEN.lo.toFixed(2)}, ${FOG_EVEN.hi.toFixed(2)}, wl.g));
   // the high sun burns the thin fog off dry ground (order v11b): the density loses uCut, the low ground (water and its margins) keeps all of it
@@ -2641,10 +2645,12 @@ export class PaintedMount {
     const unit = [r.x / width, (height - r.y - r.h) / height, r.w / width, r.h / height];
     const form = FOG_FORM;
     const flat = this.hold.has(FOG_FLAT_LEVER);
+    const full = this.hold.has('fullnoise');
+    const source = fogLitShader(full);
     return (w.add.shader(
       {
-        name: flat ? 'painted-fog-lit-flat' : 'painted-fog-lit',
-        fragmentSource: flat ? flatFog(FOG_LIT_FS, FOG_LIT_NOISE) : FOG_LIT_FS,
+        name: `painted-fog-lit${flat ? '-flat' : ''}${full ? '-full' : ''}`,
+        fragmentSource: flat ? flatFog(source, FOG_LIT_NOISE) : source,
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           ['uNoise', 'uMask', 'uWall', 'uPlate'].forEach((u, i) => set(u, i));
           set('uSize', [width, height]);

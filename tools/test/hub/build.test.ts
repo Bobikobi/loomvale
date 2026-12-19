@@ -256,8 +256,8 @@ class FakeGitHub implements LoopClient {
 describe('buildHubData usage (docs/team/GRUNT.md, item 17)', () => {
   const week = s1Window(NOW);
   const fake = (): UsageReader => ({
-    counts: async (keys) => keys.map((k) => ({ [s1Keys.visits(week, 'core/old-bridge')]: 40, [s1Keys.pickups(week, 'core/old-bridge')]: 31, [s1Keys.stops(week, 'core/fix-the-bridge')]: 7 })[k] ?? null),
-    members: async (key) => (key === s1Keys.steps(week) ? ['core/fix-the-bridge', 'bad step'] : []),
+    counts: async (keys) => keys.map((k) => ({ [s1Keys.visits(week, 'core/old-bridge')]: 40, [s1Keys.pickups(week, 'core/old-bridge')]: 31, [s1Keys.stops(week, 'core/first-fire')]: 7 })[k] ?? null),
+    members: async (key) => (key === s1Keys.steps(week) ? ['core/first-fire', 'bad step'] : []),
     reportCounts: async (ids) => ids.map((id) => (id === 'core/old-bridge' ? 2 : 0)),
   });
 
@@ -271,7 +271,7 @@ describe('buildHubData usage (docs/team/GRUNT.md, item 17)', () => {
     expect(validateHubData(doc)).toEqual([]);
     expect(doc.sources.usage).toEqual({ fetched_at: NOW.toISOString(), window_days: 28 });
     expect(doc.usage?.extensions['core/old-bridge']).toEqual({ visits: 40, pickups: 31, reports: 2 });
-    expect(doc.usage?.stops).toEqual([{ step: 'core/fix-the-bridge', players: 7 }]);
+    expect(doc.usage?.stops).toEqual([{ step: 'core/first-fire', players: 7 }]);
   });
 
   it('keeps usage null when the counters cannot be read', async () => {
