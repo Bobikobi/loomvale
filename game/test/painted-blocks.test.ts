@@ -23,7 +23,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
 const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
-const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: Record<string, any> }).map;
+const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
+interface Box { x: number; y: number; w: number; h: number }
+interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
 const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
 const open: Open = (x, y) => walkableCell(scene.cells[y - O]?.[x - O]);
 const without = trunkDiscsOf(scene.feet, O, O);
@@ -165,11 +167,11 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
       const y = ty * ART_PX + ART_PX / 2;
       if (!shut(x, y)) continue;
       checked++;
-      const to = nearestClearTile([tx, ty], open, withLines, shut);
+      const to = nearestClearTile([tx, ty], open, withLines, shut, 2);
       expect(to, `${tx},${ty}`).toBeDefined();
       const [cx, cy] = [to![0] * ART_PX + ART_PX / 2, to![1] * ART_PX + ART_PX / 2];
       expect(boxFree(cx, cy, open, withLines) && !shut(cx, cy), `${tx},${ty} -> ${to}`).toBe(true);
-      expect(Math.max(Math.abs(to![0] - tx), Math.abs(to![1] - ty))).toBeLessThanOrEqual(3);
+      expect(Math.max(Math.abs(to![0] - tx), Math.abs(to![1] - ty))).toBeLessThanOrEqual(2);
     }
     expect(checked).toBeGreaterThan(0);
   });

@@ -1235,7 +1235,11 @@ export class PaintedMount {
   setBlocks(file: BlocksFile | undefined): void {
     this.blocksFile = file;
     this.discs = undefined;
+    this.blockRings = closedRings(file);
+    this.blockDiscs = trunkDiscsOf(blockFeet(file), this.x0, this.y0);
   }
+  private blockRings: [number, number][][] = [];
+  private blockDiscs: Disc[] = [];
 
   /**
    * Whether a body point (world art px) stands where a drawn foot line forbids it: inside a closed ring, or with her foot over one of a chain's feet. A save made before the
@@ -1246,8 +1250,8 @@ export class PaintedMount {
     if (!file) return false;
     const sx = bx - this.x0 * ART_PX;
     const sy = by + FOOT_DRAWN - this.y0 * ART_PX;
-    if (closedRings(file).some((ring) => insidePolygon(sx, sy, ring))) return true;
-    return trunkDiscsOf(blockFeet(file), this.x0, this.y0).some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
+    if (this.blockRings.some((ring) => insidePolygon(sx, sy, ring))) return true;
+    return this.blockDiscs.some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
   }
 
   /** the land's blades (painted-blades.ts: the plate's own leaf sprouts as tall clumps and short tufts over the meadow), read beside the scene; absent for a land that has none or with `?noblades` */
@@ -6211,7 +6215,10 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const occ = q.has('noocc') ? Promise.resolve(undefined) : read<Occluders>('occluders.json').catch(() => undefined);
   const footings = q.has('noocc') ? Promise.resolve(undefined) : read<Footings>('footings.json').catch(() => undefined);
   const rests = read<unknown>('rests.json').catch(() => undefined);
-  const blocks = read<BlocksFile>('blocks.json').catch(() => undefined);
+  const blocks = read<BlocksFile>('blocks.json').catch((e: unknown) => {
+      if (!String(e).includes('404')) console.warn('painted blocks.json not read; fences will not stop her', e);
+      return undefined;
+    });
   // a land with no such file answers 404; any other failure says what it costs, or the lamps would go out with no word
   const sideFile = (name: string, lost: string): Promise<unknown> => read<unknown>(name).catch((e: unknown) => void (String(e).endsWith('answered 404') || console.warn(`painted: ${name} did not load, ${lost} (${String(e)})`)));
   const stand = sideFile('stand.json', 'houses cover by their one foot row');

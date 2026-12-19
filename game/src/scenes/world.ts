@@ -2844,7 +2844,7 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     if (!painted || !painted.inBlock(this.body.x, this.body.y)) return;
     const discs = this.kitFeet?.(s, painted.trunkDiscs) ?? painted.trunkDiscs;
-    const to = nearestClearTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y));
+    const to = nearestClearTile(s.pos, (x, y, from) => this.canWalk(s, x, y, from), discs, (x, y) => painted.inBlock(x, y), 2);
     if (!to) return;
     landStep(s, to);
     this.placePlayer(to[0], to[1]);
