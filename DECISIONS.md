@@ -2,6 +2,10 @@
 
 Design choices, and approaches that were tried and abandoned. Read this before proposing an approach. Status: ✅ chosen · ❌ failed · ⏸ superseded or postponed · 🔁 worth retrying.
 
+## 2026-12-19 ✅ One shared `bone` ramp for the new skeleton, measured from its approved still
+
+The new skeleton's bone gets its own shared ramp, `bone` (six steps, #353030 to #b8b286, grey-green), taken as the median colour of six equal bands of lightness over the bone pixels of the approved idle stills (the purple flame and the outline left out). Mapped by lightness, bark read as wood and bark with linen as gold; the raw bone is the only thing that matched the still. It passes the ramp rule with no step moved (hue drift 0.067). Every skeleton sheet of the new figure (idle, walk, jog) uses this one ramp. Ivory and white tints of "Appearance menu" (2026-10-22) come later by recolouring it. Source: the owner, 19.12, in chat, new figures only. Model: claude-sonnet-5-5.
+
 ## 2026-12-05 ✅ The windows' layout: one narrow right window (outfit over bag, trader over bag), the skill tree full screen over the painted landscape, the menu only with a window open
 
 On hub card `ui-layout-0512` (05.12.2026 18:39), the owner kept the frame and asked for the earlier painted landscape behind the tree. On `ui-layout-0512-r2` (05.12.2026 19:12), the owner liked R1, R2 and R4, and asked for outfit and bag together in a narrower window running to the bottom edge, with trader reaching the same edge. On `ui-layout-0512-r3` (05.12.2026 19:39), the owner approved G1, G2 and G1-phone.
